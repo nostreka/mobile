@@ -217,7 +217,9 @@ export function WorkspaceNativeTabs(props: {
       <WorkspaceColumnMetricsContext value={sharedColumnMetrics}>
         <Tabs.Host
           navStateRequest={request}
-          tabBarHidden={props.hidden || !systemTabBar}
+          tabBarHidden={
+            props.hidden || !systemTabBar || (selectedTab === "threads" && !workspace.settingsOpen)
+          }
           ios={{
             tabBarControllerMode: "tabBar",
             tabBarMinimizeBehavior: "never",

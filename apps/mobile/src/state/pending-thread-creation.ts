@@ -2,7 +2,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread-feed";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
-import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
+import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@t3tools/contracts";
+import { draftThreadShell } from "../features/threads/draft-thread-shell";
 import { Atom } from "effect/reactivity";
 
 import { mSource } from "gt-react-native";
@@ -171,8 +172,19 @@ export function pendingThreadCreationShell(
   if (!creation || !modelSelection) {
     return null;
   }
-  return sharedPendingThreadCreationShell(
-    { ...message, modelSelection, creation },
-    deriveUnsentThreadTitle(message, resolve),
+  return draftThreadShell(
+    {
+      environmentId: message.environmentId,
+      threadId: message.threadId,
+      projectId: creation.projectId,
+      modelSelection,
+      runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+      interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+      branch: creation.branch,
+      worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
+      createdAt: message.createdAt,
+      queuedTitle: deriveUnsentThreadTitle(message, resolve),
+    },
+    resolve,
   );
 }

@@ -402,10 +402,19 @@ export class NostrekaTetClient {
       run = null;
       if (this.#stopFollow !== stop) return;
       this.#stopFollow = null;
-      this.#updateContact(IDLE_CONTACT);
+      const { page, status } = this.#snapshot.contact;
+      this.#updateContact(
+        page && status !== "denied" ? { ...IDLE_CONTACT, spaceId, page } : IDLE_CONTACT,
+      );
     };
     this.#stopFollow = stop;
-    this.#updateContact({ status: "connecting", spaceId, page: null, loadingOlder: false });
+    const previous = this.#snapshot.contact;
+    this.#updateContact({
+      status: "connecting",
+      spaceId,
+      page: previous.spaceId === spaceId ? previous.page : null,
+      loadingOlder: false,
+    });
     watch(undefined, false);
     return {
       stop,

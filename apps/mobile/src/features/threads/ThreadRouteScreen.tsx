@@ -1,3 +1,7 @@
+import { Conversation } from "../../nostreka/ConversationHeader";
+import { NewThread } from "../../nostreka/NewThread";
+import { useReading, useContactThreads } from "../../nostreka/useReading";
+import { isTetContactThreadIn } from "../../nostreka/tetClient";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -468,9 +472,36 @@ function ReopenedThreadClose(props: {
 }
 
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
-  return (
+  const gt = useGT();
+  const back = useWorkspaceBackNavigation();
+  const navigation = useNavigation();
+  const { state } = useReading();
+  const contacts = useContactThreads();
+  const params = props.route.params;
+  const host = firstRouteParam(params?.environmentId);
+  const thread = firstRouteParam(params?.threadId);
+  const tet = host && thread && isTetContactThreadIn(contacts, host, thread);
+  if (!params?.draft && host && (tet || state(host) === "expired")) {
+    return (
+      <>
+        <AppBar title={gt`Threads`} onBackToList={back} />
+        <View className="flex-1 items-center justify-center bg-screen px-6">
+          {tet ? (
+            <Pressable onPress={() => navigation.navigate("Tet")}>
+              <Text className="text-foreground">{gt`Open Tet`}</Text>
+            </Pressable>
+          ) : (
+            <Text className="text-foreground">{gt`Reconnect to refresh cached threads.`}</Text>
+          )}
+        </View>
+      </>
+    );
+  }
+  const screen = (
     <ThreadScreenHost>
-      {props.route.params?.draft ? (
+      {params?.draft?.projectless ? (
+        <NewThread key={draftRouteIdentity(params.draft)} draft={params.draft} />
+      ) : props.route.params?.draft ? (
         <NewTaskDraftRouteScreen
           key={draftRouteIdentity(props.route.params.draft)}
           route={{ ...props.route, params: props.route.params.draft }}
@@ -479,6 +510,11 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
         <LiveThreadRouteController {...props} />
       )}
     </ThreadScreenHost>
+  );
+  return props.inspectorPresentation || (params?.draft && !params.draft.projectless) ? (
+    screen
+  ) : (
+    <Conversation>{screen}</Conversation>
   );
 }
 
@@ -737,7 +773,8 @@ function ThreadRouteContent(
     selectedEnvironmentConnection,
   } = useThreadSelection();
   useRememberThreadProject(selectedThreadProject);
-  const canOperateThread = useEnvironmentScope(
+  const { state } = useReading();
+  const allowed = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
@@ -1293,7 +1330,9 @@ function ThreadRouteContent(
         draft: {
           draftId: restoredNewTaskDraftKey(creation.messageId),
           environmentId: String(creation.environmentId),
-          projectId: String(creation.creation.projectId),
+          ...(creation.creation.projectId === null
+            ? { projectless: true }
+            : { projectId: String(creation.creation.projectId) }),
           ...(selectedThreadProject ? { title: selectedThreadProject.title } : {}),
         },
       }),
@@ -1492,6 +1531,12 @@ function ThreadRouteContent(
   const environmentUnconfirmed = useAtomValue(
     environmentId === null ? NO_ENVIRONMENT_ATOM : unconfirmedEnvironmentAtom(environmentId),
   );
+  const live =
+    environmentId !== null &&
+    state(environmentId) === "live" &&
+    routeConnectionState === "connected" &&
+    !environmentUnconfirmed;
+  const canOperateThread = allowed && live;
   const syncError = props.detailError !== null;
   // A thread this client is creating has nothing older to sync, and cached messages only sync on
   // a connected host. One that reads live can still be behind while its socket has not answered
@@ -1631,9 +1676,14 @@ function ThreadRouteContent(
               environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
               originLabel={headerOriginLabel}
               gitControls={threadGitControlProps}
+              live={live}
               activityMenu={activityMenu}
               hasThreadCwd={selectedThreadCwd !== null}
-              cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
+              cwd={
+                requiresWorktreePath
+                  ? (selectedThreadWorktreePath ?? selectedThreadCwd)
+                  : selectedThreadCwd
+              }
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
@@ -1693,7 +1743,7 @@ function ThreadRouteContent(
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
-        canStopThread={stopTarget !== null}
+        canStopThread={canOperateThread && stopTarget !== null}
         queuedRunEdit={composer.queuedRunEdit}
         composerDraftKey={composer.composerDraftKey}
         followUpBehavior={composer.followUpBehavior}
@@ -1715,7 +1765,7 @@ function ThreadRouteContent(
         }
         dispatchingMessageId={composer.dispatchingQueuedMessageId}
         layoutVariant={layout.variant}
-        usesAutomaticContentInsets={usesNativeHeaderGlass}
+        usesAutomaticContentInsets={!!props.inspectorPresentation && usesNativeHeaderGlass}
         onOpenConnectionEditor={handleOpenConnectionEditor}
         onChangeDraftMessage={composer.onChangeDraftMessage}
         onPickDraftMedia={composer.onPickDraftMedia}

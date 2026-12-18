@@ -1,3 +1,4 @@
+import { TetScreen } from "./nostreka/TetScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -681,6 +682,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     IssueFilterSearch: createNativeStackScreen({
       screen: IssueFilterSearchScreen,
       options: SEARCH_SHEET_ROUTE,
+    }),
+    Tet: createNativeStackScreen({
+      screen: TetScreen,
+      linking: "tet",
+      options: { ...pageRoute(), headerShown: false },
     }),
     Thread: createNativeStackScreen({
       screen: ThreadRouteScreen,

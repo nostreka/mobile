@@ -8010,7 +8010,13 @@
   "82aeb2358dc16045": ["Väntar på ", ["groups"]],
   "1bd9dfcadea4c554": ["Kör ", ["groups"]],
   "5caab9cd43475707": ["Väntar på dig · ", ["kind"]],
-  "ece450a743ee54dc": ["Väntar på dig · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Väntar på dig · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Behöver dig",
   "94d9357656f20c22": ["Väntar på dig · ", ["tasks"]],
   "d0a56145cb89b208": "Väntar på en subagent",
@@ -11289,14 +11295,8 @@
   "7464b878a45eda77": "Poster om krascher vid start sparas bara i App Store- och TestFlight-versioner.",
   "b769ecfb64585798": "Kraschrapporter",
   "dc7bb245682702c3": "Skicka kraschrapporter",
-  "e98d7b1583b5057c": [
-    "När appen ansluter till en dator via ",
-    ["product"],
-    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till T3 Code-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
-  ],
   "93eb8ae0bf209025": "Läser kraschloggen…",
   "4429ccae147b2b2f": "Klistra in rapporten i ett GitHub-ärende. Den innehåller appversionen, JavaScript-felmeddelandet och komponentstacken. Felmeddelanden kan citera värden från appen, så läs igenom den innan du delar den.",
-  "58df920ec2681250": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till T3 Code-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
   "1dd993097b000338": "Kunde inte visa diffen",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "6303d25312581389": "Försök med diffen igen",
@@ -13602,7 +13602,14 @@
   "9f93cd2411723c4a": "Tryck länge på en tråd. Välj ”Mer” → ”Lägg till i grupp” eller ”Mer” → ”Grupp” om tråden redan ingår i en grupp. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "3842b7c563d94e76": "Tryck länge på en tråd. Öppna ”Mer” och sedan ”Organisera” om det visas. Välj ”Lägg till i grupp” eller ”Flytta till grupp”. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " tråd"], "other": [["shown"], " trådar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " tråd"],
+        "other": [["shown"], " trådar"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Visar gruppens trådar.",
@@ -14359,5 +14366,59 @@
   "1200e62a6d540c14": [["hop"], " · Inte kontrollerad"],
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
-  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
+  "9257b06619db825a": [
+    "Förbered kontexten medan agenten arbetar med ",
+    ["providers"],
+    ". För ",
+    ["openCode"],
+    " börjar ändringarna gälla nästa gång Nostreka AI startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
+  ],
+  "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
+  "a8085dafb74a001e": "Connect a computer to send",
+  "bc6d7c6f8a892c2c": "Computer",
+  "04dabc257b87d035": [
+    "När appen ansluter till en dator via ",
+    ["product"],
+    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till Nostreka AI-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
+  ],
+  "995e0ac3e7b7edc9": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till Nostreka AI-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
+  "80eea8bf570080ab": "Review",
+  "cbc8c349c33c0b8b": "More",
+  "6e35f9ef9bf19209": "Reference",
+  "0b1aed47e0f18560": "No attached locations",
+  "96d8f9fffa133370": "Show question",
+  "2809aeaf6482b9b8": "Your answer",
+  "fd519610d7264524": "Could not send your answer.",
+  "0c74d1bfbb308dbd": "Answer",
+  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "c56a4580f0c9da13": "Connect to give this device access to Tet.",
+  "d99136a4ca38b013": "Access denied",
+  "047f62321e538983": "Reconnect to refresh",
+  "13de75e54231d1f7": "Live",
+  "a4d91bc0a1e947e0": "Nostreka Connect",
+  "3bff4a8f46aeb986": "Load older messages",
+  "7566f56ca0c89f26": "Cancel queued message",
+  "83905fcc2d3a9d62": "Message Tet",
+  "d7d74ac6a9f96f6a": "Stop",
+  "a30cf22729b62ba6": "Queue",
+  "cc61c0e08d01bcfe": "All",
+  "cf89c8609f7d9be1": "Questions",
+  "8e87a705b94895b2": "Running",
+  "c622afd991021d67": "Reconnect to refresh cached threads.",
+  "0f5b427987aa98b9": "Draft",
+  "a4758da622191505": "No questions",
+  "7bdb30c106f8f080": "No running threads",
+  "53a8473c6782e4a9": "No threads",
+  "a400c4040bb2a105": "Approval",
+  "cd510d9826cff631": "Question",
+  "33db9717f03232b4": "Unread",
+  "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "02f197645a3b43fa": "Incomplete history",
+  "a6ad4bd4a7fdbbef": "Locations",
+  "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7f99ddf764e1c1fd": "Back to changes",
+  "2d7d1b0c9cbc05bf": "Partial diff",
+  "d3c19fd240e2519d": "Can operate",
+  "4a4069fc71b25dbe": "Open Tet"
 }

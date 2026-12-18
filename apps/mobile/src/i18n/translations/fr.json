@@ -8124,7 +8124,13 @@
   "82aeb2358dc16045": ["En attente de ", ["groups"]],
   "1bd9dfcadea4c554": ["Exécution de ", ["groups"]],
   "5caab9cd43475707": ["En attente de toi · ", ["kind"]],
-  "ece450a743ee54dc": ["En attente de toi · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "En attente de toi · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Attend ton action",
   "94d9357656f20c22": ["En attente de toi · ", ["tasks"]],
   "d0a56145cb89b208": "En attente d’un sous-agent",
@@ -11430,14 +11436,8 @@
   "7464b878a45eda77": "Les plantages au démarrage ne sont enregistrés que dans les builds de l’App Store et de TestFlight.",
   "b769ecfb64585798": "Rapports de plantage",
   "dc7bb245682702c3": "Envoyer les rapports de plantage",
-  "e98d7b1583b5057c": [
-    "Quand l’app se connecte à un ordinateur via ",
-    ["product"],
-    ", elle envoie à l’équipe T3 Code la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
-  ],
   "93eb8ae0bf209025": "Lecture du journal des plantages…",
   "4429ccae147b2b2f": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
-  "58df920ec2681250": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe T3 Code le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
   "1dd993097b000338": "Impossible d’afficher le diff",
   "9f5803fbf9c4c9f2": "Essayez de recharger la vue du diff.",
   "6303d25312581389": "Recharger le diff",
@@ -13771,7 +13771,14 @@
   "9f93cd2411723c4a": "Appuyez longuement sur un fil. Choisissez « Plus » → « Ajouter au groupe » ou, s’il est déjà groupé, « Plus » → « Groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "3842b7c563d94e76": "Appuyez longuement sur un fil. Dans « Plus » puis « Organiser » si présent, choisissez « Ajouter au groupe » ou « Déplacer vers le groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " fil"], "other": [["shown"], " fils"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests : ", ["count"]],
   "3e9a8eef15d24479": "Affiche les fils du groupe.",
@@ -14552,5 +14559,59 @@
   "1200e62a6d540c14": [["hop"], " · Non vérifié"],
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
-  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
+  "9257b06619db825a": [
+    "Prépare le contexte pendant que l’agent travaille avec ",
+    ["providers"],
+    ". Pour ",
+    ["openCode"],
+    ", les changements prennent effet au prochain démarrage du serveur par Nostreka AI. Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
+  ],
+  "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
+  "a8085dafb74a001e": "Connect a computer to send",
+  "bc6d7c6f8a892c2c": "Computer",
+  "04dabc257b87d035": [
+    "Quand l’app se connecte à un ordinateur via ",
+    ["product"],
+    ", elle envoie à l’équipe Nostreka AI la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
+  ],
+  "995e0ac3e7b7edc9": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe Nostreka AI le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
+  "80eea8bf570080ab": "Review",
+  "cbc8c349c33c0b8b": "More",
+  "6e35f9ef9bf19209": "Reference",
+  "0b1aed47e0f18560": "No attached locations",
+  "96d8f9fffa133370": "Show question",
+  "2809aeaf6482b9b8": "Your answer",
+  "fd519610d7264524": "Could not send your answer.",
+  "0c74d1bfbb308dbd": "Answer",
+  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "c56a4580f0c9da13": "Connect to give this device access to Tet.",
+  "d99136a4ca38b013": "Access denied",
+  "047f62321e538983": "Reconnect to refresh",
+  "13de75e54231d1f7": "Live",
+  "a4d91bc0a1e947e0": "Nostreka Connect",
+  "3bff4a8f46aeb986": "Load older messages",
+  "7566f56ca0c89f26": "Cancel queued message",
+  "83905fcc2d3a9d62": "Message Tet",
+  "d7d74ac6a9f96f6a": "Stop",
+  "a30cf22729b62ba6": "Queue",
+  "cc61c0e08d01bcfe": "All",
+  "cf89c8609f7d9be1": "Questions",
+  "8e87a705b94895b2": "Running",
+  "c622afd991021d67": "Reconnect to refresh cached threads.",
+  "0f5b427987aa98b9": "Draft",
+  "a4758da622191505": "No questions",
+  "7bdb30c106f8f080": "No running threads",
+  "53a8473c6782e4a9": "No threads",
+  "a400c4040bb2a105": "Approval",
+  "cd510d9826cff631": "Question",
+  "33db9717f03232b4": "Unread",
+  "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "02f197645a3b43fa": "Incomplete history",
+  "a6ad4bd4a7fdbbef": "Locations",
+  "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7f99ddf764e1c1fd": "Back to changes",
+  "2d7d1b0c9cbc05bf": "Partial diff",
+  "d3c19fd240e2519d": "Can operate",
+  "4a4069fc71b25dbe": "Open Tet"
 }

@@ -1,0 +1,317 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
+import {
+  AuthFilesystemReadScope,
+  AuthTerminalOperateScope,
+  AuthTerminalReadScope,
+  type ConversationRangeDiffInput,
+  type EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { AppBarMenuItem } from "../components/ui/AppBar.types";
+import { Menu } from "../components/ui/Menu";
+import { menuActionsFromAppBarItems, findAppBarMenuItem } from "../components/ui/menuActionItems";
+import { stagePendingTerminalLaunch } from "../features/terminal/terminalLaunchContext";
+import { uuidv4 } from "../lib/uuid";
+import { useEnvironmentQuery } from "../state/query";
+import { conversationLocationEnvironment as api } from "../state/review";
+import { useEnvironmentScope } from "../state/session";
+import { useAtomCommand } from "../state/use-atom-command";
+import { useLandscapeColors } from "./Landscape";
+
+function Action({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      disabled={disabled}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{ padding: 11, opacity: disabled ? 0.45 : 1 }}
+    >
+      <Text numberOfLines={1} style={{ color: colors.accent, fontWeight: "600", maxWidth: 215 }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Changes({
+  environmentId,
+  threadId,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [range, setRange] = useState<ConversationRangeDiffInput | null>(null);
+  const changes = useEnvironmentQuery(api.changes({ environmentId, input: { threadId } }));
+  const patch = useEnvironmentQuery(range ? api.rangeDiff({ environmentId, input: range }) : null);
+  if (range)
+    return (
+      <>
+        <Action label={gt`Back to changes`} onPress={() => setRange(null)} />
+        {patch.data?.truncated ? (
+          <Text style={{ color: colors.question }}>{gt`Partial diff`}</Text>
+        ) : null}
+        <Text selectable style={{ color: colors.text, fontSize: 13 }}>
+          {patch.error ??
+            patch.data?.diff ??
+            (patch.isSuccess ? gt`Diff unavailable` : gt`Loading…`)}
+        </Text>
+      </>
+    );
+  return (
+    <>
+      <Action label={gt`Refresh`} onPress={changes.refresh} />
+      {changes.error || !changes.data?.repositories.length ? (
+        <Text style={{ color: colors.muted }}>
+          {changes.error ?? (changes.isSuccess ? gt`No changes` : gt`Loading…`)}
+        </Text>
+      ) : null}
+      {changes.data?.limits.map((limit) => (
+        <Text key={limit} style={{ color: colors.question }}>
+          {limit}
+        </Text>
+      ))}
+      {changes.data?.repositories.map((repo) => (
+        <View key={repo.id} style={{ gap: 8 }}>
+          <Text style={{ fontWeight: "600", fontSize: 18, color: colors.text }}>{repo.name}</Text>
+          {repo.locations.map((location) => (
+            <View key={location.threadId + location.locationId}>
+              <Text selectable style={{ color: colors.muted }}>
+                {[location.branch, location.cwd, location.availability].filter(Boolean).join(" · ")}
+              </Text>
+              {location.coverage.hasCoverageGaps || location.coverage.error ? (
+                <Text style={{ color: colors.question }}>
+                  {location.coverage.error ?? gt`Incomplete history`}
+                </Text>
+              ) : null}
+              {location.ranges.map((item) => (
+                <Action
+                  key={item.id}
+                  label={item.title}
+                  onPress={() =>
+                    setRange({
+                      threadId,
+                      locationId: location.locationId,
+                      fromCommit: item.fromCommit,
+                      toCommit: item.toCommit,
+                    })
+                  }
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+export function ProTools({
+  environmentId,
+  threadId: rawId,
+  cwd: defaultCwd,
+  items,
+}: {
+  environmentId: EnvironmentId;
+  threadId: string;
+  cwd: string | null;
+  items: readonly AppBarMenuItem[];
+}) {
+  const threadId = ThreadId.make(rawId);
+  const target = { environmentId, threadId };
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const navigation = useNavigation();
+  const [panel, setPanel] = useState<"locations" | "changes" | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const locations = useEnvironmentQuery(api.locations({ environmentId, input: { threadId } }));
+  const retry = useAtomCommand(api.retry);
+  const allowed = useAtomValue(api.retry.permissionAtom(environmentId));
+  const read = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const terminalRead = useEnvironmentScope(environmentId, AuthTerminalReadScope);
+  const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const attachments =
+    locations.data?.attachments.filter((item) => item.attachment.detachedAt === null) ?? [];
+  const active =
+    attachments.find((item) => item.location.id === selected) ??
+    attachments.find((item) => item.attachment.role === "working") ??
+    attachments[0];
+  const cwd = active?.location.cwd ?? defaultCwd;
+  const operations = locations.data?.operations.filter((item) => item.status !== "ready") ?? [];
+  const close = () => setPanel(null);
+  const openTerminal = () => {
+    if (!cwd) return;
+    if (!active) {
+      navigation.navigate("ThreadTerminal", target);
+      return;
+    }
+    const launchTarget = { ...target, terminalId: uuidv4() };
+    stagePendingTerminalLaunch({
+      target: launchTarget,
+      launch: { cwd, worktreePath: active.attachment.worktreePath },
+    });
+    navigation.navigate("ThreadTerminal", launchTarget);
+  };
+  return (
+    <>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ alignItems: "center", paddingHorizontal: 6 }}
+      >
+        {locations.data || locations.error ? (
+          <Action
+            label={[
+              active?.repository?.displayName ??
+                active?.location.cwd.split("/").pop() ??
+                gt`Locations`,
+              active?.branch,
+              operations.length || locations.error ? "!" : null,
+              "▾",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            onPress={() => {
+              locations.refresh();
+              setPanel("locations");
+            }}
+          />
+        ) : null}
+        {locations.data ? (
+          <Action label={gt`Changes`} disabled={!read} onPress={() => setPanel("changes")} />
+        ) : null}
+        <Action
+          label={gt`Review`}
+          disabled={!read || !cwd}
+          onPress={() =>
+            navigation.navigate("ThreadReview", {
+              ...target,
+              ...(active ? { cwd: active.location.cwd } : {}),
+            })
+          }
+        />
+        <Action
+          label={gt`Files`}
+          disabled={!read || !cwd}
+          onPress={() => {
+            if (cwd) navigation.navigate("ThreadFiles", { ...target, cwd });
+          }}
+        />
+        <Action
+          label={gt`Terminal`}
+          disabled={
+            !terminalRead ||
+            !cwd ||
+            (!!active && (!terminalOperate || active.attachment.role === "reference"))
+          }
+          onPress={openTerminal}
+        />
+        {items.length ? (
+          <Menu
+            actions={menuActionsFromAppBarItems(items)}
+            onPressAction={({ nativeEvent }) =>
+              findAppBarMenuItem(items, nativeEvent.event)?.onPress()
+            }
+          >
+            <View style={{ padding: 12 }}>
+              <Text style={{ color: colors.accent }}>{gt`More`}</Text>
+            </View>
+          </Menu>
+        ) : null}
+      </ScrollView>
+      {panel ? (
+        <Modal onRequestClose={close} animationType="none">
+          <SafeAreaView style={{ flex: 1, paddingHorizontal: 16, backgroundColor: colors.paper }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text style={{ fontSize: 20, fontWeight: "600", color: colors.text }}>
+                {panel === "locations" ? gt`Locations` : gt`Changes`}
+              </Text>
+              <Action label={gt`Close`} onPress={close} />
+            </View>
+            <ScrollView contentContainerStyle={{ gap: 16, paddingVertical: 16 }}>
+              {panel === "changes" ? (
+                <Changes {...target} />
+              ) : (
+                <>
+                  <Action label={gt`Refresh`} onPress={locations.refresh} />
+                  {locations.error ? (
+                    <Text style={{ color: colors.question }}>{locations.error}</Text>
+                  ) : null}
+                  {attachments.map((item) => (
+                    <Pressable
+                      key={item.attachment.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: item === active }}
+                      onPress={() => {
+                        setSelected(item.location.id);
+                        close();
+                      }}
+                      style={{ gap: 6, paddingVertical: 8 }}
+                    >
+                      <Text
+                        style={{
+                          color: item === active ? colors.accent : colors.text,
+                          fontWeight: "600",
+                        }}
+                      >
+                        {[
+                          item.repository?.displayName ?? item.location.cwd.split("/").pop(),
+                          item.branch,
+                          item.attachment.role === "working" ? gt`Working` : gt`Reference`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                      <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
+                    </Pressable>
+                  ))}
+                  {!attachments.length && !operations.length && !locations.error ? (
+                    <Text style={{ color: colors.muted }}>{gt`No attached locations`}</Text>
+                  ) : null}
+                  {operations.map((item) => (
+                    <View key={item.commandId}>
+                      <Text style={{ color: colors.text }}>{item.error ?? item.status}</Text>
+                      {item.status === "failed" ? (
+                        <Action
+                          label={gt`Retry`}
+                          disabled={!allowed}
+                          onPress={() =>
+                            void retry({
+                              environmentId,
+                              input: { threadId, commandId: item.commandId },
+                            })
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  ))}
+                </>
+              )}
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+      ) : null}
+    </>
+  );
+}

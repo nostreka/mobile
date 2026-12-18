@@ -16,13 +16,14 @@ export function draftThreadShell(
   input: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
-    readonly projectId: ProjectId;
+    readonly projectId: ProjectId | null;
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
     readonly interactionMode: ProviderInteractionMode;
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
+    readonly queuedTitle?: string;
   },
   resolve: MessageResolver = mSource,
 ) {
@@ -30,7 +31,7 @@ export function draftThreadShell(
   return presentThreadShell(input.environmentId, {
     id: input.threadId,
     projectId: input.projectId,
-    title: resolve(msg("New thread")),
+    title: input.queuedTitle ?? resolve(msg("New thread")),
     providerInstanceId: input.modelSelection.instanceId,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,
@@ -47,7 +48,7 @@ export function draftThreadShell(
     activeProviderThreadId: null,
     latestRunId: null,
     activeRunId: null,
-    status: "idle",
+    status: input.queuedTitle === undefined ? "idle" : "preparing",
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: timestamp,

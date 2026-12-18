@@ -1,3 +1,4 @@
+import { createContext, use } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { deriveReportedModelSelection } from "@t3tools/client-runtime/state/thread-execution";
 
@@ -120,14 +121,25 @@ export function useProjects(): ReadonlyArray<EnvironmentProject> {
   return useAtomValue(environmentProjects.projectsAtom);
 }
 
+type Shells = ReadonlyArray<EnvironmentThreadShell>;
+export const ThreadListFilterContext = createContext<(threads: Shells) => Shells>(
+  (threads) => threads,
+);
+export function useHostThreads(threads: Shells) {
+  const filter = use(ThreadListFilterContext);
+  return filter(threads);
+}
+
 export function useThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(environmentThreadShells.threadShellsAtom);
+  return useHostThreads(useAtomValue(environmentThreadShells.threadShellsAtom));
 }
 
 /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
 export function useVisibleThreadShells(enabled = true): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(
-    enabled ? environmentThreadShells.visibleThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
+  return useHostThreads(
+    useAtomValue(
+      enabled ? environmentThreadShells.visibleThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
+    ),
   );
 }
 
@@ -138,7 +150,7 @@ const destinationThreadShellsAtom = quietThreadShellList(
 
 /** Visible thread shells held through streaming ticks and recorded opens. */
 export function useDestinationThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(destinationThreadShellsAtom);
+  return useHostThreads(useAtomValue(destinationThreadShellsAtom));
 }
 
 // Only the command palette reads this, and it mounts only while open, so it reseeds from live
@@ -150,7 +162,7 @@ const paletteThreadShellsAtom = quietThreadShellList(
 
 /** Visible thread shells held through streaming ticks while mounted. */
 export function usePaletteThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(paletteThreadShellsAtom);
+  return useHostThreads(useAtomValue(paletteThreadShellsAtom));
 }
 
 export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | null {
@@ -163,7 +175,7 @@ export function useDelegatedUnderParent(): ReadonlySet<string> {
 }
 
 export function useNavigationThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
+  return useHostThreads(useAtomValue(environmentThreadShells.navigationThreadShellsAtom));
 }
 
 export function useProject(ref: ScopedProjectRef | null): EnvironmentProject | null {

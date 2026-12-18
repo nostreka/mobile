@@ -1,3 +1,6 @@
+import { feedVisibility } from "../../nostreka/shell";
+import { use } from "react";
+import { ConversationContext } from "../../nostreka/conversationContext";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -643,16 +646,20 @@ function ThreadDetailBody(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const toolCallVisibility = AsyncResult.isSuccess(preferences)
-    ? (preferences.value.toolCallVisibility ?? "showAll")
-    : "showAll";
+  const conversation = use(ConversationContext);
+  const pro = conversation?.pro ?? true;
+  const toolCallVisibility = conversation
+    ? feedVisibility(pro)
+    : AsyncResult.isSuccess(preferences)
+      ? (preferences.value.toolCallVisibility ?? "showAll")
+      : "showAll";
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
-  const agentsSegment = resolveSubagentPillSegment(turnSubagents, messages);
+  const agentsSegment = pro ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -699,10 +706,11 @@ function ThreadDetailBody(
   });
   const unsnoozeThread = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
   const unsettleThread = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
-  const canTriageThread = !useEnvironmentScopeDenied(
+  const triageDenied = useEnvironmentScopeDenied(
     props.environmentId,
     AuthOrchestrationOperateScope,
   );
+  const canTriageThread = !triageDenied && props.canOperateThread;
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const anyRunStop = useAtomValue(
     props.selectedThreadDetailRef === null
@@ -719,6 +727,7 @@ function ThreadDetailBody(
   });
   const canForceStop =
     useAtomValue(orchestrationEnvironment.forceStopThread.permissionAtom(props.environmentId)) &&
+    props.canOperateThread &&
     props.serverConfig?.environment.capabilities.threadForceStop === true;
   const [forceStoppingKey, setForceStoppingKey] = useState<string | null>(null);
   // The run that ignored Stop, so a confirmation left open cannot hit a newer run.
@@ -1075,8 +1084,8 @@ function ThreadDetailBody(
     showWorkingControl ||
     queuedCount > 0 ||
     agentsSegment !== null ||
-    devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    (pro && devicePreviewCount > 0) ||
+    (pro && browserTabCount > 0);
   const selectedThreadFeed = props.selectedThreadFeed;
   const quietVisibleTurnItems = useQuietVisibleTurnItems(
     selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null,
@@ -1735,19 +1744,20 @@ function ThreadDetailBody(
     detailRef: props.selectedThreadDetailRef,
     workspaceRoot: props.threadCwd,
     childThreadInputs,
-    onOpenAgents: hasSubagents
-      ? () => {
-          Keyboard.dismiss();
-          if (props.onOpenAgentsInspector) {
-            props.onOpenAgentsInspector();
-            return;
+    onOpenAgents:
+      pro && hasSubagents
+        ? () => {
+            Keyboard.dismiss();
+            if (props.onOpenAgentsInspector) {
+              props.onOpenAgentsInspector();
+              return;
+            }
+            navigation.navigate("ThreadAgents", {
+              environmentId: props.environmentId,
+              threadId: props.selectedThread.id,
+            });
           }
-          navigation.navigate("ThreadAgents", {
-            environmentId: props.environmentId,
-            threadId: props.selectedThread.id,
-          });
-        }
-      : undefined,
+        : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
     footer: props.missingWorkspace ? (
@@ -1946,12 +1956,12 @@ function ThreadDetailBody(
                     }
                     lift={floatingControlLift}
                     devicePreview={
-                      devicePreviewCount > 0
+                      pro && devicePreviewCount > 0
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
                         : null
                     }
                     browserPreview={
-                      browserTabCount > 0
+                      pro && browserTabCount > 0
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }

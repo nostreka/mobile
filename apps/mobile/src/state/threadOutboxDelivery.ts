@@ -1086,7 +1086,7 @@ export function createThreadOutboxDelivery(): {
   const sendQueuedCreation = Effect.fn("ThreadOutbox.sendQueuedCreation")(function* (
     queuedMessage: QueuedThreadMessage,
     creation: QueuedThreadCreation,
-    projectCwd: string,
+    projectCwd: string | null,
   ) {
     const initialMessages = yield* Effect.promise(() => getMessages());
     const hasAccess = () =>
@@ -1177,7 +1177,7 @@ export function createThreadOutboxDelivery(): {
     const launched = launchedCreations.get(persistedMessage.messageId);
     if (launched?.revision === deliveryRevision) {
       workspace = launched.workspace;
-    } else if (creation.pullRequestReference) {
+    } else if (creation.pullRequestReference && projectCwd !== null) {
       const checkout = yield* deliveryCommand(gitEnvironment.preparePullRequestThread, {
         environmentId: queuedMessage.environmentId,
         input: { cwd: projectCwd, reference: creation.pullRequestReference, mode: "worktree" },
@@ -1443,7 +1443,7 @@ export function createThreadOutboxDelivery(): {
       if (!isQueuedThreadCreationSendable(nextQueuedMessage)) {
         return { _tag: "Wait" };
       }
-      if (creationProjectCwd === null && shellStatus !== "live") {
+      if (creation.projectId !== null && creationProjectCwd === null && shellStatus !== "live") {
         return { _tag: "Wait" };
       }
     }
@@ -1497,7 +1497,7 @@ export function createThreadOutboxDelivery(): {
         );
       }
       if (creation !== undefined) {
-        return yield* creationProjectCwd !== null
+        return yield* creation.projectId === null || creationProjectCwd !== null
           ? sendQueuedCreation(nextQueuedMessage, creation, creationProjectCwd)
           : removeQueuedMessage("[thread-outbox] dropped pending task for a missing project");
       }

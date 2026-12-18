@@ -1,5 +1,6 @@
 export type NewTaskDraftRouteParams = {
   readonly requestId?: string;
+  readonly projectless?: boolean;
   readonly environmentId?: string | string[];
   readonly projectId?: string | string[];
   readonly branch?: string | null;

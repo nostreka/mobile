@@ -518,7 +518,7 @@ export interface ComposerDraft {
 
 export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
+  readonly projectId: ProjectId | null;
   readonly createdAt: string;
 }
 
@@ -570,7 +570,7 @@ const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
 
 const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
-  projectId: ProjectIdSchema,
+  projectId: Schema.NullOr(ProjectIdSchema),
   createdAt: Schema.String,
 });
 
@@ -2155,7 +2155,7 @@ export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | und
 
 export function retargetNewTaskDraft(
   draftKey: string,
-  project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
+  project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId | null },
   options?: { readonly keepPullRequestWorkspace?: boolean; readonly keepWorktreeBase?: boolean },
 ): void {
   updateComposerDrafts((current) => {

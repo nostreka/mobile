@@ -24,6 +24,10 @@ import { FullWindowOverlay } from "react-native-screens";
 import { Image } from "expo-image";
 import { nostrekaIcon } from "./components/brandAssets";
 import { prepareAssetCache } from "./nostreka/hostRouter";
+import { nostrekaTetClient } from "./nostreka/tetClient";
+import { ThreadListFilterContext } from "./state/entities";
+import { useThreadListFilter } from "./nostreka/useReading";
+import { nostrekaOfflineWindow } from "./nostreka/offlineWindow";
 import { nostrekaConnectSession } from "./nostreka/connectSession";
 import { useConnectSession } from "./nostreka/useConnectSession";
 
@@ -231,7 +235,9 @@ function installForegroundReturns(): () => void {
   let backgrounded = AppState.currentState === "background";
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "background") backgrounded = true;
-    if (state !== "active" || !backgrounded) return;
+    if (state !== "active") return;
+    nostrekaOfflineWindow.refresh();
+    if (!backgrounded) return;
     backgrounded = false;
     void nostrekaConnectSession.handleAppForeground().catch(() => {});
     appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
@@ -239,6 +245,8 @@ function installForegroundReturns(): () => void {
   return () => subscription.remove();
 }
 
+nostrekaOfflineWindow.start();
+nostrekaTetClient.start();
 void prepareAssetCache().catch(() => {});
 void nostrekaConnectSession.initialize().catch(() => {
   console.warn("Nostreka Connect could not restore the device profile.");
@@ -394,6 +402,7 @@ export default function App() {
 function AppContent() {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
+  const filter = useThreadListFilter();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
   useEffect(() => {
@@ -405,40 +414,42 @@ function AppContent() {
 
   return (
     <>
-      <ConnectLaunch />
-      <QuickActionsLanguage />
-      <SubscriptionUsageCoordinator />
-      <ConnectDeviceApprovalCoordinator />
-      <GestureHandlerRootView
-        className="flex-1"
-        onTouchStartCapture={perfProbe?.touchStart}
-        onTouchEndCapture={perfProbe?.touchEnd}
-        onTouchCancelCapture={perfProbe?.touchEnd}
-      >
-        <KeyboardProvider statusBarTranslucent>
-          <SafeAreaProvider>
-            <StatusBar barStyle={themeAppearance === "dark" ? "light-content" : "dark-content"} />
-            {/* native-stack needs the theme's dark flag to select dark native headers. */}
-            <GlobalVoiceInputControl>
-              <NativeLayoutMetricsProvider>
-                <Navigation
-                  ref={attachRootNavigation}
-                  linking={appLinking}
-                  onReady={handleNavigationReady}
-                  theme={navigationTheme}
-                  onStateChange={handleNavigationStateChange}
-                />
-                <Dialog.Host />
-                <ThreadArrangementHost />
-                <AccountSheetHost />
-                <ProjectChipIconRasterizer />
-              </NativeLayoutMetricsProvider>
-            </GlobalVoiceInputControl>
-            <OverlayPortalHost />
-            <PrivacyCover />
-          </SafeAreaProvider>
-        </KeyboardProvider>
-      </GestureHandlerRootView>
+      <ThreadListFilterContext value={filter}>
+        <ConnectLaunch />
+        <QuickActionsLanguage />
+        <SubscriptionUsageCoordinator />
+        <ConnectDeviceApprovalCoordinator />
+        <GestureHandlerRootView
+          className="flex-1"
+          onTouchStartCapture={perfProbe?.touchStart}
+          onTouchEndCapture={perfProbe?.touchEnd}
+          onTouchCancelCapture={perfProbe?.touchEnd}
+        >
+          <KeyboardProvider statusBarTranslucent>
+            <SafeAreaProvider>
+              <StatusBar barStyle={themeAppearance === "dark" ? "light-content" : "dark-content"} />
+              {/* native-stack needs the theme's dark flag to select dark native headers. */}
+              <GlobalVoiceInputControl>
+                <NativeLayoutMetricsProvider>
+                  <Navigation
+                    ref={attachRootNavigation}
+                    linking={appLinking}
+                    onReady={handleNavigationReady}
+                    theme={navigationTheme}
+                    onStateChange={handleNavigationStateChange}
+                  />
+                  <Dialog.Host />
+                  <ThreadArrangementHost />
+                  <AccountSheetHost />
+                  <ProjectChipIconRasterizer />
+                </NativeLayoutMetricsProvider>
+              </GlobalVoiceInputControl>
+              <OverlayPortalHost />
+              <PrivacyCover />
+            </SafeAreaProvider>
+          </KeyboardProvider>
+        </GestureHandlerRootView>
+      </ThreadListFilterContext>
     </>
   );
 }

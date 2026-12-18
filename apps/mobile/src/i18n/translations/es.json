@@ -8077,7 +8077,13 @@
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "1bd9dfcadea4c554": ["Ejecutando ", ["groups"]],
   "5caab9cd43475707": ["Esperándote · ", ["kind"]],
-  "ece450a743ee54dc": ["Esperándote · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Te necesita",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
   "d0a56145cb89b208": "Esperando a un subagente",
@@ -11380,14 +11386,8 @@
   "7464b878a45eda77": "Los registros de fallos al iniciar solo se guardan en las compilaciones de la tienda y de TestFlight.",
   "b769ecfb64585798": "Informes de fallos",
   "dc7bb245682702c3": "Enviar informes de fallos",
-  "e98d7b1583b5057c": [
-    "Cuando la app se conecta a un ordenador mediante ",
-    ["product"],
-    ", envía al equipo de T3 Code cuánto tardó cada paso, el tipo de error, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
-  ],
   "93eb8ae0bf209025": "Leyendo el registro de fallos…",
   "4429ccae147b2b2f": "Pega el informe en una incidencia de GitHub. Contiene la versión de la app, el mensaje de error de JavaScript y la pila de componentes. Los mensajes de error pueden citar valores de la app, así que revísalo antes de compartirlo.",
-  "58df920ec2681250": "Cuando la app falla o encuentra un error, envía al equipo de T3 Code el mensaje de error, la traza de la pila, la versión de la app y el modelo y la versión del sistema del dispositivo. Cada inicio también envía tiempos de arranque. Los informes llevan un ID aleatorio para esta instalación.",
   "1dd993097b000338": "No se pudo mostrar el diff",
   "9f5803fbf9c4c9f2": "Prueba a cargar de nuevo la vista del diff.",
   "6303d25312581389": "Reintentar diff",
@@ -13726,7 +13726,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",
@@ -14507,5 +14514,59 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "9257b06619db825a": [
+    "Prepara el contexto mientras el agente trabaja con ",
+    ["providers"],
+    ". En ",
+    ["openCode"],
+    ", los cambios se aplican la próxima vez que Nostreka AI inicia el servidor. En pruebas con Codex, las pausas pasaron de 7–8 segundos a unos 20 ms. Codex necesita compactación remota v2 y aplica los cambios en el siguiente turno."
+  ],
+  "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
+  "a8085dafb74a001e": "Connect a computer to send",
+  "bc6d7c6f8a892c2c": "Computer",
+  "04dabc257b87d035": [
+    "Cuando la app se conecta a un ordenador mediante ",
+    ["product"],
+    ", envía al equipo de Nostreka AI cuánto tardó cada paso, el tipo de error, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
+  ],
+  "995e0ac3e7b7edc9": "Cuando la app falla o encuentra un error, envía al equipo de Nostreka AI el mensaje de error, la traza de la pila, la versión de la app y el modelo y la versión del sistema del dispositivo. Cada inicio también envía tiempos de arranque. Los informes llevan un ID aleatorio para esta instalación.",
+  "80eea8bf570080ab": "Review",
+  "cbc8c349c33c0b8b": "More",
+  "6e35f9ef9bf19209": "Reference",
+  "0b1aed47e0f18560": "No attached locations",
+  "96d8f9fffa133370": "Show question",
+  "2809aeaf6482b9b8": "Your answer",
+  "fd519610d7264524": "Could not send your answer.",
+  "0c74d1bfbb308dbd": "Answer",
+  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "c56a4580f0c9da13": "Connect to give this device access to Tet.",
+  "d99136a4ca38b013": "Access denied",
+  "047f62321e538983": "Reconnect to refresh",
+  "13de75e54231d1f7": "Live",
+  "a4d91bc0a1e947e0": "Nostreka Connect",
+  "3bff4a8f46aeb986": "Load older messages",
+  "7566f56ca0c89f26": "Cancel queued message",
+  "83905fcc2d3a9d62": "Message Tet",
+  "d7d74ac6a9f96f6a": "Stop",
+  "a30cf22729b62ba6": "Queue",
+  "cc61c0e08d01bcfe": "All",
+  "cf89c8609f7d9be1": "Questions",
+  "8e87a705b94895b2": "Running",
+  "c622afd991021d67": "Reconnect to refresh cached threads.",
+  "0f5b427987aa98b9": "Draft",
+  "a4758da622191505": "No questions",
+  "7bdb30c106f8f080": "No running threads",
+  "53a8473c6782e4a9": "No threads",
+  "a400c4040bb2a105": "Approval",
+  "cd510d9826cff631": "Question",
+  "33db9717f03232b4": "Unread",
+  "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "02f197645a3b43fa": "Incomplete history",
+  "a6ad4bd4a7fdbbef": "Locations",
+  "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7f99ddf764e1c1fd": "Back to changes",
+  "2d7d1b0c9cbc05bf": "Partial diff",
+  "d3c19fd240e2519d": "Can operate",
+  "4a4069fc71b25dbe": "Open Tet"
 }

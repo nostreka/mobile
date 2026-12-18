@@ -47,6 +47,7 @@ const NO_TURN_DIFFS_ATOM = Atom.make<Readonly<Record<number, string>>>({}).pipe(
 
 export function useReviewSections(input: {
   readonly enabled?: boolean;
+  readonly cwd?: string | undefined;
   readonly environmentId?: EnvironmentId;
   readonly threadId?: ThreadId;
   readonly reviewCache: ReviewCacheForThread;
@@ -74,7 +75,8 @@ export function useReviewSections(input: {
   );
   const { canReadFiles } = fileAccess;
   const selectedThread = useSelectedThreadProjection();
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const { selectedThreadCwd: defaultCwd } = useSelectedThreadWorktree();
+  const selectedThreadCwd = input.cwd ?? defaultCwd;
   const { selectedThreadProject } = useThreadSelection();
   const atomRegistry = useContext(RegistryContext);
   const diffPreviewQuery = (sourceKind: ReviewGitSectionKind) =>
@@ -125,7 +127,9 @@ export function useReviewSections(input: {
   );
 
   const readyCheckpoints = getReadyReviewCheckpoints(
-    selectedThread === null ? [] : deriveThreadCheckpointSummaries(selectedThread.projection),
+    selectedThread === null || (input.cwd !== undefined && input.cwd !== defaultCwd)
+      ? []
+      : deriveThreadCheckpointSummaries(selectedThread.projection),
   );
   const checkpointBySectionId = new Map(
     readyCheckpoints.map((checkpoint) => [getReviewSectionIdForCheckpoint(checkpoint), checkpoint]),

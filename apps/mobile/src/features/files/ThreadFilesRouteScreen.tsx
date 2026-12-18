@@ -537,7 +537,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     }
     const params = {
       environmentId: String(environmentId),
-      ...(threadId === null ? { cwd, projectName } : { threadId: String(threadId) }),
+      ...(threadId === null ? { cwd, projectName } : { threadId: String(threadId), cwd }),
       path: path.split("/").filter((segment) => segment.length > 0),
     };
     if (threadId === null) {

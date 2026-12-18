@@ -1,3 +1,4 @@
+import { ConversationContext } from "../../nostreka/conversationContext";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -652,9 +653,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.sendBlockedReason ??
     (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
+  const conversation = use(ConversationContext);
   // Dictation adds the content and lifts its own lock before the queued send runs.
   const canSendAfterDictation =
-    (props.canOperateThread || props.connectionState !== "connected") &&
+    props.canOperateThread &&
     !contextImports[composerDraftKey] &&
     props.interactionLocked !== true &&
     queuedEdit?.saving !== true &&
@@ -710,7 +712,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onEditorFocusChange?.(false);
   };
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
-    if (isSubmissionLocked || sendBlockedReason !== null) return;
+    if (!props.canOperateThread || isSubmissionLocked || sendBlockedReason !== null) return;
     // Native can accept a paste before the render that disables Send.
     if (nativePasteSubmit.deferSend(followUp)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
@@ -1244,8 +1246,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   className="min-w-0 shrink flex-row items-center"
                   entering={compactEditor.toolbarControlsEntering}
                 >
-                  {compactControl}
-                  {modelControl}
+                  {conversation?.pro !== false ? compactControl : null}
+                  {!conversation || (conversation.pro && !props.isDraft) ? modelControl : null}
                 </Animated.View>
                 <ComposerDictationButton
                   size={usesLargeControls ? "large" : "regular"}

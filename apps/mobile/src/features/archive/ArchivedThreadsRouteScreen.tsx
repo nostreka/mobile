@@ -3,8 +3,9 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useMemo, useState } from "react";
+import { use, useCallback, useMemo, useState } from "react";
 
+import { ThreadListFilterContext } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useArchivedThreadListActions } from "../home/useThreadListActions";
 import {
@@ -61,6 +62,7 @@ export function ArchivedThreadsRouteScreen() {
     [environments],
   );
   const { error, isLoading, refresh, snapshots } = useArchivedThreadSnapshots(environmentIds);
+  const filter = use(ThreadListFilterContext);
   const groups = useMemo(
     () =>
       buildArchivedThreadGroups({
@@ -69,8 +71,10 @@ export function ArchivedThreadsRouteScreen() {
         environmentId: activeSelectedEnvironmentId,
         searchQuery,
         sortOrder,
-      }),
-    [activeSelectedEnvironmentId, environmentLabels, searchQuery, snapshots, sortOrder],
+      })
+        .map((group) => ({ ...group, threads: filter(group.threads) }))
+        .filter((group) => group.threads.length > 0),
+    [activeSelectedEnvironmentId, environmentLabels, searchQuery, snapshots, sortOrder, filter],
   );
   const refreshChangedEnvironment = (thread: { readonly environmentId: EnvironmentId }) => {
     refreshArchivedThreadsForEnvironment(thread.environmentId);

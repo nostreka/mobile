@@ -125,7 +125,7 @@ export function buildPendingNewTasks(
   const tasks: PendingNewTask[] = [];
   for (const message of input.queuedMessages) {
     // Listing a creation already being sent would flash an "Unsent" row.
-    if (!message.creation || isQueuedCreationSending(message, input.sendGate)) {
+    if (message.creation?.projectId == null || isQueuedCreationSending(message, input.sendGate)) {
       continue;
     }
     tasks.push({
@@ -143,7 +143,11 @@ export function buildPendingNewTasks(
     });
   }
   for (const [draftKey, draft] of Object.entries(input.drafts)) {
-    if (!isNewTaskDraftKey(draftKey) || !draft.project || !composerDraftHasUserContent(draft)) {
+    if (
+      !isNewTaskDraftKey(draftKey) ||
+      draft.project?.projectId == null ||
+      !composerDraftHasUserContent(draft)
+    ) {
       continue;
     }
     tasks.push({

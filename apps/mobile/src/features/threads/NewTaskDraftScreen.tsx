@@ -1,3 +1,4 @@
+import { draftScreenDefaults } from "./draft-screen-defaults";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
@@ -1081,6 +1082,7 @@ export function NewTaskDraftScreen(props: {
   return (
     <>
       <ThreadScreenBinding
+        {...draftScreenDefaults}
         environmentId={selectedProject.environmentId}
         header={
           <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
@@ -1094,8 +1096,6 @@ export function NewTaskDraftScreen(props: {
         }}
         canOperateThread={canOperate}
         selectedThread={thread}
-        selectedThreadDetailRef={null}
-        contentPresentation={{ kind: "ready" }}
         screenTone={connectionTone(
           connectionState,
           environmentRuntime?.connectionAwaitingApproval === true,
@@ -1105,35 +1105,10 @@ export function NewTaskDraftScreen(props: {
           environmentRuntime ? runtimeConnectionErrorText(environmentRuntime, m) : null
         }
         environmentLabel={selectedEnvironmentLabel}
-        feedbackSubmissions={[]}
-        onDismissFeedback={() => {}}
-        selectedThreadFeed={[]}
-        activityRun={null}
-        activeWorkStartedAt={null}
-        isCompacting={false}
-        creationState={null}
-        activePendingApproval={null}
-        activePendingApprovals={[]}
-        respondingApprovalId={null}
-        activePendingUserInput={null}
-        activePendingUserInputDrafts={{}}
-        activePendingUserInputAnswers={null}
-        respondingUserInputId={null}
         connectionStateLabel={connectionState}
-        activeThreadBusy={false}
-        canStopThread={false}
-        queuedRunEdit={null}
         composerDraftKey={flow.draftKey}
-        followUpBehavior="queue"
-        canSteerActiveTurn={false}
-        isSavingQueuedEdit={false}
-        onCancelQueuedRunEdit={() => {}}
-        onRemoveQueuedEditAttachment={() => {}}
         projectWorkspaceRoot={selectedProject.workspaceRoot}
         threadCwd={flow.workspaceCwd}
-        selectedThreadQueueCount={0}
-        queuedMessages={[]}
-        dispatchingMessageId={null}
         serverConfig={selectedEnvironmentServerConfig}
         usesAutomaticContentInsets
         onOpenConnectionEditor={() => navigation.navigate("Connections")}
@@ -1143,18 +1118,9 @@ export function NewTaskDraftScreen(props: {
         onNativePasteImages={handleNativePasteImages}
         onNativePasteText={handleNativePasteText}
         onRemoveDraftImage={flow.removeAttachment}
-        onStopThread={() => {}}
-        onResumeQueue={null}
         onSendMessage={handleStart}
-        offersSideChat={false}
-        onSendCommand={async () => null}
         onReconnectEnvironment={() => onReconnectEnvironment(selectedProject.environmentId)}
         canSwitchThreadProvider
-        onRespondToApproval={async () => {}}
-        onSelectUserInputOption={() => {}}
-        onChangeUserInputCustomAnswer={() => {}}
-        onSubmitUserInput={async () => {}}
-        onDismissUserInput={async () => {}}
       />
     </>
   );

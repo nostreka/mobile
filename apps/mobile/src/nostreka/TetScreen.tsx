@@ -1,0 +1,413 @@
+import { LegendList } from "@legendapp/list/react-native";
+import { NativeScrollView } from "../native/NativeScrollViewMarker";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import {
+  buildPendingUserInputAnswers,
+  setPendingUserInputCustomAnswer,
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
+  type PendingUserInputQuestion,
+} from "@t3tools/client-runtime/state/pending-user-input";
+import { useGT } from "gt-react-native";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSharedValue } from "react-native-reanimated";
+import { brandHeading } from "../components/brandAssets";
+import { SymbolView } from "../components/ui/AppSymbol";
+import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
+import { uuidv4 } from "../lib/uuid";
+import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
+import { TetAvatar } from "./TetAvatar";
+import {
+  nostrekaTetClient as tet,
+  type TetContactFollow,
+  type TetContactQuestion,
+  type TetSendParams,
+} from "./tetClient";
+import { useCacheLabel, useOfflineWindow } from "./useReading";
+import { useConnectSession } from "./useConnectSession";
+
+function Action({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.action}
+    >
+      <Text
+        style={{
+          color: disabled ? colors.muted : colors.accent,
+          fontWeight: "600",
+          opacity: disabled ? 0.6 : 1,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+type Question = PendingUserInputQuestion & { question?: string };
+function isQuestion(value: unknown): value is Question {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "options" in value &&
+    Array.isArray(value.options)
+  );
+}
+
+function TetQuestion({
+  request,
+  threadId,
+  disabled,
+}: {
+  request: TetContactQuestion;
+  threadId: string;
+  disabled: boolean;
+}) {
+  const colors = useLandscapeColors();
+  const gt = useGT();
+  const [hidden, setHidden] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const questions = request.questions.filter(isQuestion);
+  const [fields, setFields] = useState<Record<string, PendingUserInputDraftAnswer>>(() =>
+    Object.fromEntries(questions.map((q) => [q.id, { customAnswer: q.initialAnswer ?? "" }])),
+  );
+  const answers =
+    questions.length && questions.length === request.questions.length
+      ? buildPendingUserInputAnswers(questions, fields)
+      : null;
+  const submit = async () => {
+    if (!answers || sending || disabled) return;
+    setSending(true);
+    setFailed(false);
+    try {
+      await tet.respondTet({ targetThreadId: threadId, requestId: request.id, answers });
+      setHidden(true);
+    } catch {
+      setSending(false);
+      setFailed(true);
+    }
+  };
+  if (hidden) return <Action label={gt`Show question`} onPress={() => setHidden(false)} />;
+  return (
+    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+      <Text style={{ color: colors.text, fontWeight: "600" }}>{request.prompt}</Text>
+      {questions.map((q) => (
+        <View key={q.id} style={{ gap: 4 }}>
+          {q.question && q.question !== request.prompt ? (
+            <Text style={{ color: colors.text }}>{q.question}</Text>
+          ) : null}
+          {q.options.map((option) => {
+            const value = option.value ?? option.label;
+            const selected = fields[q.id]?.selectedOptionValues?.includes(value);
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                disabled={sending}
+                onPress={() =>
+                  setFields({
+                    ...fields,
+                    [q.id]: togglePendingUserInputOptionSelection(q, fields[q.id], value),
+                  })
+                }
+                style={[
+                  styles.action,
+                  { borderRadius: 12, backgroundColor: selected ? colors.selected : undefined },
+                ]}
+              >
+                <Text style={{ color: selected ? colors.accent : colors.text }}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+          {q.allowCustomAnswer === false ? null : (
+            <TextInput
+              multiline
+              editable={!sending}
+              value={fields[q.id]?.customAnswer}
+              placeholder={gt`Your answer`}
+              placeholderTextColor={colors.muted}
+              style={[styles.input, { backgroundColor: colors.selected, color: colors.text }]}
+              onChangeText={(value) =>
+                setFields({
+                  ...fields,
+                  [q.id]: setPendingUserInputCustomAnswer(q, fields[q.id], value),
+                })
+              }
+            />
+          )}
+        </View>
+      ))}
+      {failed ? (
+        <Text style={{ color: colors.danger }}>{gt`Could not send your answer.`}</Text>
+      ) : null}
+      <View style={styles.actions}>
+        <Action label={gt`Hide`} onPress={() => setHidden(true)} />
+        <Action
+          label={gt`Answer`}
+          disabled={disabled || sending || !answers}
+          onPress={() => void submit()}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function TetScreen() {
+  const { contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { session } = useOfflineWindow();
+  const connected = useConnectSession().phase === "connected";
+  const cacheLabel = useCacheLabel(session.lastVerifiedAtMs);
+  const navigation = useNavigation();
+  const back = useWorkspaceBackNavigation();
+  const follow = useRef<TetContactFollow | null>(null);
+  const linked = grant !== "none";
+  useFocusEffect(
+    useCallback(() => {
+      if (!linked) return;
+      const subscription = tet.followContact("personal");
+      follow.current = subscription;
+      return () => {
+        follow.current = null;
+        subscription.stop();
+      };
+    }, [linked]),
+  );
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { bottom, left, right } = useSafeAreaInsets();
+  const scroll = useSharedValue(0);
+  const [text, setText] = useState("");
+  const draft = useRef<TetSendParams | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const denied = contact.status === "denied";
+  const live = connected && grant === "online" && contact.status === "live";
+  const expired = !live && session.expired;
+  const page = linked && !denied && !expired ? contact.page : null;
+  const disabled = !live || busy || !page || page.readOnly || page.archived === true;
+  const run = async (operation: () => Promise<unknown>) => {
+    if (disabled) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await operation();
+    } catch {
+      setError(gt`Could not confirm the action. Try again.`);
+    }
+    setBusy(false);
+  };
+  const send = () =>
+    run(async () => {
+      const message = text.trim();
+      if (!message) return;
+      const payload =
+        draft.current?.text === message
+          ? draft.current
+          : { commandId: uuidv4(), text: message, ...(page?.running ? { queue: true } : {}) };
+      draft.current = payload;
+      await tet.sendTet(payload);
+      draft.current = null;
+      setText((current) => (current === text ? "" : current));
+    });
+  const status = !linked
+    ? gt`Connect to give this device access to Tet.`
+    : denied
+      ? gt`Access denied`
+      : contact.status === "connecting" && grant === "online"
+        ? gt`Connecting…`
+        : expired
+          ? gt`Reconnect to refresh`
+          : !live
+            ? cacheLabel
+            : page?.readOnly || page?.archived
+              ? gt`Read only`
+              : page?.running
+                ? gt`Working`
+                : gt`Live`;
+  const name = "Tet";
+  const targetRun = page?.running ? page.steerRunId : null;
+  const threadId = page?.ref?.threadId;
+  return (
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
+    >
+      <Landscape scroll={scroll}>
+        <Pressable
+          style={styles.action}
+          accessibilityLabel={gt`Threads`}
+          accessibilityRole="button"
+          onPress={back}
+        >
+          <SymbolView name="chevron.left" size={20} tintColor={colors.text} />
+        </Pressable>
+        <TetAvatar page={page} size={38} />
+        <View style={{ flex: 1 }}>
+          <Text style={[brandHeading, { color: colors.text, fontSize: 20 }]}>{name}</Text>
+          <Text style={{ color: colors.text, fontSize: 13 }}>{status}</Text>
+        </View>
+      </Landscape>
+      {!linked || denied ? (
+        <View style={{ paddingTop: TRAVEL }}>
+          <Action
+            label={gt`Nostreka Connect`}
+            onPress={() => navigation.navigate("ConnectOnboarding")}
+          />
+        </View>
+      ) : null}
+      <LegendList
+        renderScrollComponent={NativeScrollView}
+        key={page ? "contact" : "connecting"}
+        initialScrollAtEnd
+        maintainScrollAtEnd
+        maintainVisibleContentPosition
+        extraData={{ disabled, colors }}
+        keyExtractor={(item) => item.id}
+        data={page?.messages ?? []}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: TRAVEL, paddingBottom: 12 }}
+
+        onScroll={({ nativeEvent: e }) =>
+          scroll.set(Math.min(TRAVEL, Math.max(0, e.contentOffset.y)))
+        }
+        scrollEventThrottle={16}
+        ListHeaderComponent={
+          page?.hasOlder ? (
+            <Action
+              label={gt`Load older messages`}
+              disabled={!live || contact.loadingOlder}
+              onPress={() => follow.current?.older()}
+            />
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <View
+            style={[
+              styles.message,
+              item.role === "user" && {
+                backgroundColor: colors.surface,
+                alignSelf: "flex-end",
+                borderRadius: 18,
+              },
+            ]}
+          >
+            <Text style={{ color: colors.muted, fontSize: 12 }}>
+              {item.author} · {new Date(item.createdAt).toLocaleString()}
+            </Text>
+            <Text selectable style={{ color: colors.text, fontSize: 16, lineHeight: 23 }}>
+              {item.text}
+              {item.streaming ? " ▍" : ""}
+            </Text>
+            {item.files.map((file) => (
+              <Text
+                key={file.id}
+                style={{
+                  backgroundColor: colors.selected,
+                  color: colors.accent,
+                  padding: 8,
+                  borderRadius: 10,
+                }}
+              >
+                {file.name}
+              </Text>
+            ))}
+            {item.queuedRunId ? (
+              <Action
+                label={gt`Cancel queued message`}
+                disabled={disabled}
+                onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
+              />
+            ) : null}
+          </View>
+        )}
+      />
+      {threadId && page?.requests.length ? (
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: "42%", flexGrow: 0 }}>
+          {page.requests.map((request) => (
+            <TetQuestion
+              key={JSON.stringify([threadId, request])}
+              threadId={threadId}
+              request={request}
+              disabled={disabled}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
+      {error ? <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>{error}</Text> : null}
+      {linked && !denied ? (
+        <View
+          style={[
+            styles.actions,
+            { paddingBottom: Math.max(bottom, 8), paddingHorizontal: 12, paddingTop: 8 },
+          ]}
+        >
+          <TextInput
+            multiline
+            placeholder={gt`Message Tet`}
+            placeholderTextColor={colors.muted}
+            value={text}
+            onChangeText={setText}
+            style={[
+              styles.input,
+              { flex: 1, color: colors.text, backgroundColor: colors.selected },
+            ]}
+          />
+          {targetRun ? (
+            <Action
+              label={gt`Stop`}
+              disabled={disabled}
+              onPress={() => void run(() => tet.stopTet(targetRun))}
+            />
+          ) : null}
+          <Action
+            label={page?.running ? gt`Queue` : gt`Send`}
+            disabled={disabled || !text.trim()}
+            onPress={() => void send()}
+          />
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  message: { gap: 6, padding: 12, marginBottom: 8, maxWidth: "94%" },
+  actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  action: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  input: {
+    minHeight: 46,
+    maxHeight: 124,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 16,
+    borderRadius: 20,
+  },
+  card: { padding: 14, marginHorizontal: 12, borderRadius: 18, gap: 8 },
+});
