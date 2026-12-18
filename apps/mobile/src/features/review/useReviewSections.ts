@@ -11,6 +11,7 @@ import { msg, useMessages } from "gt-react-native";
 import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/thread-checkpoints";
 import type { EnvironmentId, ReviewDiffPreviewSource, ThreadId } from "@t3tools/contracts";
 
+import { useThreadAccess } from "../../nostreka/useReading";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useCheckpointDiff } from "../../state/queries";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -54,14 +55,17 @@ export function useReviewSections(input: {
 }) {
   const { environmentId, reviewCache, threadId } = input;
   const messages = useMessages();
-  const enabled = input.enabled ?? true;
+  const { live, readable } = useThreadAccess(environmentId);
+  const enabled = live && (input.enabled ?? true);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const defaultSection = AsyncResult.isSuccess(preferences)
     ? preferences.value.reviewDefaultSection
     : undefined;
   const fileAccessSession = useEnvironmentQuery(
-    environmentId === undefined ? null : environmentSession.sessionStateAtom(environmentId),
+    !readable || environmentId === undefined
+      ? null
+      : environmentSession.sessionStateAtom(environmentId),
   );
   const fileEnvironment = useEnvironmentPresentation(environmentId ?? null);
   const fileAccess = resolveFilesystemReadAccess(
@@ -87,7 +91,7 @@ export function useReviewSections(input: {
         })
       : null;
   const gitStatus = useEnvironmentQuery(
-    enabled && environmentId !== undefined && selectedThreadCwd !== null
+    canReadFiles && enabled && environmentId !== undefined && selectedThreadCwd !== null
       ? vcsEnvironment.status({ environmentId, input: { cwd: selectedThreadCwd } })
       : null,
   );
@@ -103,7 +107,7 @@ export function useReviewSections(input: {
   );
   const branchPreview = useEnvironmentQuery(diffPreviewQuery("branch-range"));
   const lastGitSections = useAtomValue(
-    environmentId !== undefined && selectedThreadCwd !== null
+    readable && canReadFiles && environmentId !== undefined && selectedThreadCwd !== null
       ? lastReviewGitSectionsAtom(environmentId, selectedThreadCwd)
       : NO_GIT_SECTIONS_ATOM,
   );
@@ -121,13 +125,16 @@ export function useReviewSections(input: {
   );
 
   const lastTurnDiffs = useAtomValue(
-    environmentId !== undefined && threadId !== undefined
+    readable && canReadFiles && environmentId !== undefined && threadId !== undefined
       ? lastReviewTurnDiffsAtom(environmentId, threadId)
       : NO_TURN_DIFFS_ATOM,
   );
 
   const readyCheckpoints = getReadyReviewCheckpoints(
-    selectedThread === null || (input.cwd !== undefined && input.cwd !== defaultCwd)
+    !readable ||
+      !canReadFiles ||
+      selectedThread === null ||
+      (input.cwd !== undefined && input.cwd !== defaultCwd)
       ? []
       : deriveThreadCheckpointSummaries(selectedThread.projection),
   );
@@ -136,17 +143,19 @@ export function useReviewSections(input: {
   );
   // Turns show their last answered diff; the active turn's live query below overrides it.
   // Section ids and the selection do not depend on the live query, so they are resolved first.
-  const cachedSections = buildReviewSectionItems({
-    checkpoints: readyCheckpoints,
-    gitSections: canReadFiles || fileAccess.isPending ? gitSections : [],
-    turnDiffById: reviewTurnDiffsBySectionId(readyCheckpoints, lastTurnDiffs),
-    gitSectionStates: {
-      "working-tree": gitSectionState(fileAccess.isPending, workingTreePreview),
-      "branch-range": gitSectionState(fileAccess.isPending, branchPreview),
-    },
-    ...(selectedThreadProject ? { rootName: selectedThreadProject.title } : {}),
-    resolve: messages,
-  });
+  const cachedSections = !readable
+    ? []
+    : buildReviewSectionItems({
+        checkpoints: readyCheckpoints,
+        gitSections: canReadFiles || fileAccess.isPending ? gitSections : [],
+        turnDiffById: reviewTurnDiffsBySectionId(readyCheckpoints, lastTurnDiffs),
+        gitSectionStates: {
+          "working-tree": gitSectionState(fileAccess.isPending, workingTreePreview),
+          "branch-range": gitSectionState(fileAccess.isPending, branchPreview),
+        },
+        ...(selectedThreadProject ? { rootName: selectedThreadProject.title } : {}),
+        resolve: messages,
+      });
   const selectedSectionId = resolveReviewSelectedSectionId(
     cachedSections,
     reviewCache.selectedSectionId,

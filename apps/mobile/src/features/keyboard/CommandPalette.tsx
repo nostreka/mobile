@@ -437,14 +437,11 @@ export function CommandPalette(props: {
     const projectByKey = new Map(
       projects.map((project) => [scopedProjectKey(project.environmentId, project.id), project]),
     );
-    const activeProject = activeThread
-      ? projectByKey.get(scopedProjectKey(activeThread.environmentId, activeThread.projectId))
-      : null;
-    if (activeProject) {
+    if (activeThread) {
       actions.unshift({
         key: "newThread",
         kind: "action",
-        title: gt`New thread in ${{ project: activeProject.title }}`,
+        title: gt`New thread`,
         searchTerms: ["new task", "chat", "create"],
         run: () =>
           selectDetail({
@@ -452,9 +449,8 @@ export function CommandPalette(props: {
             params: {
               draft: {
                 requestId: uuidv4(),
-                environmentId: activeProject.environmentId,
-                projectId: activeProject.id,
-                title: activeProject.title,
+                environmentId: activeThread.environmentId,
+                projectless: true,
               },
             },
           }),
@@ -535,8 +531,7 @@ export function CommandPalette(props: {
                 draft: {
                   requestId: uuidv4(),
                   environmentId: project.environmentId,
-                  projectId: project.id,
-                  title: project.title,
+                  projectless: true,
                 },
               },
             }),

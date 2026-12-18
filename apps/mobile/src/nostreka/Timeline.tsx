@@ -1,4 +1,4 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
@@ -18,26 +18,28 @@ import { useSelectWorkspaceTab } from "../features/layout/workspace/useSelectWor
 import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
+import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
-import { timeline, visibleHostThreads, type TimelineFilter } from "./shell";
+import { liveSearchHosts, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
+import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
 import { nostrekaTetClient } from "./tetClient";
-import { useContactThreads, useReading } from "./useReading";
+import { useContactThreads, useOfflineWindow, useReading } from "./useReading";
 
 function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const colors = useLandscapeColors();
   const name = "Tet";
-  const { window, online } = useReading();
+  const window = useOfflineWindow();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.button}>
       <TetAvatar
         page={
           snapshot.grant === "none" ||
           snapshot.contact.status === "denied" ||
-          (!online && window.session.expired)
+          window.environments.get(TET_CONTACT_KEY)?.expired !== false
             ? null
             : snapshot.contact.page
         }
@@ -68,19 +70,21 @@ export function Timeline({
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
-  const { hosts, state, window, online } = useReading();
+  const { hosts, state, window } = useReading();
   const contacts = useContactThreads();
   const available = visibleHostThreads(threads, contacts, state);
-  const expired =
-    (!online && window.session.expired) ||
-    threads.some((thread) => state(thread.environmentId) === "expired");
+  const expired = threads.some((thread) => state(thread.environmentId) === "expired");
+  const liveHosts = liveSearchHosts(
+    hosts.map((host) => host.environmentId),
+    state,
+  );
+  const partial =
+    liveHosts.length < hosts.length ||
+    expired ||
+    available.some((thread) => state(thread.environmentId) !== "live");
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const fullSearch =
-    search?.trim() &&
-    filter === "all" &&
-    online &&
-    !expired &&
-    hosts.every((host) => state(host.environmentId) === "live");
+    search?.trim() && filter === "all" && liveHosts.length > 0 && contacts !== null;
   const list = timeline(available, filter, search ?? "", state);
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const now = useNowMinuteMs(visible);
@@ -89,15 +93,16 @@ export function Timeline({
   const section = search === null ? filter : "search";
   const [start, setStart] = useState(0);
   const switchSection = (next: typeof section) => {
+    positions.current[section] = Math.max(0, scroll.get());
     const y = positions.current[next];
     setStart(y);
-    scroll.set(Math.min(TRAVEL, y));
+    scroll.set(y);
     if (next !== "search") setFilter(next);
   };
   const drafts = useAtomValue(newTaskComposerDraftsAtom);
   const saved = Object.entries(drafts).filter(
     ([key, draft]) =>
-      (draft.project?.projectId === null || key.startsWith("new-task:projectless:")) &&
+      (draft.project?.projectId === null || isProjectlessDraftKey(key)) &&
       (draft.text.trim() || draft.attachments.length) &&
       draft.text.toLocaleLowerCase().includes(search?.toLocaleLowerCase() ?? ""),
   );
@@ -160,9 +165,16 @@ export function Timeline({
         )}
       </Landscape>
       {fullSearch && search ? (
-        <View style={{ flex: 1, paddingTop: TRAVEL }}>{renderSearch(search, setSearch)}</View>
+        <View style={{ flex: 1, paddingTop: TRAVEL }}>
+          {partial ? (
+            <Text
+              style={{ color: colors.muted, padding: 12 }}
+            >{gt`Partial results · some computers are offline`}</Text>
+          ) : null}
+          {renderSearch(search, setSearch)}
+        </View>
       ) : (
-        <LegendList
+        <AnimatedLegendList
           renderScrollComponent={NativeScrollView}
           key={section}
           initialScrollOffset={start}
@@ -173,14 +185,14 @@ export function Timeline({
           keyboardDismissMode="on-drag"
           contentInsetAdjustmentBehavior="never"
           contentContainerStyle={{ paddingTop: TRAVEL, paddingBottom: 10 }}
-          onScroll={({ nativeEvent }) => {
-            const offset = Math.max(0, nativeEvent.contentOffset.y);
-            positions.current[section] = offset;
-            scroll.set(Math.min(TRAVEL, offset));
-          }}
-          scrollEventThrottle={16}
+          sharedValues={{ scrollOffset: scroll }}
           ListHeaderComponent={
             <>
+              {partial && !expired && (search || filter !== "all") ? (
+                <Text
+                  style={{ color: colors.muted, padding: 12 }}
+                >{gt`Partial results · some computers are offline`}</Text>
+              ) : null}
               {expired ? (
                 <Text
                   style={{ color: colors.muted, padding: 16 }}
@@ -214,7 +226,7 @@ export function Timeline({
             </>
           }
           ListEmptyComponent={
-            expired || (filter === "all" && saved.length) ? undefined : (
+            contacts === null || partial || (filter === "all" && saved.length) ? undefined : (
               <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
                 {filter === "questions"
                   ? gt`No questions`
@@ -248,7 +260,9 @@ export function Timeline({
                       ? gt`Unread`
                       : value === "offline" && verified
                         ? gt`Offline · saved ${{ time: relativeTime(new Date(verified).toISOString(), now, m) }}`
-                        : null;
+                        : value === "offline"
+                          ? gt`Offline`
+                          : null;
             return (
               <Pressable
                 accessibilityRole="button"

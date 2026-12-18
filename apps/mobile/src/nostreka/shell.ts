@@ -1,4 +1,7 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
+  threadRuntimeIsActive,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import {
   hasUnseenCompletion,
@@ -21,16 +24,50 @@ export function readingState(
   return "cached";
 }
 
+export function hostReadingState(
+  window: OfflineWindowSnapshot,
+  sessionOnline: boolean,
+  environmentId: string,
+  connectionId: string | undefined,
+  connected: boolean,
+  grantOnline: boolean | undefined,
+): ReadingState {
+  if (connectionId && !connectionId.startsWith("nostreka-connect:")) {
+    return connected ? "live" : "cached";
+  }
+  if (sessionOnline && grantOnline === undefined) return "expired";
+  return readingState(window, sessionOnline, environmentId, connected && grantOnline === true);
+}
+
+export function threadAccess(
+  state: ReadingState,
+  unconfirmed: boolean,
+  read: boolean,
+  operate: boolean,
+) {
+  const readable = read && state !== "expired";
+  const live = readable && state === "live" && !unconfirmed;
+  return { readable, live, canOperate: live && operate };
+}
+
 export function visibleHostThreads(
   threads: readonly EnvironmentThreadShell[],
-  contacts: readonly TetThreadRef[],
+  contacts: readonly TetThreadRef[] | null,
   state: (id: string) => ReadingState,
 ) {
+  if (contacts === null) return [];
   return threads.filter(
     (thread) =>
       !isTetContactThreadIn(contacts, thread.environmentId, thread.id) &&
       state(thread.environmentId) !== "expired",
   );
+}
+
+export function liveSearchHosts<Id extends string>(
+  ids: readonly Id[],
+  state: (id: string) => ReadingState,
+) {
+  return ids.filter((id) => state(id) === "live");
 }
 
 export type TimelineFilter = "all" | "questions" | "running";
@@ -46,29 +83,48 @@ export function timeline(
     .map((thread) => {
       const status = resolveThreadListStatus(thread);
       const date = resolveThreadActivityTimestamp(thread) ?? thread.updatedAt;
-      const value =
-        state(thread.environmentId) !== "live"
-          ? "offline"
-          : status === "input" ||
-              status === "approval" ||
-              status === "action" ||
-              status === "request"
-            ? "questions"
-            : status === "working" || status === "preparing" || status === "waiting"
-              ? "running"
-              : status === "failed" || status === "limited"
-                ? "failed"
-                : hasUnseenCompletion(thread)
-                  ? "unread"
-                  : null;
-      return { thread, date, time: Date.parse(date), value } as const;
+      const live = state(thread.environmentId) === "live";
+      const questions =
+        live &&
+        (status === "input" ||
+          status === "approval" ||
+          status === "action" ||
+          status === "request");
+      const running =
+        live &&
+        (thread.remoteWorking || threadRuntimeIsActive(thread.runtime) || status === "waiting");
+      const value = !live
+        ? "offline"
+        : questions
+          ? "questions"
+          : running
+            ? "running"
+            : status === "failed" || status === "limited"
+              ? "failed"
+              : hasUnseenCompletion(thread)
+                ? "unread"
+                : null;
+      return { thread, date, time: Date.parse(date), value, questions, running } as const;
     });
   return {
-    questions: rows.filter((row) => row.value === "questions").length,
-    running: rows.filter((row) => row.value === "running").length,
-    rows: rows
-      .filter((row) => filter === "all" || row.value === filter)
-      .sort((a, b) => b.time - a.time),
+    questions: rows.filter((row) => row.questions).length,
+    running: rows.filter((row) => row.running).length,
+    rows: rows.filter((row) => filter === "all" || row[filter]).sort((a, b) => b.time - a.time),
+  };
+}
+
+export function proWorkspace<
+  T extends { location: { id: string; cwd: string }; attachment: { role: string } },
+>(attachments: readonly T[], selected: string | null, defaultCwd: string | null) {
+  const active =
+    attachments.find((item) => item.location.id === selected) ??
+    attachments.find((item) => item.attachment.role === "working") ??
+    attachments[0];
+  return {
+    active,
+    cwd: active?.location.cwd ?? defaultCwd,
+    allowDefaultActions:
+      !active || (active.location.cwd === defaultCwd && active.attachment.role === "working"),
   };
 }
 

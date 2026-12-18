@@ -34,7 +34,7 @@ import {
 } from "../lib/modelOptions";
 import { abortComposerDraftOperations } from "../state/composerDraftOperations";
 import { useEnvironmentServerConfig } from "../state/entities";
-import { newTaskDraftKey } from "../state/new-task-draft-key";
+import { projectlessDraftKey } from "../state/new-task-draft-key";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { enqueueThreadOutboxMessage } from "../state/thread-outbox";
 import { useComposerAttachmentActions } from "../state/use-composer-attachment-actions";
@@ -80,8 +80,7 @@ function OfflineEditor({ draftKey }: { draftKey: string }) {
 export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const [metadata] = useState(makeTurnCommandMetadata);
   const draftKey =
-    first(draft.draftId) ??
-    newTaskDraftKey("projectless:" + (draft.requestId ?? metadata.threadId));
+    first(draft.draftId) ?? projectlessDraftKey(draft.requestId ?? metadata.threadId);
   const { hosts, state } = useReading();
   const loaded = useAtomValue(composerDraftsLoadedAtom);
   const connected = hosts.filter((host) => state(host.environmentId) === "live");

@@ -77,20 +77,16 @@ function SidebarSearch({ query, onChange }: { query: string; onChange: (value: s
           draft: {
             requestId: uuidv4(),
             environmentId: String(project.environmentId),
-            projectId: String(project.id),
-            title: project.title,
+            projectless: true,
           },
         })
       }
       onNewThreadOnBranch={(thread: EnvironmentThreadShell) =>
-        thread.projectId &&
         selectThreadRoute({
           draft: {
             requestId: uuidv4(),
             environmentId: String(thread.environmentId),
-            projectId: thread.projectId,
-            branch: thread.branch,
-            worktreePath: thread.worktreePath,
+            projectless: true,
           },
         })
       }

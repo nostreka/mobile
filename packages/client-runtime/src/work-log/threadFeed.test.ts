@@ -1914,6 +1914,24 @@ describe("buildThreadFeed", () => {
     expect(rows(turn, "hideSuccessful")).toEqual(["user", "fold", "step", "failed", "final"]);
     expect(rows(turn, "hideAll")).toEqual(["user", "fold", "step", "final"]);
     expect(rows(turn, "zen")).toEqual(["user", "final"]);
+    const report = {
+      ...step,
+      text: "",
+      attachments: [
+        {
+          type: "file" as const,
+          id: "report",
+          name: "report.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 123,
+        },
+      ],
+    };
+    expect(rows([user, report, passed, { ...final, text: "All done." }], "zen")).toEqual([
+      "user",
+      "step",
+      "final",
+    ]);
     const [steer, answer] = [say("steer", 2, true, true), say("answer", 3)];
     expect(rows([user, steer, answer, final], "zen")).toEqual(["user", "steer", "answer", "final"]);
     const commentary = { ...step, phase: "commentary" as const };

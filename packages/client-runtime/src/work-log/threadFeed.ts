@@ -2200,6 +2200,7 @@ function zenAnswerMessageIds(
     replies
       .filter(
         ({ message, index }) =>
+          message.attachments.length > 0 ||
           keptAnswers.has(message.id) ||
           ((terminal.has(message.id) || foldRetainedAssistantIds.has(message.id)) &&
             index < answeringFrom &&

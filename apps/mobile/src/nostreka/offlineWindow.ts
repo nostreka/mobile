@@ -44,6 +44,7 @@ interface Verification {
 }
 
 const SESSION_KEY = "";
+export const TET_CONTACT_KEY = "\0tet-contact";
 
 const defaultClock: OfflineWindowClock = {
   wallNow: () => Date.now(),
@@ -137,6 +138,7 @@ export class NostrekaOfflineWindow {
       return;
     }
     if (snapshot.phase !== "connected") return;
+    this.#forgetRevokedHosts(snapshot);
     // A connected snapshot follows fresh evidence: a resume, a directory update or a host hello.
     this.#record([
       SESSION_KEY,
@@ -144,6 +146,17 @@ export class NostrekaOfflineWindow {
         host.online && host.environmentId !== null ? [host.environmentId] : [],
       ),
     ]);
+  }
+
+  #forgetRevokedHosts(snapshot: ConnectSessionSnapshot) {
+    if (snapshot.phase !== "connected") return;
+    const authorized = new Set<string | null>(
+      snapshot.authorizedHosts.map((host) => host.environmentId),
+    );
+    for (const key of this.#verifications.keys()) {
+      if (key !== SESSION_KEY && key !== TET_CONTACT_KEY && !authorized.has(key))
+        this.#verifications.delete(key);
+    }
   }
 
   #record(keys: ReadonlyArray<string>): void {
@@ -185,6 +198,7 @@ export class NostrekaOfflineWindow {
       loaded = true;
     }
     if (!loaded) return;
+    this.#forgetRevokedHosts(this.#session.getSnapshot());
     this.#changed();
     // A verification recorded while loading was saved without the loaded ones.
     if (recordedBeforeLoad) this.#persist();

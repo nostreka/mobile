@@ -1,4 +1,5 @@
 import { Conversation } from "../../nostreka/ConversationHeader";
+import { useProLocations } from "../../nostreka/ProTools";
 import { NewThread } from "../../nostreka/NewThread";
 import { useReading, useContactThreads } from "../../nostreka/useReading";
 import { isTetContactThreadIn } from "../../nostreka/tetClient";
@@ -480,7 +481,8 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   const params = props.route.params;
   const host = firstRouteParam(params?.environmentId);
   const thread = firstRouteParam(params?.threadId);
-  const tet = host && thread && isTetContactThreadIn(contacts, host, thread);
+  if (!params?.draft && host && contacts === null) return <OpeningThreadLoadingScreen />;
+  const tet = contacts && host && thread && isTetContactThreadIn(contacts, host, thread);
   if (!params?.draft && host && (tet || state(host) === "expired")) {
     return (
       <>
@@ -788,7 +790,7 @@ function ThreadRouteContent(
   );
   const selectedThreadDetail = useSelectedQuietThreadStructure()?.projection ?? null;
   const detailHistory = useSelectedThreadDetailHistory();
-  const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
+  const { selectedThreadCwd } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
   const composer = useThreadComposerState({
@@ -1536,6 +1538,7 @@ function ThreadRouteContent(
     state(environmentId) === "live" &&
     routeConnectionState === "connected" &&
     !environmentUnconfirmed;
+  const workspace = useProLocations(environmentId, threadId, live, selectedThreadCwd);
   const canOperateThread = allowed && live;
   const syncError = props.detailError !== null;
   // A thread this client is creating has nothing older to sync, and cached messages only sync on
@@ -1639,11 +1642,6 @@ function ThreadRouteContent(
     );
   }
 
-  const requiresWorktreePath =
-    selectedThreadDetail === null ||
-    selectedThreadCreation?.message.creation?.workspaceMode === "worktree" ||
-    selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
-      ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
   return (
     <>
@@ -1679,11 +1677,8 @@ function ThreadRouteContent(
               live={live}
               activityMenu={activityMenu}
               hasThreadCwd={selectedThreadCwd !== null}
-              cwd={
-                requiresWorktreePath
-                  ? (selectedThreadWorktreePath ?? selectedThreadCwd)
-                  : selectedThreadCwd
-              }
+              workspace={workspace}
+              cwd={workspace.cwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
@@ -1756,7 +1751,7 @@ function ThreadRouteContent(
           selectedThread?.workspaceRoot ?? selectedThreadProject?.workspaceRoot ?? null
         }
         threadCwd={selectedThreadCwd}
-        selectedThreadQueueCount={composer.selectedThreadQueueCount}
+        selectedThreadQueueCount={canOperateThread ? composer.selectedThreadQueueCount : 0}
         promptSuggestion={composer.promptSuggestion}
         queuedMessages={
           selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"
@@ -1777,7 +1772,11 @@ function ThreadRouteContent(
         serverConfig={serverConfig}
         onStopThread={handleRequestStopThread}
         missingWorkspace={missingWorkspace}
-        onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
+        onResumeQueue={
+          canOperateThread && composer.canResume && missingWorkspace === null
+            ? handleResumeQueue
+            : null
+        }
         onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}

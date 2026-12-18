@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { nostrekaTetClient } from "../nostreka/tetClient";
 import { appAtomRegistry } from "./atom-registry";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
 import { threadOutboxManager } from "./thread-outbox";
@@ -87,6 +88,17 @@ describe("startOpeningEnvironmentThread", () => {
     });
     startOpeningEnvironmentThread(environmentId, threadId);
     expect(loads).toEqual([threadKey]);
+  });
+
+  it("never prefetches Tet over a host grant during or after contact discovery", () => {
+    const snapshot = nostrekaTetClient.getSnapshot();
+    const read = vi.spyOn(nostrekaTetClient, "getSnapshot");
+    read.mockReturnValueOnce({ ...snapshot, grant: "online", contactThreadsReady: false });
+    startOpeningEnvironmentThread(environmentId, threadId);
+    read.mockReturnValueOnce({ ...snapshot, contactThreads: [{ environmentId, threadId }] });
+    startOpeningEnvironmentThread(environmentId, threadId);
+    read.mockRestore();
+    expect(loads).toEqual([]);
   });
 
   it("loads threads without a pending creation", () => {

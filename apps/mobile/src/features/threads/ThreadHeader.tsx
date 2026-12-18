@@ -1,5 +1,5 @@
 import { use } from "react";
-import { ProTools } from "../../nostreka/ProTools";
+import { ProTools, type useProLocations } from "../../nostreka/ProTools";
 import { useCacheLabel, useOfflineWindow } from "../../nostreka/useReading";
 import { ConversationContext } from "../../nostreka/conversationContext";
 import { ConversationHeader } from "../../nostreka/ConversationHeader";
@@ -55,6 +55,7 @@ export function ThreadHeader(props: {
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
   readonly live?: boolean;
+  readonly workspace?: ReturnType<typeof useProLocations>;
   readonly hasThreadCwd: boolean;
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
@@ -189,12 +190,19 @@ export function ThreadHeader(props: {
         }
         onBack={props.onReturnToThread ?? goBack}
         tools={
-          props.live ? (
+          props.live && props.workspace ? (
             <ProTools
               environmentId={environmentId}
               threadId={String(props.gitControls.threadId)}
-              cwd={props.cwd}
-              items={[...titleMenu, ...menus.flatMap((item) => item.items)]}
+              workspace={props.workspace}
+              items={[
+                ...titleMenu,
+                ...(props.workspace.allowDefaultActions &&
+                !props.workspace.locations.isPending &&
+                !props.workspace.locations.error
+                  ? menus.flatMap((item) => item.items)
+                  : (props.activityMenu?.items ?? [])),
+              ]}
             />
           ) : null
         }

@@ -928,6 +928,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     const destination = {
       environmentId: String(environmentId),
       threadId: String(threadId),
+      ...(cwd === null ? {} : { cwd }),
       path: segments,
     };
     if (directoryPath !== null) navigation.dispatch(StackActions.push("ThreadFile", destination));

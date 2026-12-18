@@ -14195,7 +14195,6 @@
   "898d04352debc06e": "Otwiera wątek",
   "a94f4f487f873c7c": "Szkic",
   "79e1c2414afe8ab5": "Wyśle po ponownym połączeniu",
-  "b0ee53f27b5d15c8": ["Nowy wątek na ", ["branch"]],
   "ae34c537dfc5679e": "Agent zarządzany przez dostawcę",
   "dcdf040dcbb09692": "Ponów przygotowanie obszaru roboczego",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
@@ -15687,6 +15686,8 @@
   "0fa173347d0b3d21": "Na Macu klonuj nowe drzewa robocze z kopii przechowywanej w katalogu domowym Nostreka AI. Jeśli to niemożliwe, Git wykona zwykły checkout. Wyłączenie tej opcji usuwa kopię.",
   "7f99ddf764e1c1fd": "Wróć do zmian",
   "2d7d1b0c9cbc05bf": "Częściowy diff",
-  "d3c19fd240e2519d": "Pełny dostęp",
-  "4a4069fc71b25dbe": "Otwórz Tet"
+  "d3c19fd240e2519d": "Możesz wprowadzać zmiany",
+  "4a4069fc71b25dbe": "Otwórz Tet",
+  "43a4281c909199c9": "Robocza",
+  "98eaf033cd4752b2": "Wyniki są niepełne · część komputerów jest offline"
 }

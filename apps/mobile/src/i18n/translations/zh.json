@@ -12060,7 +12060,6 @@
   "898d04352debc06e": "打开会话",
   "a94f4f487f873c7c": "草稿",
   "79e1c2414afe8ab5": "重新连接后发送",
-  "b0ee53f27b5d15c8": ["在 ", ["branch"], " 分支新建会话"],
   "ae34c537dfc5679e": "由提供方管理的智能体",
   "dcdf040dcbb09692": "重试准备工作区",
   "63023e9894d35df8": [["summary"], "：", ["message"]],
@@ -13399,5 +13398,7 @@
   "7f99ddf764e1c1fd": "Back to changes",
   "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
-  "4a4069fc71b25dbe": "Open Tet"
+  "4a4069fc71b25dbe": "Open Tet",
+  "43a4281c909199c9": "Working",
+  "98eaf033cd4752b2": "Partial results · some computers are offline"
 }

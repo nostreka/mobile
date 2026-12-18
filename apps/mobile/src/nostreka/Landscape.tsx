@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  useDerivedValue,
+  useAnimatedStyle,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, {
   Circle,
@@ -90,7 +94,7 @@ function Ridge({
 }
 
 export function Landscape({
-  scroll,
+  scroll: offset,
   children,
   bottom,
   background,
@@ -100,6 +104,7 @@ export function Landscape({
   bottom?: ReactNode;
   background?: string;
 }) {
+  const scroll = useDerivedValue(() => Math.min(TRAVEL, Math.max(0, offset.get())));
   const { top } = useSafeAreaInsets();
   const { night, paper } = useLandscapeColors();
   const [reduced, setReduced] = useState(true);

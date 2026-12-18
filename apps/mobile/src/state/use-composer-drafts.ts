@@ -67,6 +67,7 @@ import {
   isNewTaskDraftKey,
   newTaskDraftKey,
   parseLegacyNewTaskDraftKey,
+  projectlessDraftKey,
 } from "./new-task-draft-key";
 import {
   decodeQueuedThreadMessage,
@@ -806,6 +807,9 @@ export function migrateLegacyNewTaskDraft(
   now: string,
 ): readonly [key: string, draft: ComposerDraft] {
   const restored = restoreMissingComposerFileReferences(draft);
+  const oldPrefix = "new-task:projectless:";
+  if (key.startsWith(oldPrefix))
+    return [projectlessDraftKey(key.slice(oldPrefix.length)), restored];
   const legacy = draft.project === undefined ? parseLegacyNewTaskDraftKey(key) : null;
   if (legacy === null) {
     return [key, restored];

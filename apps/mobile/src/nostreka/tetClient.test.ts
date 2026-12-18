@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ConnectSessionSnapshot } from "./connectSession";
 import type { NostrekaHostRouter } from "./hostRouter";
 import type { SandboxJsonStore } from "./sandboxStore";
-import { NostrekaTetClient, type TetContactPage } from "./tetClient";
+import { canOpenWorkThread, NostrekaTetClient, type TetContactPage } from "./tetClient";
 
 const HOME = "env-home";
 const CONTACT = { source: "seszat", environmentId: HOME, threadId: "tet-thread" } as const;
@@ -135,9 +135,10 @@ function makeMemoryStorage(initial: unknown = null) {
   };
 }
 
-const nextChange = (client: NostrekaTetClient) =>
+const nextChange = (client: NostrekaTetClient, ready = () => true) =>
   new Promise<void>((resolve) => {
     const unsubscribe = client.subscribe(() => {
+      if (!ready()) return;
       unsubscribe();
       resolve();
     });
@@ -164,15 +165,64 @@ const page = (version: string, ids: ReadonlyArray<string>, hasOlder: boolean): T
 });
 
 describe("NostrekaTetClient", () => {
+  it("blocks host prefetch until the disk exclusion is known and always blocks the contact pair", async () => {
+    const load = Promise.withResolvers<unknown>();
+    const client = new NostrekaTetClient({
+      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+      storage: { ...makeMemoryStorage().store, load: () => load.promise },
+    });
+    client.start();
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(false);
+    const ready = nextChange(client);
+    load.resolve({ version: 1, threads: [CONTACT] });
+    await ready;
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, CONTACT.threadId)).toBe(false);
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(true);
+  });
+
+  it("retains the queued payload and separate answers across navigation until delivery or revocation", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: makeMemoryStorage().store,
+    });
+    client.setText("Hello");
+    client.setAnswer("q1", { a: { customAnswer: "Yes" } });
+    const send = client.sendDraft(true, () => "first");
+    const first = await tet.next();
+    first.answer(503, {});
+    await expect(send).rejects.toMatchObject({ status: 503 });
+    expect(client.getDraft().text).toBe("Hello");
+    expect(client.getDraft().answers.get("q1")?.a?.customAnswer).toBe("Yes");
+    expect(client.getDraft("other").text).toBe("");
+    const retry = client.sendDraft(false, () => "second");
+    const next = await tet.next();
+    expect(next.params).toEqual({ commandId: "first", queue: true, text: "Hello" });
+    next.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    await retry;
+    expect(client.getDraft().pending).toBeUndefined();
+    expect(client.getDraft().text).toBe("");
+    client.setText("Private");
+    session.emit({ phase: "revoked", tetGrant: null });
+    expect(client.getDraft().text).toBe("");
+    expect(client.getDraft().answers.size).toBe(0);
+  });
+
   it("follows the contact over the Tet grant: long poll, older page, backoff, actions, denial", async () => {
     const tet = makeTetOnlyRouter();
     const session = makeSession({ tetGrant: TET_GRANT });
     const storage = makeMemoryStorage();
+    let verifications = 0;
     const waits = makeQueue<{ readonly ms: number; readonly resolve: () => void }>();
     const client = new NostrekaTetClient({
       router: tet.router,
       session,
       storage: storage.store,
+      onContactVerified: () => {
+        verifications++;
+      },
       wait: (ms, signal) =>
         new Promise((resolve, reject) => {
           signal.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
@@ -183,7 +233,7 @@ describe("NostrekaTetClient", () => {
     client.start();
     const catalog = await tet.next();
     expect([catalog.method, catalog.spaceId, catalog.params]).toEqual(["catalog", "personal", {}]);
-    const learned = nextChange(client);
+    const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
     catalog.answer(200, {
       value: {
         homeEnvironmentId: HOME,
@@ -212,6 +262,7 @@ describe("NostrekaTetClient", () => {
     expect(client.getSnapshot().contact).toMatchObject({ status: "live", page: { version: "v1" } });
     unchanged.answer(200, { value: { version: "v1" } });
     const waiting = await tet.next();
+    expect(verifications).toBe(2);
     expect(waiting.params).toEqual({ after: "v1", through: "m2", older: false });
 
     expect(follow.older()).toBe(true);
@@ -341,7 +392,7 @@ describe("NostrekaTetClient", () => {
 
     // Tet has no contact yet and answers before the saved copy loads.
     client.start();
-    const learned = nextChange(client);
+    const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
     (await tet.next()).answer(200, {
       value: { homeEnvironmentId: HOME, available: true, spaces: [], contact: null },
     });

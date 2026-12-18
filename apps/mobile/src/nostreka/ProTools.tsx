@@ -9,7 +9,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
@@ -21,6 +21,8 @@ import { useEnvironmentQuery } from "../state/query";
 import { conversationLocationEnvironment as api } from "../state/review";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { ConversationContext } from "./conversationContext";
+import { proWorkspace } from "./shell";
 import { useLandscapeColors } from "./Landscape";
 
 function Action({
@@ -121,15 +123,46 @@ function Changes({
   );
 }
 
+export function useProLocations(
+  environmentId: EnvironmentId | null,
+  threadId: string | null,
+  live: boolean,
+  defaultCwd: string | null,
+) {
+  const conversation = use(ConversationContext);
+  const [selection, select] = useState<{
+    environmentId: EnvironmentId | null;
+    threadId: string | null;
+    id: string;
+  } | null>(null);
+  const locations = useEnvironmentQuery(
+    live && conversation?.pro && environmentId && threadId
+      ? api.locations({ environmentId, input: { threadId: ThreadId.make(threadId) } })
+      : null,
+  );
+  const attachments =
+    locations.data?.attachments.filter((item) => item.attachment.detachedAt === null) ?? [];
+  const selected =
+    selection && selection.environmentId === environmentId && selection.threadId === threadId
+      ? selection.id
+      : null;
+  return {
+    locations,
+    attachments,
+    setSelected: (id: string) => select({ environmentId, threadId, id }),
+    ...proWorkspace(attachments, selected, defaultCwd),
+  };
+}
+
 export function ProTools({
   environmentId,
   threadId: rawId,
-  cwd: defaultCwd,
+  workspace,
   items,
 }: {
   environmentId: EnvironmentId;
   threadId: string;
-  cwd: string | null;
+  workspace: ReturnType<typeof useProLocations>;
   items: readonly AppBarMenuItem[];
 }) {
   const threadId = ThreadId.make(rawId);
@@ -138,20 +171,13 @@ export function ProTools({
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const [panel, setPanel] = useState<"locations" | "changes" | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const locations = useEnvironmentQuery(api.locations({ environmentId, input: { threadId } }));
+  const { locations, attachments, active, cwd, setSelected } = workspace;
   const retry = useAtomCommand(api.retry);
   const allowed = useAtomValue(api.retry.permissionAtom(environmentId));
   const read = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const terminalRead = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
-  const attachments =
-    locations.data?.attachments.filter((item) => item.attachment.detachedAt === null) ?? [];
-  const active =
-    attachments.find((item) => item.location.id === selected) ??
-    attachments.find((item) => item.attachment.role === "working") ??
-    attachments[0];
-  const cwd = active?.location.cwd ?? defaultCwd;
+  const targeting = !active && (locations.isPending || !!locations.error);
   const operations = locations.data?.operations.filter((item) => item.status !== "ready") ?? [];
   const close = () => setPanel(null);
   const openTerminal = () => {
@@ -197,7 +223,7 @@ export function ProTools({
         ) : null}
         <Action
           label={gt`Review`}
-          disabled={!read || !cwd}
+          disabled={targeting || !read || !cwd}
           onPress={() =>
             navigation.navigate("ThreadReview", {
               ...target,
@@ -207,7 +233,7 @@ export function ProTools({
         />
         <Action
           label={gt`Files`}
-          disabled={!read || !cwd}
+          disabled={targeting || !read || !cwd}
           onPress={() => {
             if (cwd) navigation.navigate("ThreadFiles", { ...target, cwd });
           }}
@@ -215,6 +241,7 @@ export function ProTools({
         <Action
           label={gt`Terminal`}
           disabled={
+            targeting ||
             !terminalRead ||
             !cwd ||
             (!!active && (!terminalOperate || active.attachment.role === "reference"))
@@ -278,7 +305,9 @@ export function ProTools({
                         {[
                           item.repository?.displayName ?? item.location.cwd.split("/").pop(),
                           item.branch,
-                          item.attachment.role === "working" ? gt`Working` : gt`Reference`,
+                          item.attachment.role === "working"
+                            ? gt({ context: "editable repository location" })`Working`
+                            : gt`Reference`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}

@@ -17,7 +17,6 @@ import {
   withoutVoiceReferences,
 } from "@t3tools/client-runtime/user-message";
 import {
-  AuthOrchestrationOperateScope,
   type ChatAttachment,
   type EnvironmentId,
   type RunId,
@@ -51,7 +50,7 @@ import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { useThreadAccess } from "../../nostreka/useReading";
 import { assetImageSource } from "../../lib/assetImageSource";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
@@ -142,8 +141,30 @@ function QueuedRunSender(props: {
 }
 
 export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
+  const { live, canOperate } = useThreadAccess(route.params.environmentId);
+  const navigation = useNavigation();
+  const gt = useGT();
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <View collapsable={false} className="flex-1 bg-sheet">
+        <SheetHeader
+          title={gt({ context: "title of the queued messages sheet" })`Queued`}
+          onClose={() => navigation.goBack()}
+        />
+        {live ? (
+          <LiveQueue target={route.params} canOperate={canOperate} />
+        ) : (
+          <View className="flex-1 items-center justify-center">
+            <Text className="text-foreground-muted">{gt`Reconnect to refresh`}</Text>
+          </View>
+        )}
+      </View>
+    </GestureHandlerRootView>
+  );
+}
+
+function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: boolean }) {
   const theme = useUniwindTheme();
-  const target = route.params;
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const gt = useGT();
@@ -173,7 +194,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const busyRef = useRef(false);
   const queuedRuns = workflow?.queuedRuns ?? [];
-  const canOperate = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
   const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
 
   const hadQueuedRuns = useRef(queuedRuns.length > 0);
@@ -187,7 +207,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   }, [navigation, queuedRuns.length]);
 
   const act = async (runId: RunId, action: QueueAction) => {
-    if (busyRef.current) return;
+    if (!canOperate || busyRef.current) return;
     const index = queuedRuns.findIndex(({ run }) => run.id === runId);
     if (index < 0) return;
     if (action === "edit") {
@@ -275,9 +295,9 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           </Text>
           <Button
             label={gt`Resume queue`}
-            disabled={workspaceMissing || resuming || busyRunId !== null}
+            disabled={!canOperate || workspaceMissing || resuming || busyRunId !== null}
             onPress={async () => {
-              if (workspaceMissing || busyRef.current) return;
+              if (!canOperate || workspaceMissing || busyRef.current) return;
               busyRef.current = true;
               setResuming(true);
               const result = await resumeHeldQueue({
@@ -318,7 +338,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       ) : null}
       {queuedRuns.map(({ run, text, attachments, context, message }, index) => {
         const controls = resolveThreadQueueRowControls({
-          busy: busyRunId !== null,
+          busy: !canOperate || busyRunId !== null,
           canPromoteToSteer:
             !workspaceMissing &&
             (workflow?.canPromoteToSteer ?? false) &&
@@ -335,7 +355,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         return (
           <View key={run.id} className="flex-row items-center bg-sheet">
             <QueueRowSwipeable
-              enabled={busyRunId === null && controls.canDismiss}
+              enabled={canOperate && busyRunId === null && controls.canDismiss}
               background={theme["--color-sheet"]}
               onRemove={() => void act(run.id, "remove")}
             >
@@ -455,16 +475,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   );
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <View collapsable={false} className="flex-1 bg-sheet">
-        <SheetHeader
-          title={gt({ context: "title of the queued messages sheet" })`Queued`}
-          onClose={() => navigation.goBack()}
-        />
-        <ScreenContent>{content}</ScreenContent>
-      </View>
+    <>
+      <ScreenContent>{content}</ScreenContent>
       <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
-    </GestureHandlerRootView>
+    </>
   );
 }
 

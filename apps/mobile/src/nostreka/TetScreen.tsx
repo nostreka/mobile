@@ -1,4 +1,4 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
@@ -24,8 +24,8 @@ import {
   nostrekaTetClient as tet,
   type TetContactFollow,
   type TetContactQuestion,
-  type TetSendParams,
 } from "./tetClient";
+import { TET_CONTACT_KEY } from "./offlineWindow";
 import { useCacheLabel, useOfflineWindow } from "./useReading";
 import { useConnectSession } from "./useConnectSession";
 
@@ -86,9 +86,11 @@ function TetQuestion({
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const questions = request.questions.filter(isQuestion);
-  const [fields, setFields] = useState<Record<string, PendingUserInputDraftAnswer>>(() =>
-    Object.fromEntries(questions.map((q) => [q.id, { customAnswer: q.initialAnswer ?? "" }])),
-  );
+  const draft = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const fields: Record<string, PendingUserInputDraftAnswer> =
+    draft.answers.get(request.id) ??
+    Object.fromEntries(questions.map((q) => [q.id, { customAnswer: q.initialAnswer ?? "" }]));
+  const setFields = (next: typeof fields) => tet.setAnswer(request.id, next);
   const answers =
     questions.length && questions.length === request.questions.length
       ? buildPendingUserInputAnswers(questions, fields)
@@ -99,6 +101,7 @@ function TetQuestion({
     setFailed(false);
     try {
       await tet.respondTet({ targetThreadId: threadId, requestId: request.id, answers });
+      tet.setAnswer(request.id, null);
       setHidden(true);
     } catch {
       setSending(false);
@@ -175,9 +178,9 @@ function TetQuestion({
 
 export function TetScreen() {
   const { contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { session } = useOfflineWindow();
+  const verified = useOfflineWindow().environments.get(TET_CONTACT_KEY);
   const connected = useConnectSession().phase === "connected";
-  const cacheLabel = useCacheLabel(session.lastVerifiedAtMs);
+  const cacheLabel = useCacheLabel(verified?.lastVerifiedAtMs);
   const navigation = useNavigation();
   const back = useWorkspaceBackNavigation();
   const follow = useRef<TetContactFollow | null>(null);
@@ -197,13 +200,12 @@ export function TetScreen() {
   const colors = useLandscapeColors();
   const { bottom, left, right } = useSafeAreaInsets();
   const scroll = useSharedValue(0);
-  const [text, setText] = useState("");
-  const draft = useRef<TetSendParams | null>(null);
+  const { text } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const denied = contact.status === "denied";
   const live = connected && grant === "online" && contact.status === "live";
-  const expired = !live && session.expired;
+  const expired = !verified || verified.expired;
   const page = linked && !denied && !expired ? contact.page : null;
   const disabled = !live || busy || !page || page.readOnly || page.archived === true;
   const run = async (operation: () => Promise<unknown>) => {
@@ -217,19 +219,7 @@ export function TetScreen() {
     }
     setBusy(false);
   };
-  const send = () =>
-    run(async () => {
-      const message = text.trim();
-      if (!message) return;
-      const payload =
-        draft.current?.text === message
-          ? draft.current
-          : { commandId: uuidv4(), text: message, ...(page?.running ? { queue: true } : {}) };
-      draft.current = payload;
-      await tet.sendTet(payload);
-      draft.current = null;
-      setText((current) => (current === text ? "" : current));
-    });
+  const send = () => run(() => tet.sendDraft(page?.running === true, uuidv4));
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
     : denied
@@ -276,7 +266,7 @@ export function TetScreen() {
           />
         </View>
       ) : null}
-      <LegendList
+      <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
         key={page ? "contact" : "connecting"}
         initialScrollAtEnd
@@ -287,11 +277,7 @@ export function TetScreen() {
         data={page?.messages ?? []}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{ paddingHorizontal: 14, paddingTop: TRAVEL, paddingBottom: 12 }}
-
-        onScroll={({ nativeEvent: e }) =>
-          scroll.set(Math.min(TRAVEL, Math.max(0, e.contentOffset.y)))
-        }
-        scrollEventThrottle={16}
+        sharedValues={{ scrollOffset: scroll }}
         ListHeaderComponent={
           page?.hasOlder ? (
             <Action
@@ -367,7 +353,7 @@ export function TetScreen() {
             placeholder={gt`Message Tet`}
             placeholderTextColor={colors.muted}
             value={text}
-            onChangeText={setText}
+            onChangeText={(value) => tet.setText(value)}
             style={[
               styles.input,
               { flex: 1, color: colors.text, backgroundColor: colors.selected },

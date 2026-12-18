@@ -94,14 +94,11 @@ function ThreadSearch({
   const handleSelectThread = (thread: EnvironmentThreadShell) =>
     selectThreadRoute({ environmentId: String(thread.environmentId), threadId: String(thread.id) });
   const handleNewThreadOnBranch = (thread: EnvironmentThreadShell) => {
-    if (!thread.projectId) return;
     selectThreadRoute({
       draft: {
         requestId: uuidv4(),
         environmentId: String(thread.environmentId),
-        projectId: thread.projectId,
-        branch: thread.branch,
-        worktreePath: thread.worktreePath,
+        projectless: true,
       },
     });
   };
@@ -198,8 +195,7 @@ function ThreadSearch({
             draft: {
               requestId: uuidv4(),
               environmentId: String(project.environmentId),
-              projectId: String(project.id),
-              title: project.title,
+              projectless: true,
             },
           });
         }}

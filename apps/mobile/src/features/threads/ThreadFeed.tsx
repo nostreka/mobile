@@ -4751,7 +4751,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { nativeEvent } = event;
-    conversation?.scroll.set(Math.min(TRAVEL, Math.max(0, nativeEvent.contentOffset.y)));
     reportHeaderMaterialVisibility(
       nativeEvent.contentOffset.y + (usesNativeAutomaticInsets ? barInset : 0) > 6,
     );
@@ -5450,6 +5449,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               }
             }}
             onItemSizeChanged={handleItemSizeChanged}
+            {...(conversation ? { sharedValues: { scrollOffset: conversation.scroll } } : {})}
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;

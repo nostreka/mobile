@@ -13,7 +13,16 @@ import {
 import * as DateTime from "effect/DateTime";
 import { it, expect } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
-import { feedVisibility, readingState, timeline, visibleHostThreads } from "./shell";
+import {
+  liveSearchHosts,
+  proWorkspace,
+  feedVisibility,
+  hostReadingState,
+  threadAccess,
+  readingState,
+  timeline,
+  visibleHostThreads,
+} from "./shell";
 
 it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
   const a = EnvironmentId.make("a");
@@ -53,6 +62,23 @@ it("orders work across hosts, excludes only Tet's matching pair and counts live 
   expect(timeline(threads, "running", "", state).rows.map((row) => row.thread)).toEqual([run]);
 });
 
+it("counts a running question in both filters while searching only live computers", () => {
+  const state = (id: string) => (id === "awake" ? ("live" as const) : ("cached" as const));
+  const thread = makeThreadShellFixture({
+    id: ThreadId.make("question"),
+    title: "Generating",
+    environmentId: EnvironmentId.make("awake"),
+    remoteWorking: true,
+    hasPendingUserInput: true,
+  });
+  for (const filter of ["questions", "running"] as const) {
+    const list = timeline([thread], filter, "", state);
+    expect([list.questions, list.running, list.rows.length]).toEqual([1, 1, 1]);
+  }
+  expect(liveSearchHosts(["sleeping", "awake"], state)).toEqual(["awake"]);
+  expect(visibleHostThreads([thread], null, state)).toEqual([]);
+});
+
 it("hides expired cached data per computer and across a disconnected session", () => {
   const fresh = { lastVerifiedAtMs: 0, ageMs: 1, expired: false, windowMs: 86400000 };
   const expired = { ...fresh, ageMs: 86400001, expired: true };
@@ -68,6 +94,59 @@ it("hides expired cached data per computer and across a disconnected session", (
   expect(readingState(window, true, "b", true)).toBe("live");
   expect(readingState(window, false, "a", true)).toBe("cached");
   expect(readingState({ ...window, session: expired }, false, "a", true)).toBe("expired");
+});
+
+it("keeps directly paired hosts readable across sign-out but rejects revoked Connect grants", () => {
+  const expired = { lastVerifiedAtMs: null, ageMs: null, expired: true, windowMs: 86400000 };
+  const window = { session: expired, environments: new Map() };
+  expect(hostReadingState(window, false, "a", "pair-1", true, undefined)).toBe("live");
+  expect(hostReadingState(window, false, "a", "pair-1", false, undefined)).toBe("cached");
+  expect(hostReadingState(window, false, "a", "nostreka-connect:a", true, undefined)).toBe(
+    "expired",
+  );
+  const fresh = { ...expired, expired: false };
+  expect(
+    hostReadingState(
+      { session: fresh, environments: new Map([["a", fresh]]) },
+      true,
+      "a",
+      "nostreka-connect:a",
+      true,
+      undefined,
+    ),
+  ).toBe("expired");
+});
+
+it("blocks queue and approvals until verified, and removes access to cached diffs on expiry", () => {
+  expect(threadAccess("live", false, true, true).canOperate).toBe(true);
+  expect(threadAccess("live", true, true, true).live).toBe(false);
+  expect(threadAccess("live", false, true, false).canOperate).toBe(false);
+  expect(threadAccess("cached", false, true, true)).toEqual({
+    readable: true,
+    live: false,
+    canOperate: false,
+  });
+  expect(threadAccess("expired", false, true, true)).toEqual({
+    readable: false,
+    live: false,
+    canOperate: false,
+  });
+  expect(threadAccess("live", false, false, true).readable).toBe(false);
+});
+
+it("targets the selected repo and removes default-only actions for other and reference locations", () => {
+  const primary = { location: { id: "a", cwd: "/a" }, attachment: { role: "working" } };
+  const other = { location: { id: "b", cwd: "/b" }, attachment: { role: "working" } };
+  expect(proWorkspace([primary, other], "b", "/a")).toEqual({
+    active: other,
+    cwd: "/b",
+    allowDefaultActions: false,
+  });
+  expect(
+    proWorkspace([{ ...primary, attachment: { role: "reference" } }], null, "/a")
+      .allowDefaultActions,
+  ).toBe(false);
+  expect(proWorkspace([], null, "/a")).toMatchObject({ cwd: "/a", allowDefaultActions: true });
 });
 
 it("keeps the answer in Chat and restores tool activity in Pro on the same feed", () => {

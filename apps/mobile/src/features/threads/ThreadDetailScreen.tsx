@@ -656,7 +656,9 @@ function ThreadDetailBody(
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
-  const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
+  const queuedCount = useThreadQueuedCount(
+    props.canOperateThread ? props.selectedThreadDetailRef : null,
+  );
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
   const agentsSegment = pro ? resolveSubagentPillSegment(turnSubagents, messages) : null;

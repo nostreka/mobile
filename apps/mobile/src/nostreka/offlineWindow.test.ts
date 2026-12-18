@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectSessionSnapshot } from "./connectSession";
-import { NostrekaOfflineWindow } from "./offlineWindow";
+import { NostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
 import type { SandboxJsonStore } from "./sandboxStore";
 
 const HOUR = 60 * 60 * 1000;
@@ -79,6 +79,39 @@ const hostGrant = (environmentId: string, online: boolean) =>
   }) as ConnectSessionSnapshot["authorizedHosts"][number];
 
 describe("NostrekaOfflineWindow", () => {
+  it("expires the Tet contact even as the work host keeps verifying the session", () => {
+    const clock = makeClock();
+    const session = makeSession("connected");
+    const offline = new NostrekaOfflineWindow({
+      session,
+      storage: makeMemoryStorage().store,
+      clock,
+    });
+    offline.start();
+    offline.recordVerifiedResume(TET_CONTACT_KEY);
+    clock.wall += WINDOW + 1;
+    session.emit({ authorizedHosts: [hostGrant("host", true)] });
+    expect(offline.getSnapshot().session.expired).toBe(false);
+    expect(offline.getSnapshot().environments.get(TET_CONTACT_KEY)?.expired).toBe(true);
+    offline.recordVerifiedResume(TET_CONTACT_KEY);
+    expect(offline.getSnapshot().environments.get(TET_CONTACT_KEY)?.expired).toBe(false);
+  });
+
+  it("does not restore access to a revoked host when the remaining host goes offline", () => {
+    const session = makeSession("connected");
+    const offline = new NostrekaOfflineWindow({
+      session,
+      storage: makeMemoryStorage().store,
+      clock: makeClock(),
+    });
+    offline.start();
+    session.emit({ authorizedHosts: [hostGrant("a", true), hostGrant("b", true)] });
+    session.emit({ authorizedHosts: [hostGrant("a", false)] });
+    session.emit({ phase: "offline" });
+    expect(offline.getOfflineWindowState("a").expired).toBe(false);
+    expect(offline.getOfflineWindowState("b").expired).toBe(true);
+  });
+
   it("ages by the longer of wall and monotonic time, so moving the clock cannot extend access", () => {
     const clock = makeClock();
     const session = makeSession("connecting");
