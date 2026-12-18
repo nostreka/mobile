@@ -1,6 +1,17 @@
 import * as Schema from "effect/Schema";
-import { GitRefName, NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  GitRefName,
+  IsoDateTime,
+  LocationId,
+  NonBlankString,
+  NonNegativeInt,
+  PositiveInt,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+import { RepositoryIdentity } from "./environment.ts";
 import { GitCommandError } from "./git.ts";
+import { SourceRecordingHealth } from "./sourceLocations.ts";
 import { VcsError } from "./vcs.ts";
 
 // An object id or HEAD, never an option-looking ref, since it is passed to git as a revision.
@@ -128,3 +139,122 @@ export type ReviewDiffPreviewResult = typeof ReviewDiffPreviewResult.Type;
 
 export const ReviewDiffPreviewError = Schema.Union([VcsError, GitCommandError]);
 export type ReviewDiffPreviewError = typeof ReviewDiffPreviewError.Type;
+
+/**
+ * Whole-conversation Changes (Seszat only): every recorded source location of the thread and its
+ * subagent descendants, grouped by repository, without any patch text. Patches load per
+ * range through `review.getConversationRangeDiff`; a live location's current working tree
+ * and branch comparison still come from `review.getDiffPreview` at its `cwd`.
+ */
+export const ConversationChangesInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type ConversationChangesInput = typeof ConversationChangesInput.Type;
+
+/** A linked pull request's merge receipt, exactly as far as the forge integration reports it. */
+export const ConversationChangeDelivery = Schema.Struct({
+  threadId: ThreadId,
+  repository: TrimmedNonEmptyString,
+  number: PositiveInt,
+  url: TrimmedNonEmptyString,
+  state: Schema.Literals(["open", "closed", "merged"]),
+  /** Last observed source head of the pull request; null when the host read failed. */
+  headCommit: Schema.NullOr(TrimmedNonEmptyString),
+  baseCommit: Schema.NullOr(TrimmedNonEmptyString),
+  mergeStrategy: Schema.NullOr(TrimmedNonEmptyString),
+  /** Target tip before and the commit the host actually placed on it; null when not exposed. */
+  targetHeadCommit: Schema.NullOr(TrimmedNonEmptyString),
+  mergeCommit: Schema.NullOr(TrimmedNonEmptyString),
+});
+export type ConversationChangeDelivery = typeof ConversationChangeDelivery.Type;
+
+export const ConversationChangeRangeKind = Schema.Literals(["committed", "uncommitted", "adopted"]);
+export type ConversationChangeRangeKind = typeof ConversationChangeRangeKind.Type;
+
+export const ConversationChangeRange = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: ConversationChangeRangeKind,
+  title: TrimmedNonEmptyString,
+  fromCommit: TrimmedNonEmptyString,
+  toCommit: TrimmedNonEmptyString,
+  /** When `toCommit` was observed; the range may have grown after a retained location expired. */
+  observedAt: IsoDateTime,
+  commitCount: Schema.NullOr(NonNegativeInt),
+  /** Merge commits inside the range: imported upstream work can appear in its patch. */
+  mergeCount: Schema.NullOr(NonNegativeInt),
+  /** Ancestry of `toCommit` in the recorded target ref as it is now; null when unknown. */
+  integration: Schema.NullOr(
+    Schema.Struct({
+      targetRef: TrimmedNonEmptyString,
+      targetCommit: TrimmedNonEmptyString,
+      integrated: Schema.Boolean,
+    }),
+  ),
+  /** Another range of the same repository whose head already contains this head. */
+  includedIn: Schema.NullOr(TrimmedNonEmptyString),
+  /** A merged pull request whose source head contains this head. */
+  delivery: Schema.NullOr(ConversationChangeDelivery),
+});
+export type ConversationChangeRange = typeof ConversationChangeRange.Type;
+
+export const ConversationChangeLocation = Schema.Struct({
+  threadId: ThreadId,
+  /** Whether the thread being reviewed or one of its subagent descendants recorded this. */
+  origin: Schema.Literals(["conversation", "child"]),
+  locationId: LocationId,
+  cwd: TrimmedNonEmptyString,
+  kind: Schema.Literals(["git-worktree", "directory", "forge-mirror"]),
+  /** `live` locations also serve `review.getDiffPreview` at `cwd`. */
+  availability: Schema.Literals(["live", "retained", "read-only", "not-git"]),
+  branch: Schema.NullOr(TrimmedNonEmptyString),
+  coverage: SourceRecordingHealth,
+  ranges: Schema.Array(ConversationChangeRange),
+});
+export type ConversationChangeLocation = typeof ConversationChangeLocation.Type;
+
+export const ConversationChangeRepository = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+  repository: Schema.NullOr(RepositoryIdentity),
+  locations: Schema.Array(ConversationChangeLocation),
+  /** Merge receipts of linked pull requests that matched no recorded range. */
+  unmatchedDeliveries: Schema.Array(ConversationChangeDelivery),
+});
+export type ConversationChangeRepository = typeof ConversationChangeRepository.Type;
+
+export const ConversationChangesResult = Schema.Struct({
+  threadId: ThreadId,
+  generatedAt: Schema.DateTimeUtc,
+  repositories: Schema.Array(ConversationChangeRepository),
+  /** Known evidence limits of this read, e.g. a forge that could not be queried. */
+  limits: Schema.Array(Schema.String),
+});
+export type ConversationChangesResult = typeof ConversationChangesResult.Type;
+
+export const ConversationRangeDiffInput = Schema.Struct({
+  threadId: ThreadId,
+  locationId: LocationId,
+  fromCommit: TrimmedNonEmptyString,
+  toCommit: TrimmedNonEmptyString,
+  ignoreWhitespace: Schema.optionalKey(Schema.Boolean),
+  file: Schema.optionalKey(
+    Schema.Struct({
+      path: Schema.NonEmptyString,
+      previousPath: Schema.NullOr(Schema.NonEmptyString),
+    }),
+  ),
+});
+export type ConversationRangeDiffInput = typeof ConversationRangeDiffInput.Type;
+
+export const ConversationRangeDiffResult = Schema.Struct({
+  diff: Schema.String,
+  diffHash: TrimmedNonEmptyString,
+  truncated: Schema.Boolean,
+  files: Schema.Array(ReviewDiffFileStat),
+});
+export type ConversationRangeDiffResult = typeof ConversationRangeDiffResult.Type;
+
+export class ConversationChangesError extends Schema.TaggedError<ConversationChangesError>()(
+  "ConversationChangesError",
+  { message: Schema.String },
+) {}

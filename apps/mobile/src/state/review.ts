@@ -1,3 +1,4 @@
+import { createConversationLocationEnvironmentAtoms } from "@t3tools/client-runtime/state/conversationLocations";
 import { createReviewEnvironmentAtoms } from "@t3tools/client-runtime/state/review";
 import type { EnvironmentId, ReviewDiffPreviewSource } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -36,3 +37,7 @@ export const reviewEnvironment = createReviewEnvironmentAtoms(connectionAtomRunt
       );
     }),
 });
+
+/** Seszat's attached locations and whole-conversation Changes; `null` results on other hosts. */
+export const conversationLocationEnvironment =
+  createConversationLocationEnvironmentAtoms(connectionAtomRuntime);

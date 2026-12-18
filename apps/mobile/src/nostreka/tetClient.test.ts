@@ -1,0 +1,317 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { ConnectSessionSnapshot } from "./connectSession";
+import type { NostrekaHostRouter } from "./hostRouter";
+import type { SandboxJsonStore } from "./sandboxStore";
+import { NostrekaTetClient, type TetContactPage } from "./tetClient";
+
+const HOME = "env-home";
+const CONTACT = { source: "seszat", environmentId: HOME, threadId: "tet-thread" } as const;
+const HOST_GRANT = {
+  hostId: "athena",
+  routeId: "route-host",
+  name: "Athena",
+  environmentId: HOME,
+  httpBaseUrl: "https://athena.remote.invalid",
+  wsBaseUrl: "wss://athena.remote.invalid",
+  online: true,
+} as ConnectSessionSnapshot["authorizedHosts"][number];
+const TET_GRANT = {
+  hostId: "athena",
+  routeId: "route-tet",
+  name: "Athena",
+  owner: "owner",
+  homeEnvironmentId: HOME,
+  online: true,
+};
+
+function makeQueue<T>() {
+  const items: Array<T> = [];
+  const waiting: Array<(item: T) => void> = [];
+  return {
+    push(item: T) {
+      const waiter = waiting.shift();
+      if (waiter === undefined) items.push(item);
+      else waiter(item);
+    },
+    next: (): Promise<T> =>
+      items.length > 0
+        ? Promise.resolve(items.shift()!)
+        : new Promise<T>((resolve) => waiting.push(resolve)),
+    get size() {
+      return items.length;
+    },
+  };
+}
+
+interface TetCall {
+  readonly method: string;
+  readonly spaceId: string;
+  readonly params: Record<string, unknown> | undefined;
+  readonly signal: AbortSignal | undefined;
+  readonly answer: (status: number, data: unknown) => void;
+}
+
+/** Every host route of this router throws, so Tet can only use `tetCall`. */
+function makeTetOnlyRouter() {
+  const calls = makeQueue<TetCall>();
+  let count = 0;
+  const tetCall = (
+    method: string,
+    spaceId: string,
+    params?: Record<string, unknown>,
+    signal?: AbortSignal,
+  ) =>
+    new Promise<{ readonly status: number; readonly data: unknown }>((resolve, reject) => {
+      count++;
+      signal?.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
+      calls.push({
+        method,
+        spaceId,
+        params,
+        signal,
+        answer: (status, data) => resolve({ status, data }),
+      });
+    });
+  const hostRoute = () => {
+    throw new Error("Tet used a host route.");
+  };
+  const router = {
+    tetCall: tetCall as NostrekaHostRouter["tetCall"],
+    fetch: hostRoute,
+    fetchBytes: hostRoute,
+    createWebSocket: hostRoute,
+    ensureHostClient: hostRoute,
+  };
+  return {
+    router,
+    next: calls.next,
+    get count() {
+      return count;
+    },
+  };
+}
+
+function makeSession(snapshot: Partial<ConnectSessionSnapshot>) {
+  let current: ConnectSessionSnapshot = {
+    phase: "connected",
+    signIn: null,
+    availableHosts: [],
+    authorizedHosts: [HOST_GRANT],
+    tetGrant: null,
+    lastError: null,
+    ...snapshot,
+  };
+  const listeners = new Set<(snapshot: ConnectSessionSnapshot) => void>();
+  return {
+    getSnapshot: () => current,
+    subscribe(listener: (snapshot: ConnectSessionSnapshot) => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    emit(patch: Partial<ConnectSessionSnapshot>) {
+      current = { ...current, ...patch };
+      for (const listener of listeners) listener(current);
+    },
+  };
+}
+
+function makeMemoryStorage(initial: unknown = null) {
+  let value = initial;
+  const store: SandboxJsonStore = {
+    load: async () => value,
+    save: async (next) => {
+      value = structuredClone(next);
+    },
+    delete: async () => {
+      value = null;
+    },
+  };
+  return {
+    store,
+    get value() {
+      return value;
+    },
+  };
+}
+
+const nextChange = (client: NostrekaTetClient) =>
+  new Promise<void>((resolve) => {
+    const unsubscribe = client.subscribe(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+
+const page = (version: string, ids: ReadonlyArray<string>, hasOlder: boolean): TetContactPage => ({
+  ref: CONTACT,
+  version,
+  title: "Tet",
+  messages: ids.map((id) => ({
+    id,
+    ref: { ...CONTACT, messageId: id },
+    role: "assistant",
+    author: "Tet",
+    text: id,
+    createdAt: "2026-12-18T08:00:00.000Z",
+    files: [],
+  })),
+  workLog: [],
+  requests: [],
+  running: false,
+  readOnly: false,
+  hasOlder,
+});
+
+describe("NostrekaTetClient", () => {
+  it("follows the contact over the Tet grant: long poll, older page, backoff, actions, denial", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: TET_GRANT });
+    const storage = makeMemoryStorage();
+    const waits = makeQueue<{ readonly ms: number; readonly resolve: () => void }>();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: storage.store,
+      wait: (ms, signal) =>
+        new Promise((resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
+          waits.push({ ms, resolve });
+        }),
+    });
+
+    client.start();
+    const catalog = await tet.next();
+    expect([catalog.method, catalog.spaceId, catalog.params]).toEqual(["catalog", "personal", {}]);
+    const learned = nextChange(client);
+    catalog.answer(200, {
+      value: {
+        homeEnvironmentId: HOME,
+        available: true,
+        spaces: [{ id: "personal" }],
+        contact: CONTACT,
+      },
+      revision: 1,
+    });
+    await learned;
+    expect(client.isTetContactThread(HOME, "tet-thread")).toBe(true);
+    expect(storage.value).toEqual({
+      version: 1,
+      threads: [{ environmentId: HOME, threadId: "tet-thread" }],
+    });
+
+    const follow = client.followContact();
+    const first = await tet.next();
+    expect([first.method, first.params]).toEqual([
+      "contact",
+      { after: undefined, through: undefined, older: false },
+    ]);
+    first.answer(200, { value: page("v1", ["m2", "m3"], true) });
+    const unchanged = await tet.next();
+    expect(unchanged.params).toEqual({ after: "v1", through: "m2", older: false });
+    expect(client.getSnapshot().contact).toMatchObject({ status: "live", page: { version: "v1" } });
+    unchanged.answer(200, { value: { version: "v1" } });
+    const waiting = await tet.next();
+    expect(waiting.params).toEqual({ after: "v1", through: "m2", older: false });
+
+    expect(follow.older()).toBe(true);
+    expect(waiting.signal?.aborted).toBe(true);
+    const older = await tet.next();
+    expect(older.params).toEqual({ after: undefined, through: "m2", older: true });
+    older.answer(200, { value: page("v2", ["m1", "m2", "m3"], false) });
+    const afterOlder = await tet.next();
+    expect(afterOlder.params).toEqual({ after: "v2", through: "m1", older: false });
+    expect(follow.older()).toBe(false);
+
+    afterOlder.answer(503, { error: "Reconnect to Tet." });
+    const backoff = await waits.next();
+    expect(backoff.ms).toBe(3_500);
+    expect(client.getSnapshot().contact).toMatchObject({
+      status: "offline",
+      page: { version: "v2" },
+    });
+    backoff.resolve();
+    const resumed = await tet.next();
+    expect(resumed.params).toEqual({ after: undefined, through: "m1", older: false });
+
+    const actions = [
+      [
+        () => client.sendTet({ commandId: "8b0c2f59-3f43-4b0e-9f43-5b2a2f7e9a10", text: "Hi" }),
+        "sendTet",
+        { commandId: "8b0c2f59-3f43-4b0e-9f43-5b2a2f7e9a10", text: "Hi" },
+        { ref: CONTACT, messageId: "m4" },
+      ],
+      [() => client.stopTet("run-1"), "stopTet", { targetRunId: "run-1" }, { stopped: true }],
+      [
+        () => client.cancelQueuedTet("run-2", "m5"),
+        "cancelQueuedTet",
+        { targetRunId: "run-2", messageId: "m5" },
+        { cancelled: true },
+      ],
+      [
+        () =>
+          client.respondTet({
+            targetThreadId: "tet-thread",
+            requestId: "q1",
+            answers: { a: "yes" },
+          }),
+        "respondTet",
+        { targetThreadId: "tet-thread", requestId: "q1", answers: { a: "yes" } },
+        { answered: true },
+      ],
+      [
+        () => client.contactWork("tet-thread", ["e1"]),
+        "contactWork",
+        { targetThreadId: "tet-thread", eventIds: ["e1"] },
+        { requests: [], files: [] },
+      ],
+      [
+        () =>
+          client.respondWork({ targetThreadId: "tet-thread", requestId: "w1", decision: "accept" }),
+        "respondWork",
+        { targetThreadId: "tet-thread", requestId: "w1", decision: "accept" },
+        {},
+      ],
+    ] as const;
+    for (const [run, method, params, value] of actions) {
+      const result = run();
+      const call = await tet.next();
+      expect([call.method, call.spaceId, call.params]).toEqual([method, "personal", params]);
+      call.answer(200, { value, revision: 2 });
+      await expect(result).resolves.toEqual(value);
+    }
+
+    const denied = nextChange(client);
+    resumed.answer(403, { error: "Unavailable through the Tet home." });
+    await denied;
+    expect(client.getSnapshot().contact.status).toBe("denied");
+    const callsWhenDenied = tet.count;
+    follow.stop();
+    expect(tet.count).toBe(callsWhenDenied);
+    expect(client.getSnapshot().contact.status).toBe("idle");
+  });
+
+  it("keeps hiding the saved contact thread after a restart while Tet is offline, until sign-out", async () => {
+    // What the previous launch saved from a live catalog.
+    const storage = makeMemoryStorage({
+      version: 1,
+      threads: [{ environmentId: HOME, threadId: "tet-thread" }],
+    });
+    const tet = makeTetOnlyRouter();
+    // The host grant to the same home is live; the Tet grant is not.
+    const session = makeSession({ tetGrant: null });
+    const client = new NostrekaTetClient({ router: tet.router, session, storage: storage.store });
+
+    await nextChange(client);
+    expect(client.isTetContactThread(HOME, "tet-thread")).toBe(true);
+    expect(client.isTetContactThread(HOME, "work-thread")).toBe(false);
+    expect(tet.count).toBe(0);
+
+    const cleared = nextChange(client);
+    session.emit({ phase: "signed-out", authorizedHosts: [] });
+    await cleared;
+    expect(client.isTetContactThread(HOME, "tet-thread")).toBe(false);
+    expect(storage.value).toBeNull();
+    expect(tet.count).toBe(0);
+  });
+});

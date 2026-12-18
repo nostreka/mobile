@@ -1,0 +1,553 @@
+import * as Schema from "effect/Schema";
+
+import {
+  nostrekaConnectSession,
+  type ConnectSessionSnapshot,
+  type NostrekaConnectSession,
+} from "./connectSession";
+import { nostrekaHostRouter, type NostrekaHostRouter } from "./hostRouter";
+import type { TetFileInput } from "./remoteClient";
+import { createSandboxJsonStore, type SandboxJsonStore } from "./sandboxStore";
+
+// Tet answers an unchanged contact after about 20 seconds; nostreka's client allows 35.
+const CONTACT_TIMEOUT_MS = 35_000;
+const CALL_TIMEOUT_MS = 180_000;
+const CONTACT_RETRY_MS = 3_500;
+const CATALOG_RETRY_BASE_MS = 2_000;
+const CATALOG_RETRY_MAX_MS = 60_000;
+const DENIED_STATUSES = [401, 403, 404];
+
+export interface TetThreadRef {
+  readonly environmentId: string;
+  readonly threadId: string;
+}
+
+export interface TetSeszatRef extends TetThreadRef {
+  readonly source: "seszat";
+  readonly messageId?: string;
+  readonly fileId?: string;
+}
+
+export interface TetSpace {
+  readonly id: string;
+  readonly name?: string;
+  readonly archived?: boolean;
+}
+
+/** The `catalog` fields the phone uses; Tet sends more. */
+export interface TetCatalog {
+  readonly homeEnvironmentId: string;
+  readonly available: boolean;
+  readonly tetOnly?: boolean;
+  readonly tetQuestions?: boolean;
+  readonly spaces: ReadonlyArray<TetSpace>;
+  /** The owner's one Tet conversation, a thread on the home host; absent before the first message. */
+  readonly contact?: TetSeszatRef | null;
+  readonly contactLastMessageAt?: string;
+}
+
+export interface TetContactFile {
+  readonly id: string;
+  readonly fileId?: string;
+  readonly name: string;
+  readonly mime: string;
+  readonly version?: string;
+  readonly ref: TetSeszatRef;
+}
+
+export interface TetContactMessage {
+  readonly id: string;
+  readonly ref: TetSeszatRef;
+  readonly role: "user" | "assistant" | "system";
+  readonly author: string;
+  readonly text: string;
+  readonly createdAt: string;
+  readonly files: ReadonlyArray<TetContactFile>;
+  readonly streaming?: boolean;
+  /** A Tet notification; `contactWork` reads its job files. */
+  readonly eventId?: string;
+  /** Set while the message waits in the queue; `cancelQueuedTet` takes it. */
+  readonly queuedRunId?: string;
+}
+
+export interface TetContactQuestion {
+  readonly id: string;
+  readonly kind: "question";
+  readonly prompt: string;
+  readonly questions: ReadonlyArray<unknown>;
+  readonly dismissible: boolean;
+}
+
+export interface TetContactPage {
+  readonly ref: TetSeszatRef | null;
+  readonly version: string;
+  readonly title: string;
+  readonly messages: ReadonlyArray<TetContactMessage>;
+  readonly workLog: ReadonlyArray<unknown>;
+  readonly requests: ReadonlyArray<TetContactQuestion>;
+  readonly running: boolean;
+  readonly activity?: unknown;
+  /** The running reply; `stopTet` takes it. */
+  readonly steerRunId?: string;
+  readonly readOnly: boolean;
+  readonly archived?: boolean;
+  readonly hasOlder: boolean;
+  readonly lastMessageAt?: string;
+}
+
+export type TetContactStatus = "idle" | "connecting" | "live" | "offline" | "denied";
+
+export interface TetContactState {
+  readonly status: TetContactStatus;
+  readonly spaceId: string | null;
+  /** The last page Tet sent; kept while offline. */
+  readonly page: TetContactPage | null;
+  readonly loadingOlder: boolean;
+}
+
+export interface NostrekaTetSnapshot {
+  /** The Tet grant from the Connect session. Tet never travels over a host grant. */
+  readonly grant: "none" | "offline" | "online";
+  readonly catalog: TetCatalog | null;
+  /**
+   * Tet's contact threads, from the last live answer or the copy saved before this launch, so
+   * work-host lists can hide them while Tet is offline. Cleared on sign-out and revocation.
+   */
+  readonly contactThreads: ReadonlyArray<TetThreadRef>;
+  readonly contact: TetContactState;
+}
+
+export interface TetContactFollow {
+  readonly stop: () => void;
+  /** Loads the page before the oldest loaded message; false when there is none. */
+  readonly older: () => boolean;
+}
+
+export interface TetSendParams {
+  /** A UUID that stays the same when the same message is sent again. */
+  readonly commandId: string;
+  readonly text: string;
+  readonly files?: ReadonlyArray<TetFileInput>;
+  readonly queue?: boolean;
+  readonly targetRunId?: string;
+}
+
+export interface TetRespondParams {
+  readonly targetThreadId: string;
+  readonly requestId: string;
+  readonly answers?: Readonly<Record<string, string | ReadonlyArray<string>>>;
+  readonly questionIds?: ReadonlyArray<string>;
+  readonly files?: ReadonlyArray<TetFileInput>;
+  readonly dismiss?: boolean;
+}
+
+export interface TetRespondWorkParams {
+  readonly targetThreadId: string;
+  readonly requestId: string;
+  readonly decision?: string;
+  readonly feedback?: string;
+  readonly answers?: Readonly<Record<string, string | ReadonlyArray<string>>>;
+  readonly dismiss?: boolean;
+}
+
+export interface TetContactWork {
+  readonly requests: ReadonlyArray<unknown>;
+  readonly activeJob?: unknown;
+  readonly jobThreads?: ReadonlyArray<unknown>;
+  readonly files: ReadonlyArray<{
+    readonly eventId: string;
+    readonly id: string;
+    readonly name: string;
+    readonly mime: string;
+  }>;
+}
+
+/** `status` is null when Tet could not be reached at all. */
+export class TetCallError extends Schema.TaggedError<TetCallError>()("TetCallError", {
+  status: Schema.NullOr(Schema.Number),
+  message: Schema.String,
+}) {}
+
+const isTetCallError = Schema.is(TetCallError);
+const isAccessDenied = (error: unknown) =>
+  isTetCallError(error) && DENIED_STATUSES.includes(error.status ?? 0);
+
+export interface NostrekaTetClientOptions {
+  readonly router?: Pick<NostrekaHostRouter, "tetCall">;
+  readonly session?: Pick<NostrekaConnectSession, "getSnapshot" | "subscribe">;
+  readonly storage?: SandboxJsonStore;
+  /** Resolves after `ms`; rejects once `signal` aborts. */
+  readonly wait?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+function waitFor(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error("Aborted."));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("Aborted."));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function threadRef(value: unknown): TetThreadRef | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { environmentId, threadId } = value as Partial<TetThreadRef>;
+  return typeof environmentId === "string" && typeof threadId === "string"
+    ? { environmentId, threadId }
+    : null;
+}
+
+function storedContactThreads(value: unknown): ReadonlyArray<TetThreadRef> | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { version, threads } = value as { version?: unknown; threads?: unknown };
+  if (version !== 1 || !Array.isArray(threads)) return null;
+  return threads.flatMap((entry) => {
+    const ref = threadRef(entry);
+    return ref === null ? [] : [ref];
+  });
+}
+
+const sameThreads = (left: ReadonlyArray<TetThreadRef>, right: ReadonlyArray<TetThreadRef>) =>
+  left.length === right.length &&
+  left.every(
+    (ref, index) =>
+      ref.environmentId === right[index]!.environmentId && ref.threadId === right[index]!.threadId,
+  );
+
+/** For render: filter with the snapshot's `contactThreads`, not the client singleton. */
+export function isTetContactThreadIn(
+  contactThreads: ReadonlyArray<TetThreadRef>,
+  environmentId: string,
+  threadId: string,
+): boolean {
+  return contactThreads.some(
+    (ref) => ref.environmentId === environmentId && ref.threadId === threadId,
+  );
+}
+
+const IDLE_CONTACT: TetContactState = {
+  status: "idle",
+  spaceId: null,
+  page: null,
+  loadingOlder: false,
+};
+
+/**
+ * The phone's Tet: calls through the Tet grant only (`tetCall`), the owner's contact
+ * conversation as a long poll, and the contact threads that work-host lists hide.
+ */
+export class NostrekaTetClient {
+  readonly #router: Pick<NostrekaHostRouter, "tetCall">;
+  readonly #session: Pick<NostrekaConnectSession, "getSnapshot" | "subscribe">;
+  readonly #storage: SandboxJsonStore;
+  readonly #wait: (ms: number, signal: AbortSignal) => Promise<void>;
+  readonly #listeners = new Set<() => void>();
+  #snapshot: NostrekaTetSnapshot = {
+    grant: "none",
+    catalog: null,
+    contactThreads: [],
+    contact: IDLE_CONTACT,
+  };
+  #started = false;
+  // Bumped by sign-out: answers from before it must not restore what it removed.
+  #generation = 0;
+  #liveContactThreads = false;
+  #catalogRun: AbortController | null = null;
+  #stopFollow: (() => void) | null = null;
+
+  constructor(options: NostrekaTetClientOptions = {}) {
+    this.#router = options.router ?? nostrekaHostRouter;
+    this.#session = options.session ?? nostrekaConnectSession;
+    this.#storage = options.storage ?? createSandboxJsonStore("nostreka-tet-contacts.v1.json");
+    this.#wait = options.wait ?? waitFor;
+  }
+
+  /** Loads the saved contact threads and follows the Tet grant. Safe to call repeatedly. */
+  start(): void {
+    if (this.#started) return;
+    this.#started = true;
+    void this.#loadContactThreads();
+    this.#observe(this.#session.getSnapshot());
+    this.#session.subscribe((snapshot) => this.#observe(snapshot));
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.start();
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+
+  readonly getSnapshot = (): NostrekaTetSnapshot => this.#snapshot;
+
+  isTetContactThread(environmentId: string, threadId: string): boolean {
+    return isTetContactThreadIn(this.#snapshot.contactThreads, environmentId, threadId);
+  }
+
+  /** One Tet `/call`; resolves with its `value`. */
+  async call<T>(
+    method: string,
+    spaceId: string,
+    params: Record<string, unknown> = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
+    this.start();
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal?.aborted) abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    const timer = setTimeout(abort, method === "contact" ? CONTACT_TIMEOUT_MS : CALL_TIMEOUT_MS);
+    try {
+      let result: { readonly status: number; readonly data: unknown };
+      try {
+        result = await this.#router.tetCall(method, spaceId, params, controller.signal);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new TetCallError({ status: null, message: "Tet is offline." });
+      }
+      const data = (result.data ?? {}) as { readonly value?: T; readonly error?: unknown };
+      if (result.status !== 200) {
+        throw new TetCallError({
+          status: result.status,
+          message: typeof data.error === "string" ? data.error : "Tet is unavailable.",
+        });
+      }
+      return data.value as T;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+
+  async refreshCatalog(signal?: AbortSignal): Promise<TetCatalog> {
+    const generation = this.#generation;
+    const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal);
+    if (generation !== this.#generation) return catalog;
+    const contact = threadRef(catalog.contact);
+    this.#update({ catalog });
+    this.#setContactThreads(contact === null ? [] : [contact]);
+    return catalog;
+  }
+
+  /** Long-polls the contact conversation into `snapshot.contact` until `stop`. */
+  followContact(spaceId = "personal"): TetContactFollow {
+    this.start();
+    this.#stopFollow?.();
+    let run: AbortController | null = null;
+    let first: string | undefined;
+    let hasOlder = false;
+
+    const watch = (initialThrough: string | undefined, initialOlder: boolean) => {
+      run?.abort();
+      const current = new AbortController();
+      run = current;
+      void (async () => {
+        let after: string | undefined;
+        let through = initialThrough;
+        let older = initialOlder;
+        while (!current.signal.aborted) {
+          try {
+            const page = await this.call<TetContactPage | { readonly version: string }>(
+              "contact",
+              spaceId,
+              { after, through, older },
+              current.signal,
+            );
+            if (current.signal.aborted) return;
+            after = page.version;
+            // Unchanged since `after`.
+            if (!("messages" in page)) continue;
+            first = page.messages[0]?.id;
+            hasOlder = page.hasOlder;
+            // Later polls keep every page loaded so far.
+            through = first;
+            older = false;
+            const contact = threadRef(page.ref);
+            this.#setContactThreads(contact === null ? [] : [contact]);
+            this.#updateContact({ status: "live", spaceId, page, loadingOlder: false });
+          } catch (error) {
+            if (current.signal.aborted) return;
+            if (isAccessDenied(error)) {
+              this.#updateContact({
+                ...this.#snapshot.contact,
+                status: "denied",
+                loadingOlder: false,
+              });
+              return;
+            }
+            this.#updateContact({
+              ...this.#snapshot.contact,
+              status: "offline",
+              loadingOlder: false,
+            });
+            after = undefined;
+            await this.#wait(CONTACT_RETRY_MS, current.signal).catch(() => undefined);
+          }
+        }
+      })();
+    };
+
+    const stop = () => {
+      run?.abort();
+      run = null;
+      if (this.#stopFollow !== stop) return;
+      this.#stopFollow = null;
+      this.#updateContact(IDLE_CONTACT);
+    };
+    this.#stopFollow = stop;
+    this.#updateContact({ status: "connecting", spaceId, page: null, loadingOlder: false });
+    watch(undefined, false);
+    return {
+      stop,
+      older: () => {
+        if (run === null || !hasOlder || first === undefined) return false;
+        this.#updateContact({ ...this.#snapshot.contact, loadingOlder: true });
+        watch(first, true);
+        return true;
+      },
+    };
+  }
+
+  async sendTet(
+    params: TetSendParams,
+    spaceId = "personal",
+    signal?: AbortSignal,
+  ): Promise<{ readonly ref: TetSeszatRef; readonly messageId: string }> {
+    const result = await this.call<{ readonly ref: TetSeszatRef; readonly messageId: string }>(
+      "sendTet",
+      spaceId,
+      { ...params },
+      signal,
+    );
+    const contact = threadRef(result.ref);
+    if (contact !== null) this.#setContactThreads([contact]);
+    return result;
+  }
+
+  respondTet(params: TetRespondParams, spaceId = "personal", signal?: AbortSignal) {
+    return this.call<{ readonly answered: true }>("respondTet", spaceId, { ...params }, signal);
+  }
+
+  stopTet(targetRunId: string, spaceId = "personal", signal?: AbortSignal) {
+    return this.call<{ readonly stopped: true }>("stopTet", spaceId, { targetRunId }, signal);
+  }
+
+  cancelQueuedTet(
+    targetRunId: string,
+    messageId: string,
+    spaceId = "personal",
+    signal?: AbortSignal,
+  ) {
+    return this.call<{ readonly cancelled: true }>(
+      "cancelQueuedTet",
+      spaceId,
+      { targetRunId, messageId },
+      signal,
+    );
+  }
+
+  contactWork(
+    targetThreadId: string,
+    eventIds: ReadonlyArray<string>,
+    spaceId = "personal",
+    signal?: AbortSignal,
+  ) {
+    return this.call<TetContactWork>("contactWork", spaceId, { targetThreadId, eventIds }, signal);
+  }
+
+  respondWork(params: TetRespondWorkParams, spaceId = "personal", signal?: AbortSignal) {
+    return this.call<unknown>("respondWork", spaceId, { ...params }, signal);
+  }
+
+  #observe(session: ConnectSessionSnapshot): void {
+    if (session.phase === "signed-out" || session.phase === "revoked") {
+      this.#reset();
+      return;
+    }
+    const grant =
+      session.tetGrant === null ? "none" : session.tetGrant.online ? "online" : "offline";
+    const previous = this.#snapshot.grant;
+    if (grant !== previous) this.#update({ grant });
+    if (grant === "online" && previous !== "online") this.#syncCatalog();
+    if (grant !== "online") {
+      this.#catalogRun?.abort();
+      this.#catalogRun = null;
+    }
+  }
+
+  // Each time the grant comes online, until one catalog read succeeds or access is denied.
+  #syncCatalog(): void {
+    this.#catalogRun?.abort();
+    const run = new AbortController();
+    this.#catalogRun = run;
+    void (async () => {
+      for (let attempt = 0; !run.signal.aborted; attempt++) {
+        try {
+          await this.refreshCatalog(run.signal);
+          return;
+        } catch (error) {
+          if (run.signal.aborted) return;
+          if (isAccessDenied(error)) return;
+          const delay = Math.min(CATALOG_RETRY_MAX_MS, CATALOG_RETRY_BASE_MS * 2 ** attempt);
+          await this.#wait(delay, run.signal).catch(() => undefined);
+        }
+      }
+    })().finally(() => {
+      if (this.#catalogRun === run) this.#catalogRun = null;
+    });
+  }
+
+  async #loadContactThreads(): Promise<void> {
+    const generation = this.#generation;
+    const stored = storedContactThreads(await this.#storage.load().catch(() => null));
+    if (generation !== this.#generation || this.#liveContactThreads || stored === null) return;
+    if (!sameThreads(stored, this.#snapshot.contactThreads))
+      this.#update({ contactThreads: stored });
+  }
+
+  #setContactThreads(next: ReadonlyArray<TetThreadRef>): void {
+    this.#liveContactThreads = true;
+    if (sameThreads(next, this.#snapshot.contactThreads)) return;
+    this.#update({ contactThreads: next });
+    void this.#storage.save({ version: 1, threads: next }).catch(() => undefined);
+  }
+
+  #reset(): void {
+    this.#generation++;
+    this.#liveContactThreads = false;
+    this.#catalogRun?.abort();
+    this.#catalogRun = null;
+    this.#stopFollow?.();
+    void this.#storage.delete().catch(() => undefined);
+    const current = this.#snapshot;
+    if (
+      current.grant !== "none" ||
+      current.catalog !== null ||
+      current.contactThreads.length > 0 ||
+      current.contact !== IDLE_CONTACT
+    ) {
+      this.#update({ grant: "none", catalog: null, contactThreads: [], contact: IDLE_CONTACT });
+    }
+  }
+
+  #updateContact(contact: TetContactState): void {
+    this.#update({ contact });
+  }
+
+  #update(patch: Partial<NostrekaTetSnapshot>): void {
+    this.#snapshot = { ...this.#snapshot, ...patch };
+    for (const listener of this.#listeners) listener();
+  }
+}
+
+export const nostrekaTetClient = new NostrekaTetClient();
