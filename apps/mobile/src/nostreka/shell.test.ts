@@ -15,6 +15,7 @@ import { it, expect } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
 import {
   liveSearchHosts,
+  timelineOfflineNotice,
   proWorkspace,
   feedVisibility,
   hostReadingState,
@@ -77,6 +78,24 @@ it("counts a running question in both filters while searching only live computer
   }
   expect(liveSearchHosts(["sleeping", "awake"], state)).toEqual(["awake"]);
   expect(visibleHostThreads([thread], null, state)).toEqual([]);
+});
+
+it("names only the affected computer in a partial timeline and distinguishes all offline", () => {
+  const hosts = [
+    { environmentId: "a", environmentLabel: "Office", displayUrl: "host:13774" },
+    { environmentId: "b", environmentLabel: "Home", displayUrl: "host:13773" },
+  ];
+  expect(timelineOfflineNotice(hosts, (id) => (id === "a" ? "live" : "expired"))).toBe(
+    "Offline · Home\nReconnect to refresh cached threads.",
+  );
+  expect(timelineOfflineNotice(hosts, () => "cached")).toBe(
+    "All computers are offline. Reconnect to refresh cached threads.",
+  );
+  expect(timelineOfflineNotice(hosts, () => "live")).toBeNull();
+  const sameName = hosts.map((host) => ({ ...host, environmentLabel: "hephaistos" }));
+  expect(timelineOfflineNotice(sameName, (id) => (id === "a" ? "live" : "cached"))).toContain(
+    "hephaistos (host:13773)",
+  );
 });
 
 it("hides expired cached data per computer and across a disconnected session", () => {

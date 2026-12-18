@@ -13,6 +13,7 @@ import { use, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
+import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { menuActionsFromAppBarItems, findAppBarMenuItem } from "../components/ui/menuActionItems";
 import { stagePendingTerminalLaunch } from "../features/terminal/terminalLaunchContext";
@@ -40,7 +41,13 @@ function Action({
       disabled={disabled}
       accessibilityRole="button"
       onPress={onPress}
-      style={{ padding: 11, opacity: disabled ? 0.45 : 1 }}
+      style={{
+        paddingHorizontal: 6,
+        minWidth: 44,
+        minHeight: 44,
+        justifyContent: "center",
+        opacity: disabled ? 0.45 : 1,
+      }}
     >
       <Text numberOfLines={1} style={{ color: colors.accent, fontWeight: "600", maxWidth: 215 }}>
         {label}
@@ -195,72 +202,78 @@ export function ProTools({
   };
   return (
     <>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ alignItems: "center", paddingHorizontal: 6 }}
-      >
-        {locations.data || locations.error ? (
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ alignItems: "center", paddingHorizontal: 6 }}
+        >
+          {locations.data || locations.error ? (
+            <Action
+              label={[
+                active?.repository?.displayName ??
+                  active?.location.cwd.split("/").pop() ??
+                  gt`Locations`,
+                active?.branch,
+                operations.length || locations.error ? "!" : null,
+                "▾",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              onPress={() => {
+                locations.refresh();
+                setPanel("locations");
+              }}
+            />
+          ) : null}
+          {locations.data ? (
+            <Action label={gt`Changes`} disabled={!read} onPress={() => setPanel("changes")} />
+          ) : null}
           <Action
-            label={[
-              active?.repository?.displayName ??
-                active?.location.cwd.split("/").pop() ??
-                gt`Locations`,
-              active?.branch,
-              operations.length || locations.error ? "!" : null,
-              "▾",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            label={gt`Review`}
+            disabled={targeting || !read || !cwd}
+            onPress={() =>
+              navigation.navigate("ThreadReview", {
+                ...target,
+                ...(active ? { cwd: active.location.cwd } : {}),
+              })
+            }
+          />
+          <Action
+            label={gt`Files`}
+            disabled={targeting || !read || !cwd}
             onPress={() => {
-              locations.refresh();
-              setPanel("locations");
+              if (cwd) navigation.navigate("ThreadFiles", { ...target, cwd });
             }}
           />
-        ) : null}
-        {locations.data ? (
-          <Action label={gt`Changes`} disabled={!read} onPress={() => setPanel("changes")} />
-        ) : null}
-        <Action
-          label={gt`Review`}
-          disabled={targeting || !read || !cwd}
-          onPress={() =>
-            navigation.navigate("ThreadReview", {
-              ...target,
-              ...(active ? { cwd: active.location.cwd } : {}),
-            })
-          }
-        />
-        <Action
-          label={gt`Files`}
-          disabled={targeting || !read || !cwd}
-          onPress={() => {
-            if (cwd) navigation.navigate("ThreadFiles", { ...target, cwd });
-          }}
-        />
-        <Action
-          label={gt`Terminal`}
-          disabled={
-            targeting ||
-            !terminalRead ||
-            !cwd ||
-            (!!active && (!terminalOperate || active.attachment.role === "reference"))
-          }
-          onPress={openTerminal}
-        />
+          <Action
+            label={gt`Terminal`}
+            disabled={
+              targeting ||
+              !terminalRead ||
+              !cwd ||
+              (!!active && (!terminalOperate || active.attachment.role === "reference"))
+            }
+            onPress={openTerminal}
+          />
+        </ScrollView>
         {items.length ? (
           <Menu
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={gt`More`}
             actions={menuActionsFromAppBarItems(items)}
             onPressAction={({ nativeEvent }) =>
               findAppBarMenuItem(items, nativeEvent.event)?.onPress()
             }
           >
-            <View style={{ padding: 12 }}>
-              <Text style={{ color: colors.accent }}>{gt`More`}</Text>
+            <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+              <SymbolView name="ellipsis" size={20} tintColor={colors.accent} weight="semibold" />
             </View>
           </Menu>
         ) : null}
-      </ScrollView>
+      </View>
       {panel ? (
         <Modal onRequestClose={close} animationType="none">
           <SafeAreaView style={{ flex: 1, paddingHorizontal: 16, backgroundColor: colors.paper }}>

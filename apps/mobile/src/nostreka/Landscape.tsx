@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import Animated, {
   useDerivedValue,
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, {
   Circle,
   Defs,
+  Ellipse,
   LinearGradient,
   Path,
   RadialGradient,
@@ -47,7 +48,7 @@ const ridges = [
     0.4,
     "#8fb0d2",
     "#6d5b93",
-    "M0 122L18 125 43 132 64 139 94 148 127 144 150 142 171 138 190 141 227 149 244 146 261 147 284 138 304 143 323 141 357 127 390 112",
+    "M0 122L18 125 43 132 64 139 94 148 127 144 150 142 171 138 190 141 227 149 244 146 261 147 284 138 304 143 323 141 357 127 390 122",
   ],
   [
     0.29,
@@ -82,7 +83,7 @@ function Ridge({
 }) {
   const [rate, dayColor, nightColor, path] = ridge;
   const motion = useAnimatedStyle(() => ({
-    transform: [{ translateY: reduced ? 0 : rate * scroll.get() }],
+    transform: [{ translateY: (reduced ? 1 : rate) * scroll.get() }],
   }));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, motion]}>
@@ -106,6 +107,9 @@ export function Landscape({
 }) {
   const scroll = useDerivedValue(() => Math.min(TRAVEL, Math.max(0, offset.get())));
   const { top } = useSafeAreaInsets();
+  const id = useId().replace(/[^a-zA-Z0-9-]/g, "");
+  const height = top + 67 + TRAVEL;
+  const skyStop = (belowTitle: number) => `${((top + 67 + belowTitle) / height) * 100}%`;
   const { night, paper } = useLandscapeColors();
   const [reduced, setReduced] = useState(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the system accessibility setting while this screen is mounted
@@ -115,7 +119,7 @@ export function Landscape({
     return () => listener.remove();
   }, []);
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -scroll.get() }] }));
-  const sky = useAnimatedStyle(() => ({ transform: [{ translateY: reduced ? 0 : scroll.get() }] }));
+  const sky = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.get() }] }));
   const fade = useAnimatedStyle(() => ({ opacity: scroll.get() / TRAVEL }));
   const skyColors = night
     ? ["#101f41", "#213565", "#7f6caa", "#f8aa97"]
@@ -134,70 +138,85 @@ export function Landscape({
             left: 0,
             right: 0,
             top: 0,
-            height: top + 171,
+            height,
             overflow: "hidden",
             backgroundColor: skyColors[0],
           },
           slide,
         ]}
       >
-        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 210 }}>
-          <Animated.View style={[StyleSheet.absoluteFill, sky]}>
+        <Animated.View style={[StyleSheet.absoluteFill, sky]}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id={`sky-${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor={skyColors[0]} />
+                <Stop offset={skyStop(0)} stopColor={skyColors[1]} />
+                <Stop offset={skyStop(28)} stopColor={skyColors[2]} />
+                <Stop offset={skyStop(62)} stopColor={skyColors[3]} />
+                <Stop offset="100%" stopColor={skyColors[3]} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill={`url(#sky-${id})`} />
+          </Svg>
+          <View style={styles.panorama}>
             <Svg width="100%" height="100%" viewBox="0 0 390 210" preserveAspectRatio="none">
               <Defs>
-                <LinearGradient id="sky" x2="0%" y2="100%">
-                  <Stop offset="0" stopColor={skyColors[0]} />
-                  <Stop offset=".32" stopColor={skyColors[1]} />
-                  <Stop offset=".61" stopColor={skyColors[2]} />
-                  <Stop offset=".8" stopColor={skyColors[3]} />
-                </LinearGradient>
-                <RadialGradient id="glow">
-                  <Stop offset="0" stopColor="#ffe7ad" stopOpacity=".9" />
-                  <Stop offset="1" stopColor="#ffdeab" stopOpacity="0" />
+                <RadialGradient id={`glow-${id}`} cx="50%" cy="50%" rx="50%" ry="50%">
+                  <Stop offset="0%" stopColor="#ffe7ad" stopOpacity="0.9" />
+                  <Stop offset="100%" stopColor="#ffdeab" stopOpacity="0" />
                 </RadialGradient>
               </Defs>
-              <Rect width="390" height="210" fill="url(#sky)" />
               {night ? (
                 <Path
-                  d="M22 89h1 M57 32h1 M91 103h1 M131 49h1 M183 93h1 M205 30h1 M242 110h1 M312 48h1 M343 102h1 M373 25h1"
+                  d="M22 110h1 M57 121h1 M91 112h1 M131 126h1 M183 113h1 M205 120h1 M242 110h1 M312 116h1 M343 111h1 M373 109h1"
                   stroke="#fff"
                   strokeWidth="1.5"
                   strokeLinecap="round"
-                  opacity=".8"
+                  opacity="0.8"
                 />
               ) : (
                 <Path
-                  d="M0 109 Q53 102 83 110 L148 114 H0Z M200 98 Q251 89 310 98Z"
+                  d="M0 120 Q53 113 83 121 L148 125 H0Z M200 113 Q251 104 310 113Z"
                   fill="#ffffff"
-                  opacity=".34"
+                  opacity="0.34"
                 />
               )}
-              <Circle cx="277" cy="125" r="52" fill="url(#glow)" opacity={night ? 0.36 : 0.85} />
+              <Ellipse
+                cx="277"
+                cy="125"
+                rx="52"
+                ry="19"
+                fill={`url(#glow-${id})`}
+                opacity={night ? 0.36 : 0.85}
+              />
               <Circle cx="277" cy="125" r="9" fill={night ? "#fff8db" : "#fffff9"} />
             </Svg>
-          </Animated.View>
+          </View>
+        </Animated.View>
+        <View style={styles.panorama}>
           {ridges.map((ridge) => (
             <Ridge key={ridge[0]} ridge={ridge} night={night} scroll={scroll} reduced={reduced} />
           ))}
           <Svg width="100%" height="100%">
             <Defs>
-              <LinearGradient id="mist" x2="0%" y2="100%">
-                <Stop offset="0" stopColor={base} stopOpacity="0" />
-                <Stop offset="1" stopColor={base} />
+              <LinearGradient id={`mist-${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor={base} stopOpacity="0" />
+                <Stop offset="100%" stopColor={base} />
               </LinearGradient>
             </Defs>
-            <Rect width="100%" y="177" height="33" fill="url(#mist)" />
+            <Rect width="100%" y="177" height="33" fill={`url(#mist-${id})`} />
           </Svg>
         </View>
         <Animated.View style={[StyleSheet.absoluteFill, fade]}>
           <Svg width="100%" height="100%">
             <Defs>
-              <LinearGradient id="veil" x2="0%" y2="100%">
-                <Stop offset=".58" stopColor={skyColors[0]} />
-                <Stop offset="1" stopColor={base} />
+              <LinearGradient id={`veil-${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor={skyColors[0]} />
+                <Stop offset="58%" stopColor={skyColors[0]} />
+                <Stop offset="100%" stopColor={base} />
               </LinearGradient>
             </Defs>
-            <Rect width="100%" height="100%" fill="url(#veil)" />
+            <Rect width="100%" height="100%" fill={`url(#veil-${id})`} />
           </Svg>
         </Animated.View>
       </Animated.View>
@@ -220,3 +239,7 @@ export function Landscape({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  panorama: { position: "absolute", left: 0, right: 0, bottom: 0, height: 210 },
+});

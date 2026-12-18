@@ -7,6 +7,8 @@ import {
   hasUnseenCompletion,
   resolveThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { mSource, msg } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
 import { isTetContactThreadIn, type TetThreadRef } from "./tetClient";
 
@@ -70,6 +72,28 @@ export function liveSearchHosts<Id extends string>(
   state: (id: string) => ReadingState,
 ) {
   return ids.filter((id) => state(id) === "live");
+}
+
+export function timelineOfflineNotice(
+  hosts: readonly { environmentId: string; environmentLabel: string; displayUrl: string }[],
+  state: (id: string) => ReadingState,
+  resolve: MessageResolver = mSource,
+) {
+  const offline = hosts.filter((host) => state(host.environmentId) !== "live");
+  if (!offline.length) return null;
+  if (offline.length === hosts.length)
+    return resolve(msg("All computers are offline. Reconnect to refresh cached threads."));
+  const computers = offline
+    .map((host) => {
+      const label = host.environmentLabel;
+      if (!label) return host.displayUrl || host.environmentId;
+      return host.displayUrl &&
+        hosts.some((other) => other !== host && other.environmentLabel === label)
+        ? `${label} (${host.displayUrl})`
+        : label;
+    })
+    .join(", ");
+  return resolve(msg`Offline · ${{ computers }}\nReconnect to refresh cached threads.`);
 }
 
 export type TimelineFilter = "all" | "questions" | "running";

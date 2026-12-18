@@ -22,7 +22,7 @@ import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
-import { liveSearchHosts, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
+import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
 import { nostrekaTetClient } from "./tetClient";
@@ -73,18 +73,20 @@ export function Timeline({
   const { hosts, state, window, verifiedAt } = useReading();
   const contacts = useContactThreads();
   const available = visibleHostThreads(threads, contacts, state);
-  const expired = threads.some((thread) => state(thread.environmentId) === "expired");
-  const liveHosts = liveSearchHosts(
-    hosts.map((host) => host.environmentId),
-    state,
-  );
-  const partial =
-    liveHosts.length < hosts.length ||
-    expired ||
-    available.some((thread) => state(thread.environmentId) !== "live");
+  const offlineNotice =
+    timelineOfflineNotice(hosts, state, m) ??
+    (threads.some((thread) => state(thread.environmentId) !== "live")
+      ? gt`Reconnect to refresh cached threads.`
+      : null);
+  const banner = offlineNotice ? (
+    <Text style={{ color: colors.muted, padding: 16 }}>{offlineNotice}</Text>
+  ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const fullSearch =
-    search?.trim() && filter === "all" && liveHosts.length > 0 && contacts !== null;
+    search?.trim() &&
+    filter === "all" &&
+    hosts.some((host) => state(host.environmentId) === "live") &&
+    contacts !== null;
   const list = timeline(available, filter, search ?? "", state);
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const now = useNowMinuteMs(visible);
@@ -166,11 +168,7 @@ export function Timeline({
       </Landscape>
       {fullSearch && search ? (
         <View style={{ flex: 1, paddingTop: TRAVEL }}>
-          {partial ? (
-            <Text
-              style={{ color: colors.muted, padding: 12 }}
-            >{gt`Partial results · some computers are offline`}</Text>
-          ) : null}
+          {banner}
           {renderSearch(search, setSearch)}
         </View>
       ) : (
@@ -188,16 +186,7 @@ export function Timeline({
           sharedValues={{ scrollOffset: scroll }}
           ListHeaderComponent={
             <>
-              {partial && !expired && (search || filter !== "all") ? (
-                <Text
-                  style={{ color: colors.muted, padding: 12 }}
-                >{gt`Partial results · some computers are offline`}</Text>
-              ) : null}
-              {expired ? (
-                <Text
-                  style={{ color: colors.muted, padding: 16 }}
-                >{gt`Reconnect to refresh cached threads.`}</Text>
-              ) : null}
+              {banner}
               {filter === "all"
                 ? saved.map(([key, draft]) => (
                     <Pressable
@@ -226,7 +215,7 @@ export function Timeline({
             </>
           }
           ListEmptyComponent={
-            contacts === null || partial || (filter === "all" && saved.length) ? undefined : (
+            contacts === null || offlineNotice || (filter === "all" && saved.length) ? undefined : (
               <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
                 {filter === "questions"
                   ? gt`No questions`

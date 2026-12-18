@@ -7205,36 +7205,16 @@
     " para se conectar."
   ],
   "061db4286660c980": "Este dispositivo está offline",
-  "7ada273df5553bca": "Este dispositivo ainda está carregando o login do T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
-  "48914c27b7c236c1": [["host"], " usa uma versão antiga do T3 Code"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
-  "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
-  "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
-  "57dea97fc7fb406f": ["O T3 Connect não está ativado em ", ["host"]],
   "ec84381209552a7a": ["O túnel de ", ["host"], " está offline"],
-  "ff7dd3aab2eb7853": ["O túnel funciona, mas o T3 Code em ", ["host"], " não respondeu"],
-  "d5e292bd317ce0f5": ["O T3 Code em ", ["host"], " enviou uma resposta inesperada"],
   "1eaee247ae41504e": ["O endereço do túnel de ", ["host"], " não foi resolvido"],
   "e10f24b8aaffb6cc": ["A conexão segura com o túnel de ", ["host"], " falhou"],
   "89afd6fd3f7e1da0": ["O túnel de ", ["host"], " recusou a conexão"],
   "b55a208cde6310e5": [["host"], " não respondeu a tempo"],
   "0e7c41f9168ff3d4": "Este dispositivo não conseguiu preparar a conexão",
-  "232d79ff914c910d": "O T3 Connect não aceitou o login deste dispositivo",
-  "c987a6d0235cc6c4": "Este dispositivo não consegue acessar o T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo não consegue acessar o túnel de ", ["host"]],
-  "5ec39810fe974f5c": ["O T3 Connect não conseguiu acessar o túnel de ", ["host"]],
-  "51ae508ed80acee6": ["O T3 Code em ", ["host"], " não aceitou este dispositivo"],
-  "0bdc021cb93821d7": ["O T3 Code em ", ["host"], " não respondeu"],
-  "bb54c41bcdcd711b": [
-    "Em ",
-    ["host"],
-    ", verifique Configurações > Compartilhamento e acesso ou execute `t3 connect status`."
-  ],
-  "b3fb340aca1c3cf1": "Conecte este dispositivo à internet. O T3 Code se reconecta sozinho.",
-  "6c121f1343c70355": "Aguarde um momento. O T3 Code tenta novamente sozinho.",
-  "50aa3d832d08ed63": "Se continuar aguardando, recarregue ou reinicie o T3 Code neste dispositivo.",
   "d8acbd125d2486c5": [
     "Em um dispositivo já conectado a ",
     ["host"],
@@ -7247,45 +7227,24 @@
     ["host"],
     ", abra Configurações > Compartilhamento e acesso e aprove este dispositivo."
   ],
-  "f3e316ff9ac84c8f": [
-    "Ou execute `t3 auth connect-device approve ",
-    ["code"],
-    "` em ",
-    ["host"],
-    "."
-  ],
-  "2cdb53a074eaf3e2": ["Atualize o T3 Code em ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Ative data e hora automáticas neste dispositivo e em ",
     ["host"],
     " e tente novamente."
   ],
-  "959db46811a67482": "Verifique se este dispositivo está conectado à mesma conta do T3 Connect que o host.",
-  "08623649139481e8": [
-    "Em ",
-    ["host"],
-    ", abra Configurações > Compartilhamento e acesso e ative o T3 Connect."
-  ],
-  "5aa542d96a0586e4": "Aguarde um minuto. O T3 Code tenta novamente sozinho.",
-  "da20a85d67fc4a71": "Aguarde alguns minutos. O T3 Code tenta novamente sozinho.",
   "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
-  "22c061bbf746d551": ["Verifique se ", ["host"], " está ativo e com o T3 Code em execução."],
   "39eb7a38b5f05efa": [
     "Uma VPN ou um exit node do Tailscale em ",
     ["host"],
     " pode bloquear o túnel (porta 7844). Desative-o ou libere o túnel."
   ],
-  "3819e28f9f4791d8": ["Abra ou reinicie o T3 Code em ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Verifique se ", ["host"], " está ativo e online."],
-  "66be29976146fa46": "Reinicie o T3 Code neste dispositivo.",
   "a06bdd94d9a766d7": [
     "Se continuar falhando, remova ",
     ["host"],
     " deste dispositivo e adicione-o novamente."
   ],
-  "a300aff809415eee": "Saia do T3 Connect e entre novamente.",
   "e074b845dd506894": "Verifique a conexão com a internet deste dispositivo.",
-  "886730f4461ac81a": "Uma VPN, um firewall ou um bloqueador de anúncios neste dispositivo pode bloquear o T3 Connect.",
   "78e71c35396e1200": "Uma VPN, um firewall ou um filtro de DNS neste dispositivo pode bloquear o túnel.",
   "1a91e028fcc66d25": "Tente outra rede ou adicione uma rota direta, como um endereço do Tailscale.",
   "a13e24621d73dee1": [
@@ -7295,10 +7254,8 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Verifique se o T3 Code está em execução em ", ["host"], "."],
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code em ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",
@@ -13751,15 +13708,7 @@
   "d026e4c5624bd14c": ["Fixar ", ["title"]],
   "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
   "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
-  "2c0262f6931c8c4d": ["O T3 Code em ", ["host"], " não recebeu o login deste dispositivo"],
-  "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
-  "133b5b6c6db541b9": ["O T3 Code em ", ["host"], " rejeitou a prova de login deste dispositivo"],
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
-  "f121312ffb55e385": [
-    "A sessão deste dispositivo em ",
-    ["host"],
-    " expirou. Tente novamente ou saia do T3 Connect e faça login novamente."
-  ],
   "296de0abdaad2844": [
     "A sessão deste dispositivo em ",
     ["host"],
@@ -13788,16 +13737,10 @@
     ["host"],
     "."
   ],
-  "2e7dc4607c528a79": "Tente novamente. Se continuar falhando, saia do T3 Connect e faça login novamente.",
   "f6b8265f592c9ff9": [
     "Tente novamente. Se continuar falhando, verifique qualquer proxy entre este dispositivo e ",
     ["host"],
     " ou pareie este dispositivo novamente."
-  ],
-  "cfce15ec99663778": [
-    "O login deste dispositivo em ",
-    ["host"],
-    " não concede o acesso necessário. Tente novamente ou saia do T3 Connect e faça login novamente."
   ],
   "be9c037310085460": [
     "O login deste dispositivo em ",
@@ -13805,11 +13748,6 @@
     " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ",
     ["host"],
     " que conceda as permissões necessárias."
-  ],
-  "a424fe10a4cfed9d": [
-    "O T3 Code em ",
-    ["host"],
-    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
   ],
   "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
   "4e35f20768655e8d": "A sessão do ambiente expirou.",
@@ -14139,7 +14077,6 @@
   "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "7277ba8fdbec9bf4": "pareado diretamente",
   "e5b172ccc7d67441": "Pareado diretamente",
-  "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
   "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
@@ -14553,7 +14490,6 @@
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
-  "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "954cd00dda3832d7": "Waiting to send",
   "f30090ace401e20e": "Tet recusou esta solicitação.",
@@ -14562,5 +14498,71 @@
   "762bfaea14ee061e": "Manter rascunho",
   "fd63da44fea15141": "Parar de tentar enviar esta mensagem?",
   "e95395a085612abe": "Seu rascunho atual ficará aqui. Tet pode já ter recebido a mensagem. Se você enviar de novo, ela poderá chegar em duplicidade.",
-  "2548a980fdaae9bb": "Não foi possível salvar o rascunho."
+  "2548a980fdaae9bb": "Não foi possível salvar o rascunho.",
+  "b52a00496e738bba": "Este dispositivo ainda está carregando o login do Nostreka Connect",
+  "30963e2f7193ae31": [["host"], " usa uma versão antiga do Nostreka AI"],
+  "0dee47e8740a5166": ["O Nostreka Connect não está ativado em ", ["host"]],
+  "9728fc8b92443809": ["O túnel funciona, mas o Nostreka AI em ", ["host"], " não respondeu"],
+  "4f78297a0cd0d082": ["O Nostreka AI em ", ["host"], " enviou uma resposta inesperada"],
+  "9f90c2fe01c91c03": "O Nostreka Connect não aceitou o login deste dispositivo",
+  "c15bbda41be8de62": "Este dispositivo não consegue acessar o Nostreka Connect",
+  "85520a0587fe7f1d": ["O Nostreka Connect não conseguiu acessar o túnel de ", ["host"]],
+  "39c8df68fcf15033": "Conecte este dispositivo à internet. O Nostreka AI se reconecta sozinho.",
+  "2243b1069bc7a35d": "Aguarde um momento. O Nostreka AI tenta novamente sozinho.",
+  "426eba8c8ab1ad88": "Se continuar aguardando, recarregue ou reinicie o Nostreka AI neste dispositivo.",
+  "02403383f610c873": ["Atualize o Nostreka AI em ", ["host"], "."],
+  "52a92b4f6b68a734": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Tente novamente ou saia do Nostreka Connect e faça login novamente."
+  ],
+  "44c8ef2ac98a2294": ["Verifique se ", ["host"], " está ativo e com o Nostreka AI em execução."],
+  "d3564b7d7b0142b3": ["Abra ou reinicie o Nostreka AI em ", ["host"], "."],
+  "c6bfcdc28a94c244": "Reinicie o Nostreka AI neste dispositivo.",
+  "3aba35ae7db6ed44": "Saia do Nostreka Connect e entre novamente.",
+  "012110f5418312a8": "Uma VPN, um firewall ou um bloqueador de anúncios neste dispositivo pode bloquear o Nostreka Connect.",
+  "87c4e0a2427dda62": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Tente novamente ou saia do Nostreka Connect e faça login novamente."
+  ],
+  "228e50b5bbc657f1": ["Verifique se o Nostreka AI está em execução em ", ["host"], "."],
+  "d99fe7c2267c2d30": ["Nostreka AI em ", ["host"]],
+  "46bf627d3dd71015": ["O Nostreka AI em ", ["host"], " não recebeu o login deste dispositivo"],
+  "dd23012610df4e73": "O Nostreka Connect rejeitou a prova de login deste dispositivo",
+  "df12b567d44be62a": [
+    "O Nostreka AI em ",
+    ["host"],
+    " rejeitou a prova de login deste dispositivo"
+  ],
+  "3df1d63360ea7cfe": [["host"], " não está vinculado à sua conta do Nostreka Connect"],
+  "ee9faea848fcc9b8": "O Nostreka Connect retornou um erro",
+  "d173478e9a44fd26": ["O Nostreka AI em ", ["host"], " não aceitou este dispositivo"],
+  "ff0a96ce52b0874c": ["O Nostreka AI em ", ["host"], " não respondeu"],
+  "4a6c01324f7f8061": [
+    "Em ",
+    ["host"],
+    ", verifique Configurações > Compartilhamento e acesso no Seszat."
+  ],
+  "d74ae88c9c6881cb": "Tente novamente. Se continuar falhando, saia do Nostreka Connect e faça login novamente.",
+  "62c6567b77e37dea": "Verifique se este dispositivo está conectado à mesma conta do Nostreka Connect que o host.",
+  "770bd1d7914a4e6d": [
+    "Em ",
+    ["host"],
+    ", abra Configurações > Compartilhamento e acesso e ative o Nostreka Connect."
+  ],
+  "86da2421da088774": "Aguarde um minuto. O Nostreka AI tenta novamente sozinho.",
+  "74be5367ce84be77": "Aguarde alguns minutos. O Nostreka AI tenta novamente sozinho.",
+  "3c70bef75309c9c0": [
+    "O Nostreka AI em ",
+    ["host"],
+    " não aceitou o login deste dispositivo. Tente novamente ou saia do Nostreka Connect e faça login novamente."
+  ],
+  "a616cfead89d0c53": "Removido quando você sai do Nostreka Connect ou troca de conta.",
+  "31e84ab7d3cfd6d3": "Todos os computadores estão offline. Reconecte-se para atualizar as conversas salvas.",
+  "27d1046c3f9b5881": [
+    "Offline · ",
+    ["computers"],
+    "\nReconecte-se para atualizar as conversas salvas."
+  ]
 }
