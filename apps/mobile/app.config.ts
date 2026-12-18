@@ -12,6 +12,7 @@ process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const appleTeamId = repoEnv.NOSTREKA_IOS_APPLE_TEAM_ID?.trim();
 const isIosPersonalTeamBuild = !appleTeamId || repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
+const iosExtensionsEnabled = !isIosPersonalTeamBuild && repoEnv.NOSTREKA_IOS_EXTENSIONS === "1";
 const appHost = repoEnv.EXPO_PUBLIC_NOSTREKA_APP_HOST?.trim();
 const clerkHost = repoEnv.NOSTREKA_CLERK_HOST?.trim();
 const updatesUrl = repoEnv.NOSTREKA_UPDATES_URL?.trim();
@@ -26,9 +27,13 @@ const observeEndpointUrl = repoEnv.T3CODE_RELAY_URL?.trim()
   : "https://observe.invalid";
 
 const VARIANT_CONFIG = {
-  development: { appName: "Nostreka Dev", scheme: "nostreka-dev", id: "re.nos.ai.dev" },
-  preview: { appName: "Nostreka Preview", scheme: "nostreka-preview", id: "re.nos.ai.preview" },
-  production: { appName: "Nostreka", scheme: "nostreka", id: "re.nos.ai" },
+  development: { appName: "Nostreka Dev", scheme: "nostreka-dev", id: "com.nostreka.ai.dev" },
+  preview: {
+    appName: "Nostreka Preview",
+    scheme: "nostreka-preview",
+    id: "com.nostreka.ai.preview",
+  },
+  production: { appName: "Nostreka", scheme: "nostreka", id: "com.nostreka.ai" },
 } as const;
 
 function resolveAppVariant(value: string | undefined): AppVariant {
@@ -146,8 +151,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   "expo-sharing",
   {
     ios: {
-      // Personal Teams cannot sign App Groups or extension targets; keep local builds usable.
-      enabled: !isIosPersonalTeamBuild,
+      enabled: iosExtensionsEnabled,
       extensionBundleIdentifier: `${iosBundleIdentifier}.sharing`,
       appGroupId: `group.${iosBundleIdentifier}`,
       activationRule: {
@@ -176,7 +180,7 @@ const config: ExpoConfig = {
   slug: "nostreka-mobile",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.2",
+  version: repoEnv.NOSTREKA_MOBILE_VERSION ?? repoEnv.T3CODE_MOBILE_VERSION ?? "0.2.0",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -259,7 +263,7 @@ const config: ExpoConfig = {
     favicon: "./assets/nostreka.png",
   },
   plugins: [
-    ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
+    ...(iosExtensionsEnabled ? [] : ["./plugins/withoutIosPersonalTeamCapabilities.cjs"]),
     "expo-asset",
     [
       "expo-font",
@@ -311,9 +315,13 @@ const config: ExpoConfig = {
     ],
     "expo-secure-store",
     "expo-sqlite",
-    ...(isIosPersonalTeamBuild
-      ? [sharingPlugin]
-      : ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]),
+    ...(iosExtensionsEnabled
+      ? ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]
+      : !appleTeamId || repoEnv.EAS_BUILD_PLATFORM === "android"
+        ? [sharingPlugin]
+        : []),
+    // Mods run in reverse. Set APNs before widgets default to development, then add the logo after target creation.
+    ...(iosExtensionsEnabled ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
     [
       "expo-notifications",
       {
@@ -323,7 +331,7 @@ const config: ExpoConfig = {
       },
     ],
     // Gate Clerk here: withoutIosPersonalTeamCapabilities runs too early to strip its entitlement.
-    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: !isIosPersonalTeamBuild }],
+    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: iosExtensionsEnabled }],
     "expo-web-browser",
     [
       "expo-quick-actions",
@@ -393,8 +401,6 @@ const config: ExpoConfig = {
     "./plugins/withIosCocoaPodsUuidCache.cjs",
     // Compile out the unused pedometer to avoid an iOS motion purpose string.
     ["expo-sensors", { motionPermission: false }],
-    // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
-    ...(!isIosPersonalTeamBuild ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
     "./plugins/withAndroidInputBackground.cjs",
@@ -409,6 +415,7 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
+    iosExtensionsEnabled,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,
     },
