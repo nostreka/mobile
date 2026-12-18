@@ -66,21 +66,32 @@ function concatUint8Arrays(
   return result;
 }
 
-function decompressGzipBase64ToText(encoded: string): string {
+const GUNZIP_SLICE_BYTES = 16 * 1024;
+
+export function decompressGzipBase64ToText(
+  encoded: string,
+  maxOutputBytes: number = MAX_FILE_BYTES,
+): string {
   const compressed = base64ToBytes(encoded);
   const chunks: Array<Uint8Array> = [];
   let total = 0;
-  let failure: Error | null = null;
   const gunzip = new Gunzip((chunk) => {
     total += chunk.byteLength;
-    if (total > MAX_FILE_BYTES) {
-      failure = new Error("Decompressed response exceeds maximum size.");
-      return;
+    if (total > maxOutputBytes) {
+      throw new Error("Decompressed response exceeds maximum size.");
     }
-    chunks.push(chunk.slice());
+    if (chunk.byteLength > 0) {
+      chunks.push(chunk.slice());
+    }
   });
-  gunzip.push(compressed, true);
-  if (failure !== null) throw failure;
+  if (compressed.byteLength === 0) {
+    gunzip.push(compressed, true);
+  } else {
+    for (let offset = 0; offset < compressed.byteLength; offset += GUNZIP_SLICE_BYTES) {
+      const end = Math.min(offset + GUNZIP_SLICE_BYTES, compressed.byteLength);
+      gunzip.push(compressed.subarray(offset, end), end >= compressed.byteLength);
+    }
+  }
   return utf8Decoder.decode(concatUint8Arrays(chunks, total));
 }
 

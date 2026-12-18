@@ -191,6 +191,69 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface RegisteredRouteSlot {
+  readonly route: ConnectRouteRecord;
+  readonly control: ConnectControlLike;
+}
+
+function sameRouteSlot(
+  previous: RegisteredRouteSlot | undefined,
+  route: ConnectRouteRecord,
+  control: ConnectControlLike,
+): boolean {
+  return (
+    previous !== undefined &&
+    previous.control === control &&
+    previous.route.id === route.id &&
+    previous.route.token === route.token &&
+    previous.route.secret === route.secret &&
+    previous.route.mode === route.mode
+  );
+}
+
+function isStaleDirectoryVersion(
+  incoming: number | string | undefined,
+  lastApplied: number | string | null,
+): boolean {
+  if (incoming === undefined || lastApplied === null) return false;
+  const incomingNum = typeof incoming === "number" ? incoming : Number(incoming);
+  const lastNum = typeof lastApplied === "number" ? lastApplied : Number(lastApplied);
+  if (Number.isFinite(incomingNum) && Number.isFinite(lastNum)) {
+    return incomingNum < lastNum;
+  }
+  return false;
+}
+
+function registrationSignature(registration: PlatformConnectionRegistration): string {
+  if (registration._tag !== "BearerConnectionRegistration") {
+    return `${registration._tag}:${registration.target.environmentId}`;
+  }
+  const token =
+    registration.credential._tag === "BearerConnectionCredential"
+      ? registration.credential.token
+      : registration.credential.accessToken;
+  return [
+    registration._tag,
+    registration.target.connectionId,
+    registration.target.environmentId,
+    registration.profile.label,
+    registration.profile.httpBaseUrl,
+    registration.profile.wsBaseUrl,
+    token,
+  ].join("|");
+}
+
+function sameRegistrations(
+  a: ReadonlyArray<PlatformConnectionRegistration>,
+  b: ReadonlyArray<PlatformConnectionRegistration>,
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (registrationSignature(a[i]!) !== registrationSignature(b[i]!)) return false;
+  }
+  return true;
+}
+
 function createExpoSecureProfileStore(): SecureProfileStore {
   return {
     async load() {
@@ -283,7 +346,13 @@ export class NostrekaConnectSession {
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
   #hostTokens = new Map<string, string>();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
+  #registeredHostSlots = new Map<string, RegisteredRouteSlot>();
+  #registeredTetSlot: RegisteredRouteSlot | null = null;
   #control: ConnectControlLike | null = null;
+  #controlAbortController: AbortController | null = null;
+  #lastAppliedVersion: number | string | null = null;
+  #directoryRefreshInFlight = false;
+  #directoryRefreshDirty = false;
   #reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   #reconnectAttempt = 0;
   #generation = 0;
@@ -543,6 +612,33 @@ export class NostrekaConnectSession {
     return this.#resumeProfile(profile, signal);
   }
 
+  async handleAppForeground(signal?: AbortSignal): Promise<boolean> {
+    if (
+      this.#snapshot.phase === "signed-out" ||
+      this.#snapshot.phase === "revoked" ||
+      this.#snapshot.phase === "awaiting-sign-in" ||
+      this.#snapshot.phase === "awaiting-unlock" ||
+      this.#snapshot.phase === "unlocked"
+    ) {
+      return false;
+    }
+    if (this.#snapshot.phase === "connected" && this.#control?.active === true) {
+      return true;
+    }
+    if (this.#snapshot.phase === "connecting" && this.#reconnectTimer === null) {
+      return false;
+    }
+    const hasBackoff = this.#reconnectTimer !== null;
+    const isDisconnected =
+      this.#snapshot.phase === "offline" || this.#control === null || !this.#control.active;
+    if (!hasBackoff && !isDisconnected) {
+      return false;
+    }
+    this.#clearReconnectTimer();
+    this.#reconnectAttempt = 0;
+    return this.reconnect(signal);
+  }
+
   async signOut(): Promise<void> {
     this.#clearReconnectTimer();
     this.#generation++;
@@ -613,29 +709,47 @@ export class NostrekaConnectSession {
     const info = await client.attach(signal);
     if (generation !== this.#generation) return;
 
+    // Decouple long-lived control socket lifetime from the caller's one-off AbortSignal.
+    const controlAbort = new AbortController();
+    const onCallerAbort = () => controlAbort.abort(signal?.reason);
+    if (signal !== undefined) {
+      if (signal.aborted) {
+        throw signal.reason ?? new Error("Aborted.");
+      }
+      signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+
     const wsCtor = this.#webSocketConstructor ?? getConnectWebSocketConstructor();
-    const control = await this.#attachControl(client.origin, info, {
-      WebSocket: wsCtor,
-      ...(signal !== undefined ? { signal } : {}),
-      onchange: () => {
-        if (generation !== this.#generation) return;
-        void this.#handleDirectoryChange(client, generation);
-      },
-      onhint: (hostId) => {
-        if (generation !== this.#generation) return;
-        void this.#handleHostHint(client, hostId, generation);
-      },
-      onlost: (code) => {
-        if (generation !== this.#generation) return;
-        void this.#handleControlLost(code, generation);
-      },
-    });
+    let control: ConnectControlLike;
+    try {
+      control = await this.#attachControl(client.origin, info, {
+        WebSocket: wsCtor,
+        signal: controlAbort.signal,
+        onchange: () => {
+          if (generation !== this.#generation) return;
+          void this.#handleDirectoryChange(client, generation);
+        },
+        onhint: (hostId) => {
+          if (generation !== this.#generation) return;
+          void this.#handleHostHint(client, hostId, generation);
+        },
+        onlost: (code) => {
+          if (generation !== this.#generation) return;
+          void this.#handleControlLost(code, generation);
+        },
+      });
+    } finally {
+      signal?.removeEventListener("abort", onCallerAbort);
+    }
     if (generation !== this.#generation) {
+      controlAbort.abort();
       control.close();
       return;
     }
 
     this.#control = control;
+    this.#controlAbortController = controlAbort;
+    this.#lastAppliedVersion = initialStatus.version ?? null;
     const routes = await client.routes(initialStatus);
     if (generation !== this.#generation) return;
 
@@ -650,20 +764,43 @@ export class NostrekaConnectSession {
   }
 
   async #handleDirectoryChange(client: ConnectClientLike, generation: number): Promise<void> {
+    if (this.#directoryRefreshInFlight) {
+      this.#directoryRefreshDirty = true;
+      return;
+    }
+    this.#directoryRefreshInFlight = true;
     try {
-      const status = await client.status();
-      if (generation !== this.#generation || status === null) return;
-      const control = this.#control;
-      if (control === null || !control.active) return;
-      const routes = await client.routes(status);
-      if (generation !== this.#generation) return;
-      this.#applyRoutes(routes, control, generation, true);
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      if (isBlockedDeviceError(error)) {
-        await this.#handleExplicitRevocation("This mobile device was blocked.");
-      }
-      // Transient directory refresh errors keep the saved profile intact.
+      do {
+        this.#directoryRefreshDirty = false;
+        try {
+          const status = await client.status();
+          if (generation !== this.#generation || status === null) return;
+          const control = this.#control;
+          if (control === null || !control.active) return;
+          if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
+            continue;
+          }
+          const routes = await client.routes(status);
+          if (generation !== this.#generation) return;
+          if (this.#control !== control || !control.active) return;
+          if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
+            continue;
+          }
+          if (status.version !== undefined) {
+            this.#lastAppliedVersion = status.version;
+          }
+          this.#applyRoutes(routes, control, generation, true);
+        } catch (error) {
+          if (generation !== this.#generation) return;
+          if (isBlockedDeviceError(error)) {
+            await this.#handleExplicitRevocation("This mobile device was blocked.");
+            return;
+          }
+          // Transient directory refresh errors keep the saved profile intact.
+        }
+      } while (this.#directoryRefreshDirty && generation === this.#generation);
+    } finally {
+      this.#directoryRefreshInFlight = false;
     }
   }
 
@@ -684,6 +821,7 @@ export class NostrekaConnectSession {
 
   async #handleControlLost(code: number | undefined, generation: number): Promise<void> {
     this.#control = null;
+    this.#controlAbortController = null;
     if (code === 4003) {
       await this.#handleExplicitRevocation("Mobile Connect access was revoked.");
       return;
@@ -713,32 +851,51 @@ export class NostrekaConnectSession {
     }
 
     const nextHostIds = new Set(hostRoutes.map((route) => route.host));
-    for (const previous of this.#activeRoutes.values()) {
-      if (previous.service === "host" && !nextHostIds.has(previous.host)) {
-        this.#router.unregisterHost(previous.host);
-        this.#hostTokens.delete(previous.host);
+    for (const hostId of Array.from(this.#registeredHostSlots.keys())) {
+      if (!nextHostIds.has(hostId)) {
+        this.#registeredHostSlots.delete(hostId);
+        this.#router.unregisterHost(hostId);
+        this.#hostTokens.delete(hostId);
       }
     }
 
+    const hostsToProbe: Array<string> = [];
     this.#activeRoutes.clear();
     for (const route of hostRoutes) {
       this.#activeRoutes.set(route.id, route);
-      this.#registerHostRoute(route, control, generation);
+      const previousSlot = this.#registeredHostSlots.get(route.host);
+      if (sameRouteSlot(previousSlot, route, control)) {
+        // Keep the live channel and placeholder token intact across unrelated directory updates.
+        this.#registeredHostSlots.set(route.host, { route, control });
+        if (route.mode === "control" && !this.#hostHints.has(route.host)) {
+          hostsToProbe.push(route.host);
+        }
+      } else {
+        this.#registerHostRoute(route, control, generation);
+        this.#registeredHostSlots.set(route.host, { route, control });
+        if (route.mode === "control") {
+          hostsToProbe.push(route.host);
+        }
+      }
     }
 
     if (tetRoute !== null) {
       this.#activeRoutes.set(tetRoute.id, tetRoute);
-      this.#registerTetRoute(tetRoute, control, generation);
-    } else {
+      if (sameRouteSlot(this.#registeredTetSlot ?? undefined, tetRoute, control)) {
+        this.#registeredTetSlot = { route: tetRoute, control };
+      } else {
+        this.#registerTetRoute(tetRoute, control, generation);
+        this.#registeredTetSlot = { route: tetRoute, control };
+      }
+    } else if (this.#registeredTetSlot !== null) {
+      this.#registeredTetSlot = null;
       this.#router.unregisterTet();
     }
 
     this.#syncSnapshotAndRegistrations(hostRoutes, tetRoute);
 
-    for (const route of hostRoutes) {
-      if (route.mode === "control") {
-        void this.#probeHostHello(route.host, generation);
-      }
+    for (const hostId of hostsToProbe) {
+      void this.#probeHostHello(hostId, generation);
     }
   }
 
@@ -849,9 +1006,11 @@ export class NostrekaConnectSession {
     if (generation !== this.#generation) return;
     this.#activeRoutes.delete(route.id);
     if (route.service === "host") {
+      this.#registeredHostSlots.delete(route.host);
       this.#router.unregisterHost(route.host);
       this.#hostTokens.delete(route.host);
     } else if (route.service === "tet") {
+      this.#registeredTetSlot = null;
       this.#router.unregisterTet();
     }
     if (this.#activeRoutes.size === 0) {
@@ -1007,11 +1166,18 @@ export class NostrekaConnectSession {
   }
 
   #teardownLiveState(): void {
+    this.#controlAbortController?.abort();
+    this.#controlAbortController = null;
     this.#control?.close();
     this.#control = null;
+    this.#lastAppliedVersion = null;
+    this.#directoryRefreshInFlight = false;
+    this.#directoryRefreshDirty = false;
     this.#activeClient?.lock();
     this.#activeClient = null;
     this.#activeRoutes.clear();
+    this.#registeredHostSlots.clear();
+    this.#registeredTetSlot = null;
     this.#hostTokens.clear();
     this.#router.clearHosts();
     this.#router.unregisterTet();
@@ -1023,6 +1189,7 @@ export class NostrekaConnectSession {
   }
 
   #publishRegistrations(next: ReadonlyArray<PlatformConnectionRegistration>): void {
+    if (sameRegistrations(this.#registrations, next)) return;
     this.#registrations = next;
     for (const listener of this.#registrationListeners) listener(next);
   }

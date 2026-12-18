@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@23b32d1ace9b187e5e6bcbcb48b0d47aecb10097 (shared/transport.mjs).
+// Vendored from nostreka/nostreka@2a127d6b935b4b627c585dfacb347e32673d5d2e (shared/transport.mjs).
 // Same implementation in a regular web page, the desktop broker and the operator.
 // Only for independent reads. Give slower hosts a short grace period after
 // the first reply. A failed host is never evidence of an empty result.

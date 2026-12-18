@@ -435,6 +435,242 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(profileStore.deleteCount).toBe(1);
     expect(profileStore.current).toBeNull();
   });
+
+  it("preserves live host and Tet channels without rotating tokens across unrelated directory changes, serializes refreshes, and drops stale versions", async () => {
+    const profile = sampleMobileProfile();
+    const profileStore = makeMemoryProfileStore({ profile });
+    const sentinelStore = makeMemorySentinelStore(true);
+    const hostRoute = sampleRoute({ service: "host", host: "host-draugr" });
+    const tetRoute = sampleRoute({ service: "tet", host: "host-draugr" });
+
+    let controlOptions: AttachControlOptions | undefined;
+    const openedHostChannels: Array<ConnectChannelLike> = [];
+    const openedTetChannels: Array<ConnectChannelLike> = [];
+    let hostCloseCalls = 0;
+    let tetCloseCalls = 0;
+
+    const statusGate1 = Promise.withResolvers<ConnectStatusResponse>();
+    let statusCallCount = 0;
+    const statusVersions: Array<number> = [2, 1, 3];
+
+    const initialStatus: ConnectStatusResponse = {
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      version: 2,
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+    };
+
+    const router = createNostrekaHostRouter();
+    const session = createNostrekaConnectSession({
+      router,
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            name: "Kacper iPhone",
+            signIn: {
+              id: "mobile-1",
+              url: "https://connect.nos.re/sign-in#mobile-1",
+              phrase: "a b c d 00001",
+            },
+            unlocked: false,
+            attach: async () => ({
+              wire: 2,
+              ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+              relay: "wss://connect.nos.re/v2/relay",
+            }),
+            status: async () => {
+              const callIndex = statusCallCount++;
+              if (callIndex === 0) return statusGate1.promise;
+              return {
+                ...initialStatus,
+                version: statusVersions[callIndex] ?? 3,
+              };
+            },
+            resumeMobile: async () => initialStatus,
+            routes: async () => [hostRoute, tetRoute],
+            lock: () => {},
+            unlockFleet: vi.fn(),
+            allowFleet: vi.fn(),
+            mobileProfile: () => profile,
+            cancel: vi.fn(),
+            leaveTab: vi.fn(),
+          }) satisfies ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        controlOptions = options;
+        return {
+          active: true,
+          version: 2,
+          open: vi.fn(),
+          close: vi.fn(),
+          hint: vi.fn(),
+          subscribe: vi.fn(),
+        };
+      },
+      connectRouteFn: (route, options) => {
+        const ch = makeFakeHelloChannel(
+          route.service === "host"
+            ? { host: { environmentId: "env-draugr", name: "Draugr" } }
+            : { tet: { owner: "kacper", homeEnvironmentId: "env-athena" } },
+        );
+        const rawClose = ch.close.bind(ch);
+        ch.close = () => {
+          if (route.service === "host") hostCloseCalls++;
+          else tetCloseCalls++;
+          rawClose();
+        };
+        if (route.service === "host") openedHostChannels.push(ch);
+        else openedTetChannels.push(ch);
+        queueMicrotask(() => options?.onopen?.(ch));
+        return ch;
+      },
+    });
+
+    await session.initialize();
+    await vi.waitFor(() => expect(session.getRegistrations()).toHaveLength(1));
+    // Also open the Tet channel so we verify Tet stays live too.
+    void router.tetCall("identity", "space-1").catch(() => {});
+    await vi.waitFor(() => expect(openedTetChannels).toHaveLength(1));
+
+    const initialReg = session.getRegistrations()[0]!;
+    expect(initialReg._tag).toBe("BearerConnectionRegistration");
+    const initialToken =
+      initialReg._tag === "BearerConnectionRegistration" &&
+      initialReg.credential._tag === "BearerConnectionCredential"
+        ? initialReg.credential.token
+        : null;
+    expect(initialToken).toBeTruthy();
+
+    // Trigger two overlapping directory changes while the first status() is in flight.
+    controlOptions?.onchange?.({} as ConnectControlLike);
+    controlOptions?.onchange?.({} as ConnectControlLike);
+    expect(statusCallCount).toBe(1);
+
+    // Resolve first refresh with stale version 1 (older than applied version 2), then dirty rerun returns version 3.
+    statusGate1.resolve({ ...initialStatus, version: 1 });
+    await vi.waitFor(() => expect(statusCallCount).toBe(2));
+    // Trigger one more directory change (version 3) with identical routes.
+    controlOptions?.onchange?.({} as ConnectControlLike);
+    await vi.waitFor(() => expect(statusCallCount).toBe(3));
+
+    // Live channels must never have been closed or reopened, and placeholder token must not rotate.
+    expect(hostCloseCalls).toBe(0);
+    expect(tetCloseCalls).toBe(0);
+    expect(openedHostChannels).toHaveLength(1);
+    expect(openedTetChannels).toHaveLength(1);
+    const afterReg = session.getRegistrations()[0]!;
+    const afterToken =
+      afterReg._tag === "BearerConnectionRegistration" &&
+      afterReg.credential._tag === "BearerConnectionCredential"
+        ? afterReg.credential.token
+        : null;
+    expect(afterToken).toBe(initialToken);
+  });
+
+  it("decouples control socket lifetime from caller AbortSignal after initialize and reconnects immediately on handleAppForeground", async () => {
+    const profile = sampleMobileProfile();
+    const profileStore = makeMemoryProfileStore({ profile });
+    const sentinelStore = makeMemorySentinelStore(true);
+    let capturedControlSignal: AbortSignal | undefined;
+    let controlOptions: AttachControlOptions | undefined;
+    let attachCalls = 0;
+
+    const statusResponse: ConnectStatusResponse = {
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      version: 1,
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+    };
+
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      autoReconnect: true,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            name: "Kacper iPhone",
+            signIn: {
+              id: "mobile-1",
+              url: "https://connect.nos.re/sign-in#mobile-1",
+              phrase: "a b c d 00001",
+            },
+            unlocked: false,
+            attach: async () => {
+              attachCalls++;
+              return {
+                wire: 2,
+                ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+                relay: "wss://connect.nos.re/v2/relay",
+              };
+            },
+            status: async () => statusResponse,
+            resumeMobile: async () => statusResponse,
+            routes: async () => [sampleRoute()],
+            lock: () => {},
+            unlockFleet: vi.fn(),
+            allowFleet: vi.fn(),
+            mobileProfile: () => profile,
+            cancel: vi.fn(async () => {}),
+            leaveTab: vi.fn(async () => {}),
+          }) satisfies ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        capturedControlSignal = options?.signal;
+        controlOptions = options;
+        return {
+          active: true,
+          version: 1,
+          open: vi.fn(),
+          close: vi.fn(),
+          hint: vi.fn(),
+          subscribe: vi.fn(),
+        };
+      },
+      connectRouteFn: (_route, options) => {
+        const ch = makeFakeHelloChannel({ host: { environmentId: "env-draugr", name: "Draugr" } });
+        queueMicrotask(() => options?.onopen?.(ch));
+        return ch;
+      },
+    });
+
+    const initAbort = new AbortController();
+    await session.initialize(initAbort.signal);
+    expect(capturedControlSignal).toBeDefined();
+    expect(capturedControlSignal?.aborted).toBe(false);
+
+    // Aborting caller signal after initialize() completes must NOT abort the control socket signal.
+    initAbort.abort(new Error("screen unmounted"));
+    expect(capturedControlSignal?.aborted).toBe(false);
+    expect(session.getSnapshot().phase).toBe("connected");
+
+    // Simulate transient control drop (schedules reconnect backoff), then wake via handleAppForeground().
+    controlOptions?.onlost?.(4000, {} as ConnectControlLike);
+    await vi.waitFor(() => expect(session.getSnapshot().phase).toBe("offline"));
+    const resumed = await session.handleAppForeground();
+    expect(resumed).toBe(true);
+    expect(session.getSnapshot().phase).toBe("connected");
+    expect(attachCalls).toBe(2);
+
+    // Explicit signOut() must abort the session-owned control signal.
+    const latestControlSignal = capturedControlSignal;
+    await session.signOut();
+    expect(latestControlSignal?.aborted).toBe(true);
+  });
 });
 
 describe("createNativeSubtleCrypto WebCrypto compatibility", () => {

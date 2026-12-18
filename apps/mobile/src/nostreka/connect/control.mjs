@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@23b32d1ace9b187e5e6bcbcb48b0d47aecb10097 (shared/control.mjs).
+// Vendored from nostreka/nostreka@2a127d6b935b4b627c585dfacb347e32673d5d2e (shared/control.mjs).
 // Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor.
 import { encryptedChannel } from "./channel.mjs";
 import { encode } from "./transport.mjs";

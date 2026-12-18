@@ -129,6 +129,7 @@ interface HostSlot {
   readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
   readonly onClientReady?: (client: RemoteHostClient) => void;
   readonly onChannelClosed?: () => void;
+  readonly abortController: AbortController;
   remote: RemoteHostClient | null;
   opening: Promise<RemoteHostClient> | null;
   disposed: boolean;
@@ -138,9 +139,31 @@ interface TetSlot {
   readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
   readonly onClientReady?: (client: RemoteTetClient) => void;
   readonly onChannelClosed?: () => void;
+  readonly abortController: AbortController;
   remote: RemoteTetClient | null;
   opening: Promise<RemoteTetClient> | null;
   disposed: boolean;
+}
+
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (signal === undefined) return promise;
+  if (signal.aborted) {
+    return Promise.reject(signal.reason ?? new Error("Aborted."));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error("Aborted."));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
 }
 
 type SocketEventName = "open" | "message" | "error" | "close";
@@ -189,6 +212,24 @@ class DeferredRemoteWebSocket implements RemoteSocketLike {
           this.onclose?.(event);
           this.#dispatch("close", event);
         });
+        if (inner.readyState === 1 && this.readyState === 0) {
+          this.readyState = 1;
+          const openEvent: Socket.WebSocketEvent = { type: "open" };
+          this.onopen?.(openEvent);
+          this.#dispatch("open", openEvent);
+        } else if (inner.readyState === 3 && this.readyState !== 3) {
+          this.readyState = 3;
+          const errorEvent: Socket.WebSocketEvent = { type: "error" };
+          this.onerror?.(errorEvent);
+          this.#dispatch("error", errorEvent);
+          const closeEvent: Socket.WebSocketEvent = {
+            type: "close",
+            code: 1006,
+            reason: "",
+          };
+          this.onclose?.(closeEvent);
+          this.#dispatch("close", closeEvent);
+        }
       },
       () => {
         if (this.readyState === 3) return;
@@ -353,6 +394,7 @@ export class NostrekaHostRouter {
       openChannel: entry.openChannel,
       ...(entry.onClientReady ? { onClientReady: entry.onClientReady } : {}),
       ...(entry.onChannelClosed ? { onChannelClosed: entry.onChannelClosed } : {}),
+      abortController: new AbortController(),
       remote: null,
       opening: null,
       disposed: false,
@@ -370,6 +412,7 @@ export class NostrekaHostRouter {
     this.#hostsBySlug.delete(slug);
     if (slot !== undefined) {
       slot.disposed = true;
+      slot.abortController.abort(new TypeError("Host unregistered."));
       slot.remote?.close();
       slot.remote = null;
       slot.opening = null;
@@ -398,6 +441,7 @@ export class NostrekaHostRouter {
       openChannel: entry.openChannel,
       ...(entry.onClientReady ? { onClientReady: entry.onClientReady } : {}),
       ...(entry.onChannelClosed ? { onChannelClosed: entry.onChannelClosed } : {}),
+      abortController: new AbortController(),
       remote: null,
       opening: null,
       disposed: false,
@@ -407,6 +451,7 @@ export class NostrekaHostRouter {
   unregisterTet(): void {
     if (this.#tetSlot === null) return;
     this.#tetSlot.disposed = true;
+    this.#tetSlot.abortController.abort(new Error("Tet unregistered."));
     this.#tetSlot.remote?.close();
     this.#tetSlot.remote = null;
     this.#tetSlot.opening = null;
@@ -426,33 +471,38 @@ export class NostrekaHostRouter {
   }
 
   async #ensureHostSlotClient(slot: HostSlot, signal?: AbortSignal): Promise<RemoteHostClient> {
+    if (signal?.aborted) throw signal.reason ?? new Error("Aborted.");
     if (slot.disposed) throw new TypeError("fetch failed");
     if (slot.remote !== null && slot.remote.channel.active) {
       return slot.remote;
     }
     if (slot.opening !== null) {
-      return slot.opening;
+      return raceWithAbort(slot.opening, signal);
     }
+    const slotSignal = slot.abortController.signal;
     const opening = (async () => {
-      const channel = await slot.openChannel(signal);
-      if (slot.disposed) {
+      const channel = await slot.openChannel(slotSignal);
+      let hostClient: RemoteHostClient;
+      try {
+        if (slot.disposed) {
+          throw new TypeError("fetch failed");
+        }
+        const result = await createRemoteClient(channel, {
+          origin: slot.origin,
+          gzip: this.#gzip,
+          signal: slotSignal,
+        });
+        if (!result.host) {
+          throw new Error("Expected a host Connect channel.");
+        }
+        if (slot.disposed) {
+          throw new TypeError("fetch failed");
+        }
+        hostClient = result.host;
+      } catch (error) {
         channel.close();
-        throw new TypeError("fetch failed");
+        throw error;
       }
-      const result = await createRemoteClient(channel, {
-        origin: slot.origin,
-        gzip: this.#gzip,
-        ...(signal !== undefined ? { signal } : {}),
-      });
-      if (!result.host) {
-        channel.close();
-        throw new Error("Expected a host Connect channel.");
-      }
-      if (slot.disposed) {
-        result.host.close();
-        throw new TypeError("fetch failed");
-      }
-      const hostClient = result.host;
       const previousClose = channel.onclose;
       channel.onclose = () => {
         if (slot.remote === hostClient) {
@@ -466,16 +516,19 @@ export class NostrekaHostRouter {
       return hostClient;
     })();
     slot.opening = opening;
-    try {
-      return await opening;
-    } finally {
-      if (slot.opening === opening) {
-        slot.opening = null;
-      }
-    }
+    // Prevent unhandled rejection if every caller aborts before the shared open settles.
+    void opening
+      .catch(() => {})
+      .finally(() => {
+        if (slot.opening === opening) {
+          slot.opening = null;
+        }
+      });
+    return raceWithAbort(opening, signal);
   }
 
   async #ensureTetClient(signal?: AbortSignal): Promise<RemoteTetClient> {
+    if (signal?.aborted) throw signal.reason ?? new Error("Aborted.");
     const slot = this.#tetSlot;
     if (slot === null || slot.disposed) {
       throw new Error("Tet Connect grant is unavailable.");
@@ -484,27 +537,31 @@ export class NostrekaHostRouter {
       return slot.remote;
     }
     if (slot.opening !== null) {
-      return slot.opening;
+      return raceWithAbort(slot.opening, signal);
     }
+    const slotSignal = slot.abortController.signal;
     const opening = (async () => {
-      const channel = await slot.openChannel(signal);
-      if (slot.disposed) {
+      const channel = await slot.openChannel(slotSignal);
+      let tetClient: RemoteTetClient;
+      try {
+        if (slot.disposed) {
+          throw new Error("Tet Connect grant is unavailable.");
+        }
+        const result = await createRemoteClient(channel, {
+          gzip: this.#gzip,
+          signal: slotSignal,
+        });
+        if (!result.tet) {
+          throw new Error("Expected a Tet Connect channel.");
+        }
+        if (slot.disposed) {
+          throw new Error("Tet Connect grant is unavailable.");
+        }
+        tetClient = result.tet;
+      } catch (error) {
         channel.close();
-        throw new Error("Tet Connect grant is unavailable.");
+        throw error;
       }
-      const result = await createRemoteClient(channel, {
-        gzip: this.#gzip,
-        ...(signal !== undefined ? { signal } : {}),
-      });
-      if (!result.tet) {
-        channel.close();
-        throw new Error("Expected a Tet Connect channel.");
-      }
-      if (slot.disposed) {
-        result.tet.close();
-        throw new Error("Tet Connect grant is unavailable.");
-      }
-      const tetClient = result.tet;
       const previousClose = channel.onclose;
       channel.onclose = () => {
         if (slot.remote === tetClient) {
@@ -518,13 +575,14 @@ export class NostrekaHostRouter {
       return tetClient;
     })();
     slot.opening = opening;
-    try {
-      return await opening;
-    } finally {
-      if (slot.opening === opening) {
-        slot.opening = null;
-      }
-    }
+    void opening
+      .catch(() => {})
+      .finally(() => {
+        if (slot.opening === opening) {
+          slot.opening = null;
+        }
+      });
+    return raceWithAbort(opening, signal);
   }
 
   readonly fetch: typeof globalThis.fetch = async (input, init) => {

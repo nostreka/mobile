@@ -9,7 +9,12 @@ import { encode as encodeBase64Url } from "./connect/transport.mjs";
 import type { ConnectChannelLike, ConnectRouteRecord } from "./connect/transport.d.mts";
 import { createConnectWebSocketConstructor } from "./connectWebSocket";
 import { createNostrekaHostRouter, hostHttpBaseUrl, hostWsBaseUrl } from "./hostRouter";
-import { base64ToBytes, bytesToBase64, createRemoteClient } from "./remoteClient";
+import {
+  base64ToBytes,
+  bytesToBase64,
+  createRemoteClient,
+  decompressGzipBase64ToText,
+} from "./remoteClient";
 
 function createPairedEncryptedChannels(): Promise<{
   readonly device: ConnectChannelLike;
@@ -802,5 +807,104 @@ describe("connectWebSocket adapter and control.mjs bufferedAmount guard", () => 
     expect(control.active).toBe(true);
     expect(sent).toHaveLength(1);
     control.close();
+  });
+
+  it("streaming gunzip rejects oversized payloads early across 16 KiB compressed slices", () => {
+    // 60 MiB of zero bytes compresses to ~60 KiB (~4 x 16 KiB slices) and exceeds the 50 MiB cap.
+    const oversized = new Uint8Array(60 * 1024 * 1024);
+    const compressed = NodeZlib.gzipSync(oversized, { level: 1 });
+    expect(compressed.byteLength).toBeGreaterThan(16 * 1024);
+    const encoded = compressed.toString("base64");
+    expect(() => decompressGzipBase64ToText(encoded)).toThrow(
+      "Decompressed response exceeds maximum size.",
+    );
+  });
+
+  it("decouples shared channel open from first caller abort, closes channel on hello failure, and closes deferred sockets immediately if inner already closed", async () => {
+    const router = createNostrekaHostRouter();
+    const openGate = Promise.withResolvers<ConnectChannelLike>();
+    let openCount = 0;
+
+    const origins = router.registerHost({
+      hostId: "host-shared",
+      openChannel: async (signal) => {
+        openCount++;
+        if (signal?.aborted) throw new Error("slot aborted");
+        return openGate.promise;
+      },
+    });
+
+    const caller1Abort = new AbortController();
+    const req1 = router.fetch(`${origins.httpBaseUrl}/.well-known/t3/environment`, {
+      signal: caller1Abort.signal,
+    });
+    const req2 = router.fetch(`${origins.httpBaseUrl}/.well-known/t3/environment`);
+    const ws = router.createWebSocket(`${origins.wsBaseUrl}/ws?wsTicket=t1`);
+    const wsOpened = Promise.withResolvers<void>();
+    ws.addEventListener("open", () => wsOpened.resolve());
+
+    // Aborting caller 1 must reject only caller 1 without cancelling the shared open for caller 2 or ws.
+    caller1Abort.abort(new Error("probe timeout"));
+    await expect(req1).rejects.toThrow("probe timeout");
+
+    const pair = await createPairedEncryptedChannels();
+    attachMockServeRemoteHost(pair.host, {
+      environmentId: "env-shared",
+      name: "Shared",
+      assetBytes: new Uint8Array(0),
+    });
+    openGate.resolve(pair.device);
+
+    const res2 = await req2;
+    expect(res2.status).toBe(200);
+    await wsOpened.promise;
+    expect(openCount).toBe(1);
+    ws.close();
+
+    // Hello failure after channel open must close the channel instead of leaking it.
+    let helloFailClosed = false;
+    const brokenOrigins = router.registerHost({
+      hostId: "host-broken-hello",
+      openChannel: async () => {
+        let active = true;
+        const ch: ConnectChannelLike = {
+          binary: true,
+          path: "relay",
+          get active() {
+            return active;
+          },
+          expires: Infinity,
+          onmessage: null,
+          onbinary: null,
+          onclose: null,
+          close() {
+            active = false;
+            helloFailClosed = true;
+            ch.onclose?.();
+          },
+          relayOnly() {},
+          async send(msg) {
+            const m = msg as { readonly id?: number };
+            queueMicrotask(() => ch.onmessage?.({ id: m.id, error: true }));
+          },
+          async sendBinary() {},
+        };
+        return ch;
+      },
+    });
+    await expect(
+      router.fetch(`${brokenOrigins.httpBaseUrl}/.well-known/t3/environment`),
+    ).rejects.toThrow();
+    expect(helloFailClosed).toBe(true);
+
+    // Deferred WebSocket must emit close(1006) immediately if inner socket fails on an invalid path.
+    const badWs = router.createWebSocket(`${origins.wsBaseUrl}/not-ws`);
+    const badClose = Promise.withResolvers<number>();
+    badWs.addEventListener("close", (event) => {
+      badClose.resolve(Number((event as { readonly code?: unknown }).code));
+    });
+    expect(await badClose.promise).toBe(1006);
+
+    router.clearHosts();
   });
 });
