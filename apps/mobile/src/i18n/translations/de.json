@@ -3638,7 +3638,6 @@
   "08ace06c89b1257e": "Anmeldung abschließen",
   "702686f194689cec": "Nicht mehr fragen",
   "688280f8a1e75025": "Deaktivieren",
-  "6a8ce5846e51d3bd": [["server"], " für Agenten in T3 Code deaktivieren"],
   "2f534072153fe558": "Deaktiviert",
   "a10f79215faceff5": [["preview"], ", deaktiviert"],
   "9fe86c1eda93d28b": ["Bild nicht verfügbar. ", ["detail"]],
@@ -11148,6 +11147,12 @@
   "f85063dff043ecce": ["Adresse ", ["url"], ". Browser-Steuerelemente anzeigen"],
   "c2e9b932ea44799a": "Bild-in-Bild beenden",
   "ae2afe28c1d8d481": "Bild-in-Bild",
+  "99bbdd090646d035": ["Nostreka AI auf ", ["environment"], " aktualisieren"],
+  "cbf4a75147347ac8": [
+    "Auf ",
+    ["environment"],
+    " läuft eine Nostreka-AI-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
+  ],
   "ca6caf15eddf0fb3": "Der Upload wurde abgelehnt.",
   "1e1462aa94650d01": "Der Download konnte nicht gespeichert werden",
   "e0dba26c06830eb7": "Dateien auswählen",
@@ -11245,6 +11250,44 @@
   "607d719bf7cd6933": [["environment"], " aktivieren"],
   "a35685d9ad9de747": "Verknüpfte Cloud-Umgebungen werden geladen.",
   "91ca3ba7b2f9d6b6": "Keine weiteren verknüpften Cloud-Umgebungen.",
+  "9d3745a1ee266488": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in Nostreka AI auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "4b782c1d646101c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in Nostreka AI auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "2ee2d07bdc8473be": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in Nostreka AI auf jedem Computer unter Einstellungen → Zugriff."
+  ],
+  "743de20ce97e6746": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in Nostreka AI auf jedem Computer unter Einstellungen → Zugriff."
+  ],
   "30da3cd3e5597bc9": "Was du versuchen kannst",
   "561f8e3097bf9636": ["Details für ", ["environment"], " einklappen"],
   "e3bd74271920fc48": ["Details für ", ["environment"], " ausklappen"],
@@ -11466,6 +11509,11 @@
     }
   ],
   "da26d922c7e1895b": ["Stopp für ", ["name"], " erzwingen"],
+  "5c2b893407369d78": [
+    "Noch ",
+    ["free"],
+    " frei, wo Nostreka AI seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+  ],
   "c4664e872a13bbbb": "Threads nach Umgebung filtern",
   "52df2c66071357de": "Threads nach Projekt filtern",
   "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
@@ -11525,6 +11573,7 @@
   "6fe4f3dc8564a2e4": "Weitere Issues werden geladen",
   "916ef61df1b2381a": "Laden weiterer Issues wiederholen",
   "ceb3277ddbff1866": "Weitere Issues laden",
+  "9702d73055c606ad": "Aktualisiere den Nostreka-AI-Server der Umgebung, um Issues zu durchsuchen.",
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
   "f101ed3586e8039c": "Befehlspalette schließen",
   "fc080539514cc277": "Befehle, Projekte und Threads durchsuchen",
@@ -12316,6 +12365,7 @@
   "1c86fec6cd534e04": [["item"], " nach hinten verschieben"],
   "7a9aecbb0df4bf6b": [["item"], " nach ", ["line"], " verschieben"],
   "2c1b72057929c0eb": [["item"], " entfernen"],
+  "a4c721a7e7de2380": "Agenten melden auch selbstständig Probleme mit Nostreka AI, auf die sie stoßen.",
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
@@ -12500,6 +12550,7 @@
   "8ecb601325fea12b": [["title"], " öffnen"],
   "d9209e3f3cade31a": [["title"], " neu laden"],
   "12f0890f800baa7a": "Seite nicht verfügbar",
+  "be1da3273ffdb5bd": "Erneut versuchen",
   "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "a5df4321e1820773": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
   "9cab5bd6475291cf": "Diese Adresse prüfen",
@@ -12606,6 +12657,7 @@
     },
     " wurde geschlossen"
   ],
+  "098d1cbd5d4e4e15": "MCP-Apps benötigen eine direkte Verbindung zu dieser Umgebung.",
   "7989f0baf0758d24": [
     "Die App ",
     {
@@ -12636,6 +12688,7 @@
     " kann nicht geladen werden"
   ],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
+  "5796e054eda253e0": [["server"], " für Agenten in Nostreka AI deaktivieren"],
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "5a0125dd9241cdec": "Wird geladen…",
@@ -12849,6 +12902,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " Tokens"],
   "a2195e7a986c1341": "Ausstehend",
   "c2cd1abeed1da46d": "Kontextkomprimierung",
+  "0a6a2657fdf33c62": "Von Nostreka AI gesendet",
   "c37f986818531665": "Ausstehende Nachricht bearbeiten",
   "de5331276861cb54": "Nachricht kopieren",
   "afe99176d9110617": "Ab dieser Antwort forken",
@@ -13244,7 +13298,7 @@
   ],
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "411d9136c9e0dae3": "Agenten-Nutzung anzeigen?",
-  "b8621dc367f22530": "T3 Code liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
+  "9298de9912d99330": "Nostreka AI liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "16d1331d666983ae": "Du kannst das für jeden Agenten in den Web- oder Desktop-Einstellungen unter Anbieter ändern.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Erlauben",
@@ -13396,7 +13450,7 @@
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
-  "8aa3e3ac3bbc5255": "Aktualisiere T3 Code, um in einer Umgebung zu transkribieren.",
+  "329a662ed9630e71": "Aktualisiere Nostreka AI, um in einer Umgebung zu transkribieren.",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "5609160185fd6322": [
     "gefragt",
@@ -13879,7 +13933,7 @@
   "06159fe223ae0433": "Codeblöcke überspringen",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
-  "184c28e16922152d": "Das ist T3 Code. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "70eae29b07bd0a1a": "Das ist Nostreka AI. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
   "f3df412f1662e110": [["percent"], " % heruntergeladen"],

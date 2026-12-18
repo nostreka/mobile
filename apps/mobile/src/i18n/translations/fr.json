@@ -3680,7 +3680,6 @@
   "08ace06c89b1257e": "Terminer la connexion",
   "702686f194689cec": "Ne plus demander",
   "688280f8a1e75025": "Désactiver",
-  "6a8ce5846e51d3bd": ["Désactiver ", ["server"], " pour les agents dans T3 Code"],
   "2f534072153fe558": "Désactivé",
   "a10f79215faceff5": [["preview"], ", désactivé"],
   "9fe86c1eda93d28b": ["Image indisponible. ", ["detail"]],
@@ -11169,6 +11168,11 @@
   "f85063dff043ecce": ["Adresse ", ["url"], ". Afficher les commandes du navigateur"],
   "c2e9b932ea44799a": "Quitter l’image dans l’image",
   "ae2afe28c1d8d481": "Image dans l’image",
+  "99bbdd090646d035": ["Mettez à jour Nostreka AI sur ", ["environment"]],
+  "cbf4a75147347ac8": [
+    ["environment"],
+    " exécute une version de Nostreka AI qui ne peut pas ouvrir ses pages localhost sur cet appareil. Mettez-la à jour là-bas, puis réessayez."
+  ],
   "ca6caf15eddf0fb3": "L’envoi a été refusé.",
   "1e1462aa94650d01": "Impossible d’enregistrer le téléchargement",
   "e0dba26c06830eb7": "Choisir des fichiers",
@@ -11266,6 +11270,44 @@
   "607d719bf7cd6933": ["Activer ", ["environment"]],
   "a35685d9ad9de747": "Chargement des environnements cloud associés.",
   "91ca3ba7b2f9d6b6": "Aucun autre environnement cloud associé.",
+  "9d3745a1ee266488": [
+    ["device"],
+    " s’est connecté via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de Nostreka AI sur cet ordinateur."
+  ],
+  "4b782c1d646101c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " appareil s’est connecté"],
+        "other": [["count"], " appareils se sont connectés"]
+      }
+    ],
+    " via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de Nostreka AI sur cet ordinateur."
+  ],
+  "2ee2d07bdc8473be": [
+    ["device"],
+    " s’est connecté via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de Nostreka AI sur chaque ordinateur."
+  ],
+  "743de20ce97e6746": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " appareil s’est connecté"],
+        "other": [["count"], " appareils se sont connectés"]
+      }
+    ],
+    " via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de Nostreka AI sur chaque ordinateur."
+  ],
   "30da3cd3e5597bc9": "À essayer",
   "561f8e3097bf9636": ["Réduire les détails de ", ["environment"]],
   "e3bd74271920fc48": ["Développer les détails de ", ["environment"]],
@@ -11487,6 +11529,11 @@
     }
   ],
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
+  "5c2b893407369d78": [
+    "Il reste ",
+    ["free"],
+    " là où Nostreka AI conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
+  ],
   "c4664e872a13bbbb": "Filtrer les fils par environnement",
   "52df2c66071357de": "Filtrer les fils par projet",
   "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
@@ -11542,6 +11589,7 @@
   "6fe4f3dc8564a2e4": "Chargement de tickets supplémentaires",
   "916ef61df1b2381a": "Réessayer de charger plus de tickets",
   "ceb3277ddbff1866": "Charger plus de tickets",
+  "9702d73055c606ad": "Mettez à jour le serveur Nostreka AI de l’environnement pour parcourir les tickets.",
   "c0a2d58ea50122a3": "Le gestionnaire de tickets l’a refusé.",
   "f101ed3586e8039c": "Fermer la palette de commandes",
   "fc080539514cc277": "Rechercher des commandes, des projets et des fils",
@@ -12342,6 +12390,7 @@
   "1c86fec6cd534e04": ["Déplacer ", ["item"], " plus tard"],
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
+  "a4c721a7e7de2380": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans Nostreka AI.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
@@ -12522,6 +12571,7 @@
   "8ecb601325fea12b": ["Ouvrir ", ["title"]],
   "d9209e3f3cade31a": ["Recharger ", ["title"]],
   "12f0890f800baa7a": "Page indisponible",
+  "be1da3273ffdb5bd": "Réessayer",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "a5df4321e1820773": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
   "9cab5bd6475291cf": "Vérifier cette adresse",
@@ -12628,6 +12678,7 @@
     },
     " a été fermée"
   ],
+  "098d1cbd5d4e4e15": "Les applications MCP nécessitent une connexion directe à cet environnement.",
   "7989f0baf0758d24": [
     "L’app ",
     {
@@ -12657,6 +12708,7 @@
     }
   ],
   "22061afc7cad5f74": "Adresse de la page ouverte par votre navigateur",
+  "5796e054eda253e0": ["Désactiver ", ["server"], " pour les agents dans Nostreka AI"],
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "4740c38b2edd194d": "Lecture seule. Ces sous-agents ne peuvent pas recevoir de messages.",
   "5a0125dd9241cdec": "Chargement…",
@@ -12852,6 +12904,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " jetons"],
   "a2195e7a986c1341": "En attente",
   "c2cd1abeed1da46d": "Compactage du contexte",
+  "0a6a2657fdf33c62": "Envoyé par Nostreka AI",
   "c37f986818531665": "Modifier le message en attente",
   "de5331276861cb54": "Copier le message",
   "afe99176d9110617": "Créer un fork depuis cette réponse",
@@ -13247,7 +13300,7 @@
   ],
   "1f8486f9b5a75976": "Impossible d'enregistrer l'accès à l'utilisation",
   "411d9136c9e0dae3": "Afficher l’utilisation des agents ?",
-  "b8621dc367f22530": "T3 Code lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
+  "9298de9912d99330": "Nostreka AI lit ces données pour chaque agent, sur tout le système. Choisissez les agents à autoriser.",
   "16d1331d666983ae": "Vous pouvez modifier ce choix pour chaque agent dans Réglages → Fournisseurs, sur le web ou l'ordinateur.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Autoriser",
@@ -13399,7 +13452,7 @@
   "7b24d6356be51736": "Démarrer la dictée",
   "6cd19936ba9f9f89": "Relancer la dictée",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
-  "8aa3e3ac3bbc5255": "Mettez à jour T3 Code pour transcrire dans un environnement.",
+  "329a662ed9630e71": "Mettez à jour Nostreka AI pour transcrire dans un environnement.",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "5609160185fd6322": [
     "question posée",
@@ -13883,7 +13936,7 @@
   "06159fe223ae0433": "Ignorer les blocs de code",
   "95be9183d2878d55": "Arrêter l’aperçu",
   "92d17671e6a4dff8": "Lire l’aperçu",
-  "184c28e16922152d": "Voici T3 Code. La réponse de votre agent est prête à être lue à voix haute.",
+  "70eae29b07bd0a1a": "Voici Nostreka AI. La réponse de votre agent est prête à être lue à voix haute.",
   "8ed56457c94b3078": "S’exécute sur l’environnement sélectionné : les réponses sont lues sans le quitter.",
   "635dac88b4f0e978": ["Annuler le téléchargement de ", ["name"]],
   "f3df412f1662e110": [["percent"], " % téléchargé"],

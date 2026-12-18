@@ -667,6 +667,36 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
   );
 
   it.effect(
+    "restores a saved direct connection after a temporary platform bearer is removed",
+    () => {
+      const box = Story.Host.define("env-direct", {
+        label: "Direct",
+        httpBaseUrl: "https://direct.example.test",
+        aliasOrigins: ["https://host.remote.invalid"],
+      });
+      return Story.make({ name: "restore-saved-direct", hosts: [box] })(
+        Story.Client.registerBearer(box, { connectionId: "direct", bearerToken: "direct-token" }),
+        Story.Client.awaitConnected(box),
+        Connection.setPlatformBearer(box, {
+          token: "platform-token",
+          httpBaseUrl: "https://host.remote.invalid",
+        }),
+        Connection.expectEntry(box, { profileHttpBaseUrl: "https://host.remote.invalid" }),
+        Connection.expectStorage(box, {
+          hasTargets: true,
+          bearerCredential: { connectionId: "direct", token: "direct-token" },
+        }),
+        Story.do("sign out of the platform", (state) =>
+          state.platform.setPlatformRegistrations([]),
+        ),
+        Story.settle(2),
+        Connection.expectEntry(box, { profileHttpBaseUrl: "https://direct.example.test" }),
+        Story.Client.awaitConnected(box),
+      );
+    },
+  );
+
+  it.effect(
     "rotates platform-managed bearer tokens live without dropping WS and rolls back failed storage writes",
     () => {
       const platformBearer = Story.Host.define("env-plat-bearer", {

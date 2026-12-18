@@ -135,6 +135,95 @@ function makeFakeHelloChannel(helloReply: Record<string, unknown>): ConnectChann
   return channel;
 }
 
+async function startApproval(store: SecureProfileStore) {
+  const profile = sampleMobileProfile();
+  const status = {
+    status: "connected",
+    fleet: 1,
+    wire: 2,
+    instance: "test",
+    salt: "test",
+  } as const;
+  const client = {
+    signIn: { id: "phone", url: "https://connect.example.org/sign-in", phrase: "test" },
+    id: "phone",
+    name: "Phone",
+    origin: "https://connect.example.org",
+    unlocked: true,
+    resumeMobile: vi.fn(),
+    leaveTab: vi.fn(async () => {}),
+    status: async () => status,
+    unlockFleet: async () => ({
+      hosts: profile.hosts,
+      owner: "owner",
+      recipient: "phone",
+      syncAvailable: false,
+    }),
+    allowFleet: vi.fn(async () => status),
+    mobileProfile: () => profile,
+    attach: vi.fn(async () => ({ wire: 2, ticket: "ticket", relay: "wss://connect.example.org" })),
+    routes: async () => [],
+    lock: vi.fn(),
+    cancel: async () => {},
+  };
+  const session = createNostrekaConnectSession({
+    router: createNostrekaHostRouter(),
+    profileStore: store,
+    sentinelStore: makeMemorySentinelStore(true).store,
+    connectFactory: { begin: async () => client, restore: vi.fn() },
+    attachControlFn: async () => ({
+      active: true,
+      version: 1,
+      open: vi.fn(),
+      close: vi.fn(),
+      hint: vi.fn(),
+      subscribe: vi.fn(),
+    }),
+  });
+  await session.initialize();
+  await session.beginPairing({ serverUrl: "https://connect.example.org", deviceName: "Phone" });
+  await session.checkSignInStatus();
+  await session.unlockFleet("test");
+  return { session, client };
+}
+
+it("cancels an approval during a Keychain write without leaving a profile or connecting", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const save = store.store.save;
+  store.store.save = async (record) => {
+    started.resolve();
+    await finish.promise;
+    await save(record);
+  };
+  const approving = session.approveMobileProfile();
+  await started.promise;
+  const canceled = session.cancelPairing();
+  finish.resolve();
+  await expect(approving).rejects.toThrow("Pairing changed");
+  await canceled;
+  expect(store.current).toBeNull();
+  expect(client.attach).not.toHaveBeenCalled();
+  expect(client.leaveTab).toHaveBeenCalledOnce();
+  expect(session.getSnapshot().phase).toBe("signed-out");
+});
+
+it("retries Keychain persistence without approving Fleet twice or restarting on Fast Refresh", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  vi.spyOn(store.store, "save").mockRejectedValueOnce(new Error("locked"));
+  await expect(session.approveMobileProfile()).rejects.toThrow("locked");
+  await session.initialize();
+  expect(session.getSnapshot().phase).toBe("unlocked");
+  await session.approveMobileProfile();
+  await session.initialize();
+  expect(session.getSnapshot().phase).toBe("connected");
+  expect(client.allowFleet).toHaveBeenCalledTimes(1);
+  expect(store.current?.profile.credentials.mobile).toBe(true);
+});
+
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {
   it("keeps Fleet locked on failed unlock and ignores a late sign-in poll after cancellation", async () => {
     const store = makeMemoryProfileStore();

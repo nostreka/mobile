@@ -4,7 +4,7 @@ import {
   type AssetResource,
   type EnvironmentId,
 } from "@t3tools/contracts";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Atom, AsyncResult } from "effect/reactivity";
 import * as Effect from "effect/Effect";
 import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
@@ -35,10 +35,13 @@ const noImage = Atom.make(AsyncResult.initial<string>());
 
 export function useNativeImageUri(url: string | null) {
   const remote = url !== null && isNostrekaRemoteUrl(url);
-  const image = useAtomValue(remote ? cachedImage(url) : noImage);
+  const atom = remote ? cachedImage(url) : noImage;
+  const image = useAtomValue(atom);
+  const retry = useAtomRefresh(atom);
   return {
     uri: remote ? (image._tag === "Success" ? image.value : null) : url,
-    failed: remote && image._tag === "Failure",
+    failed: remote && image._tag === "Failure" && !image.waiting,
+    retry,
   };
 }
 

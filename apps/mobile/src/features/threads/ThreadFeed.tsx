@@ -774,7 +774,7 @@ function MessageAttachmentImage(props: {
   const previewSource = remoteAttachmentImageSource(props.environmentId, props.attachmentId, props);
   const { resource } = previewSource;
   const sourceIdentifier = filePreviewSourceIdentifier(previewSource);
-  const uri = useAssetUrl(props.environmentId, resource);
+  const { uri, failed, retry } = useAssetUrl(props.environmentId, resource);
   const refreshAssetUrl = useRefreshAssetUrl(props.environmentId, resource);
   const retriedImage = useRef(false);
   const { handoff } = props;
@@ -797,7 +797,21 @@ function MessageAttachmentImage(props: {
               : undefined
         }
       >
-        <AppActivityIndicator />
+        {failed ? (
+          <Pressable
+            accessibilityRole="button"
+            className="items-center gap-1 p-2"
+            onPress={() => {
+              retry();
+              void refreshAssetUrl();
+            }}
+          >
+            <Text className="text-sm text-foreground-muted">{gt`Image unavailable`}</Text>
+            <Text className="text-sm text-primary">{gt`Try again`}</Text>
+          </Pressable>
+        ) : (
+          <AppActivityIndicator />
+        )}
       </View>
     );
   }
@@ -2805,7 +2819,7 @@ function renderFeedEntry(
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
-              {m(msg("Sent by T3 Code"))}
+              {m(msg("Sent by Nostreka AI"))}
             </Text>
           ) : null}
           {presentation.guestName !== undefined ? (

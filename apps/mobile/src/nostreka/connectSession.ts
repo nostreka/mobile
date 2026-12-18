@@ -298,7 +298,7 @@ function createExpoInstallSentinelStore(): InstallSentinelStore {
       const { File, Paths } = await import("expo-file-system");
       const file = new File(Paths.document, INSTALL_SENTINEL_FILENAME);
       file.create({ overwrite: true });
-      file.write(JSON.stringify({ installedAt: Date.now() }));
+      await file.write(JSON.stringify({ installedAt: Date.now() }));
     },
   };
 }
@@ -340,7 +340,10 @@ export class NostrekaConnectSession {
   };
 
   #registrations: ReadonlyArray<PlatformConnectionRegistration> = [];
+  #initialization: Promise<InitializeResult> | undefined;
+  #profileWrites = Promise.resolve();
   #pendingClient: ConnectClientLike | null = null;
+  #approval: { profile: ConnectMobileProfile; status: ConnectStatusResponse } | null = null;
   #activeClient: ConnectClientLike | null = null;
   #activeProfile: ConnectMobileProfile | null = null;
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
@@ -407,13 +410,21 @@ export class NostrekaConnectSession {
     };
   }
 
-  async initialize(signal?: AbortSignal): Promise<InitializeResult> {
-    try {
-      return await this.#initialize(signal);
-    } catch (error) {
+  initialize(signal?: AbortSignal): Promise<InitializeResult> {
+    return (this.#initialization ??= this.#initialize(signal).catch((error) => {
+      this.#initialization = undefined;
       this.#setSnapshot({ ...this.#snapshot, phase: "offline", lastError: errorMessage(error) });
       throw error;
-    }
+    }));
+  }
+
+  // Keychain writes cannot be interrupted. A cancel must delete after the pending save, before any new pairing saves.
+  #writeProfile(record: PersistedMobileProfileRecord | null) {
+    const write = this.#profileWrites.then(() =>
+      record === null ? this.#profileStore.delete() : this.#profileStore.save(record),
+    );
+    this.#profileWrites = write.catch(() => {});
+    return write;
   }
 
   async #initialize(signal?: AbortSignal): Promise<InitializeResult> {
@@ -424,7 +435,7 @@ export class NostrekaConnectSession {
     if (!sentinelPresent) {
       // A missing local app-sandbox sentinel means a fresh install or reinstall; wipe any
       // Keychain item that survived uninstall before attempting resume.
-      await this.#profileStore.delete();
+      await this.#writeProfile(null);
       await this.#sentinelStore.write();
       this.#teardownLiveState();
       this.#setSnapshot({
@@ -468,9 +479,9 @@ export class NostrekaConnectSession {
   async beginPairing(options: BeginPairingOptions): Promise<ConnectSignInInfo> {
     installNostrekaWebCrypto();
     this.#clearReconnectTimer();
-    this.#generation++;
+    if (this.#pendingClient) await this.cancelPairing();
+    const generation = ++this.#generation;
     this.#teardownLiveState();
-    this.#pendingClient = null;
 
     const client = await this.#connectFactory.begin(
       options.serverUrl,
@@ -478,6 +489,7 @@ export class NostrekaConnectSession {
       options.signal,
     );
     options.signal?.throwIfAborted();
+    if (generation !== this.#generation) throw new Error("Pairing changed.");
     this.#pendingClient = client;
     this.#setSnapshot({
       phase: "awaiting-sign-in",
@@ -566,61 +578,93 @@ export class NostrekaConnectSession {
       throw new Error("No unlocked pairing session is in progress.");
     }
 
-    const selectedServices: Array<AllowFleetServiceRequest> =
-      services !== undefined
-        ? services.map((entry) =>
-            entry.service === "tet" ? { ...entry, allowTools: true } : { ...entry },
-          )
-        : this.#snapshot.availableHosts.flatMap((host) => {
-            const entries: Array<AllowFleetServiceRequest> = [];
-            if (host.services.includes("host")) {
-              entries.push({ host: host.id, service: "host" });
-            }
-            if (host.services.includes("tet")) {
-              entries.push({ host: host.id, service: "tet", allowTools: true });
-            }
-            return entries;
-          });
-
-    const status = await client.allowFleet({
-      recipient: client.id,
-      services: selectedServices,
-      mobile: true,
-    });
-    if (status === null) {
-      throw new Error("Connect did not return a connected status after approval.");
-    }
-
-    signal?.throwIfAborted();
-    const profile = client.mobileProfile();
-    await this.#sentinelStore.write();
-    await this.#profileStore.save({
-      profile,
-      hostHints: Object.fromEntries(this.#hostHints),
-    });
-
-    this.#pendingClient = null;
-    this.#activeClient = client;
-    this.#activeProfile = profile;
-    this.#reconnectAttempt = 0;
-
-    const generation = ++this.#generation;
-    this.#setSnapshot({ ...this.#snapshot, phase: "connecting", signIn: null, availableHosts: [] });
+    const generation = this.#generation;
+    const check = () => {
+      signal?.throwIfAborted();
+      if (client !== this.#pendingClient || generation !== this.#generation)
+        throw new Error("Pairing changed.");
+    };
+    check();
+    const abort = () => {
+      if (this.#pendingClient === client) void this.cancelPairing().catch(() => {});
+    };
+    signal?.addEventListener("abort", abort, { once: true });
     try {
-      await this.#attachAndSync(client, status, generation);
-    } catch (error) {
-      if (generation === this.#generation) {
-        this.#setSnapshot({ ...this.#snapshot, phase: "offline", lastError: errorMessage(error) });
+      if (!this.#approval) {
+        const selectedServices: Array<AllowFleetServiceRequest> =
+          services !== undefined
+            ? services.map((entry) =>
+                entry.service === "tet" ? { ...entry, allowTools: true } : { ...entry },
+              )
+            : this.#snapshot.availableHosts.flatMap((host) => {
+                const entries: Array<AllowFleetServiceRequest> = [];
+                if (host.services.includes("host")) {
+                  entries.push({ host: host.id, service: "host" });
+                }
+                if (host.services.includes("tet")) {
+                  entries.push({ host: host.id, service: "tet", allowTools: true });
+                }
+                return entries;
+              });
+
+        const status = await client.allowFleet({
+          recipient: client.id,
+          services: selectedServices,
+          mobile: true,
+        });
+        check();
+        if (status === null) {
+          throw new Error("Connect did not return a connected status after approval.");
+        }
+
+        const profile = client.mobileProfile();
+        check();
+        this.#approval = { profile, status };
+      }
+      const { profile, status } = this.#approval;
+      await this.#sentinelStore.write();
+      check();
+      await this.#writeProfile({ profile, hostHints: Object.fromEntries(this.#hostHints) });
+      check();
+      this.#activeClient = client;
+      this.#activeProfile = profile;
+      this.#reconnectAttempt = 0;
+      try {
+        await this.#attachAndSync(client, status, generation, signal);
+      } catch (error) {
+        check();
+        this.#setSnapshot({
+          ...this.#snapshot,
+          phase: "offline",
+          signIn: null,
+          availableHosts: [],
+          lastError: errorMessage(error),
+        });
         this.#scheduleReconnect(generation);
       }
+      check();
+      this.#pendingClient = null;
+      this.#approval = null;
+      return this.#snapshot;
+    } finally {
+      signal?.removeEventListener("abort", abort);
     }
-    return this.#snapshot;
   }
 
   async cancelPairing(): Promise<void> {
     const client = this.#pendingClient;
+    if (!client) return;
+    this.#generation++;
     this.#pendingClient = null;
-    client?.lock();
+    const approved = this.#approval !== null;
+    const cleanup = approved ? this.#writeProfile(null) : Promise.resolve();
+    this.#approval = null;
+    if (this.#activeClient === client) {
+      this.#teardownLiveState();
+      this.#activeProfile = null;
+      this.#hostHints.clear();
+      this.#publishRegistrations([]);
+    } else client.lock();
     this.#setSnapshot({
       phase: "signed-out",
       signIn: null,
@@ -629,7 +673,8 @@ export class NostrekaConnectSession {
       tetGrant: null,
       lastError: null,
     });
-    await client?.cancel().catch(() => {});
+    const revoke = approved ? client.leaveTab() : client.cancel();
+    await Promise.all([cleanup, revoke.catch(() => {})]);
   }
 
   async reconnect(signal?: AbortSignal): Promise<boolean> {
@@ -672,10 +717,11 @@ export class NostrekaConnectSession {
     this.#generation++;
     const client = this.#activeClient ?? this.#pendingClient;
     this.#pendingClient = null;
+    this.#approval = null;
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
-    await this.#profileStore.delete();
+    await this.#writeProfile(null);
     if (client !== null) {
       await client.leaveTab().catch(() => {});
     }
@@ -1147,10 +1193,12 @@ export class NostrekaConnectSession {
   async #handleExplicitRevocation(reason: string): Promise<void> {
     this.#clearReconnectTimer();
     this.#generation++;
+    this.#pendingClient = null;
+    this.#approval = null;
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
-    await this.#profileStore.delete();
+    await this.#writeProfile(null);
     this.#setSnapshot({
       phase: "revoked",
       signIn: null,
@@ -1164,12 +1212,10 @@ export class NostrekaConnectSession {
 
   async #persistHostHints(): Promise<void> {
     if (this.#activeProfile === null) return;
-    await this.#profileStore
-      .save({
-        profile: this.#activeProfile,
-        hostHints: Object.fromEntries(this.#hostHints),
-      })
-      .catch(() => {});
+    await this.#writeProfile({
+      profile: this.#activeProfile,
+      hostHints: Object.fromEntries(this.#hostHints),
+    }).catch(() => {});
   }
 
   #scheduleReconnect(generation: number): void {

@@ -1940,7 +1940,7 @@ function NativeAppToolActivityIcon(props: {
   readonly color: ColorValue;
   readonly themeAppearance: "light" | "dark";
 }) {
-  const source = useAssetUrl(props.environmentId, {
+  const { uri: source } = useAssetUrl(props.environmentId, {
     _tag: "native-app-icon",
     app: props.app,
   });

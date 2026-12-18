@@ -22,7 +22,8 @@ import {
 import { pipe } from "effect/Function";
 import { FullWindowOverlay } from "react-native-screens";
 import { Image } from "expo-image";
-import { NOSTREKA_ICON } from "./components/brandAssets";
+import { nostrekaIcon } from "./components/brandAssets";
+import { prepareAssetCache } from "./nostreka/hostRouter";
 import { nostrekaConnectSession } from "./nostreka/connectSession";
 import { useConnectSession } from "./nostreka/useConnectSession";
 
@@ -238,6 +239,7 @@ function installForegroundReturns(): () => void {
   return () => subscription.remove();
 }
 
+void prepareAssetCache().catch(() => {});
 void nostrekaConnectSession.initialize().catch(() => {
   console.warn("Nostreka Connect could not restore the device profile.");
 });
@@ -311,7 +313,7 @@ function PrivacyCover() {
         { backgroundColor: "#12151b", alignItems: "center", justifyContent: "center" },
       ]}
     >
-      <Image source={NOSTREKA_ICON} style={{ width: 84, height: 84, borderRadius: 20 }} />
+      <Image source={nostrekaIcon()} style={{ width: 84, height: 84, borderRadius: 20 }} />
     </View>
   );
   return Platform.OS === "ios" ? (

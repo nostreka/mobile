@@ -57,21 +57,14 @@ export function ConnectOnboardingRouteScreen() {
   );
   const signInError = gt`Could not check sign-in. Check your connection and try again.`;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A swipe dismissal must also discard the unlocked Fleet and stop pending requests.
-  useEffect(
-    () => () => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel before the dismissal animation, including back gestures.
+  useEffect(() => {
+    const cancel = () => {
       request.current?.abort();
-      const current = session.getSnapshot().phase;
-      if (
-        current === "awaiting-sign-in" ||
-        current === "awaiting-unlock" ||
-        current === "unlocked"
-      ) {
-        void session.cancelPairing();
-      }
-    },
-    [],
-  );
+      void session.cancelPairing().catch(() => {});
+    };
+    return navigation.addListener("beforeRemove", cancel);
+  }, [navigation]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clerk signs in outside the app. Stop the long poll on manual verification or dismissal.
   useEffect(() => {
@@ -157,7 +150,10 @@ export function ConnectOnboardingRouteScreen() {
       : unlocking
         ? gt`Unlock Fleet`
         : gt`Approve this device`;
-  const close = () => navigation.goBack();
+  const close = () => {
+    request.current?.abort();
+    navigation.goBack();
+  };
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">

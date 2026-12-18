@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   directories: new Set<string>(),
   deleted: vi.fn(),
   download: vi.fn(),
+  write: vi.fn(),
   copy: vi.fn(),
   share: vi.fn(),
   shareFromSource: vi.fn(),
@@ -47,6 +48,8 @@ vi.mock("expo-file-system", () => {
 
   class File {
     static downloadFileAsync = mocks.download;
+    create() {}
+    write = mocks.write;
     readonly uri: string;
 
     constructor(source: Directory | string, name?: string) {
@@ -76,6 +79,7 @@ import {
   downloadAttachmentForPreview,
   shareLocalAttachment,
 } from "./attachmentDownload";
+import { createNostrekaHostRouter } from "../nostreka/hostRouter";
 import { isForegroundHandoffActive } from "./foreground-handoff";
 
 const NOW = 1_787_990_400_000;
@@ -110,6 +114,34 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   expect(isForegroundHandoffActive()).toBe(false);
+});
+
+it("waits for native writes, sweeps abandoned Connect files once and removes failed downloads", async () => {
+  const root = "file:///cache/nostreka-asset-cache";
+  mocks.directories.add(root + "/orphan");
+  const router = createNostrekaHostRouter();
+  vi.spyOn(router, "fetchBytes").mockResolvedValue({
+    status: 200,
+    headers: {},
+    bytes: new Uint8Array([1]),
+  });
+  const writing = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  mocks.write.mockImplementationOnce(() => {
+    started.resolve();
+    return writing.promise;
+  });
+  const url = "https://host.remote.invalid/image.png";
+  const download = router.downloadAssetToCacheFile(url);
+  await started.promise;
+  expect(mocks.directories.has(root + "/orphan")).toBe(false);
+  writing.resolve();
+  const file = await download;
+  mocks.write.mockRejectedValueOnce(new Error("disk full"));
+  await expect(router.downloadAssetToCacheFile(url)).rejects.toThrow("disk full");
+  expect(mocks.directories).toEqual(new Set([root, file.uri.slice(0, file.uri.lastIndexOf("/"))]));
+  file.dispose();
+  expect(mocks.directories).toEqual(new Set([root]));
 });
 
 describe("downloadAndShareAttachment", () => {

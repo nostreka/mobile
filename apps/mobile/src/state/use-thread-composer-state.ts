@@ -1,3 +1,4 @@
+import { NOSTREKA_NAME } from "../components/brandAssets";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Effect from "effect/Effect";
@@ -984,7 +985,7 @@ export function useThreadComposerState(input: {
     }
     if (serverConfig.environment.capabilities.sideChats !== true) {
       return resolve(
-        msg`Update this environment's ${{ product: "T3 Code" }} server to use side chats.`,
+        msg`Update this environment's ${{ product: NOSTREKA_NAME }} server to use side chats.`,
       );
     }
     if (selectedThreadCreation !== null) {

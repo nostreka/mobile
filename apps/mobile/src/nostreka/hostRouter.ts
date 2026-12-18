@@ -315,28 +315,52 @@ function sanitizeCacheFilename(url: string, explicit?: string): string {
   return cleaned.length > 0 ? cleaned.slice(0, 128) : "asset";
 }
 
+let cachePrepared = false;
+let cacheEntryId = 0;
+
+export async function prepareAssetCache() {
+  const { Directory, Paths } = await import("expo-file-system");
+  const root = new Directory(Paths.cache, ASSET_CACHE_DIRECTORY);
+  root.create({ idempotent: true, intermediates: true });
+  if (!cachePrepared) {
+    // All leases are process-local. Do this synchronously before the first write.
+    for (const entry of root.list()) {
+      if (entry instanceof Directory) {
+        try {
+          entry.delete();
+        } catch {
+          // A busy file can wait until the next launch.
+        }
+      }
+    }
+    cachePrepared = true;
+  }
+  return root;
+}
+
 function createExpoFileSystemAdapter(): RouterFileSystemAdapter {
-  let counter = 0;
   return {
     async writeCacheFile(filename, bytes) {
-      const { Directory, File, Paths } = await import("expo-file-system");
-      const root = new Directory(Paths.cache, ASSET_CACHE_DIRECTORY);
-      root.create({ idempotent: true, intermediates: true });
-      const entryDir = new Directory(root, `${Date.now()}-${++counter}`);
-      entryDir.create({ idempotent: true, intermediates: true });
-      const file = new File(entryDir, filename);
-      file.create({ overwrite: true });
-      file.write(bytes);
-      return {
-        uri: file.uri,
-        dispose: () => {
-          try {
-            if (entryDir.exists) entryDir.delete();
-          } catch {
-            // Ignore cache eviction errors.
-          }
-        },
+      const { Directory, File } = await import("expo-file-system");
+      const root = await prepareAssetCache();
+      const entryDir = new Directory(root, `${Date.now()}-${++cacheEntryId}`);
+      entryDir.create();
+      const dispose = () => {
+        try {
+          if (entryDir.exists) entryDir.delete();
+        } catch {
+          // A future cold start can reclaim a directory the OS kept busy.
+        }
       };
+      try {
+        const file = new File(entryDir, filename);
+        file.create();
+        await file.write(bytes);
+        return { uri: file.uri, dispose };
+      } catch (error) {
+        dispose();
+        throw error;
+      }
     },
     async readLocalFile(fileUri) {
       const { File } = await import("expo-file-system");

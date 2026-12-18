@@ -12,7 +12,7 @@ import {
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
 import { T, useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, View, type ColorValue } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
@@ -21,6 +21,7 @@ import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/Fi
 import { AppText as Text } from "../../components/ui/AppText";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
@@ -92,6 +93,32 @@ function imagePreviewSource(message: unknown): FilePreviewSource | null {
   return selected ? { ...selected, gallery } : null;
 }
 
+// Inline HTML loses the server's CSP sandbox header. Keep the untrusted document in an opaque frame.
+async function connectHtmlPage(uri: string, signal: AbortSignal) {
+  const response = await nostrekaHostRouter.fetch(uri, { signal });
+  if (!response.ok) throw new Error("HTML preview unavailable");
+  const html = await response.text();
+  const srcdoc = JSON.stringify(html).replaceAll("<", "\\u003c");
+  return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:0}</style>
+<iframe sandbox="allow-scripts allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>
+<script>
+const frame = document.querySelector("iframe");
+window.addEventListener("message", event => {
+  if (event.source === window) frame.contentWindow.postMessage(event.data, "*");
+  if (event.source !== frame.contentWindow) return;
+  if (event.data?.method === "ui/open-link") {
+    const url = event.data.params?.url;
+    if (document.activeElement === frame && navigator.userActivation?.isActive &&
+        typeof url === "string" && /^https?:/.test(url)) window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  window.ReactNativeWebView.postMessage(JSON.stringify(event.data));
+});
+frame.srcdoc = ${srcdoc};
+</script>`;
+}
+
 const withoutFragment = (url: string) => url.split("#", 1)[0];
 
 export function HtmlRenderWebView(props: {
@@ -110,7 +137,27 @@ export function HtmlRenderWebView(props: {
   const webView = useRef<WebView<object>>(null);
   const crashes = useRef(0);
   const shownTheme = useRef<HtmlRenderTheme | null>(null);
-  const source = { uri: props.uri + htmlRenderThemeFragment(initialTheme) };
+  const remote = isNostrekaRemoteUrl(props.uri);
+  const [page, setPage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const onLoadError = useEffectEvent(() => {
+    setFailed(true);
+    props.onLoadError?.();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The native WebView cannot resolve the Connect host. Cancel the fetch with its keyed view.
+  useEffect(() => {
+    if (!remote || failed || page !== null) return;
+    const controller = new AbortController();
+    void connectHtmlPage(props.uri, controller.signal).then(
+      (html) => {
+        if (!controller.signal.aborted) setPage(html);
+      },
+      () => {
+        if (!controller.signal.aborted) onLoadError();
+      },
+    );
+    return () => controller.abort();
+  }, [remote, props.uri, failed, page]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- posts theme changes into the already loaded WebView
   useEffect(() => {
     if (shownTheme.current === null || shownTheme.current === theme) return;
@@ -128,7 +175,31 @@ export function HtmlRenderWebView(props: {
     setOverflow(NO_OVERFLOW);
     setGeneration((value) => value + 1);
   };
-  const scrollable = !props.nested || overflow.x || overflow.y;
+  if (remote && page === null) {
+    return (
+      <View className="flex-1 items-center justify-center">
+        {failed ? (
+          <Pressable
+            accessibilityRole="button"
+            className="items-center gap-2 p-4"
+            onPress={() => setFailed(false)}
+          >
+            <Text>
+              <T>Page unavailable</T>
+            </Text>
+            <Text>
+              <T>Try again</T>
+            </Text>
+          </Pressable>
+        ) : (
+          <AppActivityIndicator />
+        )}
+      </View>
+    );
+  }
+  const source =
+    page === null ? { uri: props.uri + htmlRenderThemeFragment(initialTheme) } : { html: page };
+  const scrollable = remote || !props.nested || overflow.x || overflow.y;
   return (
     <View
       style={
@@ -145,6 +216,7 @@ export function HtmlRenderWebView(props: {
         key={generation}
         ref={webView}
         source={source}
+        {...(remote ? { originWhitelist: ["*"] } : {})}
         accessibilityLabel={props.title}
         style={{ flex: 1, backgroundColor: "transparent" }}
         allowsInlineMediaPlayback
@@ -156,11 +228,13 @@ export function HtmlRenderWebView(props: {
         decelerationRate={webViewDecelerationRate}
         // Android's patched WebView always keeps horizontal drags. Only pages
         // with vertical overflow hold vertical drags until they reach an edge.
-        nestedScrollEnabled={props.nested && overflow.y}
+        nestedScrollEnabled={props.nested && (remote || overflow.y)}
         overScrollMode={props.nested ? "never" : "always"}
         onShouldStartLoadWithRequest={(request) =>
           request.isTopFrame === false ||
-          withoutFragment(request.url) === withoutFragment(props.uri)
+          (remote
+            ? request.url === "about:blank" || request.url === "about:srcdoc"
+            : withoutFragment(request.url) === withoutFragment(props.uri))
         }
         onOpenWindow={(event) => {
           const url = event.nativeEvent.targetUrl;
@@ -169,16 +243,18 @@ export function HtmlRenderWebView(props: {
         onLoadEnd={() => {
           setLoaded(true);
           shownTheme.current = theme;
-          if (theme !== initialTheme) postTheme(webView.current, theme);
+          if (remote || theme !== initialTheme) postTheme(webView.current, theme);
         }}
         onError={props.onLoadError}
         onHttpError={props.onLoadError}
         onContentProcessDidTerminate={restart}
         onRenderProcessGone={restart}
         injectedJavaScript={
-          props.nested
-            ? OVERFLOW_SCRIPT + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
-            : HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+          remote
+            ? "true;"
+            : props.nested
+              ? OVERFLOW_SCRIPT + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+              : HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
         }
         onMessage={(event: WebViewMessageEvent) => {
           const message = parseMessage(event.nativeEvent.data);

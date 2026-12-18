@@ -336,6 +336,15 @@ it("keeps project-less threads visible outside folders unless a project is selec
     },
   };
   expect(buildThreadListItems(input).items.map((item) => item.thread.id)).toEqual([thread.id]);
+  const group = { id: "scratch-group", name: "Scratch" };
+  const collapsed = buildThreadListItems({
+    ...input,
+    threads: [{ ...thread, group, modelSelection: makeRawThreadShell({}).modelSelection }],
+    toggledGroupKeys: new Set([group.id]),
+  });
+  expect(buildThreadListRowItems({ ...collapsed, pendingTasks: [] })).toMatchObject([
+    { type: "list-group", heading: { group, collapsed: true } },
+  ]);
   expect(
     buildThreadListItems({
       ...input,

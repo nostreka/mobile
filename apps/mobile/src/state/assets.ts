@@ -121,12 +121,10 @@ function useDerivedAssetUrlState(
   });
 }
 
-export function useAssetUrl(
-  environmentId: EnvironmentId | null,
-  resource: AssetResource | null,
-): string | null {
+export function useAssetUrl(environmentId: EnvironmentId | null, resource: AssetResource | null) {
   const state = useAssetUrlState(environmentId, resource);
-  return useNativeImageUri(state._tag === "Success" ? state.url : null).uri;
+  const image = useNativeImageUri(state._tag === "Success" ? state.url : null);
+  return { ...image, failed: state._tag === "Failure" || image.failed };
 }
 
 /** Explicit playback and sharing must reauthorize files that may have been replaced on disk. */
