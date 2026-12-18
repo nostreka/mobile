@@ -20,6 +20,7 @@ import { AppState } from "react-native";
 
 import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
+import { nostrekaConnectSession } from "../nostreka/connectSession";
 import * as MobileStorage from "../persistence/mobile-storage";
 import { appAtomRegistry } from "../state/atom-registry";
 import { mobileApplicationActiveWakeup } from "./app-state-wakeups";
@@ -173,7 +174,7 @@ const layerCapabilities = Layer.effectContext(
 const layerPlatformConnectionSource = Layer.succeed(
   PlatformConnectionSource.PlatformConnectionSource,
   PlatformConnectionSource.PlatformConnectionSource.of({
-    registrations: Stream.empty,
+    registrations: nostrekaConnectSession.registrationsStream,
   }),
 );
 

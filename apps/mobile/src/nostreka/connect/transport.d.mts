@@ -1,0 +1,60 @@
+export function encode(bytes: ArrayBuffer | Uint8Array): string;
+export function decode(value: string): Uint8Array<ArrayBuffer>;
+
+export interface ConnectChannelLike {
+  readonly binary: boolean;
+  readonly path: "direct" | "relay" | undefined;
+  readonly active: boolean;
+  expires: number;
+  onmessage: ((message: unknown) => void) | null;
+  onbinary: ((id: number | string, bytes: Uint8Array) => void | Promise<void>) | null;
+  onclose: (() => void) | null;
+  close(): void;
+  relayOnly(value: boolean): void;
+  send(value: unknown): Promise<void>;
+  sendBinary(id: number | string, bytes: Uint8Array): Promise<void>;
+}
+
+export interface ConnectRouteRecord {
+  readonly id: string;
+  readonly host: string;
+  readonly device: string;
+  readonly service: "host" | "tet" | "tools" | "guidance";
+  readonly side: "host" | "device";
+  readonly mode: "control" | "offline";
+  readonly origin: string;
+  readonly stun?: string;
+  readonly secret: string;
+  readonly token: string;
+  readonly expires?: number;
+  readonly web?: boolean;
+  readonly fleetUnlocked?: boolean;
+}
+
+export interface ConnectControlLike {
+  readonly active: boolean;
+  readonly version: string | number | undefined;
+  open(
+    route: ConnectRouteRecord,
+    options?: ConnectChannelOpenOptions,
+    offer?: number,
+  ): ConnectChannelLike;
+  close(): void;
+  hint(service: string): void;
+  subscribe(ids: ReadonlyArray<string>): void;
+}
+
+export interface ConnectChannelOpenOptions {
+  readonly control?: ConnectControlLike;
+  readonly offer?: number;
+  readonly Peer?: null | (new (...args: ReadonlyArray<unknown>) => unknown);
+  readonly onopen?: (channel: ConnectChannelLike) => void | Promise<void>;
+  readonly onclose?: (code?: number, reason?: string, retryAt?: number) => void;
+  readonly onpath?: (path: "direct" | "relay") => void;
+  readonly brief?: boolean;
+}
+
+export function connectRoute(
+  route: ConnectRouteRecord,
+  options?: ConnectChannelOpenOptions,
+): ConnectChannelLike;

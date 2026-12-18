@@ -1,0 +1,1204 @@
+import {
+  BearerConnectionCredential,
+  BearerConnectionProfile,
+  BearerConnectionRegistration,
+  BearerConnectionTarget,
+  type PlatformConnectionRegistration,
+} from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+
+import { attachControl } from "./connect/control.mjs";
+import type {
+  AttachControlOptions,
+  ConnectAttachInfo,
+  ControlWebSocketConstructor,
+} from "./connect/control.d.mts";
+import { Connect } from "./connect/NostrekaConnect.mjs";
+import type {
+  AllowFleetServiceRequest,
+  ConnectCredentials,
+  ConnectMobileProfile,
+  ConnectSignInInfo,
+  ConnectStatusResponse,
+  ConnectUnlockResult,
+  FleetHostPin,
+  MobileHostPin,
+} from "./connect/NostrekaConnect.d.mts";
+import { connectRoute, encode as encodeBase64Url } from "./connect/transport.mjs";
+import type {
+  ConnectChannelLike,
+  ConnectChannelOpenOptions,
+  ConnectControlLike,
+  ConnectRouteRecord,
+} from "./connect/transport.d.mts";
+import { getConnectWebSocketConstructor } from "./connectWebSocket";
+import { installNostrekaWebCrypto } from "./crypto";
+import {
+  hostHttpBaseUrl,
+  hostWsBaseUrl,
+  nostrekaHostRouter,
+  type NostrekaHostRouter,
+} from "./hostRouter";
+
+const MOBILE_PROFILE_KEYCHAIN_KEY = "nostreka.connect.mobile-profile.v1";
+const INSTALL_SENTINEL_FILENAME = "nostreka-connect-install-sentinel.v1";
+const RECONNECT_BASE_DELAY_MS = 1_500;
+const RECONNECT_MAX_DELAY_MS = 30_000;
+
+export type ConnectSessionPhase =
+  | "idle"
+  | "signed-out"
+  | "awaiting-sign-in"
+  | "awaiting-unlock"
+  | "unlocked"
+  | "connecting"
+  | "connected"
+  | "offline"
+  | "revoked";
+
+export interface AuthorizedConnectHost {
+  readonly hostId: string;
+  readonly routeId: string;
+  readonly name: string;
+  readonly environmentId: EnvironmentId | null;
+  readonly httpBaseUrl: string;
+  readonly wsBaseUrl: string;
+  readonly online: boolean;
+}
+
+export interface AuthorizedTetGrant {
+  readonly hostId: string;
+  readonly routeId: string;
+  readonly name: string;
+  readonly owner: string | null;
+  readonly homeEnvironmentId: string | null;
+  readonly online: boolean;
+}
+
+export interface ConnectSessionSnapshot {
+  readonly phase: ConnectSessionPhase;
+  readonly signIn: ConnectSignInInfo | null;
+  readonly availableHosts: ReadonlyArray<FleetHostPin>;
+  readonly authorizedHosts: ReadonlyArray<AuthorizedConnectHost>;
+  readonly tetGrant: AuthorizedTetGrant | null;
+  readonly lastError: string | null;
+}
+
+export interface PersistedHostEnvironmentHint {
+  readonly environmentId: string;
+  readonly name: string;
+}
+
+export interface PersistedMobileProfileRecord {
+  readonly profile: ConnectMobileProfile;
+  readonly hostHints?: Readonly<Record<string, PersistedHostEnvironmentHint>>;
+}
+
+export interface SecureProfileStore {
+  load(): Promise<PersistedMobileProfileRecord | null>;
+  save(record: PersistedMobileProfileRecord): Promise<void>;
+  delete(): Promise<void>;
+}
+
+export interface InstallSentinelStore {
+  exists(): Promise<boolean>;
+  write(): Promise<void>;
+}
+
+export interface ConnectClientLike {
+  readonly origin: string;
+  readonly id: string;
+  readonly name: string;
+  readonly signIn: ConnectSignInInfo;
+  readonly unlocked: boolean;
+  attach(signal?: AbortSignal): Promise<ConnectAttachInfo>;
+  status(
+    signal?: AbortSignal,
+    options?: { readonly version?: string | number; readonly wait?: boolean },
+  ): Promise<ConnectStatusResponse | null>;
+  lock(): void;
+  unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  allowFleet(options: {
+    readonly recipient: string;
+    readonly services: ReadonlyArray<AllowFleetServiceRequest>;
+    readonly sidebar?: boolean;
+    readonly temporary?: boolean;
+    readonly web?: boolean;
+    readonly mobile?: boolean;
+  }): Promise<ConnectStatusResponse | null>;
+  mobileProfile(): ConnectMobileProfile;
+  resumeMobile(
+    hosts: ReadonlyArray<MobileHostPin>,
+    signal?: AbortSignal,
+  ): Promise<ConnectStatusResponse>;
+  routes(status: ConnectStatusResponse): Promise<Array<ConnectRouteRecord>>;
+  cancel(): Promise<unknown>;
+  leaveTab(): Promise<unknown>;
+}
+
+export interface ConnectFactory {
+  begin(server: string, name: string, signal?: AbortSignal): Promise<ConnectClientLike>;
+  restore(credentials: ConnectCredentials): Promise<ConnectClientLike>;
+}
+
+export interface NostrekaConnectSessionOptions {
+  readonly router?: NostrekaHostRouter;
+  readonly profileStore?: SecureProfileStore;
+  readonly sentinelStore?: InstallSentinelStore;
+  readonly connectFactory?: ConnectFactory;
+  readonly attachControlFn?: (
+    origin: string,
+    info: ConnectAttachInfo,
+    options?: AttachControlOptions,
+  ) => Promise<ConnectControlLike>;
+  readonly connectRouteFn?: (
+    route: ConnectRouteRecord,
+    options?: ConnectChannelOpenOptions,
+  ) => ConnectChannelLike;
+  readonly webSocketConstructor?: ControlWebSocketConstructor;
+  readonly autoReconnect?: boolean;
+}
+
+export interface BeginPairingOptions {
+  readonly serverUrl: string;
+  readonly deviceName: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface InitializeResult {
+  readonly resumed: boolean;
+  readonly wipedStaleKeychain: boolean;
+  readonly phase: ConnectSessionPhase;
+}
+
+function generatePlaceholderToken(): string {
+  return encodeBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+}
+
+function isBlockedDeviceError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  return (error as { readonly code?: unknown }).code === "blocked";
+}
+
+function isExplicitRevocationClose(code?: number, reason?: string): boolean {
+  return code === 4003 || reason === "revoked";
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+interface RegisteredRouteSlot {
+  readonly route: ConnectRouteRecord;
+  readonly control: ConnectControlLike;
+}
+
+function sameRouteSlot(
+  previous: RegisteredRouteSlot | undefined,
+  route: ConnectRouteRecord,
+  control: ConnectControlLike,
+): boolean {
+  return (
+    previous !== undefined &&
+    previous.control === control &&
+    previous.route.id === route.id &&
+    previous.route.token === route.token &&
+    previous.route.secret === route.secret &&
+    previous.route.mode === route.mode
+  );
+}
+
+function isStaleDirectoryVersion(
+  incoming: number | string | undefined,
+  lastApplied: number | string | null,
+): boolean {
+  if (incoming === undefined || lastApplied === null) return false;
+  const incomingNum = typeof incoming === "number" ? incoming : Number(incoming);
+  const lastNum = typeof lastApplied === "number" ? lastApplied : Number(lastApplied);
+  if (Number.isFinite(incomingNum) && Number.isFinite(lastNum)) {
+    return incomingNum < lastNum;
+  }
+  return false;
+}
+
+function registrationSignature(registration: PlatformConnectionRegistration): string {
+  if (registration._tag !== "BearerConnectionRegistration") {
+    return `${registration._tag}:${registration.target.environmentId}`;
+  }
+  const token =
+    registration.credential._tag === "BearerConnectionCredential"
+      ? registration.credential.token
+      : registration.credential.accessToken;
+  return [
+    registration._tag,
+    registration.target.connectionId,
+    registration.target.environmentId,
+    registration.profile.label,
+    registration.profile.httpBaseUrl,
+    registration.profile.wsBaseUrl,
+    token,
+  ].join("|");
+}
+
+function sameRegistrations(
+  a: ReadonlyArray<PlatformConnectionRegistration>,
+  b: ReadonlyArray<PlatformConnectionRegistration>,
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (registrationSignature(a[i]!) !== registrationSignature(b[i]!)) return false;
+  }
+  return true;
+}
+
+function createExpoSecureProfileStore(): SecureProfileStore {
+  return {
+    async load() {
+      const SecureStore = await import("expo-secure-store");
+      const raw = await SecureStore.getItemAsync(MOBILE_PROFILE_KEYCHAIN_KEY, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw) as PersistedMobileProfileRecord;
+        if (!parsed?.profile?.credentials || !Array.isArray(parsed.profile.hosts)) {
+          return null;
+        }
+        return parsed;
+      } catch {
+        return null;
+      }
+    },
+    async save(record) {
+      const SecureStore = await import("expo-secure-store");
+      await SecureStore.setItemAsync(MOBILE_PROFILE_KEYCHAIN_KEY, JSON.stringify(record), {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+    },
+    async delete() {
+      const SecureStore = await import("expo-secure-store");
+      await SecureStore.deleteItemAsync(MOBILE_PROFILE_KEYCHAIN_KEY, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+    },
+  };
+}
+
+function createExpoInstallSentinelStore(): InstallSentinelStore {
+  return {
+    async exists() {
+      const { File, Paths } = await import("expo-file-system");
+      const file = new File(Paths.document, INSTALL_SENTINEL_FILENAME);
+      return file.exists;
+    },
+    async write() {
+      const { File, Paths } = await import("expo-file-system");
+      const file = new File(Paths.document, INSTALL_SENTINEL_FILENAME);
+      file.create({ overwrite: true });
+      file.write(JSON.stringify({ installedAt: Date.now() }));
+    },
+  };
+}
+
+const defaultConnectFactory: ConnectFactory = {
+  begin: (server, name, signal) => Connect.begin(server, name, signal),
+  restore: (credentials) => Connect.restore(credentials),
+};
+
+export class NostrekaConnectSession {
+  readonly #router: NostrekaHostRouter;
+  readonly #profileStore: SecureProfileStore;
+  readonly #sentinelStore: InstallSentinelStore;
+  readonly #connectFactory: ConnectFactory;
+  readonly #attachControl: (
+    origin: string,
+    info: ConnectAttachInfo,
+    options?: AttachControlOptions,
+  ) => Promise<ConnectControlLike>;
+  readonly #connectRoute: (
+    route: ConnectRouteRecord,
+    options?: ConnectChannelOpenOptions,
+  ) => ConnectChannelLike;
+  readonly #webSocketConstructor?: ControlWebSocketConstructor;
+  readonly #autoReconnect: boolean;
+
+  readonly #listeners = new Set<(snapshot: ConnectSessionSnapshot) => void>();
+  readonly #registrationListeners = new Set<
+    (registrations: ReadonlyArray<PlatformConnectionRegistration>) => void
+  >();
+
+  #snapshot: ConnectSessionSnapshot = {
+    phase: "idle",
+    signIn: null,
+    availableHosts: [],
+    authorizedHosts: [],
+    tetGrant: null,
+    lastError: null,
+  };
+
+  #registrations: ReadonlyArray<PlatformConnectionRegistration> = [];
+  #pendingClient: ConnectClientLike | null = null;
+  #activeClient: ConnectClientLike | null = null;
+  #activeProfile: ConnectMobileProfile | null = null;
+  #hostHints = new Map<string, PersistedHostEnvironmentHint>();
+  #hostTokens = new Map<string, string>();
+  #activeRoutes = new Map<string, ConnectRouteRecord>();
+  #registeredHostSlots = new Map<string, RegisteredRouteSlot>();
+  #registeredTetSlot: RegisteredRouteSlot | null = null;
+  #control: ConnectControlLike | null = null;
+  #controlAbortController: AbortController | null = null;
+  #lastAppliedVersion: number | string | null = null;
+  #directoryRefreshInFlight = false;
+  #directoryRefreshDirty = false;
+  #reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  #reconnectAttempt = 0;
+  #generation = 0;
+
+  readonly registrationsStream: Stream.Stream<ReadonlyArray<PlatformConnectionRegistration>>;
+
+  constructor(options: NostrekaConnectSessionOptions = {}) {
+    this.#router = options.router ?? nostrekaHostRouter;
+    this.#profileStore = options.profileStore ?? createExpoSecureProfileStore();
+    this.#sentinelStore = options.sentinelStore ?? createExpoInstallSentinelStore();
+    this.#connectFactory = options.connectFactory ?? defaultConnectFactory;
+    this.#attachControl = options.attachControlFn ?? attachControl;
+    this.#connectRoute = options.connectRouteFn ?? connectRoute;
+    if (options.webSocketConstructor !== undefined) {
+      this.#webSocketConstructor = options.webSocketConstructor;
+    }
+    this.#autoReconnect = options.autoReconnect !== false;
+
+    this.registrationsStream = Stream.callback<ReadonlyArray<PlatformConnectionRegistration>>(
+      (queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const listener = (registrations: ReadonlyArray<PlatformConnectionRegistration>) => {
+              Queue.offerUnsafe(queue, registrations);
+            };
+            this.#registrationListeners.add(listener);
+            if (this.#registrations.length > 0) {
+              Queue.offerUnsafe(queue, this.#registrations);
+            }
+            return listener;
+          }),
+          (listener) =>
+            Effect.sync(() => {
+              this.#registrationListeners.delete(listener);
+            }),
+        ).pipe(Effect.asVoid),
+    );
+  }
+
+  getSnapshot(): ConnectSessionSnapshot {
+    return this.#snapshot;
+  }
+
+  getRegistrations(): ReadonlyArray<PlatformConnectionRegistration> {
+    return this.#registrations;
+  }
+
+  subscribe(listener: (snapshot: ConnectSessionSnapshot) => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  async initialize(signal?: AbortSignal): Promise<InitializeResult> {
+    installNostrekaWebCrypto();
+    this.#clearReconnectTimer();
+
+    const sentinelPresent = await this.#sentinelStore.exists();
+    if (!sentinelPresent) {
+      // A missing local app-sandbox sentinel means a fresh install or reinstall; wipe any
+      // Keychain item that survived uninstall before attempting resume.
+      await this.#profileStore.delete();
+      await this.#sentinelStore.write();
+      this.#teardownLiveState();
+      this.#setSnapshot({
+        phase: "signed-out",
+        signIn: null,
+        availableHosts: [],
+        authorizedHosts: [],
+        tetGrant: null,
+        lastError: null,
+      });
+      this.#publishRegistrations([]);
+      return { resumed: false, wipedStaleKeychain: true, phase: "signed-out" };
+    }
+
+    const stored = await this.#profileStore.load();
+    if (stored === null) {
+      this.#teardownLiveState();
+      this.#setSnapshot({
+        phase: "signed-out",
+        signIn: null,
+        availableHosts: [],
+        authorizedHosts: [],
+        tetGrant: null,
+        lastError: null,
+      });
+      this.#publishRegistrations([]);
+      return { resumed: false, wipedStaleKeychain: false, phase: "signed-out" };
+    }
+
+    this.#hostHints.clear();
+    if (stored.hostHints) {
+      for (const [hostId, hint] of Object.entries(stored.hostHints)) {
+        this.#hostHints.set(hostId, hint);
+      }
+    }
+
+    const resumed = await this.#resumeProfile(stored.profile, signal);
+    return { resumed, wipedStaleKeychain: false, phase: this.#snapshot.phase };
+  }
+
+  async beginPairing(options: BeginPairingOptions): Promise<ConnectSignInInfo> {
+    installNostrekaWebCrypto();
+    this.#clearReconnectTimer();
+    this.#generation++;
+    this.#teardownLiveState();
+    this.#pendingClient = null;
+
+    const client = await this.#connectFactory.begin(
+      options.serverUrl,
+      options.deviceName,
+      options.signal,
+    );
+    this.#pendingClient = client;
+    this.#setSnapshot({
+      phase: "awaiting-sign-in",
+      signIn: client.signIn,
+      availableHosts: [],
+      authorizedHosts: [],
+      tetGrant: null,
+      lastError: null,
+    });
+    return client.signIn;
+  }
+
+  async checkSignInStatus(signal?: AbortSignal): Promise<ConnectStatusResponse | null> {
+    const client = this.#pendingClient;
+    if (client === null) {
+      throw new Error("No pairing session is in progress.");
+    }
+    const status = await client.status(signal);
+    if (status !== null && status.status !== "sign-in") {
+      this.#setSnapshot({
+        ...this.#snapshot,
+        phase: "awaiting-unlock",
+        lastError: null,
+      });
+    }
+    return status;
+  }
+
+  async waitForSignIn(signal?: AbortSignal): Promise<ConnectStatusResponse> {
+    const client = this.#pendingClient;
+    if (client === null) {
+      throw new Error("No pairing session is in progress.");
+    }
+    let version: string | number | undefined;
+    for (;;) {
+      signal?.throwIfAborted();
+      const status = await client.status(
+        signal,
+        version !== undefined ? { version, wait: true } : {},
+      );
+      if (status === null) continue;
+      version = status.version;
+      if (status.status !== "sign-in") {
+        this.#setSnapshot({
+          ...this.#snapshot,
+          phase: "awaiting-unlock",
+          lastError: null,
+        });
+        return status;
+      }
+    }
+  }
+
+  async unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult> {
+    const client = this.#pendingClient;
+    if (client === null) {
+      throw new Error("No pairing session is in progress.");
+    }
+    // Deliberately omit `remember`: mobile must never persist the Fleet vault key or passphrase.
+    const result = await client.unlockFleet(passphrase, signal);
+    this.#setSnapshot({
+      ...this.#snapshot,
+      phase: "unlocked",
+      availableHosts: result.hosts,
+      lastError: null,
+    });
+    return result;
+  }
+
+  async approveMobileProfile(
+    services?: ReadonlyArray<AllowFleetServiceRequest>,
+    signal?: AbortSignal,
+  ): Promise<ConnectSessionSnapshot> {
+    const client = this.#pendingClient;
+    if (client === null) {
+      throw new Error("No unlocked pairing session is in progress.");
+    }
+
+    const selectedServices: Array<AllowFleetServiceRequest> =
+      services !== undefined
+        ? services.map((entry) =>
+            entry.service === "tet" ? { ...entry, allowTools: true } : { ...entry },
+          )
+        : this.#snapshot.availableHosts.flatMap((host) => {
+            const entries: Array<AllowFleetServiceRequest> = [];
+            if (host.services.includes("host")) {
+              entries.push({ host: host.id, service: "host" });
+            }
+            if (host.services.includes("tet")) {
+              entries.push({ host: host.id, service: "tet", allowTools: true });
+            }
+            return entries;
+          });
+
+    const status = await client.allowFleet({
+      recipient: client.id,
+      services: selectedServices,
+      mobile: true,
+    });
+    if (status === null) {
+      throw new Error("Connect did not return a connected status after approval.");
+    }
+
+    const profile = client.mobileProfile();
+    await this.#sentinelStore.write();
+    await this.#profileStore.save({
+      profile,
+      hostHints: Object.fromEntries(this.#hostHints),
+    });
+
+    this.#pendingClient = null;
+    this.#activeClient = client;
+    this.#activeProfile = profile;
+    this.#reconnectAttempt = 0;
+
+    const generation = ++this.#generation;
+    await this.#attachAndSync(client, status, generation, signal);
+    return this.#snapshot;
+  }
+
+  async cancelPairing(): Promise<void> {
+    const client = this.#pendingClient;
+    this.#pendingClient = null;
+    if (client !== null) {
+      client.lock();
+      await client.cancel().catch(() => {});
+    }
+    this.#setSnapshot({
+      phase: "signed-out",
+      signIn: null,
+      availableHosts: [],
+      authorizedHosts: [],
+      tetGrant: null,
+      lastError: null,
+    });
+  }
+
+  async reconnect(signal?: AbortSignal): Promise<boolean> {
+    this.#clearReconnectTimer();
+    const profile = this.#activeProfile ?? (await this.#profileStore.load())?.profile ?? null;
+    if (profile === null) return false;
+    return this.#resumeProfile(profile, signal);
+  }
+
+  async handleAppForeground(signal?: AbortSignal): Promise<boolean> {
+    if (
+      this.#snapshot.phase === "signed-out" ||
+      this.#snapshot.phase === "revoked" ||
+      this.#snapshot.phase === "awaiting-sign-in" ||
+      this.#snapshot.phase === "awaiting-unlock" ||
+      this.#snapshot.phase === "unlocked"
+    ) {
+      return false;
+    }
+    if (this.#snapshot.phase === "connected" && this.#control?.active === true) {
+      return true;
+    }
+    if (this.#snapshot.phase === "connecting" && this.#reconnectTimer === null) {
+      return false;
+    }
+    const hasBackoff = this.#reconnectTimer !== null;
+    const isDisconnected =
+      this.#snapshot.phase === "offline" || this.#control === null || !this.#control.active;
+    if (!hasBackoff && !isDisconnected) {
+      return false;
+    }
+    this.#clearReconnectTimer();
+    this.#reconnectAttempt = 0;
+    return this.reconnect(signal);
+  }
+
+  async signOut(): Promise<void> {
+    this.#clearReconnectTimer();
+    this.#generation++;
+    const client = this.#activeClient ?? this.#pendingClient;
+    this.#pendingClient = null;
+    this.#teardownLiveState();
+    this.#activeProfile = null;
+    this.#hostHints.clear();
+    await this.#profileStore.delete();
+    if (client !== null) {
+      await client.leaveTab().catch(() => {});
+    }
+    this.#setSnapshot({
+      phase: "signed-out",
+      signIn: null,
+      availableHosts: [],
+      authorizedHosts: [],
+      tetGrant: null,
+      lastError: null,
+    });
+    this.#publishRegistrations([]);
+  }
+
+  async #resumeProfile(profile: ConnectMobileProfile, signal?: AbortSignal): Promise<boolean> {
+    const generation = ++this.#generation;
+    this.#clearReconnectTimer();
+    this.#teardownLiveState();
+    this.#activeProfile = profile;
+    this.#setSnapshot({
+      ...this.#snapshot,
+      phase: "connecting",
+      signIn: null,
+      availableHosts: [],
+      lastError: null,
+    });
+
+    try {
+      const client = await this.#connectFactory.restore(profile.credentials);
+      const status = await client.resumeMobile(profile.hosts, signal);
+      if (generation !== this.#generation) return false;
+      this.#activeClient = client;
+      this.#reconnectAttempt = 0;
+      await this.#attachAndSync(client, status, generation, signal);
+      return true;
+    } catch (error) {
+      if (generation !== this.#generation) return false;
+      if (isBlockedDeviceError(error)) {
+        await this.#handleExplicitRevocation("This mobile device was blocked.");
+        return false;
+      }
+      // Never wipe saved mobile profile on transient network or 401/403 failures.
+      this.#setSnapshot({
+        ...this.#snapshot,
+        phase: "offline",
+        lastError: errorMessage(error),
+      });
+      this.#scheduleReconnect(generation);
+      return false;
+    }
+  }
+
+  async #attachAndSync(
+    client: ConnectClientLike,
+    initialStatus: ConnectStatusResponse,
+    generation: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const info = await client.attach(signal);
+    if (generation !== this.#generation) return;
+
+    // Decouple long-lived control socket lifetime from the caller's one-off AbortSignal.
+    const controlAbort = new AbortController();
+    const onCallerAbort = () => controlAbort.abort(signal?.reason);
+    if (signal !== undefined) {
+      if (signal.aborted) {
+        throw signal.reason ?? new Error("Aborted.");
+      }
+      signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+
+    const wsCtor = this.#webSocketConstructor ?? getConnectWebSocketConstructor();
+    let control: ConnectControlLike;
+    try {
+      control = await this.#attachControl(client.origin, info, {
+        WebSocket: wsCtor,
+        signal: controlAbort.signal,
+        onchange: () => {
+          if (generation !== this.#generation) return;
+          void this.#handleDirectoryChange(client, generation);
+        },
+        onhint: (hostId) => {
+          if (generation !== this.#generation) return;
+          void this.#handleHostHint(client, hostId, generation);
+        },
+        onlost: (code) => {
+          if (generation !== this.#generation) return;
+          void this.#handleControlLost(code, generation);
+        },
+      });
+    } finally {
+      signal?.removeEventListener("abort", onCallerAbort);
+    }
+    if (generation !== this.#generation) {
+      controlAbort.abort();
+      control.close();
+      return;
+    }
+
+    this.#control = control;
+    this.#controlAbortController = controlAbort;
+    this.#lastAppliedVersion = initialStatus.version ?? null;
+    const routes = await client.routes(initialStatus);
+    if (generation !== this.#generation) return;
+
+    this.#applyRoutes(routes, control, generation, false);
+    this.#setSnapshot({
+      ...this.#snapshot,
+      phase: "connected",
+      signIn: null,
+      availableHosts: [],
+      lastError: null,
+    });
+  }
+
+  async #handleDirectoryChange(client: ConnectClientLike, generation: number): Promise<void> {
+    if (this.#directoryRefreshInFlight) {
+      this.#directoryRefreshDirty = true;
+      return;
+    }
+    this.#directoryRefreshInFlight = true;
+    try {
+      do {
+        this.#directoryRefreshDirty = false;
+        try {
+          const status = await client.status();
+          if (generation !== this.#generation || status === null) return;
+          const control = this.#control;
+          if (control === null || !control.active) return;
+          if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
+            continue;
+          }
+          const routes = await client.routes(status);
+          if (generation !== this.#generation) return;
+          if (this.#control !== control || !control.active) return;
+          if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
+            continue;
+          }
+          if (status.version !== undefined) {
+            this.#lastAppliedVersion = status.version;
+          }
+          this.#applyRoutes(routes, control, generation, true);
+        } catch (error) {
+          if (generation !== this.#generation) return;
+          if (isBlockedDeviceError(error)) {
+            await this.#handleExplicitRevocation("This mobile device was blocked.");
+            return;
+          }
+          // Transient directory refresh errors keep the saved profile intact.
+        }
+      } while (this.#directoryRefreshDirty && generation === this.#generation);
+    } finally {
+      this.#directoryRefreshInFlight = false;
+    }
+  }
+
+  async #handleHostHint(
+    client: ConnectClientLike,
+    hostId: string,
+    generation: number,
+  ): Promise<void> {
+    const existing = [...this.#activeRoutes.values()].find(
+      (route) => route.service === "host" && route.host === hostId,
+    );
+    if (existing !== undefined && existing.mode === "control") {
+      void this.#probeHostHello(hostId, generation);
+      return;
+    }
+    await this.#handleDirectoryChange(client, generation);
+  }
+
+  async #handleControlLost(code: number | undefined, generation: number): Promise<void> {
+    this.#control = null;
+    this.#controlAbortController = null;
+    if (code === 4003) {
+      await this.#handleExplicitRevocation("Mobile Connect access was revoked.");
+      return;
+    }
+    this.#setSnapshot({
+      ...this.#snapshot,
+      phase: "offline",
+      authorizedHosts: this.#snapshot.authorizedHosts.map((host) => ({ ...host, online: false })),
+      tetGrant: this.#snapshot.tetGrant ? { ...this.#snapshot.tetGrant, online: false } : null,
+      lastError: code !== undefined ? `Control channel disconnected (${String(code)}).` : null,
+    });
+    this.#scheduleReconnect(generation);
+  }
+
+  #applyRoutes(
+    routes: ReadonlyArray<ConnectRouteRecord>,
+    control: ConnectControlLike,
+    generation: number,
+    fromDirectoryAdvance: boolean,
+  ): void {
+    const hostRoutes = routes.filter((route) => route.service === "host");
+    const tetRoute = routes.find((route) => route.service === "tet") ?? null;
+
+    if (fromDirectoryAdvance && hostRoutes.length === 0 && tetRoute === null) {
+      void this.#handleExplicitRevocation("All mobile Connect grants were removed.");
+      return;
+    }
+
+    const nextHostIds = new Set(hostRoutes.map((route) => route.host));
+    for (const hostId of Array.from(this.#registeredHostSlots.keys())) {
+      if (!nextHostIds.has(hostId)) {
+        this.#registeredHostSlots.delete(hostId);
+        this.#router.unregisterHost(hostId);
+        this.#hostTokens.delete(hostId);
+      }
+    }
+
+    const hostsToProbe: Array<string> = [];
+    this.#activeRoutes.clear();
+    for (const route of hostRoutes) {
+      this.#activeRoutes.set(route.id, route);
+      const previousSlot = this.#registeredHostSlots.get(route.host);
+      if (sameRouteSlot(previousSlot, route, control)) {
+        // Keep the live channel and placeholder token intact across unrelated directory updates.
+        this.#registeredHostSlots.set(route.host, { route, control });
+        if (route.mode === "control" && !this.#hostHints.has(route.host)) {
+          hostsToProbe.push(route.host);
+        }
+      } else {
+        this.#registerHostRoute(route, control, generation);
+        this.#registeredHostSlots.set(route.host, { route, control });
+        if (route.mode === "control") {
+          hostsToProbe.push(route.host);
+        }
+      }
+    }
+
+    if (tetRoute !== null) {
+      this.#activeRoutes.set(tetRoute.id, tetRoute);
+      if (sameRouteSlot(this.#registeredTetSlot ?? undefined, tetRoute, control)) {
+        this.#registeredTetSlot = { route: tetRoute, control };
+      } else {
+        this.#registerTetRoute(tetRoute, control, generation);
+        this.#registeredTetSlot = { route: tetRoute, control };
+      }
+    } else if (this.#registeredTetSlot !== null) {
+      this.#registeredTetSlot = null;
+      this.#router.unregisterTet();
+    }
+
+    this.#syncSnapshotAndRegistrations(hostRoutes, tetRoute);
+
+    for (const hostId of hostsToProbe) {
+      void this.#probeHostHello(hostId, generation);
+    }
+  }
+
+  #registerHostRoute(
+    route: ConnectRouteRecord,
+    control: ConnectControlLike,
+    generation: number,
+  ): void {
+    const openChannel = (signal?: AbortSignal) =>
+      this.#openRouteChannel(route, control, generation, signal);
+
+    this.#router.registerHost({
+      hostId: route.host,
+      openChannel,
+      onClientReady: (client) => {
+        if (generation !== this.#generation) return;
+        const previous = this.#hostHints.get(route.host);
+        const changed =
+          previous?.environmentId !== client.environmentId || previous?.name !== client.name;
+        this.#hostHints.set(route.host, {
+          environmentId: client.environmentId,
+          name: client.name,
+        });
+        this.#hostTokens.set(route.host, generatePlaceholderToken());
+        if (changed) {
+          void this.#persistHostHints();
+        }
+        this.#rebuildSnapshotFromActiveRoutes();
+      },
+    });
+  }
+
+  #registerTetRoute(
+    route: ConnectRouteRecord,
+    control: ConnectControlLike,
+    generation: number,
+  ): void {
+    this.#router.registerTet({
+      openChannel: (signal) => this.#openRouteChannel(route, control, generation, signal),
+      onClientReady: (client) => {
+        if (generation !== this.#generation) return;
+        if (this.#snapshot.tetGrant?.routeId === route.id) {
+          this.#setSnapshot({
+            ...this.#snapshot,
+            tetGrant: {
+              ...this.#snapshot.tetGrant,
+              owner: client.owner,
+              homeEnvironmentId: client.homeEnvironmentId,
+              online: true,
+            },
+          });
+        }
+      },
+    });
+  }
+
+  #openRouteChannel(
+    route: ConnectRouteRecord,
+    control: ConnectControlLike,
+    generation: number,
+    signal?: AbortSignal,
+  ): Promise<ConnectChannelLike> {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason ?? new Error("Aborted."));
+        return;
+      }
+      let settled = false;
+      let channel: ConnectChannelLike;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        channel?.close();
+        reject(signal?.reason ?? new Error("Aborted."));
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+
+      try {
+        channel = this.#connectRoute(route, {
+          control,
+          Peer: null,
+          onopen: (opened) => {
+            if (settled) return;
+            settled = true;
+            signal?.removeEventListener("abort", onAbort);
+            resolve(opened);
+          },
+          onclose: (code, reason) => {
+            if (!settled) {
+              settled = true;
+              signal?.removeEventListener("abort", onAbort);
+              reject(new Error(reason ?? `Connect channel closed (${String(code ?? 4000)}).`));
+            }
+            if (generation === this.#generation && isExplicitRevocationClose(code, reason)) {
+              void this.#handleRouteRevoked(route, generation);
+            }
+          },
+        });
+      } catch (error) {
+        settled = true;
+        signal?.removeEventListener("abort", onAbort);
+        reject(error);
+      }
+    });
+  }
+
+  async #handleRouteRevoked(route: ConnectRouteRecord, generation: number): Promise<void> {
+    if (generation !== this.#generation) return;
+    this.#activeRoutes.delete(route.id);
+    if (route.service === "host") {
+      this.#registeredHostSlots.delete(route.host);
+      this.#router.unregisterHost(route.host);
+      this.#hostTokens.delete(route.host);
+    } else if (route.service === "tet") {
+      this.#registeredTetSlot = null;
+      this.#router.unregisterTet();
+    }
+    if (this.#activeRoutes.size === 0) {
+      await this.#handleExplicitRevocation("Mobile Connect grant was revoked.");
+      return;
+    }
+    this.#rebuildSnapshotFromActiveRoutes();
+  }
+
+  async #probeHostHello(hostId: string, generation: number): Promise<void> {
+    try {
+      await this.#router.ensureHostClient(hostId);
+    } catch {
+      if (generation !== this.#generation) return;
+    }
+  }
+
+  #rebuildSnapshotFromActiveRoutes(): void {
+    const routes = [...this.#activeRoutes.values()];
+    const hostRoutes = routes.filter((route) => route.service === "host");
+    const tetRoute = routes.find((route) => route.service === "tet") ?? null;
+    this.#syncSnapshotAndRegistrations(hostRoutes, tetRoute);
+  }
+
+  #syncSnapshotAndRegistrations(
+    hostRoutes: ReadonlyArray<ConnectRouteRecord>,
+    tetRoute: ConnectRouteRecord | null,
+  ): void {
+    const pinsByHostId = new Map(
+      (this.#activeProfile?.hosts ?? []).map((host) => [host.id, host] as const),
+    );
+    const authorizedHosts: Array<AuthorizedConnectHost> = [];
+    const registrations: Array<PlatformConnectionRegistration> = [];
+
+    for (const route of hostRoutes) {
+      const hint = this.#hostHints.get(route.host);
+      const pin = pinsByHostId.get(route.host);
+      const name = hint?.name ?? pin?.name ?? route.host.slice(0, 12);
+      const httpBaseUrl = hostHttpBaseUrl(route.host);
+      const wsBaseUrl = hostWsBaseUrl(route.host);
+      const environmentId = (hint?.environmentId ?? null) as EnvironmentId | null;
+
+      authorizedHosts.push({
+        hostId: route.host,
+        routeId: route.id,
+        name,
+        environmentId,
+        httpBaseUrl,
+        wsBaseUrl,
+        online: route.mode === "control",
+      });
+
+      if (environmentId !== null) {
+        const connectionId = `nostreka-connect:${route.host}`;
+        let token = this.#hostTokens.get(route.host);
+        if (token === undefined) {
+          token = generatePlaceholderToken();
+          this.#hostTokens.set(route.host, token);
+        }
+        registrations.push(
+          new BearerConnectionRegistration({
+            target: new BearerConnectionTarget({
+              environmentId,
+              label: name,
+              connectionId,
+            }),
+            profile: new BearerConnectionProfile({
+              connectionId,
+              environmentId,
+              label: name,
+              httpBaseUrl,
+              wsBaseUrl,
+            }),
+            credential: new BearerConnectionCredential({ token }),
+          }),
+        );
+      }
+    }
+
+    const tetGrant: AuthorizedTetGrant | null =
+      tetRoute === null
+        ? null
+        : {
+            hostId: tetRoute.host,
+            routeId: tetRoute.id,
+            name: pinsByHostId.get(tetRoute.host)?.name ?? tetRoute.host.slice(0, 12),
+            owner:
+              this.#snapshot.tetGrant?.routeId === tetRoute.id
+                ? this.#snapshot.tetGrant.owner
+                : null,
+            homeEnvironmentId:
+              this.#snapshot.tetGrant?.routeId === tetRoute.id
+                ? this.#snapshot.tetGrant.homeEnvironmentId
+                : null,
+            online: tetRoute.mode === "control",
+          };
+
+    this.#setSnapshot({
+      ...this.#snapshot,
+      authorizedHosts,
+      tetGrant,
+    });
+    this.#publishRegistrations(registrations);
+  }
+
+  async #handleExplicitRevocation(reason: string): Promise<void> {
+    this.#clearReconnectTimer();
+    this.#generation++;
+    this.#teardownLiveState();
+    this.#activeProfile = null;
+    this.#hostHints.clear();
+    await this.#profileStore.delete();
+    this.#setSnapshot({
+      phase: "revoked",
+      signIn: null,
+      availableHosts: [],
+      authorizedHosts: [],
+      tetGrant: null,
+      lastError: reason,
+    });
+    this.#publishRegistrations([]);
+  }
+
+  async #persistHostHints(): Promise<void> {
+    if (this.#activeProfile === null) return;
+    await this.#profileStore
+      .save({
+        profile: this.#activeProfile,
+        hostHints: Object.fromEntries(this.#hostHints),
+      })
+      .catch(() => {});
+  }
+
+  #scheduleReconnect(generation: number): void {
+    if (!this.#autoReconnect || this.#activeProfile === null) return;
+    this.#clearReconnectTimer();
+    const delay = Math.min(
+      RECONNECT_MAX_DELAY_MS,
+      RECONNECT_BASE_DELAY_MS * 2 ** Math.min(this.#reconnectAttempt++, 5),
+    );
+    this.#reconnectTimer = setTimeout(() => {
+      this.#reconnectTimer = null;
+      if (generation !== this.#generation || this.#activeProfile === null) return;
+      void this.#resumeProfile(this.#activeProfile);
+    }, delay);
+  }
+
+  #clearReconnectTimer(): void {
+    if (this.#reconnectTimer !== null) {
+      clearTimeout(this.#reconnectTimer);
+      this.#reconnectTimer = null;
+    }
+  }
+
+  #teardownLiveState(): void {
+    this.#controlAbortController?.abort();
+    this.#controlAbortController = null;
+    this.#control?.close();
+    this.#control = null;
+    this.#lastAppliedVersion = null;
+    this.#directoryRefreshInFlight = false;
+    this.#directoryRefreshDirty = false;
+    this.#activeClient?.lock();
+    this.#activeClient = null;
+    this.#activeRoutes.clear();
+    this.#registeredHostSlots.clear();
+    this.#registeredTetSlot = null;
+    this.#hostTokens.clear();
+    this.#router.clearHosts();
+    this.#router.unregisterTet();
+  }
+
+  #setSnapshot(next: ConnectSessionSnapshot): void {
+    this.#snapshot = next;
+    for (const listener of this.#listeners) listener(next);
+  }
+
+  #publishRegistrations(next: ReadonlyArray<PlatformConnectionRegistration>): void {
+    if (sameRegistrations(this.#registrations, next)) return;
+    this.#registrations = next;
+    for (const listener of this.#registrationListeners) listener(next);
+  }
+}
+
+export function createNostrekaConnectSession(
+  options?: NostrekaConnectSessionOptions,
+): NostrekaConnectSession {
+  return new NostrekaConnectSession(options);
+}
+
+export const nostrekaConnectSession = new NostrekaConnectSession();

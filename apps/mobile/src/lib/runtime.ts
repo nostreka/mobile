@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Socket from "effect/socket/Socket";
 
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 
@@ -9,6 +10,7 @@ import * as ManagedRelayLayer from "../features/cloud/managedRelayLayer";
 import { resolveCloudPublicConfig } from "../features/cloud/publicConfig";
 import * as Tracing from "../features/observability/tracing";
 import * as NativeWebSocket from "../native/nativeWebSocket";
+import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../nostreka/hostRouter";
 import * as Persistence from "../persistence/layer";
 import { disposeOnFoundationReplace, type FoundationHotModule } from "./foundation-fast-refresh";
 import { isProtectedDataAvailableSync, whenProtectedDataAvailable } from "./protectedData";
@@ -19,11 +21,22 @@ function configuredRelayUrl(): string {
   return resolveCloudPublicConfig().relay.url ?? "http://relay.invalid";
 }
 
-const layerHttpClient = layerRemoteHttpClient(fetch);
+const layerHttpClient = layerRemoteHttpClient(nostrekaHostRouter.fetch);
+
+const layerWebSocketConstructor: Layer.Layer<Socket.WebSocketConstructor> = Layer.effect(
+  Socket.WebSocketConstructor,
+  Effect.map(
+    Socket.WebSocketConstructor,
+    (baseWebSocket) => (url, options) =>
+      isNostrekaRemoteUrl(url)
+        ? nostrekaHostRouter.createWebSocket(url, options)
+        : baseWebSocket(url, options),
+  ),
+).pipe(Layer.provide(NativeWebSocket.layer));
 
 type RuntimeLayerSource =
   | ReturnType<typeof ManagedRelayLayer.layer>
-  | typeof NativeWebSocket.layer
+  | typeof layerWebSocketConstructor
   | typeof Dpop.layer
   | typeof layerHttpClient
   | typeof Persistence.layer
@@ -31,7 +44,7 @@ type RuntimeLayerSource =
 
 const layerRuntime = Layer.merge(
   ManagedRelayLayer.layer(configuredRelayUrl()),
-  NativeWebSocket.layer,
+  layerWebSocketConstructor,
 ).pipe(
   Layer.provideMerge(Dpop.layer),
   Layer.provideMerge(layerHttpClient),
