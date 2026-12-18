@@ -13794,5 +13794,12 @@
   "43a4281c909199c9": "Working",
   "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send"
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet がこのリクエストを拒否しました。",
+  "a77fe3daa382b75b": "配信を確認",
+  "7b4d5ff5d7450e94": "まだ配信を確認できません。",
+  "762bfaea14ee061e": "下書きを残す",
+  "fd63da44fea15141": "このメッセージの再送をやめますか？",
+  "e95395a085612abe": "現在の下書きはここに残ります。メッセージはすでに Tet に届いている可能性があります。もう一度送ると重複する場合があります。",
+  "2548a980fdaae9bb": "下書きを保存できませんでした。"
 }

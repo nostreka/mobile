@@ -14609,5 +14609,12 @@
   "43a4281c909199c9": "Working",
   "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send"
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet hat diese Anfrage abgelehnt.",
+  "a77fe3daa382b75b": "Zustellung prüfen",
+  "7b4d5ff5d7450e94": "Noch keine Zustellbestätigung.",
+  "762bfaea14ee061e": "Entwurf behalten",
+  "fd63da44fea15141": "Keine weiteren Sendeversuche für diese Nachricht?",
+  "e95395a085612abe": "Dein aktueller Entwurf bleibt hier. Tet hat die Nachricht möglicherweise schon erhalten. Wenn du sie erneut sendest, könnte sie doppelt ankommen.",
+  "2548a980fdaae9bb": "Der Entwurf konnte nicht gespeichert werden."
 }

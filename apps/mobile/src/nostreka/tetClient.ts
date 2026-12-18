@@ -175,6 +175,13 @@ const isTetCallError = Schema.is(TetCallError);
 const isAccessDenied = (error: unknown) =>
   isTetCallError(error) && DENIED_STATUSES.includes(error.status ?? 0);
 
+export function isTetRejection(error: unknown) {
+  if (!isTetCallError(error) || error.status === null || isAccessDenied(error)) return false;
+  return (
+    error.status >= 400 && error.status < 500 && ![407, 408, 425, 429, 499].includes(error.status)
+  );
+}
+
 export interface NostrekaTetClientOptions {
   readonly onContactVerified?: () => void;
   readonly router?: Pick<NostrekaHostRouter, "tetCall">;
@@ -415,16 +422,43 @@ export class NostrekaTetClient {
     // Persist the exact retry before dispatch. Edits can advance the composer independently.
     await this.#saveDraft(spaceId, { ...draft, pending });
     if (this.getDraft(spaceId).pending !== pending) return;
-    const { revision, ...params } = pending;
-    await this.sendTet(params, spaceId);
-    const current = this.getDraft(spaceId);
-    if (current.pending === pending) {
-      await this.#saveDraft(spaceId, {
-        ...current,
-        pending: undefined,
-        text: current.revision === revision ? "" : current.text,
-      });
+    const { revision: _revision, ...params } = pending;
+    try {
+      await this.sendTet(params, spaceId);
+    } catch (error) {
+      if (isTetRejection(error)) await this.dismissPending(pending, spaceId);
+      throw error;
     }
+    await this.#confirmDelivery(pending, spaceId);
+  }
+
+  async checkDelivery(spaceId = "personal") {
+    const { pending } = this.getDraft(spaceId);
+    if (!pending) return false;
+    const receipt = await this.call<{ ref: TetSeszatRef; messageId: string } | null>(
+      "postOutcome",
+      spaceId,
+      { kind: "tet", commandId: pending.commandId },
+    );
+    if (!receipt?.messageId || !threadRef(receipt.ref)) return false;
+    return this.#confirmDelivery(pending, spaceId);
+  }
+
+  async #confirmDelivery(pending: NonNullable<TetDraft["pending"]>, spaceId: string) {
+    const current = this.getDraft(spaceId);
+    if (current.pending !== pending) return false;
+    await this.#saveDraft(spaceId, {
+      ...current,
+      pending: undefined,
+      text: current.revision === pending.revision ? "" : current.text,
+    });
+    return true;
+  }
+
+  async dismissPending(pending: NonNullable<TetDraft["pending"]>, spaceId = "personal") {
+    const current = this.getDraft(spaceId);
+    if (current.pending !== pending) return;
+    await this.#saveDraft(spaceId, { ...current, pending: undefined });
   }
 
   #clearDrafts() {

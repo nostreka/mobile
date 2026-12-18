@@ -14423,5 +14423,12 @@
   "43a4281c909199c9": "Working",
   "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send"
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet avvisade begäran.",
+  "a77fe3daa382b75b": "Kontrollera leverans",
+  "7b4d5ff5d7450e94": "Leveransen har ännu inte bekräftats.",
+  "762bfaea14ee061e": "Behåll utkast",
+  "fd63da44fea15141": "Sluta försöka skicka meddelandet?",
+  "e95395a085612abe": "Ditt nuvarande utkast finns kvar här. Tet kan redan ha fått meddelandet. Om du skickar det igen kan det komma fram två gånger.",
+  "2548a980fdaae9bb": "Det gick inte att spara utkastet."
 }

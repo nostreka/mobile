@@ -15,12 +15,14 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 import { brandHeading } from "../components/brandAssets";
+import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { uuidv4 } from "../lib/uuid";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { TetAvatar } from "./TetAvatar";
 import {
+  isTetRejection,
   nostrekaTetClient as tet,
   type TetContactFollow,
   type TetContactQuestion,
@@ -215,8 +217,12 @@ export function TetScreen() {
     setError(null);
     try {
       await operation();
-    } catch {
-      setError(gt`Could not confirm the action. Try again.`);
+    } catch (error) {
+      setError(
+        isTetRejection(error)
+          ? gt`Tet rejected this request.`
+          : gt`Could not confirm the action. Try again.`,
+      );
     }
     setBusy(false);
   };
@@ -343,9 +349,38 @@ export function TetScreen() {
       ) : null}
       {error ? <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>{error}</Text> : null}
       {linked && !denied && pending && !busy ? (
-        <Text numberOfLines={2} style={{ color: colors.muted, paddingHorizontal: 16 }}>
-          {gt`Delivery unconfirmed · ${{ message: pending.text }}`}
-        </Text>
+        <View style={{ paddingHorizontal: 16 }}>
+          <Text numberOfLines={2} style={{ color: colors.muted }}>
+            {gt`Delivery unconfirmed · ${{ message: pending.text }}`}
+          </Text>
+          <View style={[styles.actions, { flexWrap: "wrap" }]}>
+            <Action
+              label={gt`Check delivery`}
+              disabled={disabled}
+              onPress={() =>
+                void run(async () => {
+                  if (!(await tet.checkDelivery())) setError(gt`No delivery confirmation yet.`);
+                })
+              }
+            />
+            <Action
+              label={gt`Keep draft`}
+              onPress={() =>
+                void Dialog.confirm({
+                  title: gt`Stop retrying this message?`,
+                  message: gt`Your current draft will stay here. Tet may already have received the message. Sending it again could create a duplicate.`,
+                  confirmText: gt`Keep draft`,
+                  onConfirm: () => {
+                    setError(null);
+                    void tet
+                      .dismissPending(pending)
+                      .catch(() => setError(gt`Could not save the draft.`));
+                  },
+                })
+              }
+            />
+          </View>
+        </View>
       ) : null}
       {draftsReady && linked && !denied ? (
         <View

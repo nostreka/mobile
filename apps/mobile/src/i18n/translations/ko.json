@@ -13715,5 +13715,12 @@
   "43a4281c909199c9": "Working",
   "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send"
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet이 요청을 거부했습니다.",
+  "a77fe3daa382b75b": "전송 확인",
+  "7b4d5ff5d7450e94": "아직 전송이 확인되지 않았습니다.",
+  "762bfaea14ee061e": "초안 유지",
+  "fd63da44fea15141": "이 메시지의 재전송을 중단할까요?",
+  "e95395a085612abe": "현재 초안은 여기에 남습니다. Tet이 이미 메시지를 받았을 수 있습니다. 다시 보내면 중복으로 전달될 수 있습니다.",
+  "2548a980fdaae9bb": "초안을 저장하지 못했습니다."
 }

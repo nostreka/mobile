@@ -13402,5 +13402,12 @@
   "43a4281c909199c9": "Working",
   "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send"
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet 拒绝了此请求。",
+  "a77fe3daa382b75b": "检查送达状态",
+  "7b4d5ff5d7450e94": "尚未确认送达。",
+  "762bfaea14ee061e": "保留草稿",
+  "fd63da44fea15141": "停止重试发送这条消息？",
+  "e95395a085612abe": "当前草稿会保留在这里。Tet 可能已经收到这条消息，再次发送可能会导致重复。",
+  "2548a980fdaae9bb": "无法保存草稿。"
 }

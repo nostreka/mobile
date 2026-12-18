@@ -14571,5 +14571,12 @@
   "43a4281c909199c9": "Working",
   "98eaf033cd4752b2": "Partial results · some computers are offline",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send"
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet rechazó esta solicitud.",
+  "a77fe3daa382b75b": "Comprobar entrega",
+  "7b4d5ff5d7450e94": "Aún no se ha confirmado la entrega.",
+  "762bfaea14ee061e": "Conservar borrador",
+  "fd63da44fea15141": "¿Dejar de intentar enviar este mensaje?",
+  "e95395a085612abe": "Tu borrador actual se quedará aquí. Es posible que Tet ya haya recibido el mensaje. Si lo vuelves a enviar, podría llegar por duplicado.",
+  "2548a980fdaae9bb": "No se pudo guardar el borrador."
 }

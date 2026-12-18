@@ -49,6 +49,7 @@ interface TetCall {
   readonly spaceId: string;
   readonly params: Record<string, unknown> | undefined;
   readonly signal: AbortSignal | undefined;
+  readonly disconnect: () => void;
   readonly answer: (status: number, data: unknown) => void;
 }
 
@@ -70,6 +71,7 @@ function makeTetOnlyRouter() {
         spaceId,
         params,
         signal,
+        disconnect: () => reject(new Error("Connection lost.")),
         answer: (status, data) => resolve({ status, data }),
       });
     });
@@ -224,6 +226,52 @@ describe("NostrekaTetClient", () => {
     session.emit({ phase: "revoked", tetGrant: null });
     expect(client.getDraft().text).toBe("");
     expect(client.getDraft().answers.size).toBe(0);
+  });
+
+  it("releases a 409 across restart but reuses the edited send's ID after a lost acknowledgement", async () => {
+    const tet = makeTetOnlyRouter();
+    const options = {
+      router: tet.router,
+      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    };
+    const client = new NostrekaTetClient(options);
+    await openDrafts(client);
+    client.setText("Rejected");
+    const rejected = client.sendDraft(false, () => "old");
+    (await tet.next()).answer(409, {});
+    await expect(rejected).rejects.toMatchObject({ status: 409 });
+    expect(client.getDraft().text).toBe("Rejected");
+    client.setText("Edited");
+
+    const restarted = new NostrekaTetClient(options);
+    await openDrafts(restarted);
+    const sent = restarted.sendDraft(false, () => "fresh");
+    const send = await tet.next();
+    expect(send.params).toEqual({ commandId: "fresh", text: "Edited" });
+    send.disconnect();
+    await expect(sent).rejects.toMatchObject({ status: null });
+    expect(restarted.getDraft().pending?.commandId).toBe("fresh");
+    const check = restarted.checkDelivery();
+    const lookup = await tet.next();
+    expect([lookup.method, lookup.params]).toEqual([
+      "postOutcome",
+      { kind: "tet", commandId: "fresh" },
+    ]);
+    lookup.answer(200, { value: null });
+    expect(await check).toBe(false);
+    const retry = restarted.sendDraft(true, () => "different");
+    const retried = await tet.next();
+    expect(retried.params).toEqual(send.params);
+    retried.answer(503, {});
+    await expect(retry).rejects.toMatchObject({ status: 503 });
+    const confirmed = restarted.checkDelivery();
+    restarted.setText("Later edit");
+    (await tet.next()).answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    expect(await confirmed).toBe(true);
+    expect(restarted.getDraft().pending).toBeUndefined();
+    expect(restarted.getDraft().text).toBe("Later edit");
   });
 
   it("keeps the original send and answers on a 401, then retries manually after restart without erasing a newer edit", async () => {
