@@ -435,6 +435,7 @@ export function quietThreadShellList(
 /** The server's side of `sameQuietThreadShell`. `running`: the run of `after` is active. */
 export interface ThreadWorkspace {
   readonly projectId: OrchestrationV2ThreadShell["projectId"];
+  readonly workspaceRoot: string | null;
   readonly worktreePath: OrchestrationV2ThreadShell["worktreePath"];
 }
 
@@ -867,6 +868,7 @@ export function createEnvironmentThreadShellAtoms(input: {
       previousThreads = threads;
       const grouped = new Map<ProjectId, ScopedThreadRef[]>();
       for (const thread of threads) {
+        if (thread.projectId === null) continue;
         const refs = grouped.get(thread.projectId);
         const ref = { environmentId, threadId: thread.id };
         if (refs === undefined) {
@@ -950,10 +952,18 @@ export function createEnvironmentThreadShellAtoms(input: {
     return Atom.make((get) => {
       const shell = get(threadShellAtomFamily(key));
       if (shell === null) return (previous = null);
-      if (previous?.projectId === shell.projectId && previous.worktreePath === shell.worktreePath) {
+      if (
+        previous?.projectId === shell.projectId &&
+        previous.workspaceRoot === shell.workspaceRoot &&
+        previous.worktreePath === shell.worktreePath
+      ) {
         return previous;
       }
-      previous = { projectId: shell.projectId, worktreePath: shell.worktreePath };
+      previous = {
+        projectId: shell.projectId,
+        workspaceRoot: shell.workspaceRoot,
+        worktreePath: shell.worktreePath,
+      };
       return previous;
     }).pipe(Atom.withLabel(`environment-thread-workspace:${key}`));
   });

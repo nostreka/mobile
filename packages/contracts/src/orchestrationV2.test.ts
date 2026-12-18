@@ -21,8 +21,10 @@ import {
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderThreadJson,
   OrchestrationV2RpcSchemas,
+  OrchestrationV2ShellHttpSnapshot,
   OrchestrationV2ShellStreamItem,
   OrchestrationV2SubscribeThreadInput,
+  OrchestrationV2ThreadDetailSnapshot,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
@@ -30,6 +32,13 @@ import {
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
+
+const shellHttpCodec = Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot);
+const decodeShellHttp = Schema.decodeSync(shellHttpCodec);
+const encodeShellHttp = Schema.encodeSync(shellHttpCodec);
+const decodeThreadDetail = Schema.decodeSync(
+  Schema.toCodecJson(OrchestrationV2ThreadDetailSnapshot),
+);
 
 const decodeOrchestrationV2TurnItemJson = Schema.decodeUnknownSync(OrchestrationV2TurnItemJson);
 const encodeOrchestrationV2TurnItemJson = Schema.encodeSync(OrchestrationV2TurnItemJson);
@@ -705,6 +714,128 @@ describe("thread stream text-delta contract", () => {
     expect(decodeSubscribeInput({ threadId: "thread-1", acceptTextDeltas: true })).toEqual({
       threadId: ThreadId.make("thread-1"),
       acceptTextDeltas: true,
+    });
+  });
+});
+
+describe("Seszat 1.2.13 wire", () => {
+  const at = "2026-12-01T10:05:00.000Z";
+  const selection = { instanceId: "claudeAgent", model: "claude-opus-5-5" };
+  // Encoded by Seszat 1.2.13's own contracts: a project-less thread an SDK client started.
+  const seszatShell = () => ({
+    schemaVersion: 2,
+    snapshotSequence: 7,
+    threads: [
+      {
+        createdBy: "agent",
+        creationSource: "sdk",
+        id: "thread-sdk",
+        projectId: null,
+        workspaceRoot: "/home/dev/notes",
+        title: "SDK thread",
+        modelSelection: selection,
+        latestRunId: "run-1",
+        latestUserMessageAt: at,
+        itemCount: 2,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ],
+    compactShell: true,
+  });
+  const empty = [] as const;
+  const seszatThreadDetail = {
+    snapshotSequence: 7,
+    projection: {
+      thread: {
+        createdBy: "agent",
+        creationSource: "sdk",
+        id: "thread-sdk",
+        projectId: null,
+        workspaceRoot: "/home/dev/notes",
+        title: "SDK thread",
+        providerInstanceId: "claudeAgent",
+        modelSelection: selection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        activeProviderThreadId: null,
+        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: "thread-sdk" },
+        forkedFrom: null,
+        createdAt: at,
+        updatedAt: at,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      },
+      runs: empty,
+      attempts: empty,
+      nodes: empty,
+      subagents: empty,
+      providerSessions: empty,
+      providerThreads: empty,
+      providerTurns: empty,
+      runtimeRequests: empty,
+      messages: [
+        {
+          createdBy: "system",
+          creationSource: "server",
+          id: "message-completion",
+          threadId: "thread-sdk",
+          runId: null,
+          nodeId: null,
+          role: "user",
+          text: "Delegated task finished.",
+          attachments: empty,
+          streaming: false,
+          createdAt: at,
+          updatedAt: at,
+          delegatedCompletion: {
+            snapshot: {
+              sourceRunId: "run-child",
+              taskId: "node-task",
+              childThreadId: "thread-child",
+              title: "Child task",
+              status: "completed",
+              result: "Done.",
+              providerInstanceId: "codex",
+              driver: "codex",
+              model: "gpt-5.5",
+              completedAt: at,
+            },
+          },
+        },
+      ],
+      plans: empty,
+      turnItems: empty,
+      checkpointScopes: empty,
+      checkpoints: empty,
+      contextHandoffs: empty,
+      contextTransfers: empty,
+      visibleTurnItems: empty,
+      updatedAt: at,
+    },
+  };
+
+  it("decodes a project-less SDK thread and keeps it through T3's compact shell wire", () => {
+    const shell = decodeShellHttp(seszatShell());
+    expect(shell.threads[0]).toMatchObject({
+      projectId: null,
+      workspaceRoot: "/home/dev/notes",
+      creationSource: "sdk",
+    });
+    expect(decodeShellHttp(encodeShellHttp(shell))).toEqual(shell);
+
+    const detail = decodeThreadDetail(seszatThreadDetail);
+    expect(detail.projection.thread).toMatchObject({
+      projectId: null,
+      workspaceRoot: "/home/dev/notes",
+    });
+    expect(detail.projection.messages[0]?.delegatedCompletion).toMatchObject({
+      snapshot: { childThreadId: "thread-child", status: "completed" },
     });
   });
 });

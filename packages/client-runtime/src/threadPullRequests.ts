@@ -34,7 +34,9 @@ export const {
   applyThreadPullRequestLinkUpdate,
 } = makeThreadPullRequests(sourceControlClients);
 
-type ProjectThread = Parameters<typeof threadPullRequestsOf>[0] & { readonly projectId: string };
+type ProjectThread = Parameters<typeof threadPullRequestsOf>[0] & {
+  readonly projectId: string | null;
+};
 
 const linkedKeysByThreads = new WeakMap<object, ReadonlySet<string>>();
 const branchPullRequestKeys = new WeakMap<object, string | null>();
@@ -42,6 +44,7 @@ const branchPullRequestKeys = new WeakMap<object, string | null>();
 /**
  * Threads in a project's own checkout all sit on its branch, so each finds the branch's open pull
  * request. Once one of them links it (stack layers are derived), the others leave it to that thread.
+ * A project-less thread shares no project checkout.
  */
 export function isBranchPullRequestLinkedElsewhere(
   threads: ReadonlyArray<ProjectThread>,
@@ -52,6 +55,7 @@ export function isBranchPullRequestLinkedElsewhere(
   if (linked === undefined) {
     const keys = new Set<string>();
     for (const other of threads) {
+      if (other.projectId === null) continue;
       for (const link of threadPullRequestsOf(other)) {
         if (link.source === "stack" || link.source === "stack-dismissed") continue;
         keys.add(`${other.projectId}#${link.number}`);
@@ -61,7 +65,13 @@ export function isBranchPullRequestLinkedElsewhere(
     linkedKeysByThreads.set(threads, (linked = keys));
   }
   // The number alone rules out most branch pull requests without parsing their URLs.
-  if (thread.worktreePath !== null || !linked.has(`${thread.projectId}#${pr.number}`)) return false;
+  if (
+    thread.projectId === null ||
+    thread.worktreePath !== null ||
+    !linked.has(`${thread.projectId}#${pr.number}`)
+  ) {
+    return false;
+  }
   let key = branchPullRequestKeys.get(pr);
   if (key === undefined) {
     const parsed = sourceControlClients.parseChangeRequestUrl(pr.url)?.link;

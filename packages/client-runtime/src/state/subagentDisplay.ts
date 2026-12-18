@@ -86,11 +86,11 @@ export function resolveSubagentMetadata(
     readonly modelSelection?: Pick<ModelSelection, "model"> | undefined;
     readonly provider?: Pick<ServerProvider, "driver" | "models"> | null | undefined;
     readonly parentThread?:
-      | Pick<OrchestrationV2ThreadShell, "projectId" | "worktreePath">
+      | Pick<OrchestrationV2ThreadShell, "projectId" | "worktreePath" | "workspaceRoot">
       | null
       | undefined;
     readonly childThread?:
-      | Pick<OrchestrationV2ThreadShell, "branch" | "worktreePath">
+      | Pick<OrchestrationV2ThreadShell, "branch" | "worktreePath" | "workspaceRoot">
       | null
       | undefined;
     readonly parentProject?: Pick<OrchestrationProjectShell, "workspaceRoot"> | null | undefined;
@@ -123,8 +123,14 @@ export function resolveSubagentMetadata(
         )
         .trim() || reportedLabel
     : reportedLabel;
-  const parentWorkspace = input.parentThread?.worktreePath ?? input.parentProject?.workspaceRoot;
-  const childWorkspace = input.childThread?.worktreePath ?? input.childProject?.workspaceRoot;
+  const parentWorkspace =
+    input.parentThread?.worktreePath ??
+    input.parentThread?.workspaceRoot ??
+    input.parentProject?.workspaceRoot;
+  const childWorkspace =
+    input.childThread?.worktreePath ??
+    input.childThread?.workspaceRoot ??
+    input.childProject?.workspaceRoot;
   const workspace = [
     ...(input.parentThread &&
     input.childProject &&

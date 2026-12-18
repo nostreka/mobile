@@ -16,7 +16,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { PrimaryConnectionTarget } from "../connection/model.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
-import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import { v2Now, v2Project, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { presentThreadShell } from "./models.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
@@ -226,7 +226,7 @@ describe("v2 thread shell lists", () => {
         ...get(threads.quietThreadShellsAtom),
         ...get(threads.navigationThreadShellsAtom),
         ...get(
-          threads.threadShellsForProjectRefsAtom([{ environmentId, projectId: raw.projectId }]),
+          threads.threadShellsForProjectRefsAtom([{ environmentId, projectId: v2Project.id }]),
         ),
       ].filter((thread) => thread?.environmentId === environmentId && thread.id === raw.id),
     );
@@ -912,8 +912,8 @@ describe("v2 thread shell lists", () => {
     harness.registry.set(harness.snapshotAtom(environmentId), snapshot);
     const membershipAtom = harness.threads.environmentThreadRefsByProjectAtom(environmentId);
     const listAtom = harness.threads.threadShellsForProjectRefsAtom([
-      { environmentId: remoteEnvironmentId, projectId: v2ThreadShell.projectId },
-      { environmentId, projectId: v2ThreadShell.projectId },
+      { environmentId: remoteEnvironmentId, projectId: v2Project.id },
+      { environmentId, projectId: v2Project.id },
     ]);
     const disposeList = harness.registry.mount(listAtom);
     try {
@@ -947,6 +947,41 @@ describe("v2 thread shell lists", () => {
       disposeList();
       harness.registry.dispose();
     }
+  });
+
+  it("lists a project-less thread without filing it under a project", () => {
+    const harness = makeHarness();
+    const projectLessId = ThreadId.make("project-less");
+    const projectLess: OrchestrationV2ThreadShell = {
+      ...v2ThreadShell,
+      id: projectLessId,
+      projectId: null,
+      workspaceRoot: "/home/dev/notes",
+      creationSource: "sdk",
+      lineage: { ...v2ThreadShell.lineage, rootThreadId: projectLessId },
+    };
+    harness.registry.set(harness.snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [v2ThreadShell, projectLess],
+    });
+    const shells = harness.registry.get(harness.threads.threadShellsAtom);
+    expect(shells.find((thread) => thread.id === projectLessId)).toMatchObject({
+      projectId: null,
+      workspaceRoot: "/home/dev/notes",
+    });
+    const byProject = harness.registry.get(
+      harness.threads.environmentThreadRefsByProjectAtom(environmentId),
+    );
+    expect([...byProject.keys()]).toEqual([v2Project.id]);
+    expect(filterVisibleThreadListThreads(shells).map((thread) => thread.id)).toContain(
+      projectLessId,
+    );
+    expect(
+      filterVisibleThreadListThreads(shells, {
+        scopedProjectKeys: new Set([`${environmentId}:${v2Project.id}`]),
+      }).map((thread) => thread.id),
+    ).toEqual([v2ThreadShell.id]);
+    harness.registry.dispose();
   });
 
   it("keeps the quiet shell through streaming ticks and follows every change once the run stops", () => {
@@ -1123,6 +1158,7 @@ describe("v2 thread shell lists", () => {
       setThread({ ...v2ThreadShell, worktreePath }, 5);
       expect(harness.registry.get(workspaceAtom)).toEqual({
         projectId: v2ThreadShell.projectId,
+        workspaceRoot: null,
         worktreePath,
       });
     } finally {

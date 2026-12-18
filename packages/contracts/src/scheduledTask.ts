@@ -268,7 +268,7 @@ export const ScheduledTask = Schema.Struct({
   prompt: TrimmedNonEmptyString,
   enabled: Schema.Boolean,
   schedule: ScheduledTaskSchedule,
-  projectId: ProjectId,
+  projectId: Schema.NullOr(ProjectId),
   threadId: Schema.NullOr(ThreadId),
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   // Older servers omit it; they always queue.
@@ -333,7 +333,7 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   prompt: TrimmedNonEmptyString,
   enabled: Schema.Boolean,
   schedule: ScheduledTaskUpsertSchedule,
-  projectId: ProjectId,
+  projectId: Schema.NullOr(ProjectId),
   /** Omitted or null: keep the stored thread, which a first run may have bound since the form opened. */
   threadId: Schema.optional(Schema.NullOr(ThreadId)),
   /** True with no `threadId`: the user cleared the thread, so the next run starts one. */
