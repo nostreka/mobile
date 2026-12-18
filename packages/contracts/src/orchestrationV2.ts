@@ -105,6 +105,7 @@ export const OrchestrationV2Actor = Schema.Literals(["user", "agent", "system"])
 export type OrchestrationV2Actor = typeof OrchestrationV2Actor.Type;
 
 export const OrchestrationV2CreationSource = Schema.Literals([
+  "sdk",
   "web",
   "mobile",
   "mcp",
@@ -596,7 +597,10 @@ export const sameThreadGroup = (
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
-  projectId: ProjectId,
+  /** Null for a project-less thread; it runs in `workspaceRoot` instead. */
+  projectId: Schema.NullOr(ProjectId),
+  /** The directory the thread runs in, fixed at creation. Absent from servers without project-less threads. */
+  workspaceRoot: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   title: TrimmedNonEmptyString,
   providerInstanceId: ProviderInstanceId,
   modelSelection: ModelSelection,
@@ -839,6 +843,48 @@ export const OrchestrationV2RunStatus = Schema.Literals([
   "rolled_back",
 ]);
 export type OrchestrationV2RunStatus = typeof OrchestrationV2RunStatus.Type;
+
+export const OrchestrationV2UserInputQuestion = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  header: TrimmedNonEmptyString,
+  question: TrimmedNonEmptyString,
+  options: Schema.Array(
+    Schema.Struct({
+      label: TrimmedNonEmptyString,
+      description: TrimmedNonEmptyString,
+      value: Schema.optional(Schema.String),
+      preview: Schema.optional(Schema.String),
+    }),
+  ),
+  multiSelect: Schema.optional(Schema.Boolean),
+  /** The fewest options a non-empty multi-select answer may check. */
+  minSelections: Schema.optional(PositiveInt),
+  allowCustomAnswer: Schema.optional(Schema.Boolean),
+  initialAnswer: Schema.optional(Schema.String),
+  required: Schema.optional(Schema.Boolean),
+});
+export type OrchestrationV2UserInputQuestion = typeof OrchestrationV2UserInputQuestion.Type;
+
+export const OrchestrationV2DelegatedCompletionSnapshot = Schema.Struct({
+  sourceRunId: RunId,
+  taskId: NodeId,
+  childThreadId: ThreadId,
+  title: Schema.String,
+  status: Schema.Literals(["completed", "failed", "cancelled", "interrupted"]),
+  result: Schema.NullOr(Schema.String),
+  providerInstanceId: ProviderInstanceId,
+  driver: ProviderDriverKind,
+  model: TrimmedNonEmptyString,
+  completedAt: Schema.DateTimeUtc,
+  blockedInput: Schema.optional(
+    Schema.Struct({
+      requestId: RuntimeRequestId,
+      questions: Schema.Array(OrchestrationV2UserInputQuestion),
+    }),
+  ),
+});
+export type OrchestrationV2DelegatedCompletionSnapshot =
+  typeof OrchestrationV2DelegatedCompletionSnapshot.Type;
 
 export const OrchestrationV2DelegatedCompletionTaskDeliveryState = Schema.Literals([
   "pending",
@@ -1727,11 +1773,14 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
   delegatedCompletion: Schema.optional(
-    Schema.Struct({
-      parentRunId: RunId,
-      generation: PositiveInt,
-      taskIds: Schema.Array(NodeId),
-    }),
+    Schema.Union([
+      Schema.Struct({ snapshot: OrchestrationV2DelegatedCompletionSnapshot }),
+      Schema.Struct({
+        parentRunId: RunId,
+        generation: PositiveInt,
+        taskIds: Schema.Array(NodeId),
+      }),
+    ]),
   ),
 });
 export type OrchestrationV2ConversationMessage = typeof OrchestrationV2ConversationMessage.Type;
@@ -1744,27 +1793,6 @@ export const OrchestrationV2PlanStep = Schema.Struct({
   durationMs: Schema.optional(NonNegativeInt),
 });
 export type OrchestrationV2PlanStep = typeof OrchestrationV2PlanStep.Type;
-
-export const OrchestrationV2UserInputQuestion = Schema.Struct({
-  id: TrimmedNonEmptyString,
-  header: TrimmedNonEmptyString,
-  question: TrimmedNonEmptyString,
-  options: Schema.Array(
-    Schema.Struct({
-      label: TrimmedNonEmptyString,
-      description: TrimmedNonEmptyString,
-      value: Schema.optional(Schema.String),
-      preview: Schema.optional(Schema.String),
-    }),
-  ),
-  multiSelect: Schema.optional(Schema.Boolean),
-  /** The fewest options a non-empty multi-select answer may check. */
-  minSelections: Schema.optional(PositiveInt),
-  allowCustomAnswer: Schema.optional(Schema.Boolean),
-  initialAnswer: Schema.optional(Schema.String),
-  required: Schema.optional(Schema.Boolean),
-});
-export type OrchestrationV2UserInputQuestion = typeof OrchestrationV2UserInputQuestion.Type;
 
 const OrchestrationV2PlanArtifactBaseFields = {
   id: PlanId,
@@ -2701,7 +2729,8 @@ export type OrchestrationV2LatestVisibleMessageSummary =
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
-  projectId: ProjectId,
+  projectId: OrchestrationV2AppThread.fields.projectId,
+  workspaceRoot: OrchestrationV2AppThread.fields.workspaceRoot,
   title: Schema.String,
   providerInstanceId: ProviderInstanceId,
   modelSelection: ModelSelection,
@@ -2799,6 +2828,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   createdBy: Schema.optionalKey(OrchestrationV2ThreadShell.fields.createdBy),
   creationSource: Schema.optionalKey(OrchestrationV2ThreadShell.fields.creationSource),
   projectId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.projectId),
+  workspaceRoot: OrchestrationV2ThreadShell.fields.workspaceRoot,
   title: Schema.optionalKey(OrchestrationV2ThreadShell.fields.title),
   providerInstanceId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.providerInstanceId),
   modelSelection: Schema.optionalKey(OrchestrationV2ThreadShell.fields.modelSelection),
@@ -3227,6 +3257,21 @@ export const OrchestrationV2ConversationMessageJson = OrchestrationV2Conversatio
     ...fields,
     createdAt: Schema.DateTimeUtcFromString,
     updatedAt: Schema.DateTimeUtcFromString,
+    delegatedCompletion: Schema.optional(
+      Schema.Union([
+        Schema.Struct({
+          snapshot: OrchestrationV2DelegatedCompletionSnapshot.mapFields((fields) => ({
+            ...fields,
+            completedAt: Schema.DateTimeUtcFromString,
+          })),
+        }),
+        Schema.Struct({
+          parentRunId: RunId,
+          generation: PositiveInt,
+          taskIds: Schema.Array(NodeId),
+        }),
+      ]),
+    ),
   }),
 );
 export type OrchestrationV2ConversationMessageJson =
@@ -3533,7 +3578,9 @@ export const OrchestrationV2Command = Schema.Union([
     ...OrchestrationV2CreationFields,
     commandId: CommandId,
     threadId: ThreadId,
-    projectId: ProjectId,
+    projectId: OrchestrationV2AppThread.fields.projectId,
+    /** With a null `projectId` and no `workspaceRoot`, Seszat makes the thread its own scratch folder. */
+    workspaceRoot: OrchestrationV2AppThread.fields.workspaceRoot,
     title: TrimmedNonEmptyString,
     titleRenamed: Schema.optional(Schema.Boolean),
     modelSelection: ModelSelection,
@@ -4497,7 +4544,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   creationSource: Schema.optional(OrchestrationV2CreationSource),
   threadId: Schema.optional(ThreadId),
   reuseExistingThread: Schema.optional(Schema.Boolean),
-  projectId: ProjectId,
+  projectId: OrchestrationV2AppThread.fields.projectId,
   title: TrimmedNonEmptyString,
   generateTitle: Schema.optional(Schema.Boolean),
   modelSelection: ModelSelection,
@@ -4950,7 +4997,7 @@ export class OrchestrationV2ThreadLaunchError extends Schema.TaggedError<Orchest
   "OrchestrationV2ThreadLaunchError",
   {
     commandId: CommandId,
-    projectId: ProjectId,
+    projectId: Schema.NullOr(ProjectId),
     message: Schema.String,
     cause: Schema.optional(Schema.Defect()),
     // Nothing was created: the requested thread id belongs to another thread, so retry with a new one.

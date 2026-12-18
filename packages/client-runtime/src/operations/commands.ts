@@ -100,7 +100,10 @@ export interface DeleteProjectInput extends CommandMetadata {
 
 export interface CreateThreadInput extends CommandMetadata {
   readonly threadId: ThreadId;
-  readonly projectId: ProjectId;
+  /** Null for a project-less thread. */
+  readonly projectId: ProjectId | null;
+  /** Where the thread runs. On Seszat, a project-less thread without one gets a scratch folder. */
+  readonly workspaceRoot?: string;
   readonly title: string;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
@@ -187,7 +190,7 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
 
 interface StartThreadBootstrap {
   readonly createThread?: {
-    readonly projectId: ProjectId;
+    readonly projectId: ProjectId | null;
     readonly title: string;
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
@@ -203,7 +206,7 @@ interface StartThreadBootstrap {
    * Used only with an explicit `modelSelection`; otherwise the server's current one is read.
    */
   readonly existingThread?: {
-    readonly projectId: ProjectId;
+    readonly projectId: ProjectId | null;
     readonly title: string;
   };
   readonly prepareWorktree?: {
@@ -583,6 +586,7 @@ export const createThread = Effect.fn("EnvironmentCommands.createThread")(functi
     creationSource: input.creationSource ?? "web",
     threadId: input.threadId,
     projectId: input.projectId,
+    ...(input.workspaceRoot === undefined ? {} : { workspaceRoot: input.workspaceRoot }),
     title: input.title,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,

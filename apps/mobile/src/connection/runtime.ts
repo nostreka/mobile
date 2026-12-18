@@ -27,7 +27,8 @@ const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
-  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
+  // Seszat 1.2.13 hosts do not serve history gap cursors.
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, false),
 );
 
 // The sessions' config subscription options; the server config state reuses that subscription.

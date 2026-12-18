@@ -179,6 +179,8 @@ export function unloadedOlderSettledCount(input: {
     for (const thread of input.threads) {
       if (
         thread.environmentId === scope.environmentId &&
+        // Server counts leave out project-less threads.
+        thread.source.projectId !== null &&
         (scope.projectIds === null || scope.projectIds.includes(thread.source.projectId)) &&
         isOlderSettledThreadShell(thread.source, older.beforeMs)
       ) {

@@ -197,7 +197,9 @@ export interface EnvironmentThreadShell {
   /** A task it delegated to a linked environment is at work while it has no state of its own. */
   readonly remoteWorking?: boolean | undefined;
   readonly id: ThreadId;
-  readonly projectId: ProjectId;
+  /** Null for a project-less thread, which runs in `workspaceRoot`. */
+  readonly projectId: ProjectId | null;
+  readonly workspaceRoot: string | null;
   readonly title: string;
   readonly providerInstanceId: ProviderInstanceId;
   readonly modelSelection: OrchestrationV2ThreadShell["modelSelection"];
@@ -373,6 +375,7 @@ export function presentThreadShell(
     environmentId,
     id: thread.id,
     projectId: thread.projectId,
+    workspaceRoot: thread.workspaceRoot ?? null,
     title:
       thread.lineage.relationshipToParent === "subagent"
         ? formatSubagentDisplayTitle(thread.title)

@@ -34,7 +34,7 @@ export type VisibleThreadListThread = Pick<
   EnvironmentThreadShell,
   "archivedAt" | "environmentId" | "id" | "lineage"
 > & {
-  readonly projectId: string;
+  readonly projectId: string | null;
   readonly handoff?: EnvironmentThreadShell["handoff"];
 };
 
@@ -103,7 +103,8 @@ export function filterVisibleThreadListThreads<T extends VisibleThreadListThread
       ) &&
       (environmentId === null || thread.environmentId === environmentId) &&
       (scopedProjectKeys === null ||
-        scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`)),
+        (thread.projectId !== null &&
+          scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`))),
   );
   // Only a continuation the list shows hides its source; otherwise both would vanish.
   const movedCopies = movedThreadCopyKeys(listed);
