@@ -88,6 +88,6 @@ export function useLaunchingThreads(
         outcome.kind === "delivered" ? [outcome.message] : [],
       ),
     ];
-    return withLaunchingThreads({ threads, launches, hiddenThreadKeys }, resolve);
+    return withLaunchingThreads({ threads, launches, hiddenThreadKeys, outcomes }, resolve);
   }, [threads, queuedMessagesByThreadKey, outcomes, hiddenThreadKeys, sendGate, resolve]);
 }

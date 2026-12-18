@@ -70,7 +70,7 @@ export function Timeline({
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
-  const { hosts, state, window } = useReading();
+  const { hosts, state, window, verifiedAt } = useReading();
   const contacts = useContactThreads();
   const available = visibleHostThreads(threads, contacts, state);
   const expired = threads.some((thread) => state(thread.environmentId) === "expired");
@@ -238,7 +238,7 @@ export function Timeline({
           }
           renderItem={({ item: { thread, date, value } }) => {
             const host = hosts.find((host) => host.environmentId === thread.environmentId);
-            const verified = window.environments.get(thread.environmentId)?.lastVerifiedAtMs;
+            const verified = verifiedAt(thread.environmentId);
             const color =
               value === "questions"
                 ? colors.question
@@ -252,17 +252,19 @@ export function Timeline({
                 ? thread.hasPendingApprovals
                   ? gt`Approval`
                   : gt`Question`
-                : value === "running"
-                  ? labels.running
-                  : value === "failed"
-                    ? gt`Failed`
-                    : value === "unread"
-                      ? gt`Unread`
-                      : value === "offline" && verified
-                        ? gt`Offline · saved ${{ time: relativeTime(new Date(verified).toISOString(), now, m) }}`
-                        : value === "offline"
-                          ? gt`Offline`
-                          : null;
+                : value === "pending"
+                  ? gt`Waiting to send`
+                  : value === "running"
+                    ? labels.running
+                    : value === "failed"
+                      ? gt`Failed`
+                      : value === "unread"
+                        ? gt`Unread`
+                        : value === "offline" && verified
+                          ? gt`Offline · saved ${{ time: relativeTime(new Date(verified).toISOString(), now, m) }}`
+                          : value === "offline"
+                            ? gt`Offline`
+                            : null;
             return (
               <Pressable
                 accessibilityRole="button"

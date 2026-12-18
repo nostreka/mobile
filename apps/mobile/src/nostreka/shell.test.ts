@@ -100,7 +100,7 @@ it("keeps directly paired hosts readable across sign-out but rejects revoked Con
   const expired = { lastVerifiedAtMs: null, ageMs: null, expired: true, windowMs: 86400000 };
   const window = { session: expired, environments: new Map() };
   expect(hostReadingState(window, false, "a", "pair-1", true, undefined)).toBe("live");
-  expect(hostReadingState(window, false, "a", "pair-1", false, undefined)).toBe("cached");
+  expect(hostReadingState(window, false, "a", "pair-1", false, undefined)).toBe("expired");
   expect(hostReadingState(window, false, "a", "nostreka-connect:a", true, undefined)).toBe(
     "expired",
   );

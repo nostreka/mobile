@@ -65,9 +65,15 @@ const creation: QueuedThreadMessage = {
 describe("startOpeningEnvironmentThread", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    const snapshot = nostrekaTetClient.getSnapshot();
+    vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({
+      ...snapshot,
+      contactThreadsReady: true,
+    });
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.runAllTimers();
     vi.useRealTimers();
     loads.length = 0;

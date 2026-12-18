@@ -15689,5 +15689,7 @@
   "d3c19fd240e2519d": "Możesz wprowadzać zmiany",
   "4a4069fc71b25dbe": "Otwórz Tet",
   "43a4281c909199c9": "Robocza",
-  "98eaf033cd4752b2": "Wyniki są niepełne · część komputerów jest offline"
+  "98eaf033cd4752b2": "Wyniki są niepełne · część komputerów jest offline",
+  "439e72cb41265d28": ["Brak potwierdzenia wysyłki · ", ["message"]],
+  "954cd00dda3832d7": "Czeka na wysłanie"
 }

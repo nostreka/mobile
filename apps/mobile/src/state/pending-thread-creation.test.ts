@@ -8,6 +8,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import { timeline } from "../nostreka/shell";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -176,6 +177,10 @@ describe("withLaunchingThreads", () => {
       }),
     );
     const pending = withLaunchingThreads({ threads: [], launches, hiddenThreadKeys: new Set() });
+    const list = timeline(pending, "all", "", () => "live");
+    expect(list.rows.map((row) => row.value)).toEqual(["pending", "pending"]);
+    expect(list.running).toBe(0);
+    expect(timeline(pending, "running", "", () => "live").rows).toHaveLength(0);
     expect(pending.map((thread) => thread.environmentId)).toEqual([
       queued.environmentId,
       other.environmentId,

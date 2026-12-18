@@ -13400,5 +13400,7 @@
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
-  "98eaf033cd4752b2": "Partial results · some computers are offline"
+  "98eaf033cd4752b2": "Partial results · some computers are offline",
+  "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
+  "954cd00dda3832d7": "Waiting to send"
 }

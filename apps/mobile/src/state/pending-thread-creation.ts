@@ -134,15 +134,16 @@ export function pendingThreadCreationMessage(message: QueuedThreadMessage): Loca
   };
 }
 
-/** Launches show as preparing from Send, before the server's shell exists, until their first run. */
+type LaunchRow = EnvironmentThreadShell & { readonly pendingSend?: boolean };
 export function withLaunchingThreads(
   input: {
     readonly threads: ReadonlyArray<EnvironmentThreadShell>;
     readonly launches: ReadonlyArray<QueuedThreadMessage>;
+    readonly outcomes?: Readonly<Record<string, PendingThreadCreationOutcome>>;
     readonly hiddenThreadKeys: ReadonlySet<string>;
   },
   resolve: MessageResolver = mSource,
-): ReadonlyArray<EnvironmentThreadShell> {
+): ReadonlyArray<LaunchRow> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
   for (const message of input.launches) {
@@ -150,16 +151,28 @@ export function withLaunchingThreads(
     launchByKey.set(scopedThreadKey(message.environmentId, message.threadId), message);
   }
   if (launchByKey.size === 0) return input.threads;
+  const launchRow = (thread: EnvironmentThreadShell): LaunchRow => {
+    const key = scopedThreadKey(thread.environmentId, thread.id);
+    if (
+      thread.projectId === null &&
+      !thread.latestRun &&
+      (!thread.runtime || thread.runtime.status === "preparing") &&
+      input.outcomes?.[key]?.kind !== "delivered"
+    ) {
+      return { ...thread, pendingSend: true };
+    }
+    return asLaunchingThread(thread);
+  };
   const threads = input.threads.map((thread) => {
     const key = scopedThreadKey(thread.environmentId, thread.id);
     const launch = launchByKey.get(key);
     if (!launch) return thread;
     launchByKey.delete(key);
-    return asLaunchingThread(thread);
+    return launchRow(thread);
   });
   for (const launch of launchByKey.values()) {
     const shell = pendingThreadCreationShell(launch, resolve);
-    if (shell) threads.push(asLaunchingThread(shell));
+    if (shell) threads.push(launchRow(shell));
   }
   return threads;
 }

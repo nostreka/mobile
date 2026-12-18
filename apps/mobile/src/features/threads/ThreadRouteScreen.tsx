@@ -427,20 +427,16 @@ function ThreadConnectionWaitScreen(props: {
 function UnavailableThreadDraftRedirect(props: { readonly environmentId: EnvironmentId }) {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
-  const projects = useProjects();
   const openDraft = useEffectEvent(() => {
     // A retained copy of this route in another tab can see focus in the same commit.
     if (!navigation.isFocused()) return;
-    const project = projects.find((candidate) => candidate.environmentId === props.environmentId);
     navigation.dispatch(
       StackActions.replace("Thread", {
-        draft: project
-          ? {
-              requestId: uuidv4(),
-              environmentId: String(project.environmentId),
-              projectId: String(project.id),
-            }
-          : { requestId: uuidv4() },
+        draft: {
+          requestId: uuidv4(),
+          projectless: true,
+          environmentId: String(props.environmentId),
+        },
       }),
     );
   });

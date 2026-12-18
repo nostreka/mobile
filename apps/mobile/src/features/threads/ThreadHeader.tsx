@@ -1,6 +1,6 @@
 import { use } from "react";
 import { ProTools, type useProLocations } from "../../nostreka/ProTools";
-import { useCacheLabel, useOfflineWindow } from "../../nostreka/useReading";
+import { useCacheLabel, useReading } from "../../nostreka/useReading";
 import { ConversationContext } from "../../nostreka/conversationContext";
 import { ConversationHeader } from "../../nostreka/ConversationHeader";
 import { useGT, useMessages } from "gt-react-native";
@@ -171,8 +171,8 @@ export function ThreadHeader(props: {
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
   const conversation = use(ConversationContext);
-  const window = useOfflineWindow();
-  const cached = useCacheLabel(window.environments.get(environmentId)?.lastVerifiedAtMs);
+  const { verifiedAt } = useReading();
+  const cached = useCacheLabel(verifiedAt(environmentId));
   const host = serverConfig?.environment.label ?? props.subtitle;
   const permission = canOperate ? gt`Can operate` : gt`Read only`;
   const bar =

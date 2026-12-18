@@ -10,10 +10,11 @@ import { Atom } from "effect/reactivity";
 import { environmentCatalog } from "../connection/catalog";
 import { useEnvironmentScope } from "../state/session";
 import { unconfirmedEnvironmentAtom } from "../state/threads";
-import { useWorkspaceEnvironments } from "../state/workspace";
+import { appAtomRegistry } from "../state/atom-registry";
+import { useWorkspaceEnvironments, workspaceConnections } from "../state/workspace";
 import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
-import { nostrekaOfflineWindow } from "./offlineWindow";
+import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
 import { nostrekaTetClient } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
@@ -30,34 +31,53 @@ export function useContactThreads() {
   return useSyncExternalStore(nostrekaTetClient.subscribe, contacts);
 }
 
+const hostConnections = Atom.make((get) => {
+  const catalog = get(environmentCatalog.catalogValueAtom);
+  return get(workspaceConnections.environmentsAtom).map((host) => {
+    const id = host.environmentId;
+    const target = catalog.entries.get(id)?.target;
+    const connectionId = target && "connectionId" in target ? target.connectionId : undefined;
+    const confirmed = confirmedHost(
+      host.isEnabled && host.connectionState === "connected",
+      get(unconfirmedEnvironmentAtom(id)),
+    );
+    return { id, connectionId, confirmed, key: verificationKey(id, connectionId) };
+  });
+});
+
+export function installHostVerifications() {
+  return appAtomRegistry.subscribe(
+    hostConnections,
+    (hosts) => {
+      nostrekaOfflineWindow.updateConfirmedHosts(
+        new Set(hosts.filter((host) => host.confirmed).map((host) => host.key)),
+      );
+    },
+    { immediate: true },
+  );
+}
+
 export function useReading() {
   const window = useOfflineWindow();
   const session = useConnectSession();
   const hosts = useWorkspaceEnvironments();
   const online = session.phase === "connected";
-  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const connections = useAtomValue(hostConnections);
   const grants = new Map(session.authorizedHosts.map((host) => [host.environmentId, host.online]));
   const states = new Map(
-    hosts.map((host) => {
-      const id = host.environmentId;
-      const target = catalog.entries.get(id)?.target;
-      const connectionId = target && "connectionId" in target ? target.connectionId : undefined;
+    connections.map(({ id, connectionId, confirmed }) => {
       return [
         String(id),
-        hostReadingState(
-          window,
-          online,
-          id,
-          connectionId,
-          host.isEnabled && host.connectionState === "connected",
-          grants.get(id),
-        ),
+        hostReadingState(window, online, id, connectionId, confirmed, grants.get(id)),
       ];
     }),
   );
   const state = (id: string) =>
     states.get(id) ?? hostReadingState(window, online, id, undefined, false, undefined);
-  return { window, hosts, state, online };
+  const verifiedAt = (id: string) =>
+    window.environments.get(connections.find((host) => host.id === id)?.key ?? id)
+      ?.lastVerifiedAtMs;
+  return { window, hosts, state, verifiedAt };
 }
 
 const NO_HOST = Atom.make(true);

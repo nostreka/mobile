@@ -200,7 +200,8 @@ export function TetScreen() {
   const colors = useLandscapeColors();
   const { bottom, left, right } = useSafeAreaInsets();
   const scroll = useSharedValue(0);
-  const { text } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const { text, pending } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const draftsReady = useSyncExternalStore(tet.subscribeDrafts, tet.draftsReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const denied = contact.status === "denied";
@@ -328,7 +329,7 @@ export function TetScreen() {
           </View>
         )}
       />
-      {threadId && page?.requests.length ? (
+      {draftsReady && threadId && page?.requests.length ? (
         <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: "42%", flexGrow: 0 }}>
           {page.requests.map((request) => (
             <TetQuestion
@@ -341,7 +342,12 @@ export function TetScreen() {
         </ScrollView>
       ) : null}
       {error ? <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>{error}</Text> : null}
-      {linked && !denied ? (
+      {linked && !denied && pending && !busy ? (
+        <Text numberOfLines={2} style={{ color: colors.muted, paddingHorizontal: 16 }}>
+          {gt`Delivery unconfirmed · ${{ message: pending.text }}`}
+        </Text>
+      ) : null}
+      {draftsReady && linked && !denied ? (
         <View
           style={[
             styles.actions,
@@ -367,8 +373,8 @@ export function TetScreen() {
             />
           ) : null}
           <Action
-            label={page?.running ? gt`Queue` : gt`Send`}
-            disabled={disabled || !text.trim()}
+            label={pending && !busy ? gt`Retry` : page?.running ? gt`Queue` : gt`Send`}
+            disabled={disabled || (!pending && !text.trim())}
             onPress={() => void send()}
           />
         </View>

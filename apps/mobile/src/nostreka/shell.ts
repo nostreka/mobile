@@ -7,7 +7,7 @@ import {
   hasUnseenCompletion,
   resolveThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
-import type { OfflineWindowSnapshot } from "./offlineWindow";
+import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
 import { isTetContactThreadIn, type TetThreadRef } from "./tetClient";
 
 export type ReadingState = "live" | "cached" | "expired";
@@ -29,14 +29,16 @@ export function hostReadingState(
   sessionOnline: boolean,
   environmentId: string,
   connectionId: string | undefined,
-  connected: boolean,
+  confirmed: boolean,
   grantOnline: boolean | undefined,
 ): ReadingState {
-  if (connectionId && !connectionId.startsWith("nostreka-connect:")) {
-    return connected ? "live" : "cached";
+  const key = verificationKey(environmentId, connectionId);
+  if (key !== environmentId) {
+    if (confirmed) return "live";
+    return window.environments.get(key)?.expired === false ? "cached" : "expired";
   }
   if (sessionOnline && grantOnline === undefined) return "expired";
-  return readingState(window, sessionOnline, environmentId, connected && grantOnline === true);
+  return readingState(window, sessionOnline, environmentId, confirmed && grantOnline === true);
 }
 
 export function threadAccess(
@@ -72,7 +74,7 @@ export function liveSearchHosts<Id extends string>(
 
 export type TimelineFilter = "all" | "questions" | "running";
 export function timeline(
-  threads: readonly EnvironmentThreadShell[],
+  threads: readonly (EnvironmentThreadShell & { readonly pendingSend?: boolean })[],
   filter: TimelineFilter,
   query: string,
   state: (id: string) => ReadingState,
@@ -91,19 +93,22 @@ export function timeline(
           status === "action" ||
           status === "request");
       const running =
+        !thread.pendingSend &&
         live &&
         (thread.remoteWorking || threadRuntimeIsActive(thread.runtime) || status === "waiting");
-      const value = !live
-        ? "offline"
-        : questions
-          ? "questions"
-          : running
-            ? "running"
-            : status === "failed" || status === "limited"
-              ? "failed"
-              : hasUnseenCompletion(thread)
-                ? "unread"
-                : null;
+      const value = thread.pendingSend
+        ? "pending"
+        : !live
+          ? "offline"
+          : questions
+            ? "questions"
+            : running
+              ? "running"
+              : status === "failed" || status === "limited"
+                ? "failed"
+                : hasUnseenCompletion(thread)
+                  ? "unread"
+                  : null;
       return { thread, date, time: Date.parse(date), value, questions, running } as const;
     });
   return {

@@ -26,7 +26,7 @@ import { nostrekaIcon } from "./components/brandAssets";
 import { prepareAssetCache } from "./nostreka/hostRouter";
 import { nostrekaTetClient } from "./nostreka/tetClient";
 import { ThreadListFilterContext } from "./state/entities";
-import { useThreadListFilter } from "./nostreka/useReading";
+import { installHostVerifications, useThreadListFilter } from "./nostreka/useReading";
 import { nostrekaOfflineWindow } from "./nostreka/offlineWindow";
 import { nostrekaConnectSession } from "./nostreka/connectSession";
 import { useConnectSession } from "./nostreka/useConnectSession";
@@ -236,11 +236,11 @@ function installForegroundReturns(): () => void {
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "background") backgrounded = true;
     if (state !== "active") return;
+    if (backgrounded) appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
     nostrekaOfflineWindow.refresh();
     if (!backgrounded) return;
     backgrounded = false;
     void nostrekaConnectSession.handleAppForeground().catch(() => {});
-    appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
   });
   return () => subscription.remove();
 }
@@ -255,6 +255,7 @@ void nostrekaConnectSession.initialize().catch(() => {
 const appServiceDisposers = [
   installUiRuntimeMemoryWarningGc(),
   installForegroundReturns(),
+  installHostVerifications(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,
     threadShellAtom: environmentThreadShells.threadShellAtom,

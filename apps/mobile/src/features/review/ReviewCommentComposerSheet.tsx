@@ -1,6 +1,8 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { TextInputWrapper } from "expo-paste-input";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useThreadAccess } from "../../nostreka/useReading";
+import { useEnvironmentScope } from "../../state/session";
+import { AuthFilesystemReadScope, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
@@ -49,9 +51,12 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   const gt = useGT();
   const { width } = useWindowDimensions();
   const { themeAppearance: selectedTheme } = useAppearancePreferences();
-  const target = useReviewCommentTarget();
+  const selection = useReviewCommentTarget();
   const { codeSurface } = useAppearanceCodeSurface();
   const { environmentId, threadId } = props.route.params;
+  const { readable, canOperate } = useThreadAccess(environmentId);
+  const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const target = readable && canReadFiles ? selection : null;
   const [commentText, setCommentText] = useState("");
   const [pickingImages, setPickingImages] = useState(false);
   const [attachments, setAttachments] = useState<ReadonlyArray<DraftComposerImageAttachment>>([]);
@@ -98,7 +103,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   const lastLine = selectedLines[selectedLines.length - 1] ?? null;
   const firstNumber = firstLine ? getReviewUnifiedLineNumber(firstLine) : null;
   const lastNumber = lastLine ? getReviewUnifiedLineNumber(lastLine) : null;
-  const canQuote = !pickingImages && target !== null && !!environmentId && !!threadId;
+  const canQuote = canOperate && !pickingImages && target !== null && !!environmentId && !!threadId;
   const canSubmit = commentText.trim().length > 0 && canQuote;
   const selectionLabel =
     selectedLines.length === 1
@@ -230,7 +235,9 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
           ) : undefined
         }
       >
-        {!target ? (
+        {!readable ? (
+          <Text className="text-sm text-foreground-muted">{gt`Reconnect to refresh`}</Text>
+        ) : !target ? (
           <View className="rounded-[22px] border border-border bg-card px-4 py-5">
             <Text className="text-base font-t3-bold text-foreground">
               <T>No selection</T>
