@@ -6,6 +6,7 @@ import {
   withCompactShellStreamItemWire,
   WsOrchestrationV2SubscribeShellRpc,
   WsRpcGroup,
+  WsSeszatRpcGroup,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
@@ -62,11 +63,15 @@ const ShellStreamItem = withCompactShellStreamItemWire(
   ),
 );
 
-/** `WsRpcGroup` as the client decodes it: shell stream thread updates reuse unchanged decodes. */
+/**
+ * `WsRpcGroup` as the client decodes it: shell stream thread updates reuse unchanged decodes.
+ * It also calls Seszat's RPCs, which other hosts answer with `Unknown request tag`.
+ */
 export const WsRpcClientGroup = WsRpcGroup.omit(ORCHESTRATION_V2_WS_METHODS.subscribeShell)
   .add(
     WsOrchestrationV2SubscribeShellRpc.setSuccess(
       RpcSchema.Stream(ShellStreamItem, WsOrchestrationV2SubscribeShellRpc.successSchema.error),
     ),
   )
+  .merge(WsSeszatRpcGroup)
   .middleware(RpcScopeAuthorization);

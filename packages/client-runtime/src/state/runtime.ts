@@ -30,7 +30,11 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
-import type { ConnectionAttemptError } from "../connection/model.ts";
+import {
+  type ConnectionAttemptError,
+  ConnectionBlockedError,
+  ConnectionTransientError,
+} from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import {
   type EnvironmentRpcInput,
@@ -41,6 +45,7 @@ import {
   type EnvironmentSubscriptionRpcTag,
   type EnvironmentUnaryRpcTag,
   EnvironmentRpcUnavailableError,
+  isAuthorizationFailure,
   isLostTransportCause,
   request,
   requestGuarded,
@@ -610,14 +615,42 @@ const refreshOnSignalWhileRead =
     );
   };
 
+const isConnectionFailure = Schema.is(
+  Schema.Union([ConnectionTransientError, ConnectionBlockedError, EnvironmentRpcUnavailableError]),
+);
+
+// The query re-runs when its connection changes, so polling cannot repair these failures.
+const awaitsConnection = (cause: Cause.Cause<unknown>) =>
+  isLostTransportCause(cause) ||
+  isAuthorizationFailure(cause) ||
+  cause.reasons.some((reason) => Cause.isFailReason(reason) && isConnectionFailure(reason.error));
+
+/**
+ * Polls again only from a settled answer, so a read slower than the interval is never restarted.
+ * A query with `isFinal` stops polling on any failure; others only on connection failures.
+ */
+const pollsAgain = <V extends AsyncResult.AsyncResult<unknown, unknown>>(
+  result: V,
+  isFinal: (result: V) => boolean,
+  failuresAreFinal: boolean,
+) => {
+  if (result.waiting || isFinal(result)) return false;
+  if (result._tag !== "Failure") return true;
+  return !failuresAreFinal && !awaitsConnection(result.cause);
+};
+
 const refreshEveryUntilFinal =
-  <V>(intervalMs: number, isFinal: (value: V) => boolean) =>
+  <V extends AsyncResult.AsyncResult<unknown, unknown>>(
+    intervalMs: number,
+    isFinal: (result: V) => boolean,
+    failuresAreFinal: boolean,
+  ) =>
   <A extends V>(self: Atom.Atom<A>): Atom.Atom<A> =>
     Atom.transform(
       self,
       (get) => {
         const value = get(self);
-        if (!isFinal(value)) {
+        if (pollsAgain(value, isFinal, failuresAreFinal)) {
           // oxlint-disable-next-line effecttsgo/global-timers -- Mirrors `Atom.withRefresh`, outside an Effect runtime.
           const handle = setTimeout(() => get.refresh(self), intervalMs);
           get.addFinalizer(() => clearTimeout(handle));
@@ -908,7 +941,13 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
       const intervalQuery =
         options.refreshIntervalMs === undefined
           ? cache
-          : cache.pipe(refreshEveryUntilFinal(options.refreshIntervalMs, isFinal));
+          : cache.pipe(
+              refreshEveryUntilFinal(
+                options.refreshIntervalMs,
+                isFinal,
+                options.isFinal !== undefined,
+              ),
+            );
       const refreshTrigger = options.refreshTrigger?.(target, cache);
       const active =
         refreshTrigger === undefined

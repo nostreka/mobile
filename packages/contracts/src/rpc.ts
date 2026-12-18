@@ -53,6 +53,7 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
+  CommandId,
   EnvironmentId,
   IsoDateTime,
   NonNegativeInt,
@@ -198,7 +199,18 @@ import {
   ReviewDiffPreviewError,
   ReviewDiffPreviewInput,
   ReviewDiffPreviewResult,
+  ConversationChangesError,
+  ConversationChangesInput,
+  ConversationChangesResult,
+  ConversationRangeDiffInput,
+  ConversationRangeDiffResult,
 } from "./review.ts";
+import {
+  ConversationLocationChangeInput,
+  ConversationLocationError,
+  ConversationLocationOperation,
+  ConversationLocationsResult,
+} from "./conversationLocations.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
@@ -606,6 +618,12 @@ export const WS_METHODS = {
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
   reviewGetDiffFileContents: "review.getDiffFileContents",
+  // Seszat hosts only: `WsSeszatRpcGroup`, outside the `WsRpcGroup` this server serves.
+  reviewGetConversationChanges: "review.getConversationChanges",
+  reviewGetConversationRangeDiff: "review.getConversationRangeDiff",
+  conversationLocationsRead: "conversationLocations.read",
+  conversationLocationsChange: "conversationLocations.change",
+  conversationLocationsRetry: "conversationLocations.retry",
 
   terminalOpen: "terminal.open",
   terminalAttach: "terminal.attach",
@@ -2745,6 +2763,48 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
 ) {}
+
+const WsReviewGetConversationChangesRpc = Rpc.make(WS_METHODS.reviewGetConversationChanges, {
+  payload: ConversationChangesInput,
+  success: ConversationChangesResult,
+  error: Schema.Union([ConversationChangesError, EnvironmentAuthorizationError]),
+});
+
+const WsReviewGetConversationRangeDiffRpc = Rpc.make(WS_METHODS.reviewGetConversationRangeDiff, {
+  payload: ConversationRangeDiffInput,
+  success: ConversationRangeDiffResult,
+  error: Schema.Union([ConversationChangesError, EnvironmentAuthorizationError]),
+});
+
+const WsConversationLocationsReadRpc = Rpc.make(WS_METHODS.conversationLocationsRead, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: ConversationLocationsResult,
+  error: Schema.Union([ConversationLocationError, EnvironmentAuthorizationError]),
+});
+
+const WsConversationLocationsChangeRpc = Rpc.make(WS_METHODS.conversationLocationsChange, {
+  payload: ConversationLocationChangeInput,
+  success: ConversationLocationOperation,
+  error: Schema.Union([ConversationLocationError, EnvironmentAuthorizationError]),
+});
+
+const WsConversationLocationsRetryRpc = Rpc.make(WS_METHODS.conversationLocationsRetry, {
+  payload: Schema.Struct({ threadId: ThreadId, commandId: CommandId }),
+  success: ConversationLocationOperation,
+  error: Schema.Union([ConversationLocationError, EnvironmentAuthorizationError]),
+});
+
+/**
+ * Seszat's own RPCs, as Seszat 1.2.13 defines them. Clients call them; this repository's server
+ * does not serve them and answers `Unknown request tag`.
+ */
+export const WsSeszatRpcGroup = RpcGroup.make(
+  WsConversationLocationsReadRpc,
+  WsConversationLocationsChangeRpc,
+  WsConversationLocationsRetryRpc,
+  WsReviewGetConversationChangesRpc,
+  WsReviewGetConversationRangeDiffRpc,
+).middleware(RpcScopeAuthorization);
 
 export const WsRpcGroup = RpcGroup.make(
   WsIssuesListRpc,

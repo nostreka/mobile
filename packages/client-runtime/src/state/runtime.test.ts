@@ -2267,6 +2267,43 @@ describe("environment query lifecycle", () => {
     }),
   );
 
+  it.effect("polls only from a settled answer and, with isFinal, not after a failure", () =>
+    Effect.gen(function* () {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      const slowRead = yield* Deferred.make<void>();
+      const reads: ReadonlyArray<Effect.Effect<number, TestQueryError>> = [
+        Effect.succeed(1),
+        Deferred.await(slowRead).pipe(Effect.as(2)),
+        Effect.fail(new TestQueryError({ message: "Conversation unavailable." })),
+      ];
+      let executions = 0;
+      const harness = yield* makeEnvironmentQueryHarness(
+        Effect.suspend(() => reads[executions++] ?? Effect.succeed(0)),
+        { refreshIntervalMs: 1_000, isFinal: () => false, idleTtlMs: 60_000 },
+      );
+      const registry = AtomRegistry.make();
+      yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
+      const read = readEnvironmentQuery(registry, harness.atom);
+      const unmount = registry.mount(harness.atom);
+      yield* Effect.addFinalizer(() => Effect.sync(unmount));
+      expect(yield* read).toBe(1);
+
+      // A read slower than the interval is never restarted, or it could never finish.
+      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(5_000);
+      expect(executions).toBe(2);
+      yield* Deferred.succeed(slowRead, undefined);
+      expect(yield* read).toBe(2);
+
+      // A failed read waits for the next connection or mount instead of polling.
+      vi.advanceTimersByTime(1_000);
+      expect(yield* Effect.flip(read)).toMatchObject({ message: "Conversation unavailable." });
+      vi.advanceTimersByTime(5_000);
+      expect(executions).toBe(3);
+    }),
+  );
+
   it.effect("refetches a stale query on remount while another view keeps the cache live", () =>
     Effect.gen(function* () {
       let now = 0;
