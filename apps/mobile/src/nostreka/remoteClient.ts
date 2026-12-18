@@ -12,8 +12,8 @@ const MAX_FILE_BYTES = PROVIDER_SEND_TURN_MAX_FILE_BYTES;
 
 const T3_DESCRIPTOR_PATH = "/.well-known/t3/environment";
 const SESZAT_DESCRIPTOR_PATH = "/.well-known/seszat/environment";
-const T3_ORCHESTRATION_HEADER = "x-t3-orchestration-protocol";
-const SESZAT_ORCHESTRATION_HEADER = "x-seszat-orchestration-protocol";
+export const T3_ORCHESTRATION_HEADER = "x-t3-orchestration-protocol";
+export const SESZAT_ORCHESTRATION_HEADER = "x-seszat-orchestration-protocol";
 
 const FORWARDED_HEADERS = [
   "accept",

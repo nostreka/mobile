@@ -27,6 +27,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
+import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -98,7 +99,7 @@ export function decodeRecording(uri: string) {
   if (!native?.decodeRecording)
     throw new VoiceTranscriptionError({
       code: "unavailable",
-      ...translatableMessage(msg("Update T3 Code to transcribe on an environment.")),
+      ...translatableMessage(msg("Update Nostreka AI to transcribe on an environment.")),
     });
   return native.decodeRecording(uri);
 }
@@ -139,7 +140,9 @@ export function runSpeech<A, E>(
                 code: "cancelled",
                 ...translatableMessage(msg("Your transcription choice changed.")),
               });
-            return expoFetch(url, { ...options, redirect: "error" });
+            return isNostrekaRemoteUrl(url)
+              ? nostrekaHostRouter.fetch(url, options)
+              : expoFetch(url, { ...options, redirect: "error" });
           }),
           Effect.provide(context),
         ),

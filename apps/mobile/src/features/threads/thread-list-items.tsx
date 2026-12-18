@@ -1790,7 +1790,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             } satisfies MenuAction,
           ]
         : []),
-      ...(thread.branch
+      ...(thread.branch && thread.projectId
         ? [
             {
               id: "new-thread-on-branch",
@@ -1910,6 +1910,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     gt,
     m,
     swipeActions.secondary,
+    thread.projectId,
     thread.branch,
   ]);
   const handleMenuAction = useCallback(

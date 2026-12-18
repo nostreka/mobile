@@ -128,7 +128,7 @@ type ArchivedThreadListItem =
       readonly environmentLabel: string | null;
       readonly environmentMachine: EnvironmentMachineKind;
       readonly isFirstGroup: boolean;
-      readonly project: EnvironmentProject;
+      readonly project: EnvironmentProject | null;
     }
   | {
       readonly kind: "thread";
@@ -142,23 +142,25 @@ type ArchivedThreadListItem =
 function ProjectGroupLabel(props: {
   readonly environmentLabel: string | null;
   readonly environmentMachine: EnvironmentMachineKind;
-  readonly project: EnvironmentProject;
+  readonly project: EnvironmentProject | null;
 }) {
   return (
     <View className="flex-row items-center gap-2.5 px-1 pb-2">
-      <ProjectFavicon
-        environmentId={props.project.environmentId}
-        faviconPath={props.project.faviconPath}
-        projectIcon={props.project.projectIcon}
-        projectTitle={props.project.title}
-        size={18}
-        workspaceRoot={props.project.workspaceRoot}
-      />
+      {props.project && (
+        <ProjectFavicon
+          environmentId={props.project.environmentId}
+          faviconPath={props.project.faviconPath}
+          projectIcon={props.project.projectIcon}
+          projectTitle={props.project.title}
+          size={18}
+          workspaceRoot={props.project.workspaceRoot}
+        />
+      )}
       <Text
         className="flex-1 text-xs font-t3-medium tracking-[0.5px] uppercase text-foreground-muted"
         numberOfLines={1}
       >
-        {props.project.title}
+        {props.project?.title ?? <T>No project</T>}
       </Text>
       {props.environmentLabel ? (
         <View className="max-w-[42%] flex-row items-center gap-1">
@@ -321,13 +323,13 @@ export function ArchivedThreadsScreen(props: {
     const items: ArchivedThreadListItem[] = [];
     for (let groupIndex = 0; groupIndex < props.groups.length; groupIndex++) {
       const group = props.groups[groupIndex]!;
-      const environmentLabel = environmentLabelsById.get(group.project.environmentId) ?? null;
+      const environmentLabel = environmentLabelsById.get(group.environmentId) ?? null;
       items.push({
         kind: "project",
         key: `${group.key}:project`,
         environmentLabel,
         environmentMachine: resolveEnvironmentMachineKind(
-          serverConfigs.get(group.project.environmentId) ?? null,
+          serverConfigs.get(group.environmentId) ?? null,
         ),
         isFirstGroup: groupIndex === 0,
         project: group.project,

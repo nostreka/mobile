@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 import { useId, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 
+import { useNativeImageUri } from "../../lib/assetImageSource";
 import { useBarOverlap } from "../../components/ui/useBarInset";
 import { FilePreviewLoading } from "./FilePreviewFeedback";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -78,14 +79,16 @@ export function WorkspaceFileImagePreview(props: {
   readonly actionsSource?: MediaActionsSource;
 }) {
   const gt = useGT();
-  if (props.uri === null) {
+  const { uri, failed } = useNativeImageUri(props.uri);
+  if (failed) return <EmptyState title={gt`Image unavailable`} detail={gt`Try again.`} />;
+  if (uri === null) {
     return <FilePreviewLoading message={gt`Preparing image preview...`} background="card" />;
   }
 
   return (
     <ResolvedWorkspaceFileImagePreview
       accessibilityLabel={props.accessibilityLabel}
-      uri={props.uri}
+      uri={uri}
       actionsSource={props.actionsSource}
     />
   );

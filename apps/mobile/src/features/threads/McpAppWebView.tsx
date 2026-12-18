@@ -1,3 +1,4 @@
+import { NOSTREKA_NAME as PRODUCT_NAME } from "../../components/brandAssets";
 import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
@@ -38,6 +39,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { uuidv4 } from "../../lib/uuid";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import { useAssetUrlState } from "../../state/assets";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { resolveThreadLink, useThreadShell } from "../../state/entities";
@@ -52,7 +54,6 @@ import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 
 const ROW_BOTTOM_MARGIN = 8;
-const PRODUCT_NAME = "T3 Code";
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -156,7 +157,14 @@ export function ThreadMcpApp(props: {
     mcpAppDocumentId: documentIdentity.id,
   };
   const asset = useAssetUrlState(props.environmentId, resource);
-  if (appDocument === null && asset._tag === "Success" && asset.mcpAppDocumentProof !== undefined) {
+  // A local copy cannot retain the signed document's response headers and isolated iframe origin.
+  const remote = appDocument === null && asset._tag === "Success" && isNostrekaRemoteUrl(asset.url);
+  if (
+    !remote &&
+    appDocument === null &&
+    asset._tag === "Success" &&
+    asset.mcpAppDocumentProof !== undefined
+  ) {
     setAppDocument({ uri: asset.url, proof: asset.mcpAppDocumentProof });
   }
   const unsupported =
@@ -588,7 +596,13 @@ export function ThreadMcpApp(props: {
       style={fullscreen ? { flex: 1 } : { height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
       className={framed ? "overflow-hidden rounded-lg border border-border" : undefined}
     >
-      {unsupported ? (
+      {remote ? (
+        <View className="flex-1 items-center justify-center px-4">
+          <Text className="text-center text-sm text-foreground-muted">
+            <T>MCP apps need a direct connection to this environment.</T>
+          </Text>
+        </View>
+      ) : unsupported ? (
         // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
         <View className="flex-1 items-center justify-center rounded-lg border border-border px-4">
           <Text className="text-center text-sm text-foreground-muted">

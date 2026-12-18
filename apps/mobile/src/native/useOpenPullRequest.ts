@@ -25,7 +25,7 @@ function takeLatestPress(): () => boolean {
   return () => press === latestPress;
 }
 
-type PullRequestContext = { readonly environmentId: string; readonly projectId: string };
+type PullRequestContext = { readonly environmentId: string; readonly projectId: string | null };
 
 // Avoid useRoute so layouts without route context can open any thread's pull requests.
 export function useNavigateToPullRequest(options?: { readonly replace?: boolean }) {
@@ -64,7 +64,7 @@ export function useNavigateToPullRequest(options?: { readonly replace?: boolean 
           ? resolveIssueLinkTarget({
               url,
               projects: projects.filter((project) => project.environmentId === environmentId),
-              preferredProjectId: context.projectId,
+              preferredProjectId: context.projectId ?? undefined,
               trackers: connections?._tag === "Success" ? connections.value : undefined,
             })
           : null;

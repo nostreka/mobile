@@ -1,7 +1,7 @@
 import { useAtomMount } from "@effect/atom-react";
 import { errorDisplayMessage, gitCommandErrorDetail } from "@t3tools/client-runtime/errors";
 
-import { EnvironmentProject, EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import {
   createVcsStatusRevalidationAtomFamily,
@@ -75,7 +75,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
   const createRef = useAtomCommand(vcsEnvironment.createRef, { reportFailure: false });
   const createWorktree = useAtomCommand(vcsEnvironment.createWorktree, { reportFailure: false });
   const pull = useAtomCommand(vcsEnvironment.pull, { reportFailure: false });
-  const { selectedThread, selectedThreadProject } = useThreadSelection();
+  const { selectedThread } = useThreadSelection();
   const threadRef = selectedThread
     ? { environmentId: selectedThread.environmentId, threadId: selectedThread.id }
     : null;
@@ -107,10 +107,9 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     { reportFailure: false },
   );
 
-  const selectedThreadGitRootCwd = repository?.cwd ?? selectedThreadProject?.workspaceRoot ?? null;
   const branchTarget = {
     environmentId: selectedThread?.environmentId ?? null,
-    cwd: selectedThreadGitRootCwd,
+    cwd: selectedThreadCwd,
     query: null,
   };
   const branchState = useBranches(branchTarget);
@@ -145,7 +144,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     readonly quiet?: boolean;
     readonly cwd?: string | null;
   }) => {
-    if (!selectedThread || !selectedThreadProject) {
+    if (!selectedThread) {
       return null;
     }
 
@@ -181,7 +180,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
 
   useAtomMount(
     selectedThreadStatusRevalidation(
-      selectedThread && selectedThreadProject && selectedThreadCwd
+      selectedThread && selectedThreadCwd
         ? { environmentId: selectedThread.environmentId, cwd: selectedThreadCwd }
         : null,
     ),
@@ -192,14 +191,12 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     label: string,
     execute: (input: {
       readonly thread: EnvironmentThreadShell;
-      readonly project: EnvironmentProject;
       readonly cwd: string;
     }) => Promise<AtomCommandResult<T, E>>,
     options?: { readonly managedExternally?: boolean; readonly changesThreadBranch?: boolean },
   ): Promise<T | null> => {
     if (
       !selectedThread ||
-      !selectedThreadProject ||
       !selectedThreadCwd ||
       !readEnvironmentScope(selectedThread.environmentId, AuthSourceControlWriteScope) ||
       (options?.changesThreadBranch === true &&
@@ -223,7 +220,6 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     const run = () =>
       execute({
         thread: selectedThread,
-        project: selectedThreadProject,
         cwd: selectedThreadCwd,
       });
     const result =
@@ -357,11 +353,11 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
     return runSelectedThreadGitMutation(
       "create_worktree",
       m(msg("Creating worktree")),
-      async ({ thread, project }) => {
+      async ({ thread, cwd }) => {
         const result = await createWorktree({
           environmentId: thread.environmentId,
           input: {
-            cwd: project.workspaceRoot,
+            cwd,
             refName: nextWorktree.baseBranch,
             newRefName: sanitizeFeatureBranchName(nextWorktree.newBranch),
             path: null,

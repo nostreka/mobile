@@ -79,8 +79,9 @@ export function filterProjectScopes(
   );
 }
 
-// Cached configuration reserves the row; connection readiness only gates activation.
+// Retargeting existing drafts and shared files still requires a project stamp.
 export function resolveNewTaskScratchOption(input: {
+  readonly needsDraft?: boolean;
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly connectionState: EnvironmentConnectionPhase;
@@ -90,14 +91,16 @@ export function resolveNewTaskScratchOption(input: {
 }) {
   const offering = input.environments.filter(
     (environment) =>
+      !input.needsDraft ||
       (input.serverConfigs.get(environment.environmentId)?.scratchWorkspaceRoot ?? null) !== null,
   );
-  const ready = offering.filter(
-    (environment) =>
-      availableScratchWorkspaceRoot(
-        environment.connectionState,
-        input.serverConfigs.get(environment.environmentId),
-      ) !== null,
+  const ready = offering.filter((environment) =>
+    !input.needsDraft
+      ? environment.connectionState === "connected"
+      : availableScratchWorkspaceRoot(
+          environment.connectionState,
+          input.serverConfigs.get(environment.environmentId),
+        ) !== null,
   );
   const candidates = ready.length > 0 ? ready : offering;
   const environment =

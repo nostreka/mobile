@@ -7,11 +7,11 @@ import { EnvironmentId, ProjectId, type IssueRef } from "@t3tools/contracts";
 /** The PullRequest route for a change request link from a project, or null for the browser. */
 export function nativePullRequestDestination(
   url: string,
-  context: { environmentId: string; projectId: string } | null,
+  context: { environmentId: string; projectId: string | null } | null,
   projects: ReadonlyArray<Pick<EnvironmentProject, "id" | "environmentId" | "repositoryIdentity">>,
   configLoaded: (environmentId: EnvironmentId) => boolean,
 ) {
-  if (!context) return null;
+  if (!context?.projectId) return null;
   const target = resolveChangeRequestLinkTarget({
     url,
     projects,

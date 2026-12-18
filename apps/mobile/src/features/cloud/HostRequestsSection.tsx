@@ -1,3 +1,4 @@
+import { NOSTREKA_NAME } from "../../components/brandAssets";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   hostRequestObservedLabel,
@@ -82,7 +83,7 @@ export function HostRequestsSection() {
               {hostName}
             </Text>
             <Text className="text-sm text-clerk-foreground-muted">
-              {gt`Reported: ${{ platform }} ${{ arch }}, ${{ product: "T3 Code" }} ${{ version }}`}
+              {gt`Reported: ${{ platform }} ${{ arch }}, ${{ product: NOSTREKA_NAME }} ${{ version }}`}
             </Text>
             {observed ? (
               <Text className="text-sm text-clerk-foreground-muted">

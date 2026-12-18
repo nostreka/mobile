@@ -3785,7 +3785,6 @@
   "08ace06c89b1257e": "Dokończ logowanie",
   "702686f194689cec": "Nie pytaj ponownie",
   "688280f8a1e75025": "Wyłącz",
-  "6a8ce5846e51d3bd": ["Wyłącz ", ["server"], " dla agentów w T3 Code"],
   "2f534072153fe558": "Wyłączony",
   "a10f79215faceff5": [["preview"], ", wyłączony"],
   "9fe86c1eda93d28b": ["Obraz niedostępny. ", ["detail"]],
@@ -11235,7 +11234,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Podgląd",
   "72204cfcf2944f48": "Mobilna powierzchnia sterowania dla Twoich środowisk kodowania na żywo",
-  "4dff75c6cde64b6e": "T3 Code, Wątki",
+  "aa4f6eaad0458d4d": [["product"], " · Wątki"],
   "fef8fba3d31d6e90": ["Ponów wysyłanie ", ["name"]],
   "c487d01b5d9e8bf4": ["Wysyłanie ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Otwórz ", ["name"]],
@@ -12098,6 +12097,11 @@
   "f85063dff043ecce": ["Adres ", ["url"], ". Pokaż kontrolki przeglądarki"],
   "c2e9b932ea44799a": "Wyjdź z obrazu w obrazie",
   "ae2afe28c1d8d481": "Obraz w obrazie",
+  "99bbdd090646d035": ["Zaktualizuj Nostreka AI na ", ["environment"]],
+  "cbf4a75147347ac8": [
+    ["environment"],
+    " uruchamia wersję Nostreka AI, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj ją tam, a następnie spróbuj ponownie."
+  ],
   "ca6caf15eddf0fb3": "Wysyłka została odrzucona.",
   "1e1462aa94650d01": "Nie udało się zapisać pobrania",
   "e0dba26c06830eb7": "Wybierz pliki",
@@ -12126,7 +12130,35 @@
       "t": "s"
     }
   },
-  "bb42e5259b4a0da4": "Pomaga zespołowi T3 Code naprawiać problemy z połączeniami. Ślady zawierają czasy, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji, nigdy Twoje wątki, prompty ani kod. Możesz to zmienić w Ustawienia > O T3 Code > Diagnostyka.",
+  "91c28dc4dd6da87c": "Nie udało się sprawdzić logowania. Sprawdź połączenie i spróbuj ponownie.",
+  "f37676b24368eb36": "Nie udało się rozpocząć parowania. Sprawdź adres serwera Connect.",
+  "1f7d9b56a64da4d2": "Nie udało się odblokować Fleet. Sprawdź hasło i połączenie.",
+  "d1f45192c3314783": "Nie udało się zatwierdzić urządzenia. Spróbuj ponownie.",
+  "6cd65e32b3f5d6c2": "Sparuj to urządzenie",
+  "530b2edfce5e4e1c": "Zweryfikuj urządzenie",
+  "420ce4901326219c": "Odblokuj Fleet",
+  "53780f875ba7ddac": "Zatwierdź dostęp",
+  "ac949c6a63a35724": "Zaloguj się przez Clerk",
+  "8edf3e1e6c873430": "Zatwierdź to urządzenie",
+  "4b70e458bebf179a": "Adres serwera Connect",
+  "d8ce4e449b5ca83a": "Nazwa urządzenia",
+  "9f8b2aa5f7c357b3": "Zanim przejdziesz dalej, upewnij się, że na stronie logowania widzisz tę samą frazę.",
+  "57ab226eb61221f6": "Hasło Fleet",
+  "8b064edc51338ffd": "Hasło pozostaje na tym urządzeniu i nie jest zapisywane.",
+  "99902de4b897978c": "W profilu urządzenia zapiszemy tylko wymienione usługi.",
+  "29312ad8673cbf5c": "Brak dostępnych hostów i usług Tet.",
+  "7a94b9df115fc804": "Host",
+  "a7af9e23958deeef": "Tet z narzędziami",
+  "5be39377a79bf924": "Nadal czekamy na zalogowanie.",
+  "923433741e1c10a2": "Połączono",
+  "cc226f56964080b0": "Dostęp cofnięty",
+  "6ac112d1fd762a45": "Wylogowano",
+  "cfbefa71fa37d912": "Nie udało się zaktualizować połączenia. Spróbuj ponownie.",
+  "135335cd3fc377f9": "Sparować ponownie?",
+  "c6ef9ae534452824": "Zapisany profil Connect zostanie usunięty z urządzenia. Połączenia bezpośrednie pozostaną.",
+  "db4804c2122ac711": "Sparuj ponownie",
+  "b700919b0b439148": "Online",
+  "fb50f77a0aa37deb": ["Tet na ", ["host"]],
   "303f9e0e53a6ce33": ["Akcje dla ", ["environment"]],
   "380ac33a4ff9f22e": "Wczytywanie środowisk",
   "5db99c0d6e154509": "Połączenia na tym urządzeniu są zarządzane w Ustawieniach.",
@@ -12162,6 +12194,48 @@
   "607d719bf7cd6933": ["Włącz ", ["environment"]],
   "a35685d9ad9de747": "Wczytywanie połączonych środowisk chmurowych.",
   "91ca3ba7b2f9d6b6": "Brak dodatkowych połączonych środowisk chmurowych.",
+  "9d3745a1ee266488": [
+    ["device"],
+    " połączyło się przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Nostreka AI na tym komputerze."
+  ],
+  "4b782c1d646101c5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Połączono ", ["count"], " urządzenia"],
+        "many": ["Połączono ", ["count"], " urządzeń"],
+        "one": ["Połączono ", ["count"], " urządzenie"],
+        "other": ["Połączono ", ["count"], " urządzeń"]
+      }
+    ],
+    " przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Nostreka AI na tym komputerze."
+  ],
+  "2ee2d07bdc8473be": [
+    ["device"],
+    " połączyło się przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Nostreka AI na każdym komputerze."
+  ],
+  "743de20ce97e6746": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Połączono ", ["count"], " urządzenia"],
+        "many": ["Połączono ", ["count"], " urządzeń"],
+        "one": ["Połączono ", ["count"], " urządzenie"],
+        "other": ["Połączono ", ["count"], " urządzeń"]
+      }
+    ],
+    " przez ",
+    ["product"],
+    ". Jeśli to nie ty, usuń je w Ustawienia → Dostęp w Nostreka AI na każdym komputerze."
+  ],
   "30da3cd3e5597bc9": "Co spróbować",
   "561f8e3097bf9636": ["Zwiń szczegóły ", ["environment"]],
   "e3bd74271920fc48": ["Rozwiń szczegóły ", ["environment"]],
@@ -12390,6 +12464,11 @@
     }
   ],
   "da26d922c7e1895b": ["Wymuś zatrzymanie ", ["name"]],
+  "5c2b893407369d78": [
+    "Zostało ",
+    ["free"],
+    " tam, gdzie Nostreka AI trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
+  ],
   "c4664e872a13bbbb": "Filtruj wątki według środowiska",
   "52df2c66071357de": "Filtruj wątki według projektu",
   "e0b74d6b4e32d3af": "Resetuj filtry wątków",
@@ -12449,6 +12528,7 @@
   "6fe4f3dc8564a2e4": "Wczytywanie kolejnych zgłoszeń",
   "916ef61df1b2381a": "Ponów wczytywanie kolejnych zgłoszeń",
   "ceb3277ddbff1866": "Wczytaj więcej zgłoszeń",
+  "9702d73055c606ad": "Zaktualizuj serwer Nostreka AI środowiska, aby przeglądać zgłoszenia.",
   "c0a2d58ea50122a3": "Tracker to odrzucił.",
   "f101ed3586e8039c": "Zamknij paletę poleceń",
   "fc080539514cc277": "Szukaj poleceń, projektów i wątków",
@@ -13039,6 +13119,7 @@
   "bff2cac3aec08574": "Pobieranie…",
   "e53efea34895f488": "Aktualizacja gotowa",
   "e0f68c2e11d6a0a1": "Ponowne uruchamianie…",
+  "4f1901f7adefdb79": "Nieoficjalny fork T3 Code, niezwiązany z T3 Tools, Inc.",
   "18040c4f55f3b533": "Wersja",
   "89607fc089432360": ["Wyczyścić pamięć podręczną ", ["environment"], "?"],
   "439396cf73bd66d6": "Usuwa to wątki offline, metadane serwera i zapisane w pamięci podręcznej gałęzie dla tego środowiska. Zachowane połączenie i dane uwierzytelniające pozostają nienaruszone.",
@@ -13280,6 +13361,7 @@
   "1c86fec6cd534e04": ["Przesuń ", ["item"], " dalej"],
   "7a9aecbb0df4bf6b": ["Przenieś ", ["item"], " do: ", ["line"]],
   "2c1b72057929c0eb": ["Usuń: ", ["item"]],
+  "a4c721a7e7de2380": "Agenci zgłaszają też samodzielnie problemy Nostreka AI, na które trafiają.",
   "c8c52fccfab3ed12": "Dni bezczynności",
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
@@ -13462,6 +13544,7 @@
   "8ecb601325fea12b": ["Otwórz ", ["title"]],
   "d9209e3f3cade31a": ["Odśwież ", ["title"]],
   "12f0890f800baa7a": "Strona niedostępna",
+  "be1da3273ffdb5bd": "Spróbuj ponownie",
   "481373fbd4042755": "Tylko sesja zarządzająca dostępem tutaj może na to odpowiedzieć.",
   "a5df4321e1820773": "Agenci w tym środowisku mogą wtedy uruchamiać wątki tam, wysyłać do nich wiadomości i czekać na wynik. Ta aplikacja pojawi się w sekcji Autoryzowani klienci w Udostępnianiu i dostępie tej maszyny, gdzie można odwołać ten dostęp.",
   "9cab5bd6475291cf": "Sprawdź ten adres",
@@ -13568,6 +13651,7 @@
     },
     " została zamknięta"
   ],
+  "098d1cbd5d4e4e15": "Aplikacje MCP wymagają bezpośredniego połączenia z tym środowiskiem.",
   "7989f0baf0758d24": [
     "Aplikacja ",
     {
@@ -13598,6 +13682,7 @@
     " na tym urządzeniu"
   ],
   "22061afc7cad5f74": "Adres strony, którą otworzyła przeglądarka",
+  "5796e054eda253e0": ["Wyłącz ", ["server"], " dla agentów w Nostreka AI"],
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą odbierać wiadomości.",
   "5a0125dd9241cdec": "Ładowanie…",
@@ -13679,6 +13764,7 @@
   "c8167d85aa7c6334": "Nie udało się zmienić projektu",
   "37f13f7bf80e0cb6": "Nie udało się zaktualizować rezerwacji udostępnionej treści.",
   "65981672e5826f72": "Nie udało się załadować zapisanych szkiców. Spróbuj ponownie.",
+  "ae2c1e09f2e9ee3a": "Wybierz środowisko",
   "cf13d3cec58613fb": "Brak projektu",
   "f2114d3e53c54952": "Rozpocznij zadanie bez projektu",
   "7299e21472c048ce": "Brak pasujących projektów",
@@ -13813,6 +13899,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokenów"],
   "a2195e7a986c1341": "Oczekujące",
   "c2cd1abeed1da46d": "Kompaktowanie kontekstu",
+  "0a6a2657fdf33c62": "Wysłane przez Nostreka AI",
   "c37f986818531665": "Edytuj oczekującą wiadomość",
   "de5331276861cb54": "Kopiuj wiadomość",
   "afe99176d9110617": "Forkuj z tej odpowiedzi",
@@ -14231,7 +14318,7 @@
   ],
   "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",
   "411d9136c9e0dae3": "Pokazać użycie agentów?",
-  "b8621dc367f22530": "T3 Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
+  "9298de9912d99330": "Nostreka AI odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
   "16d1331d666983ae": "Możesz to zmienić dla każdego agenta w wersji webowej lub desktopowej: Ustawienia → Dostawcy.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Zezwól",
@@ -14386,7 +14473,7 @@
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
-  "8aa3e3ac3bbc5255": "Zaktualizuj T3 Code, aby transkrybować na środowisku.",
+  "329a662ed9630e71": "Zaktualizuj Nostreka AI, aby transkrybować na środowisku.",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "5609160185fd6322": [
     "zapytano",
@@ -14879,7 +14966,7 @@
   "06159fe223ae0433": "Pomijaj bloki kodu",
   "95be9183d2878d55": "Zatrzymaj podgląd",
   "92d17671e6a4dff8": "Odtwórz podgląd",
-  "184c28e16922152d": "To jest T3 Code. Odpowiedź Twojego agenta jest gotowa do przeczytania na głos.",
+  "70eae29b07bd0a1a": "To jest Nostreka AI. Odpowiedź Twojego agenta jest gotowa do przeczytania na głos.",
   "8ed56457c94b3078": "Działa w wybranym środowisku, więc odpowiedzi są czytane bez opuszczania go.",
   "635dac88b4f0e978": ["Anuluj pobieranie ", ["name"]],
   "f3df412f1662e110": ["Pobrano ", ["percent"], "%"],

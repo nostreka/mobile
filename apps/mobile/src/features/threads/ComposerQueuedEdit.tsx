@@ -79,7 +79,7 @@ function QueuedEditAttachmentChip(props: {
     mimeType: attachment.mimeType,
     disposition: "inline",
   } as const;
-  const url = useAssetUrl(props.environmentId, isImage ? resource : null);
+  const { uri: url } = useAssetUrl(props.environmentId, isImage ? resource : null);
 
   return (
     <View

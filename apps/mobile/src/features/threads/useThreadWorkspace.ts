@@ -24,9 +24,9 @@ export function useCanMoveThreadWorkspace(environmentId: EnvironmentId | null) {
 
 export function useMissingWorkspace(thread: EnvironmentThreadShell | null | undefined) {
   const project = useProject(
-    thread ? scopeProjectRef(thread.environmentId, thread.projectId) : null,
+    thread?.projectId ? scopeProjectRef(thread.environmentId, thread.projectId) : null,
   );
-  const cwd = thread?.worktreePath ?? project?.workspaceRoot;
+  const cwd = thread?.worktreePath ?? thread?.workspaceRoot ?? project?.workspaceRoot ?? null;
   const recovery = useEnvironmentQuery(
     thread && cwd && missingWorkspacePath(thread.runtime?.lastError) === cwd
       ? filesystemEnvironment.workspaceRecovery({
@@ -49,7 +49,7 @@ export function useMissingWorkspace(thread: EnvironmentThreadShell | null | unde
     return null;
   return {
     path: cwd,
-    changeProject: thread.worktreePath === null && project?.isScratch !== true,
+    changeProject: project !== null && thread.worktreePath === null && project?.isScratch !== true,
     checking: recovery.isPending,
     check: recovery.refresh,
   };

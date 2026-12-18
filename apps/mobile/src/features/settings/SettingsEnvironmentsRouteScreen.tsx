@@ -1,3 +1,5 @@
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
+import { ConnectStatus } from "../cloud/ConnectStatus";
 import { T, useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
@@ -42,7 +44,9 @@ export function SettingsEnvironmentsRouteScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const environmentSections = splitEnvironmentSections({
-    connectedEnvironments,
+    connectedEnvironments: connectedEnvironments.filter(
+      (environment) => !isNostrekaRemoteUrl(environment.displayUrl),
+    ),
     cloudEnvironments: null,
   });
   const localEnvironments = SHOWCASE_ENABLED
@@ -144,6 +148,7 @@ export function SettingsEnvironmentsRouteScreen() {
           ) : undefined
         }
       >
+        <ConnectStatus />
         {pinnedEnvironments.length > 0 ? (
           <View collapsable={false} className="mb-5 gap-3">
             <View className="px-1">
@@ -165,9 +170,8 @@ export function SettingsEnvironmentsRouteScreen() {
           </View>
         ) : null}
 
-        {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
         {unpinnedLocalEnvironments.length > 0 ||
-        (pinnedEnvironments.length === 0 && connectedCloudEnvironments.length === 0) ? (
+        (connectedEnvironments.length === 0 && !SHOWCASE_ENABLED) ? (
           <View collapsable={false} className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}>
             {pinnedEnvironments.length > 0 ? (
               <View className="px-1">

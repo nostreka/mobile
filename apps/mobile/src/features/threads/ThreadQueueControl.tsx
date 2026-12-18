@@ -1,3 +1,4 @@
+import { NOSTREKA_NAME } from "../../components/brandAssets";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
@@ -116,7 +117,7 @@ function QueuedRunSender(props: {
             label: senderShell?.title.trim() || linkedSender?.title.trim() || gt`Agent`,
           }
         : attribution === "t3code"
-          ? { icon: null, label: gt`Sent by T3 Code` }
+          ? { icon: null, label: gt`Sent by Nostreka AI` }
           : null;
   if (sender === null) return null;
   return (
@@ -301,7 +302,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                 threadTitle: threadShell?.title ?? "",
                 projectTitle:
                   appAtomRegistry.get(environmentServerConfigsAtom).get(target.environmentId)
-                    ?.environment.label ?? "T3 Code",
+                    ?.environment.label ?? NOSTREKA_NAME,
               });
             }}
           />
@@ -586,7 +587,7 @@ function QueueAttachmentThumbnail(props: {
   readonly onPress: () => void;
 }) {
   const resource = queueAttachmentResource(props.attachment);
-  const url = useAssetUrl(props.environmentId, resource);
+  const { uri: url } = useAssetUrl(props.environmentId, resource);
   const gt = useGT();
   return (
     // Its own press target, so tapping an image previews it instead of editing the message.

@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
 import { SymbolView } from "./ui/AppSymbol";
 import { AppText } from "./ui/AppText";
+import { useNativeImageUri } from "../lib/assetImageSource";
 import { Image } from "expo-image";
 import { memo, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -190,7 +191,8 @@ function ProjectFaviconImage(props: {
   readonly size: number;
 }) {
   const gt = useGT();
-  const faviconRequest = createProjectFaviconRequest(props.cacheKey, props.faviconUrl);
+  const { uri } = useNativeImageUri(props.faviconUrl);
+  const faviconRequest = createProjectFaviconRequest(props.cacheKey, uri);
   // Registers with the module-level loader before the Image's native onLoad/onError can fire,
   // so stale loads for a superseded URL under the same cacheKey are ignored.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks this favicon URL as the current request in the module registry before the native Image reports load or error

@@ -582,6 +582,31 @@ describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (re
 });
 
 describe("NostrekaHostRouter multi-host isolation, on-demand reopen, file helpers, and pass-through", () => {
+  it("retries only a missing direct descriptor on Seszat and sends both protocol headers", async () => {
+    const fallbackFetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response("descriptor"))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const router = createNostrekaHostRouter({ fallbackFetch });
+    const origin = "http://host.local:3773";
+    const headers = { "X-T3-Orchestration-Protocol": "2" };
+    const descriptor = await router.fetch(`${origin}/.well-known/t3/environment`, { headers });
+    expect(await descriptor.text()).toBe("descriptor");
+    const missing = await router.fetch(`${origin}/api/orchestration/shell`, { headers });
+    expect(missing.status).toBe(404);
+    expect(fallbackFetch.mock.calls.map(([url]) => url)).toEqual([
+      `${origin}/.well-known/t3/environment`,
+      `${origin}/.well-known/seszat/environment`,
+      `${origin}/api/orchestration/shell`,
+    ]);
+    for (const [, init] of fallbackFetch.mock.calls) {
+      const sent = new Headers(init?.headers);
+      expect(sent.get("x-t3-orchestration-protocol")).toBe("2");
+      expect(sent.get("x-seszat-orchestration-protocol")).toBe("2");
+    }
+  });
+
   it("routes distinct hosts independently, reopens closed channels, downloads/uploads files, and passes through non-Connect URLs", async () => {
     const fallbackFetch = vi.fn<typeof globalThis.fetch>(
       async () => new Response(JSON.stringify({ external: true }), { status: 200 }),

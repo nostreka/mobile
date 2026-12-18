@@ -1,123 +1,302 @@
-import { useGT } from "gt-react-native";
-import { AppBar } from "../../components/ui/AppBar";
-import { Button } from "../../components/ui/Button";
-import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-
-import { useAuth } from "@clerk/expo";
 import { useNavigation } from "@react-navigation/native";
-import { useState } from "react";
-import { View } from "react-native";
-import { RefreshControl } from "../../components/ui/RefreshControl";
+import * as WebBrowser from "expo-web-browser";
+import { useGT } from "gt-react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { brandHeading, NOSTREKA_CONNECT } from "../../components/brandAssets";
+import { AppBar } from "../../components/ui/AppBar";
+import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { useControlTheme } from "../../components/ui/useControlTheme";
+import { resetRootStack } from "../../lib/root-stack-reset";
+import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
+import { useConnectSession } from "../../nostreka/useConnectSession";
+import { ConnectStatus } from "./ConnectStatus";
 
-import { reportAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { AppText as Text } from "../../components/ui/AppText";
-import { useRemoteConnections } from "../../state/use-remote-environment-registry";
-import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
-import { splitEnvironmentSections } from "../connection/environmentSections";
-import { useConnectionController } from "../connection/useConnectionController";
-import {
-  ConnectionTracesSwitch,
-  connectionTracesAvailable,
-} from "../observability/ConnectionTracesSwitch";
-import { optOutOfConnectOnboarding } from "./connectOnboardingOptOut";
-import { hasCloudPublicConfig } from "./publicConfig";
-
-// Only reachable with cloud config: onboarding is requested after a T3 Connect
-// sign-in, and appLinking drops the deep link otherwise.
-export function ConnectOnboardingRouteScreen() {
-  return hasCloudPublicConfig() ? <ConfiguredConnectOnboardingRouteScreen /> : null;
+function Field({ label, ...props }: AppTextInputProps & { readonly label: string }) {
+  return (
+    <View className="gap-2">
+      <Text className="text-sm font-t3-medium text-foreground-muted">{label}</Text>
+      <AppTextInput
+        {...props}
+        accessibilityLabel={label}
+        autoCapitalize="none"
+        autoCorrect={false}
+        className="min-h-[52px] rounded-2xl bg-grouped-card px-4 py-3 text-base"
+      />
+    </View>
+  );
 }
 
-function ConfiguredConnectOnboardingRouteScreen() {
+export function ConnectOnboardingRouteScreen() {
   const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { isSignedIn, userId } = useAuth({ treatPendingAsSignedOut: false });
-  const { connectedEnvironments, onSetEnvironmentEnabled, onRemoveEnvironmentPress } =
-    useRemoteConnections();
-  const { refreshRelayEnvironments } = useConnectionController();
-  const { connectedCloudEnvironments } = splitEnvironmentSections({
-    connectedEnvironments,
-    cloudEnvironments: null,
-  });
+  const dark = useControlTheme().colorScheme === "dark";
+  const { phase, signIn, availableHosts } = useConnectSession();
+  const [server, setServer] = useState(process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL ?? "");
+  const [device, setDevice] = useState(
+    Platform.OS === "android"
+      ? "Android"
+      : Platform.OS === "ios" && Platform.isPad
+        ? "iPad"
+        : "iPhone",
+  );
+  const [passphrase, setPassphrase] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const signingIn = phase === "awaiting-sign-in";
+  const unlocking = phase === "awaiting-unlock";
+  const approving = phase === "unlocked";
+  const setup = phase === "signed-out" || phase === "revoked";
+  const hosts = availableHosts.filter(
+    (host) => host.services.includes("host") || host.services.includes("tet"),
+  );
+  const signInError = gt`Could not check sign-in. Check your connection and try again.`;
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    void refreshRelayEnvironments().finally(() => setIsRefreshing(false));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel before the dismissal animation, including back gestures.
+  useEffect(() => {
+    const cancel = () => {
+      request.current?.abort();
+      void session.cancelPairing().catch(() => {});
+    };
+    return navigation.addListener("beforeRemove", cancel);
+  }, [navigation]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clerk signs in outside the app. Stop the long poll on manual verification or dismissal.
+  useEffect(() => {
+    if (!signingIn) return;
+    const controller = new AbortController();
+    void session.waitForSignIn(controller.signal).then(
+      () => {
+        if (!controller.signal.aborted) setError(null);
+      },
+      () => {
+        if (!controller.signal.aborted) setError(signInError);
+      },
+    );
+    return () => controller.abort();
+  }, [signingIn, signInError]);
+
+  const run = async (action: (signal: AbortSignal) => Promise<unknown>, message: string) => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError(null);
+    try {
+      await action(controller.signal);
+    } catch {
+      if (!controller.signal.aborted) setError(message);
+    }
+    if (!controller.signal.aborted) setBusy(false);
+    request.current = null;
   };
 
-  const handleClose = () => {
+  const submit = () => {
+    if (setup) {
+      void run(
+        (signal) =>
+          session.beginPairing({ serverUrl: server.trim(), deviceName: device.trim(), signal }),
+        gt`Could not start pairing. Check the Connect server address.`,
+      );
+    } else if (signingIn && signIn) {
+      void WebBrowser.openBrowserAsync(signIn.url).catch(() =>
+        setError(gt`Could not open the sign-in page.`),
+      );
+    } else if (unlocking) {
+      setPassphrase("");
+      void run(
+        (signal) => session.unlockFleet(passphrase, signal),
+        gt`Could not unlock Fleet. Check your passphrase and connection.`,
+      );
+    } else if (approving) {
+      void run(
+        async (signal) => {
+          const result = await session.approveMobileProfile(undefined, signal);
+          if (!signal.aborted && result.phase === "connected") {
+            resetRootStack(navigation, (state) => ({
+              ...state,
+              index: 0,
+              routes: [state.routes.find((route) => route.name === "Home") ?? { name: "Home" }],
+            }));
+          }
+        },
+        gt`Could not approve this device. Try again.`,
+      );
+    }
+  };
+  const enabled = setup
+    ? Boolean(server.trim() && device.trim())
+    : signingIn
+      ? !!signIn
+      : unlocking
+        ? passphrase.length > 0
+        : hosts.length > 0;
+  const title = setup
+    ? gt`Pair this device`
+    : signingIn
+      ? gt`Verify your device`
+      : unlocking
+        ? gt`Unlock Fleet`
+        : gt`Approve access`;
+  const button = setup
+    ? gt`Continue`
+    : signingIn
+      ? gt`Sign in with Clerk`
+      : unlocking
+        ? gt`Unlock Fleet`
+        : gt`Approve this device`;
+  const close = () => {
+    request.current?.abort();
     navigation.goBack();
-  };
-
-  // Persist before dismissing so quick sign-out/sign-in cannot outrun the write.
-  const handleDontShowAgain = () => {
-    void (async () => {
-      if (userId) {
-        const result = await settlePromise(() => optOutOfConnectOnboarding(userId));
-        reportAtomCommandResult(result, { label: "connect onboarding opt-out" });
-      }
-      navigation.goBack();
-    })();
   };
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <AppBar
-        title={gt`Set up ${{ product: "T3 Connect" }}`}
-        onClose={handleClose}
-        refresh={{
-          accessibilityLabel: gt`Refresh environments`,
-          disabled: isRefreshing,
-          onPress: handleRefresh,
-        }}
-      />
-      <ScrollView
-        nestedScrollEnabled
-        alwaysBounceVertical
+      <AppBar title={NOSTREKA_CONNECT} onClose={close} />
+      <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
-        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         className="flex-1"
         contentContainerStyle={{
-          gap: 16,
-          paddingHorizontal: 20,
-          paddingTop: 16,
-          paddingBottom: Math.max(insets.bottom, 18) + 18,
+          paddingHorizontal: 22,
+          paddingTop: 24,
+          paddingBottom: insets.bottom + 32,
         }}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
-        {isSignedIn ? (
-          <CloudEnvironmentRows
-            connectedCloudEnvironments={connectedCloudEnvironments}
-            onSetEnvironmentEnabled={onSetEnvironmentEnabled}
-            onRemoveEnvironment={onRemoveEnvironmentPress}
-            showHeader={false}
-          />
-        ) : (
-          <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
-            <Text className="text-sm leading-normal text-foreground-muted">
-              {gt`Sign in to your T3 account to set up ${{ product: "T3 Connect" }}.`}
-            </Text>
-          </View>
-        )}
-
-        {isSignedIn && connectionTracesAvailable ? (
-          <View collapsable={false} className="gap-2">
-            <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
-              <ConnectionTracesSwitch />
-            </View>
-            <Text className="px-2 text-sm leading-normal text-foreground-muted">
-              {gt`Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.`}
-            </Text>
-          </View>
-        ) : null}
-
-        {userId ? (
-          <Button label={gt`Don't show this again`} tone="text" onPress={handleDontShowAgain} />
-        ) : null}
-      </ScrollView>
+        <View className="w-full max-w-[500px] self-center gap-5">
+          {setup || signingIn || unlocking || approving ? (
+            <>
+              <View className="gap-3">
+                <View className="flex-row gap-1.5" accessible={false}>
+                  {[0, 1, 2, 3].map((step) => (
+                    <View
+                      key={step}
+                      className="h-1 flex-1 rounded-full bg-subtle-strong"
+                      style={
+                        step <= (setup ? 0 : signingIn ? 1 : unlocking ? 2 : 3)
+                          ? { backgroundColor: dark ? "#90b3ff" : "#245aea" }
+                          : undefined
+                      }
+                    />
+                  ))}
+                </View>
+                <Text
+                  accessibilityRole="header"
+                  style={{ ...brandHeading, fontSize: 28, letterSpacing: -0.8 }}
+                >
+                  {title}
+                </Text>
+              </View>
+              {setup ? (
+                <>
+                  <Field
+                    label={gt`Connect server URL`}
+                    placeholder="https://connect.example.org"
+                    keyboardType="url"
+                    textContentType="URL"
+                    value={server}
+                    onChangeText={setServer}
+                    editable={!busy}
+                  />
+                  <Field
+                    label={gt`Device name`}
+                    value={device}
+                    onChangeText={setDevice}
+                    editable={!busy}
+                  />
+                </>
+              ) : signingIn ? (
+                <>
+                  <Text className="text-base leading-6 text-foreground-muted">{gt`Check that the phrase on the sign-in page matches this one before you continue.`}</Text>
+                  <Text
+                    className="rounded-2xl bg-grouped-card p-5 text-center"
+                    style={{ ...brandHeading, fontSize: 23, color: dark ? "#90b3ff" : "#245aea" }}
+                  >
+                    {signIn?.phrase}
+                  </Text>
+                </>
+              ) : unlocking ? (
+                <>
+                  <Field
+                    label={gt`Fleet passphrase`}
+                    value={passphrase}
+                    secureTextEntry
+                    autoComplete="off"
+                    textContentType="none"
+                    onChangeText={setPassphrase}
+                    editable={!busy}
+                    returnKeyType="done"
+                    onSubmitEditing={() => {
+                      if (enabled) submit();
+                    }}
+                  />
+                  <Text className="text-sm text-foreground-muted">{gt`Your passphrase stays on this device and is never saved.`}</Text>
+                </>
+              ) : (
+                <>
+                  <Text className="text-base text-foreground-muted">
+                    {hosts.length
+                      ? gt`Only the listed services will be saved in this device’s profile.`
+                      : gt`No hosts or Tet services are available.`}
+                  </Text>
+                  {hosts.map((host) => (
+                    <View className="gap-1 rounded-2xl bg-grouped-card p-4" key={host.id}>
+                      <Text className="text-base font-t3-bold">{host.name}</Text>
+                      <Text className="text-sm text-foreground-muted">
+                        {[
+                          host.services.includes("host") && gt`Host`,
+                          host.services.includes("tet") && gt`Tet with tools`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    </View>
+                  ))}
+                </>
+              )}
+              {error && (
+                <Text accessibilityRole="alert" className="text-danger">
+                  {error}
+                </Text>
+              )}
+              <Button
+                fullWidth
+                label={button}
+                tone="primary"
+                loading={busy}
+                disabled={!enabled}
+                onPress={submit}
+              />
+              {signingIn && (
+                <Button
+                  fullWidth
+                  label={gt`Check again`}
+                  disabled={busy}
+                  onPress={() =>
+                    void run(async (signal) => {
+                      const status = await session.checkSignInStatus(signal);
+                      if (
+                        session.getSnapshot().phase === "awaiting-sign-in" &&
+                        (!status || status.status === "sign-in")
+                      )
+                        setError(gt`Still waiting for sign-in.`);
+                    }, signInError)
+                  }
+                />
+              )}
+              <Button fullWidth label={gt`Cancel`} tone="text" onPress={close} />
+            </>
+          ) : (
+            <ConnectStatus />
+          )}
+        </View>
+      </ScreenScrollView>
     </View>
   );
 }

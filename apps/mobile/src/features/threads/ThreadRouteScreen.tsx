@@ -1,3 +1,4 @@
+import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -951,7 +952,7 @@ function ThreadRouteContent(
   const terminalMenuSessions = buildTerminalMenuSessions(
     {
       knownSessions: knownTerminalSessions ?? [],
-      workspaceRoot: selectedThreadProject?.workspaceRoot ?? null,
+      workspaceRoot: selectedThreadCwd,
     },
     m,
   );
@@ -1149,14 +1150,14 @@ function ThreadRouteContent(
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
-      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "T3 Code",
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? NOSTREKA_NAME,
     });
   };
 
   const handleOpenTerminal = (nextTerminalId?: string | null) => {
     if (
       !selectedThread ||
-      !selectedThreadProject?.workspaceRoot ||
+      !selectedThreadCwd ||
       (!readEnvironmentScope(selectedThread.environmentId, AuthTerminalReadScope) &&
         !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope))
     ) {
@@ -1173,7 +1174,7 @@ function ThreadRouteContent(
   const handleOpenNewTerminal = () => {
     if (
       !selectedThread ||
-      !selectedThreadProject?.workspaceRoot ||
+      !selectedThreadCwd ||
       !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope)
     ) {
       return;
@@ -1196,7 +1197,7 @@ function ThreadRouteContent(
   const handleRunProjectScript = async (script: ProjectScript) => {
     if (
       !selectedThread ||
-      !selectedThreadProject?.workspaceRoot ||
+      !selectedThreadCwd ||
       !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope)
     ) {
       return;
@@ -1217,11 +1218,11 @@ function ThreadRouteContent(
       threadDetailWorktreePath: selectedThreadDetailWorktreePath,
     });
     const cwd = projectScriptCwd({
-      project: { cwd: selectedThreadProject.workspaceRoot },
+      project: { cwd: selectedThreadProject?.workspaceRoot ?? selectedThreadCwd },
       worktreePath: preferredWorktreePath,
     });
     const env = projectScriptRuntimeEnv({
-      project: { cwd: selectedThreadProject.workspaceRoot },
+      project: { cwd: selectedThreadProject?.workspaceRoot ?? selectedThreadCwd },
       worktreePath: preferredWorktreePath,
     });
     stagePendingTerminalLaunch({
@@ -1258,10 +1259,9 @@ function ThreadRouteContent(
     tracksRepositories: (selectedThreadProject?.trackedFolders?.length ?? 0) > 0,
     gitStatus: gitStatus.data,
     gitOperationLabel: gitState.gitOperationLabel,
-    canOpenTerminal:
-      Boolean(selectedThreadProject?.workspaceRoot) && (canReadTerminal || canOperateTerminal),
+    canOpenTerminal: Boolean(selectedThreadCwd) && (canReadTerminal || canOperateTerminal),
     canOperateTerminal,
-    canOpenFiles: Boolean(selectedThreadProject?.workspaceRoot),
+    canOpenFiles: Boolean(selectedThreadCwd),
     projectScripts: selectedThreadProject
       ? resolveProjectScripts(
           routeEnvironmentRuntime?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
@@ -1409,7 +1409,7 @@ function ThreadRouteContent(
       input: buildProjectThreadStartTurnInput(
         {
           ...metadata,
-          projectId: selectedThread.projectId,
+          projectId: selectedThreadProject.id,
           projectCwd: selectedThreadProject.workspaceRoot,
           text: setupMessage.text,
           titleText: selectedThread.title,
@@ -1431,7 +1431,7 @@ function ThreadRouteContent(
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
-      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "T3 Code",
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? NOSTREKA_NAME,
     });
     navigation.dispatch(
       StackActions.replace("Thread", {
@@ -1702,7 +1702,9 @@ function ThreadRouteContent(
         onCancelQueuedRunEdit={composer.cancelQueuedRunEdit}
         onRemoveQueuedEditAttachment={composer.onRemoveQueuedEditAttachment}
         environmentId={selectedThread.environmentId}
-        projectWorkspaceRoot={selectedThreadProject?.workspaceRoot ?? null}
+        projectWorkspaceRoot={
+          selectedThread?.workspaceRoot ?? selectedThreadProject?.workspaceRoot ?? null
+        }
         threadCwd={selectedThreadCwd}
         selectedThreadQueueCount={composer.selectedThreadQueueCount}
         promptSuggestion={composer.promptSuggestion}

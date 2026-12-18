@@ -1,3 +1,5 @@
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
+import { ConnectStatus } from "../cloud/ConnectStatus";
 import { T, useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 
@@ -25,8 +27,11 @@ export function ConnectionsRouteScreen() {
     onSetEnvironmentPinned,
     onUpdateEnvironment,
   } = useRemoteConnections();
-  const pinnedEnvironments = connectedEnvironments.filter((environment) => environment.isPinned);
-  const unpinnedEnvironments = connectedEnvironments.filter((environment) => !environment.isPinned);
+  const direct = connectedEnvironments.filter(
+    (environment) => !isNostrekaRemoteUrl(environment.displayUrl),
+  );
+  const pinnedEnvironments = direct.filter((environment) => environment.isPinned);
+  const unpinnedEnvironments = direct.filter((environment) => !environment.isPinned);
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [expandedId, setExpandedId] = useState<EnvironmentId | null>(null);
@@ -70,6 +75,7 @@ export function ConnectionsRouteScreen() {
           paddingTop: 16,
         }}
       >
+        <ConnectStatus />
         <View collapsable={false} className="gap-5">
           {pinnedEnvironments.length > 0 ? (
             <View collapsable={false} className="gap-3">
@@ -92,7 +98,7 @@ export function ConnectionsRouteScreen() {
               />
             </View>
           ) : null}
-          {unpinnedEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
+          {unpinnedEnvironments.length > 0 || connectedEnvironments.length === 0 ? (
             <View
               collapsable={false}
               className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}

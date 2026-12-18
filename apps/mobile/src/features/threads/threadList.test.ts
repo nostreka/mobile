@@ -322,6 +322,37 @@ describe("search lists ranked matches", () => {
   });
 });
 
+it("keeps project-less threads visible outside folders unless a project is selected", () => {
+  const thread = makeThread({ id: ThreadId.make("scratch"), title: "Scratch", projectId: null });
+  const input = {
+    threads: [thread],
+    environmentId: null,
+    searchQuery: "",
+    now: NOW,
+    projectFolders: {
+      groups: [],
+      collapsedKeys: new Set<string>(),
+      showAllKeys: new Set<string>(),
+    },
+  };
+  expect(buildThreadListItems(input).items.map((item) => item.thread.id)).toEqual([thread.id]);
+  const group = { id: "scratch-group", name: "Scratch" };
+  const collapsed = buildThreadListItems({
+    ...input,
+    threads: [{ ...thread, group, modelSelection: makeRawThreadShell({}).modelSelection }],
+    toggledGroupKeys: new Set([group.id]),
+  });
+  expect(buildThreadListRowItems({ ...collapsed, pendingTasks: [] })).toMatchObject([
+    { type: "list-group", heading: { group, collapsed: true } },
+  ]);
+  expect(
+    buildThreadListItems({
+      ...input,
+      projectRefs: [{ environmentId: thread.environmentId, projectId: ProjectId.make("other") }],
+    }).items,
+  ).toEqual([]);
+});
+
 describe("getThreadListOrderedSection", () => {
   it("uses each saved order and excludes settled, snoozed, and archived rows", () => {
     const threads = [

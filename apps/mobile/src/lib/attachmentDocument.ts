@@ -14,6 +14,8 @@ import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/del
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import { readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
 import { filePreviewKind, FILE_TEXT_PREVIEW_MAX_BYTES } from "@t3tools/shared/filePreview";
+import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
+import { nativeAsset } from "./nativeAsset";
 import { fetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import * as Effect from "effect/Effect";
@@ -55,6 +57,17 @@ async function readAttachmentText(key: AttachmentTextKey, signal: AbortSignal) {
         : await refreshAssetUrl(key.environmentId, key.resource, signal).catch(() => null);
     if (!refreshed) throw translatableError(msg("Reconnect to this environment and try again."));
     target = refreshed;
+  }
+  if (isNostrekaRemoteUrl(target)) {
+    const file = await nativeAsset(target, signal);
+    try {
+      return await readFilePreviewResponse(
+        { ok: true, body: new File(file.uri).readableStream() },
+        signal,
+      );
+    } finally {
+      file.dispose();
+    }
   }
   const response = await fetch(target, {
     signal,

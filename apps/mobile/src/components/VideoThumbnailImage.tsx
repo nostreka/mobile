@@ -8,6 +8,7 @@ import { useState } from "react";
 import { StyleSheet } from "react-native";
 
 import type { DraftComposerFileAttachment } from "../lib/composerImages";
+import { nativeAsset } from "../lib/nativeAsset";
 import { loadLocalAttachmentPreview } from "../lib/localAttachmentPreview";
 import { cachedVideoThumbnail, loadVideoThumbnail } from "../lib/videoThumbnails";
 
@@ -24,7 +25,7 @@ const videoThumbnailAtom = Atom.family((target: VideoThumbnailTarget) =>
         target.cacheKey,
         async (sourceSignal) =>
           typeof target.source === "string"
-            ? { uri: target.source, dispose: () => undefined }
+            ? nativeAsset(target.source, sourceSignal)
             : loadLocalAttachmentPreview(target.source, sourceSignal),
         signal,
       ),

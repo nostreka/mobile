@@ -24,6 +24,8 @@ import {
 } from "@t3tools/shared/filePreview";
 import { LegendList } from "@legendapp/list/react-native";
 import * as Schema from "effect/Schema";
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
+import { nativeAsset } from "../../lib/nativeAsset";
 import { fetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
@@ -161,6 +163,18 @@ async function readArchiveBody(
   return bytes.buffer;
 }
 
+async function readConnectArchive(url: string, limit: number, signal: AbortSignal) {
+  const cached = await nativeAsset(url, signal);
+  try {
+    const file = new File(cached.uri);
+    if (file.size > limit)
+      throw new ZipFailureError({ failure: { ...TOO_LARGE, sizeBytes: file.size } });
+    return await file.arrayBuffer();
+  } finally {
+    cached.dispose();
+  }
+}
+
 async function openArchive(bytes: ArrayBuffer, signal: AbortSignal, password?: string) {
   let files: Awaited<ReturnType<typeof boundedZip>>;
   try {
@@ -249,6 +263,12 @@ function useZipArchive(input: {
         return openArchive(await file.arrayBuffer(), abort.signal);
       }
       downloadUrl = (await refresh()) ?? uri;
+      if (isNostrekaRemoteUrl(downloadUrl)) {
+        return openArchive(
+          await readConnectArchive(downloadUrl, limit, abort.signal),
+          abort.signal,
+        );
+      }
       const response = await fetch(downloadUrl, { signal: abort.signal });
       const headerSize = filePreviewResponseSize(response);
       if (response.status === 413 || (headerSize ?? 0) > limit) {

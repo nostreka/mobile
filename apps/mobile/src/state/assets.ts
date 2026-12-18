@@ -22,6 +22,7 @@ import { Atom, AsyncResult } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { useNativeImageUri } from "../lib/assetImageSource";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
 import { appAtomRegistry } from "./atom-registry";
@@ -120,12 +121,10 @@ function useDerivedAssetUrlState(
   });
 }
 
-export function useAssetUrl(
-  environmentId: EnvironmentId | null,
-  resource: AssetResource | null,
-): string | null {
+export function useAssetUrl(environmentId: EnvironmentId | null, resource: AssetResource | null) {
   const state = useAssetUrlState(environmentId, resource);
-  return state._tag === "Success" ? state.url : null;
+  const image = useNativeImageUri(state._tag === "Success" ? state.url : null);
+  return { ...image, failed: state._tag === "Failure" || image.failed };
 }
 
 /** Explicit playback and sharing must reauthorize files that may have been replaced on disk. */

@@ -6,7 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AppState, Platform, StatusBar } from "react-native";
+import { AppState, Platform, StatusBar, StyleSheet, View, Modal } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -20,13 +20,17 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { FullWindowOverlay } from "react-native-screens";
+import { Image } from "expo-image";
+import { nostrekaIcon } from "./components/brandAssets";
+import { prepareAssetCache } from "./nostreka/hostRouter";
+import { nostrekaConnectSession } from "./nostreka/connectSession";
+import { useConnectSession } from "./nostreka/useConnectSession";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
-import { useAuth } from "@clerk/expo";
 import { environmentCatalog } from "./connection/catalog";
 import { AccountSheetHost } from "./features/layout/account-presentation";
 import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
@@ -59,12 +63,9 @@ import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-
 import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
-import { useControlTheme } from "./components/ui/useControlTheme";
-import { preloadWelcomeArt } from "./components/ui/WelcomeIntro";
 import { consumeInitialAppURL, restoreDraftLinkState, shouldHandleAppLink } from "./lib/appLinking";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
-import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
   pairingFormLinkAction,
@@ -155,10 +156,12 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
-    "t3code://",
-    "t3code-dev://",
-    "t3code-preview://",
-    DEFAULT_HOSTED_APP_URL,
+    "nostreka://",
+    "nostreka-dev://",
+    "nostreka-preview://",
+    ...(process.env.EXPO_PUBLIC_NOSTREKA_APP_HOST
+      ? [`https://${process.env.EXPO_PUBLIC_NOSTREKA_APP_HOST}`]
+      : []),
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
@@ -230,10 +233,16 @@ function installForegroundReturns(): () => void {
     if (state === "background") backgrounded = true;
     if (state !== "active" || !backgrounded) return;
     backgrounded = false;
+    void nostrekaConnectSession.handleAppForeground().catch(() => {});
     appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
   });
   return () => subscription.remove();
 }
+
+void prepareAssetCache().catch(() => {});
+void nostrekaConnectSession.initialize().catch(() => {
+  console.warn("Nostreka Connect could not restore the device profile.");
+});
 
 const appServiceDisposers = [
   installUiRuntimeMemoryWarningGc(),
@@ -264,42 +273,56 @@ disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.ho
 // Cached shells are local reads that end in a fraction of this time; the limit keeps a failed
 // read, or a list that does not lay out, from holding the splash screen.
 const SPLASH_WAIT_MS = 1_500;
-// Bundled images decode in a few frames; Welcome must open before the splash hold ends.
-const WELCOME_PRELOAD_MS = 1_500;
 
 function ConnectLaunch() {
-  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const { phase } = useConnectSession();
   const empty = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) =>
     catalog.isReady ? catalog.entries.size === 0 : undefined,
   );
-  const pending = !isSignedIn && (empty === undefined || (empty && !isLoaded));
+  const pending = empty === undefined || phase === "idle";
   const decided = useRef(false);
-  const { colorScheme } = useControlTheme();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Choose the first route once, even when account restoration outlasts the native splash.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Wait for Keychain and the local catalog before choosing the initial route.
   useLayoutEffect(() => {
     if (decided.current || pending) return;
     decided.current = true;
-    if (!empty || isSignedIn) return;
+    if (!empty || (phase !== "signed-out" && phase !== "revoked")) return;
     whenRootNavigationReady(() => {
-      // A notification or link already chose its own destination.
       const routes = rootNavigationRef.getRootState()?.routes;
       if (routes?.length !== 1 || routes[0]?.name !== "Home") return;
       holdLaunchSplashForWelcome();
-      // Welcome opens over the splash, so its first frame must already hold the decoded artwork.
-      void Promise.race([
-        preloadWelcomeArt(colorScheme).catch(() => {}),
-        new Promise((resolve) => setTimeout(resolve, WELCOME_PRELOAD_MS)),
-      ]).then(() => {
-        const current = rootNavigationRef.getRootState()?.routes;
-        if (current?.length === 1 && current[0]?.name === "Home") {
-          rootNavigationRef.navigate("Welcome");
-        }
-      });
+      rootNavigationRef.navigate("Welcome");
     });
-  }, [colorScheme, pending, empty, isSignedIn]);
+  }, [pending, empty, phase]);
 
   return <SplashScreenCoordinator welcomePending={pending} />;
+}
+
+function PrivacyCover() {
+  const [state, setState] = useState(AppState.currentState);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cover native sheets as well as chat while the OS captures the app switcher snapshot.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", setState);
+    return () => subscription.remove();
+  }, []);
+  if (state !== "inactive" && state !== "background") return null;
+  const cover = (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: "#12151b", alignItems: "center", justifyContent: "center" },
+      ]}
+    >
+      <Image source={nostrekaIcon()} style={{ width: 84, height: 84, borderRadius: 20 }} />
+    </View>
+  );
+  return Platform.OS === "ios" ? (
+    <FullWindowOverlay>{cover}</FullWindowOverlay>
+  ) : (
+    <Modal animationType="none" statusBarTranslucent navigationBarTranslucent>
+      {cover}
+    </Modal>
+  );
 }
 
 function SplashScreenCoordinator({
@@ -382,7 +405,7 @@ function AppContent() {
 
   return (
     <>
-      {hasCloudPublicConfig() ? <ConnectLaunch /> : <SplashScreenCoordinator />}
+      <ConnectLaunch />
       <QuickActionsLanguage />
       <SubscriptionUsageCoordinator />
       <ConnectDeviceApprovalCoordinator />
@@ -412,7 +435,7 @@ function AppContent() {
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
             <OverlayPortalHost />
-            {hasCloudPublicConfig() ? <WelcomeAfterSignOut /> : null}
+            <PrivacyCover />
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

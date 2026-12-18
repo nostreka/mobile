@@ -12,7 +12,7 @@ function AnswerFile(props: {
   attachment: UserInputAttachments[string][number];
 }) {
   const resource = { _tag: "attachment", attachmentId: props.attachment.id } as const;
-  const url = useAssetUrl(props.environmentId, resource);
+  const { uri: url } = useAssetUrl(props.environmentId, resource);
   return (
     <Pressable
       accessibilityRole="link"

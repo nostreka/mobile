@@ -625,15 +625,15 @@ export function buildThreadListRowItems(input: {
   const section = (start: number, end: number, sections: ReadonlyArray<ThreadListSection>) =>
     withThreadGroupHeadings(threadItems, start, end, headings, sections, toGroupItem);
   const folders = input.projectFolders;
-  // Folders list only the active section, whose rows have no headings.
-  const pinnedEnd = folders?.[0]?.startIndex ?? activeEnd;
+  // Pinned and project-less groups precede the project folders, even when collapsed.
+  const folderStart = folders?.[0]?.startIndex ?? activeEnd;
   const result: ThreadListRowItem[] = [
     ...pendingItems,
     ...(folders != null
       ? [
-          ...section(0, pinnedEnd, ["pinned"]),
+          ...section(0, folderStart, ["pinned", "active"]),
           ...spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
-            pinnedEnd,
+            folderStart,
           ),
         ]
       : section(0, activeEnd, ["pinned", "active"])),
@@ -860,6 +860,13 @@ export function buildThreadListItems(input: {
     }
   };
   push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  if (projectFolders) {
+    push(
+      "active",
+      orderedActive.filter((thread) => thread.projectId === null),
+      { variant: "card", snoozed: false, pinned: false },
+    );
+  }
   const builtFolders =
     projectFolders === null
       ? null

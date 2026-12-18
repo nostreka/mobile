@@ -59,7 +59,7 @@ function receiveSharingEnabled(): boolean {
   if (Platform.OS !== "ios") {
     return false;
   }
-  return Constants.expoConfig?.extra?.iosPersonalTeamBuild !== true;
+  return Constants.expoConfig?.extra?.iosExtensionsEnabled === true;
 }
 
 const getIncomingSharePayloads = createIncomingSharePayloadReader({

@@ -4,6 +4,9 @@ import { decode as decodeBase64Url } from "./connect/transport.mjs";
 import type { ConnectChannelLike } from "./connect/transport.d.mts";
 import {
   createRemoteClient,
+  rewriteOutgoingPath,
+  SESZAT_ORCHESTRATION_HEADER,
+  T3_ORCHESTRATION_HEADER,
   type RemoteBytesResponse,
   type RemoteHostClient,
   type RemoteSocketLike,
@@ -315,28 +318,52 @@ function sanitizeCacheFilename(url: string, explicit?: string): string {
   return cleaned.length > 0 ? cleaned.slice(0, 128) : "asset";
 }
 
+let cachePrepared = false;
+let cacheEntryId = 0;
+
+export async function prepareAssetCache() {
+  const { Directory, Paths } = await import("expo-file-system");
+  const root = new Directory(Paths.cache, ASSET_CACHE_DIRECTORY);
+  root.create({ idempotent: true, intermediates: true });
+  if (!cachePrepared) {
+    // All leases are process-local. Do this synchronously before the first write.
+    for (const entry of root.list()) {
+      if (entry instanceof Directory) {
+        try {
+          entry.delete();
+        } catch {
+          // A busy file can wait until the next launch.
+        }
+      }
+    }
+    cachePrepared = true;
+  }
+  return root;
+}
+
 function createExpoFileSystemAdapter(): RouterFileSystemAdapter {
-  let counter = 0;
   return {
     async writeCacheFile(filename, bytes) {
-      const { Directory, File, Paths } = await import("expo-file-system");
-      const root = new Directory(Paths.cache, ASSET_CACHE_DIRECTORY);
-      root.create({ idempotent: true, intermediates: true });
-      const entryDir = new Directory(root, `${Date.now()}-${++counter}`);
-      entryDir.create({ idempotent: true, intermediates: true });
-      const file = new File(entryDir, filename);
-      file.create({ overwrite: true });
-      file.write(bytes);
-      return {
-        uri: file.uri,
-        dispose: () => {
-          try {
-            if (entryDir.exists) entryDir.delete();
-          } catch {
-            // Ignore cache eviction errors.
-          }
-        },
+      const { Directory, File } = await import("expo-file-system");
+      const root = await prepareAssetCache();
+      const entryDir = new Directory(root, `${Date.now()}-${++cacheEntryId}`);
+      entryDir.create();
+      const dispose = () => {
+        try {
+          if (entryDir.exists) entryDir.delete();
+        } catch {
+          // A future cold start can reclaim a directory the OS kept busy.
+        }
       };
+      try {
+        const file = new File(entryDir, filename);
+        file.create();
+        await file.write(bytes);
+        return { uri: file.uri, dispose };
+      } catch (error) {
+        dispose();
+        throw error;
+      }
     },
     async readLocalFile(fileUri) {
       const { File } = await import("expo-file-system");
@@ -585,10 +612,33 @@ export class NostrekaHostRouter {
     return raceWithAbort(opening, signal);
   }
 
+  async #fetchDirect(input: RequestInfo | URL, init?: RequestInit) {
+    const request = typeof Request !== "undefined" && input instanceof Request ? input : undefined;
+    const headers = new Headers(init?.headers ?? request?.headers);
+    const protocol = headers.get(T3_ORCHESTRATION_HEADER);
+    if (protocol !== null && !headers.has(SESZAT_ORCHESTRATION_HEADER)) {
+      headers.set(SESZAT_ORCHESTRATION_HEADER, protocol);
+      init = { ...init, headers };
+    }
+
+    const response = await this.#fallbackFetch(input, init);
+    if (
+      response.status !== 404 ||
+      (init?.method ?? request?.method ?? "GET").toUpperCase() !== "GET"
+    ) {
+      return response;
+    }
+    const url = new URL(request?.url ?? String(input));
+    const path = rewriteOutgoingPath(url.pathname);
+    if (path === url.pathname) return response;
+    url.pathname = path;
+    return this.#fallbackFetch(request ? new Request(url.href, request) : url.href, init);
+  }
+
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
     const slug = extractRemoteHostSlug(input);
     if (slug === null) {
-      return this.#fallbackFetch(input, init);
+      return this.#fetchDirect(input, init);
     }
     const slot = this.#hostsBySlug.get(slug);
     if (slot === undefined) {
@@ -605,7 +655,7 @@ export class NostrekaHostRouter {
   async fetchBytes(url: string, init?: RequestInit): Promise<RemoteBytesResponse> {
     const slug = extractRemoteHostSlug(url);
     if (slug === null) {
-      const response = await this.#fallbackFetch(url, init);
+      const response = await this.#fetchDirect(url, init);
       const headers: Record<string, string> = {};
       response.headers.forEach((value, key) => {
         headers[key.toLowerCase()] = value;

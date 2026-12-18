@@ -310,7 +310,7 @@ export function resolveNewTaskModelSelection(input: {
 export function resolveThreadModelSelection(
   config: T3ServerConfig | null | undefined,
   thread: Parameters<typeof resolveUnstartedThreadModelSelection>[0] & {
-    readonly projectId: ProjectId;
+    readonly projectId: ProjectId | null;
   },
 ): ModelSelection {
   return resolveUnstartedThreadModelSelection(thread, config?.providers ?? [], () =>

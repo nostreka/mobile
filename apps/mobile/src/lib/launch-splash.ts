@@ -22,19 +22,9 @@ export function markLaunchSplashHidden() {
   update({ hidden: true, welcomeHeld: false });
 }
 
-/** Whether the native launch splash is gone, so animations behind it are visible. */
-export function useLaunchSplashHidden() {
-  return useSyncExternalStore(subscribe, () => state.hidden);
-}
-
-// Welcome draws frame 0 from bundled images in a few frames; the limit keeps a failed load from
-// holding the splash.
 const WELCOME_HOLD_MS = 2_000;
 
-/**
- * The launch opens Welcome, whose first frame is the iOS splash image. Keep the splash until
- * Welcome has drawn that frame so the handoff is invisible.
- */
+/** Bound the wait for the welcome screen to mount. */
 export function holdLaunchSplashForWelcome() {
   if (state.hidden || state.welcomeHeld) return;
   update({ welcomeHeld: true });

@@ -21,7 +21,7 @@ import type { MediaActionsSource } from "../../lib/mediaActionsSource";
 import { useImageAssetUrlState } from "../../state/assets";
 import { WorkspaceMutationIdContext } from "./workspaceMutationIdContext";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
-import { assetImageCacheKey } from "../../lib/assetImageSource";
+import { assetImageCacheKey, useNativeImageUri } from "../../lib/assetImageSource";
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
 import {
   decodeDataUriComponent,
@@ -117,8 +117,9 @@ export function ThreadMarkdownImageView(props: {
     measuredWidth > 0 && contextWidth > 0
       ? Math.min(contextWidth, measuredWidth)
       : contextWidth || measuredWidth;
+  const image = useNativeImageUri(props.uri);
   const svg = useAtomValue(
-    props.format === "svg" && props.uri !== null ? svgDocumentAtom(props.uri) : noSvgDocumentAtom,
+    props.format === "svg" && image.uri !== null ? svgDocumentAtom(image.uri) : noSvgDocumentAtom,
   );
   const svgDocument = AsyncResult.isSuccess(svg) ? svg.value : null;
   // Keyed by source so a new source drops the previous image's decoded dimensions.
@@ -139,6 +140,7 @@ export function ThreadMarkdownImageView(props: {
           availableWidth,
         });
   const failed =
+    image.failed ||
     props.unavailable ||
     (props.uri !== null && failure.uri === props.uri && failure.failed) ||
     AsyncResult.isFailure(svg);
@@ -151,7 +153,7 @@ export function ThreadMarkdownImageView(props: {
       onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
       style={{ alignSelf: "stretch", gap: 6 }}
     >
-      {props.uri === null || failed ? (
+      {image.uri === null || failed ? (
         <MediaActionsMenu media={mediaActions}>
           <Pressable
             accessibilityRole="imagebutton"
@@ -202,7 +204,7 @@ export function ThreadMarkdownImageView(props: {
                   <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
                 ) : (
                   <ThreadMarkdownImageRequest
-                    uri={props.uri}
+                    uri={image.uri}
                     cacheKey={props.cacheKey}
                     onLoad={(size) =>
                       // Only the first decode counts: later loads report the bitmap

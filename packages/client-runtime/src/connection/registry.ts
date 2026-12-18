@@ -314,6 +314,8 @@ export const make = Effect.gen(function* () {
     ReadonlyMap<EnvironmentId, EnvironmentServiceScope>
   >(new Map());
   const platformEnvironmentIds = yield* Ref.make<ReadonlySet<EnvironmentId>>(new Set());
+  // A platform bearer can temporarily take over a saved environment without owning its routes or data.
+  const shadowedEntries = new Map<EnvironmentId, ConnectionCatalogEntry>();
   const persistedEnvironmentIds = yield* Ref.make<ReadonlySet<EnvironmentId>>(
     new Set(persistedRoutesByEnvironment.keys()),
   );
@@ -785,9 +787,11 @@ export const make = Effect.gen(function* () {
           const previous = (yield* SubscriptionRef.get(entries)).get(target.environmentId);
           // The live server name, once followed, outranks the label a refreshed registration
           // carries, so a credential renewal does not restart the connection over a label.
+          const platformManaged = (yield* Ref.get(platformEnvironmentIds)).has(
+            target.environmentId,
+          );
           const labelled =
-            previous === undefined ||
-            !(yield* Ref.get(platformEnvironmentIds)).has(target.environmentId)
+            previous === undefined || !platformManaged
               ? registered
               : entryWithLabel(registered, previous.target.label);
           const pinned = (yield* Ref.get(pinnedEnvironmentIds)).has(target.environmentId);
@@ -800,7 +804,7 @@ export const make = Effect.gen(function* () {
           const entry: ConnectionCatalogEntry = pinned ? { ...baseEntry, pinned: true } : baseEntry;
           const persisted = (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId);
           if (
-            persisted ||
+            (persisted && !platformManaged) ||
             (previous !== undefined &&
               pullRequestRoutingConnectionKey(previous) !== pullRequestRoutingConnectionKey(entry))
           ) {
@@ -837,7 +841,9 @@ export const make = Effect.gen(function* () {
               Option.isSome(stored) && !Equal.equals(stored.value, registration.credential);
           }
 
-          if (persisted) {
+          if (persisted && registration._tag === "BearerConnectionRegistration") {
+            if (previous && !platformManaged) shadowedEntries.set(target.environmentId, previous);
+          } else if (persisted) {
             const removed = yield* registrations
               .remove(target.environmentId, { preservePin: true })
               .pipe(
@@ -859,6 +865,7 @@ export const make = Effect.gen(function* () {
                   ).pipe(Effect.as(false)),
                 ),
               );
+            if (removed) shadowedEntries.delete(target.environmentId);
             applied &&= removed;
           }
 
@@ -949,12 +956,6 @@ export const make = Effect.gen(function* () {
             next.delete(environmentId);
             return next;
           });
-          yield* closeServiceScope(environmentId);
-          yield* SubscriptionRef.update(entries, (current) => {
-            const next = new Map(current);
-            next.delete(environmentId);
-            return next;
-          });
           if (entry !== undefined && entry.target._tag === "BearerConnectionTarget") {
             yield* credentials.remove(entry.target.connectionId).pipe(
               Effect.catch((error) =>
@@ -965,6 +966,19 @@ export const make = Effect.gen(function* () {
               ),
             );
           }
+          const saved = shadowedEntries.get(environmentId);
+          if (saved) {
+            shadowedEntries.delete(environmentId);
+            const { pinned: _previousPin, ...rest } = saved;
+            yield* installEntryLocked(entry?.pinned ? { ...rest, pinned: true } : rest);
+            return true;
+          }
+          yield* closeServiceScope(environmentId);
+          yield* SubscriptionRef.update(entries, (current) => {
+            const next = new Map(current);
+            next.delete(environmentId);
+            return next;
+          });
           yield* Effect.all(
             [
               cache.clear(environmentId).pipe(

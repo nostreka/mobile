@@ -3633,7 +3633,6 @@
   "08ace06c89b1257e": "Slutför inloggningen",
   "702686f194689cec": "Fråga inte igen",
   "688280f8a1e75025": "Stäng av",
-  "6a8ce5846e51d3bd": ["Stäng av ", ["server"], " för agenter i T3 Code"],
   "2f534072153fe558": "Avstängd",
   "a10f79215faceff5": [["preview"], ", avstängd"],
   "9fe86c1eda93d28b": ["Bilden är inte tillgänglig. ", ["detail"]],
@@ -10371,7 +10370,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Förhandsversion",
   "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
-  "4dff75c6cde64b6e": "T3 Code, trådar",
+  "aa4f6eaad0458d4d": [["product"], " · Trådar"],
   "fef8fba3d31d6e90": ["Försök ladda upp ", ["name"], " igen"],
   "c487d01b5d9e8bf4": ["Laddar upp ", ["name"], ", ", ["percent"], " %"],
   "b7fc3c8b11777d62": ["Öppna ", ["name"]],
@@ -11031,6 +11030,11 @@
   "f85063dff043ecce": ["Adress ", ["url"], ". Visa webbläsarens kontroller"],
   "c2e9b932ea44799a": "Avsluta bild-i-bild",
   "ae2afe28c1d8d481": "Bild-i-bild",
+  "99bbdd090646d035": ["Uppdatera Nostreka AI på ", ["environment"]],
+  "cbf4a75147347ac8": [
+    ["environment"],
+    " kör en version av Nostreka AI som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
+  ],
   "ca6caf15eddf0fb3": "Uppladdningen nekades.",
   "1e1462aa94650d01": "Kunde inte spara nedladdningen",
   "e0dba26c06830eb7": "Välj filer",
@@ -11059,7 +11063,35 @@
       "t": "s"
     }
   },
-  "bb42e5259b4a0da4": "Hjälper T3 Code-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, prompter eller din kod. Du kan ändra det under Inställningar > Om T3 Code > Diagnostik.",
+  "91c28dc4dd6da87c": "Det gick inte att kontrollera inloggningen. Kontrollera anslutningen och försök igen.",
+  "f37676b24368eb36": "Det gick inte att starta parkopplingen. Kontrollera adressen till Connect-servern.",
+  "1f7d9b56a64da4d2": "Det gick inte att låsa upp Fleet. Kontrollera lösenfrasen och anslutningen.",
+  "d1f45192c3314783": "Det gick inte att godkänna enheten. Försök igen.",
+  "6cd65e32b3f5d6c2": "Parkoppla den här enheten",
+  "530b2edfce5e4e1c": "Verifiera enheten",
+  "420ce4901326219c": "Lås upp Fleet",
+  "53780f875ba7ddac": "Godkänn åtkomst",
+  "ac949c6a63a35724": "Logga in med Clerk",
+  "8edf3e1e6c873430": "Godkänn enheten",
+  "4b70e458bebf179a": "Connect-serverns URL",
+  "d8ce4e449b5ca83a": "Enhetsnamn",
+  "9f8b2aa5f7c357b3": "Kontrollera att frasen på inloggningssidan stämmer med den här innan du fortsätter.",
+  "57ab226eb61221f6": "Lösenfras för Fleet",
+  "8b064edc51338ffd": "Lösenfrasen lämnar aldrig enheten och sparas inte.",
+  "99902de4b897978c": "Bara de angivna tjänsterna sparas i enhetens profil.",
+  "29312ad8673cbf5c": "Inga värdar eller Tet-tjänster är tillgängliga.",
+  "7a94b9df115fc804": "Värd",
+  "a7af9e23958deeef": "Tet med verktyg",
+  "5be39377a79bf924": "Väntar på inloggning.",
+  "923433741e1c10a2": "Ansluten",
+  "cc226f56964080b0": "Åtkomst återkallad",
+  "6ac112d1fd762a45": "Utloggad",
+  "cfbefa71fa37d912": "Det gick inte att uppdatera anslutningen. Försök igen.",
+  "135335cd3fc377f9": "Parkoppla igen?",
+  "c6ef9ae534452824": "Den sparade Connect-profilen tas bort från den här enheten. Direktanslutningar behålls.",
+  "db4804c2122ac711": "Parkoppla igen",
+  "b700919b0b439148": "Online",
+  "fb50f77a0aa37deb": ["Tet på ", ["host"]],
   "303f9e0e53a6ce33": ["Åtgärder för ", ["environment"]],
   "380ac33a4ff9f22e": "Läser in miljöer",
   "5db99c0d6e154509": "Anslutningar på den här enheten hanteras i Inställningar.",
@@ -11096,6 +11128,44 @@
   "607d719bf7cd6933": ["Aktivera ", ["environment"]],
   "a35685d9ad9de747": "Läser in länkade molnmiljöer.",
   "91ca3ba7b2f9d6b6": "Inga ytterligare länkade molnmiljöer.",
+  "9d3745a1ee266488": [
+    ["device"],
+    " anslöt via ",
+    ["product"],
+    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i Nostreka AI på den datorn."
+  ],
+  "4b782c1d646101c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
+      }
+    ],
+    " anslöt via ",
+    ["product"],
+    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i Nostreka AI på den datorn."
+  ],
+  "2ee2d07bdc8473be": [
+    ["device"],
+    " anslöt via ",
+    ["product"],
+    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i Nostreka AI på varje dator."
+  ],
+  "743de20ce97e6746": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
+      }
+    ],
+    " anslöt via ",
+    ["product"],
+    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i Nostreka AI på varje dator."
+  ],
   "30da3cd3e5597bc9": "Vad du kan prova",
   "561f8e3097bf9636": ["Fäll ihop detaljer för ", ["environment"]],
   "e3bd74271920fc48": ["Fäll ut detaljer för ", ["environment"]],
@@ -11318,6 +11388,10 @@
     }
   ],
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
+  "5c2b893407369d78": [
+    ["free"],
+    " kvar där Nostreka AI sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
+  ],
   "c4664e872a13bbbb": "Filtrera trådar efter miljö",
   "52df2c66071357de": "Filtrera trådar efter projekt",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
@@ -11377,6 +11451,7 @@
   "6fe4f3dc8564a2e4": "Läser in fler ärenden",
   "916ef61df1b2381a": "Försök läsa in fler ärenden igen",
   "ceb3277ddbff1866": "Läs in fler ärenden",
+  "9702d73055c606ad": "Uppdatera miljöns Nostreka AI-server för att bläddra bland ärenden.",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
   "f101ed3586e8039c": "Stäng kommandopaletten",
   "fc080539514cc277": "Sök kommandon, projekt och trådar",
@@ -11921,6 +11996,7 @@
   "bff2cac3aec08574": "Laddar ned…",
   "e53efea34895f488": "Uppdatering klar",
   "e0f68c2e11d6a0a1": "Startar om…",
+  "4f1901f7adefdb79": "Inofficiell förgrening av T3 Code utan koppling till T3 Tools, Inc.",
   "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
   "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
@@ -12157,6 +12233,7 @@
   "1c86fec6cd534e04": ["Flytta ", ["item"], " senare"],
   "7a9aecbb0df4bf6b": ["Flytta ", ["item"], " till ", ["line"]],
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
+  "a4c721a7e7de2380": "Agenter rapporterar även problem med Nostreka AI som de själva stöter på.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
@@ -12337,6 +12414,7 @@
   "8ecb601325fea12b": ["Öppna ", ["title"]],
   "d9209e3f3cade31a": ["Läs in ", ["title"], " igen"],
   "12f0890f800baa7a": "Sidan är inte tillgänglig",
+  "be1da3273ffdb5bd": "Försök igen",
   "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",
   "a5df4321e1820773": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i datorns Delning och åtkomst, där den kan återkallas.",
   "9cab5bd6475291cf": "Kontrollera den här adressen",
@@ -12443,6 +12521,7 @@
     },
     " stängdes"
   ],
+  "098d1cbd5d4e4e15": "MCP-appar kräver en direktanslutning till den här miljön.",
   "7989f0baf0758d24": [
     "Appen ",
     {
@@ -12472,6 +12551,7 @@
     }
   ],
   "22061afc7cad5f74": "Adressen till sidan som webbläsaren öppnade",
+  "5796e054eda253e0": ["Stäng av ", ["server"], " för agenter i Nostreka AI"],
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "4740c38b2edd194d": "Endast läsning. De här subagenterna kan inte ta emot meddelanden.",
   "5a0125dd9241cdec": "Läser in…",
@@ -12555,6 +12635,7 @@
   "c8167d85aa7c6334": "Kunde inte byta projekt",
   "37f13f7bf80e0cb6": "Reservationen av det delade innehållet kunde inte uppdateras.",
   "65981672e5826f72": "Sparade utkast kunde inte läsas in. Försök igen.",
+  "ae2c1e09f2e9ee3a": "Välj miljö",
   "cf13d3cec58613fb": "Inget projekt",
   "f2114d3e53c54952": "Starta en uppgift utan projekt",
   "7299e21472c048ce": "Inga matchande projekt",
@@ -12666,6 +12747,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
+  "0a6a2657fdf33c62": "Skickat av Nostreka AI",
   "c37f986818531665": "Redigera väntande meddelande",
   "de5331276861cb54": "Kopiera meddelande",
   "afe99176d9110617": "Forka från det här svaret",
@@ -13053,7 +13135,7 @@
   ],
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "411d9136c9e0dae3": "Visa agenternas användning?",
-  "b8621dc367f22530": "T3 Code läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
+  "9298de9912d99330": "Nostreka AI läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
@@ -13205,7 +13287,7 @@
   "7b24d6356be51736": "Starta diktering",
   "6cd19936ba9f9f89": "Försök diktera igen",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
-  "8aa3e3ac3bbc5255": "Uppdatera T3 Code för att transkribera i en miljö.",
+  "329a662ed9630e71": "Uppdatera Nostreka AI för att transkribera i en miljö.",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "5609160185fd6322": [
     "frågade",
@@ -13681,7 +13763,7 @@
   "06159fe223ae0433": "Hoppa över kodblock",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
-  "184c28e16922152d": "Det här är T3 Code. Agentens svar är redo att läsas upp.",
+  "70eae29b07bd0a1a": "Det här är Nostreka AI. Agentens svar är redo att läsas upp.",
   "8ed56457c94b3078": "Körs på den valda miljön, så svar läses upp utan att lämna den.",
   "635dac88b4f0e978": ["Avbryt nedladdningen av ", ["name"]],
   "f3df412f1662e110": [["percent"], " % nedladdat"],

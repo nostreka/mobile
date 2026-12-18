@@ -4,7 +4,46 @@ import {
   type AssetResource,
   type EnvironmentId,
 } from "@t3tools/contracts";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { Atom, AsyncResult } from "effect/reactivity";
+import * as Effect from "effect/Effect";
+import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
+import { nativeAsset } from "./nativeAsset";
 import type { ImageSource } from "expo-image";
+
+// Rows displaying the same image share a file through short scrolls out of view.
+const cachedImage = Atom.family((url: string) =>
+  Atom.make((get) => {
+    const controller = new AbortController();
+    let release: (() => void) | undefined;
+    get.addFinalizer(() => {
+      controller.abort();
+      release?.();
+    });
+    return Effect.tryPromise({
+      try: async () => {
+        const file = await nativeAsset(url, controller.signal);
+        if (controller.signal.aborted) file.dispose();
+        else release = file.dispose;
+        return file.uri;
+      },
+      catch: () => "image-unavailable" as const,
+    });
+  }).pipe(Atom.setIdleTTL(30_000), Atom.withLabel("mobile:connect-image")),
+);
+const noImage = Atom.make(AsyncResult.initial<string>());
+
+export function useNativeImageUri(url: string | null) {
+  const remote = url !== null && isNostrekaRemoteUrl(url);
+  const atom = remote ? cachedImage(url) : noImage;
+  const image = useAtomValue(atom);
+  const retry = useAtomRefresh(atom);
+  return {
+    uri: remote ? (image._tag === "Success" ? image.value : null) : url,
+    failed: remote && image._tag === "Failure" && !image.waiting,
+    retry,
+  };
+}
 
 /**
  * Signed URLs change on each mint and reconnect, so a URL-keyed cache misses every time.
