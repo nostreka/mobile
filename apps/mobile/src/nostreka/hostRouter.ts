@@ -4,6 +4,9 @@ import { decode as decodeBase64Url } from "./connect/transport.mjs";
 import type { ConnectChannelLike } from "./connect/transport.d.mts";
 import {
   createRemoteClient,
+  rewriteOutgoingPath,
+  SESZAT_ORCHESTRATION_HEADER,
+  T3_ORCHESTRATION_HEADER,
   type RemoteBytesResponse,
   type RemoteHostClient,
   type RemoteSocketLike,
@@ -609,10 +612,33 @@ export class NostrekaHostRouter {
     return raceWithAbort(opening, signal);
   }
 
+  async #fetchDirect(input: RequestInfo | URL, init?: RequestInit) {
+    const request = typeof Request !== "undefined" && input instanceof Request ? input : undefined;
+    const headers = new Headers(init?.headers ?? request?.headers);
+    const protocol = headers.get(T3_ORCHESTRATION_HEADER);
+    if (protocol !== null && !headers.has(SESZAT_ORCHESTRATION_HEADER)) {
+      headers.set(SESZAT_ORCHESTRATION_HEADER, protocol);
+      init = { ...init, headers };
+    }
+
+    const response = await this.#fallbackFetch(input, init);
+    if (
+      response.status !== 404 ||
+      (init?.method ?? request?.method ?? "GET").toUpperCase() !== "GET"
+    ) {
+      return response;
+    }
+    const url = new URL(request?.url ?? String(input));
+    const path = rewriteOutgoingPath(url.pathname);
+    if (path === url.pathname) return response;
+    url.pathname = path;
+    return this.#fallbackFetch(request ? new Request(url.href, request) : url.href, init);
+  }
+
   readonly fetch: typeof globalThis.fetch = async (input, init) => {
     const slug = extractRemoteHostSlug(input);
     if (slug === null) {
-      return this.#fallbackFetch(input, init);
+      return this.#fetchDirect(input, init);
     }
     const slot = this.#hostsBySlug.get(slug);
     if (slot === undefined) {
@@ -629,7 +655,7 @@ export class NostrekaHostRouter {
   async fetchBytes(url: string, init?: RequestInit): Promise<RemoteBytesResponse> {
     const slug = extractRemoteHostSlug(url);
     if (slug === null) {
-      const response = await this.#fallbackFetch(url, init);
+      const response = await this.#fetchDirect(url, init);
       const headers: Record<string, string> = {};
       response.headers.forEach((value, key) => {
         headers[key.toLowerCase()] = value;

@@ -29,6 +29,9 @@ it.each([
 ])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
+  expect(config.ios?.entitlements?.["keychain-access-groups"]).toEqual([
+    `$(AppIdentifierPrefix)${identifier}`,
+  ]);
   expect(config.android?.package).toBe(identifier);
   expect(config.ios?.appleTeamId).toBeUndefined();
   expect(config.extra?.iosPersonalTeamBuild).toBe(true);
