@@ -74,11 +74,12 @@ export function WorkspaceThreadSidebar() {
         })
       }
       onNewThreadOnBranch={(thread: EnvironmentThreadShell) =>
+        thread.projectId &&
         selectThreadRoute({
           draft: {
             requestId: uuidv4(),
             environmentId: String(thread.environmentId),
-            projectId: String(thread.projectId),
+            projectId: thread.projectId,
             branch: thread.branch,
             worktreePath: thread.worktreePath,
           },

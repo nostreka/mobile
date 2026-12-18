@@ -16,7 +16,7 @@ import {
   useLocalAttachmentPreview,
 } from "../lib/localAttachmentPreview";
 import { downloadAndShareAttachment } from "../lib/attachmentDownload";
-import { assetImageSource } from "../lib/assetImageSource";
+import { assetImageSource, useNativeImageUri } from "../lib/assetImageSource";
 import { useAssetUrlState, useRefreshAssetUrl } from "../state/assets";
 import { AppText as Text } from "./ui/AppText";
 import { FilePreviewModal } from "./ui/FilePreviewModal";
@@ -55,9 +55,10 @@ export function ComposerContextAttachment(props: {
     if (!sheetOpen) shareRequest.current?.abort();
     return () => shareRequest.current?.abort();
   }, [sheetOpen]);
-  const uri = local
+  const sourceUri = local
     ? localPreview.uri
     : (inlineUri ?? (asset._tag === "Success" ? asset.url : null));
+  const { uri } = useNativeImageUri(record.kind === "image" ? sourceUri : null);
   const share = async () => {
     if (shareRequest.current) return;
     setSharing(true);

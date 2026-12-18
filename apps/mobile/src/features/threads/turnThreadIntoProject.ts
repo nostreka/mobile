@@ -18,9 +18,10 @@ import { readEnvironmentScope } from "../../state/session";
 
 /** A No project thread that already has its own folder, on a server that can promote it. */
 export function canTurnThreadIntoProject(thread: EnvironmentThreadShell): boolean {
-  if (thread.worktreePath === null) return false;
+  if (!thread.worktreePath && !thread.workspaceRoot) return false;
   const config = appAtomRegistry.get(environmentServerConfigsAtom).get(thread.environmentId);
   if (config?.environment.capabilities.threadProjectFromScratch !== true) return false;
+  if (thread.projectId === null) return true;
   const project = appAtomRegistry.get(
     environmentProjects.projectAtom({
       environmentId: thread.environmentId,

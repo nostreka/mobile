@@ -21,6 +21,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { isNostrekaRemoteUrl, uploadAttachmentFile } from "../nostreka/hostRouter";
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";
 import { attachmentEnvironment } from "../state/attachments";
@@ -248,21 +249,29 @@ async function uploadFileBytes(
         armStallCheck();
       }, UPLOAD_STALL_CHECK_MS);
     };
-    armStallCheck();
-    let result: Awaited<ReturnType<typeof file.upload>>;
+    const remote = isNostrekaRemoteUrl(url);
+    if (!remote) armStallCheck();
+    let result: { readonly status: number };
     try {
-      result = await file.upload(url, {
-        httpMethod: "POST",
-        uploadType: UploadType.BINARY_CONTENT,
-        headers: { "Content-Type": composerAttachmentWireMimeType(attachment) },
-        signal,
-        // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
-        onProgress: ({ bytesSent, totalBytes }) => {
-          armStallCheck();
-          const total = Number(totalBytes);
-          if (total > 0) onProgress?.(Number(bytesSent) / total);
-        },
-      });
+      result = remote
+        ? await uploadAttachmentFile(
+            url,
+            file.uri,
+            composerAttachmentWireMimeType(attachment),
+            signal,
+          )
+        : await file.upload(url, {
+            httpMethod: "POST",
+            uploadType: UploadType.BINARY_CONTENT,
+            headers: { "Content-Type": composerAttachmentWireMimeType(attachment) },
+            signal,
+            // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
+            onProgress: ({ bytesSent, totalBytes }) => {
+              armStallCheck();
+              const total = Number(totalBytes);
+              if (total > 0) onProgress?.(Number(bytesSent) / total);
+            },
+          });
     } catch (cause) {
       if (signal.aborted || !file.exists) throw cause;
       // A file that exists but cannot be read fails the same way on every attempt.

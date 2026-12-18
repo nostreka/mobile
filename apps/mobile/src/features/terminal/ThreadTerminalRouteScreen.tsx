@@ -440,6 +440,12 @@ function ThreadTerminal(props: {
   const selectedThreadDetail = useSelectedThreadProjection();
   const selectedThreadDetailWorktreePath =
     selectedThreadDetail?.projection.thread.worktreePath ?? null;
+  const workspaceRoot =
+    selectedThreadDetailWorktreePath ??
+    selectedThread.worktreePath ??
+    selectedThread.workspaceRoot ??
+    selectedThreadProject?.workspaceRoot ??
+    null;
   const routeThreadIdRaw = firstRouteParam(params.threadId);
   const routeThreadId = routeThreadIdRaw ? ThreadId.make(routeThreadIdRaw) : null;
   const environment = useEnvironmentPresentation(routeEnvironmentId);
@@ -524,11 +530,11 @@ function ThreadTerminal(props: {
     canRead: canReadTerminal,
     canOperate: canOperateTerminal,
     hasLoadedSessions: knownSessions !== null,
-    location: selectedThreadProject?.workspaceRoot
+    location: workspaceRoot
       ? {
           terminalLocation: activeKnownSession?.state.summary ?? null,
           activeSessionLocation: activeKnownSession?.state.summary ?? null,
-          workspaceRoot: selectedThreadProject.workspaceRoot,
+          workspaceRoot,
           threadShellWorktreePath: selectedThread.worktreePath ?? null,
           threadDetailWorktreePath: selectedThreadDetailWorktreePath,
         }
@@ -583,7 +589,7 @@ function ThreadTerminal(props: {
   );
   const isRunning = terminal.status === "running" || terminal.status === "starting";
 
-  const cwd = terminal.summary?.cwd ?? selectedThreadProject?.workspaceRoot ?? null;
+  const cwd = terminal.summary?.cwd ?? workspaceRoot;
   const serverConfigs = useServerConfigs();
   const hostOs =
     routeEnvironmentId === null
@@ -648,7 +654,7 @@ function ThreadTerminal(props: {
   const terminalMenuSessions: ReadonlyArray<TerminalMenuSession> = buildTerminalMenuSessions(
     {
       knownSessions: knownSessions ?? [],
-      workspaceRoot: selectedThreadProject?.workspaceRoot ?? null,
+      workspaceRoot,
       currentSession: {
         terminalId,
         cwd: cwd ?? null,
@@ -865,7 +871,7 @@ function ThreadTerminal(props: {
     }
   };
 
-  if (!selectedThreadProject?.workspaceRoot) {
+  if (!workspaceRoot) {
     return (
       <View className="flex-1 bg-screen">
         <EmptyState
@@ -907,7 +913,7 @@ function ThreadTerminal(props: {
           status: terminal.status,
           hasRunningSubprocess: terminal.hasRunningSubprocess,
         }}
-        workspaceRoot={selectedThreadProject.workspaceRoot}
+        workspaceRoot={workspaceRoot}
         onBack={handleBack}
         onCloseTerminal={handleCloseTerminal}
         onDecreaseFontSize={handleDecreaseFontSize}

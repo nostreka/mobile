@@ -860,6 +860,13 @@ export function buildThreadListItems(input: {
     }
   };
   push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  if (projectFolders) {
+    push(
+      "active",
+      orderedActive.filter((thread) => thread.projectId === null),
+      { variant: "card", snoozed: false, pinned: false },
+    );
+  }
   const builtFolders =
     projectFolders === null
       ? null

@@ -6,6 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 import { useMessages, msg } from "gt-react-native";
 import { useEffect, useEffectEvent, useId } from "react";
 
+import { nativeAsset } from "../../lib/nativeAsset";
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import { usePreviewPresentation, videoPreviewKey } from "../../lib/previewPresentation";
 import { fullscreenVideoClosed, fullscreenVideoOpened } from "../../lib/videoAudioSession";
@@ -102,9 +103,9 @@ function NativeVideoPreview(props: {
       const file =
         localAttachment !== null
           ? await loadLocalAttachmentPreview(localAttachment, controller.signal)
-          : null;
-      if (localAttachment !== null && !file) return;
-      const uri = file?.uri ?? (await resolvePlaybackUrl());
+          : await nativeAsset(await resolvePlaybackUrl(), controller.signal, name);
+      if (!file) return;
+      const uri = file.uri;
       if (controller.signal.aborted) {
         file?.dispose();
         return;

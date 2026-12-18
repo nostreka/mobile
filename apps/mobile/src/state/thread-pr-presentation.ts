@@ -427,6 +427,7 @@ export function knownPullRequestSummary(
     }
   }
   for (const thread of threads) {
+    if (thread.projectId === null) continue;
     for (const link of thread.pullRequests) {
       const snapshot = link.snapshot;
       if (snapshot?.updatedAt == null || threadPullRequestKeyOf(link) !== key) continue;

@@ -3,6 +3,8 @@ import {
   AssetWorkspaceAssetNotFoundError,
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@t3tools/contracts";
+import { nativeAsset } from "../../lib/nativeAsset";
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import * as Schema from "effect/Schema";
 import { type M, getMessages, useMessages, msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
@@ -71,7 +73,7 @@ async function resolvePreviewUri(
   signal: AbortSignal,
 ): Promise<ResolvedPreviewUri | null> {
   const m = await getMessages();
-  if ("uri" in item) return { uri: item.uri };
+  if ("uri" in item) return nativeAsset(item.uri, signal, filePreviewName(item));
   if ("attachment" in item) {
     return loadLocalAttachmentPreview(item.attachment, signal).catch((error: unknown) => {
       throw new PreviewResolutionError({
@@ -97,7 +99,7 @@ async function resolvePreviewUri(
         fallbackMessage: remotePreviewFailureMessage(error, m),
       });
     });
-  return { uri: url + (item.srcFragment ?? "") };
+  return nativeAsset(url + (item.srcFragment ?? ""), signal, filePreviewName(item));
 }
 
 // Shares from the unresolved item so remote URLs refresh and draft files take their own lease.
@@ -131,7 +133,7 @@ function ResolvedFilePreview(
   const selectedIndex = items.findIndex((item) => filePreviewKey(item) === selectedKey);
   // Undefined while resolving, null once it cannot be.
   const [uris, setUris] = useState<readonly (string | null | undefined)[]>(() =>
-    items.map((item) => ("uri" in item ? item.uri : undefined)),
+    items.map((item) => ("uri" in item && !isNostrekaRemoteUrl(item.uri) ? item.uri : undefined)),
   );
   const onResolutionError = useEffectEvent((error: PreviewResolutionError) => {
     if (props.onOpenError) props.onOpenError(error.cause);
@@ -146,7 +148,7 @@ function ResolvedFilePreview(
     const settle = (index: number, uri: string | null) =>
       setUris((current) => current.map((value, at) => (at === index ? uri : value)));
     items.forEach((item, index) => {
-      if ("uri" in item) return;
+      if ("uri" in item && !isNostrekaRemoteUrl(item.uri)) return;
       void resolvePreviewUri(item, controller.signal).then(
         (resolved) => {
           if (controller.signal.aborted) return resolved?.dispose?.();
@@ -179,8 +181,9 @@ function ResolvedFilePreview(
     if (!progressiveGallery && uris.some((uri) => uri === undefined)) return null;
     const images = items.map((item, index) => {
       const uri = uris[index];
+      const { uri: _original, ...metadata } = { uri: undefined, ...item };
       return {
-        ...item,
+        ...metadata,
         name: filePreviewName(item),
         sourceIdentifier: filePreviewSourceIdentifier(item),
         ...(uri ? { uri } : uri === null ? { failed: true } : {}),

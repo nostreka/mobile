@@ -291,7 +291,11 @@ function SendActionButton(props: {
 export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps) {
   const gt = useGT();
   const messages = useMessages();
-  const project = useProject(scopeProjectRef(props.environmentId, props.selectedThread.projectId));
+  const project = useProject(
+    props.selectedThread.projectId
+      ? scopeProjectRef(props.environmentId, props.selectedThread.projectId)
+      : null,
+  );
   const projects = useProjects();
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];

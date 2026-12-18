@@ -408,6 +408,15 @@ export class NostrekaConnectSession {
   }
 
   async initialize(signal?: AbortSignal): Promise<InitializeResult> {
+    try {
+      return await this.#initialize(signal);
+    } catch (error) {
+      this.#setSnapshot({ ...this.#snapshot, phase: "offline", lastError: errorMessage(error) });
+      throw error;
+    }
+  }
+
+  async #initialize(signal?: AbortSignal): Promise<InitializeResult> {
     installNostrekaWebCrypto();
     this.#clearReconnectTimer();
 
@@ -468,6 +477,7 @@ export class NostrekaConnectSession {
       options.deviceName,
       options.signal,
     );
+    options.signal?.throwIfAborted();
     this.#pendingClient = client;
     this.#setSnapshot({
       phase: "awaiting-sign-in",
@@ -486,7 +496,13 @@ export class NostrekaConnectSession {
       throw new Error("No pairing session is in progress.");
     }
     const status = await client.status(signal);
-    if (status !== null && status.status !== "sign-in") {
+    signal?.throwIfAborted();
+    if (
+      this.#pendingClient === client &&
+      this.#snapshot.phase === "awaiting-sign-in" &&
+      status !== null &&
+      status.status !== "sign-in"
+    ) {
       this.#setSnapshot({
         ...this.#snapshot,
         phase: "awaiting-unlock",
@@ -508,6 +524,9 @@ export class NostrekaConnectSession {
         signal,
         version !== undefined ? { version, wait: true } : {},
       );
+      signal?.throwIfAborted();
+      if (this.#pendingClient !== client || this.#snapshot.phase !== "awaiting-sign-in")
+        throw new Error("Pairing changed.");
       if (status === null) continue;
       version = status.version;
       if (status.status !== "sign-in") {
@@ -528,6 +547,7 @@ export class NostrekaConnectSession {
     }
     // Deliberately omit `remember`: mobile must never persist the Fleet vault key or passphrase.
     const result = await client.unlockFleet(passphrase, signal);
+    signal?.throwIfAborted();
     this.#setSnapshot({
       ...this.#snapshot,
       phase: "unlocked",
@@ -571,6 +591,7 @@ export class NostrekaConnectSession {
       throw new Error("Connect did not return a connected status after approval.");
     }
 
+    signal?.throwIfAborted();
     const profile = client.mobileProfile();
     await this.#sentinelStore.write();
     await this.#profileStore.save({
@@ -584,17 +605,22 @@ export class NostrekaConnectSession {
     this.#reconnectAttempt = 0;
 
     const generation = ++this.#generation;
-    await this.#attachAndSync(client, status, generation, signal);
+    this.#setSnapshot({ ...this.#snapshot, phase: "connecting", signIn: null, availableHosts: [] });
+    try {
+      await this.#attachAndSync(client, status, generation);
+    } catch (error) {
+      if (generation === this.#generation) {
+        this.#setSnapshot({ ...this.#snapshot, phase: "offline", lastError: errorMessage(error) });
+        this.#scheduleReconnect(generation);
+      }
+    }
     return this.#snapshot;
   }
 
   async cancelPairing(): Promise<void> {
     const client = this.#pendingClient;
     this.#pendingClient = null;
-    if (client !== null) {
-      client.lock();
-      await client.cancel().catch(() => {});
-    }
+    client?.lock();
     this.#setSnapshot({
       phase: "signed-out",
       signIn: null,
@@ -603,6 +629,7 @@ export class NostrekaConnectSession {
       tetGrant: null,
       lastError: null,
     });
+    await client?.cancel().catch(() => {});
   }
 
   async reconnect(signal?: AbortSignal): Promise<boolean> {
@@ -614,6 +641,7 @@ export class NostrekaConnectSession {
 
   async handleAppForeground(signal?: AbortSignal): Promise<boolean> {
     if (
+      this.#snapshot.phase === "idle" ||
       this.#snapshot.phase === "signed-out" ||
       this.#snapshot.phase === "revoked" ||
       this.#snapshot.phase === "awaiting-sign-in" ||

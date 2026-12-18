@@ -16,7 +16,8 @@ import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { AppText } from "../../components/ui/AppText";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
-import { assetImageCacheKey } from "../../lib/assetImageSource";
+import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
+import { assetImageCacheKey, useNativeImageUri } from "../../lib/assetImageSource";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { MediaVideoPlayer } from "../../components/MediaVideoPlayer";
 import { VideoAttachmentTile } from "../../components/VideoAttachmentTile";
@@ -32,7 +33,9 @@ export const PullRequestMediaVisibleContext = createContext(true);
 
 export const PullRequestMediaContext = createContext<PullRequestMediaLocation | null>(null);
 
-const pullRequestMediaKind = makePullRequestMediaKindAtom(fetch);
+const pullRequestMediaKind = makePullRequestMediaKindAtom((url, options) =>
+  isNostrekaRemoteUrl(url) ? nostrekaHostRouter.fetch(url, options) : fetch(url, options),
+);
 
 export function usePullRequestMediaUrl(url: string) {
   const context = useContext(PullRequestMediaContext);
@@ -170,6 +173,7 @@ export function PullRequestImageAttachment(props: {
 }) {
   const media = usePullRequestMediaUrl(props.url);
   const gt = useGT();
+  const { uri } = useNativeImageUri(media.uri);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   return (
     <>
@@ -182,7 +186,7 @@ export function PullRequestImageAttachment(props: {
       >
         <View className="overflow-hidden rounded-2xl border border-border-subtle bg-grouped-card">
           <Image
-            source={media.uri ? { uri: media.uri, cacheKey: media.cacheKey } : null}
+            source={uri ? { uri, cacheKey: media.cacheKey } : null}
             style={{ width: 174, height: 112 }}
             contentFit="contain"
             cachePolicy="memory-disk"

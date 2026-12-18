@@ -92,7 +92,9 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
   const thread = useAtomValue(
     environmentThreadShells.threadWorkspaceAtom({ environmentId, threadId }),
   );
-  const current = useProject(thread ? scopeProjectRef(environmentId, thread.projectId) : null);
+  const current = useProject(
+    thread?.projectId ? scopeProjectRef(environmentId, thread.projectId) : null,
+  );
   const projects = useProjects().filter(
     (project) =>
       project.environmentId === environmentId &&
@@ -104,7 +106,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
   const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const source = thread?.worktreePath ?? current?.workspaceRoot;
+  const source = thread?.worktreePath ?? thread?.workspaceRoot ?? current?.workspaceRoot ?? null;
   const close = () => navigation.goBack();
   const title = mode === "scratch" ? gt`Continue without project` : gt`Move thread to project`;
   const submit = async () => {
@@ -172,7 +174,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
               </Text>
             </Pressable>
           ))}
-          {!current?.isScratch ? (
+          {thread?.projectId && !current?.isScratch ? (
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ checked: selection === "scratch" }}

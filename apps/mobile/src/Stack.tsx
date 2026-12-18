@@ -228,7 +228,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   SettingsLegal: msg("Legal"),
-  ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
+  ConnectOnboarding: msg`Set up ${{ product: "Nostreka Connect" }}`,
   Connections: msg("Environments"),
   ConnectionsNew: msg("Add Environment"),
 };
@@ -900,7 +900,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: "connect-onboarding",
       options: sheetRoute({
         header: "solid",
-        detent: 0.6,
+        detent: 0.9,
         androidMaxDetent: 0.95,
       }),
     }),

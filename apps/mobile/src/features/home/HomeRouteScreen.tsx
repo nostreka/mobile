@@ -105,11 +105,12 @@ export function HomeRouteScreen() {
   const handleSelectThread = (thread: EnvironmentThreadShell) =>
     selectThreadRoute({ environmentId: String(thread.environmentId), threadId: String(thread.id) });
   const handleNewThreadOnBranch = (thread: EnvironmentThreadShell) => {
+    if (!thread.projectId) return;
     selectThreadRoute({
       draft: {
         requestId: uuidv4(),
         environmentId: String(thread.environmentId),
-        projectId: String(thread.projectId),
+        projectId: thread.projectId,
         branch: thread.branch,
         worktreePath: thread.worktreePath,
       },
@@ -203,7 +204,7 @@ export function HomeRouteScreen() {
   return (
     <>
       <WorkspaceListHeader
-        accessibilityLabel={gt`T3 Code, Threads`}
+        accessibilityLabel={gt`${{ product: "Nostreka AI" }}, Threads`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
         search={{
           value: searchQuery,

@@ -84,6 +84,7 @@ function threadDetailToShell(
     runtimeMode: thread.runtimeMode,
     interactionMode: thread.interactionMode,
     branch: thread.branch,
+    workspaceRoot: thread.workspaceRoot,
     worktreePath: thread.worktreePath,
     linkedPullRequest: thread.linkedPullRequest ?? null,
     pullRequests: thread.pullRequests,
@@ -200,7 +201,7 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
   }
   const selectedThreadCreation = creationUnchanged ? previousCreation : resolvedCreation;
   const selectedProjectRef: ScopedProjectRef | null =
-    selectedThread === null
+    selectedThread?.projectId == null
       ? null
       : {
           environmentId: selectedThread.environmentId,

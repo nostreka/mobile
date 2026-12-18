@@ -34,6 +34,22 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { useProjects, useServerConfigs } from "../../state/entities";
+import {
+  ThreadId,
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+} from "@t3tools/contracts";
+import { threadEnvironment } from "../../state/threads";
+import { readEnvironmentScope } from "../../state/session";
+import { useStickyComposerModelSelection } from "../../state/use-composer-drafts";
+import { uuidv4 } from "../../lib/uuid";
+import {
+  buildModelOptions,
+  resolveDefaultableModelSelection,
+  resolveNewTaskModelSelection,
+} from "../../lib/modelOptions";
+import { waitForThreadShell } from "./threadForkNavigation";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
@@ -174,7 +190,14 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const m = useMessages();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
-  const { projectScopes, selectedEnvironmentId, setProject } = useNewTaskFlow();
+  const {
+    projectScopes,
+    selectedEnvironmentId,
+    setProject,
+    prompt,
+    attachments,
+    pullRequestReference,
+  } = useNewTaskFlow();
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
@@ -228,20 +251,31 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
       ) ?? null)
     : null;
   const { connectedEnvironments } = useRemoteConnectionStatus();
-  const connectedEnvironmentIds = new Set(
-    connectedEnvironments
-      .filter((environment) => environment.connectionState === "connected")
-      .map((environment) => environment.environmentId),
+  const hosts = connectedEnvironments.filter(
+    (environment) => environment.connectionState === "connected",
   );
+  const connectedEnvironmentIds = new Set(hosts.map((host) => host.environmentId));
   const openScratch = useAtomCommand(projectEnvironment.openScratch, {
     reportFailure: false,
   });
+  const createThread = useAtomCommand(threadEnvironment.create, { reportFailure: false });
+  const stickyModel = useStickyComposerModelSelection();
+  const root = navigation.getState()?.routeNames.includes("NewTaskProject")
+    ? navigation
+    : navigation.getParent();
+  const rootState = root?.getState();
+  const changingDraft = isDraftThreadRoute(rootState?.routes[rootState.index - 1]);
+  const needsDraft =
+    routeDraftId !== undefined ||
+    incomingShare != null ||
+    (changingDraft && (prompt.length > 0 || attachments.length > 0 || !!pullRequestReference));
   const scratchOption =
     reservedDestinationProject === null
       ? resolveNewTaskScratchOption({
           environments: connectedEnvironments,
           serverConfigs,
           selectedEnvironmentId,
+          needsDraft,
         })
       : null;
   const canStartScratch = scratchOption?.ready === true;
@@ -266,12 +300,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
       }
       if (signal?.aborted) return;
     }
-    const root = navigation.getState()?.routeNames.includes("NewTaskProject")
-      ? navigation
-      : navigation.getParent();
-    const rootState = root?.getState();
-    const threadRoute = rootState?.routes[rootState.index - 1];
-    if (routeDraftId === undefined && isDraftThreadRoute(threadRoute)) {
+    if (routeDraftId === undefined && changingDraft) {
       setProject(project);
       root?.goBack();
       return;
@@ -312,11 +341,70 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     void selectProject(project);
   }
 
-  async function startScratch(): Promise<void> {
+  async function startScratch(hostId?: EnvironmentId): Promise<void> {
     if (!canStartScratch || !scratchOption || pendingScratchRef.current) return;
-    const environmentId = scratchOption.environmentId;
+    if (!needsDraft && !hostId && hosts.length > 1) {
+      void Dialog.choose(
+        gt`Choose environment`,
+        hosts.map((host) => ({
+          text: host.environmentLabel,
+          onPress: () => void startScratch(host.environmentId),
+        })),
+      );
+      return;
+    }
+    const environmentId = hostId ?? scratchOption.environmentId;
+    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+      Dialog.alert(gt`This connection cannot change threads.`);
+      return;
+    }
     const request = new AbortController();
     pendingScratchRef.current = request;
+    if (!needsDraft) {
+      const config = serverConfigs.get(environmentId);
+      const modelSelection = resolveNewTaskModelSelection({
+        draftSelection: null,
+        projectDefaultSelection: resolveDefaultableModelSelection(
+          config,
+          config?.settings.defaultModelSelection ?? null,
+          null,
+        ),
+        stickySelection: resolveDefaultableModelSelection(config, stickyModel, null),
+        modelOptions: buildModelOptions(config, null, undefined, null),
+      });
+      if (!config || !modelSelection) {
+        pendingScratchRef.current = null;
+        Dialog.alert(gt`No available models`);
+        return;
+      }
+      const threadId = ThreadId.make(uuidv4());
+      const result = await createThread({
+        environmentId,
+        input: {
+          creationSource: "mobile",
+          threadId,
+          projectId: null,
+          title: gt`New thread`,
+          modelSelection,
+          runtimeMode: config.settings.defaultRuntimeMode,
+          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+          branch: null,
+          worktreePath: null,
+        },
+      });
+      if (result._tag === "Success") await waitForThreadShell({ environmentId, threadId });
+      if (request.signal.aborted) return;
+      pendingScratchRef.current = null;
+      if (result._tag === "Success") {
+        selectDetail({ name: "Thread", params: { environmentId, threadId } });
+      } else if (!isAtomCommandInterrupted(result)) {
+        Dialog.alert(
+          gt`Could not start without a project`,
+          errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`Try again.`,
+        );
+      }
+      return;
+    }
     const result = await openScratch({ environmentId, input: {} });
     if (request.signal.aborted) return;
     if (result._tag === "Failure") {

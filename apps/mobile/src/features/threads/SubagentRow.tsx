@@ -264,10 +264,10 @@ export function SubagentMetadataSegments(props: {
   const shells = {
     parent: hoisted.parentShell ?? undefined,
     child: hoisted.childShell ?? undefined,
-    parentProject: hoisted.parentShell
+    parentProject: hoisted.parentShell?.projectId
       ? (hoisted.projectsById.get(hoisted.parentShell.projectId) ?? null)
       : null,
-    childProject: hoisted.childShell
+    childProject: hoisted.childShell?.projectId
       ? (hoisted.projectsById.get(hoisted.childShell.projectId) ?? null)
       : null,
   };
@@ -312,9 +312,11 @@ function SubscribedSubagentMetadataSegments(props: {
     subagent.childThreadId === null ? null : scopeThreadRef(environmentId, subagent.childThreadId),
   )?.source;
   const parentProject = useProject(
-    parent ? scopeProjectRef(environmentId, parent.projectId) : null,
+    parent?.projectId ? scopeProjectRef(environmentId, parent.projectId) : null,
   );
-  const childProject = useProject(child ? scopeProjectRef(environmentId, child.projectId) : null);
+  const childProject = useProject(
+    child?.projectId ? scopeProjectRef(environmentId, child.projectId) : null,
+  );
   return (
     <ResolvedSubagentMetadataSegments
       subagent={subagent}

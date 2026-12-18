@@ -22,6 +22,7 @@ import { Atom, AsyncResult } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { useNativeImageUri } from "../lib/assetImageSource";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
 import { appAtomRegistry } from "./atom-registry";
@@ -125,7 +126,7 @@ export function useAssetUrl(
   resource: AssetResource | null,
 ): string | null {
   const state = useAssetUrlState(environmentId, resource);
-  return state._tag === "Success" ? state.url : null;
+  return useNativeImageUri(state._tag === "Success" ? state.url : null).uri;
 }
 
 /** Explicit playback and sharing must reauthorize files that may have been replaced on disk. */

@@ -136,6 +136,46 @@ function makeFakeHelloChannel(helloReply: Record<string, unknown>): ConnectChann
 }
 
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {
+  it("keeps Fleet locked on failed unlock and ignores a late sign-in poll after cancellation", async () => {
+    const store = makeMemoryProfileStore();
+    const status = Promise.withResolvers<ConnectStatusResponse>();
+    const signedIn = {
+      status: "pending",
+      fleet: 1,
+      wire: 2,
+      instance: "example",
+      salt: "example",
+    } as const;
+    const signIn = {
+      id: "device",
+      phrase: "test phrase",
+      url: "https://connect.example.org/sign-in",
+    };
+    const client = {
+      signIn,
+      status: vi.fn().mockReturnValueOnce(status.promise).mockResolvedValue(signedIn),
+      unlockFleet: vi.fn().mockRejectedValue(new Error("locked")),
+      lock: vi.fn(),
+      cancel: async () => {},
+    } as unknown as ConnectClientLike;
+    const session = createNostrekaConnectSession({
+      profileStore: store.store,
+      sentinelStore: makeMemorySentinelStore(true).store,
+      connectFactory: { begin: async () => client, restore: vi.fn() },
+    });
+    await session.beginPairing({ serverUrl: "https://connect.example.org", deviceName: "Test" });
+    expect(session.getSnapshot()).toMatchObject({ phase: "awaiting-sign-in", signIn });
+    const waiting = session.waitForSignIn();
+    await session.checkSignInStatus();
+    await expect(session.unlockFleet("test")).rejects.toThrow("locked");
+    expect(session.getSnapshot()).toMatchObject({ phase: "awaiting-unlock", availableHosts: [] });
+    await session.cancelPairing();
+    status.resolve(signedIn);
+    await expect(waiting).rejects.toThrow("Pairing changed");
+    expect(session.getSnapshot()).toMatchObject({ phase: "signed-out", signIn: null });
+    expect(store.current).toBeNull();
+  });
+
   it("wipes leftover Keychain profile on fresh install / reinstall when sentinel is missing", async () => {
     const profileStore = makeMemoryProfileStore({ profile: sampleMobileProfile() });
     const sentinelStore = makeMemorySentinelStore(false);

@@ -2,6 +2,7 @@ import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useIsFocused } from "@react-navigation/native";
 import { T, useGT } from "gt-react-native";
+import { nativeAsset } from "../lib/nativeAsset";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -77,7 +78,10 @@ function LoadedMediaVideo(props: {
     if (uri === null) throw new Error("Video unavailable");
     playback.pause();
     previousPlaybackRequested.current = false;
-    await player.replaceAsync({ uri, contentType: "progressive" });
+    const file = await nativeAsset(uri, signal);
+    if (signal.aborted) return file.dispose();
+    signal.addEventListener("abort", file.dispose, { once: true });
+    await player.replaceAsync({ uri: file.uri, contentType: "progressive" });
     if (!signal.aborted && props.playRequested) await playIfUninterrupted();
   });
 
@@ -325,7 +329,7 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
     const controller = new AbortController();
     void loadVideoThumbnail(
       props.thumbnailKey,
-      async () => ({ uri: sizeSource, dispose: () => undefined }),
+      (signal) => nativeAsset(sizeSource, signal),
       controller.signal,
     ).then((thumbnail) => {
       if (thumbnail && !controller.signal.aborted) {

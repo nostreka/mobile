@@ -22,7 +22,8 @@ export type ArchivedThreadSortOrder = "newest" | "oldest";
 
 export interface ArchivedThreadGroup {
   readonly key: string;
-  readonly project: EnvironmentProject;
+  readonly environmentId: EnvironmentId;
+  readonly project: EnvironmentProject | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
 }
 
@@ -52,7 +53,7 @@ export function buildArchivedThreadGroups(input: {
     }
 
     const environmentLabel = input.environmentLabels[entry.environmentId] ?? null;
-    const threadsByProjectId = new Map<string, EnvironmentThreadShell[]>();
+    const threadsByProjectId = new Map<string | null, EnvironmentThreadShell[]>();
     for (const thread of entry.snapshot.threads) {
       if (thread.archivedAt === null) {
         continue;
@@ -62,13 +63,13 @@ export function buildArchivedThreadGroups(input: {
       threadsByProjectId.set(thread.projectId, threads);
     }
 
-    for (const rawProject of entry.snapshot.projects) {
-      const project = scopeProject(entry.environmentId, rawProject);
-      const projectThreads = threadsByProjectId.get(project.id) ?? [];
+    for (const rawProject of [...entry.snapshot.projects, null]) {
+      const project = rawProject && scopeProject(entry.environmentId, rawProject);
+      const projectThreads = threadsByProjectId.get(project?.id ?? null) ?? [];
       const groupMatches =
         query.length === 0 ||
-        matchesQuery(project.title, query) ||
-        matchesQuery(projectSearchPathTerm(project.workspaceRoot), query) ||
+        (project && matchesQuery(project.title, query)) ||
+        (project && matchesQuery(projectSearchPathTerm(project.workspaceRoot), query)) ||
         matchesQuery(environmentLabel, query);
       // Threads match as in every other thread search; the list keeps its own order.
       const matchingThreads = groupMatches
@@ -86,7 +87,8 @@ export function buildArchivedThreadGroups(input: {
 
       const timestampOrder = input.sortOrder === "newest" ? Order.flip(Order.Number) : Order.Number;
       groups.push({
-        key: scopedProjectKey(project.environmentId, project.id),
+        key: scopedProjectKey(entry.environmentId, project?.id ?? null),
+        environmentId: entry.environmentId,
         project,
         threads: Arr.sort(
           matchingThreads,
@@ -110,7 +112,7 @@ export function buildArchivedThreadGroups(input: {
       Order.Struct({ timestamp: timestampOrder, title: Order.String, key: Order.String }),
       (group: ArchivedThreadGroup) => ({
         timestamp: group.threads[0] ? archiveTimestamp(group.threads[0]) : 0,
-        title: group.project.title,
+        title: group.project?.title ?? "",
         key: group.key,
       }),
     ),
