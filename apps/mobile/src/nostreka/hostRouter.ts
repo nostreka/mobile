@@ -1,0 +1,671 @@
+import type * as Socket from "effect/socket/Socket";
+
+import { decode as decodeBase64Url } from "./connect/transport.mjs";
+import type { ConnectChannelLike } from "./connect/transport.d.mts";
+import {
+  createRemoteClient,
+  type RemoteBytesResponse,
+  type RemoteHostClient,
+  type RemoteSocketLike,
+  type RemoteTetClient,
+  type TetCallResult,
+} from "./remoteClient";
+
+export const REMOTE_HOST_SUFFIX = ".remote.invalid";
+
+const BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
+const CONNECT_ID_PATTERN = /^[\w-]{43}$/;
+const ASSET_CACHE_DIRECTORY = "nostreka-asset-cache";
+
+function encodeBase32Lower(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let output = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31]!;
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31]!;
+  }
+  return output;
+}
+
+/**
+ * Maps a Connect host id to a deterministic, case-insensitive, RFC-1123 valid DNS label.
+ * 43-char base64url Connect fingerprints are encoded as 52-char lowercase base32 so URL
+ * hostname lowercasing and underscore restrictions never collide or fail.
+ */
+export function hostOriginSlug(hostId: string): string {
+  if (CONNECT_ID_PATTERN.test(hostId)) {
+    return encodeBase32Lower(decodeBase64Url(hostId));
+  }
+  const normalized = hostId.toLowerCase().replaceAll("_", "-");
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalized)) {
+    throw new Error(`Invalid Connect host identifier: ${hostId}`);
+  }
+  return normalized;
+}
+
+export function hostHttpBaseUrl(hostId: string): string {
+  return `https://${hostOriginSlug(hostId)}${REMOTE_HOST_SUFFIX}`;
+}
+
+export function hostWsBaseUrl(hostId: string): string {
+  return `wss://${hostOriginSlug(hostId)}${REMOTE_HOST_SUFFIX}`;
+}
+
+export function extractRemoteHostSlug(input: RequestInfo | URL): string | null {
+  const raw =
+    typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host.endsWith(REMOTE_HOST_SUFFIX)) return null;
+  const slug = host.slice(0, -REMOTE_HOST_SUFFIX.length);
+  return slug.length > 0 && !slug.includes(".") ? slug : null;
+}
+
+export function isNostrekaRemoteUrl(input: RequestInfo | URL): boolean {
+  return extractRemoteHostSlug(input) !== null;
+}
+
+export interface RegisteredHostEntry {
+  readonly hostId: string;
+  readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
+  readonly onClientReady?: (client: RemoteHostClient) => void;
+  readonly onChannelClosed?: () => void;
+}
+
+export interface RegisteredTetEntry {
+  readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
+  readonly onClientReady?: (client: RemoteTetClient) => void;
+  readonly onChannelClosed?: () => void;
+}
+
+export interface CachedAssetFile {
+  readonly uri: string;
+  readonly contentType: string | null;
+  readonly sizeBytes: number;
+  readonly dispose: () => void;
+}
+
+export interface DownloadAssetOptions {
+  readonly signal?: AbortSignal;
+  readonly filename?: string;
+}
+
+export interface RouterFileSystemAdapter {
+  writeCacheFile(
+    filename: string,
+    bytes: Uint8Array<ArrayBuffer>,
+  ): Promise<{ readonly uri: string; readonly dispose: () => void }>;
+  readLocalFile(fileUri: string): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+export interface CreateNostrekaHostRouterOptions {
+  readonly fallbackFetch?: typeof globalThis.fetch;
+  readonly fallbackWebSocket?: (
+    url: string,
+    options?: Socket.WebSocketConstructorOptions,
+  ) => Socket.WebSocketLike;
+  readonly fileSystem?: RouterFileSystemAdapter;
+  readonly gzip?: boolean;
+}
+
+interface HostSlot {
+  readonly hostId: string;
+  readonly slug: string;
+  readonly origin: string;
+  readonly wsBaseUrl: string;
+  readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
+  readonly onClientReady?: (client: RemoteHostClient) => void;
+  readonly onChannelClosed?: () => void;
+  remote: RemoteHostClient | null;
+  opening: Promise<RemoteHostClient> | null;
+  disposed: boolean;
+}
+
+interface TetSlot {
+  readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
+  readonly onClientReady?: (client: RemoteTetClient) => void;
+  readonly onChannelClosed?: () => void;
+  remote: RemoteTetClient | null;
+  opening: Promise<RemoteTetClient> | null;
+  disposed: boolean;
+}
+
+type SocketEventName = "open" | "message" | "error" | "close";
+
+class DeferredRemoteWebSocket implements RemoteSocketLike {
+  readonly url: string;
+  readyState = 0;
+  binaryType = "blob";
+
+  onopen: ((event: Socket.WebSocketEvent) => void) | null = null;
+  onmessage: ((event: Socket.WebSocketEvent) => void) | null = null;
+  onerror: ((event: Socket.WebSocketEvent) => void) | null = null;
+  onclose: ((event: Socket.WebSocketEvent) => void) | null = null;
+
+  readonly #listeners = new Map<
+    SocketEventName,
+    Array<{ readonly listener: (event: Socket.WebSocketEvent) => void; readonly once: boolean }>
+  >();
+  #inner: RemoteSocketLike | null = null;
+  #closedBeforeAttach = false;
+
+  constructor(url: string, connect: () => Promise<RemoteSocketLike>) {
+    this.url = url;
+    void connect().then(
+      (inner) => {
+        if (this.#closedBeforeAttach || this.readyState === 3) {
+          inner.close();
+          return;
+        }
+        this.#inner = inner;
+        inner.addEventListener("open", (event) => {
+          this.readyState = 1;
+          this.onopen?.(event);
+          this.#dispatch("open", event);
+        });
+        inner.addEventListener("message", (event) => {
+          this.onmessage?.(event);
+          this.#dispatch("message", event);
+        });
+        inner.addEventListener("error", (event) => {
+          this.onerror?.(event);
+          this.#dispatch("error", event);
+        });
+        inner.addEventListener("close", (event) => {
+          this.readyState = 3;
+          this.onclose?.(event);
+          this.#dispatch("close", event);
+        });
+      },
+      () => {
+        if (this.readyState === 3) return;
+        this.readyState = 3;
+        const errorEvent: Socket.WebSocketEvent = { type: "error" };
+        this.onerror?.(errorEvent);
+        this.#dispatch("error", errorEvent);
+        const closeEvent: Socket.WebSocketEvent = {
+          type: "close",
+          code: 1006,
+          reason: "",
+        };
+        this.onclose?.(closeEvent);
+        this.#dispatch("close", closeEvent);
+      },
+    );
+  }
+
+  addEventListener(
+    type: SocketEventName,
+    listener: (event: Socket.WebSocketEvent) => void,
+    options?: { readonly once?: boolean },
+  ): void {
+    const entries = this.#listeners.get(type) ?? [];
+    if (entries.some((entry) => entry.listener === listener)) return;
+    entries.push({ listener, once: options?.once === true });
+    this.#listeners.set(type, entries);
+  }
+
+  removeEventListener(
+    type: SocketEventName,
+    listener: (event: Socket.WebSocketEvent) => void,
+  ): void {
+    const entries = this.#listeners.get(type);
+    if (entries === undefined) return;
+    this.#listeners.set(
+      type,
+      entries.filter((entry) => entry.listener !== listener),
+    );
+  }
+
+  send(data: string | Uint8Array<ArrayBuffer>): void {
+    if (this.#inner === null || this.readyState !== 1) {
+      throw new Error("InvalidStateError: The socket is not open.");
+    }
+    this.#inner.send(data);
+  }
+
+  close(code?: number, reason?: string): void {
+    if (this.readyState >= 2) return;
+    if (this.#inner !== null) {
+      this.readyState = 2;
+      this.#inner.close(code, reason);
+      return;
+    }
+    this.#closedBeforeAttach = true;
+    this.readyState = 3;
+    const closeEvent: Socket.WebSocketEvent = {
+      type: "close",
+      code: code ?? 1000,
+      reason: reason ?? "",
+    };
+    this.onclose?.(closeEvent);
+    this.#dispatch("close", closeEvent);
+  }
+
+  #dispatch(type: SocketEventName, event: Socket.WebSocketEvent): void {
+    const entries = this.#listeners.get(type);
+    if (entries === undefined || entries.length === 0) return;
+    const snapshot = [...entries];
+    this.#listeners.set(
+      type,
+      entries.filter((entry) => !entry.once),
+    );
+    for (const entry of snapshot) entry.listener(event);
+  }
+}
+
+function sanitizeCacheFilename(url: string, explicit?: string): string {
+  const candidate =
+    explicit ?? decodeURIComponent(new URL(url).pathname.split("/").at(-1) ?? "asset");
+  const cleaned = candidate.replaceAll(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "");
+  return cleaned.length > 0 ? cleaned.slice(0, 128) : "asset";
+}
+
+function createExpoFileSystemAdapter(): RouterFileSystemAdapter {
+  let counter = 0;
+  return {
+    async writeCacheFile(filename, bytes) {
+      const { Directory, File, Paths } = await import("expo-file-system");
+      const root = new Directory(Paths.cache, ASSET_CACHE_DIRECTORY);
+      root.create({ idempotent: true, intermediates: true });
+      const entryDir = new Directory(root, `${Date.now()}-${++counter}`);
+      entryDir.create({ idempotent: true, intermediates: true });
+      const file = new File(entryDir, filename);
+      file.create({ overwrite: true });
+      file.write(bytes);
+      return {
+        uri: file.uri,
+        dispose: () => {
+          try {
+            if (entryDir.exists) entryDir.delete();
+          } catch {
+            // Ignore cache eviction errors.
+          }
+        },
+      };
+    },
+    async readLocalFile(fileUri) {
+      const { File } = await import("expo-file-system");
+      const bytes = await new File(fileUri).bytes();
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      return copy;
+    },
+  };
+}
+
+function defaultFallbackWebSocket(
+  url: string,
+  options?: Socket.WebSocketConstructorOptions,
+): Socket.WebSocketLike {
+  if (options !== undefined && typeof options !== "string" && !Array.isArray(options)) {
+    throw new TypeError("WebSocket client options are not supported by global WebSocket.");
+  }
+  return new globalThis.WebSocket(url, options) as unknown as Socket.WebSocketLike;
+}
+
+export class NostrekaHostRouter {
+  readonly #hostsBySlug = new Map<string, HostSlot>();
+  readonly #slugByHostId = new Map<string, string>();
+  readonly #fallbackFetch: typeof globalThis.fetch;
+  readonly #fallbackWebSocket: (
+    url: string,
+    options?: Socket.WebSocketConstructorOptions,
+  ) => Socket.WebSocketLike;
+  readonly #fileSystem: RouterFileSystemAdapter;
+  readonly #gzip: boolean;
+  #tetSlot: TetSlot | null = null;
+
+  constructor(options: CreateNostrekaHostRouterOptions = {}) {
+    this.#fallbackFetch = options.fallbackFetch ?? ((input, init) => globalThis.fetch(input, init));
+    this.#fallbackWebSocket = options.fallbackWebSocket ?? defaultFallbackWebSocket;
+    this.#fileSystem = options.fileSystem ?? createExpoFileSystemAdapter();
+    this.#gzip = options.gzip !== false;
+  }
+
+  registerHost(entry: RegisteredHostEntry): {
+    readonly slug: string;
+    readonly httpBaseUrl: string;
+    readonly wsBaseUrl: string;
+  } {
+    this.unregisterHost(entry.hostId);
+    const slug = hostOriginSlug(entry.hostId);
+    const httpBaseUrl = `https://${slug}${REMOTE_HOST_SUFFIX}`;
+    const wsBaseUrl = `wss://${slug}${REMOTE_HOST_SUFFIX}`;
+    const slot: HostSlot = {
+      hostId: entry.hostId,
+      slug,
+      origin: httpBaseUrl,
+      wsBaseUrl,
+      openChannel: entry.openChannel,
+      ...(entry.onClientReady ? { onClientReady: entry.onClientReady } : {}),
+      ...(entry.onChannelClosed ? { onChannelClosed: entry.onChannelClosed } : {}),
+      remote: null,
+      opening: null,
+      disposed: false,
+    };
+    this.#hostsBySlug.set(slug, slot);
+    this.#slugByHostId.set(entry.hostId, slug);
+    return { slug, httpBaseUrl, wsBaseUrl };
+  }
+
+  unregisterHost(hostId: string): void {
+    const slug = this.#slugByHostId.get(hostId);
+    if (slug === undefined) return;
+    this.#slugByHostId.delete(hostId);
+    const slot = this.#hostsBySlug.get(slug);
+    this.#hostsBySlug.delete(slug);
+    if (slot !== undefined) {
+      slot.disposed = true;
+      slot.remote?.close();
+      slot.remote = null;
+      slot.opening = null;
+    }
+  }
+
+  clearHosts(): void {
+    for (const hostId of Array.from(this.#slugByHostId.keys())) {
+      this.unregisterHost(hostId);
+    }
+  }
+
+  getHostOrigins(
+    hostId: string,
+  ): { readonly httpBaseUrl: string; readonly wsBaseUrl: string } | null {
+    const slug = this.#slugByHostId.get(hostId);
+    if (slug === undefined) return null;
+    const slot = this.#hostsBySlug.get(slug);
+    if (slot === undefined) return null;
+    return { httpBaseUrl: slot.origin, wsBaseUrl: slot.wsBaseUrl };
+  }
+
+  registerTet(entry: RegisteredTetEntry): void {
+    this.unregisterTet();
+    this.#tetSlot = {
+      openChannel: entry.openChannel,
+      ...(entry.onClientReady ? { onClientReady: entry.onClientReady } : {}),
+      ...(entry.onChannelClosed ? { onChannelClosed: entry.onChannelClosed } : {}),
+      remote: null,
+      opening: null,
+      disposed: false,
+    };
+  }
+
+  unregisterTet(): void {
+    if (this.#tetSlot === null) return;
+    this.#tetSlot.disposed = true;
+    this.#tetSlot.remote?.close();
+    this.#tetSlot.remote = null;
+    this.#tetSlot.opening = null;
+    this.#tetSlot = null;
+  }
+
+  async ensureHostClient(hostId: string, signal?: AbortSignal): Promise<RemoteHostClient> {
+    const slug = this.#slugByHostId.get(hostId);
+    if (slug === undefined) {
+      throw new TypeError(`Unknown Connect host: ${hostId}`);
+    }
+    const slot = this.#hostsBySlug.get(slug);
+    if (slot === undefined) {
+      throw new TypeError(`Unknown Connect host: ${hostId}`);
+    }
+    return this.#ensureHostSlotClient(slot, signal);
+  }
+
+  async #ensureHostSlotClient(slot: HostSlot, signal?: AbortSignal): Promise<RemoteHostClient> {
+    if (slot.disposed) throw new TypeError("fetch failed");
+    if (slot.remote !== null && slot.remote.channel.active) {
+      return slot.remote;
+    }
+    if (slot.opening !== null) {
+      return slot.opening;
+    }
+    const opening = (async () => {
+      const channel = await slot.openChannel(signal);
+      if (slot.disposed) {
+        channel.close();
+        throw new TypeError("fetch failed");
+      }
+      const result = await createRemoteClient(channel, {
+        origin: slot.origin,
+        gzip: this.#gzip,
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      if (!result.host) {
+        channel.close();
+        throw new Error("Expected a host Connect channel.");
+      }
+      if (slot.disposed) {
+        result.host.close();
+        throw new TypeError("fetch failed");
+      }
+      const hostClient = result.host;
+      const previousClose = channel.onclose;
+      channel.onclose = () => {
+        if (slot.remote === hostClient) {
+          slot.remote = null;
+        }
+        previousClose?.();
+        slot.onChannelClosed?.();
+      };
+      slot.remote = hostClient;
+      slot.onClientReady?.(hostClient);
+      return hostClient;
+    })();
+    slot.opening = opening;
+    try {
+      return await opening;
+    } finally {
+      if (slot.opening === opening) {
+        slot.opening = null;
+      }
+    }
+  }
+
+  async #ensureTetClient(signal?: AbortSignal): Promise<RemoteTetClient> {
+    const slot = this.#tetSlot;
+    if (slot === null || slot.disposed) {
+      throw new Error("Tet Connect grant is unavailable.");
+    }
+    if (slot.remote !== null && slot.remote.channel.active) {
+      return slot.remote;
+    }
+    if (slot.opening !== null) {
+      return slot.opening;
+    }
+    const opening = (async () => {
+      const channel = await slot.openChannel(signal);
+      if (slot.disposed) {
+        channel.close();
+        throw new Error("Tet Connect grant is unavailable.");
+      }
+      const result = await createRemoteClient(channel, {
+        gzip: this.#gzip,
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      if (!result.tet) {
+        channel.close();
+        throw new Error("Expected a Tet Connect channel.");
+      }
+      if (slot.disposed) {
+        result.tet.close();
+        throw new Error("Tet Connect grant is unavailable.");
+      }
+      const tetClient = result.tet;
+      const previousClose = channel.onclose;
+      channel.onclose = () => {
+        if (slot.remote === tetClient) {
+          slot.remote = null;
+        }
+        previousClose?.();
+        slot.onChannelClosed?.();
+      };
+      slot.remote = tetClient;
+      slot.onClientReady?.(tetClient);
+      return tetClient;
+    })();
+    slot.opening = opening;
+    try {
+      return await opening;
+    } finally {
+      if (slot.opening === opening) {
+        slot.opening = null;
+      }
+    }
+  }
+
+  readonly fetch: typeof globalThis.fetch = async (input, init) => {
+    const slug = extractRemoteHostSlug(input);
+    if (slug === null) {
+      return this.#fallbackFetch(input, init);
+    }
+    const slot = this.#hostsBySlug.get(slug);
+    if (slot === undefined) {
+      throw new TypeError("fetch failed");
+    }
+    const signal =
+      init?.signal ??
+      (typeof Request !== "undefined" && input instanceof Request ? input.signal : undefined) ??
+      undefined;
+    const client = await this.#ensureHostSlotClient(slot, signal);
+    return client.fetch(input, init);
+  };
+
+  async fetchBytes(url: string, init?: RequestInit): Promise<RemoteBytesResponse> {
+    const slug = extractRemoteHostSlug(url);
+    if (slug === null) {
+      const response = await this.#fallbackFetch(url, init);
+      const headers: Record<string, string> = {};
+      response.headers.forEach((value, key) => {
+        headers[key.toLowerCase()] = value;
+      });
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return { status: response.status, headers, bytes };
+    }
+    const slot = this.#hostsBySlug.get(slug);
+    if (slot === undefined) {
+      throw new TypeError("fetch failed");
+    }
+    const client = await this.#ensureHostSlotClient(slot, init?.signal ?? undefined);
+    return client.fetchBytes(url, init);
+  }
+
+  createWebSocket(url: string, options?: Socket.WebSocketConstructorOptions): Socket.WebSocketLike {
+    const slug = extractRemoteHostSlug(url);
+    if (slug === null) {
+      return this.#fallbackWebSocket(url, options);
+    }
+    const slot = this.#hostsBySlug.get(slug);
+    if (slot === undefined) {
+      return new DeferredRemoteWebSocket(url, () => Promise.reject(new TypeError("Unknown host.")));
+    }
+    if (slot.remote !== null && slot.remote.channel.active) {
+      return slot.remote.connectSocket(url);
+    }
+    return new DeferredRemoteWebSocket(url, async () => {
+      const client = await this.#ensureHostSlotClient(slot);
+      return client.connectSocket(url);
+    });
+  }
+
+  async tetCall<T = unknown>(
+    method: string,
+    spaceId: string,
+    params?: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<TetCallResult<T>> {
+    const client = await this.#ensureTetClient(signal);
+    return client.request<T>(
+      { method, spaceId, ...(params !== undefined ? { params } : {}) },
+      signal,
+    );
+  }
+
+  async downloadAssetToCacheFile(
+    url: string,
+    options: DownloadAssetOptions = {},
+  ): Promise<CachedAssetFile> {
+    const response = await this.fetchBytes(
+      url,
+      options.signal !== undefined ? { signal: options.signal } : undefined,
+    );
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`Asset download failed with status ${String(response.status)}.`);
+    }
+    const filename = sanitizeCacheFilename(url, options.filename);
+    const written = await this.#fileSystem.writeCacheFile(filename, response.bytes);
+    return {
+      uri: written.uri,
+      contentType: response.headers["content-type"] ?? null,
+      sizeBytes: response.bytes.byteLength,
+      dispose: written.dispose,
+    };
+  }
+
+  async uploadAttachmentFile(
+    url: string,
+    fileUri: string,
+    contentType: string,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    if (signal?.aborted) {
+      throw signal.reason ?? new Error("Upload aborted.");
+    }
+    const bytes = await this.#fileSystem.readLocalFile(fileUri);
+    if (signal?.aborted) {
+      throw signal.reason ?? new Error("Upload aborted.");
+    }
+    return this.fetch(url, {
+      method: "POST",
+      headers: { "content-type": contentType },
+      body: bytes,
+      ...(signal !== undefined ? { signal } : {}),
+    });
+  }
+}
+
+export function createNostrekaHostRouter(
+  options?: CreateNostrekaHostRouterOptions,
+): NostrekaHostRouter {
+  return new NostrekaHostRouter(options);
+}
+
+export const nostrekaHostRouter = new NostrekaHostRouter();
+
+export function tetCall<T = unknown>(
+  method: string,
+  spaceId: string,
+  params?: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<TetCallResult<T>> {
+  return nostrekaHostRouter.tetCall<T>(method, spaceId, params, signal);
+}
+
+export function downloadAssetToCacheFile(
+  url: string,
+  options?: DownloadAssetOptions,
+): Promise<CachedAssetFile> {
+  return nostrekaHostRouter.downloadAssetToCacheFile(url, options);
+}
+
+export function uploadAttachmentFile(
+  url: string,
+  fileUri: string,
+  contentType: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return nostrekaHostRouter.uploadAttachmentFile(url, fileUri, contentType, signal);
+}

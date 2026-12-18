@@ -1,0 +1,806 @@
+import * as NodeZlib from "node:zlib";
+
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import type { NativeModule as T3NativeWebSocketModule } from "../native/nativeWebSocket.ios";
+import { encryptedChannel } from "./connect/channel.mjs";
+import { attachControl } from "./connect/control.mjs";
+import { encode as encodeBase64Url } from "./connect/transport.mjs";
+import type { ConnectChannelLike, ConnectRouteRecord } from "./connect/transport.d.mts";
+import { createConnectWebSocketConstructor } from "./connectWebSocket";
+import { createNostrekaHostRouter, hostHttpBaseUrl, hostWsBaseUrl } from "./hostRouter";
+import { base64ToBytes, bytesToBase64, createRemoteClient } from "./remoteClient";
+
+function createPairedEncryptedChannels(): Promise<{
+  readonly device: ConnectChannelLike;
+  readonly host: ConnectChannelLike;
+}> {
+  const routeId = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const secret = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const token = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const hostId = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const deviceId = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const channelId = 7;
+
+  const baseRoute = {
+    id: routeId,
+    host: hostId,
+    device: deviceId,
+    service: "host" as const,
+    mode: "control" as const,
+    origin: "https://connect.nos.re",
+    secret,
+    token,
+  };
+
+  const deviceRoute: ConnectRouteRecord = { ...baseRoute, side: "device" };
+  const hostRoute: ConnectRouteRecord = { ...baseRoute, side: "host" };
+
+  let deviceOpened!: ConnectChannelLike;
+  let hostOpened!: ConnectChannelLike;
+  const bothOpen = Promise.withResolvers<{
+    readonly device: ConnectChannelLike;
+    readonly host: ConnectChannelLike;
+  }>();
+  let openCount = 0;
+  const markOpen = () => {
+    if (++openCount === 2) {
+      bothOpen.resolve({ device: deviceOpened, host: hostOpened });
+    }
+  };
+
+  let alive = true;
+  const deviceLink = {
+    id: channelId,
+    nonce: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+    route: routeId,
+    alive: () => alive,
+    stop: (code?: number, reason?: string, retryAt?: number) => {
+      alive = false;
+      deviceLink.finish?.(code, reason, retryAt);
+      hostLink.finish?.(code, reason, retryAt);
+    },
+    signal: (data: string) => {
+      queueMicrotask(() => hostLink.signaled?.(data));
+    },
+    forward: (packet: Uint8Array) => {
+      queueMicrotask(() => hostLink.receive?.(packet.slice()));
+    },
+    useRelay: (want: boolean) => {
+      queueMicrotask(() => deviceLink.relayed?.(want));
+    },
+  } as Parameters<typeof encryptedChannel>[1];
+
+  const hostLink = {
+    id: channelId,
+    nonce: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+    route: routeId,
+    alive: () => alive,
+    stop: (code?: number, reason?: string, retryAt?: number) => {
+      alive = false;
+      hostLink.finish?.(code, reason, retryAt);
+      deviceLink.finish?.(code, reason, retryAt);
+    },
+    signal: (data: string) => {
+      queueMicrotask(() => deviceLink.signaled?.(data));
+    },
+    forward: (packet: Uint8Array) => {
+      queueMicrotask(() => deviceLink.receive?.(packet.slice()));
+    },
+    useRelay: (want: boolean) => {
+      queueMicrotask(() => hostLink.relayed?.(want));
+    },
+  } as Parameters<typeof encryptedChannel>[1];
+
+  // Relay-only mode (`Peer: null`) matching mobile Connect.
+  encryptedChannel(deviceRoute, deviceLink, {
+    Peer: null,
+    onopen: (ch) => {
+      deviceOpened = ch;
+      markOpen();
+    },
+  });
+  encryptedChannel(hostRoute, hostLink, {
+    Peer: null,
+    onopen: (ch) => {
+      hostOpened = ch;
+      markOpen();
+    },
+  });
+
+  deviceLink.connected?.(hostLink.nonce);
+  hostLink.connected?.(deviceLink.nonce);
+
+  return bothOpen.promise;
+}
+
+interface RecordedServeRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly headers: Record<string, string>;
+  readonly body?: string;
+}
+
+/** Speaks the exact `shared/remote.mjs` `serveRemote` wire protocol over a Connect channel. */
+function attachMockServeRemoteHost(
+  channel: ConnectChannelLike,
+  config: {
+    readonly environmentId: string;
+    readonly name: string;
+    readonly assetBytes: Uint8Array;
+  },
+) {
+  const requests: Array<RecordedServeRequest> = [];
+  const uploads = new Map<number, Array<Uint8Array>>();
+  const uploadMeta = new Map<
+    number,
+    { readonly path: string; readonly headers: Record<string, string> }
+  >();
+  const wsHandlers = new Map<number, (msg: Record<string, unknown>) => void>();
+  let gzipEnabled = false;
+
+  channel.onbinary = (id, bytes) => {
+    if (typeof id !== "number") return;
+    const chunks = uploads.get(id);
+    if (chunks) chunks.push(bytes.slice());
+  };
+
+  channel.onmessage = (raw) => {
+    const message = raw as Record<string, unknown>;
+    const id = message.id;
+    if (typeof id !== "number") return;
+
+    if (message.end === true && uploads.has(id)) {
+      const chunks = uploads.get(id)!;
+      const meta = uploadMeta.get(id)!;
+      uploads.delete(id);
+      uploadMeta.delete(id);
+      const total = chunks.reduce((sum, part) => sum + part.byteLength, 0);
+      const combined = new Uint8Array(total);
+      let offset = 0;
+      for (const part of chunks) {
+        combined.set(part, offset);
+        offset += part.byteLength;
+      }
+      void channel.send({
+        id,
+        status: 201,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          uploadedPath: meta.path,
+          contentType: meta.headers["content-type"],
+          sizeBytes: combined.byteLength,
+          shaHead: Array.from(combined.subarray(0, 4)),
+        }),
+      });
+      return;
+    }
+
+    const wsHandler = wsHandlers.get(id);
+    if (wsHandler) {
+      wsHandler(message);
+      return;
+    }
+
+    if (message.hello === true) {
+      gzipEnabled = message.gzip === true;
+      void channel.send({
+        id,
+        host: {
+          environmentId: config.environmentId,
+          name: config.name,
+          threadRead: false,
+          media: true,
+        },
+      });
+      return;
+    }
+
+    if (typeof message.open === "string") {
+      const search = message.open;
+      wsHandlers.set(id, (wsMsg) => {
+        if (typeof wsMsg.send === "string") {
+          const parsed = JSON.parse(wsMsg.send) as {
+            readonly ping?: string;
+            readonly big?: boolean;
+          };
+          if (parsed.big && gzipEnabled) {
+            const large = JSON.stringify({ pong: "x".repeat(4096), search });
+            void channel.send({
+              id,
+              messageGzip: NodeZlib.gzipSync(large).toString("base64"),
+            });
+          } else {
+            void channel.send({
+              id,
+              message: JSON.stringify({ pong: parsed.ping, search }),
+            });
+          }
+          return;
+        }
+        wsHandlers.delete(id);
+        void channel.send({ id, close: { code: 1000, reason: "done" } });
+      });
+      void channel.send({ id, open: true });
+      return;
+    }
+
+    const req = message.fetch as RecordedServeRequest | undefined;
+    if (!req) return;
+    requests.push(req);
+
+    if (req.method === "GET" && req.path === "/.well-known/seszat/environment") {
+      void channel.send({
+        id,
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          environmentId: config.environmentId,
+          label: config.name,
+          protocol: req.headers["x-seszat-orchestration-protocol"] ?? null,
+        }),
+      });
+      return;
+    }
+
+    if (req.method === "GET" && req.path === "/api/orchestration/shell") {
+      const payload = JSON.stringify({
+        environmentId: config.environmentId,
+        threads: Array.from({ length: 120 }, (_, i) => ({ id: `t-${String(i)}`, title: "shell" })),
+      });
+      void channel.send({
+        id,
+        status: 200,
+        headers: { "content-type": "application/json" },
+        ...(gzipEnabled
+          ? { bodyGzip: NodeZlib.gzipSync(payload).toString("base64") }
+          : { body: payload }),
+      });
+      return;
+    }
+
+    if (req.path.startsWith("/api/assets/")) {
+      if (req.method === "HEAD") {
+        void channel.send({
+          id,
+          status: 200,
+          headers: {
+            "content-type": "image/png",
+            "content-length": String(config.assetBytes.byteLength),
+            "accept-ranges": "bytes",
+          },
+        });
+        return;
+      }
+      const rangeHeader = req.headers.range;
+      let slice = config.assetBytes;
+      let status = 200;
+      const responseHeaders: Record<string, string> = {
+        "content-type": "image/png",
+        "accept-ranges": "bytes",
+      };
+      if (rangeHeader) {
+        const match = /^bytes=(\d+)-(\d+)$/.exec(rangeHeader);
+        if (match) {
+          const start = Number(match[1]);
+          const end = Number(match[2]);
+          slice = config.assetBytes.subarray(start, end + 1);
+          status = 206;
+          responseHeaders["content-range"] =
+            `bytes ${String(start)}-${String(end)}/${String(config.assetBytes.byteLength)}`;
+        }
+      }
+      responseHeaders["content-length"] = String(slice.byteLength);
+      void (async () => {
+        await channel.send({ id, start: { status, headers: responseHeaders } });
+        const piece = 16 * 1024;
+        for (let i = 0; i < slice.byteLength; i += piece) {
+          await channel.sendBinary(id, slice.subarray(i, i + piece));
+        }
+        await channel.send({ id, end: true, size: slice.byteLength });
+      })();
+      return;
+    }
+
+    if (req.method === "POST" && req.path === "/api/projects/mutate") {
+      const parsed = JSON.parse(req.body ?? "{}") as { readonly name?: string };
+      void channel.send({
+        id,
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mutated: parsed.name }),
+      });
+      return;
+    }
+
+    if (req.method === "POST" && req.path.startsWith("/api/attachments/upload/")) {
+      uploads.set(id, []);
+      uploadMeta.set(id, { path: req.path, headers: req.headers });
+      return;
+    }
+
+    void channel.send({ id, status: 404, headers: {}, body: "not found" });
+  };
+
+  return { requests };
+}
+
+function attachMockServeRemoteTet(channel: ConnectChannelLike) {
+  const receivedUploads: Array<Uint8Array> = [];
+  const inFlight = new Map<number, Array<Uint8Array>>();
+
+  channel.onbinary = (id, bytes) => {
+    if (typeof id !== "number") return;
+    inFlight.get(id)?.push(bytes.slice());
+  };
+
+  channel.onmessage = (raw) => {
+    const message = raw as Record<string, unknown>;
+    const id = message.id;
+    if (typeof id !== "number") return;
+
+    if (message.hello === true) {
+      void channel.send({
+        id,
+        tet: { owner: "kacper", homeEnvironmentId: "env-athena" },
+      });
+      return;
+    }
+
+    if (message.end === true && inFlight.has(id)) {
+      const chunks = inFlight.get(id)!;
+      inFlight.delete(id);
+      const total = chunks.reduce((sum, part) => sum + part.byteLength, 0);
+      const out = new Uint8Array(total);
+      let offset = 0;
+      for (const part of chunks) {
+        out.set(part, offset);
+        offset += part.byteLength;
+      }
+      receivedUploads.push(out);
+      void channel.send({ id, status: 200, data: { uploadedBytes: total } });
+      return;
+    }
+
+    const call = message.call as
+      | {
+          readonly method: string;
+          readonly spaceId: string;
+          readonly params?: Record<string, unknown>;
+        }
+      | undefined;
+    if (!call) return;
+
+    if (call.method === "identity") {
+      void channel.send({
+        id,
+        status: 200,
+        data: { value: { spaceId: call.spaceId, contact: "tet" } },
+      });
+      return;
+    }
+
+    if (call.method === "contactFile") {
+      const payload = new Uint8Array([10, 20, 30, 40, 50]);
+      void (async () => {
+        await channel.sendBinary(id, payload);
+        await channel.send({
+          id,
+          status: 200,
+          data: {
+            value: { name: "note.bin", mime: "application/octet-stream", size: payload.byteLength },
+          },
+        });
+      })();
+      return;
+    }
+
+    if (call.method === "sendTet" && Array.isArray(call.params?.files)) {
+      inFlight.set(id, []);
+    }
+  };
+
+  return { receivedUploads };
+}
+
+describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (relay-only)", () => {
+  it("rewrites descriptor path and orchestration header, decodes gzip, handles assets, JSON POST, uploads, /ws, and tet.call", async () => {
+    const assetBytes = new Uint8Array(40 * 1024);
+    for (let i = 0; i < assetBytes.length; i++) assetBytes[i] = i & 0xff;
+
+    const { device, host } = await createPairedEncryptedChannels();
+    const served = attachMockServeRemoteHost(host, {
+      environmentId: "env-draugr",
+      name: "Draugr",
+      assetBytes,
+    });
+
+    const origin = hostHttpBaseUrl("host-draugr");
+    const remoteResult = await createRemoteClient(device, { origin, gzip: true });
+    expect(remoteResult.host).toBeDefined();
+    const client = remoteResult.host!;
+    expect(client.environmentId).toBe("env-draugr");
+    expect(client.name).toBe("Draugr");
+
+    // 1. Descriptor path + orchestration protocol header rewrite (and no Authorization leakage)
+    const descriptorRes = await client.fetch(`${origin}/.well-known/t3/environment`, {
+      headers: {
+        "x-t3-orchestration-protocol": "2",
+        authorization: "Bearer placeholder-never-sent",
+        accept: "application/json",
+      },
+    });
+    expect(descriptorRes.status).toBe(200);
+    const descriptorJson = (await descriptorRes.json()) as {
+      environmentId: string;
+      protocol: string;
+    };
+    expect(descriptorJson).toEqual({
+      environmentId: "env-draugr",
+      label: "Draugr",
+      protocol: "2",
+    });
+    expect(served.requests[0]).toEqual({
+      method: "GET",
+      path: "/.well-known/seszat/environment",
+      headers: {
+        accept: "application/json",
+        "x-seszat-orchestration-protocol": "2",
+      },
+    });
+
+    // 2. Gzipped orchestration shell response decoded via fflate
+    const shellRes = await client.fetch(`${origin}/api/orchestration/shell`, {
+      headers: { "x-t3-orchestration-protocol": "2" },
+    });
+    expect(shellRes.status).toBe(200);
+    const shellBody = (await shellRes.json()) as { threads: Array<unknown> };
+    expect(shellBody.threads).toHaveLength(120);
+
+    // 3. Signed /api/assets/* HEAD, GET, and Range
+    const assetUrl = `${origin}/api/assets/eyJraW5kIjoiYXR0YWNobWVudCJ9.sig/photo.png?v=1`;
+    const headRes = await client.fetch(assetUrl, { method: "HEAD" });
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get("content-length")).toBe(String(assetBytes.byteLength));
+    expect(headRes.headers.get("accept-ranges")).toBe("bytes");
+
+    const getAssetRes = await client.fetch(assetUrl);
+    expect(getAssetRes.status).toBe(200);
+    const downloaded = new Uint8Array(await getAssetRes.arrayBuffer());
+    expect(downloaded).toEqual(assetBytes);
+
+    const rangeRes = await client.fetch(assetUrl, {
+      headers: { range: "bytes=100-199" },
+    });
+    expect(rangeRes.status).toBe(206);
+    expect(rangeRes.headers.get("content-range")).toBe(
+      `bytes 100-199/${String(assetBytes.byteLength)}`,
+    );
+    expect(new Uint8Array(await rangeRes.arrayBuffer())).toEqual(assetBytes.subarray(100, 200));
+
+    // 4. JSON POST /api/projects/mutate
+    const mutateRes = await client.fetch(`${origin}/api/projects/mutate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "nostreka-mobile" }),
+    });
+    expect(mutateRes.status).toBe(200);
+    expect(await mutateRes.json()).toEqual({ mutated: "nostreka-mobile" });
+
+    // 5. Attachment binary upload POST /api/attachments/upload/*
+    const uploadBytes = new Uint8Array([9, 8, 7, 6, 5, 4, 3, 2]);
+    const uploadRes = await client.fetch(
+      `${origin}/api/attachments/upload/eyJraW5kIjoiYXR0YWNobWVudC11cGxvYWQifQ.sig`,
+      {
+        method: "POST",
+        headers: { "content-type": "image/png" },
+        body: uploadBytes,
+      },
+    );
+    expect(uploadRes.status).toBe(201);
+    expect(await uploadRes.json()).toEqual({
+      uploadedPath: "/api/attachments/upload/eyJraW5kIjoiYXR0YWNobWVudC11cGxvYWQifQ.sig",
+      contentType: "image/png",
+      sizeBytes: 8,
+      shaHead: [9, 8, 7, 6],
+    });
+
+    // 6. /ws RPC frames (plain + messageGzip + close)
+    const ws = client.connectSocket(`${hostWsBaseUrl("host-draugr")}/ws?wsTicket=handle-1`);
+    const opened = Promise.withResolvers<void>();
+    const received: Array<string> = [];
+    const closed = Promise.withResolvers<number>();
+    ws.addEventListener("open", () => opened.resolve());
+    ws.addEventListener("message", (event) => {
+      received.push(String((event as { readonly data?: unknown }).data));
+    });
+    ws.addEventListener("close", (event) => {
+      closed.resolve(Number((event as { readonly code?: unknown }).code));
+    });
+    await opened.promise;
+    ws.send(JSON.stringify({ ping: "hello" }));
+    ws.send(JSON.stringify({ big: true }));
+    await vi.waitFor(() => expect(received).toHaveLength(2));
+    expect(JSON.parse(received[0]!)).toEqual({ pong: "hello", search: "?wsTicket=handle-1" });
+    expect((JSON.parse(received[1]!) as { pong: string }).pong).toBe("x".repeat(4096));
+    ws.close();
+    expect(await closed.promise).toBe(1000);
+    client.close();
+
+    // 7. Tet contact grant channel: identity, binary download, and binary file upload
+    const tetPair = await createPairedEncryptedChannels();
+    const tetServer = attachMockServeRemoteTet(tetPair.host);
+    const tetResult = await createRemoteClient(tetPair.device);
+    expect(tetResult.tet).toBeDefined();
+    const tet = tetResult.tet!;
+    expect(tet.owner).toBe("kacper");
+    expect(tet.homeEnvironmentId).toBe("env-athena");
+
+    const idReply = await tet.request<{ value: { spaceId: string; contact: string } }>({
+      method: "identity",
+      spaceId: "space-home",
+    });
+    expect(idReply).toEqual({
+      status: 200,
+      data: { value: { spaceId: "space-home", contact: "tet" } },
+    });
+
+    const fileReply = await tet.request<{ value: { base64: string; size: number } }>({
+      method: "contactFile",
+      spaceId: "space-home",
+      params: { messageId: "m1", fileId: "f1" },
+    });
+    expect(fileReply.status).toBe(200);
+    expect(base64ToBytes(fileReply.data.value.base64)).toEqual(
+      new Uint8Array([10, 20, 30, 40, 50]),
+    );
+
+    const sendBytesPayload = new Uint8Array([1, 2, 3, 4, 5, 6]);
+    const sendReply = await tet.request<{ uploadedBytes: number }>({
+      method: "sendTet",
+      spaceId: "space-home",
+      params: {
+        text: "with attachment",
+        files: [
+          {
+            name: "a.bin",
+            mime: "application/octet-stream",
+            base64: bytesToBase64(sendBytesPayload),
+          },
+        ],
+      },
+    });
+    expect(sendReply).toEqual({ status: 200, data: { uploadedBytes: 6 } });
+    expect(tetServer.receivedUploads[0]).toEqual(sendBytesPayload);
+    tet.close();
+  });
+});
+
+describe("NostrekaHostRouter multi-host isolation, on-demand reopen, file helpers, and pass-through", () => {
+  it("routes distinct hosts independently, reopens closed channels, downloads/uploads files, and passes through non-Connect URLs", async () => {
+    const fallbackFetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify({ external: true }), { status: 200 }),
+    );
+    const fallbackWsCalls: Array<string> = [];
+    const writtenFiles = new Map<string, Uint8Array<ArrayBuffer>>();
+    const router = createNostrekaHostRouter({
+      fallbackFetch,
+      fallbackWebSocket: (url) => {
+        fallbackWsCalls.push(url);
+        return {
+          readyState: 1,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          send: () => {},
+          close: () => {},
+        };
+      },
+      fileSystem: {
+        async writeCacheFile(filename, bytes) {
+          const uri = `file:///cache/${filename}`;
+          writtenFiles.set(uri, bytes);
+          return { uri, dispose: () => writtenFiles.delete(uri) };
+        },
+        async readLocalFile(fileUri) {
+          const found = writtenFiles.get(fileUri);
+          if (!found) throw new Error(`Missing local file ${fileUri}`);
+          return found;
+        },
+      },
+    });
+
+    // Real 43-char base64url host IDs (with uppercase & underscore) to verify DNS-safe slugging.
+    const hostAId = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+    const hostBId = "abCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+    let hostAOpens = 0;
+    let lastHostAChannel: ConnectChannelLike | null = null;
+
+    const hostAOrigins = router.registerHost({
+      hostId: hostAId,
+      openChannel: async () => {
+        hostAOpens++;
+        const pair = await createPairedEncryptedChannels();
+        attachMockServeRemoteHost(pair.host, {
+          environmentId: "env-a",
+          name: "Host A",
+          assetBytes: new Uint8Array([11, 22, 33, 44]),
+        });
+        lastHostAChannel = pair.device;
+        return pair.device;
+      },
+    });
+
+    const hostBOrigins = router.registerHost({
+      hostId: hostBId,
+      openChannel: async () => {
+        const pair = await createPairedEncryptedChannels();
+        attachMockServeRemoteHost(pair.host, {
+          environmentId: "env-b",
+          name: "Host B",
+          assetBytes: new Uint8Array([55, 66]),
+        });
+        return pair.device;
+      },
+    });
+
+    // Case-differing base64url IDs must produce distinct lowercase DNS-safe origins.
+    expect(hostAOrigins.httpBaseUrl).not.toBe(hostBOrigins.httpBaseUrl);
+    expect(hostAOrigins.httpBaseUrl).toMatch(/^https:\/\/[a-z2-7]{52}\.remote\.invalid$/);
+
+    const [resA, resB] = await Promise.all([
+      router.fetch(`${hostAOrigins.httpBaseUrl}/.well-known/t3/environment`),
+      router.fetch(`${hostBOrigins.httpBaseUrl}/.well-known/t3/environment`),
+    ]);
+    expect((await resA.json()) as { environmentId: string }).toMatchObject({
+      environmentId: "env-a",
+    });
+    expect((await resB.json()) as { environmentId: string }).toMatchObject({
+      environmentId: "env-b",
+    });
+    expect(hostAOpens).toBe(1);
+
+    // Close Host A's channel and verify next request reopens on demand.
+    lastHostAChannel!.close();
+    const reopened = await router.fetch(`${hostAOrigins.httpBaseUrl}/.well-known/t3/environment`);
+    expect(reopened.status).toBe(200);
+    expect(hostAOpens).toBe(2);
+
+    // downloadAssetToCacheFile + uploadAttachmentFile over Connect
+    const cached = await router.downloadAssetToCacheFile(
+      `${hostAOrigins.httpBaseUrl}/api/assets/eyJraW5kIjoiYXR0YWNobWVudCJ9.sig/pic.png`,
+    );
+    expect(cached.uri).toBe("file:///cache/pic.png");
+    expect(cached.contentType).toBe("image/png");
+    expect(cached.sizeBytes).toBe(4);
+    expect(writtenFiles.get(cached.uri)).toEqual(new Uint8Array([11, 22, 33, 44]));
+
+    const uploadRes = await router.uploadAttachmentFile(
+      `${hostAOrigins.httpBaseUrl}/api/attachments/upload/eyJraW5kIjoiYXR0YWNobWVudC11cGxvYWQifQ.sig`,
+      cached.uri,
+      "image/png",
+    );
+    expect(uploadRes.status).toBe(201);
+    expect(await uploadRes.json()).toMatchObject({
+      contentType: "image/png",
+      sizeBytes: 4,
+      shaHead: [11, 22, 33, 44],
+    });
+    cached.dispose();
+
+    // Non-Connect URLs pass through to normal fetch / WebSocket
+    const extRes = await router.fetch("https://example.com/health");
+    expect(await extRes.json()).toEqual({ external: true });
+    expect(fallbackFetch).toHaveBeenCalledTimes(1);
+
+    router.createWebSocket("wss://example.com/ws");
+    expect(fallbackWsCalls).toEqual(["wss://example.com/ws"]);
+
+    router.clearHosts();
+  });
+});
+
+describe("connectWebSocket adapter and control.mjs bufferedAmount guard", () => {
+  it("converts incoming T3WebSocket Uint8Array payloads to ArrayBuffer and exposes finite bufferedAmount", () => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    const sentTexts: Array<string> = [];
+    const sentBinaries: Array<Uint8Array> = [];
+    const nativeMock: T3NativeWebSocketModule = {
+      connect: () => 42,
+      sendText: (_id, text) => sentTexts.push(text),
+      sendBinary: (_id, bytes) => sentBinaries.push(bytes.slice()),
+      close: () => {},
+      addListener: (event, listener) => {
+        listeners.set(event, listener as (ev: unknown) => void);
+        return { remove: () => listeners.delete(event) };
+      },
+    };
+
+    const ConnectWs = createConnectWebSocketConstructor({ nativeModule: nativeMock });
+    const ws = new ConnectWs("wss://connect.nos.re/v2/relay");
+    expect(ws.readyState).toBe(0);
+    expect(Number.isFinite(ws.bufferedAmount)).toBe(true);
+    expect(ws.bufferedAmount).toBe(0);
+
+    let opened = false;
+    const payloads: Array<unknown> = [];
+    let closedCode: number | undefined;
+    ws.onopen = () => {
+      opened = true;
+    };
+    ws.onmessage = (event) => payloads.push(event.data);
+    ws.onclose = (event) => {
+      closedCode = event.code;
+    };
+
+    listeners.get("open")?.({ id: 42 });
+    expect(opened).toBe(true);
+    expect(ws.readyState).toBe(1);
+
+    // Emit a sliced Uint8Array with non-zero byteOffset to confirm standalone ArrayBuffer conversion.
+    const backing = new Uint8Array([0, 0, 1, 2, 3, 4, 99]);
+    const slice = backing.subarray(2, 6);
+    listeners.get("message")?.({ id: 42, data: slice });
+    expect(payloads[0]).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(payloads[0] as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3, 4]));
+
+    listeners.get("message")?.({ id: 42, text: '{"type":"ready"}' });
+    expect(payloads[1]).toBe('{"type":"ready"}');
+
+    ws.send('{"hello":true}');
+    ws.send(new Uint8Array([7, 8, 9]));
+    expect(sentTexts).toEqual(['{"hello":true}']);
+    expect(sentBinaries).toEqual([new Uint8Array([7, 8, 9])]);
+
+    listeners.get("close")?.({ id: 42, code: 1000, reason: "bye", wasClean: true });
+    expect(closedCode).toBe(1000);
+    expect(ws.readyState).toBe(3);
+  });
+
+  it("handles RN WebSocket fallback with undefined bufferedAmount inside attachControl", async () => {
+    const sent: Array<string> = [];
+    class RnSocketWithoutBufferedAmount {
+      readyState = 0;
+      binaryType = "arraybuffer";
+      // Simulates React Native's WebSocket where bufferedAmount can be undefined.
+      bufferedAmount = undefined as unknown as number;
+      onopen: ((event: unknown) => void) | null = null;
+      onmessage: ((event: { readonly data: unknown }) => void) | null = null;
+      onclose: ((event: { readonly code?: number; readonly reason?: string }) => void) | null =
+        null;
+      onerror: ((event: unknown) => void) | null = null;
+      constructor(_url: string) {
+        queueMicrotask(() => {
+          this.readyState = 1;
+          this.onopen?.({});
+        });
+      }
+      send(data: string) {
+        sent.push(data);
+        queueMicrotask(() => {
+          this.onmessage?.({
+            data: JSON.stringify({
+              type: "ready",
+              wire: 2,
+              leaseMs: 15000,
+              maxFrame: 65536,
+              version: "1",
+            }),
+          });
+        });
+      }
+      close() {
+        this.readyState = 3;
+      }
+    }
+
+    const ticket = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const control = await attachControl(
+      "https://connect.nos.re",
+      { wire: 2, ticket, relay: "wss://connect.nos.re/v2/relay" },
+      { WebSocket: RnSocketWithoutBufferedAmount },
+    );
+    expect(control.active).toBe(true);
+    expect(sent).toHaveLength(1);
+    control.close();
+  });
+});

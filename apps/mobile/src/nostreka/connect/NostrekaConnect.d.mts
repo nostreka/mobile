@@ -1,0 +1,140 @@
+import type { ConnectAttachInfo } from "./control.d.mts";
+import type { ConnectRouteRecord } from "./transport.d.mts";
+
+export type FleetServiceName = "host" | "tet" | "tools";
+
+export interface FleetHostPin {
+  readonly id: string;
+  readonly name: string;
+  readonly services: Array<FleetServiceName>;
+}
+
+export interface MobileHostPin {
+  readonly id: string;
+  readonly name: string;
+  readonly services: Array<"host" | "tet">;
+}
+
+export interface ConnectCredentials {
+  readonly origin: string;
+  readonly publicKey: string;
+  readonly privateKey: string;
+  readonly name: string;
+  readonly access: string;
+  readonly expires?: number;
+  readonly instance?: string;
+  readonly salt?: string;
+  readonly pinnedOrigin?: string;
+  readonly owner?: string;
+  readonly sealed?: boolean;
+  readonly mobile?: boolean;
+  readonly syncOwner?: string;
+  readonly revision?: number;
+  readonly epoch?: number;
+  readonly format?: number;
+}
+
+export interface ConnectMobileProfile {
+  readonly credentials: ConnectCredentials;
+  readonly hosts: Array<MobileHostPin>;
+}
+
+export interface ConnectDeviceEntry {
+  readonly id: string;
+  readonly publicKey: string;
+  readonly name: string;
+  readonly phrase: string;
+  readonly pending?: boolean;
+  readonly blocked?: boolean;
+  readonly operator?: boolean;
+  readonly manager?: boolean;
+  readonly sidebar?: boolean;
+  readonly approvedBy?: string;
+  readonly services?: ReadonlyArray<string>;
+}
+
+export interface ConnectStatusResponse {
+  readonly status: "sign-in" | "first" | "pending" | "connected";
+  readonly fleet: number;
+  readonly wire: number;
+  readonly instance: string;
+  readonly salt: string;
+  readonly version?: string | number;
+  readonly stun?: string;
+  readonly manager?: boolean;
+  readonly sidebar?: boolean;
+  readonly devices?: ReadonlyArray<ConnectDeviceEntry>;
+  readonly routes?: ReadonlyArray<Record<string, unknown>>;
+}
+
+export interface ConnectSignInInfo {
+  readonly id: string;
+  readonly url: string;
+  readonly phrase: string;
+}
+
+export interface ConnectUnlockResult {
+  readonly owner: string;
+  readonly recipient: string;
+  readonly hosts: Array<FleetHostPin>;
+  readonly syncAvailable: boolean;
+}
+
+export interface AllowFleetServiceRequest {
+  readonly host: string;
+  readonly service: "host" | "tet";
+  readonly allowTools?: boolean;
+}
+
+export const fleetWarning: string;
+
+export function phrase(id: string): string;
+
+export class Connect {
+  readonly origin: string;
+  readonly id: string;
+  readonly name: string;
+  readonly signIn: ConnectSignInInfo;
+  readonly unlocked: boolean;
+
+  static restore(
+    credentials: ConnectCredentials,
+    options?: { readonly originalOwner?: boolean; readonly checkSidebar?: () => void },
+  ): Promise<Connect>;
+
+  static begin(
+    server: string,
+    name: string,
+    signal?: AbortSignal,
+    options?: {
+      readonly operator?: boolean;
+      readonly services?: ReadonlyArray<string>;
+      readonly checkSidebar?: () => void;
+    },
+  ): Promise<Connect>;
+
+  credentials(): ConnectCredentials;
+  attach(signal?: AbortSignal): Promise<ConnectAttachInfo>;
+  status(
+    signal?: AbortSignal,
+    options?: { readonly version?: string | number; readonly wait?: boolean },
+  ): Promise<ConnectStatusResponse | null>;
+  lock(): void;
+  unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  allowFleet(options: {
+    readonly recipient: string;
+    readonly services: ReadonlyArray<AllowFleetServiceRequest>;
+    readonly sidebar?: boolean;
+    readonly temporary?: boolean;
+    readonly web?: boolean;
+    readonly mobile?: boolean;
+  }): Promise<ConnectStatusResponse | null>;
+  mobileProfile(): ConnectMobileProfile;
+  resumeMobile(
+    hosts: ReadonlyArray<MobileHostPin>,
+    signal?: AbortSignal,
+  ): Promise<ConnectStatusResponse>;
+  routes(status: ConnectStatusResponse, operatorPin?: string): Promise<Array<ConnectRouteRecord>>;
+  cancel(): Promise<unknown>;
+  leaveTab(): Promise<unknown>;
+}

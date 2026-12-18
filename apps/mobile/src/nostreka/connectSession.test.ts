@@ -1,0 +1,591 @@
+import { it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
+import { describe, expect, vi } from "vite-plus/test";
+
+import type { PlatformConnectionRegistration } from "@t3tools/client-runtime/connection";
+
+import type { AttachControlOptions, ConnectAttachInfo } from "./connect/control.d.mts";
+import type { ConnectMobileProfile, ConnectStatusResponse } from "./connect/NostrekaConnect.d.mts";
+import { encode as encodeBase64Url } from "./connect/transport.mjs";
+import type {
+  ConnectChannelLike,
+  ConnectChannelOpenOptions,
+  ConnectControlLike,
+  ConnectRouteRecord,
+} from "./connect/transport.d.mts";
+import {
+  createNostrekaConnectSession,
+  type ConnectClientLike,
+  type InstallSentinelStore,
+  type PersistedMobileProfileRecord,
+  type SecureProfileStore,
+} from "./connectSession";
+import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
+import { createNostrekaHostRouter } from "./hostRouter";
+
+function makeMemoryProfileStore(initial: PersistedMobileProfileRecord | null = null) {
+  let value = initial;
+  const saves: Array<PersistedMobileProfileRecord> = [];
+  let deletes = 0;
+  const store: SecureProfileStore = {
+    async load() {
+      return value;
+    },
+    async save(record) {
+      value = structuredClone(record);
+      saves.push(structuredClone(record));
+    },
+    async delete() {
+      deletes++;
+      value = null;
+    },
+  };
+  return {
+    store,
+    get current() {
+      return value;
+    },
+    get deleteCount() {
+      return deletes;
+    },
+    saves,
+  };
+}
+
+function makeMemorySentinelStore(initialPresent: boolean) {
+  let present = initialPresent;
+  const store: InstallSentinelStore = {
+    async exists() {
+      return present;
+    },
+    async write() {
+      present = true;
+    },
+  };
+  return {
+    store,
+    get present() {
+      return present;
+    },
+  };
+}
+
+function sampleMobileProfile(): ConnectMobileProfile {
+  return {
+    credentials: {
+      origin: "https://connect.nos.re",
+      publicKey: encodeBase64Url(crypto.getRandomValues(new Uint8Array(65))),
+      privateKey: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      name: "Kacper iPhone",
+      access: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+      pinnedOrigin: "https://connect.nos.re",
+      owner: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      sealed: true,
+      mobile: true,
+    },
+    hosts: [{ id: "host-draugr", name: "Draugr", services: ["host", "tet"] }],
+  };
+}
+
+function sampleRoute(overrides: Partial<ConnectRouteRecord> = {}): ConnectRouteRecord {
+  return {
+    id: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+    host: "host-draugr",
+    device: "mobile-1",
+    service: "host",
+    side: "device",
+    mode: "control",
+    origin: "https://connect.nos.re",
+    secret: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+    token: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+    ...overrides,
+  };
+}
+
+function makeFakeHelloChannel(helloReply: Record<string, unknown>): ConnectChannelLike {
+  let active = true;
+  const channel: ConnectChannelLike = {
+    binary: true,
+    path: "relay",
+    get active() {
+      return active;
+    },
+    expires: Infinity,
+    onmessage: null,
+    onbinary: null,
+    onclose: null,
+    close() {
+      if (!active) return;
+      active = false;
+      channel.onclose?.();
+    },
+    relayOnly() {},
+    async send(message) {
+      const msg = message as { readonly id?: number; readonly hello?: boolean };
+      if (msg.hello === true && typeof msg.id === "number") {
+        queueMicrotask(() => channel.onmessage?.({ id: msg.id, ...helloReply }));
+      }
+    },
+    async sendBinary() {},
+  };
+  return channel;
+}
+
+describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {
+  it("wipes leftover Keychain profile on fresh install / reinstall when sentinel is missing", async () => {
+    const profileStore = makeMemoryProfileStore({ profile: sampleMobileProfile() });
+    const sentinelStore = makeMemorySentinelStore(false);
+    const restoreSpy = vi.fn();
+
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: restoreSpy,
+      },
+    });
+
+    const result = await session.initialize();
+    expect(result).toEqual({
+      resumed: false,
+      wipedStaleKeychain: true,
+      phase: "signed-out",
+    });
+    expect(profileStore.deleteCount).toBe(1);
+    expect(profileStore.current).toBeNull();
+    expect(sentinelStore.present).toBe(true);
+    expect(restoreSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps saved Keychain profile intact on transient 401/403 errors during resume", async () => {
+    for (const status of [401, 403]) {
+      const profileStore = makeMemoryProfileStore({ profile: sampleMobileProfile() });
+      const sentinelStore = makeMemorySentinelStore(true);
+      const session = createNostrekaConnectSession({
+        router: createNostrekaHostRouter(),
+        profileStore: profileStore.store,
+        sentinelStore: sentinelStore.store,
+        autoReconnect: false,
+        connectFactory: {
+          begin: vi.fn(),
+          restore: async () =>
+            ({
+              resumeMobile: async () => {
+                throw Object.assign(new Error(`HTTP ${String(status)}`), { status });
+              },
+              lock: () => {},
+            }) as unknown as ConnectClientLike,
+        },
+      });
+
+      const result = await session.initialize();
+      expect(result.resumed).toBe(false);
+      expect(result.phase).toBe("offline");
+      expect(profileStore.deleteCount).toBe(0);
+      expect(profileStore.current).not.toBeNull();
+    }
+  });
+
+  it("wipes saved Keychain profile on explicit blocked-device revocation", async () => {
+    const profileStore = makeMemoryProfileStore({ profile: sampleMobileProfile() });
+    const sentinelStore = makeMemorySentinelStore(true);
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            resumeMobile: async () => {
+              throw Object.assign(new Error("Device blocked."), { status: 401, code: "blocked" });
+            },
+            lock: () => {},
+          }) as unknown as ConnectClientLike,
+      },
+    });
+
+    const result = await session.initialize();
+    expect(result.resumed).toBe(false);
+    expect(result.phase).toBe("revoked");
+    expect(profileStore.deleteCount).toBe(1);
+    expect(profileStore.current).toBeNull();
+  });
+
+  it.effect(
+    "emits BearerConnectionRegistration stream for host grants, tracks tet grant, and wipes on 4003 revocation or directory removal",
+    () =>
+      Effect.gen(function* () {
+        const profile = sampleMobileProfile();
+        const profileStore = makeMemoryProfileStore({ profile });
+        const sentinelStore = makeMemorySentinelStore(true);
+        const hostRoute = sampleRoute({ service: "host", host: "host-draugr" });
+        const tetRoute = sampleRoute({ service: "tet", host: "host-draugr" });
+
+        let currentRoutes: Array<ConnectRouteRecord> = [hostRoute, tetRoute];
+        let controlOptions: AttachControlOptions | undefined;
+        const channelCloseHooks = new Map<string, (code?: number, reason?: string) => void>();
+
+        const statusResponse: ConnectStatusResponse = {
+          status: "connected",
+          fleet: 1,
+          wire: 2,
+          instance: "inst-1",
+          salt: "https://connect.nos.re",
+        };
+
+        const session = createNostrekaConnectSession({
+          router: createNostrekaHostRouter(),
+          profileStore: profileStore.store,
+          sentinelStore: sentinelStore.store,
+          autoReconnect: false,
+          connectFactory: {
+            begin: vi.fn(),
+            restore: async () =>
+              ({
+                origin: "https://connect.nos.re",
+                id: "mobile-1",
+                name: "Kacper iPhone",
+                signIn: {
+                  id: "mobile-1",
+                  url: "https://connect.nos.re/sign-in#mobile-1",
+                  phrase: "a b c d 00001",
+                },
+                unlocked: false,
+                attach: async (): Promise<ConnectAttachInfo> => ({
+                  wire: 2,
+                  ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+                  relay: "wss://connect.nos.re/v2/relay",
+                }),
+                status: async () => statusResponse,
+                resumeMobile: async () => statusResponse,
+                routes: async () => currentRoutes,
+                lock: () => {},
+                unlockFleet: vi.fn(),
+                allowFleet: vi.fn(),
+                mobileProfile: () => profile,
+                cancel: vi.fn(),
+                leaveTab: vi.fn(),
+              }) satisfies ConnectClientLike,
+          },
+          attachControlFn: async (_origin, _info, options) => {
+            controlOptions = options;
+            return {
+              active: true,
+              version: "1",
+              open: vi.fn(),
+              close: vi.fn(),
+              hint: vi.fn(),
+              subscribe: vi.fn(),
+            } satisfies ConnectControlLike;
+          },
+          connectRouteFn: (route: ConnectRouteRecord, options?: ConnectChannelOpenOptions) => {
+            const ch = makeFakeHelloChannel(
+              route.service === "host"
+                ? { host: { environmentId: "env-draugr", name: "Draugr" } }
+                : { tet: { owner: "kacper", homeEnvironmentId: "env-athena" } },
+            );
+            if (options?.onclose) {
+              channelCloseHooks.set(route.id, options.onclose);
+            }
+            queueMicrotask(() => options?.onopen?.(ch));
+            return ch;
+          },
+        });
+
+        // Subscribe to reactive Effect registrationsStream before initialize()
+        const emissions: Array<ReadonlyArray<PlatformConnectionRegistration>> = [];
+        const fiber = yield* Effect.forkChild(
+          session.registrationsStream.pipe(
+            Stream.take(2),
+            Stream.runForEach((batch) =>
+              Effect.sync(() => {
+                emissions.push(batch);
+              }),
+            ),
+          ),
+        );
+
+        const init = yield* Effect.promise(() => session.initialize());
+        expect(init.resumed).toBe(true);
+        expect(init.phase).toBe("connected");
+
+        yield* Effect.promise(() =>
+          vi.waitFor(() => {
+            expect(session.getRegistrations()).toHaveLength(1);
+          }),
+        );
+        const reg = session.getRegistrations()[0]!;
+        expect(reg._tag).toBe("BearerConnectionRegistration");
+        if (reg._tag === "BearerConnectionRegistration") {
+          expect(reg.target.environmentId).toBe("env-draugr");
+          expect(reg.profile.httpBaseUrl).toBe("https://host-draugr.remote.invalid");
+          expect(reg.profile.wsBaseUrl).toBe("wss://host-draugr.remote.invalid");
+        }
+        expect(session.getSnapshot().tetGrant).toMatchObject({
+          hostId: "host-draugr",
+          routeId: tetRoute.id,
+          online: true,
+        });
+
+        // Transient control disconnect (4000) must NOT wipe profile
+        controlOptions?.onlost?.(4000, {} as ConnectControlLike);
+        yield* Effect.promise(() =>
+          vi.waitFor(() => expect(session.getSnapshot().phase).toBe("offline")),
+        );
+        expect(profileStore.deleteCount).toBe(0);
+        expect(profileStore.current).not.toBeNull();
+
+        // Reconnect cleanly, then test directory sequence advance removing all grants -> explicit wipe!
+        yield* Effect.promise(() => session.reconnect());
+        yield* Effect.promise(() =>
+          vi.waitFor(() => expect(session.getSnapshot().phase).toBe("connected")),
+        );
+        currentRoutes = [];
+        controlOptions?.onchange?.({} as ConnectControlLike);
+        yield* Effect.promise(() =>
+          vi.waitFor(() => expect(session.getSnapshot().phase).toBe("revoked")),
+        );
+        expect(profileStore.deleteCount).toBe(1);
+        expect(profileStore.current).toBeNull();
+        expect(session.getRegistrations()).toHaveLength(0);
+
+        yield* Fiber.interrupt(fiber);
+        expect(emissions.length).toBeGreaterThanOrEqual(1);
+      }),
+  );
+
+  it("wipes saved profile when control socket closes with explicit 4003 revocation", async () => {
+    const profile = sampleMobileProfile();
+    const profileStore = makeMemoryProfileStore({ profile });
+    const sentinelStore = makeMemorySentinelStore(true);
+    let controlOptions: AttachControlOptions | undefined;
+
+    const statusResponse: ConnectStatusResponse = {
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+    };
+
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            name: "Kacper iPhone",
+            signIn: {
+              id: "mobile-1",
+              url: "https://connect.nos.re/sign-in#mobile-1",
+              phrase: "a b c d 00001",
+            },
+            unlocked: false,
+            attach: async () => ({
+              wire: 2,
+              ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+              relay: "wss://connect.nos.re/v2/relay",
+            }),
+            status: async () => statusResponse,
+            resumeMobile: async () => statusResponse,
+            routes: async () => [sampleRoute()],
+            lock: () => {},
+            unlockFleet: vi.fn(),
+            allowFleet: vi.fn(),
+            mobileProfile: () => profile,
+            cancel: vi.fn(),
+            leaveTab: vi.fn(),
+          }) satisfies ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        controlOptions = options;
+        return {
+          active: true,
+          version: "1",
+          open: vi.fn(),
+          close: vi.fn(),
+          hint: vi.fn(),
+          subscribe: vi.fn(),
+        };
+      },
+      connectRouteFn: (_route, options) => {
+        const ch = makeFakeHelloChannel({ host: { environmentId: "env-draugr", name: "Draugr" } });
+        queueMicrotask(() => options?.onopen?.(ch));
+        return ch;
+      },
+    });
+
+    await session.initialize();
+    controlOptions?.onlost?.(4003, {} as ConnectControlLike);
+    await vi.waitFor(() => expect(session.getSnapshot().phase).toBe("revoked"));
+    expect(profileStore.deleteCount).toBe(1);
+    expect(profileStore.current).toBeNull();
+  });
+});
+
+describe("createNativeSubtleCrypto WebCrypto compatibility", () => {
+  it("copies PBKDF2 input bytes on importKey (safe against caller bytes.fill(0)) and matches Node SubtleCrypto", async () => {
+    // Wire our SubtleCrypto wrapper to a backend powered by Node WebCrypto to verify wrapper semantics.
+    const nodeSubtle = globalThis.crypto.subtle;
+    const backend: NativeCryptoBackend = {
+      sha256: async (data) =>
+        new Uint8Array(await nodeSubtle.digest("SHA-256", data as BufferSource)),
+      pbkdf2Sha256: async (password, salt, iterations, keyLength) => {
+        const base = await nodeSubtle.importKey("raw", password as BufferSource, "PBKDF2", false, [
+          "deriveBits",
+        ]);
+        const bits = await nodeSubtle.deriveBits(
+          { name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations },
+          base,
+          keyLength * 8,
+        );
+        return new Uint8Array(bits);
+      },
+      hkdfSha256: async (ikm, salt, info, keyLength) => {
+        const base = await nodeSubtle.importKey("raw", ikm as BufferSource, "HKDF", false, [
+          "deriveBits",
+        ]);
+        const bits = await nodeSubtle.deriveBits(
+          { name: "HKDF", hash: "SHA-256", salt: salt as BufferSource, info: info as BufferSource },
+          base,
+          keyLength * 8,
+        );
+        return new Uint8Array(bits);
+      },
+      aesGcmEncrypt: async (key, iv, plaintext, aad) => {
+        const aes = await nodeSubtle.importKey("raw", key as BufferSource, "AES-GCM", false, [
+          "encrypt",
+        ]);
+        const out = await nodeSubtle.encrypt(
+          {
+            name: "AES-GCM",
+            iv: iv as BufferSource,
+            ...(aad ? { additionalData: aad as BufferSource } : {}),
+          },
+          aes,
+          plaintext as BufferSource,
+        );
+        return new Uint8Array(out);
+      },
+      aesGcmDecrypt: async (key, iv, ciphertextWithTag, aad) => {
+        const aes = await nodeSubtle.importKey("raw", key as BufferSource, "AES-GCM", false, [
+          "decrypt",
+        ]);
+        const out = await nodeSubtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: iv as BufferSource,
+            ...(aad ? { additionalData: aad as BufferSource } : {}),
+          },
+          aes,
+          ciphertextWithTag as BufferSource,
+        );
+        return new Uint8Array(out);
+      },
+      ecdhGenerateKeyPair: async () => {
+        const pair = await nodeSubtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+          "deriveBits",
+        ]);
+        return {
+          publicKey: new Uint8Array(await nodeSubtle.exportKey("raw", pair.publicKey)),
+          privateKeyPkcs8: new Uint8Array(await nodeSubtle.exportKey("pkcs8", pair.privateKey)),
+        };
+      },
+      ecdhDeriveBits: async (privateKeyPkcs8, publicKeyRaw, bitLength) => {
+        const priv = await nodeSubtle.importKey(
+          "pkcs8",
+          privateKeyPkcs8 as BufferSource,
+          { name: "ECDH", namedCurve: "P-256" },
+          false,
+          ["deriveBits"],
+        );
+        const pub = await nodeSubtle.importKey(
+          "raw",
+          publicKeyRaw as BufferSource,
+          { name: "ECDH", namedCurve: "P-256" },
+          false,
+          [],
+        );
+        return new Uint8Array(
+          await nodeSubtle.deriveBits({ name: "ECDH", public: pub }, priv, bitLength),
+        );
+      },
+    };
+
+    const subtle = createNativeSubtleCrypto(backend);
+    const passwordBytes = new TextEncoder().encode("correct-horse-battery-staple");
+    const salt = new Uint8Array(32).fill(7);
+    const baseKey = await subtle.importKey("raw", passwordBytes, "PBKDF2", false, ["deriveKey"]);
+    // Mirrors NostrekaConnect.mjs vaultKey(): caller zeroes passwordBytes right after importKey!
+    passwordBytes.fill(0);
+    const derived = await subtle.deriveKey(
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations: 1000 },
+      baseKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+    expect(derived.extractable).toBe(false);
+
+    const iv = new Uint8Array(12).fill(3);
+    const aad = new TextEncoder().encode("nostreka/fleet/1");
+    const sealed = await subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: aad },
+      derived,
+      new TextEncoder().encode("secret vault"),
+    );
+    const opened = await subtle.decrypt(
+      { name: "AES-GCM", iv, additionalData: aad },
+      derived,
+      sealed,
+    );
+    expect(new TextDecoder().decode(opened)).toBe("secret vault");
+
+    // ECDH P-256 + HKDF key agreement between our wrapper and Node WebCrypto
+    const pairA = await subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+      "deriveBits",
+    ]);
+    const pairB = await nodeSubtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+      "deriveBits",
+    ]);
+    const pubBRaw = await nodeSubtle.exportKey("raw", pairB.publicKey);
+    const pubARaw = await subtle.exportKey("raw", pairA.publicKey);
+
+    const importedPubB = await subtle.importKey(
+      "raw",
+      pubBRaw,
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      [],
+    );
+    const importedPubA = await nodeSubtle.importKey(
+      "raw",
+      pubARaw,
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      [],
+    );
+
+    const sharedA = new Uint8Array(
+      await subtle.deriveBits({ name: "ECDH", public: importedPubB }, pairA.privateKey, 256),
+    );
+    const sharedB = new Uint8Array(
+      await nodeSubtle.deriveBits({ name: "ECDH", public: importedPubA }, pairB.privateKey, 256),
+    );
+    expect(sharedA).toEqual(sharedB);
+  });
+});
