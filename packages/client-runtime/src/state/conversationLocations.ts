@@ -27,7 +27,7 @@ const isUnsupportedRpcCause = (cause: Cause.Cause<unknown>) =>
 const orUnsupported = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.catchCauseIf(
-      (cause: Cause.Cause<E>) => isUnsupportedRpcCause(cause),
+      (cause: Cause.Cause<E>) => !Cause.hasInterrupts(cause) && isUnsupportedRpcCause(cause),
       () => Effect.succeed(null),
     ),
   );

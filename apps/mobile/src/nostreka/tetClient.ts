@@ -378,6 +378,7 @@ export class NostrekaTetClient {
           } catch (error) {
             if (current.signal.aborted) return;
             if (isAccessDenied(error)) {
+              if (run === current) run = null;
               this.#updateContact({
                 ...this.#snapshot.contact,
                 status: "denied",
@@ -385,11 +386,10 @@ export class NostrekaTetClient {
               });
               return;
             }
-            this.#updateContact({
-              ...this.#snapshot.contact,
-              status: "offline",
-              loadingOlder: false,
-            });
+            const contact = this.#snapshot.contact;
+            if (contact.status !== "offline" || contact.loadingOlder) {
+              this.#updateContact({ ...contact, status: "offline", loadingOlder: false });
+            }
             after = undefined;
             await this.#wait(CONTACT_RETRY_MS, current.signal).catch(() => undefined);
           }
@@ -410,7 +410,16 @@ export class NostrekaTetClient {
     return {
       stop,
       older: () => {
-        if (run === null || !hasOlder || first === undefined) return false;
+        const contact = this.#snapshot.contact;
+        if (
+          run === null ||
+          !hasOlder ||
+          first === undefined ||
+          contact.loadingOlder ||
+          contact.status === "denied"
+        ) {
+          return false;
+        }
         this.#updateContact({ ...this.#snapshot.contact, loadingOlder: true });
         watch(first, true);
         return true;
@@ -423,6 +432,7 @@ export class NostrekaTetClient {
     spaceId = "personal",
     signal?: AbortSignal,
   ): Promise<{ readonly ref: TetSeszatRef; readonly messageId: string }> {
+    const generation = this.#generation;
     const result = await this.call<{ readonly ref: TetSeszatRef; readonly messageId: string }>(
       "sendTet",
       spaceId,
@@ -430,7 +440,7 @@ export class NostrekaTetClient {
       signal,
     );
     const contact = threadRef(result.ref);
-    if (contact !== null) this.#setContactThreads([contact]);
+    if (generation === this.#generation && contact !== null) this.#setContactThreads([contact]);
     return result;
   }
 
@@ -516,10 +526,14 @@ export class NostrekaTetClient {
   }
 
   #setContactThreads(next: ReadonlyArray<TetThreadRef>): void {
+    const wasLive = this.#liveContactThreads;
     this.#liveContactThreads = true;
-    if (sameThreads(next, this.#snapshot.contactThreads)) return;
-    this.#update({ contactThreads: next });
-    void this.#storage.save({ version: 1, threads: next }).catch(() => undefined);
+    const changed = !sameThreads(next, this.#snapshot.contactThreads);
+    if (changed) this.#update({ contactThreads: next });
+    // The first live answer also replaces a saved copy that has not finished loading.
+    if (changed || !wasLive) {
+      void this.#storage.save({ version: 1, threads: next }).catch(() => undefined);
+    }
   }
 
   #reset(): void {

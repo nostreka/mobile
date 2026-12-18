@@ -96,6 +96,8 @@ export class NostrekaOfflineWindow {
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.start();
+    // Runs before adding the listener: React reads the snapshot again right after subscribing.
+    this.refresh();
     this.#listeners.add(listener);
     this.#scheduleExpiry();
     return () => {
@@ -105,6 +107,12 @@ export class NostrekaOfflineWindow {
   };
 
   readonly getSnapshot = (): OfflineWindowSnapshot => this.#snapshot;
+
+  /** Publishes an expiry no timer caught, as while the app slept. Call when it returns to the foreground. */
+  refresh(): void {
+    if (this.#expiryChanged()) this.#changed();
+    else this.#scheduleExpiry();
+  }
 
   recordVerifiedResume(environmentId?: string): void {
     this.#record([environmentId ?? SESSION_KEY]);
@@ -208,6 +216,15 @@ export class NostrekaOfflineWindow {
       if (key !== SESSION_KEY) environments.set(key, this.#state(verification));
     }
     return { session: this.#state(this.#verifications.get(SESSION_KEY)), environments };
+  }
+
+  #expiryChanged(): boolean {
+    for (const [key, verification] of this.#verifications) {
+      const published =
+        key === SESSION_KEY ? this.#snapshot.session : this.#snapshot.environments.get(key);
+      if (published?.expired !== this.#ageMs(verification) >= this.windowMs) return true;
+    }
+    return false;
   }
 
   #changed(): void {

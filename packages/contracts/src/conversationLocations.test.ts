@@ -3,6 +3,8 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
+import { AuthFilesystemWriteScope } from "./auth.ts";
+import { clientRpcRequiredScopes } from "./clientRpcPermissions.ts";
 import { WS_METHODS, WsSeszatRpcGroup } from "./rpc.ts";
 
 // Clients decode Seszat's answers inside the RPC's Exit, as the JSON serialization does.
@@ -177,5 +179,14 @@ describe("Seszat conversation location wire", () => {
     });
 
     expect(successValue(decodeRangeDiffExit, RANGE_DIFF)).toEqual(RANGE_DIFF);
+  });
+
+  it("asks for filesystem:write before changing or retrying a location", () => {
+    for (const method of [
+      WS_METHODS.conversationLocationsChange,
+      WS_METHODS.conversationLocationsRetry,
+    ]) {
+      expect(clientRpcRequiredScopes(method, undefined)).toEqual([AuthFilesystemWriteScope]);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectSessionSnapshot } from "./connectSession";
 import { NostrekaOfflineWindow } from "./offlineWindow";
@@ -124,6 +124,30 @@ describe("NostrekaOfflineWindow", () => {
       ageMs: 25 * HOUR,
       expired: true,
     });
+  });
+
+  it("publishes an expiry that passed with no timer running on refresh and on subscribe", () => {
+    const clock = makeClock();
+    const offline = new NostrekaOfflineWindow({
+      session: makeSession("offline"),
+      storage: makeMemoryStorage().store,
+      clock,
+    });
+    offline.start();
+
+    // No listener, so no expiry timer: as when the app slept through the expiry.
+    offline.recordVerifiedResume();
+    clock.wall += 25 * HOUR;
+    offline.refresh();
+    expect(offline.getSnapshot().session.expired).toBe(true);
+
+    offline.recordVerifiedResume();
+    clock.wall += 25 * HOUR;
+    const listener = vi.fn();
+    const unsubscribe = offline.subscribe(listener);
+    expect(offline.getSnapshot().session.expired).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
   });
 
   it("restores a stored verification only if it predates the wall clock, and clears on sign-out", async () => {

@@ -291,6 +291,76 @@ describe("NostrekaTetClient", () => {
     expect(client.getSnapshot().contact.status).toBe("idle");
   });
 
+  it("stops on denial for good and renders a long outage once", async () => {
+    const tet = makeTetOnlyRouter();
+    const waits = makeQueue<() => void>();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: null }),
+      storage: makeMemoryStorage().store,
+      wait: (_ms, signal) =>
+        new Promise((resolve, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
+          waits.push(resolve);
+        }),
+    });
+    let renders = 0;
+    client.subscribe(() => renders++);
+    const follow = client.followContact();
+    (await tet.next()).answer(200, { value: page("v1", ["m2"], true) });
+
+    (await tet.next()).answer(503, { error: "Reconnect to Tet." });
+    (await waits.next())();
+    const rendersWhileOffline = renders;
+    (await tet.next()).answer(503, { error: "Reconnect to Tet." });
+    (await waits.next())();
+    expect(renders).toBe(rendersWhileOffline);
+
+    const denied = nextChange(client);
+    (await tet.next()).answer(403, { error: "Unavailable through the Tet home." });
+    await denied;
+    const callsWhenDenied = tet.count;
+    expect(follow.older()).toBe(false);
+    expect(tet.count).toBe(callsWhenDenied);
+  });
+
+  it("never restores contact threads from before sign-out or from a stale saved copy", async () => {
+    let releaseLoad = () => {};
+    const loaded = new Promise<void>((resolve) => (releaseLoad = resolve));
+    const storage = makeMemoryStorage({
+      version: 1,
+      threads: [{ environmentId: HOME, threadId: "old-tet-thread" }],
+    });
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: TET_GRANT });
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: { ...storage.store, load: () => loaded.then(storage.store.load) },
+    });
+
+    // Tet has no contact yet and answers before the saved copy loads.
+    client.start();
+    const learned = nextChange(client);
+    (await tet.next()).answer(200, {
+      value: { homeEnvironmentId: HOME, available: true, spaces: [], contact: null },
+    });
+    await learned;
+    expect(storage.value).toEqual({ version: 1, threads: [] });
+    releaseLoad();
+
+    const sending = client.sendTet({
+      commandId: "8b0c2f59-3f43-4b0e-9f43-5b2a2f7e9a10",
+      text: "Hi",
+    });
+    const send = await tet.next();
+    session.emit({ phase: "signed-out", authorizedHosts: [], tetGrant: null });
+    send.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    await sending;
+    expect(client.isTetContactThread(HOME, "tet-thread")).toBe(false);
+    expect(storage.value).toBeNull();
+  });
+
   it("keeps hiding the saved contact thread after a restart while Tet is offline, until sign-out", async () => {
     // What the previous launch saved from a live catalog.
     const storage = makeMemoryStorage({
