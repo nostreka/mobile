@@ -372,7 +372,7 @@ export function ComposerEditor({
             openThreadLink(thread);
           }}
           environmentId={environmentId ?? draft.project?.environmentId}
-          projectId={draft.project?.projectId}
+          projectId={draft.project?.projectId ?? undefined}
           records={draft.context?.records}
           attachments={draft.attachments}
           onClose={() => setOpened(null)}

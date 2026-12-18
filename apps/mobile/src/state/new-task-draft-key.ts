@@ -4,6 +4,14 @@ export function newTaskDraftKey(draftId: string): string {
   return `${NEW_TASK_DRAFT_PREFIX}${draftId}`;
 }
 
+export function projectlessDraftKey(id: string) {
+  return newTaskDraftKey("projectless-" + id);
+}
+
+export function isProjectlessDraftKey(key: string) {
+  return key.startsWith("new-task:projectless-") || key.startsWith("new-task:projectless:");
+}
+
 export function isNewTaskDraftKey(draftKey: string): boolean {
   return draftKey.startsWith(NEW_TASK_DRAFT_PREFIX);
 }
@@ -15,7 +23,7 @@ export function restoredNewTaskDraftKey(messageId: string): string {
 export function parseLegacyNewTaskDraftKey(
   draftKey: string,
 ): { readonly environmentId: string; readonly projectId: string } | null {
-  if (!isNewTaskDraftKey(draftKey)) {
+  if (!isNewTaskDraftKey(draftKey) || isProjectlessDraftKey(draftKey)) {
     return null;
   }
   const scope = draftKey.slice(NEW_TASK_DRAFT_PREFIX.length);

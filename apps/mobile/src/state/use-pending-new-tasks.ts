@@ -7,7 +7,7 @@ import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   buildPendingNewTasks,
-  isQueuedCreationSending,
+  showCreationInThreadList,
   type PendingNewTask,
   type ThreadOutboxSendGate,
 } from "./pending-new-tasks-model";
@@ -82,12 +82,12 @@ export function useLaunchingThreads(
   return useMemo(() => {
     const launches = [
       ...flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter((message) =>
-        isQueuedCreationSending(message, sendGate),
+        showCreationInThreadList(message, sendGate),
       ),
       ...Object.values(outcomes).flatMap((outcome) =>
         outcome.kind === "delivered" ? [outcome.message] : [],
       ),
     ];
-    return withLaunchingThreads({ threads, launches, hiddenThreadKeys }, resolve);
+    return withLaunchingThreads({ threads, launches, hiddenThreadKeys, outcomes }, resolve);
   }, [threads, queuedMessagesByThreadKey, outcomes, hiddenThreadKeys, sendGate, resolve]);
 }

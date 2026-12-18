@@ -537,7 +537,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     }
     const params = {
       environmentId: String(environmentId),
-      ...(threadId === null ? { cwd, projectName } : { threadId: String(threadId) }),
+      ...(threadId === null ? { cwd, projectName } : { threadId: String(threadId), cwd }),
       path: path.split("/").filter((segment) => segment.length > 0),
     };
     if (threadId === null) {
@@ -928,6 +928,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     const destination = {
       environmentId: String(environmentId),
       threadId: String(threadId),
+      ...(cwd === null ? {} : { cwd }),
       path: segments,
     };
     if (directoryPath !== null) navigation.dispatch(StackActions.push("ThreadFile", destination));

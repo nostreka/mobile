@@ -8,6 +8,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import { timeline } from "../nostreka/shell";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -17,6 +18,7 @@ import {
   withLaunchingThreads,
   type PendingThreadCreation,
 } from "./pending-thread-creation";
+import { showCreationInThreadList } from "./pending-new-tasks-model";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 
 const creation: QueuedThreadMessage = {
@@ -162,6 +164,35 @@ describe("selectThreadCreationDetail", () => {
 });
 
 describe("withLaunchingThreads", () => {
+  it("keeps a projectless first send once per host until the matching shell arrives", () => {
+    const queued = { ...creation, creation: { ...creation.creation!, projectId: null } };
+    const other = { ...queued, environmentId: EnvironmentId.make("other") };
+    const launches = [queued, queued, other].filter((message) =>
+      showCreationInThreadList(message, {
+        connectedEnvironmentIds: new Set(),
+        operableEnvironmentIds: new Set(),
+        shellStatuses: new Map(),
+        retryingMessageIds: {},
+        heldMessageIds: {},
+      }),
+    );
+    const pending = withLaunchingThreads({ threads: [], launches, hiddenThreadKeys: new Set() });
+    const list = timeline(pending, "all", "", () => "live");
+    expect(list.rows.map((row) => row.value)).toEqual(["pending", "pending"]);
+    expect(list.running).toBe(0);
+    expect(timeline(pending, "running", "", () => "live").rows).toHaveLength(0);
+    expect(pending.map((thread) => thread.environmentId)).toEqual([
+      queued.environmentId,
+      other.environmentId,
+    ]);
+    const created = { ...pending[0]!, title: "Confirmed" };
+    expect(
+      withLaunchingThreads({ threads: [created], launches, hiddenThreadKeys: new Set() }).map(
+        (thread) => thread.title,
+      ),
+    ).toEqual(["Confirmed", pending[1]!.title]);
+  });
+
   it("reads as working from Send until the thread's first run arrives", () => {
     const launch = (threads: Parameters<typeof withLaunchingThreads>[0]["threads"]) =>
       withLaunchingThreads({ threads, launches: [creation], hiddenThreadKeys: new Set() });

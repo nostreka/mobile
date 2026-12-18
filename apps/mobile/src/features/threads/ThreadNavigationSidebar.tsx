@@ -36,7 +36,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
-import { useProjects } from "../../state/entities";
+import { useProjects, useHostThreads } from "../../state/entities";
 import {
   searchThreadShellsAtom,
   steadyNavigationThreadShellsAtom,
@@ -129,6 +129,7 @@ type SidebarListItem =
     };
 
 interface ThreadNavigationSidebarProps {
+  readonly inlineSearch?: boolean;
   readonly width: number;
   readonly visible: boolean;
   readonly selectedThreadKey: string | null;
@@ -152,9 +153,13 @@ interface ThreadNavigationSidebarProps {
 export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
   return (
     <ThreadPrDemandProvider visible={props.visible}>
-      <WorkspaceSidebarColumn width={props.width}>
+      {props.inlineSearch ? (
         <ThreadNavigationSidebarPane {...props} />
-      </WorkspaceSidebarColumn>
+      ) : (
+        <WorkspaceSidebarColumn width={props.width}>
+          <ThreadNavigationSidebarPane {...props} />
+        </WorkspaceSidebarColumn>
+      )}
     </ThreadPrDemandProvider>
   );
 }
@@ -206,7 +211,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = threadListActions;
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
   const pendingTasks = usePendingNewTasks();
-  const launchingThreads = useLaunchingThreads(threads);
+  const launchingThreads = useHostThreads(useLaunchingThreads(threads));
   const activeNewTask = useActiveNewTask();
   const queuedThreadKeys = useQueuedThreadKeys();
   const selectDetail = useSelectWorkspaceDetail();
@@ -755,7 +760,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         );
     }
   };
-  const header = (
+  const header = props.inlineSearch ? null : (
     <WorkspaceListHeader
       accessibilityLabel={gt`${{ appName: NOSTREKA_NAME }}, Threads`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}

@@ -93,11 +93,12 @@ export interface ThreadOutboxSendGate {
   readonly heldMessageIds: Readonly<Partial<Record<MessageId, true>>>;
 }
 
-/** The outbox drain's gate for a creation: sendable, connected, shell live, operate granted, not backing off or held. */
-export function isQueuedCreationSending(
+/** Projectless sends have no project row to hold them while the outbox waits. */
+export function showCreationInThreadList(
   message: QueuedThreadMessage,
   gate: ThreadOutboxSendGate,
 ): boolean {
+  if (message.creation?.projectId === null) return true;
   const environmentId = message.environmentId;
   return (
     isQueuedThreadCreationSendable(message) &&
@@ -125,7 +126,7 @@ export function buildPendingNewTasks(
   const tasks: PendingNewTask[] = [];
   for (const message of input.queuedMessages) {
     // Listing a creation already being sent would flash an "Unsent" row.
-    if (!message.creation || isQueuedCreationSending(message, input.sendGate)) {
+    if (message.creation?.projectId == null || showCreationInThreadList(message, input.sendGate)) {
       continue;
     }
     tasks.push({
@@ -143,7 +144,11 @@ export function buildPendingNewTasks(
     });
   }
   for (const [draftKey, draft] of Object.entries(input.drafts)) {
-    if (!isNewTaskDraftKey(draftKey) || !draft.project || !composerDraftHasUserContent(draft)) {
+    if (
+      !isNewTaskDraftKey(draftKey) ||
+      draft.project?.projectId == null ||
+      !composerDraftHasUserContent(draft)
+    ) {
       continue;
     }
     tasks.push({

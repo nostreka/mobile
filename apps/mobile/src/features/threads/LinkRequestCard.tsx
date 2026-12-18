@@ -1,3 +1,4 @@
+import { NOSTREKA_CONNECT } from "../../components/brandAssets";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
@@ -609,7 +610,7 @@ function MachineRow(props: {
     : machine.connected
       ? null
       : machine.connectOnly
-        ? "T3 Connect"
+        ? NOSTREKA_CONNECT
         : gt`Not connected`;
   return (
     <Pressable

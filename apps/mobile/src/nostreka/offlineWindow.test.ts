@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ConnectSessionSnapshot } from "./connectSession";
-import { NostrekaOfflineWindow } from "./offlineWindow";
+import { hostReadingState } from "./shell";
+import {
+  confirmedHost,
+  verificationKey,
+  NostrekaOfflineWindow,
+  TET_CONTACT_KEY,
+} from "./offlineWindow";
 import type { SandboxJsonStore } from "./sandboxStore";
 
 const HOUR = 60 * 60 * 1000;
@@ -79,6 +85,75 @@ const hostGrant = (environmentId: string, online: boolean) =>
   }) as ConnectSessionSnapshot["authorizedHosts"][number];
 
 describe("NostrekaOfflineWindow", () => {
+  it("expires a disconnected pair and a still-connected socket awaiting wake confirmation at 86400001 ms", async () => {
+    const clock = makeClock();
+    const session = makeSession("connected");
+    const storage = makeMemoryStorage();
+    const offline = new NostrekaOfflineWindow({ session, storage: storage.store, clock });
+    const pair = verificationKey("a", "pair-1");
+    const hosts = [hostGrant("b", true)];
+    offline.start();
+    session.emit({ authorizedHosts: hosts });
+    offline.updateConfirmedHosts(new Set([pair, "b"]));
+    expect(offline.getOfflineWindowState("b").expired).toBe(false);
+    const confirmed = confirmedHost(true, true);
+    offline.updateConfirmedHosts(new Set(confirmed ? ["b"] : []));
+    clock.wall += 86_400_001;
+    session.emit({ authorizedHosts: hosts });
+    const snapshot = offline.getSnapshot();
+    expect(hostReadingState(snapshot, false, "a", "pair-1", false, undefined)).toBe("expired");
+    expect(hostReadingState(snapshot, true, "b", "nostreka-connect:b", confirmed, true)).toBe(
+      "expired",
+    );
+    offline.updateConfirmedHosts(new Set([pair, "b"]));
+    session.emit({ phase: "signed-out", authorizedHosts: [] });
+    const restored = new NostrekaOfflineWindow({ session, storage: storage.store, clock });
+    await nextChange(restored);
+    expect(hostReadingState(restored.getSnapshot(), false, "a", "pair-1", false, undefined)).toBe(
+      "cached",
+    );
+    expect(restored.getOfflineWindowState("b").expired).toBe(true);
+    clock.wall += 86_400_001;
+    restored.refresh();
+    expect(hostReadingState(restored.getSnapshot(), false, "a", "pair-1", false, undefined)).toBe(
+      "expired",
+    );
+  });
+
+  it("expires the Tet contact even as the work host keeps verifying the session", () => {
+    const clock = makeClock();
+    const session = makeSession("connected");
+    const offline = new NostrekaOfflineWindow({
+      session,
+      storage: makeMemoryStorage().store,
+      clock,
+    });
+    offline.start();
+    offline.recordVerifiedResume(TET_CONTACT_KEY);
+    clock.wall += WINDOW + 1;
+    session.emit({ authorizedHosts: [hostGrant("host", true)] });
+    expect(offline.getSnapshot().session.expired).toBe(false);
+    expect(offline.getSnapshot().environments.get(TET_CONTACT_KEY)?.expired).toBe(true);
+    offline.recordVerifiedResume(TET_CONTACT_KEY);
+    expect(offline.getSnapshot().environments.get(TET_CONTACT_KEY)?.expired).toBe(false);
+  });
+
+  it("does not restore access to a revoked host when the remaining host goes offline", () => {
+    const session = makeSession("connected");
+    const offline = new NostrekaOfflineWindow({
+      session,
+      storage: makeMemoryStorage().store,
+      clock: makeClock(),
+    });
+    offline.start();
+    offline.updateConfirmedHosts(new Set(["a", "b"]));
+    session.emit({ authorizedHosts: [hostGrant("a", true), hostGrant("b", true)] });
+    session.emit({ authorizedHosts: [hostGrant("a", false)] });
+    session.emit({ phase: "offline" });
+    expect(offline.getOfflineWindowState("a").expired).toBe(false);
+    expect(offline.getOfflineWindowState("b").expired).toBe(true);
+  });
+
   it("ages by the longer of wall and monotonic time, so moving the clock cannot extend access", () => {
     const clock = makeClock();
     const session = makeSession("connecting");
@@ -86,6 +161,7 @@ describe("NostrekaOfflineWindow", () => {
     const offline = new NostrekaOfflineWindow({ session, storage: storage.store, clock });
     offline.start();
 
+    offline.updateConfirmedHosts(new Set(["env-a"]));
     session.emit({
       phase: "connected",
       authorizedHosts: [hostGrant("env-a", true), hostGrant("env-b", false)],

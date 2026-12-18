@@ -67,6 +67,7 @@ import {
   isNewTaskDraftKey,
   newTaskDraftKey,
   parseLegacyNewTaskDraftKey,
+  projectlessDraftKey,
 } from "./new-task-draft-key";
 import {
   decodeQueuedThreadMessage,
@@ -518,7 +519,7 @@ export interface ComposerDraft {
 
 export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
+  readonly projectId: ProjectId | null;
   readonly createdAt: string;
 }
 
@@ -570,7 +571,7 @@ const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
 
 const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
-  projectId: ProjectIdSchema,
+  projectId: Schema.NullOr(ProjectIdSchema),
   createdAt: Schema.String,
 });
 
@@ -806,6 +807,9 @@ export function migrateLegacyNewTaskDraft(
   now: string,
 ): readonly [key: string, draft: ComposerDraft] {
   const restored = restoreMissingComposerFileReferences(draft);
+  const oldPrefix = "new-task:projectless:";
+  if (key.startsWith(oldPrefix))
+    return [projectlessDraftKey(key.slice(oldPrefix.length)), restored];
   const legacy = draft.project === undefined ? parseLegacyNewTaskDraftKey(key) : null;
   if (legacy === null) {
     return [key, restored];
@@ -2155,7 +2159,7 @@ export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | und
 
 export function retargetNewTaskDraft(
   draftKey: string,
-  project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
+  project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId | null },
   options?: { readonly keepPullRequestWorkspace?: boolean; readonly keepWorktreeBase?: boolean },
 ): void {
   updateComposerDrafts((current) => {

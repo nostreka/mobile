@@ -1,4 +1,4 @@
-import { NOSTREKA_NAME } from "../../components/brandAssets";
+import { NOSTREKA_CONNECT, NOSTREKA_NAME } from "../../components/brandAssets";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { getMessages, msg, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -201,7 +201,7 @@ export function SettingsNotificationsRouteScreen() {
           contentContainerClassName="px-5 pt-4"
         >
           <Text className="text-base text-foreground-muted">
-            {gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
+            {gt`Notifications require ${{ product: NOSTREKA_CONNECT }} in this app build.`}
           </Text>
         </ScrollView>
       </SettingsScreen>
@@ -288,7 +288,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       if (!agentAwarenessNotificationsReady()) {
         Dialog.alert(
           gt`Couldn't finish enabling notifications`,
-          gt`Notification access was granted, but this device could not be registered with ${{ product: "T3 Connect" }}. Notifications will start once registration succeeds.`,
+          gt`Notification access was granted, but this device could not be registered with ${{ product: NOSTREKA_CONNECT }}. Notifications will start once registration succeeds.`,
         );
       }
       return;
@@ -326,7 +326,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       if (Exit.isFailure(registered) && !Cause.hasInterruptsOnly(registered.cause)) {
         Dialog.alert(
           gt`Couldn't update notifications`,
-          gt`Your choice is saved, but this device could not reach ${{ product: "T3 Connect" }}. It will apply the next time you open the app.`,
+          gt`Your choice is saved, but this device could not reach ${{ product: NOSTREKA_CONNECT }}. It will apply the next time you open the app.`,
         );
       }
     }
@@ -335,8 +335,8 @@ function ConfiguredSettingsNotificationsRouteScreen() {
 
   const promptSignIn = () => {
     Dialog.alert(
-      gt`Sign in to ${{ product: "T3 Connect" }}`,
-      gt`Live Activity updates require ${{ product: "T3 Connect" }} so relay can deliver updates to this device.`,
+      gt`Sign in to ${{ product: NOSTREKA_CONNECT }}`,
+      gt`Live Activity updates require ${{ product: NOSTREKA_CONNECT }} so relay can deliver updates to this device.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {
@@ -455,7 +455,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     } else {
       Dialog.alert(
         gt`Couldn't finish enabling activity updates`,
-        gt`This device could not be registered with ${{ product: "T3 Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
+        gt`This device could not be registered with ${{ product: NOSTREKA_CONNECT }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
       );
     }
   };

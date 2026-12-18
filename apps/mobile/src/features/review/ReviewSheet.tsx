@@ -481,6 +481,7 @@ function ReviewFileNavigator({ files, sectionId, onSelectFile, ref }: ReviewFile
 }
 
 type ReviewSheetProps = StaticScreenProps<{
+  readonly cwd?: string;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }>;
@@ -500,7 +501,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const isEnvironmentReady = environment.presentation?.connection.phase === "connected";
   const { draftMessage, draftContext } = useThreadDraftForThread({ environmentId, threadId });
   const reviewCache = useReviewCacheForThread({ environmentId, threadId });
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const { selectedThreadCwd: defaultCwd } = useSelectedThreadWorktree();
+  const selectedThreadCwd = props.route.params.cwd ?? defaultCwd;
   const topContentInset = useContentTopInset();
   const bottomContentInset = useSheetContentBottomInset();
 
@@ -512,6 +514,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
     selectSection,
     isSelectedSectionPending,
   } = useReviewSections({
+    cwd: props.route.params.cwd,
     enabled: isEnvironmentReady,
     environmentId,
     threadId,

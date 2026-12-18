@@ -1345,6 +1345,16 @@ describe("mobile composer drafts", () => {
     },
   );
 
+  it("restores both projectless key formats without inventing a host on relaunch", () => {
+    const draft = { text: "keep me", attachments: [] };
+    const key = "new-task:projectless-1234";
+    for (const saved of [key, "new-task:projectless:1234"]) {
+      const first = decodePersistedComposerState({ schemaVersion: 1, drafts: { [saved]: draft } });
+      const second = decodePersistedComposerState({ schemaVersion: 1, drafts: first.drafts });
+      expect(second.drafts).toEqual({ [key]: draft });
+    }
+  });
+
   it("migrates project-keyed new-task drafts to id keys with the project stamped in", () => {
     const now = "2026-09-05T12:00:00.000Z";
     const [key, draft] = migrateLegacyNewTaskDraft(

@@ -1,3 +1,4 @@
+import { useThreadAccess } from "../../nostreka/useReading";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { AsyncResult } from "effect/reactivity";
@@ -33,6 +34,7 @@ export function UsageLimitRecoveryCard({
   const m = useMessages();
   const gt = useGT();
   const updateMetadata = useAtomCommand(threadEnvironment.updateMetadata);
+  const { canOperate } = useThreadAccess(environmentId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const resetAt = thread.runtime?.usageLimitResetAt ?? null;
@@ -94,7 +96,7 @@ export function UsageLimitRecoveryCard({
       snoozedUntil: thread.snoozedUntil,
     }) && !resetPassed;
   async function toggle(action: "resume" | "snooze") {
-    if (!resetAt || !runId || !canSchedule) return;
+    if (!resetAt || !runId || !canSchedule || !canOperate || pending) return;
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
       setError(gt`The reset time has passed. Retry the thread manually.`);
       return;
@@ -205,12 +207,12 @@ export function UsageLimitRecoveryCard({
                         ? gt`Resume now`
                         : gt`Resume at reset`
                   }
-                  disabled={pending}
+                  disabled={!canOperate || pending}
                   onPress={() => void toggle("resume")}
                 />
                 <RecoveryAction
                   label={snoozed ? gt`Wake now` : gt`Snooze until reset`}
-                  disabled={pending || (!snoozed && resetPassed)}
+                  disabled={!canOperate || pending || (!snoozed && resetPassed)}
                   onPress={() => void toggle("snooze")}
                 />
               </>

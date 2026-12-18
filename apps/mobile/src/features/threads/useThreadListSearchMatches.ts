@@ -15,6 +15,8 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { useMemo, useState } from "react";
 
+import { liveSearchHosts } from "../../nostreka/shell";
+import { useReading } from "../../nostreka/useReading";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadSearch } from "../../state/queries";
 
@@ -61,7 +63,8 @@ export function useThreadListSearchMatches(input: {
             return label === undefined ? [] : [[environmentId, label]];
           }),
         );
-  const search = useThreadSearch(input.environmentIds, input.query, {
+  const { state } = useReading();
+  const search = useThreadSearch(liveSearchHosts(input.environmentIds, state), input.query, {
     ...(input.projectRefs === null
       ? {}
       : { projectIdsByEnvironment: groupProjectIdsByEnvironment(input.projectRefs) }),

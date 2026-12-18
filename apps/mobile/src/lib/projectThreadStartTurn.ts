@@ -21,8 +21,8 @@ import type { MessageResolver } from "../i18n/messages";
 import type { UploadedMobileAttachment } from "./attachmentUpload";
 
 export interface ProjectThreadStartTurnSpec {
-  readonly projectId: ProjectId;
-  readonly projectCwd: string;
+  readonly projectId: ProjectId | null;
+  readonly projectCwd: string | null;
   readonly threadId: string;
   readonly commandId: string;
   readonly messageId: string;
@@ -50,7 +50,7 @@ export function buildProjectThreadStartTurnInput(
     { text: spec.titleText ?? spec.text, attachments: spec.uploadedAttachments },
     resolve,
   );
-  const isWorktree = spec.workspaceMode === "worktree";
+  const isWorktree = spec.workspaceMode === "worktree" && spec.projectCwd !== null;
   return {
     commandId: CommandId.make(spec.commandId),
     creationSource: "mobile" as const,

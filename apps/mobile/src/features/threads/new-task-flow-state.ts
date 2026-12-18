@@ -85,7 +85,7 @@ export function resolveRouteDraft(input: {
   readonly routeDraftId: string | undefined;
   readonly draftsLoaded: boolean;
   readonly stamp:
-    | { readonly environmentId: EnvironmentId; readonly projectId: ProjectId }
+    | { readonly environmentId: EnvironmentId; readonly projectId: ProjectId | null }
     | undefined;
   readonly projects: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -105,6 +105,7 @@ export function resolveRouteDraft(input: {
   if (!isNewTaskDraftKey(routeDraftId) || stamp === undefined) {
     return bound ? { kind: "none" } : { kind: "missing" };
   }
+  if (stamp.projectId === null) return { kind: "none" };
   // The stamped project must be loaded: the composer falls back to the
   // environment's first project otherwise, and the draft would be sent
   // somewhere the user never chose.

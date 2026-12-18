@@ -1,3 +1,8 @@
+import { use } from "react";
+import { ProTools, type useProLocations } from "../../nostreka/ProTools";
+import { useCacheLabel, useReading } from "../../nostreka/useReading";
+import { ConversationContext } from "../../nostreka/conversationContext";
+import { ConversationHeader } from "../../nostreka/ConversationHeader";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
@@ -49,6 +54,8 @@ export function ThreadHeader(props: {
   readonly activityMenu?: AppBarMenu | null;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
+  readonly live?: boolean;
+  readonly workspace?: ReturnType<typeof useProLocations>;
   readonly hasThreadCwd: boolean;
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
@@ -163,27 +170,64 @@ export function ThreadHeader(props: {
       : (gitMenu ?? props.activityMenu);
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
-  const bar = (
-    <AppBar
-      title={props.title}
-      titleMenu={{ items: titleMenu, paneWidth: panes.contentPaneWidth }}
-      subtitle={props.subtitle}
-      subtitleAccent={props.subtitleAccent}
-      onBackToList={goBack}
-      backInSplitView={
-        props.onReturnToThread
-          ? {
-              accessibilityLabel: gt`Return to chat`,
-              icon: "chevron.left",
-              onPress: props.onReturnToThread,
-            }
-          : undefined
-      }
-      actions={actions}
-      menus={menus}
-      hideBottomBorder
-    />
-  );
+  const conversation = use(ConversationContext);
+  const { verifiedAt } = useReading();
+  const cached = useCacheLabel(verifiedAt(environmentId));
+  const host = serverConfig?.environment.label ?? props.subtitle;
+  const permission = canOperate ? gt`Can operate` : gt`Read only`;
+  const bar =
+    conversation && !props.draft ? (
+      <ConversationHeader
+        title={props.title}
+        subtitle={
+          !props.live
+            ? cached
+            : conversation.pro
+              ? [host, permission].filter(Boolean).join(" · ")
+              : props.subtitleAccent
+                ? props.subtitle
+                : undefined
+        }
+        onBack={props.onReturnToThread ?? goBack}
+        tools={
+          props.live && props.workspace ? (
+            <ProTools
+              environmentId={environmentId}
+              threadId={String(props.gitControls.threadId)}
+              workspace={props.workspace}
+              items={[
+                ...titleMenu,
+                ...(props.workspace.allowDefaultActions &&
+                !props.workspace.locations.isPending &&
+                !props.workspace.locations.error
+                  ? menus.flatMap((item) => item.items)
+                  : (props.activityMenu?.items ?? [])),
+              ]}
+            />
+          ) : null
+        }
+      />
+    ) : (
+      <AppBar
+        title={props.title}
+        titleMenu={{ items: titleMenu, paneWidth: panes.contentPaneWidth }}
+        subtitle={props.subtitle}
+        subtitleAccent={props.subtitleAccent}
+        onBackToList={goBack}
+        backInSplitView={
+          props.onReturnToThread
+            ? {
+                accessibilityLabel: gt`Return to chat`,
+                icon: "chevron.left",
+                onPress: props.onReturnToThread,
+              }
+            : undefined
+        }
+        actions={actions}
+        menus={menus}
+        hideBottomBorder
+      />
+    );
   if (!thread || !customFor || customFor !== snoozeKey) return bar;
   return (
     <>

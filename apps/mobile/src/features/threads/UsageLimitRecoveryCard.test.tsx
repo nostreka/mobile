@@ -32,6 +32,10 @@ vi.mock("../../components/ui/Button", () => ({
     </button>
   ),
 }));
+const canOperate = vi.hoisted(() => vi.fn(() => true));
+vi.mock("../../nostreka/useReading", () => ({
+  useThreadAccess: () => ({ canOperate: canOperate() }),
+}));
 vi.mock("../../state/threads", () => ({ threadEnvironment: { updateMetadata: {} } }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 
@@ -55,6 +59,26 @@ function failedThread(
 }
 
 describe("UsageLimitRecoveryCard", () => {
+  it("disables resume and snooze while the host is unconfirmed or offline", () => {
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    vi.useFakeTimers({ now: 0 });
+    canOperate.mockReturnValueOnce(false);
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+    act(() =>
+      root.render(
+        <UsageLimitRecoveryCard
+          thread={failedThread(new Date(DAY_MS).toISOString(), CHATGPT_USAGE_LIMIT_CODE)}
+          environmentId={"env-1" as EnvironmentId}
+        />,
+      ),
+    );
+    expect(
+      [...container.querySelectorAll("button:disabled")].map((button) => button.textContent),
+    ).toEqual(["Resume at reset", "Snooze until reset"]);
+  });
+
   // Older servers report ChatGPT sharing limits as provider errors and may store a reset.
   it.each([
     [CHATGPT_USAGE_LIMIT_CODE, "usage_limit", null, ["Manage usage"]],

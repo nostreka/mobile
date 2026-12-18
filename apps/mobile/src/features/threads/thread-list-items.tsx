@@ -11,7 +11,6 @@ import {
   THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME,
   THREAD_LIST_SIDEBAR_ROW_STYLE,
   selectedThreadRowColors,
-  getThreadListNewBranchMenuTitle,
   getThreadListRowAppearance,
 } from "./thread-list-row-appearance";
 import { RowPressable } from "../../components/ui/RowPressable";
@@ -1790,15 +1789,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             } satisfies MenuAction,
           ]
         : []),
-      ...(thread.branch && thread.projectId
-        ? [
-            {
-              id: "new-thread-on-branch",
-              title: getThreadListNewBranchMenuTitle(thread.branch, m),
-              image: "square.and.pencil",
-            },
-          ]
-        : []),
+      { id: "new-thread", title: gt`New thread`, image: "square.and.pencil" },
     ];
     const handOffActions: MenuAction[] = [
       ...(canContinueElsewhere
@@ -1910,8 +1901,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     gt,
     m,
     swipeActions.secondary,
-    thread.projectId,
-    thread.branch,
   ]);
   const handleMenuAction = useCallback(
     ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
@@ -1919,7 +1908,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         onStartMultiSelect?.(thread);
         return;
       }
-      if (nativeEvent.event === "new-thread-on-branch") onNewThreadOnBranch(thread);
+      if (nativeEvent.event === "new-thread") onNewThreadOnBranch(thread);
       if (nativeEvent.event === "group:new") addThreadToNewGroup(thread, m);
       if (nativeEvent.event === "group:remove") removeThreadFromGroup(thread, m);
       if (nativeEvent.event.startsWith("group:join:")) {

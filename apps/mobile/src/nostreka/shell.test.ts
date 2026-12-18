@@ -1,0 +1,225 @@
+import {
+  buildThreadFeed,
+  deriveThreadFeedPresentation,
+} from "@t3tools/client-runtime/work-log/thread-feed";
+import {
+  EnvironmentId,
+  MessageId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { it, expect } from "vite-plus/test";
+import { makeThreadShellFixture } from "../test-fixtures";
+import {
+  liveSearchHosts,
+  timelineOfflineNotice,
+  proWorkspace,
+  feedVisibility,
+  hostReadingState,
+  threadAccess,
+  readingState,
+  timeline,
+  visibleHostThreads,
+} from "./shell";
+
+it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
+  const a = EnvironmentId.make("a");
+  const b = EnvironmentId.make("b");
+  const ask = makeThreadShellFixture({
+    id: ThreadId.make("shared"),
+    title: "Confirm",
+    environmentId: a,
+    hasPendingUserInput: true,
+    latestUserMessageAt: "2026-01-03T00:00:00Z",
+  });
+  const run = makeThreadShellFixture({
+    id: ThreadId.make("run"),
+    title: "Generate",
+    connectionPhase: "connected",
+    environmentId: b,
+    remoteWorking: true,
+    latestUserMessageAt: "2026-01-04T00:00:00Z",
+  });
+  const stale = makeThreadShellFixture({
+    id: ThreadId.make("old"),
+    title: "Read",
+    environmentId: EnvironmentId.make("offline"),
+    remoteWorking: true,
+    latestUserMessageAt: "2026-01-02T00:00:00Z",
+  });
+  const state = (id: string) => (id === "offline" ? ("cached" as const) : ("live" as const));
+  const threads = visibleHostThreads(
+    [stale, ask, { ...ask, environmentId: b }, run],
+    [{ environmentId: b, threadId: ask.id }],
+    state,
+  );
+  const all = timeline(threads, "all", "", state);
+  expect([all.questions, all.running]).toEqual([1, 1]);
+  expect(all.rows.map((row) => row.value)).toEqual(["running", "questions", "offline"]);
+  expect(timeline(threads, "questions", "", state).rows.map((row) => row.thread)).toEqual([ask]);
+  expect(timeline(threads, "running", "", state).rows.map((row) => row.thread)).toEqual([run]);
+});
+
+it("counts a running question in both filters while searching only live computers", () => {
+  const state = (id: string) => (id === "awake" ? ("live" as const) : ("cached" as const));
+  const thread = makeThreadShellFixture({
+    id: ThreadId.make("question"),
+    title: "Generating",
+    environmentId: EnvironmentId.make("awake"),
+    remoteWorking: true,
+    hasPendingUserInput: true,
+  });
+  for (const filter of ["questions", "running"] as const) {
+    const list = timeline([thread], filter, "", state);
+    expect([list.questions, list.running, list.rows.length]).toEqual([1, 1, 1]);
+  }
+  expect(liveSearchHosts(["sleeping", "awake"], state)).toEqual(["awake"]);
+  expect(visibleHostThreads([thread], null, state)).toEqual([]);
+});
+
+it("names only the affected computer in a partial timeline and distinguishes all offline", () => {
+  const hosts = [
+    { environmentId: "a", environmentLabel: "Office", displayUrl: "host:13774" },
+    { environmentId: "b", environmentLabel: "Home", displayUrl: "host:13773" },
+  ];
+  expect(timelineOfflineNotice(hosts, (id) => (id === "a" ? "live" : "expired"))).toBe(
+    "Offline · Home\nReconnect to refresh cached threads.",
+  );
+  expect(timelineOfflineNotice(hosts, () => "cached")).toBe(
+    "All computers are offline. Reconnect to refresh cached threads.",
+  );
+  expect(timelineOfflineNotice(hosts, () => "live")).toBeNull();
+  const sameName = hosts.map((host) => ({ ...host, environmentLabel: "hephaistos" }));
+  expect(timelineOfflineNotice(sameName, (id) => (id === "a" ? "live" : "cached"))).toContain(
+    "hephaistos (host:13773)",
+  );
+});
+
+it("hides expired cached data per computer and across a disconnected session", () => {
+  const fresh = { lastVerifiedAtMs: 0, ageMs: 1, expired: false, windowMs: 86400000 };
+  const expired = { ...fresh, ageMs: 86400001, expired: true };
+  const window = {
+    session: fresh,
+    environments: new Map([
+      ["a", fresh],
+      ["b", expired],
+    ]),
+  };
+  expect(readingState(window, true, "a")).toBe("cached");
+  expect(readingState(window, true, "b")).toBe("expired");
+  expect(readingState(window, true, "b", true)).toBe("live");
+  expect(readingState(window, false, "a", true)).toBe("cached");
+  expect(readingState({ ...window, session: expired }, false, "a", true)).toBe("expired");
+});
+
+it("keeps directly paired hosts readable across sign-out but rejects revoked Connect grants", () => {
+  const expired = { lastVerifiedAtMs: null, ageMs: null, expired: true, windowMs: 86400000 };
+  const window = { session: expired, environments: new Map() };
+  expect(hostReadingState(window, false, "a", "pair-1", true, undefined)).toBe("live");
+  expect(hostReadingState(window, false, "a", "pair-1", false, undefined)).toBe("expired");
+  expect(hostReadingState(window, false, "a", "nostreka-connect:a", true, undefined)).toBe(
+    "expired",
+  );
+  const fresh = { ...expired, expired: false };
+  expect(
+    hostReadingState(
+      { session: fresh, environments: new Map([["a", fresh]]) },
+      true,
+      "a",
+      "nostreka-connect:a",
+      true,
+      undefined,
+    ),
+  ).toBe("expired");
+});
+
+it("blocks queue and approvals until verified, and removes access to cached diffs on expiry", () => {
+  expect(threadAccess("live", false, true, true).canOperate).toBe(true);
+  expect(threadAccess("live", true, true, true).live).toBe(false);
+  expect(threadAccess("live", false, true, false).canOperate).toBe(false);
+  expect(threadAccess("cached", false, true, true)).toEqual({
+    readable: true,
+    live: false,
+    canOperate: false,
+  });
+  expect(threadAccess("expired", false, true, true)).toEqual({
+    readable: false,
+    live: false,
+    canOperate: false,
+  });
+  expect(threadAccess("live", false, false, true).readable).toBe(false);
+});
+
+it("targets the selected repo and removes default-only actions for other and reference locations", () => {
+  const primary = { location: { id: "a", cwd: "/a" }, attachment: { role: "working" } };
+  const other = { location: { id: "b", cwd: "/b" }, attachment: { role: "working" } };
+  expect(proWorkspace([primary, other], "b", "/a")).toEqual({
+    active: other,
+    cwd: "/b",
+    allowDefaultActions: false,
+  });
+  expect(
+    proWorkspace([{ ...primary, attachment: { role: "reference" } }], null, "/a")
+      .allowDefaultActions,
+  ).toBe(false);
+  expect(proWorkspace([], null, "/a")).toMatchObject({ cwd: "/a", allowDefaultActions: true });
+});
+
+it("keeps the answer in Chat and restores tool activity in Pro on the same feed", () => {
+  const threadId = ThreadId.make("thread");
+  const runId = RunId.make("run");
+  const time = DateTime.makeUnsafe("2026-01-01T00:00:00Z");
+  const base = {
+    threadId,
+    runId,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    status: "completed" as const,
+    title: null,
+    startedAt: time,
+    completedAt: time,
+    updatedAt: time,
+  };
+  const items: OrchestrationV2TurnItem[] = [
+    {
+      ...base,
+      id: TurnItemId.make("tool"),
+      ordinal: 0,
+      type: "dynamic_tool",
+      toolName: "read",
+      input: {},
+      output: {},
+    },
+    {
+      ...base,
+      id: TurnItemId.make("answer"),
+      ordinal: 1,
+      type: "assistant_message",
+      messageId: MessageId.make("answer"),
+      text: "Done",
+      streaming: false,
+    },
+  ];
+  const feed = buildThreadFeed(
+    items.map((item, position) => ({
+      position,
+      item,
+      visibility: "local",
+      sourceThreadId: threadId,
+      sourceItemId: item.id,
+    })),
+  );
+  const rows = (pro: boolean) =>
+    deriveThreadFeedPresentation(feed, null, new Set([runId]), new Set(), null, false, undefined, {
+      toolCallVisibility: feedVisibility(pro),
+      revealedMessageId: null,
+    });
+  expect(rows(false)).toMatchObject([{ type: "message", message: { text: "Done" } }]);
+  expect(rows(true).map((row) => row.type)).toContain("activity-group");
+});

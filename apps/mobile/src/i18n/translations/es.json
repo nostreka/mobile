@@ -7217,36 +7217,16 @@
     " para conectarte."
   ],
   "061db4286660c980": "Este dispositivo no tiene conexión",
-  "7ada273df5553bca": "Este dispositivo aún está cargando su inicio de sesión de T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está esperando a que alguien apruebe este dispositivo"],
-  "48914c27b7c236c1": [["host"], " ejecuta una versión antigua de T3 Code"],
   "1264a8595d7f54c0": "El reloj de este dispositivo no está en hora",
-  "7f1fbbeca06af652": [["host"], " no está vinculado a tu cuenta de T3 Connect"],
-  "a74cb03733de05dd": "T3 Connect devolvió un error",
   "9cb566bb725d2984": ["El túnel de ", ["host"], " aún se está configurando"],
-  "57dea97fc7fb406f": ["T3 Connect no está activado en ", ["host"]],
   "ec84381209552a7a": ["El túnel de ", ["host"], " no tiene conexión"],
-  "ff7dd3aab2eb7853": ["El túnel funciona, pero T3 Code en ", ["host"], " no respondió"],
-  "d5e292bd317ce0f5": ["T3 Code en ", ["host"], " envió una respuesta inesperada"],
   "1eaee247ae41504e": ["No se pudo resolver la dirección del túnel de ", ["host"]],
   "e10f24b8aaffb6cc": ["Falló la conexión segura con el túnel de ", ["host"]],
   "89afd6fd3f7e1da0": ["El túnel de ", ["host"], " rechazó la conexión"],
   "b55a208cde6310e5": [["host"], " no respondió a tiempo"],
   "0e7c41f9168ff3d4": "Este dispositivo no pudo preparar la conexión",
-  "232d79ff914c910d": "T3 Connect no aceptó el inicio de sesión de este dispositivo",
-  "c987a6d0235cc6c4": "Este dispositivo no puede acceder a T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo no puede acceder al túnel de ", ["host"]],
-  "5ec39810fe974f5c": ["T3 Connect no pudo acceder al túnel de ", ["host"]],
-  "51ae508ed80acee6": ["T3 Code en ", ["host"], " no aceptó este dispositivo"],
-  "0bdc021cb93821d7": ["T3 Code en ", ["host"], " no respondió"],
-  "bb54c41bcdcd711b": [
-    "En ",
-    ["host"],
-    ", revisa Ajustes > Compartir y acceso o ejecuta `t3 connect status`."
-  ],
-  "b3fb340aca1c3cf1": "Conecta este dispositivo a internet. T3 Code se vuelve a conectar solo.",
-  "6c121f1343c70355": "Espera un momento. T3 Code lo reintenta solo.",
-  "50aa3d832d08ed63": "Si sigue esperando, recarga o reinicia T3 Code en este dispositivo.",
   "d8acbd125d2486c5": [
     "En un dispositivo ya conectado a ",
     ["host"],
@@ -7259,45 +7239,24 @@
     ["host"],
     ", abre Ajustes > Compartir y acceso y aprueba este dispositivo."
   ],
-  "f3e316ff9ac84c8f": [
-    "O ejecuta `t3 auth connect-device approve ",
-    ["code"],
-    "` en ",
-    ["host"],
-    "."
-  ],
-  "2cdb53a074eaf3e2": ["Actualiza T3 Code en ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Activa la fecha y hora automáticas en este dispositivo y en ",
     ["host"],
     ", y vuelve a intentarlo."
   ],
-  "959db46811a67482": "Comprueba que este dispositivo ha iniciado sesión en la misma cuenta de T3 Connect que el host.",
-  "08623649139481e8": ["En ", ["host"], ", abre Ajustes > Compartir y acceso y activa T3 Connect."],
-  "5aa542d96a0586e4": "Espera un minuto. T3 Code lo reintenta solo.",
-  "da20a85d67fc4a71": "Espera unos minutos. T3 Code lo reintenta solo.",
   "e3f82d69d5f4af68": "Si sigue fallando, copia el diagnóstico e infórmalo.",
-  "22c061bbf746d551": [
-    "Asegúrate de que ",
-    ["host"],
-    " está activo y de que T3 Code se está ejecutando en él."
-  ],
   "39eb7a38b5f05efa": [
     "Una VPN o un nodo de salida de Tailscale en ",
     ["host"],
     " puede bloquear el túnel (puerto 7844). Desactívalo o permite el túnel."
   ],
-  "3819e28f9f4791d8": ["Abre o reinicia T3 Code en ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Asegúrate de que ", ["host"], " está activo y conectado."],
-  "66be29976146fa46": "Reinicia T3 Code en este dispositivo.",
   "a06bdd94d9a766d7": [
     "Si sigue fallando, quita ",
     ["host"],
     " de este dispositivo y vuelve a añadirlo."
   ],
-  "a300aff809415eee": "Cierra sesión en T3 Connect y vuelve a iniciarla.",
   "e074b845dd506894": "Comprueba la conexión a internet de este dispositivo.",
-  "886730f4461ac81a": "Una VPN, un firewall o un bloqueador de anuncios en este dispositivo puede bloquear T3 Connect.",
   "78e71c35396e1200": "Una VPN, un firewall o un filtro DNS en este dispositivo puede bloquear el túnel.",
   "1a91e028fcc66d25": "Prueba otra red o añade una ruta directa, como una dirección de Tailscale.",
   "a13e24621d73dee1": [
@@ -7307,10 +7266,8 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Asegúrate de que T3 Code se está ejecutando en ", ["host"], "."],
   "908211dc25baaa25": "Vuelve a intentarlo. Si sigue fallando, copia el diagnóstico.",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code en ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Estado HTTP",
   "5097e97ca9105f0b": "Intentos",
@@ -8077,7 +8034,13 @@
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "1bd9dfcadea4c554": ["Ejecutando ", ["groups"]],
   "5caab9cd43475707": ["Esperándote · ", ["kind"]],
-  "ece450a743ee54dc": ["Esperándote · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Te necesita",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
   "d0a56145cb89b208": "Esperando a un subagente",
@@ -11380,14 +11343,8 @@
   "7464b878a45eda77": "Los registros de fallos al iniciar solo se guardan en las compilaciones de la tienda y de TestFlight.",
   "b769ecfb64585798": "Informes de fallos",
   "dc7bb245682702c3": "Enviar informes de fallos",
-  "e98d7b1583b5057c": [
-    "Cuando la app se conecta a un ordenador mediante ",
-    ["product"],
-    ", envía al equipo de T3 Code cuánto tardó cada paso, el tipo de error, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
-  ],
   "93eb8ae0bf209025": "Leyendo el registro de fallos…",
   "4429ccae147b2b2f": "Pega el informe en una incidencia de GitHub. Contiene la versión de la app, el mensaje de error de JavaScript y la pila de componentes. Los mensajes de error pueden citar valores de la app, así que revísalo antes de compartirlo.",
-  "58df920ec2681250": "Cuando la app falla o encuentra un error, envía al equipo de T3 Code el mensaje de error, la traza de la pila, la versión de la app y el modelo y la versión del sistema del dispositivo. Cada inicio también envía tiempos de arranque. Los informes llevan un ID aleatorio para esta instalación.",
   "1dd993097b000338": "No se pudo mostrar el diff",
   "9f5803fbf9c4c9f2": "Prueba a cargar de nuevo la vista del diff.",
   "6303d25312581389": "Reintentar diff",
@@ -13133,7 +13090,6 @@
   "898d04352debc06e": "Abre el hilo",
   "a94f4f487f873c7c": "Borrador",
   "79e1c2414afe8ab5": "Se envía al reconectar",
-  "b0ee53f27b5d15c8": ["Nuevo hilo en ", ["branch"]],
   "ae34c537dfc5679e": "Agente gestionado por el proveedor",
   "dcdf040dcbb09692": "Reintentar la preparación del espacio de trabajo",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
@@ -13726,7 +13682,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",
@@ -13753,23 +13716,7 @@
   "d026e4c5624bd14c": ["Fijar ", ["title"]],
   "4b3c32488aeb6888": ["La sesión de este dispositivo en ", ["host"], " caducó"],
   "4f999b756625e3c9": ["El acceso de este dispositivo a ", ["host"], " fue revocado"],
-  "2c0262f6931c8c4d": [
-    "T3 Code en ",
-    ["host"],
-    " no recibió el inicio de sesión de este dispositivo"
-  ],
-  "96b19540d3b0d48b": "T3 Connect rechazó la prueba de inicio de sesión de este dispositivo",
-  "133b5b6c6db541b9": [
-    "T3 Code en ",
-    ["host"],
-    " rechazó la prueba de inicio de sesión de este dispositivo"
-  ],
   "99764ff16fb386f2": ["Este dispositivo no tiene permiso para acceder a ", ["host"]],
-  "f121312ffb55e385": [
-    "La sesión de este dispositivo en ",
-    ["host"],
-    " caducó. Reintenta o cierra sesión en T3 Connect y vuelve a iniciar sesión."
-  ],
   "296de0abdaad2844": [
     "La sesión de este dispositivo en ",
     ["host"],
@@ -13798,16 +13745,10 @@
     ["host"],
     "."
   ],
-  "2e7dc4607c528a79": "Reintenta. Si sigue fallando, cierra sesión en T3 Connect y vuelve a iniciar sesión.",
   "f6b8265f592c9ff9": [
     "Reintenta. Si sigue fallando, revisa cualquier proxy entre este dispositivo y ",
     ["host"],
     ", o empareja este dispositivo de nuevo."
-  ],
-  "cfce15ec99663778": [
-    "El inicio de sesión de este dispositivo en ",
-    ["host"],
-    " no concede el acceso necesario. Reintenta o cierra sesión en T3 Connect y vuelve a iniciar sesión."
   ],
   "be9c037310085460": [
     "El inicio de sesión de este dispositivo en ",
@@ -13815,11 +13756,6 @@
     " no concede el acceso necesario. Emparéjalo de nuevo con un enlace de emparejamiento de ",
     ["host"],
     " que incluya los permisos necesarios."
-  ],
-  "a424fe10a4cfed9d": [
-    "T3 Code en ",
-    ["host"],
-    " no aceptó el inicio de sesión de este dispositivo. Reintenta o cierra sesión en T3 Connect y vuelve a iniciar sesión."
   ],
   "57b997ea239b01eb": "El entorno no recibió credenciales para esta solicitud.",
   "4e35f20768655e8d": "La sesión del entorno ha caducado.",
@@ -14149,7 +14085,6 @@
   "392aee0f679754d8": "Cerraste sesión en T3 Connect durante el emparejamiento.",
   "7277ba8fdbec9bf4": "emparejado directamente",
   "e5b172ccc7d67441": "Emparejado directamente",
-  "58e50732a57c3e94": "Se elimina cuando cierras sesión en T3 Connect o cambias de cuenta.",
   "5a6ecd53c23f1ef1": [["address"], " · emparejado directamente"],
   "d26940b4c84bc412": "No se pudo emparejar directamente",
   "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento.",
@@ -14507,5 +14442,143 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "9257b06619db825a": [
+    "Prepara el contexto mientras el agente trabaja con ",
+    ["providers"],
+    ". En ",
+    ["openCode"],
+    ", los cambios se aplican la próxima vez que Nostreka AI inicia el servidor. En pruebas con Codex, las pausas pasaron de 7–8 segundos a unos 20 ms. Codex necesita compactación remota v2 y aplica los cambios en el siguiente turno."
+  ],
+  "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
+  "a8085dafb74a001e": "Connect a computer to send",
+  "bc6d7c6f8a892c2c": "Computer",
+  "04dabc257b87d035": [
+    "Cuando la app se conecta a un ordenador mediante ",
+    ["product"],
+    ", envía al equipo de Nostreka AI cuánto tardó cada paso, el tipo de error, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
+  ],
+  "995e0ac3e7b7edc9": "Cuando la app falla o encuentra un error, envía al equipo de Nostreka AI el mensaje de error, la traza de la pila, la versión de la app y el modelo y la versión del sistema del dispositivo. Cada inicio también envía tiempos de arranque. Los informes llevan un ID aleatorio para esta instalación.",
+  "80eea8bf570080ab": "Review",
+  "cbc8c349c33c0b8b": "More",
+  "6e35f9ef9bf19209": "Reference",
+  "0b1aed47e0f18560": "No attached locations",
+  "96d8f9fffa133370": "Show question",
+  "2809aeaf6482b9b8": "Your answer",
+  "fd519610d7264524": "Could not send your answer.",
+  "0c74d1bfbb308dbd": "Answer",
+  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "c56a4580f0c9da13": "Connect to give this device access to Tet.",
+  "d99136a4ca38b013": "Access denied",
+  "047f62321e538983": "Reconnect to refresh",
+  "13de75e54231d1f7": "Live",
+  "a4d91bc0a1e947e0": "Nostreka Connect",
+  "3bff4a8f46aeb986": "Load older messages",
+  "7566f56ca0c89f26": "Cancel queued message",
+  "83905fcc2d3a9d62": "Message Tet",
+  "d7d74ac6a9f96f6a": "Stop",
+  "a30cf22729b62ba6": "Queue",
+  "cc61c0e08d01bcfe": "All",
+  "cf89c8609f7d9be1": "Questions",
+  "8e87a705b94895b2": "Running",
+  "c622afd991021d67": "Reconnect to refresh cached threads.",
+  "0f5b427987aa98b9": "Draft",
+  "a4758da622191505": "No questions",
+  "7bdb30c106f8f080": "No running threads",
+  "53a8473c6782e4a9": "No threads",
+  "a400c4040bb2a105": "Approval",
+  "cd510d9826cff631": "Question",
+  "33db9717f03232b4": "Unread",
+  "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "02f197645a3b43fa": "Incomplete history",
+  "a6ad4bd4a7fdbbef": "Locations",
+  "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7f99ddf764e1c1fd": "Back to changes",
+  "2d7d1b0c9cbc05bf": "Partial diff",
+  "d3c19fd240e2519d": "Can operate",
+  "4a4069fc71b25dbe": "Open Tet",
+  "43a4281c909199c9": "Working",
+  "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet rechazó esta solicitud.",
+  "a77fe3daa382b75b": "Comprobar entrega",
+  "7b4d5ff5d7450e94": "Aún no se ha confirmado la entrega.",
+  "762bfaea14ee061e": "Conservar borrador",
+  "fd63da44fea15141": "¿Dejar de intentar enviar este mensaje?",
+  "e95395a085612abe": "Tu borrador actual se quedará aquí. Es posible que Tet ya haya recibido el mensaje. Si lo vuelves a enviar, podría llegar por duplicado.",
+  "2548a980fdaae9bb": "No se pudo guardar el borrador.",
+  "b52a00496e738bba": "Este dispositivo aún está cargando su inicio de sesión de Nostreka Connect",
+  "30963e2f7193ae31": [["host"], " ejecuta una versión antigua de Nostreka AI"],
+  "0dee47e8740a5166": ["Nostreka Connect no está activado en ", ["host"]],
+  "9728fc8b92443809": ["El túnel funciona, pero Nostreka AI en ", ["host"], " no respondió"],
+  "4f78297a0cd0d082": ["Nostreka AI en ", ["host"], " envió una respuesta inesperada"],
+  "9f90c2fe01c91c03": "Nostreka Connect no aceptó el inicio de sesión de este dispositivo",
+  "c15bbda41be8de62": "Este dispositivo no puede acceder a Nostreka Connect",
+  "85520a0587fe7f1d": ["Nostreka Connect no pudo acceder al túnel de ", ["host"]],
+  "39c8df68fcf15033": "Conecta este dispositivo a internet. Nostreka AI se vuelve a conectar solo.",
+  "2243b1069bc7a35d": "Espera un momento. Nostreka AI lo reintenta solo.",
+  "426eba8c8ab1ad88": "Si sigue esperando, recarga o reinicia Nostreka AI en este dispositivo.",
+  "02403383f610c873": ["Actualiza Nostreka AI en ", ["host"], "."],
+  "52a92b4f6b68a734": [
+    "La sesión de este dispositivo en ",
+    ["host"],
+    " caducó. Reintenta o cierra sesión en Nostreka Connect y vuelve a iniciar sesión."
+  ],
+  "44c8ef2ac98a2294": [
+    "Asegúrate de que ",
+    ["host"],
+    " está activo y de que Nostreka AI se está ejecutando en él."
+  ],
+  "d3564b7d7b0142b3": ["Abre o reinicia Nostreka AI en ", ["host"], "."],
+  "c6bfcdc28a94c244": "Reinicia Nostreka AI en este dispositivo.",
+  "3aba35ae7db6ed44": "Cierra sesión en Nostreka Connect y vuelve a iniciarla.",
+  "012110f5418312a8": "Una VPN, un firewall o un bloqueador de anuncios en este dispositivo puede bloquear Nostreka Connect.",
+  "87c4e0a2427dda62": [
+    "El inicio de sesión de este dispositivo en ",
+    ["host"],
+    " no concede el acceso necesario. Reintenta o cierra sesión en Nostreka Connect y vuelve a iniciar sesión."
+  ],
+  "228e50b5bbc657f1": ["Asegúrate de que Nostreka AI se está ejecutando en ", ["host"], "."],
+  "d99fe7c2267c2d30": ["Nostreka AI en ", ["host"]],
+  "46bf627d3dd71015": [
+    "Nostreka AI en ",
+    ["host"],
+    " no recibió el inicio de sesión de este dispositivo"
+  ],
+  "dd23012610df4e73": "Nostreka Connect rechazó la prueba de inicio de sesión de este dispositivo",
+  "df12b567d44be62a": [
+    "Nostreka AI en ",
+    ["host"],
+    " rechazó la prueba de inicio de sesión de este dispositivo"
+  ],
+  "3df1d63360ea7cfe": [["host"], " no está vinculado a tu cuenta de Nostreka Connect"],
+  "ee9faea848fcc9b8": "Nostreka Connect devolvió un error",
+  "d173478e9a44fd26": ["Nostreka AI en ", ["host"], " no aceptó este dispositivo"],
+  "ff0a96ce52b0874c": ["Nostreka AI en ", ["host"], " no respondió"],
+  "4a6c01324f7f8061": [
+    "En ",
+    ["host"],
+    ", revisa Configuración > Uso compartido y acceso en Seszat."
+  ],
+  "d74ae88c9c6881cb": "Reintenta. Si sigue fallando, cierra sesión en Nostreka Connect y vuelve a iniciar sesión.",
+  "62c6567b77e37dea": "Comprueba que este dispositivo ha iniciado sesión en la misma cuenta de Nostreka Connect que el host.",
+  "770bd1d7914a4e6d": [
+    "En ",
+    ["host"],
+    ", abre Ajustes > Compartir y acceso y activa Nostreka Connect."
+  ],
+  "86da2421da088774": "Espera un minuto. Nostreka AI lo reintenta solo.",
+  "74be5367ce84be77": "Espera unos minutos. Nostreka AI lo reintenta solo.",
+  "3c70bef75309c9c0": [
+    "Nostreka AI en ",
+    ["host"],
+    " no aceptó el inicio de sesión de este dispositivo. Reintenta o cierra sesión en Nostreka Connect y vuelve a iniciar sesión."
+  ],
+  "a616cfead89d0c53": "Se elimina cuando cierras sesión en Nostreka Connect o cambias de cuenta.",
+  "31e84ab7d3cfd6d3": "Todos los equipos están sin conexión. Vuelve a conectarte para actualizar los hilos guardados.",
+  "27d1046c3f9b5881": [
+    "Sin conexión · ",
+    ["computers"],
+    "\nVuelve a conectarte para actualizar los hilos guardados."
+  ]
 }

@@ -7111,36 +7111,16 @@
     " to connect."
   ],
   "061db4286660c980": "This device is offline",
-  "7ada273df5553bca": "This device is still loading its T3 Connect sign-in",
   "bc1e9f13486ec3a5": [["host"], " is waiting for someone to approve this device"],
-  "48914c27b7c236c1": [["host"], " runs an older T3 Code"],
   "1264a8595d7f54c0": "This device's clock is off",
-  "7f1fbbeca06af652": [["host"], " is not linked to your T3 Connect account"],
-  "a74cb03733de05dd": "T3 Connect returned an error",
   "9cb566bb725d2984": [["host"], "'s tunnel is still being set up"],
-  "57dea97fc7fb406f": ["T3 Connect is not turned on for ", ["host"]],
   "ec84381209552a7a": [["host"], "'s tunnel is offline"],
-  "ff7dd3aab2eb7853": ["Tunnel works, but T3 Code on ", ["host"], " did not answer"],
-  "d5e292bd317ce0f5": ["T3 Code on ", ["host"], " sent an unexpected answer"],
   "1eaee247ae41504e": [["host"], "'s tunnel address did not resolve"],
   "e10f24b8aaffb6cc": ["Secure connection to ", ["host"], "'s tunnel failed"],
   "89afd6fd3f7e1da0": [["host"], "'s tunnel refused the connection"],
   "b55a208cde6310e5": [["host"], " did not answer in time"],
   "0e7c41f9168ff3d4": "This device could not prepare the connection",
-  "232d79ff914c910d": "T3 Connect did not accept this device's sign-in",
-  "c987a6d0235cc6c4": "This device can't reach T3 Connect",
   "8f820ec6dbabefd2": ["This device can't reach ", ["host"], "'s tunnel"],
-  "5ec39810fe974f5c": ["T3 Connect could not reach ", ["host"], "'s tunnel"],
-  "51ae508ed80acee6": ["T3 Code on ", ["host"], " did not accept this device"],
-  "0bdc021cb93821d7": ["T3 Code on ", ["host"], " did not answer"],
-  "bb54c41bcdcd711b": [
-    "On ",
-    ["host"],
-    ", check Settings > Sharing & access or run `t3 connect status`."
-  ],
-  "b3fb340aca1c3cf1": "Connect this device to the internet. T3 Code reconnects on its own.",
-  "6c121f1343c70355": "Wait a moment. T3 Code retries on its own.",
-  "50aa3d832d08ed63": "If it keeps waiting, reload or restart T3 Code on this device.",
   "d8acbd125d2486c5": [
     "On a device already connected to ",
     ["host"],
@@ -7153,39 +7133,24 @@
     ["host"],
     ", open Settings > Sharing & access and approve this device."
   ],
-  "f3e316ff9ac84c8f": ["Or run `t3 auth connect-device approve ", ["code"], "` on ", ["host"], "."],
-  "2cdb53a074eaf3e2": ["Update T3 Code on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Turn on automatic date and time on this device and on ",
     ["host"],
     ", then retry."
   ],
-  "959db46811a67482": "Check that this device is signed in to the same T3 Connect account as the host.",
-  "08623649139481e8": [
-    "On ",
-    ["host"],
-    ", open Settings > Sharing & access and turn T3 Connect on."
-  ],
-  "5aa542d96a0586e4": "Wait a minute. T3 Code retries on its own.",
-  "da20a85d67fc4a71": "Wait a few minutes. T3 Code retries on its own.",
   "e3f82d69d5f4af68": "If it keeps failing, copy the diagnostics and report it.",
-  "22c061bbf746d551": ["Make sure ", ["host"], " is awake and T3 Code is running on it."],
   "39eb7a38b5f05efa": [
     "A VPN or Tailscale exit node on ",
     ["host"],
     " can block the tunnel (port 7844). Turn it off or allow the tunnel."
   ],
-  "3819e28f9f4791d8": ["Open or restart T3 Code on ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Make sure ", ["host"], " is awake and online."],
-  "66be29976146fa46": "Restart T3 Code on this device.",
   "a06bdd94d9a766d7": [
     "If it keeps failing, remove ",
     ["host"],
     " from this device and add it again."
   ],
-  "a300aff809415eee": "Sign out of T3 Connect and sign in again.",
   "e074b845dd506894": "Check this device's internet connection.",
-  "886730f4461ac81a": "A VPN, firewall, or ad blocker on this device can block T3 Connect.",
   "78e71c35396e1200": "A VPN, firewall, or DNS filter on this device can block the tunnel.",
   "1a91e028fcc66d25": "Try another network, or add a direct route such as a Tailscale address.",
   "a13e24621d73dee1": [
@@ -7195,10 +7160,8 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Make sure T3 Code is running on ", ["host"], "."],
   "908211dc25baaa25": "Retry. If it keeps failing, copy the diagnostics.",
   "febd60fc49e52e52": [["host"], " tunnel"],
-  "77cf0dd437e97fc8": ["T3 Code on ", ["host"]],
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "HTTP status",
   "5097e97ca9105f0b": "Attempts",
@@ -7926,7 +7889,13 @@
   "82aeb2358dc16045": ["Waiting on ", ["groups"]],
   "1bd9dfcadea4c554": ["Running ", ["groups"]],
   "5caab9cd43475707": ["Waiting on you · ", ["kind"]],
-  "ece450a743ee54dc": ["Waiting on you · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Waiting on you · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Needs you",
   "94d9357656f20c22": ["Waiting on you · ", ["tasks"]],
   "d0a56145cb89b208": "Waiting on a subagent",
@@ -11177,14 +11146,8 @@
   "7464b878a45eda77": "Startup crash records are only kept in store and TestFlight builds.",
   "b769ecfb64585798": "Crash reports",
   "dc7bb245682702c3": "Send crash reports",
-  "e98d7b1583b5057c": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "93eb8ae0bf209025": "Reading crash log…",
   "4429ccae147b2b2f": "Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.",
-  "58df920ec2681250": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the T3 Code team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "Could not display diff",
   "9f5803fbf9c4c9f2": "Try loading the diff view again.",
   "6303d25312581389": "Retry diff",
@@ -12920,7 +12883,6 @@
   "898d04352debc06e": "Opens the thread",
   "a94f4f487f873c7c": "Draft",
   "79e1c2414afe8ab5": "Sends on reconnect",
-  "b0ee53f27b5d15c8": ["New thread on ", ["branch"]],
   "ae34c537dfc5679e": "Provider-managed agent",
   "dcdf040dcbb09692": "Retry workspace preparation",
   "63023e9894d35df8": [["summary"], ": ", ["message"]],
@@ -13504,7 +13466,14 @@
   "9f93cd2411723c4a": "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
   "3842b7c563d94e76": "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Shows the group's threads.",
@@ -13531,15 +13500,7 @@
   "d026e4c5624bd14c": ["Pin ", ["title"]],
   "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
   "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
-  "2c0262f6931c8c4d": ["T3 Code on ", ["host"], " did not receive this device's sign-in"],
-  "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
-  "133b5b6c6db541b9": ["T3 Code on ", ["host"], " rejected this device's sign-in proof"],
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
-  "f121312ffb55e385": [
-    "This device's session on ",
-    ["host"],
-    " expired. Retry, or sign out of T3 Connect and sign in again."
-  ],
   "296de0abdaad2844": [
     "This device's session on ",
     ["host"],
@@ -13568,16 +13529,10 @@
     ["host"],
     "."
   ],
-  "2e7dc4607c528a79": "Retry. If it keeps failing, sign out of T3 Connect and sign in again.",
   "f6b8265f592c9ff9": [
     "Retry. If it keeps failing, check any proxy between this device and ",
     ["host"],
     ", or pair this device again."
-  ],
-  "cfce15ec99663778": [
-    "This device's sign-in to ",
-    ["host"],
-    " does not grant the required access. Retry, or sign out of T3 Connect and sign in again."
   ],
   "be9c037310085460": [
     "This device's sign-in to ",
@@ -13585,11 +13540,6 @@
     " does not grant the required access. Pair it again with a pairing link from ",
     ["host"],
     " that grants the needed permissions."
-  ],
-  "a424fe10a4cfed9d": [
-    "T3 Code on ",
-    ["host"],
-    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
   ],
   "57b997ea239b01eb": "The environment did not receive credentials for this request.",
   "4e35f20768655e8d": "The environment session has expired.",
@@ -13919,7 +13869,6 @@
   "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
   "7277ba8fdbec9bf4": "paired directly",
   "e5b172ccc7d67441": "Paired directly",
-  "58e50732a57c3e94": "Removed when you sign out of T3 Connect or switch accounts.",
   "5a6ecd53c23f1ef1": [["address"], " · paired directly"],
   "d26940b4c84bc412": "Could not pair directly",
   "cf60d69dc03bf548": "This route changed or was removed while pairing.",
@@ -14273,5 +14222,123 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "9257b06619db825a": [
+    "Prepare context while the agent works with ",
+    ["providers"],
+    ". For ",
+    ["openCode"],
+    ", changes apply the next time the server starts. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+  ],
+  "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
+  "a8085dafb74a001e": "Connect a computer to send",
+  "bc6d7c6f8a892c2c": "Computer",
+  "04dabc257b87d035": [
+    "When the app connects to a computer through ",
+    ["product"],
+    ", it sends the Nostreka team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+  ],
+  "995e0ac3e7b7edc9": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the Nostreka team. Each launch also sends startup timings. Reports carry a random ID for this install.",
+  "80eea8bf570080ab": "Review",
+  "cbc8c349c33c0b8b": "More",
+  "6e35f9ef9bf19209": "Reference",
+  "0b1aed47e0f18560": "No attached locations",
+  "96d8f9fffa133370": "Show question",
+  "2809aeaf6482b9b8": "Your answer",
+  "fd519610d7264524": "Could not send your answer.",
+  "0c74d1bfbb308dbd": "Answer",
+  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "c56a4580f0c9da13": "Connect to give this device access to Tet.",
+  "d99136a4ca38b013": "Access denied",
+  "047f62321e538983": "Reconnect to refresh",
+  "13de75e54231d1f7": "Live",
+  "a4d91bc0a1e947e0": "Nostreka Connect",
+  "3bff4a8f46aeb986": "Load older messages",
+  "7566f56ca0c89f26": "Cancel queued message",
+  "83905fcc2d3a9d62": "Message Tet",
+  "d7d74ac6a9f96f6a": "Stop",
+  "a30cf22729b62ba6": "Queue",
+  "cc61c0e08d01bcfe": "All",
+  "cf89c8609f7d9be1": "Questions",
+  "8e87a705b94895b2": "Running",
+  "c622afd991021d67": "Reconnect to refresh cached threads.",
+  "0f5b427987aa98b9": "Draft",
+  "a4758da622191505": "No questions",
+  "7bdb30c106f8f080": "No running threads",
+  "53a8473c6782e4a9": "No threads",
+  "a400c4040bb2a105": "Approval",
+  "cd510d9826cff631": "Question",
+  "33db9717f03232b4": "Unread",
+  "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "02f197645a3b43fa": "Incomplete history",
+  "a6ad4bd4a7fdbbef": "Locations",
+  "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7f99ddf764e1c1fd": "Back to changes",
+  "2d7d1b0c9cbc05bf": "Partial diff",
+  "d3c19fd240e2519d": "Can operate",
+  "4a4069fc71b25dbe": "Open Tet",
+  "43a4281c909199c9": "Working",
+  "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet rejected this request.",
+  "a77fe3daa382b75b": "Check delivery",
+  "7b4d5ff5d7450e94": "No delivery confirmation yet.",
+  "762bfaea14ee061e": "Keep draft",
+  "fd63da44fea15141": "Stop retrying this message?",
+  "e95395a085612abe": "Your current draft will stay here. Tet may already have received the message. Sending it again could create a duplicate.",
+  "2548a980fdaae9bb": "Could not save the draft.",
+  "b52a00496e738bba": "This device is still loading its Nostreka Connect sign-in",
+  "30963e2f7193ae31": [["host"], " runs an older Nostreka AI"],
+  "0dee47e8740a5166": ["Nostreka Connect is not turned on for ", ["host"]],
+  "9728fc8b92443809": ["Tunnel works, but Nostreka AI on ", ["host"], " did not answer"],
+  "4f78297a0cd0d082": ["Nostreka AI on ", ["host"], " sent an unexpected answer"],
+  "9f90c2fe01c91c03": "Nostreka Connect did not accept this device's sign-in",
+  "c15bbda41be8de62": "This device can't reach Nostreka Connect",
+  "85520a0587fe7f1d": ["Nostreka Connect could not reach ", ["host"], "'s tunnel"],
+  "39c8df68fcf15033": "Connect this device to the internet. Nostreka AI reconnects on its own.",
+  "2243b1069bc7a35d": "Wait a moment. Nostreka AI retries on its own.",
+  "426eba8c8ab1ad88": "If it keeps waiting, reload or restart Nostreka AI on this device.",
+  "02403383f610c873": ["Update Nostreka AI on ", ["host"], "."],
+  "52a92b4f6b68a734": [
+    "This device's session on ",
+    ["host"],
+    " expired. Retry, or sign out of Nostreka Connect and sign in again."
+  ],
+  "44c8ef2ac98a2294": ["Make sure ", ["host"], " is awake and Nostreka AI is running on it."],
+  "d3564b7d7b0142b3": ["Open or restart Nostreka AI on ", ["host"], "."],
+  "c6bfcdc28a94c244": "Restart Nostreka AI on this device.",
+  "3aba35ae7db6ed44": "Sign out of Nostreka Connect and sign in again.",
+  "012110f5418312a8": "A VPN, firewall, or ad blocker on this device can block Nostreka Connect.",
+  "87c4e0a2427dda62": [
+    "This device's sign-in to ",
+    ["host"],
+    " does not grant the required access. Retry, or sign out of Nostreka Connect and sign in again."
+  ],
+  "228e50b5bbc657f1": ["Make sure Nostreka AI is running on ", ["host"], "."],
+  "d99fe7c2267c2d30": ["Nostreka AI on ", ["host"]],
+  "46bf627d3dd71015": ["Nostreka AI on ", ["host"], " did not receive this device's sign-in"],
+  "dd23012610df4e73": "Nostreka Connect rejected this device's sign-in proof",
+  "df12b567d44be62a": ["Nostreka AI on ", ["host"], " rejected this device's sign-in proof"],
+  "3df1d63360ea7cfe": [["host"], " is not linked to your Nostreka Connect account"],
+  "ee9faea848fcc9b8": "Nostreka Connect returned an error",
+  "d173478e9a44fd26": ["Nostreka AI on ", ["host"], " did not accept this device"],
+  "ff0a96ce52b0874c": ["Nostreka AI on ", ["host"], " did not answer"],
+  "4a6c01324f7f8061": ["On ", ["host"], ", check Settings > Sharing & access in Seszat."],
+  "d74ae88c9c6881cb": "Retry. If it keeps failing, sign out of Nostreka Connect and sign in again.",
+  "62c6567b77e37dea": "Check that this device is signed in to the same Nostreka Connect account as the host.",
+  "770bd1d7914a4e6d": [
+    "On ",
+    ["host"],
+    ", open Settings > Sharing & access and turn Nostreka Connect on."
+  ],
+  "86da2421da088774": "Wait a minute. Nostreka AI retries on its own.",
+  "74be5367ce84be77": "Wait a few minutes. Nostreka AI retries on its own.",
+  "3c70bef75309c9c0": [
+    "Nostreka AI on ",
+    ["host"],
+    " did not accept this device's sign-in. Retry, or sign out of Nostreka Connect and sign in again."
+  ],
+  "a616cfead89d0c53": "Removed when you sign out of Nostreka Connect or switch accounts.",
+  "31e84ab7d3cfd6d3": "All computers are offline. Reconnect to refresh cached threads.",
+  "27d1046c3f9b5881": ["Offline · ", ["computers"], "\nReconnect to refresh cached threads."]
 }

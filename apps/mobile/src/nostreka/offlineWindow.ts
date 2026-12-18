@@ -44,6 +44,14 @@ interface Verification {
 }
 
 const SESSION_KEY = "";
+export function confirmedHost(connected: boolean, unconfirmed: boolean) {
+  return connected && !unconfirmed;
+}
+const DIRECT_PREFIX = "\0direct:";
+export function verificationKey(id: string, connectionId: string | undefined) {
+  return connectionId && !connectionId.startsWith("nostreka-connect:") ? DIRECT_PREFIX + id : id;
+}
+export const TET_CONTACT_KEY = "\0tet-contact";
 
 const defaultClock: OfflineWindowClock = {
   wallNow: () => Date.now(),
@@ -73,6 +81,7 @@ export class NostrekaOfflineWindow {
   #verifications = new Map<string, Verification>();
   #snapshot: OfflineWindowSnapshot;
   #started = false;
+  #confirmed = new Set<string>();
   // A load that started before a clear must not restore what the clear removed.
   #generation = 0;
   #expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -123,27 +132,61 @@ export class NostrekaOfflineWindow {
     return this.#state(this.#verifications.get(environmentId ?? SESSION_KEY));
   }
 
-  clear(): void {
+  updateConfirmedHosts(keys: ReadonlySet<string>) {
+    const session = this.#session.getSnapshot();
+    const verified = [...keys].filter(
+      (key) =>
+        !this.#confirmed.has(key) &&
+        (key.startsWith(DIRECT_PREFIX) ||
+          (session.phase === "connected" &&
+            session.authorizedHosts.some((host) => host.environmentId === key && host.online))),
+    );
+    this.#confirmed = new Set(keys);
+    if (verified.length) this.#record(verified);
+  }
+
+  #clearConnect(): void {
     this.#generation++;
-    void this.#storage.delete().catch(() => undefined);
-    if (this.#verifications.size === 0) return;
-    this.#verifications = new Map();
+    for (const key of this.#verifications.keys()) {
+      if (!key.startsWith(DIRECT_PREFIX)) this.#verifications.delete(key);
+    }
+    if (this.#verifications.size) this.#persist();
+    else void this.#storage.delete().catch(() => undefined);
     this.#changed();
   }
 
   #observe(snapshot: ConnectSessionSnapshot): void {
     if (snapshot.phase === "signed-out" || snapshot.phase === "revoked") {
-      this.clear();
+      this.#clearConnect();
       return;
     }
     if (snapshot.phase !== "connected") return;
+    this.#forgetRevokedHosts(snapshot);
     // A connected snapshot follows fresh evidence: a resume, a directory update or a host hello.
     this.#record([
       SESSION_KEY,
       ...snapshot.authorizedHosts.flatMap((host) =>
-        host.online && host.environmentId !== null ? [host.environmentId] : [],
+        host.online && host.environmentId !== null && this.#confirmed.has(host.environmentId)
+          ? [host.environmentId]
+          : [],
       ),
     ]);
+  }
+
+  #forgetRevokedHosts(snapshot: ConnectSessionSnapshot) {
+    if (snapshot.phase !== "connected") return;
+    const authorized = new Set<string | null>(
+      snapshot.authorizedHosts.map((host) => host.environmentId),
+    );
+    for (const key of this.#verifications.keys()) {
+      if (
+        key !== SESSION_KEY &&
+        key !== TET_CONTACT_KEY &&
+        !key.startsWith(DIRECT_PREFIX) &&
+        !authorized.has(key)
+      )
+        this.#verifications.delete(key);
+    }
   }
 
   #record(keys: ReadonlyArray<string>): void {
@@ -170,13 +213,14 @@ export class NostrekaOfflineWindow {
   async #load(): Promise<void> {
     const generation = this.#generation;
     const stored = await this.#storage.load().catch(() => null);
-    if (generation !== this.#generation) return;
+    const signedOut = generation !== this.#generation;
     const wallMs = this.#clock.wallNow();
     const monotonicMs = this.#clock.monotonicNow();
     const recordedBeforeLoad = this.#verifications.size > 0;
     let loaded = false;
     for (const [key, recordedAt] of storedVerifications(stored)) {
       // Dated after now: the wall clock moved back, so the record proves nothing.
+      if (signedOut && !key.startsWith(DIRECT_PREFIX)) continue;
       if (recordedAt > wallMs || this.#verifications.has(key)) continue;
       this.#verifications.set(key, {
         wallMs: recordedAt,
@@ -185,9 +229,10 @@ export class NostrekaOfflineWindow {
       loaded = true;
     }
     if (!loaded) return;
+    this.#forgetRevokedHosts(this.#session.getSnapshot());
     this.#changed();
     // A verification recorded while loading was saved without the loaded ones.
-    if (recordedBeforeLoad) this.#persist();
+    if (signedOut || recordedBeforeLoad) this.#persist();
   }
 
   #ageMs(verification: Verification): number {

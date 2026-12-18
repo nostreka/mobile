@@ -1,3 +1,4 @@
+import { Timeline } from "../../../nostreka/Timeline";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -43,10 +44,18 @@ function selectedThreadKey(state: { readonly index: number; readonly routes: rea
 
 /** The thread list in the workspace's sidebar column. */
 export function WorkspaceThreadSidebar() {
+  return (
+    <Timeline
+      sidebar
+      renderSearch={(query, onChange) => <SidebarSearch query={query} onChange={onChange} />}
+    />
+  );
+}
+
+function SidebarSearch({ query, onChange }: { query: string; onChange: (value: string) => void }) {
   const navigation = useNavigation();
-  const { layout, setPrimarySidebarSearchQuery, revealPrimarySidebar, openWorkspaceTab } =
-    useAdaptiveWorkspaceLayout();
-  const { panes, primarySidebarSearchQuery } = useWorkspacePaneState();
+  const { layout, revealPrimarySidebar, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
+  const { panes } = useWorkspacePaneState();
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
   const selectedThread = useNavigationState(selectedThreadKey);
@@ -68,20 +77,16 @@ export function WorkspaceThreadSidebar() {
           draft: {
             requestId: uuidv4(),
             environmentId: String(project.environmentId),
-            projectId: String(project.id),
-            title: project.title,
+            projectless: true,
           },
         })
       }
       onNewThreadOnBranch={(thread: EnvironmentThreadShell) =>
-        thread.projectId &&
         selectThreadRoute({
           draft: {
             requestId: uuidv4(),
             environmentId: String(thread.environmentId),
-            projectId: thread.projectId,
-            branch: thread.branch,
-            worktreePath: thread.worktreePath,
+            projectless: true,
           },
         })
       }
@@ -94,8 +99,9 @@ export function WorkspaceThreadSidebar() {
       }
       onOpenThread={selectThreadRoute}
       onOpenThreadPullRequests={openThreadPullRequests}
-      onSearchQueryChange={setPrimarySidebarSearchQuery}
-      searchQuery={primarySidebarSearchQuery}
+      inlineSearch
+      onSearchQueryChange={onChange}
+      searchQuery={query}
     />
   );
 }

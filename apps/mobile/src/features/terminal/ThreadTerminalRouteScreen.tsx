@@ -440,12 +440,6 @@ function ThreadTerminal(props: {
   const selectedThreadDetail = useSelectedThreadProjection();
   const selectedThreadDetailWorktreePath =
     selectedThreadDetail?.projection.thread.worktreePath ?? null;
-  const workspaceRoot =
-    selectedThreadDetailWorktreePath ??
-    selectedThread.worktreePath ??
-    selectedThread.workspaceRoot ??
-    selectedThreadProject?.workspaceRoot ??
-    null;
   const routeThreadIdRaw = firstRouteParam(params.threadId);
   const routeThreadId = routeThreadIdRaw ? ThreadId.make(routeThreadIdRaw) : null;
   const environment = useEnvironmentPresentation(routeEnvironmentId);
@@ -478,6 +472,13 @@ function ThreadTerminal(props: {
       terminalId,
     }),
   );
+  const workspaceRoot =
+    pendingLaunch?.cwd ??
+    selectedThreadDetailWorktreePath ??
+    selectedThread.worktreePath ??
+    selectedThread.workspaceRoot ??
+    selectedThreadProject?.workspaceRoot ??
+    null;
   const [initialAttachGridSize] = useState(
     () =>
       (routeEnvironmentId && routeThreadId

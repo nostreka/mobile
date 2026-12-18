@@ -2,7 +2,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { LocalThreadMessage } from "@t3tools/client-runtime/work-log/thread-feed";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
-import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@t3tools/client-runtime/state/thread-outbox";
+import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@t3tools/contracts";
+import { draftThreadShell } from "../features/threads/draft-thread-shell";
 import { Atom } from "effect/reactivity";
 
 import { mSource } from "gt-react-native";
@@ -133,15 +134,16 @@ export function pendingThreadCreationMessage(message: QueuedThreadMessage): Loca
   };
 }
 
-/** Launches show as preparing from Send, before the server's shell exists, until their first run. */
+type LaunchRow = EnvironmentThreadShell & { readonly pendingSend?: boolean };
 export function withLaunchingThreads(
   input: {
     readonly threads: ReadonlyArray<EnvironmentThreadShell>;
     readonly launches: ReadonlyArray<QueuedThreadMessage>;
+    readonly outcomes?: Readonly<Record<string, PendingThreadCreationOutcome>>;
     readonly hiddenThreadKeys: ReadonlySet<string>;
   },
   resolve: MessageResolver = mSource,
-): ReadonlyArray<EnvironmentThreadShell> {
+): ReadonlyArray<LaunchRow> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
   for (const message of input.launches) {
@@ -149,16 +151,28 @@ export function withLaunchingThreads(
     launchByKey.set(scopedThreadKey(message.environmentId, message.threadId), message);
   }
   if (launchByKey.size === 0) return input.threads;
+  const launchRow = (thread: EnvironmentThreadShell): LaunchRow => {
+    const key = scopedThreadKey(thread.environmentId, thread.id);
+    if (
+      thread.projectId === null &&
+      !thread.latestRun &&
+      (!thread.runtime || thread.runtime.status === "preparing") &&
+      input.outcomes?.[key]?.kind !== "delivered"
+    ) {
+      return { ...thread, pendingSend: true };
+    }
+    return asLaunchingThread(thread);
+  };
   const threads = input.threads.map((thread) => {
     const key = scopedThreadKey(thread.environmentId, thread.id);
     const launch = launchByKey.get(key);
     if (!launch) return thread;
     launchByKey.delete(key);
-    return asLaunchingThread(thread);
+    return launchRow(thread);
   });
   for (const launch of launchByKey.values()) {
     const shell = pendingThreadCreationShell(launch, resolve);
-    if (shell) threads.push(asLaunchingThread(shell));
+    if (shell) threads.push(launchRow(shell));
   }
   return threads;
 }
@@ -171,8 +185,19 @@ export function pendingThreadCreationShell(
   if (!creation || !modelSelection) {
     return null;
   }
-  return sharedPendingThreadCreationShell(
-    { ...message, modelSelection, creation },
-    deriveUnsentThreadTitle(message, resolve),
+  return draftThreadShell(
+    {
+      environmentId: message.environmentId,
+      threadId: message.threadId,
+      projectId: creation.projectId,
+      modelSelection,
+      runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+      interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+      branch: creation.branch,
+      worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
+      createdAt: message.createdAt,
+      queuedTitle: deriveUnsentThreadTitle(message, resolve),
+    },
+    resolve,
   );
 }

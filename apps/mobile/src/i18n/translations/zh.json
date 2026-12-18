@@ -6590,36 +6590,16 @@
   ],
   "c74f5d4944999841": ["此客户端需要更新的服务器。请更新 ", ["host"], " 上的 T3 Code 后再连接。"],
   "061db4286660c980": "此设备离线",
-  "7ada273df5553bca": "此设备仍在加载 T3 Connect 登录状态",
   "bc1e9f13486ec3a5": [["host"], " 正在等待有人批准此设备"],
-  "48914c27b7c236c1": [["host"], " 运行的 T3 Code 版本较旧"],
   "1264a8595d7f54c0": "此设备的时钟不准确",
-  "7f1fbbeca06af652": [["host"], " 未关联到你的 T3 Connect 账户"],
-  "a74cb03733de05dd": "T3 Connect 返回了错误",
   "9cb566bb725d2984": [["host"], " 的隧道仍在设置中"],
-  "57dea97fc7fb406f": [["host"], " 尚未开启 T3 Connect"],
   "ec84381209552a7a": [["host"], " 的隧道离线"],
-  "ff7dd3aab2eb7853": ["隧道正常，但 ", ["host"], " 上的 T3 Code 没有响应"],
-  "d5e292bd317ce0f5": [["host"], " 上的 T3 Code 返回了异常响应"],
   "1eaee247ae41504e": ["无法解析 ", ["host"], " 的隧道地址"],
   "e10f24b8aaffb6cc": ["无法与 ", ["host"], " 的隧道建立安全连接"],
   "89afd6fd3f7e1da0": [["host"], " 的隧道拒绝了连接"],
   "b55a208cde6310e5": [["host"], " 未及时响应"],
   "0e7c41f9168ff3d4": "此设备无法准备连接",
-  "232d79ff914c910d": "T3 Connect 未接受此设备的登录",
-  "c987a6d0235cc6c4": "此设备无法访问 T3 Connect",
   "8f820ec6dbabefd2": ["此设备无法访问 ", ["host"], " 的隧道"],
-  "5ec39810fe974f5c": ["T3 Connect 无法访问 ", ["host"], " 的隧道"],
-  "51ae508ed80acee6": [["host"], " 上的 T3 Code 未接受此设备"],
-  "0bdc021cb93821d7": [["host"], " 上的 T3 Code 没有响应"],
-  "bb54c41bcdcd711b": [
-    "请在 ",
-    ["host"],
-    " 上查看“设置 > 共享与访问”，或运行 `t3 connect status`。"
-  ],
-  "b3fb340aca1c3cf1": "请将此设备连接到互联网。T3 Code 会自动重新连接。",
-  "6c121f1343c70355": "请稍等。T3 Code 会自动重试。",
-  "50aa3d832d08ed63": "如果一直没有进展，请在此设备上重新加载或重启 T3 Code。",
   "d8acbd125d2486c5": [
     "在已连接到 ",
     ["host"],
@@ -6628,32 +6608,15 @@
     " 的设备。"
   ],
   "da67210520c11ad7": ["在已连接到 ", ["host"], " 的设备上，打开“设置 > 共享与访问”，批准此设备。"],
-  "f3e316ff9ac84c8f": [
-    "或在 ",
-    ["host"],
-    " 上运行 `t3 auth connect-device approve ",
-    ["code"],
-    "`。"
-  ],
-  "2cdb53a074eaf3e2": ["请更新 ", ["host"], " 上的 T3 Code。"],
   "1bac9f2b328d0f1a": ["请在此设备和 ", ["host"], " 上开启自动日期与时间，然后重试。"],
-  "959db46811a67482": "请确认此设备与主机登录了同一个 T3 Connect 账户。",
-  "08623649139481e8": ["请在 ", ["host"], " 上打开“设置 > 共享与访问”，并开启 T3 Connect。"],
-  "5aa542d96a0586e4": "请稍等片刻。T3 Code 会自动重试。",
-  "da20a85d67fc4a71": "请等几分钟。T3 Code 会自动重试。",
   "e3f82d69d5f4af68": "如果仍然失败，请复制诊断信息并反馈。",
-  "22c061bbf746d551": ["请确认 ", ["host"], " 未休眠，且 T3 Code 正在运行。"],
   "39eb7a38b5f05efa": [
     ["host"],
     " 上的 VPN 或 Tailscale 出口节点可能会阻止隧道连接（端口 7844）。请关闭它们或允许隧道连接。"
   ],
-  "3819e28f9f4791d8": ["请在 ", ["host"], " 上打开或重启 T3 Code。"],
   "9bf7e48e6694d2cf": ["请确认 ", ["host"], " 未休眠且已联网。"],
-  "66be29976146fa46": "请在此设备上重启 T3 Code。",
   "a06bdd94d9a766d7": ["如果仍然失败，请从此设备移除 ", ["host"], "，然后重新添加。"],
-  "a300aff809415eee": "请退出 T3 Connect 后重新登录。",
   "e074b845dd506894": "请检查此设备的互联网连接。",
-  "886730f4461ac81a": "此设备上的 VPN、防火墙或广告拦截器可能会阻止 T3 Connect 连接。",
   "78e71c35396e1200": "此设备上的 VPN、防火墙或 DNS 过滤器可能会阻止隧道连接。",
   "1a91e028fcc66d25": "请尝试其他网络，或添加 Tailscale 地址等直连线路。",
   "a13e24621d73dee1": [
@@ -6663,10 +6626,8 @@
     ["host"],
     " 提供的新配对链接重新配对。"
   ],
-  "af6e26f55b8534f4": ["请确认 ", ["host"], " 上的 T3 Code 正在运行。"],
   "908211dc25baaa25": "请重试。如果仍然失败，请复制诊断信息。",
   "febd60fc49e52e52": [["host"], " 的隧道"],
-  "77cf0dd437e97fc8": [["host"], " 上的 T3 Code"],
   "19525502f7f9d83d": "原因",
   "142615b813f083e3": "HTTP 状态",
   "5097e97ca9105f0b": "尝试次数",
@@ -7320,7 +7281,13 @@
   "82aeb2358dc16045": ["正在等待 ", ["groups"]],
   "1bd9dfcadea4c554": ["正在运行 ", ["groups"]],
   "5caab9cd43475707": ["等待你操作 · ", ["kind"]],
-  "ece450a743ee54dc": ["等待你操作 · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "等待你操作 · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "需要你",
   "94d9357656f20c22": ["等待你操作 · ", ["tasks"]],
   "d0a56145cb89b208": "正在等待子智能体",
@@ -10404,14 +10371,8 @@
   "7464b878a45eda77": "启动崩溃记录仅在商店版和 TestFlight 版本中保留。",
   "b769ecfb64585798": "崩溃报告",
   "dc7bb245682702c3": "发送崩溃报告",
-  "e98d7b1583b5057c": [
-    "当应用通过 ",
-    ["product"],
-    " 连接到电脑时，会向 T3 Code 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
-  ],
   "93eb8ae0bf209025": "正在读取崩溃日志…",
   "4429ccae147b2b2f": "将报告粘贴到 GitHub issue 中。报告包含应用版本、JavaScript 错误消息和组件堆栈。错误消息可能会引用应用中的值，分享前请先通读。",
-  "58df920ec2681250": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 T3 Code 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
   "1dd993097b000338": "无法显示差异",
   "9f5803fbf9c4c9f2": "请尝试重新加载差异视图。",
   "6303d25312581389": "重试差异",
@@ -12060,7 +12021,6 @@
   "898d04352debc06e": "打开会话",
   "a94f4f487f873c7c": "草稿",
   "79e1c2414afe8ab5": "重新连接后发送",
-  "b0ee53f27b5d15c8": ["在 ", ["branch"], " 分支新建会话"],
   "ae34c537dfc5679e": "由提供方管理的智能体",
   "dcdf040dcbb09692": "重试准备工作区",
   "63023e9894d35df8": [["summary"], "：", ["message"]],
@@ -12596,14 +12556,30 @@
   "78b96e6088c4cb45": "从分组中移除",
   "e94e473de6830d10": "分组",
   "a65290b28738cfdc": "无法更新分组",
-  "fd27cb192580730f": [["count", "plural", { "other": [["count"], " 个会话无法更新"] }]],
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个会话无法更新"]
+      }
+    ]
+  ],
   "c2cb29128044e0d2": "新建分组",
   "2cec26b48868bb17": "创建",
   "24f4b84c739c460f": ["要取消分组「", ["name"], "」吗？"],
   "3399ff8d8652ca56": "会话会留在当前列表中。",
   "9f93cd2411723c4a": "长按会话，选择“更多”→“添加到分组”。已分组的会话请选择“更多”→“分组”。分叉和智能体发起的会话会自动加入分组。子智能体保持独立。",
   "3842b7c563d94e76": "长按会话，打开“更多”，如有“整理”子菜单，请将其打开。选择“添加到分组”或“移到分组”。分叉和智能体发起的会话会自动加入分组。子智能体保持独立。",
-  "47cd1f3aafc890ef": [["count", "plural", { "other": [["shown"], " 个会话"] }]],
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["shown"], " 个会话"]
+      }
+    ]
+  ],
   "5ca008b1629ffacb": ["PR：", ["count"]],
   "3e9a8eef15d24479": "显示分组中的会话。",
   "5de57696f3ecc2e5": "隐藏分组中的会话。",
@@ -12629,15 +12605,7 @@
   "d026e4c5624bd14c": ["置顶 ", ["title"]],
   "4b3c32488aeb6888": ["此设备在 ", ["host"], " 上的登录状态已过期"],
   "4f999b756625e3c9": ["此设备对 ", ["host"], " 的访问权限已被撤销"],
-  "2c0262f6931c8c4d": [["host"], " 上的 T3 Code 未收到此设备的登录信息"],
-  "96b19540d3b0d48b": "T3 Connect 拒绝了此设备的登录证明",
-  "133b5b6c6db541b9": [["host"], " 上的 T3 Code 拒绝了此设备的登录证明"],
   "99764ff16fb386f2": ["此设备没有访问 ", ["host"], " 的权限"],
-  "f121312ffb55e385": [
-    "此设备在 ",
-    ["host"],
-    " 上的登录状态已过期。请重试，或退出 T3 Connect 后重新登录。"
-  ],
   "296de0abdaad2844": [
     "此设备在 ",
     ["host"],
@@ -12666,16 +12634,10 @@
     ["host"],
     " 提供的新配对链接重新配对此设备。"
   ],
-  "2e7dc4607c528a79": "请重试。如果仍然失败，请退出 T3 Connect 后重新登录。",
   "f6b8265f592c9ff9": [
     "请重试。如果仍然失败，请检查此设备与 ",
     ["host"],
     " 之间的代理，或重新配对此设备。"
-  ],
-  "cfce15ec99663778": [
-    "此设备在 ",
-    ["host"],
-    " 上的登录未授予所需的访问权限。请重试，或退出 T3 Connect 后重新登录。"
   ],
   "be9c037310085460": [
     "此设备在 ",
@@ -12683,10 +12645,6 @@
     " 上的登录未授予所需的访问权限。请使用 ",
     ["host"],
     " 提供且包含所需权限的配对链接重新配对。"
-  ],
-  "a424fe10a4cfed9d": [
-    ["host"],
-    " 上的 T3 Code 未接受此设备的登录。请重试，或退出 T3 Connect 后重新登录。"
   ],
   "57b997ea239b01eb": "环境未收到此请求的凭据。",
   "4e35f20768655e8d": "环境的登录状态已过期。",
@@ -12991,7 +12949,6 @@
   "392aee0f679754d8": "你在配对过程中退出了 T3 Connect。",
   "7277ba8fdbec9bf4": "已直接配对",
   "e5b172ccc7d67441": "已直接配对",
-  "58e50732a57c3e94": "退出 T3 Connect 或切换账号时会被移除。",
   "5a6ecd53c23f1ef1": [["address"], " · 已直接配对"],
   "d26940b4c84bc412": "无法直接配对",
   "cf60d69dc03bf548": "配对期间，此线路已更改或移除。",
@@ -13166,8 +13123,24 @@
   "025dcc42eb22e58a": "在你的最后一条消息处打开线程",
   "3b2d9ef9d4799c03": "打开线程",
   "a4b4399b75cd2179": "将你最后发送的消息显示在顶部、回复显示在其下方，而不是跳到末尾。",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["已撰写 ", ["count"], " 份 T3 反馈"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -13182,8 +13155,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["已搜索 T3 工具 ", ["count"], " 次"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["尝试搜索 T3 工具 ", ["count"], " 次"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",
@@ -13297,5 +13286,118 @@
   "1200e62a6d540c14": [["hop"], " · 未检查"],
   "35191466396e93e0": ["现在 +", ["percent"], "%"],
   "eb1790e015a8b351": ["+", ["percent"], "% 即将重置"],
-  "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"]
+  "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"],
+  "9257b06619db825a": [
+    "当智能体使用 ",
+    ["providers"],
+    " 工作时准备上下文。对于 ",
+    ["openCode"],
+    "，更改将在 Nostreka AI 下次启动服务器时生效。在 Codex 测试中，暂停时间从 7–8 秒缩短至约 20 毫秒。Codex 需要远程压缩 v2，更改从下一轮生效。"
+  ],
+  "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
+  "a8085dafb74a001e": "Connect a computer to send",
+  "bc6d7c6f8a892c2c": "Computer",
+  "04dabc257b87d035": [
+    "当应用通过 ",
+    ["product"],
+    " 连接到电脑时，会向 Nostreka AI 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
+  ],
+  "995e0ac3e7b7edc9": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 Nostreka AI 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
+  "80eea8bf570080ab": "Review",
+  "cbc8c349c33c0b8b": "More",
+  "6e35f9ef9bf19209": "Reference",
+  "0b1aed47e0f18560": "No attached locations",
+  "96d8f9fffa133370": "Show question",
+  "2809aeaf6482b9b8": "Your answer",
+  "fd519610d7264524": "Could not send your answer.",
+  "0c74d1bfbb308dbd": "Answer",
+  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "c56a4580f0c9da13": "Connect to give this device access to Tet.",
+  "d99136a4ca38b013": "Access denied",
+  "047f62321e538983": "Reconnect to refresh",
+  "13de75e54231d1f7": "Live",
+  "a4d91bc0a1e947e0": "Nostreka Connect",
+  "3bff4a8f46aeb986": "Load older messages",
+  "7566f56ca0c89f26": "Cancel queued message",
+  "83905fcc2d3a9d62": "Message Tet",
+  "d7d74ac6a9f96f6a": "Stop",
+  "a30cf22729b62ba6": "Queue",
+  "cc61c0e08d01bcfe": "All",
+  "cf89c8609f7d9be1": "Questions",
+  "8e87a705b94895b2": "Running",
+  "c622afd991021d67": "Reconnect to refresh cached threads.",
+  "0f5b427987aa98b9": "Draft",
+  "a4758da622191505": "No questions",
+  "7bdb30c106f8f080": "No running threads",
+  "53a8473c6782e4a9": "No threads",
+  "a400c4040bb2a105": "Approval",
+  "cd510d9826cff631": "Question",
+  "33db9717f03232b4": "Unread",
+  "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "02f197645a3b43fa": "Incomplete history",
+  "a6ad4bd4a7fdbbef": "Locations",
+  "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "7f99ddf764e1c1fd": "Back to changes",
+  "2d7d1b0c9cbc05bf": "Partial diff",
+  "d3c19fd240e2519d": "Can operate",
+  "4a4069fc71b25dbe": "Open Tet",
+  "43a4281c909199c9": "Working",
+  "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
+  "954cd00dda3832d7": "Waiting to send",
+  "f30090ace401e20e": "Tet 拒绝了此请求。",
+  "a77fe3daa382b75b": "检查送达状态",
+  "7b4d5ff5d7450e94": "尚未确认送达。",
+  "762bfaea14ee061e": "保留草稿",
+  "fd63da44fea15141": "停止重试发送这条消息？",
+  "e95395a085612abe": "当前草稿会保留在这里。Tet 可能已经收到这条消息，再次发送可能会导致重复。",
+  "2548a980fdaae9bb": "无法保存草稿。",
+  "b52a00496e738bba": "此设备仍在加载 Nostreka Connect 登录状态",
+  "30963e2f7193ae31": [["host"], " 运行的 Nostreka AI 版本较旧"],
+  "0dee47e8740a5166": [["host"], " 尚未开启 Nostreka Connect"],
+  "9728fc8b92443809": ["隧道正常，但 ", ["host"], " 上的 Nostreka AI 没有响应"],
+  "4f78297a0cd0d082": [["host"], " 上的 Nostreka AI 返回了异常响应"],
+  "9f90c2fe01c91c03": "Nostreka Connect 未接受此设备的登录",
+  "c15bbda41be8de62": "此设备无法访问 Nostreka Connect",
+  "85520a0587fe7f1d": ["Nostreka Connect 无法访问 ", ["host"], " 的隧道"],
+  "39c8df68fcf15033": "请将此设备连接到互联网。Nostreka AI 会自动重新连接。",
+  "2243b1069bc7a35d": "请稍等。Nostreka AI 会自动重试。",
+  "426eba8c8ab1ad88": "如果一直没有进展，请在此设备上重新加载或重启 Nostreka AI。",
+  "02403383f610c873": ["请更新 ", ["host"], " 上的 Nostreka AI。"],
+  "52a92b4f6b68a734": [
+    "此设备在 ",
+    ["host"],
+    " 上的登录状态已过期。请重试，或退出 Nostreka Connect 后重新登录。"
+  ],
+  "44c8ef2ac98a2294": ["请确认 ", ["host"], " 未休眠，且 Nostreka AI 正在运行。"],
+  "d3564b7d7b0142b3": ["请在 ", ["host"], " 上打开或重启 Nostreka AI。"],
+  "c6bfcdc28a94c244": "请在此设备上重启 Nostreka AI。",
+  "3aba35ae7db6ed44": "请退出 Nostreka Connect 后重新登录。",
+  "012110f5418312a8": "此设备上的 VPN、防火墙或广告拦截器可能会阻止 Nostreka Connect 连接。",
+  "87c4e0a2427dda62": [
+    "此设备在 ",
+    ["host"],
+    " 上的登录未授予所需的访问权限。请重试，或退出 Nostreka Connect 后重新登录。"
+  ],
+  "228e50b5bbc657f1": ["请确认 ", ["host"], " 上的 Nostreka AI 正在运行。"],
+  "d99fe7c2267c2d30": [["host"], " 上的 Nostreka AI"],
+  "46bf627d3dd71015": [["host"], " 上的 Nostreka AI 未收到此设备的登录信息"],
+  "dd23012610df4e73": "Nostreka Connect 拒绝了此设备的登录证明",
+  "df12b567d44be62a": [["host"], " 上的 Nostreka AI 拒绝了此设备的登录证明"],
+  "3df1d63360ea7cfe": [["host"], " 未关联到你的 Nostreka Connect 账户"],
+  "ee9faea848fcc9b8": "Nostreka Connect 返回了错误",
+  "d173478e9a44fd26": [["host"], " 上的 Nostreka AI 未接受此设备"],
+  "ff0a96ce52b0874c": [["host"], " 上的 Nostreka AI 没有响应"],
+  "4a6c01324f7f8061": ["在 ", ["host"], " 上打开 Seszat，检查“设置 > 共享与访问”。"],
+  "d74ae88c9c6881cb": "请重试。如果仍然失败，请退出 Nostreka Connect 后重新登录。",
+  "62c6567b77e37dea": "请确认此设备与主机登录了同一个 Nostreka Connect 账户。",
+  "770bd1d7914a4e6d": ["请在 ", ["host"], " 上打开“设置 > 共享与访问”，并开启 Nostreka Connect。"],
+  "86da2421da088774": "请稍等片刻。Nostreka AI 会自动重试。",
+  "74be5367ce84be77": "请等几分钟。Nostreka AI 会自动重试。",
+  "3c70bef75309c9c0": [
+    ["host"],
+    " 上的 Nostreka AI 未接受此设备的登录。请重试，或退出 Nostreka Connect 后重新登录。"
+  ],
+  "a616cfead89d0c53": "退出 Nostreka Connect 或切换账号时会被移除。",
+  "31e84ab7d3cfd6d3": "所有电脑均已离线。请重新连接以刷新已缓存的会话。",
+  "27d1046c3f9b5881": ["离线 · ", ["computers"], "\n请重新连接以刷新已缓存的会话。"]
 }

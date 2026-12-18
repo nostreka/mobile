@@ -123,19 +123,19 @@ function WorkspaceRoot() {
           <NativeStackScreenOptions options={{ headerShown: false }} />
         ) : null}
         {enabled.length === 0 ? (
-          <SafeAreaInsetsContext value={paneInsets}>
+          <SafeAreaInsetsContext value={tab === "threads" ? insets : paneInsets}>
             {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
           </SafeAreaInsetsContext>
         ) : (
           <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-            <SafeAreaInsetsContext value={paneInsets}>
+            <SafeAreaInsetsContext value={tab === "threads" ? insets : paneInsets}>
               <WorkspaceTabPanes
                 tabs={TABS}
                 selected={tab}
                 renderTab={(tab) => (
                   <WorkspaceTabsContext value={paneContext}>
                     <AndroidHomeFabLayout
-                      disabled={layout.usesSplitView}
+                      disabled={layout.usesSplitView || tab === "threads"}
                       reserveSafeAreaBottom={!workspaceUsesColumns(tab)}
                       onStartNewTask={startNewTask}
                     >
@@ -147,7 +147,7 @@ function WorkspaceRoot() {
             </SafeAreaInsetsContext>
           </WorkspaceAppBarScope>
         )}
-        {layout.usesSplitView ? null : floatingTabsEnabled ? (
+        {layout.usesSplitView || tab === "threads" ? null : floatingTabsEnabled ? (
           <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
         ) : (
           <AndroidWorkspaceNavigation onNewThread={startNewTask} />

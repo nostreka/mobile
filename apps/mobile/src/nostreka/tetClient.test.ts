@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ConnectSessionSnapshot } from "./connectSession";
 import type { NostrekaHostRouter } from "./hostRouter";
 import type { SandboxJsonStore } from "./sandboxStore";
-import { NostrekaTetClient, type TetContactPage } from "./tetClient";
+import { canOpenWorkThread, NostrekaTetClient, type TetContactPage } from "./tetClient";
 
 const HOME = "env-home";
 const CONTACT = { source: "seszat", environmentId: HOME, threadId: "tet-thread" } as const;
@@ -49,6 +49,7 @@ interface TetCall {
   readonly spaceId: string;
   readonly params: Record<string, unknown> | undefined;
   readonly signal: AbortSignal | undefined;
+  readonly disconnect: () => void;
   readonly answer: (status: number, data: unknown) => void;
 }
 
@@ -70,6 +71,7 @@ function makeTetOnlyRouter() {
         spaceId,
         params,
         signal,
+        disconnect: () => reject(new Error("Connection lost.")),
         answer: (status, data) => resolve({ status, data }),
       });
     });
@@ -135,9 +137,10 @@ function makeMemoryStorage(initial: unknown = null) {
   };
 }
 
-const nextChange = (client: NostrekaTetClient) =>
+const nextChange = (client: NostrekaTetClient, ready = () => true) =>
   new Promise<void>((resolve) => {
     const unsubscribe = client.subscribe(() => {
+      if (!ready()) return;
       unsubscribe();
       resolve();
     });
@@ -163,16 +166,198 @@ const page = (version: string, ids: ReadonlyArray<string>, hasOlder: boolean): T
   hasOlder,
 });
 
+async function openDrafts(client: NostrekaTetClient) {
+  client.start();
+  if (client.draftsReady()) return;
+  await new Promise<void>((resolve) => {
+    const unsubscribe = client.subscribeDrafts(() => {
+      if (!client.draftsReady()) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
 describe("NostrekaTetClient", () => {
+  it("blocks host prefetch until the disk exclusion is known and always blocks the contact pair", async () => {
+    const load = Promise.withResolvers<unknown>();
+    const client = new NostrekaTetClient({
+      draftStorage: makeMemoryStorage().store,
+      session: makeSession({ phase: "idle", tetGrant: null }),
+      storage: { ...makeMemoryStorage().store, load: () => load.promise },
+    });
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, CONTACT.threadId)).toBe(false);
+    client.start();
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(false);
+    const ready = nextChange(client);
+    load.resolve({ version: 1, threads: [CONTACT] });
+    await ready;
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, CONTACT.threadId)).toBe(false);
+    expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(true);
+  });
+
+  it("retains the queued payload and separate answers across navigation until delivery or revocation", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    await openDrafts(client);
+    client.setText("Hello");
+    client.setAnswer("q1", { a: { customAnswer: "Yes" } });
+    const send = client.sendDraft(true, () => "first");
+    const first = await tet.next();
+    first.answer(503, {});
+    await expect(send).rejects.toMatchObject({ status: 503 });
+    expect(client.getDraft().text).toBe("Hello");
+    expect(client.getDraft().answers.get("q1")?.a?.customAnswer).toBe("Yes");
+    expect(client.getDraft("other").text).toBe("");
+    const retry = client.sendDraft(false, () => "second");
+    const next = await tet.next();
+    expect(next.params).toEqual({ commandId: "first", queue: true, text: "Hello" });
+    next.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    await retry;
+    expect(client.getDraft().pending).toBeUndefined();
+    expect(client.getDraft().text).toBe("");
+    client.setText("Private");
+    session.emit({ phase: "revoked", tetGrant: null });
+    expect(client.getDraft().text).toBe("");
+    expect(client.getDraft().answers.size).toBe(0);
+  });
+
+  it("releases a 409 across restart but reuses the edited send's ID after a lost acknowledgement", async () => {
+    const tet = makeTetOnlyRouter();
+    const options = {
+      router: tet.router,
+      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    };
+    const client = new NostrekaTetClient(options);
+    await openDrafts(client);
+    client.setText("Rejected");
+    const rejected = client.sendDraft(false, () => "old");
+    (await tet.next()).answer(409, {});
+    await expect(rejected).rejects.toMatchObject({ status: 409 });
+    expect(client.getDraft().text).toBe("Rejected");
+    client.setText("Edited");
+
+    const restarted = new NostrekaTetClient(options);
+    await openDrafts(restarted);
+    const sent = restarted.sendDraft(false, () => "fresh");
+    const send = await tet.next();
+    expect(send.params).toEqual({ commandId: "fresh", text: "Edited" });
+    send.disconnect();
+    await expect(sent).rejects.toMatchObject({ status: null });
+    expect(restarted.getDraft().pending?.commandId).toBe("fresh");
+    const check = restarted.checkDelivery();
+    const lookup = await tet.next();
+    expect([lookup.method, lookup.params]).toEqual([
+      "postOutcome",
+      { kind: "tet", commandId: "fresh" },
+    ]);
+    lookup.answer(200, { value: null });
+    expect(await check).toBe(false);
+    const retry = restarted.sendDraft(true, () => "different");
+    const retried = await tet.next();
+    expect(retried.params).toEqual(send.params);
+    retried.answer(503, {});
+    await expect(retry).rejects.toMatchObject({ status: 503 });
+    const confirmed = restarted.checkDelivery();
+    restarted.setText("Later edit");
+    (await tet.next()).answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    expect(await confirmed).toBe(true);
+    expect(restarted.getDraft().pending).toBeUndefined();
+    expect(restarted.getDraft().text).toBe("Later edit");
+  });
+
+  it("keeps the original send and answers on a 401, then retries manually after restart without erasing a newer edit", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const disk = makeMemoryStorage();
+    const options = {
+      session,
+      router: tet.router,
+      storage: makeMemoryStorage().store,
+      draftStorage: disk.store,
+    };
+    const client = new NostrekaTetClient(options);
+    await openDrafts(client);
+    client.setText("Original");
+    client.setAnswer("question", { field: { customAnswer: "Yes" } });
+    const sending = client.sendDraft(true, () => "stable");
+    const send = await tet.next();
+    expect(disk.value).toMatchObject({
+      personal: { pending: { commandId: "stable", revision: 1, text: "Original", queue: true } },
+    });
+    send.answer(503, {});
+    await expect(sending).rejects.toMatchObject({ status: 503 });
+    const follow = client.followContact();
+    const denied = nextChange(client, () => client.getSnapshot().contact.status === "denied");
+    (await tet.next()).answer(401, {});
+    await denied;
+    expect(client.getDraft().text).toBe("Original");
+    expect(client.getDraft().answers.get("question")?.field?.customAnswer).toBe("Yes");
+    expect(client.getDraft().pending?.commandId).toBe("stable");
+    follow.stop();
+
+    const restarted = new NostrekaTetClient(options);
+    await openDrafts(restarted);
+    expect(restarted.getDraft()).toEqual(client.getDraft());
+    expect(tet.count).toBe(2);
+    restarted.setText("Next draft");
+    const retry = restarted.sendDraft(false, () => "other");
+    const next = await tet.next();
+    expect(next.params).toEqual({ commandId: "stable", queue: true, text: "Original" });
+    restarted.setText("Original");
+    next.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    await retry;
+    const confirmed = new NostrekaTetClient(options);
+    await openDrafts(confirmed);
+    expect(confirmed.getDraft().pending).toBeUndefined();
+    expect(confirmed.getDraft().text).toBe("Original");
+    session.emit({ phase: "connected", tetGrant: null });
+    expect(disk.value).toBeNull();
+    expect(confirmed.getDraft().answers.size).toBe(0);
+  });
+
+  it("cannot dispatch before the retry payload is durable, including a sign-out during the write", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const write = Promise.withResolvers<void>();
+    const client = new NostrekaTetClient({
+      session,
+      router: tet.router,
+      storage: makeMemoryStorage().store,
+      draftStorage: { ...makeMemoryStorage().store, save: () => write.promise },
+    });
+    await openDrafts(client);
+    client.setText("Message");
+    const send = client.sendDraft(false, () => "id");
+    expect(tet.count).toBe(0);
+    session.emit({ phase: "signed-out", tetGrant: null });
+    write.resolve();
+    await send;
+    expect(tet.count).toBe(0);
+  });
+
   it("follows the contact over the Tet grant: long poll, older page, backoff, actions, denial", async () => {
     const tet = makeTetOnlyRouter();
     const session = makeSession({ tetGrant: TET_GRANT });
     const storage = makeMemoryStorage();
+    let verifications = 0;
     const waits = makeQueue<{ readonly ms: number; readonly resolve: () => void }>();
     const client = new NostrekaTetClient({
       router: tet.router,
       session,
       storage: storage.store,
+      draftStorage: makeMemoryStorage().store,
+      onContactVerified: () => {
+        verifications++;
+      },
       wait: (ms, signal) =>
         new Promise((resolve, reject) => {
           signal.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
@@ -183,7 +368,7 @@ describe("NostrekaTetClient", () => {
     client.start();
     const catalog = await tet.next();
     expect([catalog.method, catalog.spaceId, catalog.params]).toEqual(["catalog", "personal", {}]);
-    const learned = nextChange(client);
+    const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
     catalog.answer(200, {
       value: {
         homeEnvironmentId: HOME,
@@ -212,6 +397,7 @@ describe("NostrekaTetClient", () => {
     expect(client.getSnapshot().contact).toMatchObject({ status: "live", page: { version: "v1" } });
     unchanged.answer(200, { value: { version: "v1" } });
     const waiting = await tet.next();
+    expect(verifications).toBe(2);
     expect(waiting.params).toEqual({ after: "v1", through: "m2", older: false });
 
     expect(follow.older()).toBe(true);
@@ -298,6 +484,7 @@ describe("NostrekaTetClient", () => {
       router: tet.router,
       session: makeSession({ tetGrant: null }),
       storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
       wait: (_ms, signal) =>
         new Promise((resolve, reject) => {
           signal.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
@@ -336,12 +523,13 @@ describe("NostrekaTetClient", () => {
     const client = new NostrekaTetClient({
       router: tet.router,
       session,
+      draftStorage: makeMemoryStorage().store,
       storage: { ...storage.store, load: () => loaded.then(storage.store.load) },
     });
 
     // Tet has no contact yet and answers before the saved copy loads.
     client.start();
-    const learned = nextChange(client);
+    const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
     (await tet.next()).answer(200, {
       value: { homeEnvironmentId: HOME, available: true, spaces: [], contact: null },
     });
@@ -370,7 +558,12 @@ describe("NostrekaTetClient", () => {
     const tet = makeTetOnlyRouter();
     // The host grant to the same home is live; the Tet grant is not.
     const session = makeSession({ tetGrant: null });
-    const client = new NostrekaTetClient({ router: tet.router, session, storage: storage.store });
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: storage.store,
+      draftStorage: makeMemoryStorage().store,
+    });
 
     await nextChange(client);
     expect(client.isTetContactThread(HOME, "tet-thread")).toBe(true);
