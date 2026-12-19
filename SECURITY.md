@@ -1,15 +1,8 @@
 # Security
 
-Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
-[security policy](.github/SECURITY.md) covers disclosure and safe harbor.
+To report vulnerabilities affecting **Nostreka Mobile**, follow [`.github/SECURITY.md`](.github/SECURITY.md) (do not send Nostreka-specific reports to T3 Tools).
 
-The rest of this file is for agents and maintainers auditing T3 Code or triaging
-reports. It defines who is trusted with what, which boundaries a real finding
-crosses, and what is intended. The reasoning behind each boundary lives in
-[environment auth](docs/internals/04_environment-auth.md),
-[T3 Connect](docs/internals/06_t3-connect.md), and
-[remote environments](docs/internals/05_remote.md); read those before reporting
-in their area.
+> **Note:** The threat-model notes below are inherited from upstream [T3 Code](https://github.com/pingdotgg/t3code) and describe the underlying host/session architecture shared with Seszat. For Nostreka Connect and Fleet security boundaries, see [nostreka/connect](https://github.com/nostreka/connect) and [nostreka/nostreka `HOST.md`](https://github.com/nostreka/nostreka/blob/main/HOST.md).
 
 ## The model in one paragraph
 
