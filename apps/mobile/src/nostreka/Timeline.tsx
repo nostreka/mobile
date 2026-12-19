@@ -16,12 +16,14 @@ import { useAdaptiveWorkspaceLayout } from "../features/layout/adaptive-workspac
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { useSelectWorkspaceTab } from "../features/layout/workspace/useSelectWorkspaceTab";
 import { useNowMinuteMs } from "../lib/clock";
+import { useFormattingLocale } from "../i18n/formattingLocale";
+import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { relativeTime } from "../lib/time";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
 import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
-import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
+import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
@@ -59,7 +61,7 @@ export function Timeline({
   const gt = useGT();
   const m = useMessages();
   const colors = useLandscapeColors();
-  const { bottom, left, right } = useSafeAreaInsets();
+  const { top, bottom, left, right } = useSafeAreaInsets();
   const { startNewTask } = useAdaptiveWorkspaceLayout();
   const select = useSelectWorkspaceDetail();
   const selectTab = useSelectWorkspaceTab();
@@ -84,19 +86,24 @@ export function Timeline({
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const fullSearch =
     search?.trim() &&
-    filter === "all" &&
     hosts.some((host) => state(host.environmentId) === "live") &&
     contacts !== null;
-  const list = timeline(available, filter, search ?? "", state);
+  const list = timeline(available, search === null ? filter : "all", search ?? "", state);
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const now = useNowMinuteMs(visible);
+  const formatTime = useMessageTimeFormatter();
+  const locale = useFormattingLocale();
+  const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" });
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(today.getDate() - 1);
   const scroll = useSharedValue(0);
   const positions = useRef({ all: 0, questions: 0, running: 0, search: 0 });
   const section = search === null ? filter : "search";
   const [start, setStart] = useState(0);
   const switchSection = (next: typeof section) => {
     positions.current[section] = Math.max(0, scroll.get());
-    const y = positions.current[next];
+    const y = next === "search" ? 0 : positions.current[next];
     setStart(y);
     scroll.set(y);
     if (next !== "search") setFilter(next);
@@ -112,34 +119,80 @@ export function Timeline({
     <View
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
     >
-      <Landscape
-        scroll={scroll}
-        bottom={
-          <View style={[styles.filters, { backgroundColor: colors.surface }]}>
-            {(["all", "questions", "running"] as const).map((key) => (
+      {search === null ? (
+        <TimelineLandscape
+          scroll={scroll}
+          title={
+            <Text
+              style={[
+                brandHeading,
+                {
+                  color: colors.night ? colors.text : "#102448",
+                  fontSize: 34,
+                  lineHeight: 39,
+                  letterSpacing: -1.77,
+                },
+              ]}
+            >{gt`Threads`}</Text>
+          }
+        >
+          <View
+            style={[
+              styles.filters,
+              {
+                backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8",
+                borderColor: colors.night ? "#6375a167" : "#ffffff99",
+              },
+            ]}
+          >
+            {(["all", "running", "questions"] as const).map((key) => (
               <Pressable
                 key={key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: filter === key }}
-                style={[styles.filter, filter === key && { backgroundColor: colors.selected }]}
-                onPress={() => (search === null ? switchSection(key) : setFilter(key))}
+                hitSlop={{ top: 4, bottom: 4 }}
+                style={[
+                  styles.filter,
+                  filter === key && {
+                    backgroundColor: colors.night ? "#edf2ff" : "#fff",
+                    boxShadow: "0 1px 5px #1a356914",
+                  },
+                ]}
+                onPress={() => switchSection(key)}
               >
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   style={{
-                    color: filter === key ? colors.accent : colors.text,
-                    fontSize: 14,
-                    fontWeight: "600",
+                    color:
+                      filter === key
+                        ? colors.night
+                          ? "#142344"
+                          : "#1b50c6"
+                        : colors.night
+                          ? "#d9e3ff"
+                          : "#344866",
+                    fontSize: 13,
+                    fontWeight: filter === key ? "600" : "500",
+                    letterSpacing: -0.28,
+                    flexShrink: 1,
                   }}
                 >
                   {labels[key]}
                 </Text>
-                {key !== "all" ? (
+                {key !== "all" && list[key] > 0 ? (
                   <Text
                     style={{
                       fontWeight: "600",
-                      color: key === "questions" ? colors.question : colors.accent,
+                      fontSize: 13,
+                      color:
+                        filter === key
+                          ? colors.night
+                            ? "#2c4a86"
+                            : "#1b50c6"
+                          : key === "questions"
+                            ? colors.question
+                            : colors.accent,
                     }}
                   >
                     {list[key]}
@@ -148,13 +201,9 @@ export function Timeline({
               </Pressable>
             ))}
           </View>
-        }
-      >
-        {search === null ? (
-          <Text
-            style={[brandHeading, { color: colors.text, fontSize: 30, letterSpacing: -1 }]}
-          >{gt`Threads`}</Text>
-        ) : (
+        </TimelineLandscape>
+      ) : (
+        <View style={{ paddingTop: top, paddingHorizontal: 15, paddingBottom: 6 }}>
           <TextInput
             autoFocus
             accessibilityLabel={gt`Search threads`}
@@ -162,12 +211,20 @@ export function Timeline({
             placeholderTextColor={colors.muted}
             value={search}
             onChangeText={setSearch}
-            style={{ flex: 1, color: colors.text, fontSize: 17 }}
+            style={{
+              height: 46,
+              borderRadius: 23,
+              paddingHorizontal: 15,
+              borderWidth: 1,
+              borderColor: colors.rim,
+              color: colors.text,
+              fontSize: 17,
+            }}
           />
-        )}
-      </Landscape>
+        </View>
+      )}
       {fullSearch && search ? (
-        <View style={{ flex: 1, paddingTop: TRAVEL }}>
+        <View style={{ flex: 1 }}>
           {banner}
           {renderSearch(search, setSearch)}
         </View>
@@ -182,7 +239,7 @@ export function Timeline({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={{ paddingTop: TRAVEL, paddingBottom: 10 }}
+          contentContainerStyle={{ paddingTop: search === null ? TRAVEL : 0, paddingBottom: 10 }}
           sharedValues={{ scrollOffset: scroll }}
           ListHeaderComponent={
             <>
@@ -225,7 +282,23 @@ export function Timeline({
               </Text>
             )
           }
-          renderItem={({ item: { thread, date, value } }) => {
+          renderItem={({ item: { thread, date, time, value }, index }) => {
+            const day = new Date(time);
+            const dateKey = day.toDateString();
+            const first =
+              index === 0 || new Date(list.rows[index - 1]!.time).toDateString() !== dateKey;
+            const last =
+              index === list.rows.length - 1 ||
+              new Date(list.rows[index + 1]!.time).toDateString() !== dateKey;
+            const active = value === "questions" || value === "running";
+            const dot =
+              value === "questions"
+                ? colors.night
+                  ? colors.question
+                  : "#cd6417"
+                : value === "running"
+                  ? colors.accent
+                  : null;
             const host = hosts.find((host) => host.environmentId === thread.environmentId);
             const verified = verifiedAt(thread.environmentId);
             const color =
@@ -255,56 +328,119 @@ export function Timeline({
                             ? gt`Offline`
                             : null;
             return (
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.row,
-                  pressed && { backgroundColor: colors.surface },
-                ]}
-                onPress={() =>
-                  select({
-                    name: "Thread",
-                    params: { environmentId: thread.environmentId, threadId: thread.id },
-                  })
-                }
-              >
-                <Text style={[styles.time, { color: colors.muted }]}>
-                  {relativeTime(date, now, m)}
-                </Text>
-                <View style={[styles.rail, { backgroundColor: colors.line }]}>
-                  <View
-                    style={[
-                      styles.dot,
-                      { backgroundColor: value ? color : colors.line, borderColor: colors.paper },
-                    ]}
-                  />
-                </View>
-                <View style={styles.body}>
-                  <Text
-                    numberOfLines={2}
-                    style={{
-                      color: colors.text,
-                      fontSize: 16,
-                      lineHeight: 21,
-                      fontWeight: "500",
-                      letterSpacing: -0.25,
-                    }}
-                  >
-                    {thread.title}
-                  </Text>
-                  <View style={styles.meta}>
-                    <Text
-                      numberOfLines={1}
-                      style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}
-                    >
-                      {host?.environmentLabel ?? thread.environmentId}
+              <View>
+                {first && Number.isFinite(time) ? (
+                  <View style={[styles.day, index > 0 && { paddingTop: 13 }]}>
+                    <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "500" }}>
+                      {dateKey === today.toDateString()
+                        ? gt`Today`
+                        : dateKey === yesterday.toDateString()
+                          ? gt`Yesterday`
+                          : day.getFullYear() === today.getFullYear()
+                            ? dateFormat.format(time)
+                            : day.toLocaleDateString(locale)}
                     </Text>
-                    {status ? (
-                      <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{status}</Text>
-                    ) : null}
+                    <View
+                      style={{
+                        height: StyleSheet.hairlineWidth,
+                        backgroundColor: colors.line,
+                        flex: 1,
+                      }}
+                    />
                   </View>
-                </View>
-              </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.row,
+                    pressed && { backgroundColor: colors.surface },
+                  ]}
+                  onPress={() =>
+                    select({
+                      name: "Thread",
+                      params: { environmentId: thread.environmentId, threadId: thread.id },
+                    })
+                  }
+                >
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[styles.time, { color: colors.night ? "#c0cde8" : colors.muted }]}
+                  >
+                    {formatTime(date, time)}
+                  </Text>
+                  <View style={styles.rail}>
+                    {!last ? (
+                      <View
+                        style={{
+                          position: "absolute",
+                          top: 18,
+                          bottom: -18,
+                          width: 1,
+                          backgroundColor: colors.night ? "#39496c" : "#c3d0ea",
+                        }}
+                      />
+                    ) : null}
+                    <View
+                      style={[
+                        styles.dot,
+                        {
+                          backgroundColor:
+                            dot ?? (value ? color : colors.night ? "#697c9f" : "#8da2c9"),
+                          borderColor: !active
+                            ? colors.paper
+                            : value === "questions"
+                              ? colors.night
+                                ? "#533b42"
+                                : "#ffe4c5"
+                              : colors.night
+                                ? "#283e68"
+                                : "#dce8ff",
+                        },
+                        active && { width: 15, height: 15, marginTop: 11 },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.body}>
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        color: colors.text,
+                        fontSize: 15,
+                        lineHeight: 20,
+                        fontWeight: value === "questions" ? "600" : "500",
+                        letterSpacing: -0.3,
+                      }}
+                    >
+                      {thread.title}
+                    </Text>
+                    <View style={styles.meta}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: colors.muted, fontSize: 12, lineHeight: 15, flexShrink: 1 }}
+                      >
+                        {host?.environmentLabel ?? thread.environmentId}
+                      </Text>
+                      {status ? (
+                        <>
+                          <Text style={{ color: colors.muted }}>·</Text>
+                          <Text
+                            style={{
+                              color,
+                              fontSize: 12,
+                              lineHeight: 15,
+                              fontWeight: "500",
+                              flexShrink: 1,
+                            }}
+                          >
+                            {status}
+                          </Text>
+                        </>
+                      ) : null}
+                    </View>
+                  </View>
+                </Pressable>
+              </View>
             );
           }}
         />
@@ -313,9 +449,13 @@ export function Timeline({
         style={[
           styles.dock,
           {
-            backgroundColor: colors.selected,
+            backgroundColor: colors.quiet,
+            experimental_backgroundImage: colors.night
+              ? "linear-gradient(150deg, #2c3c62, #1c294b)"
+              : undefined,
+            boxShadow: colors.night ? "0 7px 23px #060e274d" : "0 4px 16px #2c436e18",
             marginBottom: Math.max(bottom, 8),
-            borderColor: colors.line,
+            borderColor: colors.night ? "#ffffff24" : "#dfe5f3",
           },
         ]}
       >
@@ -342,12 +482,12 @@ export function Timeline({
         >
           <SymbolView name="gearshape" size={20} tintColor={colors.text} />
         </Pressable>
-        <View style={{ height: 21, width: 1, backgroundColor: colors.line }} />
+        <View style={{ height: 20, width: 1, marginHorizontal: 2, backgroundColor: colors.rim }} />
         <TetButton onPress={() => select({ name: "Tet", params: undefined })} />
         <Pressable
           style={[
             styles.button,
-            { flex: 1.55, backgroundColor: colors.night ? "#c9dcff" : colors.accent },
+            { flex: 1.45, backgroundColor: colors.night ? "#c9dcff" : colors.accent },
           ]}
           accessibilityRole="button"
           onPress={startNewTask}
@@ -367,38 +507,49 @@ export function Timeline({
 const styles = StyleSheet.create({
   filters: {
     flexDirection: "row",
-    marginHorizontal: 12,
-    padding: 3,
+    marginHorizontal: 13,
+    paddingHorizontal: 3,
+    paddingVertical: 4,
     borderRadius: 24,
-    marginBottom: 6,
+    borderWidth: 1,
   },
   filter: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 40,
+    height: 36,
     gap: 5,
     borderRadius: 21,
   },
-  row: { flexDirection: "row", paddingHorizontal: 14, gap: 12 },
+  day: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 5,
+  },
+  row: { flexDirection: "row", paddingLeft: 12, paddingRight: 14 },
   time: {
-    width: 54,
+    width: 36,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
-    fontSize: 12,
-    paddingTop: 14,
+    fontSize: 11.5,
+    lineHeight: 20,
+    paddingTop: 8,
   },
-  rail: { width: 1, alignItems: "center" },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, marginTop: 16 },
-  body: { flex: 1, paddingVertical: 10, gap: 4 },
-  meta: { flexDirection: "row", alignItems: "center", gap: 9, flexWrap: "wrap" },
+  rail: { width: 24, alignItems: "center" },
+  dot: { width: 12, height: 12, borderRadius: 8, borderWidth: 3, marginTop: 12 },
+  body: { flex: 1, paddingTop: 8, paddingBottom: 9, gap: 4 },
+  meta: { flexDirection: "row", alignItems: "center", gap: 6 },
   dock: {
     flexDirection: "row",
     alignItems: "center",
-    marginHorizontal: 10,
-    padding: 5,
-    borderRadius: 30,
+    marginHorizontal: 11,
+    marginTop: 3,
+    padding: 6,
+    borderRadius: 32,
     borderWidth: StyleSheet.hairlineWidth,
   },
   icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
@@ -407,7 +558,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 46,
+    height: 44,
     gap: 4,
     borderRadius: 23,
     paddingHorizontal: 5,

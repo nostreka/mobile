@@ -10,10 +10,11 @@ import {
 } from "@t3tools/contracts";
 import { trimMessageText } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { ComposerEditorHandle } from "../components/ComposerEditor";
 import * as Dialog from "../components/ui/Dialog";
+import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { connectionTone } from "../features/connection/connectionTone";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
@@ -49,6 +50,7 @@ import {
   useComposerDraftSettings,
   useComposerDraft,
 } from "../state/use-composer-drafts";
+import { ConversationContext } from "./conversationContext";
 import { ConversationHeader } from "./ConversationHeader";
 import { useLandscapeColors } from "./Landscape";
 import { useReading } from "./useReading";
@@ -61,7 +63,15 @@ function OfflineEditor({ draftKey }: { draftKey: string }) {
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   return (
-    <View style={{ marginTop: 120, paddingHorizontal: 18, gap: 20 }}>
+    <View
+      style={{
+        flex: 1,
+        justifyContent: "flex-end",
+        paddingHorizontal: 18,
+        paddingBottom: 52,
+        gap: 20,
+      }}
+    >
       <Pressable onPress={() => navigation.navigate("ConnectOnboarding")}>
         <Text style={{ color: colors.accent }}>{gt`Connect a computer to send`}</Text>
       </Pressable>
@@ -120,34 +130,50 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     serverConfig: config,
     locked: sending || !loaded,
   });
-  const header = (
-    <ConversationHeader
-      title={gt`New thread`}
-      subtitle={live ? undefined : gt`Offline`}
-      tools={
-        <Menu
-          actions={connected.map((item) => ({
-            id: item.environmentId,
-            title: item.environmentLabel,
-            state: item.environmentId === environmentId ? "on" : "off",
-          }))}
-          onPressAction={async ({ nativeEvent }) => {
-            const next = connected.find((item) => item.environmentId === nativeEvent.event);
-            if (!next || sending || !loaded || next.environmentId === environmentId) return;
-            await editorRef.current?.flushPendingInput();
-            retargetNewTaskDraft(draftKey, { environmentId: next.environmentId, projectId: null });
-            setTarget(next.environmentId);
+  const header = <ConversationHeader subtitle={live ? undefined : gt`Offline`} />;
+  const conversation = use(ConversationContext);
+  const hostPicker = conversation?.pro ? (
+    <View style={{ alignSelf: "flex-start", marginBottom: 8 }}>
+      <Menu
+        actions={connected.map((item) => ({
+          id: item.environmentId,
+          title: item.environmentLabel,
+          state: item.environmentId === environmentId ? "on" : "off",
+        }))}
+        onPressAction={async ({ nativeEvent }) => {
+          const next = connected.find((item) => item.environmentId === nativeEvent.event);
+          if (!next || sending || !loaded || next.environmentId === environmentId) return;
+          await editorRef.current?.flushPendingInput();
+          retargetNewTaskDraft(draftKey, { environmentId: next.environmentId, projectId: null });
+          setTarget(next.environmentId);
+        }}
+      >
+        <View
+          style={{
+            paddingHorizontal: 14,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 44,
+            justifyContent: "center",
+            borderRadius: 23,
+            backgroundColor: colors.quiet,
+            borderColor: colors.rim,
+            borderWidth: 1,
           }}
         >
-          <View style={{ padding: 12 }}>
-            <Text numberOfLines={1} style={{ color: colors.accent, fontWeight: "600" }}>
-              {host?.environmentLabel ?? gt`Computer`} ▾
-            </Text>
-          </View>
-        </Menu>
-      }
-    />
-  );
+          <SymbolView name="desktopcomputer" size={17} tintColor={colors.muted} />
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
+          >
+            {host?.environmentLabel ?? gt`Computer`}
+          </Text>
+          <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
+        </View>
+      </Menu>
+    </View>
+  ) : null;
   if (!loaded || !environmentId || !host || !config || !model)
     return (
       <ThreadScreenFallback header={header}>
@@ -201,6 +227,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       return null;
     }
     editorRef.current?.blur();
+    conversation?.settleDraft();
     navigation.dispatch(CommonActions.setParams(submittedThreadParams(environmentId, threadId)));
     abortComposerDraftOperations(draftKey);
     const latest = getComposerDraftSnapshot(draftKey);
@@ -221,7 +248,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       header={header}
       draftMode={{
         content: () => null,
-        controls: () => null,
+        controls: () => hostPicker,
         editorRef,
         sendBlockedReason: null,
         interactionLocked: sending,

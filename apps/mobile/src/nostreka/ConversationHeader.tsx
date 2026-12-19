@@ -2,25 +2,91 @@ import { ConversationContext } from "./conversationContext";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { use, type ReactNode } from "react";
+import { use, useLayoutEffect, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { brandHeading } from "../components/brandAssets";
+import { ScopedPalette } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
-import { useControlTheme } from "../components/ui/useControlTheme";
+
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { NativeStackScreenOptions } from "../native/StackHeader";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useAtomCommand } from "../state/use-atom-command";
 import { Landscape, useLandscapeColors } from "./Landscape";
 
-export function Conversation({ children }: { children: ReactNode }) {
+export function Conversation({ draft, children }: { draft: boolean; children: ReactNode }) {
   const pro = useAtomValue(
     mobilePreferencesAtom,
     (result) => AsyncResult.isSuccess(result) && result.value.proMode === true,
   );
   const scroll = useSharedValue(0);
-  return <ConversationContext value={{ pro, scroll }}>{children}</ConversationContext>;
+  const colors = useLandscapeColors();
+  const progress = useSharedValue(1);
+  const room = useSharedValue(386);
+  const [settling, setSettling] = useState(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reset the artwork when a route is reused for a new draft
+  useLayoutEffect(() => {
+    if (draft) progress.set(1);
+  }, [draft, progress]);
+  const settleDraft = () => {
+    setSettling(true);
+    progress.set(
+      withTiming(0, { duration: 370, easing: Easing.bezier(0.36, 0.1, 0.23, 1) }, (finished) => {
+        if (finished) scheduleOnRN(setSettling, false);
+      }),
+    );
+  };
+  return (
+    <ConversationContext
+      value={{
+        pro,
+        scroll,
+        draft,
+        panorama: draft || settling ? { progress, room } : null,
+        settleDraft,
+      }}
+    >
+      <ScopedPalette
+        colors={{
+          "--color-screen": colors.paper,
+          "--color-header": colors.paper,
+          "--color-thread-canvas": colors.paper,
+          "--color-card-alt": colors.paper,
+          "--color-card": colors.quiet,
+          "--color-subtle": colors.surface,
+          "--color-foreground": colors.text,
+          "--color-foreground-secondary": colors.muted,
+          "--color-foreground-muted": colors.muted,
+          "--color-foreground-tertiary": colors.muted,
+          "--color-icon-subtle": colors.muted,
+          "--color-border": colors.rim,
+          "--color-border-subtle": colors.line,
+          "--color-user-bubble": colors.bubble,
+          "--color-user-bubble-foreground": colors.text,
+          "--color-user-bubble-foreground-muted": colors.muted,
+          "--color-md-body": colors.text,
+          "--color-md-strong": colors.text,
+          "--color-md-link": colors.accent,
+          "--color-primary": colors.night ? "#c9dcff" : colors.accent,
+          "--color-primary-foreground": colors.night ? "#111a32" : "#fff",
+          "--color-icon": colors.text,
+          "--color-icon-muted": colors.muted,
+          "--color-primary-text": colors.accent,
+          "--color-prominent-action": colors.night ? "#c9dcff" : colors.accent,
+          "--color-prominent-action-foreground": colors.night ? "#111a32" : "#fff",
+          "--color-composer-surface": colors.quiet,
+          "--color-composer-border": colors.night ? "#ffffff30" : "#d6e0ef",
+          "--color-composer-panel": colors.paper,
+        }}
+      >
+        {children}
+      </ScopedPalette>
+    </ConversationContext>
+  );
 }
 
 export function ConversationHeader({
@@ -37,7 +103,7 @@ export function ConversationHeader({
   const mode = use(ConversationContext)!;
   const save = useAtomCommand(saveMobilePreferences);
   const colors = useLandscapeColors();
-  const theme = useControlTheme();
+
   const back = useWorkspaceBackNavigation();
   const gt = useGT();
   const pro = "Pro";
@@ -46,29 +112,48 @@ export function ConversationHeader({
       <NativeStackScreenOptions options={{ headerShown: false }} />
       <Landscape
         scroll={mode.scroll}
-        background={theme.colors["--color-thread-canvas"]}
+        draft={mode.draft}
+        panorama={mode.panorama}
         bottom={mode.pro ? tools : null}
       >
         <Pressable
           accessibilityLabel={gt`Threads`}
           accessibilityRole="button"
           onPress={onBack ?? back}
-          style={{ width: 36, height: 44, justifyContent: "center" }}
+          style={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}
         >
-          <SymbolView name="chevron.left" size={20} tintColor={colors.text} />
+          <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
         <Pressable
-          style={{ flex: 1 }}
+          style={{ flex: 1, justifyContent: "center", minHeight: 44 }}
           disabled={!title}
           onPress={() => title && Dialog.alert(title)}
         >
           {title ? (
-            <Text style={{ color: colors.text, fontWeight: "600", fontSize: 16 }} numberOfLines={1}>
+            <Text
+              style={[
+                brandHeading,
+                { color: colors.text, fontSize: 16.25, lineHeight: 19.5, letterSpacing: -0.52 },
+              ]}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              numberOfLines={2}
+            >
               {title}
             </Text>
           ) : null}
           {subtitle ? (
-            <Text style={{ color: colors.text, fontSize: 12 }} numberOfLines={1}>
+            <Text
+              style={{
+                color: colors.night ? "#f3f6ff" : "#243d61",
+                fontWeight: "500",
+                fontSize: 11.75,
+                lineHeight: 15,
+                marginTop: 3,
+                letterSpacing: -0.18,
+              }}
+              numberOfLines={1}
+            >
               {subtitle}
             </Text>
           ) : null}
@@ -77,23 +162,26 @@ export function ConversationHeader({
           style={{
             flexDirection: "row",
             padding: 3,
-            borderRadius: 24,
-            backgroundColor: colors.surface,
+            marginRight: 5,
+            borderRadius: 21,
+            backgroundColor: colors.night ? "#12224896" : "#5e8dc13d",
           }}
         >
           {[false, true].map((value) => (
             <Pressable
               accessibilityRole="tab"
+              hitSlop={{ top: 7, bottom: 7 }}
               key={String(value)}
               accessibilityState={{ selected: mode.pro === value }}
               style={{
-                paddingHorizontal: 10,
-                minHeight: 38,
+                paddingHorizontal: 9,
+                minHeight: 30,
                 minWidth: 44,
                 borderRadius: 20,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: value === mode.pro ? colors.selected : undefined,
+                backgroundColor:
+                  value === mode.pro ? (colors.night ? "#e8efff" : "#fff") : undefined,
               }}
               onPress={() => {
                 if (mode.pro !== value) void save({ proMode: value });
@@ -101,9 +189,16 @@ export function ConversationHeader({
             >
               <Text
                 style={{
-                  fontWeight: "600",
-                  fontSize: 14,
-                  color: mode.pro === value ? colors.accent : colors.text,
+                  fontWeight: mode.pro === value ? "600" : "500",
+                  fontSize: 13,
+                  color:
+                    mode.pro === value
+                      ? colors.night
+                        ? "#1f3154"
+                        : "#153962"
+                      : colors.night
+                        ? "#ebf1ff"
+                        : "#21375d",
                 }}
               >
                 {value ? pro : gt`Chat`}

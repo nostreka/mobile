@@ -404,6 +404,22 @@ export function useAppearancePreferences(): AppearancePreferencesContextValue {
   return context;
 }
 
+export function ScopedPalette({
+  colors,
+  children,
+}: {
+  colors: Partial<MobileThemeVariables>;
+  children: ReactNode;
+}) {
+  const parent = useAppearancePreferences();
+  const themeVariables = { ...parent.themeVariables, ...colors };
+  return (
+    <AppearancePreferencesContext.Provider value={{ ...parent, themeVariables }}>
+      <ScopedVariables variables={themeVariables}>{children}</ScopedVariables>
+    </AppearancePreferencesContext.Provider>
+  );
+}
+
 export function useAndroidFloatingTabs() {
   const { androidNavigationStyle } = useAppearancePreferences();
   return Platform.OS === "android" && androidNavigationStyle === "one-ui";

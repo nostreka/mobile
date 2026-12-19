@@ -15618,6 +15618,8 @@
   "cd510d9826cff631": "Pytanie",
   "33db9717f03232b4": "Nieprzeczytane",
   "ca2dbffc58db3479": ["Offline · zapisano ", ["time"]],
+  "449d7c48b8113f6a": "Dzisiaj",
+  "481c4287ed5320ed": "Wczoraj",
   "02f197645a3b43fa": "Niepełna historia",
   "a6ad4bd4a7fdbbef": "Lokalizacje",
   "0fa173347d0b3d21": "Na Macu klonuj nowe drzewa robocze z kopii przechowywanej w katalogu domowym Nostreka AI. Jeśli to niemożliwe, Git wykona zwykły checkout. Wyłączenie tej opcji usuwa kopię.",

@@ -13,7 +13,7 @@ import { use, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
-import { SymbolView } from "../components/ui/AppSymbol";
+import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { menuActionsFromAppBarItems, findAppBarMenuItem } from "../components/ui/menuActionItems";
 import { stagePendingTerminalLaunch } from "../features/terminal/terminalLaunchContext";
@@ -27,10 +27,12 @@ import { proWorkspace } from "./shell";
 import { useLandscapeColors } from "./Landscape";
 
 function Action({
+  icon,
   label,
   disabled,
   onPress,
 }: {
+  icon?: AppSymbolName;
   label: string;
   disabled?: boolean;
   onPress: () => void;
@@ -43,13 +45,25 @@ function Action({
       onPress={onPress}
       style={{
         paddingHorizontal: 6,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
         minWidth: 44,
         minHeight: 44,
         justifyContent: "center",
         opacity: disabled ? 0.45 : 1,
       }}
     >
-      <Text numberOfLines={1} style={{ color: colors.accent, fontWeight: "600", maxWidth: 215 }}>
+      {icon ? <SymbolView name={icon} size={16} tintColor={colors.muted} /> : null}
+      <Text
+        numberOfLines={1}
+        style={{
+          color: icon ? colors.muted : colors.accent,
+          fontSize: icon ? 13 : 14,
+          fontWeight: "500",
+          maxWidth: 215,
+        }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -186,6 +200,24 @@ export function ProTools({
   const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const targeting = !active && (locations.isPending || !!locations.error);
   const operations = locations.data?.operations.filter((item) => item.status !== "ready") ?? [];
+  const showLocationFirst = attachments.length > 1 || !!locations.error || operations.length > 0;
+  const locationPicker =
+    locations.data || locations.error ? (
+      <Action
+        label={[
+          active?.repository?.displayName ?? active?.location.cwd.split("/").pop() ?? gt`Locations`,
+          active?.branch,
+          operations.length || locations.error ? "!" : null,
+          "▾",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        onPress={() => {
+          locations.refresh();
+          setPanel("locations");
+        }}
+      />
+    ) : null;
   const close = () => setPanel(null);
   const openTerminal = () => {
     if (!cwd) return;
@@ -202,45 +234,32 @@ export function ProTools({
   };
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          borderBottomWidth: 1,
+          borderColor: colors.line,
+          backgroundColor: colors.paper,
+        }}
+      >
         <ScrollView
           style={{ flex: 1 }}
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ alignItems: "center", paddingHorizontal: 6 }}
+          contentContainerStyle={{ alignItems: "center", paddingHorizontal: 9, gap: 5 }}
         >
-          {locations.data || locations.error ? (
+          {showLocationFirst ? locationPicker : null}
+          {locations.data ? (
             <Action
-              label={[
-                active?.repository?.displayName ??
-                  active?.location.cwd.split("/").pop() ??
-                  gt`Locations`,
-                active?.branch,
-                operations.length || locations.error ? "!" : null,
-                "▾",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              onPress={() => {
-                locations.refresh();
-                setPanel("locations");
-              }}
+              icon="file.diff"
+              label={gt`Changes`}
+              disabled={!read}
+              onPress={() => setPanel("changes")}
             />
           ) : null}
-          {locations.data ? (
-            <Action label={gt`Changes`} disabled={!read} onPress={() => setPanel("changes")} />
-          ) : null}
           <Action
-            label={gt`Review`}
-            disabled={targeting || !read || !cwd}
-            onPress={() =>
-              navigation.navigate("ThreadReview", {
-                ...target,
-                ...(active ? { cwd: active.location.cwd } : {}),
-              })
-            }
-          />
-          <Action
+            icon="folder"
             label={gt`Files`}
             disabled={targeting || !read || !cwd}
             onPress={() => {
@@ -248,6 +267,7 @@ export function ProTools({
             }}
           />
           <Action
+            icon="terminal"
             label={gt`Terminal`}
             disabled={
               targeting ||
@@ -256,6 +276,18 @@ export function ProTools({
               (!!active && (!terminalOperate || active.attachment.role === "reference"))
             }
             onPress={openTerminal}
+          />
+          {showLocationFirst ? null : locationPicker}
+          <Action
+            icon="doc.text"
+            label={gt`Review`}
+            disabled={targeting || !read || !cwd}
+            onPress={() =>
+              navigation.navigate("ThreadReview", {
+                ...target,
+                ...(active ? { cwd: active.location.cwd } : {}),
+              })
+            }
           />
         </ScrollView>
         {items.length ? (

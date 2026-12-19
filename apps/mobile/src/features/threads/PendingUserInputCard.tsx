@@ -23,7 +23,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Chip } from "../../components/ui/Chip";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
-import { ListSection } from "../../components/ui/ListSection";
+
 import { cn } from "../../lib/cn";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
@@ -281,7 +281,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   <T>Select all that apply</T>
                 </Text>
               ) : null}
-              <ListSection>
+              <View className="overflow-hidden rounded-[17px] border border-border bg-card">
                 {question.options.map((option, index) => {
                   const optionValue = option.value ?? option.label.trim();
                   const selected = isPendingUserInputOptionSelected(question, draft, optionValue);
@@ -297,7 +297,8 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                         accessibilityState={{ checked: selected, disabled: responseDisabled }}
                         disabled={responseDisabled}
                         className={cn(
-                          "min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle",
+                          "min-h-11 flex-row items-center gap-2 px-3 py-[11px] active:bg-subtle",
+                          selected && "bg-user-bubble",
                           responseDisabled && "opacity-45",
                         )}
                         onPress={() =>
@@ -310,7 +311,8 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                       >
                         <View className="min-w-0 flex-1 gap-0.5">
                           <Text
-                            textRole="body"
+                            textRole="footnote"
+                            className={selected ? "text-primary-text" : "text-foreground"}
                             style={proseDirectionStyle(option.label, setDirection)}
                           >
                             {option.label}
@@ -356,7 +358,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     </View>
                   );
                 })}
-              </ListSection>
+              </View>
               {question.allowCustomAnswer !== false ? (
                 <QuestionAttachments
                   key={`${props.pendingUserInput.requestId}:${question.id}`}
