@@ -517,7 +517,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
     error,
     reviewSections,
     selectedSection,
-    refreshSelectedSection,
+    refreshSelectedSection: handlePullToRefresh,
+    isPullRefreshing,
     selectSection,
     isSelectedSectionPending,
   } = useReviewSections({
@@ -570,18 +571,14 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const NativeReviewDiffView = resolveNativeReviewDiffView();
   const nativeReviewDiffViewRef = useRef<NativeReviewDiffViewHandle>(null);
   const showcasedReviewDrawRef = useRef<string | null>(null);
-  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const handlePullToRefresh = async () => {
-    setIsPullRefreshing(true);
-    await refreshSelectedSection();
-    setIsPullRefreshing(false);
-  };
-  const isRefreshing = isPullRefreshing || isSelectedSectionPending || areFilePatchesPending;
+  // Starting UIRefreshControl while UIKit is still measuring the bar can leave cached
+  // rows under the header. Only a manual pull should reserve its inset on iOS.
+  const isRefreshing =
+    isPullRefreshing ||
+    (Platform.OS !== "ios" && (isSelectedSectionPending || areFilePatchesPending));
   const isFallbackLoadingStatus =
     selectedSection?.isLoading === true && selectedSection.diff === null && !error;
-  // A refresh that starts programmatically adds its height to the native top inset and
-  // subtracts it when it ends. If topContentInset changes in between, the inset ends up
-  // short and the content sits under the header, so the fallback ScrollView starts over.
+  // Restart the fallback if the bar inset changes during a pull.
   const [fallbackInset, setFallbackInset] = useState(topContentInset);
   const [fallbackScrollViewKey, setFallbackScrollViewKey] = useState(0);
   if (fallbackInset !== topContentInset) {
@@ -892,9 +889,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
                         <ContentStatus loading detail={gt`Loading diff…`} />
                       </View>
                     }
-                    // A cached diff can refresh while UIKit is still changing the bar inset.
-                    // Only let UIRefreshControl reserve space for an actual pull.
-                    refreshing={Platform.OS === "ios" ? isPullRefreshing : isRefreshing}
+                    refreshing={isRefreshing}
                     onPullToRefresh={() => void handlePullToRefresh()}
                     style={StyleSheet.absoluteFill}
                     appearanceScheme={selectedTheme}
