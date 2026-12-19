@@ -13,6 +13,7 @@ import * as Dialog from "../components/ui/Dialog";
 
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { NativeStackScreenOptions } from "../native/StackHeader";
+import { useReduceMotionEnabled } from "../lib/appState";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useAtomCommand } from "../state/use-atom-command";
 import { Landscape, useLandscapeColors } from "./Landscape";
@@ -27,12 +28,18 @@ export function Conversation({ draft, children }: { draft: boolean; children: Re
   const progress = useSharedValue(1);
   const room = useSharedValue(386);
   const [settling, setSettling] = useState(false);
+  const reduced = useReduceMotionEnabled();
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reset the artwork when a route is reused for a new draft
   useLayoutEffect(() => {
     if (draft) progress.set(1);
   }, [draft, progress]);
   const settleDraft = () => {
+    if (reduced) {
+      progress.set(0);
+      setSettling(false);
+      return;
+    }
     setSettling(true);
     progress.set(
       withTiming(0, { duration: 370, easing: Easing.bezier(0.36, 0.1, 0.23, 1) }, (finished) => {
@@ -61,6 +68,7 @@ export function Conversation({ draft, children }: { draft: boolean; children: Re
           "--color-foreground": colors.text,
           "--color-foreground-secondary": colors.muted,
           "--color-foreground-muted": colors.muted,
+          "--color-placeholder": colors.muted,
           "--color-foreground-tertiary": colors.muted,
           "--color-icon-subtle": colors.muted,
           "--color-border": colors.rim,

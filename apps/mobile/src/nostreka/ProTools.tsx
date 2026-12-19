@@ -49,6 +49,7 @@ function Action({
         alignItems: "center",
         gap: 6,
         minWidth: 44,
+        flexShrink: 1,
         minHeight: 44,
         justifyContent: "center",
         opacity: disabled ? 0.45 : 1,
@@ -62,6 +63,7 @@ function Action({
           fontSize: icon ? 13 : 14,
           fontWeight: "500",
           maxWidth: 215,
+          flexShrink: 1,
         }}
       >
         {label}
@@ -200,24 +202,39 @@ export function ProTools({
   const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const targeting = !active && (locations.isPending || !!locations.error);
   const operations = locations.data?.operations.filter((item) => item.status !== "ready") ?? [];
-  const showLocationFirst = attachments.length > 1 || !!locations.error || operations.length > 0;
-  const locationPicker =
-    locations.data || locations.error ? (
-      <Action
-        label={[
-          active?.repository?.displayName ?? active?.location.cwd.split("/").pop() ?? gt`Locations`,
-          active?.branch,
-          operations.length || locations.error ? "!" : null,
-          "▾",
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-        onPress={() => {
-          locations.refresh();
-          setPanel("locations");
-        }}
-      />
-    ) : null;
+  const locationWarning = operations.length > 0 || !!locations.error;
+  const more: AppBarMenuItem[] = [];
+  if (locations.data || locations.error) {
+    more.push({
+      id: "locations",
+      title: gt`Locations`,
+      icon: locationWarning ? "exclamationmark.triangle" : "folder",
+      subtitle: [active?.repository?.displayName ?? active?.location.cwd, active?.branch]
+        .filter(Boolean)
+        .join(" · "),
+      onPress: () => {
+        locations.refresh();
+        setPanel("locations");
+      },
+    });
+  }
+  const review = findAppBarMenuItem(items, "git-review");
+  if (review && !review.disabled) {
+    more.push(review);
+  } else {
+    more.push({
+      id: "git-review",
+      title: gt`Review`,
+      icon: "doc.text",
+      disabled: targeting || !read || !cwd,
+      onPress: () =>
+        navigation.navigate("ThreadReview", {
+          ...target,
+          ...(active ? { cwd: active.location.cwd } : {}),
+        }),
+    });
+  }
+  more.push(...items.filter((item) => item.id !== "git-review"));
   const close = () => setPanel(null);
   const openTerminal = () => {
     if (!cwd) return;
@@ -243,13 +260,15 @@ export function ProTools({
           backgroundColor: colors.paper,
         }}
       >
-        <ScrollView
-          style={{ flex: 1 }}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ alignItems: "center", paddingHorizontal: 9, gap: 5 }}
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: 9,
+          }}
         >
-          {showLocationFirst ? locationPicker : null}
           {locations.data ? (
             <Action
               icon="file.diff"
@@ -277,34 +296,33 @@ export function ProTools({
             }
             onPress={openTerminal}
           />
-          {showLocationFirst ? null : locationPicker}
-          <Action
-            icon="doc.text"
-            label={gt`Review`}
-            disabled={targeting || !read || !cwd}
-            onPress={() =>
-              navigation.navigate("ThreadReview", {
-                ...target,
-                ...(active ? { cwd: active.location.cwd } : {}),
-              })
-            }
-          />
-        </ScrollView>
-        {items.length ? (
-          <Menu
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={gt`More`}
-            actions={menuActionsFromAppBarItems(items)}
-            onPressAction={({ nativeEvent }) =>
-              findAppBarMenuItem(items, nativeEvent.event)?.onPress()
-            }
-          >
-            <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-              <SymbolView name="ellipsis" size={20} tintColor={colors.accent} weight="semibold" />
-            </View>
-          </Menu>
-        ) : null}
+        </View>
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`More`}
+          actions={menuActionsFromAppBarItems(more)}
+          onPressAction={({ nativeEvent }) =>
+            findAppBarMenuItem(more, nativeEvent.event)?.onPress()
+          }
+        >
+          <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <SymbolView name="ellipsis" size={20} tintColor={colors.accent} weight="semibold" />
+            {locationWarning ? (
+              <View
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  right: 6,
+                  width: 7,
+                  height: 7,
+                  borderRadius: 4,
+                  backgroundColor: colors.question,
+                }}
+              />
+            ) : null}
+          </View>
+        </Menu>
       </View>
       {panel ? (
         <Modal onRequestClose={close} animationType="none">

@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime";
 import { it, expect } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
 import {
+  draftDestination,
   liveSearchHosts,
   timelineOfflineNotice,
   proWorkspace,
@@ -151,6 +152,17 @@ it("blocks queue and approvals until verified, and removes access to cached diff
     canOperate: false,
   });
   expect(threadAccess("live", false, false, true).readable).toBe(false);
+});
+
+it("keeps an offline Pro draft on its saved computer and offers the live computer for retargeting", () => {
+  const saved = { environmentId: "A" };
+  const live = { environmentId: "B" };
+  const hosts = [saved, live];
+  const state = (id: string) => (id === "B" ? ("live" as const) : ("expired" as const));
+  const draft = draftDestination(hosts, state, "A", true);
+  expect(draft).toEqual({ id: "A", choices: [live] });
+  expect(draftDestination(hosts, state, draft.choices[0]!.environmentId, true).id).toBe("B");
+  expect(draftDestination(hosts, state, "A", false).choices).toEqual([]);
 });
 
 it("targets the selected repo and removes default-only actions for other and reference locations", () => {

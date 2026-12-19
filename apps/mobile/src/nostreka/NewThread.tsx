@@ -10,8 +10,14 @@ import {
 } from "@t3tools/contracts";
 import { trimMessageText } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import {
+  KeyboardStickyView,
+  useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
+import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ComposerEditorHandle } from "../components/ComposerEditor";
 import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -53,36 +59,51 @@ import {
 import { ConversationContext } from "./conversationContext";
 import { ConversationHeader } from "./ConversationHeader";
 import { useLandscapeColors } from "./Landscape";
+import { draftDestination } from "./shell";
 import { useReading } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-function OfflineEditor({ draftKey }: { draftKey: string }) {
+function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker: ReactNode }) {
   const draft = useComposerDraft(draftKey);
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
+  const { bottom } = useSafeAreaInsets();
+  const { height, progress } = useReanimatedKeyboardAnimation();
+  const room = use(ConversationContext)?.panorama?.room;
+  const editorTop = useSharedValue(0);
+  useAnimatedReaction(
+    () => editorTop.get() + height.get() + progress.get() * bottom,
+    (available) => room?.set(available),
+  );
   return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "flex-end",
-        paddingHorizontal: 18,
-        paddingBottom: 52,
-        gap: 20,
-      }}
-    >
-      <Pressable onPress={() => navigation.navigate("ConnectOnboarding")}>
-        <Text style={{ color: colors.accent }}>{gt`Connect a computer to send`}</Text>
-      </Pressable>
-      <TextInput
-        multiline
-        placeholder={gt`Ask anything`}
-        placeholderTextColor={colors.muted}
-        style={{ color: colors.text, fontSize: 17 }}
-        value={draft.text}
-        onChangeText={(value) => setComposerDraftText(draftKey, value)}
-      />
+    <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardStickyView
+        offset={{ opened: bottom }}
+        onLayout={(event) => editorTop.set(event.nativeEvent.layout.y)}
+        style={{
+          paddingHorizontal: 18,
+          paddingBottom: bottom + 12,
+          gap: 8,
+        }}
+      >
+        {hostPicker}
+        <Pressable
+          style={{ minHeight: 44, justifyContent: "center" }}
+          onPress={() => navigation.navigate("ConnectOnboarding")}
+        >
+          <Text style={{ color: colors.accent }}>{gt`Connect a computer to send`}</Text>
+        </Pressable>
+        <TextInput
+          multiline
+          placeholder={gt`Ask anything`}
+          placeholderTextColor={colors.muted}
+          style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
+          value={draft.text}
+          onChangeText={(value) => setComposerDraftText(draftKey, value)}
+        />
+      </KeyboardStickyView>
     </View>
   );
 }
@@ -93,9 +114,9 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     first(draft.draftId) ?? projectlessDraftKey(draft.requestId ?? metadata.threadId);
   const { hosts, state } = useReading();
   const loaded = useAtomValue(composerDraftsLoadedAtom);
-  const connected = hosts.filter((host) => state(host.environmentId) === "live");
+  const conversation = use(ConversationContext);
   const [target, setTarget] = useState(first(draft.environmentId));
-  const id = target ?? connected[0]?.environmentId ?? hosts[0]?.environmentId;
+  const { id, choices } = draftDestination(hosts, state, target, !!conversation?.pro);
   const environmentId = id ? EnvironmentId.make(id) : null;
   const host = hosts.find((item) => item.environmentId === environmentId);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the destination even when the first edit is an attachment
@@ -131,17 +152,16 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     locked: sending || !loaded,
   });
   const header = <ConversationHeader subtitle={live ? undefined : gt`Offline`} />;
-  const conversation = use(ConversationContext);
-  const hostPicker = conversation?.pro ? (
+  const hostPicker = choices.length ? (
     <View style={{ alignSelf: "flex-start", marginBottom: 8 }}>
       <Menu
-        actions={connected.map((item) => ({
+        actions={choices.map((item) => ({
           id: item.environmentId,
           title: item.environmentLabel,
           state: item.environmentId === environmentId ? "on" : "off",
         }))}
         onPressAction={async ({ nativeEvent }) => {
-          const next = connected.find((item) => item.environmentId === nativeEvent.event);
+          const next = choices.find((item) => item.environmentId === nativeEvent.event);
           if (!next || sending || !loaded || next.environmentId === environmentId) return;
           await editorRef.current?.flushPendingInput();
           retargetNewTaskDraft(draftKey, { environmentId: next.environmentId, projectId: null });
@@ -177,7 +197,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   if (!loaded || !environmentId || !host || !config || !model)
     return (
       <ThreadScreenFallback header={header}>
-        {loaded ? <OfflineEditor draftKey={draftKey} /> : null}
+        {loaded ? <OfflineEditor draftKey={draftKey} hostPicker={hostPicker} /> : null}
       </ThreadScreenFallback>
     );
   const mode = resolveNewThreadRuntimeMode(

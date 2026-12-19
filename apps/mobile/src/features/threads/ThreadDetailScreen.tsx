@@ -1263,14 +1263,17 @@ function ThreadDetailBody(
   // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.
-  const { height: keyboardTranslation } = useReanimatedKeyboardAnimation();
+  const { height: keyboardTranslation, progress: keyboardProgress } =
+    useReanimatedKeyboardAnimation();
   const draftRoom = conversation?.draft ? conversation.panorama?.room : undefined;
   useAnimatedReaction(
     () =>
       draftRoom
         ? screenAreaHeight -
           contentInsetEndAdjustment.get() +
-          (keyboardStickyEnabled ? keyboardTranslation.get() : 0)
+          (keyboardStickyEnabled
+            ? keyboardTranslation.get() + keyboardProgress.get() * composerKeyboardOffset
+            : 0)
         : 0,
     (height) => draftRoom?.set(height),
   );
@@ -1681,6 +1684,8 @@ function ThreadDetailBody(
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
+  const jumpInComposer =
+    conversation && !composerSlotHidden && !isProviderSubagent && showScrollToEndButton;
   const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 
@@ -1978,7 +1983,7 @@ function ThreadDetailBody(
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
-                    showScrollToEnd={showScrollToEndButton}
+                    showScrollToEnd={showScrollToEndButton && !jumpInComposer}
                     onScrollToEnd={handleScrollToEnd}
                     agents={agentsSegment}
                     onOpenAgents={() => {
@@ -2236,6 +2241,7 @@ function ThreadDetailBody(
                   ) : (
                     <>
                       <ThreadComposer
+                        onScrollToEnd={jumpInComposer ? handleScrollToEnd : undefined}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}

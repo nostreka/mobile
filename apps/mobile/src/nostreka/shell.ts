@@ -67,6 +67,19 @@ export function visibleHostThreads(
   );
 }
 
+export function draftDestination<T extends { environmentId: string }>(
+  hosts: readonly T[],
+  state: (id: string) => ReadingState,
+  target: string | undefined,
+  pro: boolean,
+) {
+  const connected = hosts.filter((host) => state(host.environmentId) === "live");
+  return {
+    id: target ?? connected[0]?.environmentId ?? hosts[0]?.environmentId,
+    choices: pro ? connected : [],
+  };
+}
+
 export function liveSearchHosts<Id extends string>(
   ids: readonly Id[],
   state: (id: string) => ReadingState,

@@ -1,15 +1,15 @@
 import { Image } from "expo-image";
-import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
-  useReducedMotion,
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useControlTheme } from "../components/ui/useControlTheme";
+import { useReduceMotionEnabled } from "../lib/appState";
 import { TRAVEL } from "./conversationContext";
 export { TRAVEL };
 
@@ -87,10 +87,17 @@ export function TimelineLandscape({
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: -Math.min(TRAVEL, scroll.get()) }],
   }));
+  const height = top + TRAVEL + 55;
+  const pull = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.max(0, -scroll.get()) }],
+  }));
+  const collapse = useAnimatedStyle(() => ({
+    transform: [{ translateY: -Math.min(TRAVEL, Math.max(0, scroll.get())) }],
+  }));
   const art = useAnimatedStyle(() => ({
     transform: [
       { translateY: -Math.min(TRAVEL, Math.max(0, scroll.get())) },
-      { scaleY: 1 + Math.max(0, -scroll.get()) / (top + 177) },
+      { scale: 1 + Math.max(0, -scroll.get()) / height },
     ],
   }));
   const fade = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, scroll.get() / 85)) }));
@@ -98,15 +105,11 @@ export function TimelineLandscape({
     <View pointerEvents="box-none" style={{ paddingTop: top, zIndex: 2, marginBottom: -TRAVEL }}>
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.art,
-          { height: top + TRAVEL + 55, overflow: "hidden", transformOrigin: "top" },
-          art,
-        ]}
+        style={[styles.art, { height, overflow: "hidden", transformOrigin: "top" }, art]}
       >
         <Image
           source={colors.night ? night.horizon : day.horizon}
-          contentFit="fill"
+          contentFit="cover"
           style={{ height: top + 177, width: "100%" }}
         />
       </Animated.View>
@@ -122,11 +125,11 @@ export function TimelineLandscape({
           },
         ]}
       />
-      <View pointerEvents="none" style={{ height: TRAVEL, overflow: "hidden" }}>
-        <Animated.View style={[{ paddingTop: 10, paddingHorizontal: 19 }, slide]}>
+      <Animated.View pointerEvents="none" style={[{ height: TRAVEL, overflow: "hidden" }, pull]}>
+        <Animated.View style={[{ paddingTop: 10, paddingHorizontal: 19 }, collapse]}>
           {title}
         </Animated.View>
-      </View>
+      </Animated.View>
       <Animated.View style={[{ paddingTop: 2, paddingBottom: 7 }, slide]}>
         <Fade height={55} color={colors.paper} start={8} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper }, fade]} />
@@ -157,12 +160,7 @@ function Ridge({
 function Mountains({ scroll, height }: { scroll: SharedValue<number>; height: number }) {
   const colors = useLandscapeColors();
   const scene = colors.night ? night : day;
-  const [reduced, setReduced] = useState(useReducedMotion());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follow changes to Reduce Motion while the thread stays open
-  useEffect(() => {
-    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduced);
-    return () => listener.remove();
-  }, []);
+  const reduced = useReduceMotionEnabled();
   const sky = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.get() }] }));
   const veil = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, (scroll.get() - 19) / 85) * (reduced ? 2.4 : 1)),
@@ -214,13 +212,13 @@ function DraftLandscape({
     transform: [{ translateY: -96 * (1 - progress.get()) }],
   }));
   return (
-    <Animated.View pointerEvents="none" style={[styles.art, style]}>
+    <Animated.View pointerEvents="none" style={[styles.art, { overflow: "hidden" }, style]}>
       <Image
         source={colors.night ? night.blank : day.blank}
-        style={StyleSheet.absoluteFill}
-        contentFit="fill"
+        style={{ width: "100%", height: top + 386 }}
+        contentFit="cover"
       />
-      <Fade color={colors.paper} height={16} />
+      <Fade color={colors.paper} height={88} />
     </Animated.View>
   );
 }

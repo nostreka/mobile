@@ -17,7 +17,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { Pressable, ScrollView, type NativeSyntheticEvent, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  type NativeSyntheticEvent,
+  StyleSheet,
+  View,
+} from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReduceMotionEnabled } from "../../lib/appState";
@@ -885,9 +892,9 @@ export function ReviewSheet(props: ReviewSheetProps) {
                         <ContentStatus loading detail={gt`Loading diff…`} />
                       </View>
                     }
-                    refreshing={
-                      isPullRefreshing || isSelectedSectionPending || areFilePatchesPending
-                    }
+                    // A cached diff can refresh while UIKit is still changing the bar inset.
+                    // Only let UIRefreshControl reserve space for an actual pull.
+                    refreshing={Platform.OS === "ios" ? isPullRefreshing : isRefreshing}
                     onPullToRefresh={() => void handlePullToRefresh()}
                     style={StyleSheet.absoluteFill}
                     appearanceScheme={selectedTheme}
