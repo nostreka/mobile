@@ -1,38 +1,17 @@
-# Trademark and Branding Policy
+# Trademarks and attribution
 
-The [MIT License](./LICENSE) in this repository applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, service marks, trade names, trade dress, or branding.
+## Nostreka marks
 
-## Protected marks and brand assets
+Kacper Bąk reserves the **Nostreka** name and diamond logo as trademarks.
 
-T3 Tools, Inc. owns the following marks and brand assets, whether registered or unregistered:
+You may build and run this project locally with its branding, refer to Nostreka by name, and redistribute unmodified official builds with their original attribution. Please make the source of any redistributed build clear.
 
-- The names **T3 Code**, **T3 Connect**, and **T3 Tools**
-- The **T3** wordmark, logos, application icons (including the brand assets in [`assets/`](./assets/) and `T3Wordmark`), and visual trade dress
-- Official domains (`t3.codes`, `app.t3.codes`) and official package or app store listings
+If you distribute a modified version, use your own product name, icons and visual identity unless you have permission to use the Nostreka marks. You may describe your project as based on Nostreka Mobile. Avoid suggesting that the original project produced, approved or supports your version.
 
-## Forks and derivative projects
+## Upstream T3 Code trademarks
 
-You are welcome to fork, modify, self-host, and redistribute the MIT-licensed source code under the terms of the [MIT License](./LICENSE). However, if you publish or distribute a fork, custom build, website, package, app store listing, or derivative project:
+This repository is an **unofficial fork** based on the MIT-licensed source code of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc.
 
-- **Use your own branding.** Remove and replace the T3 Code name, wordmark, logos, application icons, and other T3 branding with your own.
-- **Make it unmistakably clear that your project is unofficial.** You may not use the T3 Code name, wordmark, logo, or other branding in your own projects without being explicitly and prominently clear that your project is unofficial and is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
-- **Keep references strictly factual.** You may include a truthful, plain-text attribution statement noting that your project is derived from this repository (for example, "An unofficial fork based on the T3 Code source code"), provided you do not use T3 logos or wordmarks, do not adopt "T3 Code" as your project's name or domain, and prominently state that your project is unofficial.
+The [MIT License](./LICENSE) applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, service marks, trade names, trade dress or branding—including **T3 Code**, **T3 Connect**, **T3 Tools**, and T3 wordmarks, logos and application icons.
 
-## Prohibited uses and enforcement
-
-Using the T3 Code name, wordmark, logo, icons, or branding in your own projects without being explicitly clear that they are unofficial, or in any way that suggests official status, sponsorship, or affiliation, is trademark infringement and unlawful.
-
-**Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.** T3 Tools, Inc. actively enforces its trademark rights, including through platform takedowns, domain disputes, and legal action.
-
-## Official channels
-
-The only official T3 Code websites and distributions are:
-
-- Websites: [t3.codes](https://t3.codes) and [app.t3.codes](https://app.t3.codes)
-- Source repository and releases: [github.com/pingdotgg/t3code](https://github.com/pingdotgg/t3code)
-- CLI package: [`t3` on npm](https://www.npmjs.com/package/t3)
-- Mobile apps: [iOS App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code)
-
-## Contact
-
-For trademark permission requests or to report unauthorized use or impersonation, contact [legal@t3.tools](mailto:legal@t3.tools).
+Nostreka Mobile is independent of T3 Tools, Inc., which neither endorses nor maintains it. Any redistribution or derivative build must preserve the upstream copyright and license notice in [`LICENSE`](./LICENSE) while using its own branding and making unmistakably clear that it is unofficial.

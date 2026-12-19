@@ -1,16 +1,14 @@
 name: Bug report
-description: Report broken behavior, regressions, crashes, or reliability issues.
+description: Report broken behavior, regressions, crashes, or pairing/sync issues in Nostreka Mobile.
 title: "[Bug]: "
 labels:
   - bug
-  - needs-triage
 body:
   - type: markdown
     attributes:
       value: |
-        Use this form for broken behavior, regressions, crashes, or reliability problems.
-        Feature requests belong in [Discussions](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-        Search existing issues first and keep the report focused on one problem.
+        Use this form for bugs, crashes, or pairing/sync issues in Nostreka Mobile.
+        General questions and feature ideas belong in [Nostreka Discussions](https://github.com/nostreka/nostreka/discussions).
 
   - type: checkboxes
     id: checks
@@ -26,14 +24,13 @@ body:
     id: area
     attributes:
       label: Area
-      description: Which part of the project is affected?
+      description: Which part of Nostreka Mobile is affected?
       options:
-        - apps/web
-        - apps/server
-        - apps/desktop
-        - apps/mobile
-        - packages/contracts or packages/shared
-        - Build, CI, or release tooling
+        - apps/mobile (UI / navigation / timeline)
+        - Nostreka Connect / pairing / Keychain
+        - Tet / Spaces / offline reading
+        - packages/contracts or packages/client-runtime
+        - Build or tooling
         - Docs
         - Not sure
     validations:
@@ -45,10 +42,9 @@ body:
       label: Steps to reproduce
       description: Provide a minimal, deterministic repro.
       placeholder: |
-        1. Start the app with ...
+        1. Pair a Seszat host through Nostreka Connect
         2. Open ...
-        3. Disconnect the network
-        4. Reconnect and send another prompt
+        3. ...
     validations:
       required: true
 
@@ -56,7 +52,7 @@ body:
     id: expected
     attributes:
       label: Expected behavior
-      placeholder: The thread should resume normally and accept the new message.
+      placeholder: The thread should resume and accept the new message.
     validations:
       required: true
 
@@ -64,20 +60,7 @@ body:
     id: actual
     attributes:
       label: Actual behavior
-      placeholder: The composer clears, no new turn starts, and the session stays in a pending state.
-    validations:
-      required: true
-
-  - type: dropdown
-    id: impact
-    attributes:
-      label: Impact
-      description: How bad is this in practice?
-      options:
-        - Blocks work completely
-        - Major degradation or frequent failure
-        - Minor bug or occasional failure
-        - Cosmetic issue
+      placeholder: The draft clears and no turn starts.
     validations:
       required: true
 
@@ -85,35 +68,28 @@ body:
     id: version
     attributes:
       label: Version or commit
-      description: Release version, commit SHA, or branch name if known.
-      placeholder: main @ abc1234
+      description: App variant/version, commit SHA, and Seszat / Connect versions if relevant.
+      placeholder: main @ abc1234, Seszat 1.2.17, Connect 0.2.4
 
   - type: input
     id: environment
     attributes:
       label: Environment
-      description: OS, browser or desktop app version, Node/Bun version, provider/model if relevant.
-      placeholder: macOS 15.3, Chrome 135, Bun 1.3.9, Codex app-server ...
+      description: Device model, iOS/Android version, host OS.
+      placeholder: iPhone 16 Pro (iOS 19.x), macOS / Linux host
 
   - type: textarea
     id: logs
     attributes:
       label: Logs or stack traces
-      description: Paste the most relevant output only. Redact secrets.
+      description: Paste only relevant output. Redact tokens, pairing links, and private paths.
       render: shell
 
   - type: upload
     id: attachments
     attributes:
-      label: Screenshots, recordings, or supporting files
-      description: Upload screenshots, short recordings, repro archives, or log files. Redact secrets before uploading.
+      label: Screenshots or recordings
+      description: Upload screenshots or short recordings. Redact secrets before uploading.
     validations:
       required: false
       accept: ".png,.jpg,.jpeg,.gif,.webp,.svg,.mp4,.mov,.webm,.log,.txt,.json,.zip"
-
-  - type: textarea
-    id: workaround
-    attributes:
-      label: Workaround
-      description: If you found a temporary workaround, include it.
-      placeholder: Restarting the provider session clears the stuck state.
