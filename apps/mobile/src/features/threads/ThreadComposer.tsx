@@ -105,7 +105,11 @@ import {
   useCompactComposerEditor,
 } from "../../components/ComposerSurface";
 import { fileRoutePathSegments } from "../files/filePath";
-import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
+import {
+  ComposerActionButton,
+  ComposerInlineControl,
+  ComposerToolbarButton,
+} from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
@@ -166,6 +170,7 @@ export interface ThreadComposerProps {
   readonly isDraft?: boolean;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
+  readonly onScrollToEnd?: () => void;
   /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
   readonly promptSuggestion?: string | null;
   readonly contentMaxWidth?: number;
@@ -614,10 +619,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
   // Animate only while typing; a thread switch or restored draft lands in place.
+  const conversation = use(ConversationContext);
   const compactEditor = useCompactComposerEditor(
     bodyText,
     draftMessage.length > 0 || offeredPromptSuggestion !== null,
     Platform.OS === "ios" && isFocused,
+    !!conversation,
   );
   useAnimatedReaction(
     () => compactEditor.rowHeight.get(),
@@ -653,7 +660,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     props.sendBlockedReason ??
     (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
-  const conversation = use(ConversationContext);
   // Dictation adds the content and lifts its own lock before the queued send runs.
   const canSendAfterDictation =
     props.canOperateThread &&
@@ -908,7 +914,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
-      className="px-[12px]"
+      className="px-[11px]"
       style={{
         paddingTop: 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
@@ -921,7 +927,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         className={
           Platform.OS === "android"
             ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+            : conversation
+              ? "absolute inset-0 bg-screen"
+              : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
         }
         pointerEvents="none"
       />
@@ -1007,7 +1015,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <ComposerSurface
           animateLayout={false}
           style={{
-            borderRadius: usesLargeControls ? 31 : 27,
+            borderRadius: usesLargeControls ? 31 : 24,
             borderCurve: "circular",
             overflow: "hidden",
             paddingVertical: surfacePaddingVertical,
@@ -1047,6 +1055,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
               />
+              {props.onScrollToEnd ? (
+                <ComposerToolbarButton
+                  accessibilityLabel={gt`Scroll to end`}
+                  icon="chevron.down"
+                  showChevron={false}
+                  className="border-transparent bg-transparent"
+                  onPress={props.onScrollToEnd}
+                />
+              ) : null}
               <Animated.View
                 ref={rowRef}
                 className="min-w-0 flex-1"

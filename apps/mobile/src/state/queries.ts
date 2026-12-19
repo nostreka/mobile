@@ -548,17 +548,11 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
   };
 }
 
-export function useCheckpointDiff(target: CheckpointDiffTarget) {
+export function checkpointDiffQuery(target: CheckpointDiffTarget) {
   const targets = buildCheckpointDiffTargets(target);
-  const fullThread = useEnvironmentQuery(
-    targets.fullThread === null
-      ? null
-      : orchestrationEnvironment.fullThreadDiff(targets.fullThread),
-  );
-  const turn = useEnvironmentQuery(
-    targets.turn === null ? null : orchestrationEnvironment.turnDiff(targets.turn),
-  );
-  return targets.fullThread === null ? turn : fullThread;
+  if (targets.fullThread !== null)
+    return orchestrationEnvironment.fullThreadDiff(targets.fullThread);
+  return targets.turn === null ? null : orchestrationEnvironment.turnDiff(targets.turn);
 }
 
 export function useTurnItemDetail(

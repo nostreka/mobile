@@ -512,7 +512,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   return props.inspectorPresentation || (params?.draft && !params.draft.projectless) ? (
     screen
   ) : (
-    <Conversation>{screen}</Conversation>
+    <Conversation draft={!!params?.draft}>{screen}</Conversation>
   );
 }
 

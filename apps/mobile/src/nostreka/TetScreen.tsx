@@ -112,7 +112,12 @@ function TetQuestion({
   };
   if (hidden) return <Action label={gt`Show question`} onPress={() => setHidden(false)} />;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.quiet, borderColor: colors.rim, borderWidth: 1 },
+      ]}
+    >
       <Text style={{ color: colors.text, fontWeight: "600" }}>{request.prompt}</Text>
       {questions.map((q) => (
         <View key={q.id} style={{ gap: 4 }}>
@@ -257,12 +262,21 @@ export function TetScreen() {
           accessibilityRole="button"
           onPress={back}
         >
-          <SymbolView name="chevron.left" size={20} tintColor={colors.text} />
+          <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
-        <TetAvatar page={page} size={38} />
+        <TetAvatar page={page} size={26} />
         <View style={{ flex: 1 }}>
-          <Text style={[brandHeading, { color: colors.text, fontSize: 20 }]}>{name}</Text>
-          <Text style={{ color: colors.text, fontSize: 13 }}>{status}</Text>
+          <Text
+            style={[brandHeading, { color: colors.text, fontSize: 16.25, letterSpacing: -0.52 }]}
+          >
+            {name}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.night ? "#f3f6ff" : "#243d61", fontSize: 11.75, marginTop: 3 }}
+          >
+            {status}
+          </Text>
         </View>
       </Landscape>
       {!linked || denied ? (
@@ -283,7 +297,11 @@ export function TetScreen() {
         keyExtractor={(item) => item.id}
         data={page?.messages ?? []}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: TRAVEL, paddingBottom: 12 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: TRAVEL + 14,
+          paddingBottom: 12,
+        }}
         sharedValues={{ scrollOffset: scroll }}
         ListHeaderComponent={
           page?.hasOlder ? (
@@ -299,16 +317,29 @@ export function TetScreen() {
             style={[
               styles.message,
               item.role === "user" && {
-                backgroundColor: colors.surface,
+                backgroundColor: colors.bubble,
                 alignSelf: "flex-end",
-                borderRadius: 18,
+                borderRadius: 19,
+                borderBottomRightRadius: 4,
+                paddingVertical: 11,
+                paddingHorizontal: 14,
+                marginBottom: 18,
+                maxWidth: "92%",
               },
             ]}
           >
             <Text style={{ color: colors.muted, fontSize: 12 }}>
               {item.author} · {new Date(item.createdAt).toLocaleString()}
             </Text>
-            <Text selectable style={{ color: colors.text, fontSize: 16, lineHeight: 23 }}>
+            <Text
+              selectable
+              style={{
+                color: colors.text,
+                fontSize: item.role === "user" ? 14.5 : 15,
+                lineHeight: item.role === "user" ? 21 : 22,
+                letterSpacing: -0.25,
+              }}
+            >
               {item.text}
               {item.streaming ? " ▍" : ""}
             </Text>
@@ -386,7 +417,17 @@ export function TetScreen() {
         <View
           style={[
             styles.actions,
-            { paddingBottom: Math.max(bottom, 8), paddingHorizontal: 12, paddingTop: 8 },
+            {
+              marginBottom: Math.max(bottom, 8),
+              marginHorizontal: 11,
+              marginTop: 7,
+              backgroundColor: colors.quiet,
+              borderWidth: 1,
+              borderRadius: 24,
+              borderColor: colors.rim,
+              paddingRight: 10,
+              boxShadow: "0 3px 15px #1b30520c",
+            },
           ]}
         >
           <TextInput
@@ -395,10 +436,7 @@ export function TetScreen() {
             placeholderTextColor={colors.muted}
             value={text}
             onChangeText={(value) => tet.setText(value)}
-            style={[
-              styles.input,
-              { flex: 1, color: colors.text, backgroundColor: colors.selected },
-            ]}
+            style={[styles.input, { flex: 1, color: colors.text }]}
           />
           {targetRun ? (
             <Action
@@ -419,7 +457,7 @@ export function TetScreen() {
 }
 
 const styles = StyleSheet.create({
-  message: { gap: 6, padding: 12, marginBottom: 8, maxWidth: "94%" },
+  message: { gap: 5, marginBottom: 10 },
   actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   action: {
     minWidth: 44,

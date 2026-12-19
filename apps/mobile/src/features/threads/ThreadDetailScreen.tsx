@@ -1,6 +1,6 @@
 import { feedVisibility } from "../../nostreka/shell";
 import { use } from "react";
-import { ConversationContext } from "../../nostreka/conversationContext";
+import { ConversationContext, TRAVEL } from "../../nostreka/conversationContext";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -1263,7 +1263,20 @@ function ThreadDetailBody(
   // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.
-  const { height: keyboardTranslation } = useReanimatedKeyboardAnimation();
+  const { height: keyboardTranslation, progress: keyboardProgress } =
+    useReanimatedKeyboardAnimation();
+  const draftRoom = conversation?.draft ? conversation.panorama?.room : undefined;
+  useAnimatedReaction(
+    () =>
+      draftRoom
+        ? screenAreaHeight -
+          contentInsetEndAdjustment.get() +
+          (keyboardStickyEnabled
+            ? keyboardTranslation.get() + keyboardProgress.get() * composerKeyboardOffset
+            : 0)
+        : 0,
+    (height) => draftRoom?.set(height),
+  );
   // A send keeps the JS thread busy, so the composer's layout events arrive late, and the feed
   // caught up on its collapse in one jump after the keyboard had closed. Follow the editor row's
   // animated height on the UI thread instead; it leads the measured layout by a frame.
@@ -1283,11 +1296,12 @@ function ThreadDetailBody(
     },
     [questionInFlow],
   );
+  const overlayTopInset = conversation ? TRAVEL : navigationHeaderHeight;
   const pendingUserInputMaxHeight = useDerivedValue(() =>
     derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
       keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
-      navigationHeaderHeight,
+      navigationHeaderHeight: overlayTopInset,
       // An in-flow question shares the room above it with the floating control.
       composerOverlapHeight:
         composerBottomInset +
@@ -1305,7 +1319,7 @@ function ThreadDetailBody(
     maxHeight: derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
       keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
-      navigationHeaderHeight,
+      navigationHeaderHeight: overlayTopInset,
       composerOverlapHeight,
     }),
     flexGrow: 0,
@@ -1670,6 +1684,8 @@ function ThreadDetailBody(
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
+  const jumpInComposer =
+    conversation && !composerSlotHidden && !isProviderSubagent && showScrollToEndButton;
   const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 
@@ -1967,7 +1983,7 @@ function ThreadDetailBody(
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }
-                    showScrollToEnd={showScrollToEndButton}
+                    showScrollToEnd={showScrollToEndButton && !jumpInComposer}
                     onScrollToEnd={handleScrollToEnd}
                     agents={agentsSegment}
                     onOpenAgents={() => {
@@ -2225,6 +2241,7 @@ function ThreadDetailBody(
                   ) : (
                     <>
                       <ThreadComposer
+                        onScrollToEnd={jumpInComposer ? handleScrollToEnd : undefined}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}

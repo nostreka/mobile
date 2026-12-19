@@ -13,7 +13,8 @@ import type { EnvironmentId, ReviewDiffPreviewSource, ThreadId } from "@t3tools/
 
 import { useThreadAccess } from "../../nostreka/useReading";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
-import { useCheckpointDiff } from "../../state/queries";
+import { checkpointDiffQuery } from "../../state/queries";
+import { useReviewRefresh } from "./useReviewRefresh";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentPresentation } from "../../state/presentation";
@@ -105,7 +106,8 @@ export function useReviewSections(input: {
         statusRevision === undefined ? {} : { detail: statusRevision },
       ),
   );
-  const branchPreview = useEnvironmentQuery(diffPreviewQuery("branch-range"));
+  const branchQuery = diffPreviewQuery("branch-range");
+  const branchPreview = useEnvironmentQuery(branchQuery);
   const lastGitSections = useAtomValue(
     readable && canReadFiles && environmentId !== undefined && selectedThreadCwd !== null
       ? lastReviewGitSectionsAtom(environmentId, selectedThreadCwd)
@@ -168,7 +170,7 @@ export function useReviewSections(input: {
   const activeSectionId = activeCheckpoint
     ? getReviewSectionIdForCheckpoint(activeCheckpoint)
     : null;
-  const activeTurnDiff = useCheckpointDiff({
+  const turnQuery = checkpointDiffQuery({
     environmentId: enabled ? (environmentId ?? null) : null,
     threadId: enabled ? (threadId ?? null) : null,
     fromTurnCount:
@@ -176,6 +178,7 @@ export function useReviewSections(input: {
     toTurnCount: enabled ? (activeCheckpoint?.checkpointTurnCount ?? null) : null,
     ignoreWhitespace: false,
   });
+  const activeTurnDiff = useEnvironmentQuery(turnQuery);
   const activeTurnDiffData = activeTurnDiff.data;
   const activeTurnDiffText = useMemo(
     () => (activeTurnDiffData == null ? null : reviewTurnDiffText(activeTurnDiffData)),
@@ -205,33 +208,18 @@ export function useReviewSections(input: {
         ? branchPreview
         : null;
 
-  const refreshSelectedSection = async () => {
-    if (!enabled) {
-      return;
-    }
-    if (selectedSection?.kind === "turn") {
-      activeTurnDiff.refresh();
-      return;
-    }
-    if (environmentId !== undefined && selectedThreadCwd !== null) {
-      const refreshedKinds =
-        selectedSection?.kind === "working-tree" || selectedSection?.kind === "branch-range"
-          ? [selectedSection.kind]
-          : (["working-tree", "branch-range"] as const);
-      for (const sourceKind of refreshedKinds) {
+  const { isPullRefreshing, refreshSelectedSection } = useReviewRefresh(
+    selectedSection?.kind,
+    { turn: turnQuery, "working-tree": workingTreeQuery, "branch-range": branchQuery },
+    (sourceKind) => {
+      if (environmentId !== undefined && selectedThreadCwd !== null) {
         reviewEnvironment.markDiffPreviewUserRefresh(atomRegistry, {
           environmentId,
           input: { cwd: selectedThreadCwd, sourceKind },
         });
       }
-    }
-    if (selectedGitPreview) {
-      selectedGitPreview.refresh();
-    } else {
-      workingTreePreview.refresh();
-      branchPreview.refresh();
-    }
-  };
+    },
+  );
 
   const selectSection = (sectionId: string) => {
     if (reviewCache.threadKey) {
@@ -257,6 +245,7 @@ export function useReviewSections(input: {
         : (selectedGitPreview?.isPending ?? false),
     reviewSections,
     selectedSection,
+    isPullRefreshing,
     refreshSelectedSection,
     selectSection,
   };
