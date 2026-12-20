@@ -104,9 +104,12 @@ export function AutoModelPicker(props: {
               accessibilityState={{ selected, disabled: !enabled }}
               disabled={!enabled}
               onPress={() => {
-                setChosen(id);
-                void save({ autoTier: id });
-                props.onTier?.(id);
+                if (props.onTier) {
+                  props.onTier(id);
+                  void save({ autoTier: id });
+                } else {
+                  setChosen(id);
+                }
               }}
               style={{
                 flex: 1,
@@ -127,7 +130,13 @@ export function AutoModelPicker(props: {
       </View>
       {!winner?.available ? (
         <Text style={{ color: colors.muted }}>
-          {pending ? gt`Choosing a model…` : (tier?.reason ?? gt`No model available`)}
+          {pending
+            ? gt`Choosing a model…`
+            : tier?.status === "waiting"
+              ? gt`All models in this tier are temporarily unavailable.`
+              : tier?.status === "unsatisfiable"
+                ? gt`No models meet the requirements for this tier.`
+                : gt`No model available`}
         </Text>
       ) : null}
       {tier

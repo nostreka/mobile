@@ -33,10 +33,13 @@ export function useModelRouting(
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
   const remembered = AsyncResult.isSuccess(preferences) ? preferences.value.autoTier : undefined;
+  // A refresh after a refused launch can retain the refused winner in query.data.
+  const preview = query.successResult?.value ?? null;
   return {
-    preview: query.data,
-    tier: previewTier(query.data, preferred ?? remembered),
-    pending: enabled && !query.error && (!query.data || AsyncResult.isInitial(preferences)),
+    preview,
+    tier: previewTier(preview, preferred ?? remembered),
+    pending: enabled && !query.error && (!preview || AsyncResult.isInitial(preferences)),
+    failed: query.error !== null,
   };
 }
 
@@ -62,20 +65,23 @@ export function useDraftModel(
     null,
   );
   const fallback = resolveNewTaskModelSelection({
-    draftSelection: routedComplexity ? null : selection,
+    draftSelection: selection,
     projectDefaultSelection: preferred,
     stickySelection: null,
     modelOptions: buildModelOptions(config, selection ?? preferred, undefined, null),
   });
-  const auto = !selection || routedComplexity ? routing.tier : undefined;
+  const automatic = !selection || !!routedComplexity;
+  const auto = automatic ? routing.tier : undefined;
   const pin = auto && routedComplexity === auto.complexity ? modelSelection : undefined;
   const winner = auto?.winner;
   const model = pin ?? (winner?.available ? candidateSelection(winner) : fallback);
   const blocked =
-    routing.pending && (!selection || routedComplexity)
+    routing.pending && automatic
       ? gt`Choosing a model…`
-      : auto && !pin && !winner?.available
-        ? gt`No model available`
-        : null;
+      : routing.failed && automatic
+        ? gt`Choose a model`
+        : auto && !pin && !winner?.available
+          ? gt`No model available`
+          : null;
   return { ...routing, model, mode, blocked, autoTier: auto?.complexity };
 }
