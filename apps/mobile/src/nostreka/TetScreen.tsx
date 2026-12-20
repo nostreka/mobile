@@ -1,16 +1,9 @@
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import {
-  buildPendingUserInputAnswers,
-  setPendingUserInputCustomAnswer,
-  togglePendingUserInputOptionSelection,
-  type PendingUserInputDraftAnswer,
-  type PendingUserInputQuestion,
-} from "@t3tools/client-runtime/state/pending-user-input";
 import { useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
@@ -22,56 +15,18 @@ import { uuidv4 } from "../lib/uuid";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { TetAvatar } from "./TetAvatar";
 import {
+  conversationRows,
   isTetRejection,
   nostrekaTetClient as tet,
   type TetContactFollow,
   type TetContactQuestion,
 } from "./tetClient";
+import { Action, QuestionFields, useQuestionDraft, styles } from "./TetControls";
+import { TetMatterCard } from "./TetMatterCard";
+import { TetAttachment } from "./TetAttachment";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { useCacheLabel, useOfflineWindow } from "./useReading";
 import { useConnectSession } from "./useConnectSession";
-
-function Action({
-  label,
-  onPress,
-  disabled,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const colors = useLandscapeColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.action}
-    >
-      <Text
-        style={{
-          color: disabled ? colors.muted : colors.accent,
-          fontWeight: "600",
-          opacity: disabled ? 0.6 : 1,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-type Question = PendingUserInputQuestion & { question?: string };
-function isQuestion(value: unknown): value is Question {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "string" &&
-    "options" in value &&
-    Array.isArray(value.options)
-  );
-}
 
 function TetQuestion({
   request,
@@ -87,16 +42,7 @@ function TetQuestion({
   const [hidden, setHidden] = useState(false);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const questions = request.questions.filter(isQuestion);
-  const draft = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
-  const fields: Record<string, PendingUserInputDraftAnswer> =
-    draft.answers.get(request.id) ??
-    Object.fromEntries(questions.map((q) => [q.id, { customAnswer: q.initialAnswer ?? "" }]));
-  const setFields = (next: typeof fields) => tet.setAnswer(request.id, next);
-  const answers =
-    questions.length && questions.length === request.questions.length
-      ? buildPendingUserInputAnswers(questions, fields)
-      : null;
+  const { fields, setFields, answers } = useQuestionDraft(request);
   const submit = async () => {
     if (!answers || sending || disabled) return;
     setSending(true);
@@ -118,56 +64,12 @@ function TetQuestion({
         { backgroundColor: colors.quiet, borderColor: colors.rim, borderWidth: 1 },
       ]}
     >
-      <Text style={{ color: colors.text, fontWeight: "600" }}>{request.prompt}</Text>
-      {questions.map((q) => (
-        <View key={q.id} style={{ gap: 4 }}>
-          {q.question && q.question !== request.prompt ? (
-            <Text style={{ color: colors.text }}>{q.question}</Text>
-          ) : null}
-          {q.options.map((option) => {
-            const value = option.value ?? option.label;
-            const selected = fields[q.id]?.selectedOptionValues?.includes(value);
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                disabled={sending}
-                onPress={() =>
-                  setFields({
-                    ...fields,
-                    [q.id]: togglePendingUserInputOptionSelection(q, fields[q.id], value),
-                  })
-                }
-                style={[
-                  styles.action,
-                  { borderRadius: 12, backgroundColor: selected ? colors.selected : undefined },
-                ]}
-              >
-                <Text style={{ color: selected ? colors.accent : colors.text }}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-          {q.allowCustomAnswer === false ? null : (
-            <TextInput
-              multiline
-              editable={!sending}
-              value={fields[q.id]?.customAnswer}
-              placeholder={gt`Your answer`}
-              placeholderTextColor={colors.muted}
-              style={[styles.input, { backgroundColor: colors.selected, color: colors.text }]}
-              onChangeText={(value) =>
-                setFields({
-                  ...fields,
-                  [q.id]: setPendingUserInputCustomAnswer(q, fields[q.id], value),
-                })
-              }
-            />
-          )}
-        </View>
-      ))}
+      <QuestionFields
+        request={request}
+        fields={fields}
+        setFields={setFields}
+        disabled={disabled || sending}
+      />
       {failed ? (
         <Text style={{ color: colors.danger }}>{gt`Could not send your answer.`}</Text>
       ) : null}
@@ -295,7 +197,8 @@ export function TetScreen() {
         maintainVisibleContentPosition
         extraData={{ disabled, colors }}
         keyExtractor={(item) => item.id}
-        data={page?.messages ?? []}
+        data={page ? conversationRows(page, contact.matters) : []}
+        keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -312,59 +215,58 @@ export function TetScreen() {
             />
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.message,
-              item.role === "user" && {
-                backgroundColor: colors.bubble,
-                alignSelf: "flex-end",
-                borderRadius: 19,
-                borderBottomRightRadius: 4,
-                paddingVertical: 11,
-                paddingHorizontal: 14,
-                marginBottom: 18,
-                maxWidth: "92%",
-              },
-            ]}
-          >
-            <Text style={{ color: colors.muted, fontSize: 12 }}>
-              {item.author} · {new Date(item.createdAt).toLocaleString()}
-            </Text>
-            <Text
-              selectable
-              style={{
-                color: colors.text,
-                fontSize: item.role === "user" ? 14.5 : 15,
-                lineHeight: item.role === "user" ? 21 : 22,
-                letterSpacing: -0.25,
-              }}
+        renderItem={({ item }) =>
+          "matter" in item ? (
+            <TetMatterCard
+              key={item.id}
+              matter={item.matter}
+              threadId={threadId ?? ""}
+              disabled={disabled || !contact.workReady || !draftsReady || !threadId}
+            />
+          ) : (
+            <View
+              style={[
+                styles.message,
+                item.role === "user" && {
+                  backgroundColor: colors.bubble,
+                  alignSelf: "flex-end",
+                  borderRadius: 19,
+                  borderBottomRightRadius: 4,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  marginBottom: 18,
+                  maxWidth: "92%",
+                },
+              ]}
             >
-              {item.text}
-              {item.streaming ? " ▍" : ""}
-            </Text>
-            {item.files.map((file) => (
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
+                {item.author} · {new Date(item.createdAt).toLocaleString()}
+              </Text>
               <Text
-                key={file.id}
+                selectable
                 style={{
-                  backgroundColor: colors.selected,
-                  color: colors.accent,
-                  padding: 8,
-                  borderRadius: 10,
+                  color: colors.text,
+                  fontSize: item.role === "user" ? 14.5 : 15,
+                  lineHeight: item.role === "user" ? 21 : 22,
+                  letterSpacing: -0.25,
                 }}
               >
-                {file.name}
+                {item.text}
+                {item.streaming ? " ▍" : ""}
               </Text>
-            ))}
-            {item.queuedRunId ? (
-              <Action
-                label={gt`Cancel queued message`}
-                disabled={disabled}
-                onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
-              />
-            ) : null}
-          </View>
-        )}
+              {item.files.map((file) => (
+                <TetAttachment key={file.id} file={file} messageId={item.id} disabled={!live} />
+              ))}
+              {item.queuedRunId ? (
+                <Action
+                  label={gt`Cancel queued message`}
+                  disabled={disabled}
+                  onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
+                />
+              ) : null}
+            </View>
+          )
+        }
       />
       {draftsReady && threadId && page?.requests.length ? (
         <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: "42%", flexGrow: 0 }}>
@@ -455,24 +357,3 @@ export function TetScreen() {
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  message: { gap: 5, marginBottom: 10 },
-  actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  action: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
-  },
-  input: {
-    minHeight: 46,
-    maxHeight: 124,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 16,
-    borderRadius: 20,
-  },
-  card: { padding: 14, marginHorizontal: 12, borderRadius: 18, gap: 8 },
-});

@@ -3,7 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ConnectSessionSnapshot } from "./connectSession";
 import type { NostrekaHostRouter } from "./hostRouter";
 import type { SandboxJsonStore } from "./sandboxStore";
-import { canOpenWorkThread, NostrekaTetClient, type TetContactPage } from "./tetClient";
+import {
+  conversationRows,
+  matterDraftKey,
+  canOpenWorkThread,
+  NostrekaTetClient,
+  type TetContactPage,
+} from "./tetClient";
 
 const HOME = "env-home";
 const CONTACT = { source: "seszat", environmentId: HOME, threadId: "tet-thread" } as const;
@@ -344,6 +350,59 @@ describe("NostrekaTetClient", () => {
     expect(tet.count).toBe(0);
   });
 
+  it("retries a lost helper answer after restart without duplicating it or replacing the Tet draft", async () => {
+    const tet = makeTetOnlyRouter();
+    const options = {
+      router: tet.router,
+      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    };
+    const client = new NostrekaTetClient(options);
+    await openDrafts(client);
+    const matter = {
+      id: "id",
+      spaceId: "other",
+      state: "question",
+      runId: "run",
+      canStop: true,
+      request: { kind: "question", id: "q", prompt: "Choose", questions: [], dismissible: false },
+    } as const;
+    const action = { text: "Blue", answers: { color: "b" } };
+    client.setText("For Tet");
+    client.setAnswer(
+      "q",
+      { color: { selectedOptionValues: ["b"] } },
+      matterDraftKey(CONTACT.threadId, matter),
+    );
+    const send = client.writeMatter(CONTACT.threadId, matter, action, () => "first");
+    const call = await tet.next();
+    expect(call.method).toBe("writeMatter");
+    expect(call.params).toMatchObject({
+      ...action,
+      id: "id",
+      targetThreadId: CONTACT.threadId,
+      spaceId: "other",
+      runId: "run",
+      requestId: "q",
+      commandId: "first",
+    });
+    call.disconnect();
+    await expect(send).rejects.toMatchObject({ status: null });
+    const restart = new NostrekaTetClient(options);
+    await openDrafts(restart);
+    expect(restart.getDraft().text).toBe("For Tet");
+    expect(
+      restart.getDraft(matterDraftKey(CONTACT.threadId, matter)).answers.get("q")?.color
+        ?.selectedOptionValues,
+    ).toEqual(["b"]);
+    const retry = restart.writeMatter(CONTACT.threadId, matter, action, () => "duplicate");
+    const repeated = await tet.next();
+    expect(repeated.params).toEqual(call.params);
+    repeated.answer(200, { value: { accepted: true } });
+    await retry;
+  });
+
   it("follows the contact over the Tet grant: long poll, older page, backoff, actions, denial", async () => {
     const tet = makeTetOnlyRouter();
     const session = makeSession({ tetGrant: TET_GRANT });
@@ -392,10 +451,33 @@ describe("NostrekaTetClient", () => {
       { after: undefined, through: undefined, older: false },
     ]);
     first.answer(200, { value: page("v1", ["m2", "m3"], true) });
+    const work = await tet.next();
+    expect(work.method).toBe("contactWork");
+    expect(work.params).toEqual({ targetThreadId: CONTACT.threadId, eventIds: [] });
+    const matter = {
+      id: "m",
+      state: "working",
+      spaceId: "personal",
+      canStop: true,
+      cardAt: Date.parse("2026-12-18T08:01:00Z"),
+    };
+    work.answer(200, { value: { matters: [matter] } });
     const unchanged = await tet.next();
     expect(unchanged.params).toEqual({ after: "v1", through: "m2", older: false });
     expect(client.getSnapshot().contact).toMatchObject({ status: "live", page: { version: "v1" } });
     unchanged.answer(200, { value: { version: "v1" } });
+    const update = await tet.next();
+    expect(update.method).toBe("contactWork");
+    const changed = nextChange(
+      client,
+      () => client.getSnapshot().contact.matters[0]?.state === "done",
+    );
+    update.answer(200, {
+      value: { matters: [{ ...matter, state: "done", result: "matter/m/run" }] },
+    });
+    await changed;
+    const { page: live, matters } = client.getSnapshot().contact;
+    expect(conversationRows(live!, matters).map((row) => row.id)).toEqual(["m2", "m3", "matter/m"]);
     const waiting = await tet.next();
     expect(verifications).toBe(2);
     expect(waiting.params).toEqual({ after: "v1", through: "m2", older: false });
@@ -405,6 +487,7 @@ describe("NostrekaTetClient", () => {
     const older = await tet.next();
     expect(older.params).toEqual({ after: undefined, through: "m2", older: true });
     older.answer(200, { value: page("v2", ["m1", "m2", "m3"], false) });
+    (await tet.next()).answer(200, { value: { matters: [] } });
     const afterOlder = await tet.next();
     expect(afterOlder.params).toEqual({ after: "v2", through: "m1", older: false });
     expect(follow.older()).toBe(false);
@@ -446,17 +529,10 @@ describe("NostrekaTetClient", () => {
         { answered: true },
       ],
       [
-        () => client.contactWork("tet-thread", ["e1"]),
-        "contactWork",
-        { targetThreadId: "tet-thread", eventIds: ["e1"] },
-        { requests: [], files: [] },
-      ],
-      [
-        () =>
-          client.respondWork({ targetThreadId: "tet-thread", requestId: "w1", decision: "accept" }),
-        "respondWork",
-        { targetThreadId: "tet-thread", requestId: "w1", decision: "accept" },
-        {},
+        () => client.contactFile("matter/m/run", "job-file", new AbortController().signal),
+        "contactFile",
+        { messageId: "matter/m/run", fileId: "job-file" },
+        { base64: "YWJj" },
       ],
     ] as const;
     for (const [run, method, params, value] of actions) {
@@ -495,6 +571,7 @@ describe("NostrekaTetClient", () => {
     client.subscribe(() => renders++);
     const follow = client.followContact();
     (await tet.next()).answer(200, { value: page("v1", ["m2"], true) });
+    (await tet.next()).answer(200, { value: { matters: [] } });
 
     (await tet.next()).answer(503, { error: "Reconnect to Tet." });
     (await waits.next())();
