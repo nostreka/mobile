@@ -11165,6 +11165,7 @@
     }
   },
   "91c28dc4dd6da87c": "Impossible de vérifier la connexion. Vérifiez le réseau et réessayez.",
+  "849d0ef8f5a1090f": "Aucun ordinateur auquel se connecter pour le moment",
   "f37676b24368eb36": "Impossible de lancer le jumelage. Vérifiez l’adresse du serveur Connect.",
   "1f7d9b56a64da4d2": "Impossible de déverrouiller Fleet. Vérifiez la phrase secrète et la connexion.",
   "d1f45192c3314783": "Impossible d’approuver cet appareil. Réessayez.",
@@ -11179,10 +11180,6 @@
   "9f8b2aa5f7c357b3": "Avant de continuer, vérifiez que la phrase sur la page de connexion correspond à celle-ci.",
   "57ab226eb61221f6": "Phrase secrète de Fleet",
   "8b064edc51338ffd": "Votre phrase secrète reste sur cet appareil et n’est jamais enregistrée.",
-  "99902de4b897978c": "Seuls les services indiqués seront enregistrés dans le profil de cet appareil.",
-  "29312ad8673cbf5c": "Aucun hôte ni service Tet disponible.",
-  "7a94b9df115fc804": "Hôte",
-  "a7af9e23958deeef": "Tet avec outils",
   "5be39377a79bf924": "En attente de connexion.",
   "923433741e1c10a2": "Connecté",
   "cc226f56964080b0": "Accès révoqué",

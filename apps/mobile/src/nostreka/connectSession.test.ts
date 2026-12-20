@@ -155,6 +155,8 @@ async function startApproval(store: SecureProfileStore) {
     status: async () => status,
     unlockFleet: async () => ({
       hosts: profile.hosts,
+      unlistedHosts: [],
+      devices: {},
       owner: "owner",
       recipient: "phone",
       syncAvailable: false,
@@ -186,6 +188,19 @@ async function startApproval(store: SecureProfileStore) {
   await session.unlockFleet("test");
   return { session, client };
 }
+
+it("locks an empty Fleet and allows a fresh unlock without saving a partial profile", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  client.allowFleet.mockRejectedValueOnce(Object.assign(new Error(), { code: "no-fleet-host" }));
+  await expect(session.approveMobileProfile()).rejects.toMatchObject({ code: "no-fleet-host" });
+  expect(client.lock).toHaveBeenCalledOnce();
+  expect(session.getSnapshot().phase).toBe("awaiting-unlock");
+  expect(store.saves).toHaveLength(0);
+  await session.unlockFleet("test");
+  await session.approveMobileProfile();
+  expect(session.getSnapshot().phase).toBe("connected");
+});
 
 it("cancels an approval during a Keychain write without leaving a profile or connecting", async () => {
   const store = makeMemoryProfileStore();
@@ -220,7 +235,7 @@ it("retries Keychain persistence without approving Fleet twice or restarting on 
   await session.approveMobileProfile();
   await session.initialize();
   expect(session.getSnapshot().phase).toBe("connected");
-  expect(client.allowFleet).toHaveBeenCalledTimes(1);
+  expect(client.allowFleet).toHaveBeenCalledExactlyOnceWith({ recipient: client.id, mobile: true });
   expect(store.current?.profile.credentials.mobile).toBe(true);
 });
 
@@ -257,7 +272,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     const waiting = session.waitForSignIn();
     await session.checkSignInStatus();
     await expect(session.unlockFleet("test")).rejects.toThrow("locked");
-    expect(session.getSnapshot()).toMatchObject({ phase: "awaiting-unlock", availableHosts: [] });
+    expect(session.getSnapshot()).toMatchObject({ phase: "awaiting-unlock" });
     await session.cancelPairing();
     status.resolve(signedIn);
     await expect(waiting).rejects.toThrow("Pairing changed");
@@ -293,64 +308,62 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(restoreSpy).not.toHaveBeenCalled();
   });
 
-  it("keeps saved Keychain profile intact on transient 401/403 errors during resume", async () => {
-    for (const status of [401, 403]) {
-      const profileStore = makeMemoryProfileStore({ profile: sampleMobileProfile() });
-      const sentinelStore = makeMemorySentinelStore(true);
+  it.each([
+    { status: 401, instance: "inst-1", phase: "revoked" },
+    { status: 401, instance: "other", phase: "offline" },
+    { status: 401, instance: null, phase: "offline" },
+    { status: 403, instance: "inst-1", phase: "offline" },
+  ])(
+    "resuming with HTTP $status and revocation instance $instance leaves the session $phase",
+    async ({ status, instance, phase }) => {
+      const keys = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+        "deriveBits",
+      ]);
+      const sample = sampleMobileProfile();
+      const profile = {
+        credentials: {
+          ...sample.credentials,
+          publicKey: encodeBase64Url(
+            new Uint8Array(await crypto.subtle.exportKey("raw", keys.publicKey)),
+          ),
+          privateKey: encodeBase64Url(
+            new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey)),
+          ),
+        },
+        hosts: [
+          {
+            id: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+            name: "Storage",
+            services: ["storage" as const],
+          },
+        ],
+      };
+      const store = makeMemoryProfileStore({ profile });
+      const response = new Response(
+        instance ? JSON.stringify({ code: "revoked", instance }) : null,
+        { status },
+      );
+      // React Native has arrayBuffer() but no response stream.
+      Object.defineProperty(response, "body", { value: undefined });
+      using fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
       const session = createNostrekaConnectSession({
         router: createNostrekaHostRouter(),
-        profileStore: profileStore.store,
-        sentinelStore: sentinelStore.store,
+        profileStore: store.store,
+        sentinelStore: makeMemorySentinelStore(true).store,
         autoReconnect: false,
-        connectFactory: {
-          begin: vi.fn(),
-          restore: async () =>
-            ({
-              resumeMobile: async () => {
-                throw Object.assign(new Error(`HTTP ${String(status)}`), { status });
-              },
-              lock: () => {},
-            }) as unknown as ConnectClientLike,
-        },
       });
-
       const result = await session.initialize();
-      expect(result.resumed).toBe(false);
-      expect(result.phase).toBe("offline");
-      expect(profileStore.deleteCount).toBe(0);
-      expect(profileStore.current).not.toBeNull();
-    }
-  });
-
-  it("wipes saved Keychain profile on explicit blocked-device revocation", async () => {
-    const profileStore = makeMemoryProfileStore({ profile: sampleMobileProfile() });
-    const sentinelStore = makeMemorySentinelStore(true);
-    const session = createNostrekaConnectSession({
-      router: createNostrekaHostRouter(),
-      profileStore: profileStore.store,
-      sentinelStore: sentinelStore.store,
-      autoReconnect: false,
-      connectFactory: {
-        begin: vi.fn(),
-        restore: async () =>
-          ({
-            resumeMobile: async () => {
-              throw Object.assign(new Error("Device blocked."), { status: 401, code: "blocked" });
-            },
-            lock: () => {},
-          }) as unknown as ConnectClientLike,
-      },
-    });
-
-    const result = await session.initialize();
-    expect(result.resumed).toBe(false);
-    expect(result.phase).toBe("revoked");
-    expect(profileStore.deleteCount).toBe(1);
-    expect(profileStore.current).toBeNull();
-  });
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        "https://connect.nos.re/v1/status",
+        expect.anything(),
+      );
+      expect(result).toMatchObject({ resumed: false, phase });
+      expect(store.current).toEqual(phase === "revoked" ? null : { profile });
+    },
+  );
 
   it.effect(
-    "emits BearerConnectionRegistration stream for host grants, tracks tet grant, and wipes on 4003 revocation or directory removal",
+    "registers only conversation hosts and keeps the session when only storage remains",
     () =>
       Effect.gen(function* () {
         const profile = sampleMobileProfile();
@@ -359,9 +372,15 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         const hostRoute = sampleRoute({ service: "host", host: "host-draugr" });
         const tetRoute = sampleRoute({ service: "tet", host: "host-draugr" });
 
-        let currentRoutes: Array<ConnectRouteRecord> = [hostRoute, tetRoute];
+        const storage = sampleRoute({ service: "storage", host: "storage-only", mode: "offline" });
+        let currentRoutes: Array<ConnectRouteRecord> = [
+          hostRoute,
+          tetRoute,
+          sampleRoute({ service: "storage" }),
+          storage,
+        ];
         let controlOptions: AttachControlOptions | undefined;
-        const channelCloseHooks = new Map<string, (code?: number, reason?: string) => void>();
+        const opened: Array<{ service: string; background: boolean }> = [];
 
         const statusResponse: ConnectStatusResponse = {
           status: "connected",
@@ -422,9 +441,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
                 ? { host: { environmentId: "env-draugr", name: "Draugr" } }
                 : { tet: { owner: "kacper", homeEnvironmentId: "env-athena" } },
             );
-            if (options?.onclose) {
-              channelCloseHooks.set(route.id, options.onclose);
-            }
+            opened.push({ service: route.service, background: options?.background === true });
             queueMicrotask(() => options?.onopen?.(ch));
             return ch;
           },
@@ -473,18 +490,21 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         expect(profileStore.deleteCount).toBe(0);
         expect(profileStore.current).not.toBeNull();
 
-        // Reconnect cleanly, then test directory sequence advance removing all grants -> explicit wipe!
         yield* Effect.promise(() => session.reconnect());
-        yield* Effect.promise(() =>
-          vi.waitFor(() => expect(session.getSnapshot().phase).toBe("connected")),
-        );
-        currentRoutes = [];
+        expect(opened).toEqual([
+          { service: "host", background: true },
+          { service: "host", background: true },
+        ]);
+        currentRoutes = [storage];
+        const removed = Promise.withResolvers<void>();
+        const unsubscribe = session.subscribe((snapshot) => {
+          if (!snapshot.tetGrant && !snapshot.authorizedHosts.length) removed.resolve();
+        });
         controlOptions?.onchange?.({} as ConnectControlLike);
-        yield* Effect.promise(() =>
-          vi.waitFor(() => expect(session.getSnapshot().phase).toBe("revoked")),
-        );
-        expect(profileStore.deleteCount).toBe(1);
-        expect(profileStore.current).toBeNull();
+        yield* Effect.promise(() => removed.promise);
+        unsubscribe();
+        expect(session.getSnapshot().phase).toBe("connected");
+        expect(profileStore.deleteCount).toBe(0);
         expect(session.getRegistrations()).toHaveLength(0);
 
         yield* Fiber.interrupt(fiber);

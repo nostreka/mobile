@@ -1,3 +1,4 @@
+import { nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { feedVisibility } from "../../nostreka/shell";
 import { use } from "react";
 import { ConversationContext, TRAVEL } from "../../nostreka/conversationContext";
@@ -774,6 +775,10 @@ function ThreadDetailBody(
     props.selectedThread.pendingBackgroundTasks,
     useDeadlinePassed(statusRequest?.retryAt ?? null),
   );
+  const recordUse = useCallback(() => {
+    nostrekaHostRouter.recordHostUse(props.environmentId);
+  }, [props.environmentId]);
+  useFocusEffect(recordUse);
   const [lifecycleNow, setLifecycleNow] = useState(() => new Date().toISOString());
   useFocusEffect(
     useCallback(() => {
@@ -1569,6 +1574,7 @@ function ThreadDetailBody(
           }
         : undefined;
     let dismissingKeyboard = false;
+    recordUse();
     const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
       if (
         scope.aborted ||
@@ -1834,7 +1840,7 @@ function ThreadDetailBody(
   } satisfies Omit<ComponentProps<typeof ThreadFeed>, "feed">;
 
   return (
-    <View className="flex-1" onLayout={handleScreenLayout}>
+    <View className="flex-1" onLayout={handleScreenLayout} onTouchStart={recordUse}>
       <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
       {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
       {props.draftMode ? (

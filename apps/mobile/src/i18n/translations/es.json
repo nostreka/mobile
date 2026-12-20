@@ -11114,6 +11114,7 @@
     }
   },
   "91c28dc4dd6da87c": "No se pudo verificar el inicio de sesión. Comprueba la conexión e inténtalo de nuevo.",
+  "849d0ef8f5a1090f": "Aún no hay ningún ordenador al que conectarse",
   "f37676b24368eb36": "No se pudo iniciar el enlace. Comprueba la dirección del servidor de Connect.",
   "1f7d9b56a64da4d2": "No se pudo desbloquear Fleet. Comprueba la frase de contraseña y la conexión.",
   "d1f45192c3314783": "No se pudo aprobar el dispositivo. Inténtalo de nuevo.",
@@ -11128,10 +11129,6 @@
   "9f8b2aa5f7c357b3": "Antes de continuar, comprueba que la frase de la página de inicio de sesión coincida con esta.",
   "57ab226eb61221f6": "Frase de contraseña de Fleet",
   "8b064edc51338ffd": "Tu frase de contraseña permanece en este dispositivo y nunca se guarda.",
-  "99902de4b897978c": "Solo se guardarán los servicios indicados en el perfil del dispositivo.",
-  "29312ad8673cbf5c": "No hay equipos ni servicios de Tet disponibles.",
-  "7a94b9df115fc804": "Equipo",
-  "a7af9e23958deeef": "Tet con herramientas",
   "5be39377a79bf924": "Esperando el inicio de sesión.",
   "923433741e1c10a2": "Conectado",
   "cc226f56964080b0": "Acceso revocado",

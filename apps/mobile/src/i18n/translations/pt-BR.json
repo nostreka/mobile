@@ -11102,6 +11102,7 @@
     }
   },
   "91c28dc4dd6da87c": "Não foi possível verificar o login. Verifique a conexão e tente novamente.",
+  "849d0ef8f5a1090f": "Ainda não há um computador para conectar",
   "f37676b24368eb36": "Não foi possível iniciar o pareamento. Confira o endereço do servidor Connect.",
   "1f7d9b56a64da4d2": "Não foi possível desbloquear o Fleet. Confira a frase secreta e a conexão.",
   "d1f45192c3314783": "Não foi possível aprovar este dispositivo. Tente novamente.",
@@ -11116,10 +11117,6 @@
   "9f8b2aa5f7c357b3": "Antes de continuar, confira se a frase na página de login é igual a esta.",
   "57ab226eb61221f6": "Frase secreta do Fleet",
   "8b064edc51338ffd": "Sua frase secreta fica neste dispositivo e nunca é salva.",
-  "99902de4b897978c": "Apenas os serviços listados serão salvos no perfil deste dispositivo.",
-  "29312ad8673cbf5c": "Não há hosts nem serviços do Tet disponíveis.",
-  "7a94b9df115fc804": "Host",
-  "a7af9e23958deeef": "Tet com ferramentas",
   "5be39377a79bf924": "Aguardando login.",
   "923433741e1c10a2": "Conectado",
   "cc226f56964080b0": "Acesso revogado",

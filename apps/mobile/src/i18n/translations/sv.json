@@ -11027,6 +11027,7 @@
     }
   },
   "91c28dc4dd6da87c": "Det gick inte att kontrollera inloggningen. Kontrollera anslutningen och försök igen.",
+  "849d0ef8f5a1090f": "Det finns ännu ingen dator att ansluta till",
   "f37676b24368eb36": "Det gick inte att starta parkopplingen. Kontrollera adressen till Connect-servern.",
   "1f7d9b56a64da4d2": "Det gick inte att låsa upp Fleet. Kontrollera lösenfrasen och anslutningen.",
   "d1f45192c3314783": "Det gick inte att godkänna enheten. Försök igen.",
@@ -11041,10 +11042,6 @@
   "9f8b2aa5f7c357b3": "Kontrollera att frasen på inloggningssidan stämmer med den här innan du fortsätter.",
   "57ab226eb61221f6": "Lösenfras för Fleet",
   "8b064edc51338ffd": "Lösenfrasen lämnar aldrig enheten och sparas inte.",
-  "99902de4b897978c": "Bara de angivna tjänsterna sparas i enhetens profil.",
-  "29312ad8673cbf5c": "Inga värdar eller Tet-tjänster är tillgängliga.",
-  "7a94b9df115fc804": "Värd",
-  "a7af9e23958deeef": "Tet med verktyg",
   "5be39377a79bf924": "Väntar på inloggning.",
   "923433741e1c10a2": "Ansluten",
   "cc226f56964080b0": "Åtkomst återkallad",

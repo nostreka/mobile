@@ -27,7 +27,6 @@ function makeSession(phase: ConnectSessionSnapshot["phase"]) {
   let current: ConnectSessionSnapshot = {
     phase,
     signIn: null,
-    availableHosts: [],
     authorizedHosts: [],
     tetGrant: null,
     lastError: null,

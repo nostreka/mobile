@@ -12094,6 +12094,7 @@
     }
   },
   "91c28dc4dd6da87c": "Nie udało się sprawdzić logowania. Sprawdź połączenie i spróbuj ponownie.",
+  "849d0ef8f5a1090f": "Nie ma jeszcze komputera do połączenia",
   "f37676b24368eb36": "Nie udało się rozpocząć parowania. Sprawdź adres serwera Connect.",
   "1f7d9b56a64da4d2": "Nie udało się odblokować Fleet. Sprawdź hasło i połączenie.",
   "d1f45192c3314783": "Nie udało się zatwierdzić urządzenia. Spróbuj ponownie.",
@@ -12108,10 +12109,6 @@
   "9f8b2aa5f7c357b3": "Zanim przejdziesz dalej, upewnij się, że na stronie logowania widzisz tę samą frazę.",
   "57ab226eb61221f6": "Hasło Fleet",
   "8b064edc51338ffd": "Hasło pozostaje na tym urządzeniu i nie jest zapisywane.",
-  "99902de4b897978c": "W profilu urządzenia zapiszemy tylko wymienione usługi.",
-  "29312ad8673cbf5c": "Brak dostępnych hostów i usług Tet.",
-  "7a94b9df115fc804": "Host",
-  "a7af9e23958deeef": "Tet z narzędziami",
   "5be39377a79bf924": "Nadal czekamy na zalogowanie.",
   "923433741e1c10a2": "Połączono",
   "cc226f56964080b0": "Dostęp cofnięty",

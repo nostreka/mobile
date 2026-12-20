@@ -52,6 +52,7 @@ function makeQueue<T>() {
 
 interface TetCall {
   readonly method: string;
+  readonly foreground: boolean;
   readonly spaceId: string;
   readonly params: Record<string, unknown> | undefined;
   readonly signal: AbortSignal | undefined;
@@ -68,11 +69,13 @@ function makeTetOnlyRouter() {
     spaceId: string,
     params?: Record<string, unknown>,
     signal?: AbortSignal,
+    foreground = false,
   ) =>
     new Promise<{ readonly status: number; readonly data: unknown }>((resolve, reject) => {
       count++;
       signal?.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
       calls.push({
+        foreground,
         method,
         spaceId,
         params,
@@ -104,7 +107,6 @@ function makeSession(snapshot: Partial<ConnectSessionSnapshot>) {
   let current: ConnectSessionSnapshot = {
     phase: "connected",
     signIn: null,
-    availableHosts: [],
     authorizedHosts: [HOST_GRANT],
     tetGrant: null,
     lastError: null,
@@ -447,6 +449,7 @@ describe("NostrekaTetClient", () => {
 
     client.start();
     const catalog = await tet.next();
+    expect(catalog.foreground).toBe(false);
     expect([catalog.method, catalog.spaceId, catalog.params]).toEqual(["catalog", "personal", {}]);
     const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
     catalog.answer(200, {
@@ -467,6 +470,7 @@ describe("NostrekaTetClient", () => {
 
     const follow = client.followContact();
     const first = await tet.next();
+    expect(first.foreground).toBe(true);
     expect([first.method, first.params]).toEqual([
       "contact",
       { after: undefined, through: undefined, older: false },
@@ -483,6 +487,7 @@ describe("NostrekaTetClient", () => {
       cardAt: Date.parse("2026-12-18T08:01:00Z"),
     };
     const streaming = await tet.next();
+    expect([work.foreground, streaming.foreground]).toEqual([false, false]);
     expect(streaming.params).toEqual({ after: "v1", through: "m2", older: false });
     expect(client.getSnapshot().contact).toMatchObject({ status: "live", page: { version: "v1" } });
     streaming.answer(200, { value: page("streaming", ["m2", "m3"], true) });

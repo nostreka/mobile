@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
+import { modelName, osName, osVersion } from "expo-device";
 import * as WebBrowser from "expo-web-browser";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading, NOSTREKA_CONNECT } from "../../components/brandAssets";
 import { AppBar } from "../../components/ui/AppBar";
@@ -11,7 +12,10 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { resetRootStack } from "../../lib/root-stack-reset";
-import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
+import {
+  isEmptyFleetError,
+  nostrekaConnectSession as session,
+} from "../../nostreka/connectSession";
 import { useConnectSession } from "../../nostreka/useConnectSession";
 import { ConnectStatus } from "./ConnectStatus";
 
@@ -35,14 +39,10 @@ export function ConnectOnboardingRouteScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const dark = useControlTheme().colorScheme === "dark";
-  const { phase, signIn, availableHosts } = useConnectSession();
+  const { phase, signIn } = useConnectSession();
   const [server, setServer] = useState(process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL ?? "");
   const [device, setDevice] = useState(
-    Platform.OS === "android"
-      ? "Android"
-      : Platform.OS === "ios" && Platform.isPad
-        ? "iPad"
-        : "iPhone",
+    modelName && osName ? `${modelName} · ${osName} ${osVersion ?? ""}`.trim() : "Nostreka Mobile",
   );
   const [passphrase, setPassphrase] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,9 +52,6 @@ export function ConnectOnboardingRouteScreen() {
   const unlocking = phase === "awaiting-unlock";
   const approving = phase === "unlocked";
   const setup = phase === "signed-out" || phase === "revoked";
-  const hosts = availableHosts.filter(
-    (host) => host.services.includes("host") || host.services.includes("tet"),
-  );
   const signInError = gt`Could not check sign-in. Check your connection and try again.`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel before the dismissal animation, including back gestures.
@@ -89,8 +86,16 @@ export function ConnectOnboardingRouteScreen() {
     setError(null);
     try {
       await action(controller.signal);
-    } catch {
-      if (!controller.signal.aborted) setError(message);
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setError(
+          isEmptyFleetError(cause)
+            ? gt`No computer to connect yet`
+            : session.getSnapshot().phase === "unlocked"
+              ? gt`Could not approve this device. Try again.`
+              : message,
+        );
+      }
     }
     if (!controller.signal.aborted) setBusy(false);
     request.current = null;
@@ -107,16 +112,12 @@ export function ConnectOnboardingRouteScreen() {
       void WebBrowser.openBrowserAsync(signIn.url).catch(() =>
         setError(gt`Could not open the sign-in page.`),
       );
-    } else if (unlocking) {
+    } else if (unlocking || approving) {
       setPassphrase("");
       void run(
-        (signal) => session.unlockFleet(passphrase, signal),
-        gt`Could not unlock Fleet. Check your passphrase and connection.`,
-      );
-    } else if (approving) {
-      void run(
         async (signal) => {
-          const result = await session.approveMobileProfile(undefined, signal);
+          if (unlocking) await session.unlockFleet(passphrase, signal);
+          const result = await session.approveMobileProfile(signal);
           if (!signal.aborted && result.phase === "connected") {
             resetRootStack(navigation, (state) => ({
               ...state,
@@ -125,7 +126,7 @@ export function ConnectOnboardingRouteScreen() {
             }));
           }
         },
-        gt`Could not approve this device. Try again.`,
+        gt`Could not unlock Fleet. Check your passphrase and connection.`,
       );
     }
   };
@@ -135,7 +136,7 @@ export function ConnectOnboardingRouteScreen() {
       ? !!signIn
       : unlocking
         ? passphrase.length > 0
-        : hosts.length > 0;
+        : approving;
   const title = setup
     ? gt`Pair this device`
     : signingIn
@@ -238,28 +239,7 @@ export function ConnectOnboardingRouteScreen() {
                   />
                   <Text className="text-sm text-foreground-muted">{gt`Your passphrase stays on this device and is never saved.`}</Text>
                 </>
-              ) : (
-                <>
-                  <Text className="text-base text-foreground-muted">
-                    {hosts.length
-                      ? gt`Only the listed services will be saved in this device’s profile.`
-                      : gt`No hosts or Tet services are available.`}
-                  </Text>
-                  {hosts.map((host) => (
-                    <View className="gap-1 rounded-2xl bg-grouped-card p-4" key={host.id}>
-                      <Text className="text-base font-t3-bold">{host.name}</Text>
-                      <Text className="text-sm text-foreground-muted">
-                        {[
-                          host.services.includes("host") && gt`Host`,
-                          host.services.includes("tet") && gt`Tet with tools`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
-                    </View>
-                  ))}
-                </>
-              )}
+              ) : null}
               {error && (
                 <Text accessibilityRole="alert" className="text-danger">
                   {error}

@@ -534,6 +534,7 @@ export class NostrekaTetClient {
     spaceId: string,
     params: Record<string, unknown> = {},
     signal?: AbortSignal,
+    foreground = true,
   ): Promise<T> {
     this.start();
     const controller = new AbortController();
@@ -544,7 +545,7 @@ export class NostrekaTetClient {
     try {
       let result: { readonly status: number; readonly data: unknown };
       try {
-        result = await this.#router.tetCall(method, spaceId, params, controller.signal);
+        result = await this.#router.tetCall(method, spaceId, params, controller.signal, foreground);
       } catch (error) {
         if (signal?.aborted) throw error;
         throw new TetCallError({ status: null, message: "Tet is offline." });
@@ -565,7 +566,7 @@ export class NostrekaTetClient {
 
   async refreshCatalog(signal?: AbortSignal): Promise<TetCatalog> {
     const generation = this.#generation;
-    const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal);
+    const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal, false);
     if (generation !== this.#generation) return catalog;
     const contact = threadRef(catalog.contact);
     this.#update({ catalog });
@@ -602,6 +603,7 @@ export class NostrekaTetClient {
               eventIds: page.messages.flatMap((m) => (m.eventId ? [m.eventId] : [])),
             },
             current.signal,
+            false,
           );
           const contact = this.#snapshot.contact;
           if (!current.signal.aborted && contact.page?.ref?.threadId === threadId) {
@@ -626,16 +628,20 @@ export class NostrekaTetClient {
       const current = new AbortController();
       run = current;
       void (async () => {
+        let opening = true;
         let after: string | undefined;
         let through = initialThrough;
         let older = initialOlder;
         while (!current.signal.aborted) {
           try {
+            const foreground = opening;
+            opening = false;
             const page = await this.call<TetContactPage | { readonly version: string }>(
               "contact",
               spaceId,
               { after, through, older },
               current.signal,
+              foreground,
             );
             if (current.signal.aborted) return;
             this.#onContactVerified?.();

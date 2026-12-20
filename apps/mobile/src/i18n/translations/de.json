@@ -11141,6 +11141,7 @@
     }
   },
   "91c28dc4dd6da87c": "Die Anmeldung konnte nicht geprüft werden. Prüfe deine Verbindung und versuche es erneut.",
+  "849d0ef8f5a1090f": "Noch kein Computer zum Verbinden verfügbar",
   "f37676b24368eb36": "Die Kopplung konnte nicht gestartet werden. Prüfe die Connect-Serveradresse.",
   "1f7d9b56a64da4d2": "Fleet konnte nicht entsperrt werden. Prüfe deine Passphrase und Verbindung.",
   "d1f45192c3314783": "Das Gerät konnte nicht genehmigt werden. Versuche es erneut.",
@@ -11155,10 +11156,6 @@
   "9f8b2aa5f7c357b3": "Prüfe vor dem Fortfahren, ob die Wortfolge auf der Anmeldeseite mit dieser übereinstimmt.",
   "57ab226eb61221f6": "Fleet-Passphrase",
   "8b064edc51338ffd": "Deine Passphrase bleibt auf diesem Gerät und wird nie gespeichert.",
-  "99902de4b897978c": "Nur die aufgeführten Dienste werden im Geräteprofil gespeichert.",
-  "29312ad8673cbf5c": "Keine Hosts oder Tet-Dienste verfügbar.",
-  "7a94b9df115fc804": "Host",
-  "a7af9e23958deeef": "Tet mit Werkzeugen",
   "5be39377a79bf924": "Warten auf Anmeldung.",
   "923433741e1c10a2": "Verbunden",
   "cc226f56964080b0": "Zugriff widerrufen",
