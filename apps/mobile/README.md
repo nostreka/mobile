@@ -50,6 +50,17 @@ After changing a native dependency patch on iOS, rerun CocoaPods before rebuildi
 
 Without `NOSTREKA_IOS_APPLE_TEAM_ID` (or with `T3CODE_IOS_PERSONAL_TEAM=1`), `app.config.ts` creates a reduced-capability Personal Team build that omits widget/share extensions, push entitlements and Sign in with Apple.
 
+### Encrypted iPhone notifications
+
+Set `NOSTREKA_IOS_NOTIFICATIONS=1` and `NOSTREKA_IOS_APPLE_TEAM_ID` before prebuild. Leave `NOSTREKA_IOS_EXTENSIONS` unset for a build without widgets or sharing. Sign and export both targets with the same team, version and build number.
+
+- `Nostreka` (`com.nostreka.ai`) needs Push Notifications (`aps-environment` set to `production` for distribution), `com.apple.developer.usernotifications.communication` and Keychain groups `$(AppIdentifierPrefix)com.nostreka.ai` and `$(AppIdentifierPrefix)com.nostreka.ai.notifications`. The app declares `INSendMessageIntent` in `NSUserActivityTypes`.
+- `NostrekaNotifications` (`com.nostreka.ai.notifications`) needs its own provisioning profile and only the shared Keychain group `$(AppIdentifierPrefix)com.nostreka.ai.notifications`. Include the embedded extension in the export profile map. Keep the Connect profile in the app-only group. Only the notification key uses `AfterFirstUnlockThisDeviceOnly` in the shared group.
+
+For other variants the extension ID defaults to the app ID plus `.notifications`. Override it with `NOSTREKA_IOS_NOTIFICATION_BUNDLE_ID` and the shared group suffix with `NOSTREKA_IOS_NOTIFICATION_KEYCHAIN_GROUP` (without the App ID prefix). The `development` variant uses sandbox APNs.
+
+### Local builds
+
 Build a standalone Release app that runs without Metro:
 
 ```bash

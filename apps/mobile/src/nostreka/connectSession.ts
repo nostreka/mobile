@@ -90,7 +90,7 @@ export interface PersistedHostEnvironmentHint {
 }
 
 export interface PersistedMobileProfileRecord {
-  readonly profile: ConnectMobileProfile;
+  readonly profile: ConnectMobileProfile & { readonly pairingId?: string };
   readonly hostHints?: Readonly<Record<string, PersistedHostEnvironmentHint>>;
 }
 
@@ -135,6 +135,11 @@ export interface ConnectFactory {
   restore(credentials: ConnectCredentials): Promise<ConnectClientLike>;
 }
 
+export interface ConnectPush {
+  connect(profile: { credentials: ConnectCredentials; pairingId: string }): void;
+  clear(credentials?: ConnectCredentials): Promise<void>;
+}
+
 export interface NostrekaConnectSessionOptions {
   readonly router?: NostrekaHostRouter;
   readonly profileStore?: SecureProfileStore;
@@ -165,7 +170,7 @@ export interface InitializeResult {
   readonly phase: ConnectSessionPhase;
 }
 
-function generatePlaceholderToken(): string {
+function randomId(): string {
   return encodeBase64Url(crypto.getRandomValues(new Uint8Array(24)));
 }
 
@@ -339,9 +344,12 @@ export class NostrekaConnectSession {
   #initialization: Promise<InitializeResult> | undefined;
   #profileWrites = Promise.resolve();
   #pendingClient: ConnectClientLike | null = null;
-  #approval: { profile: ConnectMobileProfile; status: ConnectStatusResponse } | null = null;
+  #approval: {
+    profile: PersistedMobileProfileRecord["profile"];
+    status: ConnectStatusResponse;
+  } | null = null;
   #activeClient: ConnectClientLike | null = null;
-  #activeProfile: ConnectMobileProfile | null = null;
+  #activeProfile: PersistedMobileProfileRecord["profile"] | null = null;
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
   #hostTokens = new Map<string, string>();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
@@ -391,6 +399,25 @@ export class NostrekaConnectSession {
     );
   }
 
+  #push?: ConnectPush;
+
+  installPush(push: ConnectPush) {
+    this.#push = push;
+    this.#connectPush();
+  }
+
+  #connectPush() {
+    if (!this.#push || !this.#activeClient || !this.#activeProfile) return;
+    // A device ID can survive re-pairing, even when both notification stores failed to clear.
+    let { pairingId } = this.#activeProfile;
+    if (typeof pairingId !== "string" || !pairingId) {
+      pairingId = randomId();
+      this.#activeProfile = { ...this.#activeProfile, pairingId };
+      void this.#persistActiveProfile();
+    }
+    this.#push.connect({ credentials: this.#activeClient.credentials(), pairingId });
+  }
+
   getSnapshot(): ConnectSessionSnapshot {
     return this.#snapshot;
   }
@@ -431,7 +458,7 @@ export class NostrekaConnectSession {
     if (!sentinelPresent) {
       // A missing local app-sandbox sentinel means a fresh install or reinstall; wipe any
       // Keychain item that survived uninstall before attempting resume.
-      await this.#writeProfile(null);
+      await Promise.all([this.#writeProfile(null), this.#push?.clear()]);
       await this.#sentinelStore.write();
       this.#teardownLiveState();
       this.#setSnapshot({
@@ -447,6 +474,7 @@ export class NostrekaConnectSession {
 
     const stored = await this.#profileStore.load();
     if (stored === null) {
+      await this.#push?.clear();
       this.#teardownLiveState();
       this.#setSnapshot({
         phase: "signed-out",
@@ -589,7 +617,7 @@ export class NostrekaConnectSession {
           throw new Error("Connect did not return a connected status after approval.");
         }
 
-        const profile = client.mobileProfile();
+        const profile = { ...client.mobileProfile(), pairingId: randomId() };
         check();
         this.#approval = { profile, status };
       }
@@ -639,7 +667,9 @@ export class NostrekaConnectSession {
     this.#generation++;
     this.#pendingClient = null;
     const approved = client.credentials().mobile === true;
-    const cleanup = approved ? this.#writeProfile(null) : Promise.resolve();
+    const cleanup = approved
+      ? Promise.all([this.#writeProfile(null), this.#push?.clear(client.credentials())])
+      : Promise.resolve();
     this.#approval = null;
     if (this.#activeClient === client) {
       this.#teardownLiveState();
@@ -654,8 +684,8 @@ export class NostrekaConnectSession {
       tetGrant: null,
       lastError: null,
     });
-    const revoke = approved ? client.leaveTab() : client.cancel();
-    await Promise.all([cleanup, revoke.catch(() => {})]);
+    await cleanup;
+    await (approved ? client.leaveTab() : client.cancel()).catch(() => {});
   }
 
   async reconnect(signal?: AbortSignal): Promise<boolean> {
@@ -697,15 +727,13 @@ export class NostrekaConnectSession {
     this.#clearReconnectTimer();
     this.#generation++;
     const client = this.#activeClient ?? this.#pendingClient;
+    const credentials = this.#activeProfile?.credentials;
     this.#pendingClient = null;
     this.#approval = null;
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
-    await this.#writeProfile(null);
-    if (client !== null) {
-      await client.leaveTab().catch(() => {});
-    }
+    const cleanup = Promise.all([this.#writeProfile(null), this.#push?.clear(credentials)]);
     this.#setSnapshot({
       phase: "signed-out",
       signIn: null,
@@ -714,9 +742,14 @@ export class NostrekaConnectSession {
       lastError: null,
     });
     this.#publishRegistrations([]);
+    await cleanup;
+    await client?.leaveTab().catch(() => {});
   }
 
-  async #resumeProfile(profile: ConnectMobileProfile, signal?: AbortSignal): Promise<boolean> {
+  async #resumeProfile(
+    profile: PersistedMobileProfileRecord["profile"],
+    signal?: AbortSignal,
+  ): Promise<boolean> {
     const generation = ++this.#generation;
     this.#clearReconnectTimer();
     this.#teardownLiveState();
@@ -806,6 +839,7 @@ export class NostrekaConnectSession {
     const routes = await client.routes(initialStatus);
     if (generation !== this.#generation) return;
 
+    this.#connectPush();
     this.#applyRoutes(routes, control, generation);
     this.#setSnapshot({
       ...this.#snapshot,
@@ -965,9 +999,9 @@ export class NostrekaConnectSession {
           environmentId: client.environmentId,
           name: client.name,
         });
-        this.#hostTokens.set(route.host, generatePlaceholderToken());
+        this.#hostTokens.set(route.host, randomId());
         if (changed) {
-          void this.#persistHostHints();
+          void this.#persistActiveProfile();
         }
         this.#rebuildSnapshotFromActiveRoutes();
       },
@@ -1110,7 +1144,7 @@ export class NostrekaConnectSession {
         const connectionId = `nostreka-connect:${route.host}`;
         let token = this.#hostTokens.get(route.host);
         if (token === undefined) {
-          token = generatePlaceholderToken();
+          token = randomId();
           this.#hostTokens.set(route.host, token);
         }
         registrations.push(
@@ -1160,6 +1194,7 @@ export class NostrekaConnectSession {
   }
 
   async #handleExplicitRevocation(reason: string): Promise<void> {
+    const credentials = this.#activeProfile?.credentials;
     this.#clearReconnectTimer();
     this.#generation++;
     this.#pendingClient = null;
@@ -1167,7 +1202,7 @@ export class NostrekaConnectSession {
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
-    await this.#writeProfile(null);
+    const cleanup = Promise.all([this.#writeProfile(null), this.#push?.clear(credentials)]);
     this.#setSnapshot({
       phase: "revoked",
       signIn: null,
@@ -1176,9 +1211,10 @@ export class NostrekaConnectSession {
       lastError: reason,
     });
     this.#publishRegistrations([]);
+    await cleanup;
   }
 
-  async #persistHostHints(): Promise<void> {
+  async #persistActiveProfile(): Promise<void> {
     if (this.#activeProfile === null) return;
     await this.#writeProfile({
       profile: this.#activeProfile,

@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/pending-user-input";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLandscapeColors } from "./Landscape";
 import { nostrekaTetClient as tet, type TetContactQuestion } from "./tetClient";
 
@@ -67,13 +67,23 @@ export function useQuestionDraft(request: TetContactQuestion, key = "personal") 
   return { fields, setFields, answers, questions };
 }
 
+export function focusNotificationHeading(heading: React.ComponentRef<typeof Text> | null) {
+  if (!heading) return;
+  const frame = requestAnimationFrame(() =>
+    AccessibilityInfo.sendAccessibilityEvent(heading, "focus"),
+  );
+  return () => cancelAnimationFrame(frame);
+}
+
 export function QuestionFields({
   request,
+  focused,
   fields,
   setFields,
   disabled,
 }: {
   request: TetContactQuestion;
+  focused?: boolean;
   disabled: boolean;
 } & Pick<ReturnType<typeof useQuestionDraft>, "fields" | "setFields">) {
   const colors = useLandscapeColors();
@@ -81,7 +91,12 @@ export function QuestionFields({
   const questions = request.questions.filter(isQuestion);
   return (
     <>
-      <Text style={{ color: colors.text, fontWeight: "600" }}>{request.prompt}</Text>
+      <Text
+        ref={focused ? focusNotificationHeading : undefined}
+        style={{ color: colors.text, fontWeight: "600" }}
+      >
+        {request.prompt}
+      </Text>
       {questions.map((q) => (
         <View key={q.id} style={{ gap: 4 }}>
           {q.question && q.question !== request.prompt ? (

@@ -51,6 +51,11 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
 const iosBundleIdentifier = variant.id;
+const notificationsEnabled = !isIosPersonalTeamBuild && repoEnv.NOSTREKA_IOS_NOTIFICATIONS === "1";
+const notificationBundleId =
+  repoEnv.NOSTREKA_IOS_NOTIFICATION_BUNDLE_ID?.trim() || `${iosBundleIdentifier}.notifications`;
+const notificationGroup = `$(AppIdentifierPrefix)${repoEnv.NOSTREKA_IOS_NOTIFICATION_KEYCHAIN_GROUP?.trim() || notificationBundleId}`;
+const apnsEnvironment = APP_VARIANT === "development" ? "development" : "production";
 const brandFont = "./assets/fonts/SchibstedGrotesk-Variable.ttf";
 const adaptiveIcon = {
   backgroundColor: "#e4edff",
@@ -68,6 +73,11 @@ const mesloFonts = {
   regular: "./assets/fonts/MesloLGS-NF-Regular.ttf",
   bold: "./assets/fonts/MesloLGS-NF-Bold.ttf",
 } as const;
+
+const notificationPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
+  "./plugins/withNotificationService.cjs",
+  { bundleId: notificationBundleId, group: notificationGroup },
+];
 
 const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   "expo-widgets",
@@ -195,7 +205,13 @@ const config: ExpoConfig = {
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     entitlements: {
-      "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
+      "keychain-access-groups": [
+        `$(AppIdentifierPrefix)${iosBundleIdentifier}`,
+        ...(notificationsEnabled ? [notificationGroup] : []),
+      ],
+      ...(notificationsEnabled
+        ? { "com.apple.developer.usernotifications.communication": true }
+        : {}),
     },
     ...(appleTeamId ? { appleTeamId } : {}),
     ...(!appHost && !clerkHost
@@ -207,6 +223,12 @@ const config: ExpoConfig = {
           ],
         }),
     infoPlist: {
+      ...(notificationsEnabled
+        ? {
+            NotificationAccessGroup: notificationGroup,
+            NSUserActivityTypes: ["INSendMessageIntent"],
+          }
+        : {}),
       UISupportedInterfaceOrientations: [
         "UIInterfaceOrientationPortrait",
         "UIInterfaceOrientationLandscapeLeft",
@@ -327,9 +349,10 @@ const config: ExpoConfig = {
       {
         icon: "./assets/android-notification-icon.png",
         color: "#245aea",
-        mode: APP_VARIANT === "development" ? "development" : "production",
+        mode: apnsEnvironment,
       },
     ],
+    ...(notificationsEnabled ? [notificationPlugin] : []),
     // Gate Clerk here: withoutIosPersonalTeamCapabilities runs too early to strip its entitlement.
     ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: iosExtensionsEnabled }],
     "expo-web-browser",
@@ -416,8 +439,9 @@ const config: ExpoConfig = {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     iosExtensionsEnabled,
+    notificationEnvironment: notificationsEnabled ? apnsEnvironment : null,
     relay: {
-      url: repoEnv.T3CODE_RELAY_URL ?? null,
+      url: notificationsEnabled ? null : (repoEnv.T3CODE_RELAY_URL ?? null),
     },
     clerk: {
       publishableKey: repoEnv.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? null,

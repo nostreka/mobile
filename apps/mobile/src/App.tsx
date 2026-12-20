@@ -28,6 +28,8 @@ import { nostrekaTetClient } from "./nostreka/tetClient";
 import { ThreadListFilterContext } from "./state/entities";
 import { installHostVerifications, useThreadListFilter } from "./nostreka/useReading";
 import { nostrekaOfflineWindow } from "./nostreka/offlineWindow";
+import { installPushNotifications, push } from "./nostreka/notifications";
+import { encryptedNavigation } from "./nostreka/notificationNavigation";
 import { nostrekaConnectSession } from "./nostreka/connectSession";
 import { useConnectSession } from "./nostreka/useConnectSession";
 
@@ -271,7 +273,8 @@ const appServiceDisposers = [
   installThreadOutboxDelivery(),
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
-  installAgentNotificationNavigation(linkToAppPath),
+  installPushNotifications(),
+  installAgentNotificationNavigation(linkToAppPath, push ? encryptedNavigation : undefined),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),

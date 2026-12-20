@@ -1,3 +1,4 @@
+import { push } from "../../nostreka/notifications";
 import { NOSTREKA_CONNECT, NOSTREKA_NAME } from "../../components/brandAssets";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { getMessages, msg, useGT, useMessages } from "gt-react-native";
@@ -193,6 +194,7 @@ function useNotificationsReady(): boolean {
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
+  if (push) return <ConnectNotificationsScreen />;
   if (!hasCloudPublicConfig()) {
     return (
       <SettingsScreen title={gt`Notifications`}>
@@ -209,6 +211,50 @@ export function SettingsNotificationsRouteScreen() {
   }
 
   return <ConfiguredSettingsNotificationsRouteScreen />;
+}
+
+function ConnectNotificationsScreen() {
+  const gt = useGT();
+  const permission = useAtomValue(notificationStatusAtom);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const save = useAtomCommand(saveMobilePreferences);
+  const insets = useSafeAreaInsets();
+  return (
+    <SettingsScreen title={gt`Notifications`}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+      >
+        <SettingsSection>
+          <SettingsRow
+            icon="bell.badge"
+            label={permission === "disabled" ? gt`Notifications disabled` : gt`Notifications`}
+            value={
+              permission === "enabled"
+                ? gt`Enabled`
+                : permission === "checking"
+                  ? gt`Checking`
+                  : gt`Open Settings`
+            }
+            valuePosition="below"
+            disabled={permission === "checking"}
+            onPress={() => void Linking.openSettings()}
+          />
+          <SettingsSwitchRow
+            icon="checkmark.circle"
+            label={gt`Notify me when an agent finishes`}
+            disabled={!AsyncResult.isSuccess(preferences)}
+            value={
+              !AsyncResult.isSuccess(preferences) ||
+              preferences.value.notificationsOnlyWhenNeeded !== true
+            }
+            onValueChange={(enabled) => void save({ notificationsOnlyWhenNeeded: !enabled })}
+          />
+        </SettingsSection>
+      </ScrollView>
+    </SettingsScreen>
+  );
 }
 
 function ConfiguredSettingsNotificationsRouteScreen() {

@@ -11938,6 +11938,7 @@
   "93e4cb5e21ff0d3c": ["Move ", ["tab"], " up"],
   "4f64e3b547e31a00": ["Move ", ["tab"], " down"],
   "2e6a07a7d9171845": ["Notifications require ", ["product"], " in this app build."],
+  "b16f866bf44afe2f": "Notify me when an agent finishes",
   "ef321515d35aa916": "Install a newer app build to enable notifications",
   "a4003c18149ab034": "Agent notifications are unavailable on this platform.",
   "5446e5374cd0f737": "Search open-source licenses",

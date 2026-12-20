@@ -23,6 +23,7 @@ import {
   type SecureProfileStore,
 } from "./connectSession";
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
+import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
 
 function makeMemoryProfileStore(initial: PersistedMobileProfileRecord | null = null) {
@@ -266,6 +267,118 @@ it("retries Keychain persistence without approving Fleet twice or restarting on 
   expect(session.getSnapshot().phase).toBe("connected");
   expect(client.allowFleet).toHaveBeenCalledExactlyOnceWith({ recipient: client.id, mobile: true });
   expect(store.current?.profile.credentials.mobile).toBe(true);
+});
+
+it("orders APNs rotation before sign-out and never reuses a key after both deletions fail", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  const sent = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const writes: unknown[] = [];
+  const key = vi.fn(async () => "public");
+  const publish = vi.fn();
+  const removeKey = vi.fn(async () => {});
+  let owner: unknown = null;
+  const options: ConstructorParameters<typeof PushRegistration>[0] = {
+    keyOwner: {
+      load: async () => owner,
+      save: async (value) => {
+        owner = value;
+      },
+      delete: async () => {
+        owner = null;
+      },
+    },
+    bundleId: "com.nostreka.ai",
+    environment: "production",
+    publicKey: key,
+    removeKey,
+    publish,
+    readToken: async () => "first",
+    fetch: async (url, options) => {
+      writes.push([
+        String(url),
+        options?.method,
+        new Headers(options?.headers).get("Authorization") ===
+          `Bearer ${client.credentials().access}`,
+        options?.body ? JSON.parse(String(options.body)) : null,
+      ]);
+      sent.resolve();
+      await release.promise;
+      return new Response(null, { status: 204 });
+    },
+  };
+  const push = new PushRegistration(options);
+  session.installPush(push);
+  push.setFinished(true);
+  await session.approveMobileProfile();
+  await sent.promise;
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: true });
+  push.setFinished(false);
+  const rotated = push.refresh("rotated");
+  await Promise.resolve();
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: false });
+  const firstOwner = owner;
+  expect(firstOwner).toBeTruthy();
+  expect(firstOwner).toBe(store.current?.profile.pairingId);
+  removeKey.mockClear();
+  using _warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(options.keyOwner, "delete").mockRejectedValueOnce(new Error("Sandbox unavailable"));
+  removeKey.mockRejectedValueOnce(new Error("Keychain unavailable"));
+  const signOut = session.signOut();
+  release.resolve();
+  await Promise.all([rotated, signOut]);
+  await push.refresh("late");
+  const endpoint = "https://connect.nos.re/v1/push";
+  expect(writes).toEqual([
+    [
+      endpoint,
+      "PUT",
+      true,
+      { token: "first", environment: "production", bundleId: "com.nostreka.ai" },
+    ],
+    [
+      endpoint,
+      "PUT",
+      true,
+      { token: "rotated", environment: "production", bundleId: "com.nostreka.ai" },
+    ],
+    [endpoint, "DELETE", true, null],
+  ]);
+  expect(key).toHaveBeenCalledOnce();
+  expect(removeKey).toHaveBeenCalledOnce();
+  expect(publish).toHaveBeenLastCalledWith(null);
+  expect(owner).toBe(firstOwner);
+  expect(store.current).toBeNull();
+
+  // Both deletes failed. A new approval on the same device must not inherit the old key.
+  const next = await startApproval(store.store);
+  expect(next.client.id).toBe(client.id);
+  const restarted = new PushRegistration(options);
+  next.session.installPush(restarted);
+  restarted.setFinished(true);
+  removeKey.mockRejectedValue(new Error("Keychain unavailable"));
+  await next.session.approveMobileProfile();
+  await restarted.refresh();
+  expect(key).toHaveBeenCalledOnce();
+  expect(writes).toHaveLength(3);
+  expect(publish).toHaveBeenLastCalledWith(null);
+  removeKey.mockImplementation(async () => {
+    key.mockResolvedValue("fresh");
+  });
+  await restarted.refresh();
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "fresh", finished: true });
+  expect(owner).not.toBe(firstOwner);
+  expect(owner).toBe(store.current?.profile.pairingId);
+
+  // Reopening the same saved pairing keeps its key.
+  removeKey.mockClear();
+  const resumed = new PushRegistration(options);
+  resumed.setFinished(true);
+  next.session.installPush(resumed);
+  await resumed.refresh();
+  expect(removeKey).not.toHaveBeenCalled();
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "fresh", finished: true });
 });
 
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {
@@ -610,9 +723,12 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
       },
     });
 
+    const push = { connect: vi.fn(), clear: vi.fn(async () => {}) };
+    session.installPush(push);
     await session.initialize();
     controlOptions?.onlost?.(4003, {} as ConnectControlLike);
     await vi.waitFor(() => expect(session.getSnapshot().phase).toBe("revoked"));
+    expect(push.clear).toHaveBeenCalledOnce();
     expect(profileStore.deleteCount).toBe(1);
     expect(profileStore.current).toBeNull();
   });

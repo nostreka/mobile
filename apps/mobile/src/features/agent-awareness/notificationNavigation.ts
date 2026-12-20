@@ -11,7 +11,7 @@ let deepLinkOnScreen: string | null = null;
 
 /** Called with the workspace pathname on every root navigation state change. */
 export function setAgentNotificationPathname(pathname: string): void {
-  deepLinkOnScreen = threadDeepLinkOnScreen(pathname);
+  deepLinkOnScreen = pathname === "/tet" ? pathname : threadDeepLinkOnScreen(pathname);
   setAndroidThreadOnScreen(deepLinkOnScreen);
 }
 
@@ -20,15 +20,47 @@ export function setAgentNotificationPathname(pathname: string): void {
  * thread already on screen, and taps (including the cold-start tap) open the
  * notification's deep link through `navigate`.
  */
-export function installAgentNotificationNavigation(navigate: (href: string) => void): () => void {
+export function installAgentNotificationNavigation(
+  navigate: (href: string) => void,
+  encrypted?: {
+    foreground: (
+      notification: Notifications.Notification,
+      path: string | null,
+    ) => Promise<Notifications.NotificationBehavior>;
+    open: (
+      notification: Notifications.Notification,
+      navigate: (href: string) => void,
+      signal: AbortSignal,
+    ) => Promise<void>;
+  },
+): () => void {
+  let tap: AbortController | undefined;
   let disposed = false;
   const handledResponseIds = new Set<string>();
   Notifications.setNotificationHandler({
     handleNotification: (notification) =>
-      Promise.resolve(foregroundNotificationBehavior(notification, deepLinkOnScreen)),
+      encrypted
+        ? encrypted.foreground(notification, deepLinkOnScreen)
+        : Promise.resolve(foregroundNotificationBehavior(notification, deepLinkOnScreen)),
   });
 
   const handleResponse = (response: Notifications.NotificationResponse): void => {
+    if (encrypted) {
+      const { identifier } = response.notification.request;
+      if (handledResponseIds.has(identifier)) return;
+      handledResponseIds.add(identifier);
+      tap?.abort();
+      const controller = new AbortController();
+      tap = controller;
+      whenRootNavigationReady(() => {
+        if (controller.signal.aborted) return;
+        const timer = setTimeout(() => controller.abort(), 20_000);
+        void encrypted
+          .open(response.notification, navigate, controller.signal)
+          .finally(() => clearTimeout(timer));
+      });
+      return;
+    }
     routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
@@ -50,6 +82,7 @@ export function installAgentNotificationNavigation(navigate: (href: string) => v
 
   return () => {
     disposed = true;
+    tap?.abort();
     subscription.remove();
     Notifications.setNotificationHandler(null);
   };
