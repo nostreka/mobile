@@ -261,6 +261,11 @@ describe("V2 environment commands", () => {
 
       yield* startThreadTurn({
         commandId: CommandId.make("launch-existing-worktree"),
+        routedComplexity: "complex",
+        modelSelection: {
+          ...v2Projection.thread.modelSelection,
+          options: [{ id: "effort", value: "high" }],
+        },
         threadId: v2ThreadId,
         message: {
           messageId: MessageId.make("message-existing-worktree"),
@@ -290,6 +295,14 @@ describe("V2 environment commands", () => {
         threadId: v2ThreadId,
         title: "Continue here",
         generateTitle: true,
+        // Dropping the previewed effort or its tier would let the host reroll this launch.
+        modelSelection: {
+          complexity: "complex",
+          pin: {
+            ...v2Projection.thread.modelSelection,
+            options: [{ id: "effort", value: "high" }],
+          },
+        },
         // A group draft's thread starts in its group.
         group: { id: "group-1", name: "Launch" },
         workspaceStrategy: {

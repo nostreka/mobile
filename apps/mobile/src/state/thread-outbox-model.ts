@@ -152,8 +152,9 @@ export function resolveQueuedThreadSettings(
   const selection = message.modelSelection ?? thread.modelSelection;
   const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
   return {
-    modelSelection:
-      provider?.driver === "codex"
+    modelSelection: message.creation?.routedComplexity
+      ? selection
+      : provider?.driver === "codex"
         ? normalizeQueuedCodexEffort(
             selection,
             provider.models.find((model) => model.slug === selection.model)?.capabilities,

@@ -174,6 +174,7 @@ export interface ThreadComposerProps {
   /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
   readonly promptSuggestion?: string | null;
   readonly contentMaxWidth?: number;
+  readonly modelMarker?: string | undefined;
   readonly draftControls?: ReactNode;
   readonly bottomInset?: number;
   /** The editor row, and its height on the UI thread, which leads the row's layout while it animates. */
@@ -320,14 +321,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onPresent: () => {
       if (settingsRoutePresentedRef.current) return;
       settingsRoutePresentedRef.current = true;
-      // The draft composer edits the new-task flow, which owns its own settings route.
       navigation.dispatch(
         props.isDraft
-          ? StackActions.push("NewTaskThreadSettings")
+          ? conversation
+            ? StackActions.push("DraftModelSettings", {
+                environmentId: props.environmentId,
+                draftKey: composerDraftKey,
+              })
+            : StackActions.push("NewTaskThreadSettings")
           : StackActions.push("ThreadSettingsSheet", {
               environmentId: props.environmentId,
               threadId: props.selectedThread.id,
               draftKey: composerDraftKey,
+              routing: !!conversation,
             } satisfies ExistingThreadSettingsRouteParams),
       );
     },
@@ -868,9 +874,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </>
   ) : null;
 
+  const draftPicker = conversation && props.isDraft;
   const modelControl = (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
-    <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
+    <View className={draftPicker || compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
       <ComposerModelControl
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
@@ -879,7 +886,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
         surfaceColor={composerPanel}
-        iconOnly={!compactEditor.isExpanded}
+        iconOnly={!draftPicker && !compactEditor.isExpanded}
         onPress={openSettings}
       />
     </View>
@@ -938,6 +945,22 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
+        {draftPicker ? (
+          <View className="min-h-11 flex-row items-center gap-1">
+            {props.modelMarker ? (
+              <Text className="text-xs text-foreground-muted">{props.modelMarker}</Text>
+            ) : null}
+            {props.sendBlockedReason ? (
+              <ComposerInlineControl
+                label={props.sendBlockedReason}
+                onPress={openSettings}
+                maxWidth="100%"
+              />
+            ) : (
+              modelControl
+            )}
+          </View>
+        ) : null}
         {showsCommandMenu || showDictationLevel ? (
           <ComposerPopoverAnchor passthrough={!showsCommandMenu}>
             <View className="gap-2">
@@ -1264,7 +1287,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   entering={compactEditor.toolbarControlsEntering}
                 >
                   {conversation?.pro !== false ? compactControl : null}
-                  {!conversation || (conversation.pro && !props.isDraft) ? modelControl : null}
+                  {draftPicker ? null : modelControl}
                 </Animated.View>
                 <ComposerDictationButton
                   size={usesLargeControls ? "large" : "regular"}

@@ -14630,5 +14630,17 @@
     "Offline · ",
     ["computers"],
     "\nVerbinde dich erneut, um die gespeicherten Threads zu aktualisieren."
-  ]
+  ],
+  "08262e0f065292dc": "Anfrage an Tet konnte nicht gesendet werden",
+  "d1d1a52cef61e4ec": "Standard",
+  "88cafa68ab0ac340": "Komplex",
+  "798704356f7ca7c8": "All in",
+  "05a38bc90abbaa20": "Modell wird ausgewählt…",
+  "96ae6672e460e753": "Kein Modell verfügbar",
+  "a945a6b908426a80": "Limit erreicht",
+  "15166c1be00d83be": "Nicht verfügbar",
+  "916435d86d7d9ac4": "Sitzungslimit fast erreicht",
+  "28019042713c3bb9": ["Zurückgesetzt am ", ["reset"]],
+  "82d6678312b6288a": "Alle Modelle und Optionen",
+  "e74147e19bff5381": "Modelle mit Tet aktualisieren"
 }
