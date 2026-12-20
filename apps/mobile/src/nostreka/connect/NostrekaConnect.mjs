@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
+// Vendored from nostreka/nostreka@c77df1bf018c9fd7397aee5493701a66c7dda539 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream.
 // The same client runs in browser chrome and in the host owner's local tool.
 const { setTimeout, clearTimeout } =
@@ -269,6 +269,7 @@ function normalizeFleetDevices(rawDevices, hosts = [], { allowUnknownKind = fals
       requireValid(validId(id), 403);
       devices[id] = normalizeDeviceMeta(entry, { allowUnknownKind });
       if (validId(entry.computer)) devices[id].computer = entry.computer;
+      if (entry.household === true) devices[id].household = true;
     }
   }
   for (const host of hosts) {
@@ -758,6 +759,14 @@ export class Connect {
       !this.#credentials.mobile
     );
   }
+  async fleetUpdates() {
+    const fleet = this.#fleet;
+    if (!this.canManageProviders) return;
+    // The Settings poll already fetched the directory on the owner's computer.
+    const status = fleet.owner === this.id ? this.#directory : await fleet.manager.status();
+    if (fleet === this.#fleet && status?.manager) return status.updates;
+  }
+
   get fleetDevices() {
     return this.#fleet?.devices ? structuredClone(this.#fleet.devices) : null;
   }
@@ -1009,7 +1018,13 @@ export class Connect {
     const meta = normalizeDeviceMeta(entry);
     const current = fleet.devices?.[id];
     if (current?.computer) meta.computer = current.computer;
-    if (current && current.name === meta.name && current.kind === meta.kind) {
+    if ((entry.household ?? current?.household) === true) meta.household = true;
+    if (
+      current &&
+      current.name === meta.name &&
+      current.kind === meta.kind &&
+      current.household === meta.household
+    ) {
       return {
         hosts: structuredClone(fleet.hosts),
         devices: structuredClone(fleet.devices),
@@ -1094,9 +1109,11 @@ export class Connect {
     // The roster can exclude an unavailable pin, never add a host or a role.
     // Pending withdrawals still occupy the route until the host confirms them.
     // Older vaults with multiple Tet pins need the owner's choice of home.
-    const homes = hosts.filter(
-      (h) => h.services.includes("tet") && (!h.roles || h.roles.home === true),
-    );
+    // A pin missing from the roster must not make the remaining home ambiguous.
+    const { hosts: listed, unlistedHosts } = fleetHosts(hosts, status.devices);
+    const homes = unlistedHosts.some((h) => h.roles?.home)
+      ? []
+      : listed.filter((h) => h.services.includes("tet") && (!h.roles || h.roles.home === true));
     const home = homes.find((h) => h.roles?.home) ?? (homes.length === 1 ? homes[0] : null);
     const selected = [];
     for (const { id: host, services } of hosts) {
