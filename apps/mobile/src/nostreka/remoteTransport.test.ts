@@ -642,6 +642,7 @@ describe("NostrekaHostRouter multi-host isolation, on-demand reopen, file helper
     // Real 43-char base64url host IDs (with uppercase & underscore) to verify DNS-safe slugging.
     const hostAId = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
     const hostBId = "abCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+    const recordUse = vi.fn();
     let hostAOpens = 0;
     let lastHostAChannel: ConnectChannelLike | null = null;
 
@@ -655,6 +656,7 @@ describe("NostrekaHostRouter multi-host isolation, on-demand reopen, file helper
           name: "Host A",
           assetBytes: new Uint8Array([11, 22, 33, 44]),
         });
+        pair.device.recordUse = recordUse;
         lastHostAChannel = pair.device;
         return pair.device;
       },
@@ -688,6 +690,10 @@ describe("NostrekaHostRouter multi-host isolation, on-demand reopen, file helper
       environmentId: "env-b",
     });
     expect(hostAOpens).toBe(1);
+    router.recordHostUse("env-b");
+    expect(recordUse).not.toHaveBeenCalled();
+    router.recordHostUse("env-a");
+    expect(recordUse).toHaveBeenCalledOnce();
 
     // Close Host A's channel and verify next request reopens on demand.
     lastHostAChannel!.close();

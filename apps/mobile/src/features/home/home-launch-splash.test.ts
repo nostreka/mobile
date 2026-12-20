@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { splashCanHide } from "./home-launch-splash";
+import { pairingDestination, splashCanHide } from "./home-launch-splash";
 
 const launched = {
   preferencesReady: true,
@@ -22,4 +22,15 @@ it.each([
   },
 ])("the launch splash $name", ({ input, hides }) => {
   expect(splashCanHide(input)).toBe(hides);
+});
+
+it("returns to pairing after a late resume rejection or live removal once the last host leaves", () => {
+  expect(pairingDestination("connecting", true, false)).toBeNull();
+  expect(pairingDestination("revoked", true, true)).toBe("reset");
+
+  expect(pairingDestination("connected", false, false)).toBeNull();
+  expect(pairingDestination("revoked", false, true)).toBeNull();
+  expect(pairingDestination("revoked", true, true)).toBe("reset");
+  expect(pairingDestination("signed-out", false, true)).toBeNull();
+  expect(pairingDestination("signed-out", true, true)).toBe("reset");
 });

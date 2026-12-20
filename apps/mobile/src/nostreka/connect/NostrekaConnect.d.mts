@@ -1,18 +1,19 @@
 import type { ConnectAttachInfo } from "./control.d.mts";
 import type { ConnectRouteRecord } from "./transport.d.mts";
 
-export type FleetServiceName = "host" | "tet" | "tools";
+export type FleetServiceName = "host" | "tet" | "tools" | "storage";
 
 export interface FleetHostPin {
   readonly id: string;
   readonly name: string;
   readonly services: Array<FleetServiceName>;
+  readonly roles?: { readonly home?: boolean; readonly agents?: boolean };
 }
 
 export interface MobileHostPin {
   readonly id: string;
   readonly name: string;
-  readonly services: Array<"host" | "tet">;
+  readonly services: Array<"host" | "tet" | "storage">;
 }
 
 export interface ConnectCredentials {
@@ -46,6 +47,8 @@ export interface ConnectDeviceEntry {
   readonly phrase: string;
   readonly pending?: boolean;
   readonly blocked?: boolean;
+  readonly session?: boolean;
+  readonly lastUsed?: number;
   readonly operator?: boolean;
   readonly manager?: boolean;
   readonly sidebar?: boolean;
@@ -77,13 +80,12 @@ export interface ConnectUnlockResult {
   readonly owner: string;
   readonly recipient: string;
   readonly hosts: Array<FleetHostPin>;
+  readonly unlistedHosts: Array<FleetHostPin>;
+  readonly devices: Record<
+    string,
+    { readonly name: string; readonly kind?: string; readonly computer?: string }
+  >;
   readonly syncAvailable: boolean;
-}
-
-export interface AllowFleetServiceRequest {
-  readonly host: string;
-  readonly service: "host" | "tet";
-  readonly allowTools?: boolean;
 }
 
 export const fleetWarning: string;
@@ -123,9 +125,14 @@ export class Connect {
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
   allowFleet(options: {
     readonly recipient: string;
-    readonly services: ReadonlyArray<AllowFleetServiceRequest>;
     readonly sidebar?: boolean;
-    readonly temporary?: boolean;
+    readonly manage?: string;
+    readonly edit?: {
+      readonly host: string;
+      readonly access: "edit";
+      readonly homeEnvironmentId: string;
+      readonly spaceId: string;
+    };
     readonly web?: boolean;
     readonly mobile?: boolean;
   }): Promise<ConnectStatusResponse | null>;

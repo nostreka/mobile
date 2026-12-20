@@ -18,13 +18,11 @@ import type {
 } from "./connect/control.d.mts";
 import { Connect } from "./connect/NostrekaConnect.mjs";
 import type {
-  AllowFleetServiceRequest,
   ConnectCredentials,
   ConnectMobileProfile,
   ConnectSignInInfo,
   ConnectStatusResponse,
   ConnectUnlockResult,
-  FleetHostPin,
   MobileHostPin,
 } from "./connect/NostrekaConnect.d.mts";
 import { connectRoute, encode as encodeBase64Url } from "./connect/transport.mjs";
@@ -81,7 +79,6 @@ export interface AuthorizedTetGrant {
 export interface ConnectSessionSnapshot {
   readonly phase: ConnectSessionPhase;
   readonly signIn: ConnectSignInInfo | null;
-  readonly availableHosts: ReadonlyArray<FleetHostPin>;
   readonly authorizedHosts: ReadonlyArray<AuthorizedConnectHost>;
   readonly tetGrant: AuthorizedTetGrant | null;
   readonly lastError: string | null;
@@ -121,14 +118,8 @@ export interface ConnectClientLike {
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
-  allowFleet(options: {
-    readonly recipient: string;
-    readonly services: ReadonlyArray<AllowFleetServiceRequest>;
-    readonly sidebar?: boolean;
-    readonly temporary?: boolean;
-    readonly web?: boolean;
-    readonly mobile?: boolean;
-  }): Promise<ConnectStatusResponse | null>;
+  readonly allowFleet: Connect["allowFleet"];
+  credentials(): ConnectCredentials;
   mobileProfile(): ConnectMobileProfile;
   resumeMobile(
     hosts: ReadonlyArray<MobileHostPin>,
@@ -176,6 +167,12 @@ export interface InitializeResult {
 
 function generatePlaceholderToken(): string {
   return encodeBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+}
+
+export function isEmptyFleetError(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && "code" in error && error.code === "no-fleet-host"
+  );
 }
 
 function isBlockedDeviceError(error: unknown): boolean {
@@ -333,7 +330,6 @@ export class NostrekaConnectSession {
   #snapshot: ConnectSessionSnapshot = {
     phase: "idle",
     signIn: null,
-    availableHosts: [],
     authorizedHosts: [],
     tetGrant: null,
     lastError: null,
@@ -441,7 +437,6 @@ export class NostrekaConnectSession {
       this.#setSnapshot({
         phase: "signed-out",
         signIn: null,
-        availableHosts: [],
         authorizedHosts: [],
         tetGrant: null,
         lastError: null,
@@ -456,7 +451,6 @@ export class NostrekaConnectSession {
       this.#setSnapshot({
         phase: "signed-out",
         signIn: null,
-        availableHosts: [],
         authorizedHosts: [],
         tetGrant: null,
         lastError: null,
@@ -494,7 +488,6 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       phase: "awaiting-sign-in",
       signIn: client.signIn,
-      availableHosts: [],
       authorizedHosts: [],
       tetGrant: null,
       lastError: null,
@@ -563,16 +556,12 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       ...this.#snapshot,
       phase: "unlocked",
-      availableHosts: result.hosts,
       lastError: null,
     });
     return result;
   }
 
-  async approveMobileProfile(
-    services?: ReadonlyArray<AllowFleetServiceRequest>,
-    signal?: AbortSignal,
-  ): Promise<ConnectSessionSnapshot> {
+  async approveMobileProfile(signal?: AbortSignal): Promise<ConnectSessionSnapshot> {
     const client = this.#pendingClient;
     if (client === null) {
       throw new Error("No unlocked pairing session is in progress.");
@@ -591,27 +580,10 @@ export class NostrekaConnectSession {
     signal?.addEventListener("abort", abort, { once: true });
     try {
       if (!this.#approval) {
-        const selectedServices: Array<AllowFleetServiceRequest> =
-          services !== undefined
-            ? services.map((entry) =>
-                entry.service === "tet" ? { ...entry, allowTools: true } : { ...entry },
-              )
-            : this.#snapshot.availableHosts.flatMap((host) => {
-                const entries: Array<AllowFleetServiceRequest> = [];
-                if (host.services.includes("host")) {
-                  entries.push({ host: host.id, service: "host" });
-                }
-                if (host.services.includes("tet")) {
-                  entries.push({ host: host.id, service: "tet", allowTools: true });
-                }
-                return entries;
-              });
-
-        const status = await client.allowFleet({
-          recipient: client.id,
-          services: selectedServices,
-          mobile: true,
-        });
+        // allowFleet switches credentials before fetching status. Only that last read can be retried once scoped.
+        const status = client.credentials().mobile
+          ? await client.status(signal)
+          : await client.allowFleet({ recipient: client.id, mobile: true });
         check();
         if (status === null) {
           throw new Error("Connect did not return a connected status after approval.");
@@ -633,11 +605,11 @@ export class NostrekaConnectSession {
         await this.#attachAndSync(client, status, generation, signal);
       } catch (error) {
         check();
+        if (isBlockedDeviceError(error)) throw error;
         this.#setSnapshot({
           ...this.#snapshot,
           phase: "offline",
           signIn: null,
-          availableHosts: [],
           lastError: errorMessage(error),
         });
         this.#scheduleReconnect(generation);
@@ -646,6 +618,16 @@ export class NostrekaConnectSession {
       this.#pendingClient = null;
       this.#approval = null;
       return this.#snapshot;
+    } catch (error) {
+      if (client === this.#pendingClient && isBlockedDeviceError(error)) {
+        await this.#handleExplicitRevocation("This mobile device was blocked.");
+        return this.#snapshot;
+      }
+      if (client === this.#pendingClient && isEmptyFleetError(error)) {
+        client.lock();
+        this.#setSnapshot({ ...this.#snapshot, phase: "awaiting-unlock" });
+      }
+      throw error;
     } finally {
       signal?.removeEventListener("abort", abort);
     }
@@ -656,7 +638,7 @@ export class NostrekaConnectSession {
     if (!client) return;
     this.#generation++;
     this.#pendingClient = null;
-    const approved = this.#approval !== null;
+    const approved = client.credentials().mobile === true;
     const cleanup = approved ? this.#writeProfile(null) : Promise.resolve();
     this.#approval = null;
     if (this.#activeClient === client) {
@@ -668,7 +650,6 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       phase: "signed-out",
       signIn: null,
-      availableHosts: [],
       authorizedHosts: [],
       tetGrant: null,
       lastError: null,
@@ -728,7 +709,6 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       phase: "signed-out",
       signIn: null,
-      availableHosts: [],
       authorizedHosts: [],
       tetGrant: null,
       lastError: null,
@@ -745,7 +725,6 @@ export class NostrekaConnectSession {
       ...this.#snapshot,
       phase: "connecting",
       signIn: null,
-      availableHosts: [],
       lastError: null,
     });
 
@@ -827,12 +806,11 @@ export class NostrekaConnectSession {
     const routes = await client.routes(initialStatus);
     if (generation !== this.#generation) return;
 
-    this.#applyRoutes(routes, control, generation, false);
+    this.#applyRoutes(routes, control, generation);
     this.#setSnapshot({
       ...this.#snapshot,
       phase: "connected",
       signIn: null,
-      availableHosts: [],
       lastError: null,
     });
   }
@@ -863,7 +841,7 @@ export class NostrekaConnectSession {
           if (status.version !== undefined) {
             this.#lastAppliedVersion = status.version;
           }
-          this.#applyRoutes(routes, control, generation, true);
+          this.#applyRoutes(routes, control, generation);
         } catch (error) {
           if (generation !== this.#generation) return;
           if (isBlockedDeviceError(error)) {
@@ -914,15 +892,9 @@ export class NostrekaConnectSession {
     routes: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
     generation: number,
-    fromDirectoryAdvance: boolean,
   ): void {
     const hostRoutes = routes.filter((route) => route.service === "host");
     const tetRoute = routes.find((route) => route.service === "tet") ?? null;
-
-    if (fromDirectoryAdvance && hostRoutes.length === 0 && tetRoute === null) {
-      void this.#handleExplicitRevocation("All mobile Connect grants were removed.");
-      return;
-    }
 
     const nextHostIds = new Set(hostRoutes.map((route) => route.host));
     for (const hostId of Array.from(this.#registeredHostSlots.keys())) {
@@ -1051,6 +1023,7 @@ export class NostrekaConnectSession {
         channel = this.#connectRoute(route, {
           control,
           Peer: null,
+          background: true,
           onopen: (opened) => {
             if (settled) return;
             settled = true;
@@ -1064,7 +1037,7 @@ export class NostrekaConnectSession {
               reject(new Error(reason ?? `Connect channel closed (${String(code ?? 4000)}).`));
             }
             if (generation === this.#generation && isExplicitRevocationClose(code, reason)) {
-              void this.#handleRouteRevoked(route, generation);
+              this.#handleRouteRevoked(route, generation);
             }
           },
         });
@@ -1076,7 +1049,7 @@ export class NostrekaConnectSession {
     });
   }
 
-  async #handleRouteRevoked(route: ConnectRouteRecord, generation: number): Promise<void> {
+  #handleRouteRevoked(route: ConnectRouteRecord, generation: number): void {
     if (generation !== this.#generation) return;
     this.#activeRoutes.delete(route.id);
     if (route.service === "host") {
@@ -1086,10 +1059,6 @@ export class NostrekaConnectSession {
     } else if (route.service === "tet") {
       this.#registeredTetSlot = null;
       this.#router.unregisterTet();
-    }
-    if (this.#activeRoutes.size === 0) {
-      await this.#handleExplicitRevocation("Mobile Connect grant was revoked.");
-      return;
     }
     this.#rebuildSnapshotFromActiveRoutes();
   }
@@ -1202,7 +1171,6 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       phase: "revoked",
       signIn: null,
-      availableHosts: [],
       authorizedHosts: [],
       tetGrant: null,
       lastError: reason,

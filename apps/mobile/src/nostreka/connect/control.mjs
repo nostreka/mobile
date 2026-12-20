@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@2a127d6b935b4b627c585dfacb347e32673d5d2e (shared/control.mjs).
+// Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/control.mjs).
 // Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor.
 import { encryptedChannel } from "./channel.mjs";
 import { encode } from "./transport.mjs";
@@ -13,6 +13,7 @@ const fresh = (stamp) => {
 const id = (value) => Number.isInteger(value) && value > 0 && value <= 0xffffffff;
 const bufferedAmount = (ws) => (Number.isFinite(ws.bufferedAmount) ? ws.bufferedAmount : 0);
 const capacity = 1024 * 1024;
+const useInterval = 60 * 60 * 1000;
 
 // One generation per authenticated endpoint. Only single-use tickets cross
 // this boundary. Reconnection gets a fresh grant snapshot and fresh keys.
@@ -64,8 +65,7 @@ export async function attachControl(
 
   function send(message) {
     if (closed) return;
-    const buffered = bufferedAmount(socket);
-    if (socket.readyState !== 1 || buffered > 128 * 1024) return close(4008);
+    if (socket.readyState !== 1 || bufferedAmount(socket) > 128 * 1024) return close(4008);
     try {
       socket.send(JSON.stringify(message));
     } catch {
@@ -283,7 +283,20 @@ export async function attachControl(
         previous = performance.now();
         leaseTimer = setInterval(renew, 250);
       }
-    } else pending.set(link.nonce, link);
+    } else {
+      pending.set(link.nonce, link);
+      if (route.session) {
+        // A foreground open already counts. Background channels start counting
+        // with their first content request, including over a direct connection.
+        let nextUse = options.background ? 0 : performance.now() + useInterval;
+        channel.recordUse = () => {
+          const now = performance.now();
+          if (!link.accepted || !channel.active || now < nextUse) return;
+          send({ type: "use", channel: link.id });
+          nextUse = now + useInterval;
+        };
+      }
+    }
     send({
       type: offer ? "accept" : "open",
       wire: 2,
@@ -292,6 +305,7 @@ export async function attachControl(
       token: route.token,
       nonce: link.nonce,
       channel: offer,
+      ...(!offer && options.background && { background: true }),
     });
     return channel;
   }

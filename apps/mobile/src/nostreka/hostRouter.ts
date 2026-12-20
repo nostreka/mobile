@@ -485,6 +485,15 @@ export class NostrekaHostRouter {
     this.#tetSlot = null;
   }
 
+  recordHostUse(environmentId: string): void {
+    for (const { remote } of this.#hostsBySlug.values()) {
+      if (remote?.environmentId === environmentId) {
+        remote.channel.recordUse?.();
+        return;
+      }
+    }
+  }
+
   async ensureHostClient(hostId: string, signal?: AbortSignal): Promise<RemoteHostClient> {
     const slug = this.#slugByHostId.get(hostId);
     if (slug === undefined) {
@@ -694,8 +703,10 @@ export class NostrekaHostRouter {
     spaceId: string,
     params?: Record<string, unknown>,
     signal?: AbortSignal,
+    foreground = false,
   ): Promise<TetCallResult<T>> {
     const client = await this.#ensureTetClient(signal);
+    if (foreground) client.channel.recordUse?.();
     return client.request<T>(
       { method, spaceId, ...(params !== undefined ? { params } : {}) },
       signal,

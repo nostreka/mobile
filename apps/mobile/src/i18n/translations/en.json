@@ -10922,6 +10922,7 @@
     }
   },
   "91c28dc4dd6da87c": "Could not check sign-in. Check your connection and try again.",
+  "849d0ef8f5a1090f": "No computer to connect yet",
   "f37676b24368eb36": "Could not start pairing. Check the Connect server address.",
   "1f7d9b56a64da4d2": "Could not unlock Fleet. Check your passphrase and connection.",
   "d1f45192c3314783": "Could not approve this device. Try again.",
@@ -10936,10 +10937,6 @@
   "9f8b2aa5f7c357b3": "Check that the phrase on the sign-in page matches this one before you continue.",
   "57ab226eb61221f6": "Fleet passphrase",
   "8b064edc51338ffd": "Your passphrase stays on this device and is never saved.",
-  "99902de4b897978c": "Only the listed services will be saved in this device’s profile.",
-  "29312ad8673cbf5c": "No hosts or Tet services are available.",
-  "7a94b9df115fc804": "Host",
-  "a7af9e23958deeef": "Tet with tools",
   "5be39377a79bf924": "Still waiting for sign-in.",
   "923433741e1c10a2": "Connected",
   "cc226f56964080b0": "Access revoked",
