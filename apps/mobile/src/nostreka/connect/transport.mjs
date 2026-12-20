@@ -1,6 +1,43 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@2a127d6b935b4b627c585dfacb347e32673d5d2e (shared/transport.mjs).
+// Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/transport.mjs).
 // Same implementation in a regular web page, the desktop broker and the operator.
+// A device may reach storage even when the home cannot. Reuse the home's live
+// measurements, but always report this device's own route.
+export async function storageRoute(snapshot, hostId, name, client, signal) {
+  const measured = snapshot.remoteHosts?.find((row) => row.hostId === hostId && row.online);
+  if (measured && client.transport().mode !== "offline")
+    return { ...measured, name, transport: client.transport() };
+  const spaces = snapshot.spaces.filter((space) => space.remote && space.storageHostId === hostId);
+  const live = await client.status(
+    spaces.map(({ spaceId: id, name, folderName, storageRootId }) => ({
+      id,
+      name,
+      folderName,
+      storageRootId,
+    })),
+    signal,
+  );
+  // Only the home owns bindings and moves. A host reports measurements for its own Spaces.
+  const rows = new Map(live.spaces.map((row) => [row.spaceId, row]));
+  for (const space of spaces) {
+    const row = rows.get(space.spaceId);
+    if (!row) continue;
+    for (const key of [
+      "online",
+      "error",
+      "logicalBytes",
+      "allocatedBytes",
+      "fileCount",
+      "datalessCount",
+      "conflictCount",
+      "hasDataless",
+      "hasConflicts",
+    ])
+      space[key] = row[key];
+  }
+  return { hostId, name, roots: live.roots, transport: client.transport(), online: true };
+}
+
 // Only for independent reads. Give slower hosts a short grace period after
 // the first reply. A failed host is never evidence of an empty result.
 export async function readHosts(hosts, read, signal, timeout = 9000) {

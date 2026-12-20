@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@2a127d6b935b4b627c585dfacb347e32673d5d2e (shared/channel.mjs).
+// Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/channel.mjs).
 import { directPath, encode, decode } from "./transport.mjs";
 
 const utf8 = new TextEncoder();
@@ -47,9 +47,18 @@ async function keys(route, link, peerNonce) {
 // through the contact or give a workspace the underlying transport keys.
 export function guidanceSession(channel, route, current) {
   const waiting = new Map();
-  let next = 0;
+  let next = 0,
+    closeCode;
   channel.onmessage = (reply) => waiting.get(reply?.id)?.(reply);
-  channel.onclose = () => {
+  function failure() {
+    const revoked =
+      closeCode === 4003 || route.expires <= Date.now() || (channel.active && !current());
+    return revoked
+      ? Object.assign(new Error("Editing access ended."), { status: 403 })
+      : Object.assign(disconnected(), { status: 503 });
+  }
+  channel.onclose = (code) => {
+    closeCode = code;
     for (const finish of waiting.values()) finish();
   };
   return {
@@ -57,7 +66,7 @@ export function guidanceSession(channel, route, current) {
     request(call, signal) {
       return new Promise((resolve, reject) => {
         signal?.throwIfAborted();
-        if (!channel.active || !current() || waiting.size >= 16) return reject(disconnected());
+        if (!channel.active || !current() || waiting.size >= 16) return reject(failure());
         const id = ++next;
         const timer = setTimeout(cancel, 30_000);
         function finish(reply) {
@@ -66,7 +75,7 @@ export function guidanceSession(channel, route, current) {
           signal?.removeEventListener("abort", cancel);
           if (reply && current() && channel.active)
             resolve({ status: reply.status, data: reply.data });
-          else reject(disconnected());
+          else reject(signal?.aborted ? signal.reason : failure());
         }
         function cancel() {
           finish();
@@ -140,6 +149,9 @@ export function encryptedChannel(
     onclose: null,
     get path() {
       return path;
+    },
+    get limitedUntil() {
+      return limitedUntil;
     },
     get active() {
       return live();
@@ -522,7 +534,7 @@ export function encryptedChannel(
     barriers.clear();
     parts = [];
     try {
-      channel.onclose?.();
+      channel.onclose?.(code);
     } finally {
       onclose?.(code, reason, retryAt);
     }

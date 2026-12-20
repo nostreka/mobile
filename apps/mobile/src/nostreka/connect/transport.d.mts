@@ -8,7 +8,9 @@ export interface ConnectChannelLike {
   expires: number;
   onmessage: ((message: unknown) => void) | null;
   onbinary: ((id: number | string, bytes: Uint8Array) => void | Promise<void>) | null;
-  onclose: (() => void) | null;
+  readonly limitedUntil?: number;
+  recordUse?(): void;
+  onclose: ((code?: number) => void) | null;
   close(): void;
   relayOnly(value: boolean): void;
   send(value: unknown): Promise<void>;
@@ -19,7 +21,7 @@ export interface ConnectRouteRecord {
   readonly id: string;
   readonly host: string;
   readonly device: string;
-  readonly service: "host" | "tet" | "tools" | "guidance";
+  readonly service: "host" | "tet" | "tools" | "guidance" | "manage" | "storage";
   readonly side: "host" | "device";
   readonly mode: "control" | "offline";
   readonly origin: string;
@@ -28,6 +30,8 @@ export interface ConnectRouteRecord {
   readonly token: string;
   readonly expires?: number;
   readonly web?: boolean;
+  readonly session?: boolean;
+  readonly backupWriter?: boolean;
   readonly fleetUnlocked?: boolean;
 }
 
@@ -52,6 +56,7 @@ export interface ConnectChannelOpenOptions {
   readonly onclose?: (code?: number, reason?: string, retryAt?: number) => void;
   readonly onpath?: (path: "direct" | "relay") => void;
   readonly brief?: boolean;
+  readonly background?: boolean;
 }
 
 export function connectRoute(
