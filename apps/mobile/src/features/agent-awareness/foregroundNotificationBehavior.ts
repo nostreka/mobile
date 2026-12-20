@@ -2,14 +2,14 @@ import type { Notification, NotificationBehavior } from "expo-notifications";
 
 import { extractAgentNotificationDeepLink } from "./notificationPayload";
 
-const SHOW: NotificationBehavior = {
+export const SHOW: NotificationBehavior = {
   shouldShowBanner: true,
   shouldShowList: true,
   shouldPlaySound: true,
   shouldSetBadge: false,
 };
 
-const SUPPRESS: NotificationBehavior = {
+export const SUPPRESS: NotificationBehavior = {
   shouldShowBanner: false,
   shouldShowList: false,
   shouldPlaySound: false,

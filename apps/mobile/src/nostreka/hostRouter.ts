@@ -485,6 +485,30 @@ export class NostrekaHostRouter {
     this.#tetSlot = null;
   }
 
+  #notificationKey: { publicKey: string; finished: boolean } | null = null;
+
+  setNotificationKey(key: { publicKey: string; finished: boolean } | null) {
+    this.#notificationKey = key;
+    if (!key) return;
+    for (const { remote } of this.#hostsBySlug.values()) {
+      if (remote) this.#registerNotifications(remote);
+    }
+    if (this.#tetSlot?.remote) this.#registerNotifications(this.#tetSlot.remote);
+  }
+
+  #registerNotifications(client: RemoteHostClient | RemoteTetClient) {
+    const key = this.#notificationKey;
+    if (!key || !client.notificationKey) return;
+    const kinds =
+      client.kind === "tet"
+        ? ["tet-message", "tet-card", "tet-reminder"]
+        : ["question", "approval", "failed", ...(key.finished ? ["finished"] : [])];
+    void client.notificationKey(key.publicKey, kinds).catch(() => {
+      if (client.channel.active)
+        console.warn("Could not register notifications on the connected route.");
+    });
+  }
+
   recordHostUse(environmentId: string): void {
     for (const { remote } of this.#hostsBySlug.values()) {
       if (remote?.environmentId === environmentId) {
@@ -548,6 +572,7 @@ export class NostrekaHostRouter {
         slot.onChannelClosed?.();
       };
       slot.remote = hostClient;
+      this.#registerNotifications(hostClient);
       slot.onClientReady?.(hostClient);
       return hostClient;
     })();
@@ -607,6 +632,7 @@ export class NostrekaHostRouter {
         slot.onChannelClosed?.();
       };
       slot.remote = tetClient;
+      this.#registerNotifications(tetClient);
       slot.onClientReady?.(tetClient);
       return tetClient;
     })();

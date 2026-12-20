@@ -54,6 +54,11 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
+export const notificationRequestAtom = Atom.make<{
+  environmentId: string;
+  threadId: string;
+  requestId?: string;
+} | null>(null).pipe(Atom.keepAlive);
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
   Atom.keepAlive,

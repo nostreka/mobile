@@ -28,6 +28,15 @@ public final class NostrekaCryptoModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NostrekaCrypto")
 
+    AsyncFunction("notificationPublicKey") { try NotificationKey.publicKey() }
+    AsyncFunction("removeNotificationKey") { try NotificationKey.remove() }
+    AsyncFunction("notificationTarget") { (payload: [String: Any], identifier: String) -> [String: String] in
+      let message = try NotificationMessage.open(payload, identifier: identifier)
+      var target = ["environmentId": message.environmentId, "threadId": message.threadId, "kind": message.kind]
+      target["requestId"] = message.requestId
+      return target
+    }
+
     Function("getRandomBytes") { (length: Int) -> Data in
       guard length >= 0 else { throw NostrekaCryptoError.invalidLength }
       if length == 0 { return Data() }

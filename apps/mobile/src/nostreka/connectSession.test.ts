@@ -23,6 +23,7 @@ import {
   type SecureProfileStore,
 } from "./connectSession";
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
+import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
 
 function makeMemoryProfileStore(initial: PersistedMobileProfileRecord | null = null) {
@@ -266,6 +267,68 @@ it("retries Keychain persistence without approving Fleet twice or restarting on 
   expect(session.getSnapshot().phase).toBe("connected");
   expect(client.allowFleet).toHaveBeenCalledExactlyOnceWith({ recipient: client.id, mobile: true });
   expect(store.current?.profile.credentials.mobile).toBe(true);
+});
+
+it("registers the paired device, orders token rotation before sign-out and ignores late callbacks", async () => {
+  const { session, client } = await startApproval(makeMemoryProfileStore().store);
+  const sent = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const writes: unknown[] = [];
+  const key = vi.fn(async () => "public");
+  const publish = vi.fn();
+  const removeKey = vi.fn(async () => {});
+  const push = new PushRegistration({
+    bundleId: "com.nostreka.ai",
+    environment: "production",
+    publicKey: key,
+    removeKey,
+    publish,
+    readToken: async () => "first",
+    fetch: async (url, options) => {
+      writes.push([
+        String(url),
+        options?.method,
+        new Headers(options?.headers).get("Authorization") ===
+          `Bearer ${client.credentials().access}`,
+        options?.body ? JSON.parse(String(options.body)) : null,
+      ]);
+      sent.resolve();
+      await release.promise;
+      return new Response(null, { status: 204 });
+    },
+  });
+  session.installPush(push);
+  push.setFinished(true);
+  await session.approveMobileProfile();
+  await sent.promise;
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: true });
+  push.setFinished(false);
+  const rotated = push.refresh("rotated");
+  await Promise.resolve();
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: false });
+  const signOut = session.signOut();
+  release.resolve();
+  await Promise.all([rotated, signOut]);
+  await push.refresh("late");
+  const endpoint = "https://connect.nos.re/v1/push";
+  expect(writes).toEqual([
+    [
+      endpoint,
+      "PUT",
+      true,
+      { token: "first", environment: "production", bundleId: "com.nostreka.ai" },
+    ],
+    [
+      endpoint,
+      "PUT",
+      true,
+      { token: "rotated", environment: "production", bundleId: "com.nostreka.ai" },
+    ],
+    [endpoint, "DELETE", true, null],
+  ]);
+  expect(key).toHaveBeenCalledOnce();
+  expect(removeKey).toHaveBeenCalledOnce();
+  expect(publish).toHaveBeenLastCalledWith(null);
 });
 
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {
@@ -610,9 +673,12 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
       },
     });
 
+    const push = { connect: vi.fn(), clear: vi.fn(async () => {}) };
+    session.installPush(push);
     await session.initialize();
     controlOptions?.onlost?.(4003, {} as ConnectControlLike);
     await vi.waitFor(() => expect(session.getSnapshot().phase).toBe("revoked"));
+    expect(push.clear).toHaveBeenCalledOnce();
     expect(profileStore.deleteCount).toBe(1);
     expect(profileStore.current).toBeNull();
   });

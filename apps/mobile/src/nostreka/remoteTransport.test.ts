@@ -409,6 +409,57 @@ function attachMockServeRemoteTet(channel: ConnectChannelLike) {
 }
 
 describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (relay-only)", () => {
+  it("sends the selected notification kinds to each source on connect and preference changes", async () => {
+    const router = createNostrekaHostRouter();
+    const publicKey = "device-public-key";
+    const host = await createPairedEncryptedChannels();
+    const tet = await createPairedEncryptedChannels();
+    const calls: unknown[] = [];
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    for (const pair of [host, tet]) {
+      pair.host.onmessage = async (raw) => {
+        const { id, hello, notificationKey } = raw as {
+          id: number;
+          hello?: boolean;
+          notificationKey?: unknown;
+        };
+        if (hello) {
+          void pair.host.send(
+            pair === host
+              ? { id, host: { environmentId: "env", name: "Host", notifications: true } }
+              : { id, tet: { owner: "user", homeEnvironmentId: "home", notifications: true } },
+          );
+        } else if (notificationKey) {
+          await pair.host.send({ id, ok: true });
+          calls.push(notificationKey);
+          if (calls.length === 2) first.resolve();
+          if (calls.length === 4) second.resolve();
+        } else void pair.host.send({ id, status: 200, data: {} });
+      };
+    }
+    router.setNotificationKey({ publicKey, finished: true });
+    router.registerHost({ hostId: "work", openChannel: async () => host.device });
+    router.registerTet({ openChannel: async () => tet.device });
+    await router.ensureHostClient("work");
+    await router.tetCall("catalog", "personal");
+    await first.promise;
+    const tetKey = { publicKey, kinds: ["tet-message", "tet-card", "tet-reminder"] };
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        tetKey,
+        { publicKey, kinds: ["question", "approval", "failed", "finished"] },
+      ]),
+    );
+    router.setNotificationKey({ publicKey, finished: false });
+    await second.promise;
+    expect(calls.slice(2)).toEqual(
+      expect.arrayContaining([tetKey, { publicKey, kinds: ["question", "approval", "failed"] }]),
+    );
+    router.clearHosts();
+    router.unregisterTet();
+  });
+
   it("rewrites descriptor path and orchestration header, decodes gzip, handles assets, JSON POST, uploads, /ws, and tet.call", async () => {
     const assetBytes = new Uint8Array(40 * 1024);
     for (let i = 0; i < assetBytes.length; i++) assetBytes[i] = i & 0xff;

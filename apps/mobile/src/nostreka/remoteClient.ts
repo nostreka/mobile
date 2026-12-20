@@ -201,6 +201,7 @@ async function readBodyBytes(
 }
 
 export interface RemoteHostHello {
+  readonly notifications?: boolean;
   readonly environmentId: string;
   readonly name: string;
   readonly threadRead?: boolean;
@@ -209,6 +210,7 @@ export interface RemoteHostHello {
 }
 
 export interface RemoteTetHello {
+  readonly notifications?: boolean;
   readonly owner: string;
   readonly homeEnvironmentId: string;
 }
@@ -228,7 +230,11 @@ export interface RemoteSocketLike extends Socket.WebSocketLike {
   onclose: ((event: Socket.WebSocketEvent) => void) | null;
 }
 
-export interface RemoteHostClient {
+interface NotificationSource {
+  readonly notificationKey?: (publicKey: string, kinds: readonly string[]) => Promise<void>;
+}
+
+export interface RemoteHostClient extends NotificationSource {
   readonly kind: "host";
   readonly channel: ConnectChannelLike;
   readonly origin: string;
@@ -261,7 +267,7 @@ export interface TetCallResult<T = unknown> {
   readonly data: T;
 }
 
-export interface RemoteTetClient {
+export interface RemoteTetClient extends NotificationSource {
   readonly kind: "tet";
   readonly channel: ConnectChannelLike;
   readonly owner: string;
@@ -287,6 +293,7 @@ export interface CreateRemoteClientOptions {
 interface WireMessage {
   readonly id?: number;
   readonly error?: boolean;
+  readonly ok?: boolean;
   readonly host?: RemoteHostHello;
   readonly tet?: RemoteTetHello;
   readonly status?: number;
@@ -606,12 +613,24 @@ export async function createRemoteClient(
     });
   }
 
+  async function notificationKey(publicKey: string, kinds: readonly string[]) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    try {
+      const reply = await exchange({ notificationKey: { publicKey, kinds } }, controller.signal);
+      if (!reply.ok) throw new Error("Notification key registration failed.");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const hello = await exchange({ hello: true, gzip }, options.signal);
 
   if (hello.tet) {
     const { owner, homeEnvironmentId } = hello.tet;
     const tetClient: RemoteTetClient = {
       kind: "tet",
+      ...(hello.tet.notifications ? { notificationKey } : {}),
       channel,
       owner,
       homeEnvironmentId,
@@ -827,6 +846,7 @@ export async function createRemoteClient(
 
   const hostClient: RemoteHostClient = {
     kind: "host",
+    ...(hello.host.notifications ? { notificationKey } : {}),
     channel,
     origin,
     environmentId,

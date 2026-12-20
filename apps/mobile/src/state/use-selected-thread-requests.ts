@@ -49,7 +49,7 @@ import {
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
-import { environmentThreadDetails, threadEnvironment } from "./threads";
+import { environmentThreadDetails, notificationRequestAtom, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
   setPendingUserInputCustomAnswer,
@@ -239,9 +239,23 @@ export function useSelectedThreadRequests() {
   const [respondingUserInputId, setRespondingUserInputId] = useState<RuntimeRequestId | null>(null);
 
   const activePendingApprovals = pendingRequests?.approvals ?? EMPTY_PENDING_REQUESTS.approvals;
-  const activePendingApproval = activePendingApprovals[0] ?? null;
   const activePendingUserInputs = pendingRequests?.userInputs ?? EMPTY_PENDING_REQUESTS.userInputs;
-  const activePendingUserInput = activePendingUserInputs[0] ?? null;
+  const target = useAtomValue(notificationRequestAtom);
+  const focused =
+    target &&
+    target.environmentId === selectedThreadShell?.environmentId &&
+    target.threadId === selectedThreadShell.id
+      ? target.requestId
+      : undefined;
+  const question = focused
+    ? activePendingUserInputs.find((item) => item.requestId === focused)
+    : undefined;
+  const activePendingApproval = question
+    ? null
+    : (activePendingApprovals.find((item) => item.requestId === focused) ??
+      activePendingApprovals[0] ??
+      null);
+  const activePendingUserInput = question ?? activePendingUserInputs[0] ?? null;
   const questionServerConfig = useEnvironmentServerConfig(
     activePendingUserInput ? (selectedThreadShell?.environmentId ?? null) : null,
   );
