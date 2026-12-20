@@ -92,6 +92,7 @@ import {
   OrchestrationV2GetShellSnapshotError,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2ThreadLaunchError,
+  ModelRoutingPreviewError,
   type OrchestrationProjectShell,
   type OrchestrationV2GetArchivedShellSnapshotInput,
   type OrchestrationV2ShellSnapshot,
@@ -3761,6 +3762,18 @@ const layerWsRpc = (
                 startup
                   .enqueueCommand(
                     Effect.gen(function* () {
+                      // This server advertises no `threadModelRouting`, so a tier launch needs its pin.
+                      const modelSelection =
+                        "complexity" in input.modelSelection
+                          ? input.modelSelection.pin
+                          : input.modelSelection;
+                      if (modelSelection === undefined) {
+                        return yield* new OrchestrationV2ThreadLaunchError({
+                          commandId: input.commandId,
+                          projectId: input.projectId,
+                          message: "This server needs an explicit model to start a thread.",
+                        });
+                      }
                       const projectCheckStartedAt =
                         input.workspaceStrategy.type === "worktree" &&
                         input.workspaceStrategy.baseRef === undefined
@@ -3785,7 +3798,7 @@ const layerWsRpc = (
                         ...(input.generateTitle === undefined
                           ? {}
                           : { generateTitle: input.generateTitle }),
-                        modelSelection: input.modelSelection,
+                        modelSelection,
                         runtimeMode: input.runtimeMode,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
@@ -4350,6 +4363,10 @@ const layerWsRpc = (
             }),
           [WS_METHODS.serverGetProcessDiagnostics]: (_input) => processDiagnostics.read,
           [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
+          [WS_METHODS.serverPreviewModelRouting]: (_input) =>
+            new ModelRoutingPreviewError({
+              message: "Model routing is unavailable on this server.",
+            }),
           [WS_METHODS.serverGetProcessResourceHistory]: (input) =>
             processResourceMonitor.readHistory(input),
           [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
