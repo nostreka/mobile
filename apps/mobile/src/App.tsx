@@ -102,6 +102,7 @@ import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage"
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
+  pairingDestination,
   settleLaunchSplashHomeRows,
   splashCanHide,
   useLaunchSplashHomeRowsPending,
@@ -289,19 +290,33 @@ function ConnectLaunch() {
     catalog.isReady ? catalog.entries.size === 0 : undefined,
   );
   const pending = empty === undefined || phase === "idle";
-  const decided = useRef(false);
+  const launched = useRef(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Wait for Keychain and the local catalog before choosing the initial route.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Session loss and removal of the last Fleet registration can arrive in either order.
   useLayoutEffect(() => {
-    if (decided.current || pending) return;
-    decided.current = true;
-    if (!empty || (phase !== "signed-out" && phase !== "revoked")) return;
+    if (pending) return;
+    const destination = pairingDestination(phase, empty, launched.current);
+    launched.current = true;
+    if (!destination) return;
+    let cancelled = false;
     whenRootNavigationReady(() => {
+      if (cancelled) return;
       const routes = rootNavigationRef.getRootState()?.routes;
-      if (routes?.length !== 1 || routes[0]?.name !== "Home") return;
+      const current = routes?.at(-1)?.name;
+      if (current === "Welcome" || current === "ConnectOnboarding") return;
+      if (destination === "launch" && (routes?.length !== 1 || current !== "Home")) return;
       holdLaunchSplashForWelcome();
-      rootNavigationRef.navigate("Welcome");
+      rootNavigationRef.resetRoot({
+        index: 1,
+        routes: [
+          { name: "Home", key: routes?.find((route) => route.name === "Home")?.key },
+          { name: "Welcome" },
+        ],
+      });
     });
+    return () => {
+      cancelled = true;
+    };
   }, [pending, empty, phase]);
 
   return <SplashScreenCoordinator welcomePending={pending} />;

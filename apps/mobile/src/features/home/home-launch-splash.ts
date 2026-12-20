@@ -1,4 +1,10 @@
 import { useSyncExternalStore } from "react";
+import type { ConnectSessionPhase } from "../../nostreka/connectSession";
+
+export function pairingDestination(phase: ConnectSessionPhase, empty: boolean, launched: boolean) {
+  if (!empty || (phase !== "signed-out" && phase !== "revoked")) return null;
+  return launched || phase === "revoked" ? "reset" : "launch";
+}
 
 /**
  * Whether the launch splash still waits for Home's list. A list holds the splash while it
