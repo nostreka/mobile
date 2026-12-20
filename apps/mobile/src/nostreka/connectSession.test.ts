@@ -269,15 +269,16 @@ it("retries Keychain persistence without approving Fleet twice or restarting on 
   expect(store.current?.profile.credentials.mobile).toBe(true);
 });
 
-it("registers the paired device, orders token rotation before sign-out and ignores late callbacks", async () => {
-  const { session, client } = await startApproval(makeMemoryProfileStore().store);
+it("orders APNs rotation before sign-out and never reuses a key after both deletions fail", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
   const sent = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const writes: unknown[] = [];
   const key = vi.fn(async () => "public");
   const publish = vi.fn();
   const removeKey = vi.fn(async () => {});
-  let owner: unknown = client.id;
+  let owner: unknown = null;
   const options: ConstructorParameters<typeof PushRegistration>[0] = {
     keyOwner: {
       load: async () => owner,
@@ -317,7 +318,12 @@ it("registers the paired device, orders token rotation before sign-out and ignor
   const rotated = push.refresh("rotated");
   await Promise.resolve();
   expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: false });
+  const firstOwner = owner;
+  expect(firstOwner).toBeTruthy();
+  expect(firstOwner).toBe(store.current?.profile.pairingId);
+  removeKey.mockClear();
   using _warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(options.keyOwner, "delete").mockRejectedValueOnce(new Error("Sandbox unavailable"));
   removeKey.mockRejectedValueOnce(new Error("Keychain unavailable"));
   const signOut = session.signOut();
   release.resolve();
@@ -342,13 +348,17 @@ it("registers the paired device, orders token rotation before sign-out and ignor
   expect(key).toHaveBeenCalledOnce();
   expect(removeKey).toHaveBeenCalledOnce();
   expect(publish).toHaveBeenLastCalledWith(null);
-  expect(owner).toBeNull();
+  expect(owner).toBe(firstOwner);
+  expect(store.current).toBeNull();
 
-  // Restart after a failed delete. Even a reconnect with the same device ID must rotate first.
+  // Both deletes failed. A new approval on the same device must not inherit the old key.
+  const next = await startApproval(store.store);
+  expect(next.client.id).toBe(client.id);
   const restarted = new PushRegistration(options);
+  next.session.installPush(restarted);
   restarted.setFinished(true);
   removeKey.mockRejectedValue(new Error("Keychain unavailable"));
-  restarted.connect(client.credentials(), client.id);
+  await next.session.approveMobileProfile();
   await restarted.refresh();
   expect(key).toHaveBeenCalledOnce();
   expect(writes).toHaveLength(3);
@@ -358,7 +368,17 @@ it("registers the paired device, orders token rotation before sign-out and ignor
   });
   await restarted.refresh();
   expect(publish).toHaveBeenLastCalledWith({ publicKey: "fresh", finished: true });
-  expect(owner).toBe(client.id);
+  expect(owner).not.toBe(firstOwner);
+  expect(owner).toBe(store.current?.profile.pairingId);
+
+  // Reopening the same saved pairing keeps its key.
+  removeKey.mockClear();
+  const resumed = new PushRegistration(options);
+  resumed.setFinished(true);
+  next.session.installPush(resumed);
+  await resumed.refresh();
+  expect(removeKey).not.toHaveBeenCalled();
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "fresh", finished: true });
 });
 
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {

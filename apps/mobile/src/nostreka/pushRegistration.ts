@@ -16,7 +16,7 @@ interface PushOptions {
 }
 
 export class PushRegistration implements ConnectPush {
-  #device: (Device & { id: string }) | undefined;
+  #device: (Device & { pairingId: string }) | undefined;
   #keyOperations = Promise.resolve();
   #finished: boolean | undefined;
   #publicKey: string | undefined;
@@ -28,12 +28,18 @@ export class PushRegistration implements ConnectPush {
     this.#options = options;
   }
 
-  connect({ origin, access }: Device, id: string) {
-    if (this.#device?.id !== id) {
+  connect({
+    credentials: { origin, access },
+    pairingId,
+  }: {
+    credentials: Device;
+    pairingId: string;
+  }) {
+    if (this.#device?.pairingId !== pairingId) {
       this.#publicKey = undefined;
       this.#options.publish(null);
     }
-    this.#device = { origin, access, id };
+    this.#device = { origin, access, pairingId };
     void this.refresh();
   }
 
@@ -43,12 +49,12 @@ export class PushRegistration implements ConnectPush {
     this.#publish();
   }
 
-  async #loadKey(id: string) {
+  async #loadKey(pairingId: string) {
     const { keyOwner, removeKey, publicKey } = this.#options;
-    // A missing owner also covers a failed Keychain deletion, a reinstall or an interrupted pairing.
-    if ((await keyOwner.load()) !== id) {
+    // A matching record proves this pairing already completed its initial wipe.
+    if ((await keyOwner.load()) !== pairingId) {
       await removeKey();
-      await keyOwner.save(id);
+      await keyOwner.save(pairingId);
     }
     return publicKey();
   }
@@ -66,7 +72,7 @@ export class PushRegistration implements ConnectPush {
       this.#keyOperations = this.#keyOperations
         .then(async () => {
           if (this.#publicKey || device !== this.#device) return;
-          const key = await this.#loadKey(device.id);
+          const key = await this.#loadKey(device.pairingId);
           if (device !== this.#device) return;
           this.#publicKey = key;
           this.#publish();
