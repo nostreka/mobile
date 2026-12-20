@@ -1,5 +1,6 @@
 import type { ConnectCredentials } from "./connect/NostrekaConnect.d.mts";
 import type { ConnectPush } from "./connectSession";
+import type { SandboxJsonStore } from "./sandboxStore";
 
 type Device = Pick<ConnectCredentials, "origin" | "access">;
 
@@ -7,6 +8,7 @@ interface PushOptions {
   readonly environment: "development" | "production";
   readonly bundleId: string;
   readonly fetch: typeof fetch;
+  readonly keyOwner: SandboxJsonStore;
   readonly publicKey: () => Promise<string>;
   readonly removeKey: () => Promise<void>;
   readonly readToken: () => Promise<string | null>;
@@ -14,9 +16,10 @@ interface PushOptions {
 }
 
 export class PushRegistration implements ConnectPush {
-  #device: Device | undefined;
+  #device: (Device & { id: string }) | undefined;
+  #keyOperations = Promise.resolve();
   #finished: boolean | undefined;
-  #key: Promise<string> | undefined;
+  #publicKey: string | undefined;
   #writes = Promise.resolve();
   #revision = 0;
   readonly #options: PushOptions;
@@ -25,9 +28,12 @@ export class PushRegistration implements ConnectPush {
     this.#options = options;
   }
 
-  connect({ origin, access }: Device) {
-    this.#device = { origin, access };
-    this.#publish();
+  connect({ origin, access }: Device, id: string) {
+    if (this.#device?.id !== id) {
+      this.#publicKey = undefined;
+      this.#options.publish(null);
+    }
+    this.#device = { origin, access, id };
     void this.refresh();
   }
 
@@ -37,27 +43,38 @@ export class PushRegistration implements ConnectPush {
     this.#publish();
   }
 
+  async #loadKey(id: string) {
+    const { keyOwner, removeKey, publicKey } = this.#options;
+    // A missing owner also covers a failed Keychain deletion, a reinstall or an interrupted pairing.
+    if ((await keyOwner.load()) !== id) {
+      await removeKey();
+      await keyOwner.save(id);
+    }
+    return publicKey();
+  }
+
   #publish() {
-    const device = this.#device;
-    const finished = this.#finished;
-    if (!device || finished === undefined) return;
-    const key = (this.#key ??= this.#options.publicKey());
-    void key.then(
-      (publicKey) => {
-        if (device === this.#device && finished === this.#finished)
-          this.#options.publish({ publicKey, finished });
-      },
-      () => {
-        if (this.#key === key) this.#key = undefined;
-        console.warn("Could not load the notification key.");
-      },
-    );
+    if (this.#publicKey && this.#finished !== undefined)
+      this.#options.publish({ publicKey: this.#publicKey, finished: this.#finished });
   }
 
   async refresh(observedToken?: string) {
     const device = this.#device;
     if (!device) return;
     const revision = ++this.#revision;
+    if (!this.#publicKey) {
+      this.#keyOperations = this.#keyOperations
+        .then(async () => {
+          if (this.#publicKey || device !== this.#device) return;
+          const key = await this.#loadKey(device.id);
+          if (device !== this.#device) return;
+          this.#publicKey = key;
+          this.#publish();
+        })
+        .catch(() => console.warn("Could not load the notification key."));
+      await this.#keyOperations;
+      if (!this.#publicKey || revision !== this.#revision) return;
+    }
     try {
       const token = observedToken ?? (await this.#options.readToken());
       if (revision !== this.#revision) return;
@@ -72,14 +89,17 @@ export class PushRegistration implements ConnectPush {
     this.#device = undefined;
     this.#revision++;
     this.#options.publish(null);
-    const key = this.#key;
-    this.#key = undefined;
+    this.#publicKey = undefined;
     const deletion = device ? this.#write(device, null) : undefined;
-    await key?.catch(() => {});
-    await this.#options.removeKey().catch(() => {
-      console.warn("Could not remove the notification key.");
+    this.#keyOperations = this.#keyOperations.then(async () => {
+      await this.#options.keyOwner
+        .delete()
+        .catch(() => console.warn("Could not clear the notification key owner."));
+      await this.#options
+        .removeKey()
+        .catch(() => console.warn("Could not remove the notification key."));
     });
-    await deletion;
+    await Promise.all([this.#keyOperations, deletion]);
   }
 
   // A slow PUT must never arrive after the DELETE for the same device.

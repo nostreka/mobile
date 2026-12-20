@@ -136,7 +136,7 @@ export interface ConnectFactory {
 }
 
 export interface ConnectPush {
-  connect(credentials: ConnectCredentials): void;
+  connect(credentials: ConnectCredentials, deviceId: string): void;
   clear(credentials?: ConnectCredentials): Promise<void>;
 }
 
@@ -400,7 +400,7 @@ export class NostrekaConnectSession {
 
   installPush(push: ConnectPush) {
     this.#push = push;
-    if (this.#activeProfile) push.connect(this.#activeProfile.credentials);
+    if (this.#activeClient) push.connect(this.#activeClient.credentials(), this.#activeClient.id);
   }
 
   getSnapshot(): ConnectSessionSnapshot {
@@ -821,7 +821,7 @@ export class NostrekaConnectSession {
     const routes = await client.routes(initialStatus);
     if (generation !== this.#generation) return;
 
-    this.#push?.connect(client.credentials());
+    this.#push?.connect(client.credentials(), client.id);
     this.#applyRoutes(routes, control, generation);
     this.#setSnapshot({
       ...this.#snapshot,

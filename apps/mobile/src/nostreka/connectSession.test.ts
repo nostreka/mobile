@@ -277,7 +277,17 @@ it("registers the paired device, orders token rotation before sign-out and ignor
   const key = vi.fn(async () => "public");
   const publish = vi.fn();
   const removeKey = vi.fn(async () => {});
-  const push = new PushRegistration({
+  let owner: unknown = client.id;
+  const options: ConstructorParameters<typeof PushRegistration>[0] = {
+    keyOwner: {
+      load: async () => owner,
+      save: async (value) => {
+        owner = value;
+      },
+      delete: async () => {
+        owner = null;
+      },
+    },
     bundleId: "com.nostreka.ai",
     environment: "production",
     publicKey: key,
@@ -296,7 +306,8 @@ it("registers the paired device, orders token rotation before sign-out and ignor
       await release.promise;
       return new Response(null, { status: 204 });
     },
-  });
+  };
+  const push = new PushRegistration(options);
   session.installPush(push);
   push.setFinished(true);
   await session.approveMobileProfile();
@@ -306,6 +317,8 @@ it("registers the paired device, orders token rotation before sign-out and ignor
   const rotated = push.refresh("rotated");
   await Promise.resolve();
   expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: false });
+  using _warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  removeKey.mockRejectedValueOnce(new Error("Keychain unavailable"));
   const signOut = session.signOut();
   release.resolve();
   await Promise.all([rotated, signOut]);
@@ -329,6 +342,23 @@ it("registers the paired device, orders token rotation before sign-out and ignor
   expect(key).toHaveBeenCalledOnce();
   expect(removeKey).toHaveBeenCalledOnce();
   expect(publish).toHaveBeenLastCalledWith(null);
+  expect(owner).toBeNull();
+
+  // Restart after a failed delete. Even a reconnect with the same device ID must rotate first.
+  const restarted = new PushRegistration(options);
+  restarted.setFinished(true);
+  removeKey.mockRejectedValue(new Error("Keychain unavailable"));
+  restarted.connect(client.credentials(), client.id);
+  await restarted.refresh();
+  expect(key).toHaveBeenCalledOnce();
+  expect(writes).toHaveLength(3);
+  expect(publish).toHaveBeenLastCalledWith(null);
+  removeKey.mockImplementation(async () => {
+    key.mockResolvedValue("fresh");
+  });
+  await restarted.refresh();
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "fresh", finished: true });
+  expect(owner).toBe(client.id);
 });
 
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {

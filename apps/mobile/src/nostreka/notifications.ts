@@ -11,6 +11,7 @@ import { mobilePreferencesAtom } from "../state/preferences";
 import { nostrekaConnectSession } from "./connectSession";
 import { nostrekaHostRouter } from "./hostRouter";
 import { PushRegistration } from "./pushRegistration";
+import { createSandboxJsonStore } from "./sandboxStore";
 
 export interface NotificationTarget {
   readonly environmentId: string;
@@ -46,6 +47,7 @@ export const push =
         environment,
         bundleId: applicationId,
         fetch: expoFetch,
+        keyOwner: createSandboxJsonStore("nostreka-notification-key-owner.v1.json"),
         publicKey: () => native.notificationPublicKey(),
         removeKey: () => native.removeNotificationKey(),
         publish: (key) => nostrekaHostRouter.setNotificationKey(key),
