@@ -1246,6 +1246,9 @@ export function createThreadOutboxDelivery(): {
           ),
           uploadedAttachments: prepared.attachments,
           modelSelection: sendSettings.modelSelection,
+          ...(creation.routedComplexity === undefined
+            ? {}
+            : { routedComplexity: creation.routedComplexity }),
           runtimeMode: sendSettings.runtimeMode,
           interactionMode: sendSettings.interactionMode,
           workspaceMode: workspace.workspaceMode,

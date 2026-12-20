@@ -26,6 +26,7 @@ import {
   type ProviderUserInputAnswers,
   type RunId,
   type RuntimeMode,
+  type TaskComplexity,
   type RuntimeRequestId,
   type ThreadGroup,
   type ThreadId,
@@ -233,6 +234,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
   };
   readonly modelSelection?: ModelSelection;
+  /** Launch a new thread through this routing tier, pinned to `modelSelection`. */
+  readonly routedComplexity?: TaskComplexity;
   readonly titleSeed?: string;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
@@ -944,7 +947,13 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       projectId: thread.projectId,
       title: input.titleSeed ?? thread.title,
       generateTitle: input.titleSeed !== undefined,
-      modelSelection: input.modelSelection ?? thread.modelSelection,
+      modelSelection:
+        bootstrap !== undefined && input.routedComplexity !== undefined
+          ? {
+              complexity: input.routedComplexity,
+              pin: input.modelSelection ?? thread.modelSelection,
+            }
+          : (input.modelSelection ?? thread.modelSelection),
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,

@@ -1636,6 +1636,12 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:process-diagnostics",
       tag: WS_METHODS.serverGetProcessDiagnostics,
     }),
+    /** Read-only, so reopening a draft or switching tiers never advances rotation. */
+    modelRoutingPreview: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:model-routing-preview",
+      tag: WS_METHODS.serverPreviewModelRouting,
+      staleTimeMs: 10_000,
+    }),
     hostResources: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:server:host-resources",
       idleTtlMs: 0,
