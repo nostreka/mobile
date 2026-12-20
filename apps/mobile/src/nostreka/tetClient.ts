@@ -353,6 +353,7 @@ const IDLE_CONTACT: TetContactState = {
  */
 export class NostrekaTetClient {
   readonly #drafts = new Map<string, TetDraft>();
+  readonly #matterCleanup = new Set<string>();
   readonly #draftListeners = new Set<() => void>();
   readonly #onContactVerified: (() => void) | undefined;
   readonly #router: Pick<NostrekaHostRouter, "tetCall">;
@@ -434,6 +435,8 @@ export class NostrekaTetClient {
   }
 
   #saveDraft(spaceId: string, draft: TetDraft) {
+    const clearing = this.getDraft(spaceId).pendingMatter && !draft.pendingMatter;
+    if (clearing) this.#matterCleanup.add(spaceId);
     this.#drafts.set(spaceId, draft);
     const saved = this.#draftStorage.save(
       Object.fromEntries(
@@ -444,7 +447,10 @@ export class NostrekaTetClient {
       ),
     );
     for (const listener of this.#draftListeners) listener();
-    return saved;
+    if (!clearing) return saved;
+    return saved.then(() => {
+      if (this.getDraft(spaceId) === draft) this.#matterCleanup.delete(spaceId);
+    });
   }
 
   setText(text: string, spaceId = "personal") {
@@ -517,6 +523,7 @@ export class NostrekaTetClient {
   #clearDrafts() {
     this.#draftsReady = true;
     this.#drafts.clear();
+    this.#matterCleanup.clear();
     void this.#draftStorage.delete().catch(() => undefined);
     for (const listener of this.#draftListeners) listener();
   }
@@ -774,6 +781,12 @@ export class NostrekaTetClient {
   ) {
     const key = matterDraftKey(targetThreadId, matter);
     const draft = this.getDraft(key);
+    // A confirmed command may still be on disk if local cleanup failed.
+    if (this.#matterCleanup.has(key)) {
+      await this.#saveDraft(key, draft);
+      if (this.getDraft(key) !== draft) return;
+      this.#matterCleanup.delete(key);
+    }
     // A lost receipt can leave the card on a newer run. Tet identifies retries by commandId.
     const pending = draft.pendingMatter ?? {
       commandId: newId(),
@@ -790,6 +803,27 @@ export class NostrekaTetClient {
     try {
       await this.call("writeMatter", "personal", { ...params, ...payload, files: [] });
     } catch (error) {
+      if (
+        draft.pendingMatter &&
+        "decision" in payload &&
+        isTetCallError(error) &&
+        error.status === 409
+      ) {
+        const work = await this.call<{ matters: readonly TetMatter[] }>("contactWork", "personal", {
+          targetThreadId,
+          eventIds: [],
+        }).catch(() => null);
+        const card = work?.matters.find(
+          (item) => item.id === pending.id && item.spaceId === pending.spaceId,
+        );
+        if (
+          card &&
+          (card.state !== "approval" || (card.request && card.request.id !== pending.requestId))
+        ) {
+          await this.discardMatterAction(key, pending).catch(() => undefined);
+          return;
+        }
+      }
       if (isTetRejection(error) && this.getDraft(key).pendingMatter === pending) {
         await this.#saveDraft(key, { ...this.getDraft(key), pendingMatter: undefined });
       }
@@ -797,7 +831,7 @@ export class NostrekaTetClient {
     } finally {
       this.#refreshWork?.();
     }
-    await this.discardMatterAction(key, pending);
+    await this.discardMatterAction(key, pending).catch(() => undefined);
   }
 
   async discardMatterAction(key: string, pending: typeof PendingMatter.Type) {

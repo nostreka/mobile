@@ -404,8 +404,21 @@ describe("NostrekaTetClient", () => {
     );
     const repeated = await tet.next();
     expect(repeated.params).toEqual(call.params);
+    const save = options.draftStorage.save;
+    options.draftStorage.save = async () => {
+      throw new Error("Disk full");
+    };
     repeated.answer(200, { value: { accepted: true } });
     await retry;
+    let minted = false;
+    await expect(
+      restart.writeMatter(CONTACT.threadId, matter, action, () => {
+        minted = true;
+        return "duplicate";
+      }),
+    ).rejects.toThrow("Disk full");
+    expect(minted).toBe(false);
+    options.draftStorage.save = save;
     const confirmed = restart.getDraft(matterDraftKey(CONTACT.threadId, matter));
     expect(confirmed.pendingMatter).toBeUndefined();
     expect(confirmed.answers.has("q")).toBe(false);
