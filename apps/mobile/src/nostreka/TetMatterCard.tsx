@@ -76,18 +76,20 @@ export function TetMatterCard({
     setError(null);
     try {
       await tet.writeMatter(threadId, matter, action, uuidv4);
-      if ("text" in action) {
-        if (action.answers && request) {
-          if (tet.getDraft(key).answers.has(request.id)) tet.setAnswer(request.id, null, key);
-        } else if (tet.getDraft(key).text && tet.getDraft(key).revision === draft.revision)
-          tet.setText("", key);
-      }
     } catch (cause) {
       setError(
         isTetRejection(cause)
           ? gt`Tet rejected this request.`
           : gt`Could not confirm the action. Try again.`,
       );
+      setSending(false);
+      return;
+    }
+    if ("text" in action) {
+      if (action.answers && request) {
+        if (tet.getDraft(key).answers.has(request.id)) tet.setAnswer(request.id, null, key);
+      } else if (tet.getDraft(key).text && tet.getDraft(key).revision === draft.revision)
+        tet.setText("", key);
     }
     setSending(false);
   };
