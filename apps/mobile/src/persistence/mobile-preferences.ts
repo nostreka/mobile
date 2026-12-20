@@ -185,6 +185,7 @@ export interface Preferences {
   readonly rawAudioEnabled?: boolean;
   readonly projectGroupingEnabled?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
+  readonly autoTier?: "standard" | "complex" | "all_in";
   readonly proMode?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Unset means off; on, a thread opens at its last user message instead of its end. */
@@ -307,6 +308,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     rawAudioEnabled?: boolean;
     projectGroupingEnabled?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
+    autoTier?: Preferences["autoTier"];
     proMode?: boolean;
     toolCallVisibility?: ToolCallVisibility;
     openThreadsAtLastUserMessage?: boolean;
@@ -500,6 +502,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   ) {
     preferences.projectGroupingMode = parsed.projectGroupingMode;
   }
+  if (
+    parsed.autoTier === "standard" ||
+    parsed.autoTier === "complex" ||
+    parsed.autoTier === "all_in"
+  )
+    preferences.autoTier = parsed.autoTier;
   if (typeof parsed.proMode === "boolean") preferences.proMode = parsed.proMode;
   if (isToolCallVisibility(parsed.toolCallVisibility)) {
     preferences.toolCallVisibility = parsed.toolCallVisibility;

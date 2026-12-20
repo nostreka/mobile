@@ -209,6 +209,21 @@ describe("thread outbox", () => {
       resolveQueuedThreadSettings({ ...message, modelSelection: fastOn }, thread, providers)
         .modelSelection,
     ).toEqual(fastOn);
+    // Adding an implicit Fast option to a preview pin can make the host reject the launch.
+    const routed: QueuedThreadMessage = {
+      ...message,
+      modelSelection: { ...cursor, options: [] },
+      creation: {
+        projectId: null,
+        workspaceMode: "local",
+        branch: null,
+        worktreePath: null,
+        routedComplexity: "complex",
+      },
+    };
+    expect(resolveQueuedThreadSettings(routed, thread, providers).modelSelection).toEqual(
+      routed.modelSelection,
+    );
   });
 
   it("keeps atom state aligned with durable writes and removals", async () => {

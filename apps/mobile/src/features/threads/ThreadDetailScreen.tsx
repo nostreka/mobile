@@ -271,6 +271,7 @@ export interface ThreadDetailScreenProps {
       bottomInset: number,
       viewportHeight: number,
     ) => React.ReactNode;
+    readonly modelMarker?: string | undefined;
     readonly controls: (viewportHeight: number) => React.ReactNode;
     readonly editorRef: React.RefObject<ComposerEditorHandle | null>;
     readonly sendBlockedReason: string | null;
@@ -2262,6 +2263,7 @@ function ThreadDetailBody(
                             : gt`Ask anything`
                         }
                         contentMaxWidth={contentMaxWidth}
+                        modelMarker={props.draftMode?.modelMarker}
                         draftControls={props.draftMode?.controls(draftViewportHeight)}
                         connectionState={props.connectionStateLabel}
                         environmentLabel={props.environmentLabel}

@@ -30,15 +30,9 @@ import {
   type NewTaskDraftRouteParams,
   submittedThreadParams,
 } from "../features/threads/thread-route-state";
-import { resolveNewThreadRuntimeMode } from "../features/threads/thread-settings-options";
+import { useDraftModel } from "./useModelRouting";
 import { ThreadScreenBinding, ThreadScreenFallback } from "../features/threads/ThreadScreenHost";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
-import {
-  buildModelOptions,
-  resolveDefaultableModelSelection,
-  resolveNewTaskModelSelection,
-  resolveSelectableModelSelection,
-} from "../lib/modelOptions";
 import { abortComposerDraftOperations } from "../state/composerDraftOperations";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { projectlessDraftKey } from "../state/new-task-draft-key";
@@ -53,7 +47,6 @@ import {
   retargetNewTaskDraft,
   scheduleUnusedComposerAttachmentCleanup,
   setComposerDraftText,
-  useComposerDraftSettings,
   useComposerDraft,
 } from "../state/use-composer-drafts";
 import { ConversationContext } from "./conversationContext";
@@ -124,19 +117,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     if (loaded && environmentId) retargetNewTaskDraft(draftKey, { environmentId, projectId: null });
   }, [draftKey, environmentId, loaded]);
   const config = useEnvironmentServerConfig(environmentId);
-  const { modelSelection, runtimeMode } = useComposerDraftSettings(draftKey);
-  const selection = resolveSelectableModelSelection(config, modelSelection ?? null, null);
-  const preferred = resolveDefaultableModelSelection(
-    config,
-    config?.settings.defaultModelSelection ?? null,
-    null,
-  );
-  const model = resolveNewTaskModelSelection({
-    draftSelection: selection,
-    projectDefaultSelection: preferred,
-    stickySelection: null,
-    modelOptions: buildModelOptions(config, selection ?? preferred, undefined, null),
-  });
+  const { model, mode, blocked, autoTier } = useDraftModel(draftKey, config, environmentId);
   const gt = useGT();
   const m = useMessages();
   const colors = useLandscapeColors();
@@ -194,17 +175,12 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       </Menu>
     </View>
   ) : null;
-  if (!loaded || !environmentId || !host || !config || !model)
+  if (!loaded || !environmentId || !host || !config || !model || !mode)
     return (
       <ThreadScreenFallback header={header}>
         {loaded ? <OfflineEditor draftKey={draftKey} hostPicker={hostPicker} /> : null}
       </ThreadScreenFallback>
     );
-  const mode = resolveNewThreadRuntimeMode(
-    runtimeMode,
-    config.settings.defaultRuntimeMode,
-    config.managedPolicy,
-  );
   const threadId = ThreadId.make(metadata.threadId);
   const creation = {
     environmentId,
@@ -219,12 +195,18 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   };
   const thread = draftThreadShell(creation, m);
   const send = async () => {
-    if (sending || !allowed || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+    if (
+      blocked ||
+      sending ||
+      !allowed ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
       return null;
     const current = getComposerDraftSnapshot(draftKey);
     const text = trimMessageText(current.text);
     if (!text && !current.attachments.length) return null;
     const messageId = MessageId.make(metadata.messageId);
+    const routing = autoTier ? { routedComplexity: autoTier } : {};
     setSending(true);
     try {
       await enqueueThreadOutboxMessage({
@@ -238,7 +220,13 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         modelSelection: model,
         runtimeMode: mode,
         interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        creation: { projectId: null, workspaceMode: "local", branch: null, worktreePath: null },
+        creation: {
+          ...routing,
+          projectId: null,
+          workspaceMode: "local",
+          branch: null,
+          worktreePath: null,
+        },
         createdAt: metadata.createdAt,
       });
     } catch {
@@ -270,7 +258,17 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         content: () => null,
         controls: () => hostPicker,
         editorRef,
-        sendBlockedReason: null,
+        sendBlockedReason: blocked,
+        modelMarker: autoTier
+          ? [
+              gt`Auto`,
+              autoTier === "all_in"
+                ? gt`All in`
+                : autoTier === "complex"
+                  ? gt`Complex`
+                  : gt`Standard`,
+            ].join(" · ")
+          : undefined,
         interactionLocked: sending,
       }}
       canOperateThread={allowed}

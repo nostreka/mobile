@@ -67,6 +67,7 @@ import {
   OrchestrationGetTurnDiffResult,
 } from "./checkpointDiff.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { TaskComplexity } from "./modelRouting.ts";
 import { ThreadIssueKey, ThreadIssueLink, ThreadIssueLinkSource } from "./issue.ts";
 import {
   ThreadLinkedPullRequest,
@@ -4539,6 +4540,17 @@ export const OrchestrationV2ArchivedShellSnapshot = withCompactShellWire(
 );
 export type OrchestrationV2ArchivedShellSnapshot = typeof OrchestrationV2ArchivedShellSnapshot.Type;
 
+/** Resolve the tier on the host at each launch. Persist only the concrete choice on a thread. */
+export const NewThreadModelSelection = Schema.Union([
+  ModelSelection,
+  Schema.Struct({
+    complexity: TaskComplexity,
+    /** The previewed winner or a same-tier alternative; Seszat 1.2.17+. */
+    pin: Schema.optional(ModelSelection),
+  }),
+]);
+export type NewThreadModelSelection = typeof NewThreadModelSelection.Type;
+
 export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   commandId: CommandId,
   creationSource: Schema.optional(OrchestrationV2CreationSource),
@@ -4547,7 +4559,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   projectId: OrchestrationV2AppThread.fields.projectId,
   title: TrimmedNonEmptyString,
   generateTitle: Schema.optional(Schema.Boolean),
-  modelSelection: ModelSelection,
+  modelSelection: NewThreadModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   workspaceStrategy: Schema.Union([

@@ -49,6 +49,7 @@ import {
   retainAcknowledgedThreadMessage,
   forgetAcknowledgedThreadMessage,
 } from "./acknowledged-thread-messages";
+import { routingPreview } from "./model-routing";
 import { appAtomRegistry } from "./atom-registry";
 import { restoredNewTaskDraftKey } from "./new-task-draft-key";
 import {
@@ -466,6 +467,19 @@ export const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recove
   },
 );
 
+function refreshRoutingPreview(message: QueuedThreadMessage) {
+  if (
+    message.creation &&
+    message.runtimeMode &&
+    appAtomRegistry.get(serverEnvironment.configValueAtom(message.environmentId))?.environment
+      .capabilities.threadModelRouting
+  ) {
+    appAtomRegistry.refresh(
+      routingPreview(message.environmentId, message.runtimeMode, message.creation.projectId),
+    );
+  }
+}
+
 /**
  * Hands an undeliverable message back to its draft with the reason. "blocked" means the draft
  * cannot take it yet (attachment cap); "deferred" means an editor or newer write owns it.
@@ -541,7 +555,11 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
       );
       if (editing()) return yield* withdraw(getComposerDraftSnapshot(draftKey));
       updateComposerDraftSettings(draftKey, {
-        ...(queuedMessage.modelSelection ? { modelSelection: queuedMessage.modelSelection } : {}),
+        ...(queuedMessage.creation?.routedComplexity
+          ? { modelSelection: undefined, routedComplexity: undefined }
+          : queuedMessage.modelSelection
+            ? { modelSelection: queuedMessage.modelSelection }
+            : {}),
         ...(queuedMessage.runtimeMode ? { runtimeMode: queuedMessage.runtimeMode } : {}),
         ...(queuedMessage.interactionMode
           ? { interactionMode: queuedMessage.interactionMode }
@@ -578,6 +596,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
       rollback = null;
       if (queuedMessage.creation) {
         clearThreadComposerError(threadKey, queuedMessage.messageId);
+        refreshRoutingPreview(queuedMessage);
         recordPendingThreadCreationOutcome({
           kind: "failed",
           message: queuedMessage,
@@ -1246,6 +1265,9 @@ export function createThreadOutboxDelivery(): {
           ),
           uploadedAttachments: prepared.attachments,
           modelSelection: sendSettings.modelSelection,
+          ...(creation.routedComplexity === undefined
+            ? {}
+            : { routedComplexity: creation.routedComplexity }),
           runtimeMode: sendSettings.runtimeMode,
           interactionMode: sendSettings.interactionMode,
           workspaceMode: workspace.workspaceMode,
@@ -1267,6 +1289,7 @@ export function createThreadOutboxDelivery(): {
     if (failure?.action === "restore") {
       return yield* restoreQueuedMessage(persistedMessage, failure.message);
     }
+    refreshRoutingPreview(persistedMessage);
     recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
     const outcome = yield* completeQueuedMessageDelivery(
       persistedMessage,

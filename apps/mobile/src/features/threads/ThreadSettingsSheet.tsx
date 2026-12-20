@@ -83,7 +83,9 @@ import { ChatGptSharingStatus } from "./ChatGptSharingStatus";
 import { environmentCatalog } from "../../connection/catalog";
 import { useEnvironmentQuery } from "../../state/query";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { useThreadReportedModelSelection } from "../../state/entities";
+import { AutoModelPicker } from "../../nostreka/AutoModelPicker";
+import { useDraftModel, useModelRouting } from "../../nostreka/useModelRouting";
+import { useEnvironmentServerConfig, useThreadReportedModelSelection } from "../../state/entities";
 import {
   setComposerDraftText,
   updateComposerDraftSettings,
@@ -301,6 +303,7 @@ type ThreadSettingsSessionProps = {
   readonly prompt: string;
   readonly onPromptChange: (prompt: string) => void;
   readonly reportedModelSelection?: ModelSelection | null;
+  readonly onConfirmModel?: () => void;
   readonly onSelectModel: (option: ModelOption) => void;
   readonly onClose: () => void;
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
@@ -314,6 +317,7 @@ export type ExistingThreadSettingsRouteParams = {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly draftKey: string;
+  readonly routing?: boolean;
 };
 
 type ThreadSettingsSessionValue = {
@@ -570,6 +574,8 @@ function ThreadSettingsSessionProvider(
         runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
       );
       if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
+    } else {
+      props.onConfirmModel?.();
     }
     props.onClose();
   };
@@ -1301,6 +1307,12 @@ export function ExistingThreadSettingsRouteScreen({
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
 
+  const routing = useModelRouting(
+    route.params.routing ? (selectedEnvironmentRuntime?.serverConfig ?? null) : null,
+    route.params.environmentId,
+    threadDraftSettings.runtimeMode ?? selectedThread?.runtimeMode,
+    selectedThread?.projectId ?? null,
+  );
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
   }
@@ -1326,31 +1338,93 @@ export function ExistingThreadSettingsRouteScreen({
     selectThreadModel(route.params, selection, m);
 
   return (
-    <ThreadSettingsPickerScreen
-      key={draftKey}
-      environmentId={selectedThread.environmentId}
-      projectId={selectedThread.projectId}
-      cwd={selectedThreadCwd}
-      {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
-      providerGroups={groupByProvider(modelOptions)}
-      selectedModel={modelSelection}
-      prompt={prompt}
-      onPromptChange={(text) => setComposerDraftText(draftKey, text)}
-      reportedModelSelection={reportedModelSelection}
-      onSelectModel={(option) => {
-        const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);
-        rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
-        updateModelSelection(selection);
-      }}
-      restoreSelection={withRememberedModelOptions}
-      onUpdateOptionSelections={(options) => {
-        rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
-        updateModelSelection({ ...modelSelection, options });
-      }}
-      runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
-      onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
-      onClose={() => navigation.goBack()}
-    />
+    <AutoModelPicker
+      routing={routing}
+      config={serverConfig}
+      current={modelSelection}
+      lockedProvider={lockedProviderInstanceId}
+      onPick={updateModelSelection}
+    >
+      <ThreadSettingsPickerScreen
+        key={draftKey}
+        environmentId={selectedThread.environmentId}
+        projectId={selectedThread.projectId}
+        cwd={selectedThreadCwd}
+        {...(lockedProviderInstanceId ? { lockedProviderInstanceId } : {})}
+        providerGroups={groupByProvider(modelOptions)}
+        selectedModel={modelSelection}
+        prompt={prompt}
+        onPromptChange={(text) => setComposerDraftText(draftKey, text)}
+        reportedModelSelection={reportedModelSelection}
+        onSelectModel={(option) => {
+          const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);
+          rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+          updateModelSelection(selection);
+        }}
+        restoreSelection={withRememberedModelOptions}
+        onUpdateOptionSelections={(options) => {
+          rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
+          updateModelSelection({ ...modelSelection, options });
+        }}
+        runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
+        onUpdateRuntimeMode={(runtimeMode) =>
+          updateComposerDraftSettings(threadKey, { runtimeMode })
+        }
+        onClose={() => navigation.goBack()}
+      />
+    </AutoModelPicker>
+  );
+}
+
+export function DraftModelSettingsScreen({
+  route,
+}: StaticScreenProps<{ environmentId: EnvironmentId; draftKey: string }>) {
+  const { environmentId, draftKey } = route.params;
+  const navigation = useNavigation();
+  const config = useEnvironmentServerConfig(environmentId);
+  const routing = useDraftModel(draftKey, config, environmentId);
+  const { model, mode } = routing;
+  const prompt = useComposerDraft(draftKey).text;
+  if (!model || !mode) return <View className="flex-1 bg-sheet" />;
+  const pick = (modelSelection: ModelSelection) => {
+    rememberModelOptions(
+      modelSelection.instanceId,
+      modelSelection.model,
+      modelSelection.options ?? [],
+    );
+    updateComposerDraftSettings(draftKey, { modelSelection, routedComplexity: undefined });
+  };
+  return (
+    <AutoModelPicker
+      routing={routing}
+      config={config}
+      current={model}
+      onTier={(routedComplexity) =>
+        updateComposerDraftSettings(draftKey, { modelSelection: undefined, routedComplexity })
+      }
+      onPick={(modelSelection, routedComplexity) =>
+        updateComposerDraftSettings(draftKey, { modelSelection, routedComplexity })
+      }
+    >
+      <ThreadSettingsPickerScreen
+        environmentId={environmentId}
+        projectId={null}
+        cwd={null}
+        providerGroups={groupByProvider(buildModelOptions(config, model, undefined, null))}
+        selectedModel={model}
+        prompt={prompt}
+        onPromptChange={(text) => setComposerDraftText(draftKey, text)}
+        onSelectModel={(option) => pick(option.selection)}
+        onConfirmModel={() => pick(model)}
+        restoreSelection={withRememberedModelOptions}
+        onUpdateOptionSelections={(options) => pick({ ...model, options })}
+        runtimeMode={mode}
+        onUpdateRuntimeMode={(runtimeMode) =>
+          updateComposerDraftSettings(draftKey, { runtimeMode })
+        }
+        onClose={() => navigation.goBack()}
+      />
+    </AutoModelPicker>
   );
 }
 
