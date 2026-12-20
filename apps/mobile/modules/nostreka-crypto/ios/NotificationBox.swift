@@ -116,8 +116,8 @@ struct NotificationMessage: Decodable {
     let epk = try decodeURL(box.epk, length: 87...87)
     guard epk.first == 4 else { throw NotificationError.malformed }
     let iv = try decodeURL(box.iv, length: 16...16)
-    // The host seals up to 1536 plaintext bytes followed by a 16-byte GCM tag.
-    let ciphertext = try decodeURL(box.ct, length: 22...2070)
+    // Sources seal up to 1898 plaintext bytes (the most a 3584-character box holds) plus a 16-byte GCM tag.
+    let ciphertext = try decodeURL(box.ct, length: 22...2552)
     let peer = try P256.KeyAgreement.PublicKey(x963Representation: epk)
     let secret = try key.sharedSecretFromKeyAgreement(with: peer)
     let symmetric = secret.hkdfDerivedSymmetricKey(
