@@ -4,7 +4,14 @@ import { Text, TextInput, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
 import { uuidv4 } from "../lib/uuid";
 import { useLandscapeColors } from "./Landscape";
-import { Action, isQuestion, QuestionFields, styles, useQuestionDraft } from "./TetControls";
+import {
+  Action,
+  focusNotificationHeading,
+  isQuestion,
+  QuestionFields,
+  styles,
+  useQuestionDraft,
+} from "./TetControls";
 import { TetAttachment } from "./TetAttachment";
 import {
   isTetRejection,
@@ -55,10 +62,12 @@ function MatterQuestion({
 
 export function TetMatterCard({
   matter,
+  focused,
   threadId,
   disabled,
 }: {
   matter: TetMatter;
+  focused: boolean;
   threadId: string;
   disabled: boolean;
 }) {
@@ -124,13 +133,14 @@ export function TetMatterCard({
           marginBottom: 14,
           backgroundColor: colors.quiet,
           borderWidth: 1,
-          borderColor: colors.rim,
+          borderColor: focused ? colors.accent : colors.rim,
         },
       ]}
     >
       <View style={[styles.actions, { flexWrap: "wrap", gap: 5 }]}>
         <Text style={{ color: colors.muted, fontSize: 13 }}>{gt`Tet’s helper`}</Text>
         <Text
+          ref={focused ? focusNotificationHeading : undefined}
           style={{
             fontWeight: "600",
             color: state === "failed" ? colors.danger : request ? colors.question : colors.accent,

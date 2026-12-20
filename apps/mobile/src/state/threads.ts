@@ -18,6 +18,7 @@ import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { canOpenWorkThread, nostrekaTetClient } from "../nostreka/tetClient";
+import type { NotificationTarget } from "../nostreka/notifications";
 import { appAtomRegistry } from "./atom-registry";
 import {
   pendingThreadCreationOutcomesAtom,
@@ -54,11 +55,9 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
-export const notificationRequestAtom = Atom.make<{
-  environmentId: string;
-  threadId: string;
-  requestId?: string;
-} | null>(null).pipe(Atom.keepAlive);
+export const notificationRequestAtom = Atom.make<NotificationTarget | null>(null).pipe(
+  Atom.keepAlive,
+);
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
   Atom.keepAlive,

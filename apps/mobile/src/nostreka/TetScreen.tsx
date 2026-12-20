@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -12,6 +14,8 @@ import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { uuidv4 } from "../lib/uuid";
+import { appAtomRegistry } from "../state/atom-registry";
+import { notificationRequestAtom } from "../state/threads";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { TetAvatar } from "./TetAvatar";
 import {
@@ -30,10 +34,12 @@ import { useConnectSession } from "./useConnectSession";
 
 function TetQuestion({
   request,
+  focused,
   threadId,
   disabled,
 }: {
   request: TetContactQuestion;
+  focused: boolean;
   threadId: string;
   disabled: boolean;
 }) {
@@ -61,11 +67,16 @@ function TetQuestion({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.quiet, borderColor: colors.rim, borderWidth: 1 },
+        {
+          backgroundColor: colors.quiet,
+          borderColor: focused ? colors.accent : colors.rim,
+          borderWidth: 1,
+        },
       ]}
     >
       <QuestionFields
         request={request}
+        focused={focused}
         fields={fields}
         setFields={setFields}
         disabled={disabled || sending}
@@ -102,6 +113,9 @@ export function TetScreen() {
       return () => {
         follow.current = null;
         subscription.stop();
+        if (appAtomRegistry.get(notificationRequestAtom)?.kind.startsWith("tet-")) {
+          appAtomRegistry.set(notificationRequestAtom, null);
+        }
       };
     }, [linked]),
   );
@@ -152,6 +166,33 @@ export function TetScreen() {
   const name = "Tet";
   const targetRun = page?.running ? page.steerRunId : null;
   const threadId = page?.ref?.threadId;
+  const target = useAtomValue(notificationRequestAtom);
+  const requestId =
+    live &&
+    target?.kind.startsWith("tet-") &&
+    target.environmentId === page?.ref?.environmentId &&
+    target.threadId === threadId
+      ? target.requestId
+      : undefined;
+  const rows = page ? conversationRows(page, contact.matters) : [];
+  const cardIndex =
+    requestId && contact.workReady
+      ? rows.findIndex((row) => "matter" in row && row.matter.request?.id === requestId)
+      : -1;
+  const list = useRef<LegendListRef>(null);
+  const questions = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const opened = useRef<typeof target>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (cardIndex < 0 || !target || opened.current === target) return;
+      const frame = requestAnimationFrame(() => {
+        if (!list.current) return;
+        opened.current = target;
+        void list.current.scrollToIndex({ index: cardIndex, viewOffset: 14, animated: false });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [cardIndex, target]),
+  );
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -192,12 +233,14 @@ export function TetScreen() {
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
         key={page ? "contact" : "connecting"}
-        initialScrollAtEnd
+        ref={list}
+        initialScrollAtEnd={cardIndex < 0}
+        initialScrollIndex={cardIndex < 0 ? undefined : { index: cardIndex, viewOffset: 14 }}
         maintainScrollAtEnd
         maintainVisibleContentPosition
-        extraData={{ disabled, colors }}
+        extraData={{ disabled, colors, cardIndex }}
         keyExtractor={(item) => item.id}
-        data={page ? conversationRows(page, contact.matters) : []}
+        data={rows}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
@@ -215,11 +258,12 @@ export function TetScreen() {
             />
           ) : undefined
         }
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           "matter" in item ? (
             <TetMatterCard
               key={item.id}
               matter={item.matter}
+              focused={index === cardIndex}
               threadId={threadId ?? ""}
               disabled={disabled || !contact.workReady || !draftsReady || !threadId}
             />
@@ -269,15 +313,38 @@ export function TetScreen() {
         }
       />
       {draftsReady && threadId && page?.requests.length ? (
-        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: "42%", flexGrow: 0 }}>
-          {page.requests.map((request) => (
-            <TetQuestion
-              key={JSON.stringify([threadId, request])}
-              threadId={threadId}
-              request={request}
-              disabled={disabled}
-            />
-          ))}
+        <ScrollView
+          ref={questions}
+          keyboardShouldPersistTaps="handled"
+          style={{ maxHeight: "42%", flexGrow: 0 }}
+        >
+          {page.requests.map((request) => {
+            const focused = request.id === requestId;
+            return (
+              <View
+                key={JSON.stringify([threadId, request, focused])}
+                onLayout={
+                  focused
+                    ? (event) => {
+                        if (opened.current === target) return;
+                        opened.current = target;
+                        questions.current?.scrollTo({
+                          y: event.nativeEvent.layout.y,
+                          animated: false,
+                        });
+                      }
+                    : undefined
+                }
+              >
+                <TetQuestion
+                  threadId={threadId}
+                  request={request}
+                  focused={focused}
+                  disabled={disabled}
+                />
+              </View>
+            );
+          })}
         </ScrollView>
       ) : null}
       {error ? <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>{error}</Text> : null}

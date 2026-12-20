@@ -243,6 +243,7 @@ export function useSelectedThreadRequests() {
   const target = useAtomValue(notificationRequestAtom);
   const focused =
     target &&
+    !target.kind.startsWith("tet-") &&
     target.environmentId === selectedThreadShell?.environmentId &&
     target.threadId === selectedThreadShell.id
       ? target.requestId

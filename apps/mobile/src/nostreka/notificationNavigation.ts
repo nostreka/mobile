@@ -1,12 +1,20 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { AtomRegistry } from "effect/reactivity";
 import type { Notification } from "expo-notifications";
 import { SHOW, SUPPRESS } from "../features/agent-awareness/foregroundNotificationBehavior";
 import { encodeThreadDeepLink } from "../features/agent-awareness/notificationPayload";
 import { appAtomRegistry } from "../state/atom-registry";
 import { orchestrationEnvironment } from "../state/orchestration";
-import { notificationRequestAtom, showLatestThreadRows, threadFamilies } from "../state/threads";
+import {
+  environmentThreads,
+  startOpeningEnvironmentThread,
+  notificationRequestAtom,
+  showLatestThreadRows,
+  threadFamilies,
+} from "../state/threads";
 import { nostrekaConnectSession as session } from "./connectSession";
 import { notificationTarget, type NotificationTarget } from "./notifications";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
@@ -30,6 +38,37 @@ async function resume(signal: AbortSignal) {
     });
   }
   return !signal.aborted && session.getSnapshot().phase === "connected";
+}
+
+async function hasPendingRequest(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  requestId: string,
+  signal: AbortSignal,
+) {
+  // The shell only exposes one pending request, with approvals taking priority.
+  startOpeningEnvironmentThread(environmentId, threadId);
+  const snapshot = await Effect.runPromise(
+    AtomRegistry.toStreamResult(
+      appAtomRegistry,
+      environmentThreads.stateAtom(environmentId, threadId),
+    ).pipe(
+      Stream.filter(
+        (state) =>
+          state.status === "live" || state.status === "deleted" || Option.isSome(state.error),
+      ),
+      Stream.runHead,
+    ),
+    { signal },
+  );
+  return (
+    Option.isSome(snapshot) &&
+    snapshot.value.status === "live" &&
+    Option.isSome(snapshot.value.data) &&
+    snapshot.value.data.value.runtimeRequests.some(
+      (request) => request.id === requestId && request.status === "pending",
+    )
+  );
 }
 
 async function currentTetRequest(target: NotificationTarget, signal: AbortSignal) {
@@ -79,8 +118,10 @@ export const encryptedNavigation = {
           !signal.aborted &&
           session.getSnapshot().tetGrant?.online &&
           session.getSnapshot().tetGrant?.routeId === grant.routeId
-        )
+        ) {
+          appAtomRegistry.set(notificationRequestAtom, target);
           navigate("/tet");
+        }
         return;
       }
       const path = encodeThreadDeepLink(target);
@@ -105,11 +146,14 @@ export const encryptedNavigation = {
         !thread ||
         thread.archivedAt ||
         thread.deletedAt ||
-        (target.requestId && thread.pendingRuntimeRequest?.id !== target.requestId)
+        (target.requestId &&
+          thread.pendingRuntimeRequest?.id !== target.requestId &&
+          !(await hasPendingRequest(environmentId, threadId, target.requestId, signal)))
       ) {
         threadFamilies.refresh(appAtomRegistry, environmentId, threadId);
         return;
       }
+      if (signal.aborted || route()?.routeId !== host.routeId) return;
       appAtomRegistry.set(notificationRequestAtom, target);
       navigate(path);
     } catch {
