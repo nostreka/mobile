@@ -12,7 +12,7 @@ final class NotificationService: UNNotificationServiceExtension {
     withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
   ) {
     let info = request.content.userInfo
-    guard let message = try? NotificationMessage.open(info, identifier: request.identifier),
+    guard let message = try? NotificationMessage.open(info),
           let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
       contentHandler(request.content)
       return

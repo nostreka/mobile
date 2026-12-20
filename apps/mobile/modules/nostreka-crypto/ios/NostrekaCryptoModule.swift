@@ -30,8 +30,8 @@ public final class NostrekaCryptoModule: Module {
 
     AsyncFunction("notificationPublicKey") { try NotificationKey.publicKey() }
     AsyncFunction("removeNotificationKey") { try NotificationKey.remove() }
-    AsyncFunction("notificationTarget") { (payload: [String: Any], identifier: String) -> [String: String] in
-      let message = try NotificationMessage.open(payload, identifier: identifier)
+    AsyncFunction("notificationTarget") { (payload: [String: Any]) -> [String: String] in
+      let message = try NotificationMessage.open(payload)
       var target = ["environmentId": message.environmentId, "threadId": message.threadId, "kind": message.kind]
       target["requestId"] = message.requestId
       return target

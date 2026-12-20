@@ -23,19 +23,16 @@ export interface NotificationTarget {
 const native = requireOptionalNativeModule<{
   notificationPublicKey(): Promise<string>;
   removeNotificationKey(): Promise<void>;
-  notificationTarget(
-    payload: Record<string, unknown>,
-    identifier: string,
-  ): Promise<NotificationTarget>;
+  notificationTarget(payload: Record<string, unknown>): Promise<NotificationTarget>;
 }>("NostrekaCrypto");
 const environment = Constants.expoConfig?.extra?.notificationEnvironment;
 
 export async function notificationTarget(notification: Notifications.Notification) {
-  const { trigger, identifier } = notification.request;
+  const { trigger } = notification.request;
   const payload =
     trigger && "type" in trigger && trigger.type === "push" ? trigger.payload : undefined;
   if (!native || !payload?.box) return null;
-  return native.notificationTarget(payload, identifier).catch(() => null);
+  return native.notificationTarget(payload).catch(() => null);
 }
 
 export const push =

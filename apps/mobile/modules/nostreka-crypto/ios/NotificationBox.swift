@@ -7,10 +7,29 @@ private enum NotificationError: Error {
   case keychain(OSStatus)
 }
 
-private func decodeURL(_ value: String) throws -> Data {
+private func isBase64URLByte(_ byte: UInt8) -> Bool {
+  switch byte {
+  case 45, 48...57, 65...90, 95, 97...122: return true
+  default: return false
+  }
+}
+
+private func encodeURL(_ data: Data) -> String {
+  data.base64EncodedString()
+    .replacingOccurrences(of: "+", with: "-")
+    .replacingOccurrences(of: "/", with: "_")
+    .replacingOccurrences(of: "=", with: "")
+}
+
+private func decodeURL(_ value: String, length: ClosedRange<Int>) throws -> Data {
+  guard length.contains(value.utf8.count), value.utf8.allSatisfy(isBase64URLByte) else {
+    throw NotificationError.malformed
+  }
   let base64 = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
   let padding = String(repeating: "=", count: (4 - base64.utf8.count % 4) % 4)
-  guard let data = Data(base64Encoded: base64 + padding) else { throw NotificationError.malformed }
+  guard let data = Data(base64Encoded: base64 + padding), encodeURL(data) == value else {
+    throw NotificationError.malformed
+  }
   return data
 }
 
@@ -52,10 +71,7 @@ enum NotificationKey {
       }
       key = try read()
     }
-    return key.publicKey.x963Representation.base64EncodedString()
-      .replacingOccurrences(of: "+", with: "-")
-      .replacingOccurrences(of: "/", with: "_")
-      .replacingOccurrences(of: "=", with: "")
+    return encodeURL(key.publicKey.x963Representation)
   }
 
   static func remove() throws {
@@ -82,29 +98,32 @@ struct NotificationMessage: Decodable {
     let ct: String
   }
 
-  static func open(_ payload: [AnyHashable: Any], identifier: String) throws -> Self {
-    guard let box = payload["box"] else { throw NotificationError.malformed }
-    return try open(box, eventId: payload["eventId"] as? String ?? identifier, key: NotificationKey.read())
-  }
-
-  static func open(_ value: Any, eventId: String, key: P256.KeyAgreement.PrivateKey) throws -> Self {
-    let encoded: Data
-    if let object = value as? [String: Any] {
-      encoded = try JSONSerialization.data(withJSONObject: object)
-    } else if let string = value as? String {
-      encoded = try decodeURL(string)
-    } else {
+  static func open(_ payload: [AnyHashable: Any]) throws -> Self {
+    guard let box = payload["box"] as? String, let eventId = payload["eventId"] as? String else {
       throw NotificationError.malformed
     }
+    return try open(box, eventId: eventId, key: NotificationKey.read())
+  }
+
+  static func open(_ value: String, eventId: String, key: P256.KeyAgreement.PrivateKey) throws -> Self {
+    guard (1...64).contains(eventId.utf8.count),
+          eventId.utf8.allSatisfy({ isBase64URLByte($0) || $0 == 46 || $0 == 126 }) else {
+      throw NotificationError.malformed
+    }
+    let encoded = try decodeURL(value, length: 1...3584)
     let box = try JSONDecoder().decode(Box.self, from: encoded)
-    let iv = try decodeURL(box.iv)
-    guard box.v == 1, iv.count == 12, !eventId.isEmpty else { throw NotificationError.malformed }
-    let peer = try P256.KeyAgreement.PublicKey(x963Representation: decodeURL(box.epk))
+    guard box.v == 1 else { throw NotificationError.malformed }
+    let epk = try decodeURL(box.epk, length: 87...87)
+    guard epk.first == 4 else { throw NotificationError.malformed }
+    let iv = try decodeURL(box.iv, length: 16...16)
+    // The host seals up to 1536 plaintext bytes followed by a 16-byte GCM tag.
+    let ciphertext = try decodeURL(box.ct, length: 22...2070)
+    let peer = try P256.KeyAgreement.PublicKey(x963Representation: epk)
     let secret = try key.sharedSecretFromKeyAgreement(with: peer)
     let symmetric = secret.hkdfDerivedSymmetricKey(
       using: SHA256.self, salt: Data(), sharedInfo: Data("nostreka-notify-v1".utf8), outputByteCount: 32
     )
-    let sealed = try AES.GCM.SealedBox(combined: iv + decodeURL(box.ct))
+    let sealed = try AES.GCM.SealedBox(combined: iv + ciphertext)
     let data = try AES.GCM.open(sealed, using: symmetric, authenticating: Data(eventId.utf8))
     return try JSONDecoder().decode(Self.self, from: data)
   }
