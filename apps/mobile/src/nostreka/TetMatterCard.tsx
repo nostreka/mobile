@@ -69,9 +69,21 @@ export function TetMatterCard({
   const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(key));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const blocked = disabled || sending;
+  const pending = draft.pendingMatter;
+  const action = pending?.action;
+  const message =
+    !action || (!matter.thread && !("stop" in action))
+      ? null
+      : "text" in action
+        ? action.text
+        : "stop" in action
+          ? gt`Stop`
+          : action.decision === "accept"
+            ? gt`Approve`
+            : gt`Decline`;
+  const blocked = disabled || sending || !!pending;
   const send = async (action: MatterAction) => {
-    if (blocked) return;
+    if (disabled || sending) return;
     setSending(true);
     setError(null);
     try {
@@ -82,14 +94,6 @@ export function TetMatterCard({
           ? gt`Tet rejected this request.`
           : gt`Could not confirm the action. Try again.`,
       );
-      setSending(false);
-      return;
-    }
-    if ("text" in action) {
-      if (action.answers && request) {
-        if (tet.getDraft(key).answers.has(request.id)) tet.setAnswer(request.id, null, key);
-      } else if (tet.getDraft(key).text && tet.getDraft(key).revision === draft.revision)
-        tet.setText("", key);
     }
     setSending(false);
   };
@@ -217,6 +221,7 @@ export function TetMatterCard({
               <View style={[styles.actions, { backgroundColor: colors.paper, borderRadius: 20 }]}>
                 <TextInput
                   multiline
+                  accessibilityLabel={matter.title || gt`Reply to the helper…`}
                   editable={!blocked}
                   value={draft.text}
                   placeholder={gt`Reply to the helper…`}
@@ -232,6 +237,31 @@ export function TetMatterCard({
               </View>
             )
           ) : null}
+        </>
+      ) : null}
+      {pending && !sending ? (
+        <>
+          {message !== null ? (
+            <Text style={{ color: colors.muted }}>{gt`Delivery unconfirmed · ${{ message }}`}</Text>
+          ) : null}
+          <View style={styles.actions}>
+            {message !== null ? (
+              <Action
+                label={gt`Retry`}
+                disabled={disabled}
+                onPress={() => void send(pending.action)}
+              />
+            ) : null}
+            <Action
+              label={gt({ context: "verb, discards a draft" })`Discard`}
+              onPress={() => {
+                setError(null);
+                void tet
+                  .discardMatterAction(key, pending)
+                  .catch(() => setError(gt`Could not save the draft.`));
+              }}
+            />
+          </View>
         </>
       ) : null}
       {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}

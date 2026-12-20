@@ -396,11 +396,19 @@ describe("NostrekaTetClient", () => {
       restart.getDraft(matterDraftKey(CONTACT.threadId, matter)).answers.get("q")?.color
         ?.selectedOptionValues,
     ).toEqual(["b"]);
-    const retry = restart.writeMatter(CONTACT.threadId, matter, action, () => "duplicate");
+    const retry = restart.writeMatter(
+      CONTACT.threadId,
+      { ...matter, runId: "next", request: { ...matter.request, id: "other" } },
+      action,
+      () => "duplicate",
+    );
     const repeated = await tet.next();
     expect(repeated.params).toEqual(call.params);
     repeated.answer(200, { value: { accepted: true } });
     await retry;
+    const confirmed = restart.getDraft(matterDraftKey(CONTACT.threadId, matter));
+    expect(confirmed.pendingMatter).toBeUndefined();
+    expect(confirmed.answers.has("q")).toBe(false);
   });
 
   it("follows the contact over the Tet grant: long poll, older page, backoff, actions, denial", async () => {
@@ -461,13 +469,15 @@ describe("NostrekaTetClient", () => {
       canStop: true,
       cardAt: Date.parse("2026-12-18T08:01:00Z"),
     };
-    work.answer(200, { value: { matters: [matter] } });
-    const unchanged = await tet.next();
-    expect(unchanged.params).toEqual({ after: "v1", through: "m2", older: false });
+    const streaming = await tet.next();
+    expect(streaming.params).toEqual({ after: "v1", through: "m2", older: false });
     expect(client.getSnapshot().contact).toMatchObject({ status: "live", page: { version: "v1" } });
-    unchanged.answer(200, { value: { version: "v1" } });
+    streaming.answer(200, { value: page("streaming", ["m2", "m3"], true) });
+    const unchanged = await tet.next();
+    work.answer(200, { value: { matters: [matter] } });
     const update = await tet.next();
     expect(update.method).toBe("contactWork");
+    expect(client.getSnapshot().contact).toMatchObject({ workReady: true, matters: [matter] });
     const changed = nextChange(
       client,
       () => client.getSnapshot().contact.matters[0]?.state === "done",
@@ -478,9 +488,13 @@ describe("NostrekaTetClient", () => {
     await changed;
     const { page: live, matters } = client.getSnapshot().contact;
     expect(conversationRows(live!, matters).map((row) => row.id)).toEqual(["m2", "m3", "matter/m"]);
+    unchanged.answer(200, { value: { version: "streaming" } });
+    const refresh = await tet.next();
+    expect(refresh.method).toBe("contactWork");
+    refresh.answer(200, { value: { matters } });
     const waiting = await tet.next();
-    expect(verifications).toBe(2);
-    expect(waiting.params).toEqual({ after: "v1", through: "m2", older: false });
+    expect(verifications).toBe(3);
+    expect(waiting.params).toEqual({ after: "streaming", through: "m2", older: false });
 
     expect(follow.older()).toBe(true);
     expect(waiting.signal?.aborted).toBe(true);

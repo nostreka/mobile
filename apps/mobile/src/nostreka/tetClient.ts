@@ -177,10 +177,27 @@ export interface TetMatter {
   }>;
 }
 
-export type MatterAction =
-  | { stop: true }
-  | { decision: "accept" | "decline" }
-  | { text: string; answers?: TetRespondParams["answers"] };
+const MatterAction = Schema.Union([
+  Schema.Struct({ stop: Schema.Literal(true) }),
+  Schema.Struct({ decision: Schema.Literals(["accept", "decline"]) }),
+  Schema.Struct({
+    text: Schema.String,
+    answers: Schema.optional(
+      Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+    ),
+  }),
+]);
+export type MatterAction = typeof MatterAction.Type;
+
+const PendingMatter = Schema.Struct({
+  commandId: Schema.String,
+  targetThreadId: Schema.String,
+  id: Schema.String,
+  spaceId: Schema.String,
+  runId: Schema.optional(Schema.String),
+  requestId: Schema.optional(Schema.String),
+  action: MatterAction,
+});
 
 export function matterDraftKey(threadId: string, matter: TetMatter) {
   return JSON.stringify(["matter", threadId, matter.spaceId, matter.id]);
@@ -290,7 +307,7 @@ const StoredDraft = Schema.Struct({
       revision: Schema.Int,
     }),
   ),
-  commands: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  pendingMatter: Schema.optional(PendingMatter),
   answers: Schema.Record(
     Schema.String,
     Schema.Record(
@@ -580,12 +597,12 @@ export class NostrekaTetClient {
             current.signal,
           );
           const contact = this.#snapshot.contact;
-          if (!current.signal.aborted && !dirty && contact.page?.ref?.threadId === threadId) {
+          if (!current.signal.aborted && contact.page?.ref?.threadId === threadId) {
             this.#updateContact({ ...contact, matters: work.matters ?? [], workReady: true });
           }
         } catch (error) {
-          if (current.signal.aborted) continue;
           const contact = this.#snapshot.contact;
+          if (current.signal.aborted || contact.page?.ref?.threadId !== threadId) continue;
           this.#updateContact({
             ...contact,
             workReady: false,
@@ -757,40 +774,43 @@ export class NostrekaTetClient {
   ) {
     const key = matterDraftKey(targetThreadId, matter);
     const draft = this.getDraft(key);
-    const params = {
+    // A lost receipt can leave the card on a newer run. Tet identifies retries by commandId.
+    const pending = draft.pendingMatter ?? {
+      commandId: newId(),
       targetThreadId,
       id: matter.id,
       spaceId: matter.spaceId,
       runId: matter.runId,
       requestId: matter.request?.id,
-      ...action,
-      files: [],
+      action,
     };
-    const fingerprint = JSON.stringify(params);
-    const commandId = draft.commands?.[fingerprint] ?? newId();
-    await this.#saveDraft(key, {
-      ...draft,
-      commands: { ...draft.commands, [fingerprint]: commandId },
-    });
-    const current = this.getDraft(key);
-    if (current.commands?.[fingerprint] !== commandId) return;
+    await this.#saveDraft(key, { ...draft, pendingMatter: pending });
+    if (this.getDraft(key).pendingMatter !== pending) return;
+    const { action: payload, ...params } = pending;
     try {
-      await this.call("writeMatter", "personal", { ...params, commandId });
+      await this.call("writeMatter", "personal", { ...params, ...payload, files: [] });
     } catch (error) {
-      if (isTetRejection(error)) await this.#forgetCommand(key, fingerprint, commandId);
+      if (isTetRejection(error) && this.getDraft(key).pendingMatter === pending) {
+        await this.#saveDraft(key, { ...this.getDraft(key), pendingMatter: undefined });
+      }
       throw error;
     } finally {
       this.#refreshWork?.();
     }
-    await this.#forgetCommand(key, fingerprint, commandId);
+    await this.discardMatterAction(key, pending);
   }
 
-  async #forgetCommand(key: string, fingerprint: string, commandId: string) {
+  async discardMatterAction(key: string, pending: typeof PendingMatter.Type) {
     const draft = this.getDraft(key);
-    if (draft.commands?.[fingerprint] !== commandId) return;
-    const commands = { ...draft.commands };
-    delete commands[fingerprint];
-    await this.#saveDraft(key, { ...draft, commands });
+    if (draft.pendingMatter !== pending) return;
+    const { action, requestId } = pending;
+    const answers = new Map(draft.answers);
+    let text = draft.text;
+    if ("text" in action) {
+      if (action.answers && requestId) answers.delete(requestId);
+      else if (text.trim() === action.text) text = "";
+    }
+    await this.#saveDraft(key, { ...draft, pendingMatter: undefined, answers, text });
   }
 
   contactFile(messageId: string, fileId: string, signal: AbortSignal) {

@@ -116,6 +116,7 @@ export function QuestionFields({
           {q.allowCustomAnswer === false ? null : (
             <TextInput
               multiline
+              accessibilityLabel={q.question || q.header || request.prompt}
               editable={!disabled}
               value={fields[q.id]?.customAnswer}
               placeholder={gt`Your answer`}
