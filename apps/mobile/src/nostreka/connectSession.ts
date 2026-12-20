@@ -119,6 +119,7 @@ export interface ConnectClientLike {
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
   readonly allowFleet: Connect["allowFleet"];
+  credentials(): ConnectCredentials;
   mobileProfile(): ConnectMobileProfile;
   resumeMobile(
     hosts: ReadonlyArray<MobileHostPin>,
@@ -579,7 +580,10 @@ export class NostrekaConnectSession {
     signal?.addEventListener("abort", abort, { once: true });
     try {
       if (!this.#approval) {
-        const status = await client.allowFleet({ recipient: client.id, mobile: true });
+        // allowFleet switches credentials before fetching status. Only that last read can be retried once scoped.
+        const status = client.credentials().mobile
+          ? await client.status(signal)
+          : await client.allowFleet({ recipient: client.id, mobile: true });
         check();
         if (status === null) {
           throw new Error("Connect did not return a connected status after approval.");
@@ -601,6 +605,7 @@ export class NostrekaConnectSession {
         await this.#attachAndSync(client, status, generation, signal);
       } catch (error) {
         check();
+        if (isBlockedDeviceError(error)) throw error;
         this.#setSnapshot({
           ...this.#snapshot,
           phase: "offline",
@@ -614,6 +619,10 @@ export class NostrekaConnectSession {
       this.#approval = null;
       return this.#snapshot;
     } catch (error) {
+      if (client === this.#pendingClient && isBlockedDeviceError(error)) {
+        await this.#handleExplicitRevocation("This mobile device was blocked.");
+        return this.#snapshot;
+      }
       if (client === this.#pendingClient && isEmptyFleetError(error)) {
         client.lock();
         this.#setSnapshot({ ...this.#snapshot, phase: "awaiting-unlock" });
@@ -629,7 +638,7 @@ export class NostrekaConnectSession {
     if (!client) return;
     this.#generation++;
     this.#pendingClient = null;
-    const approved = this.#approval !== null;
+    const approved = client.credentials().mobile === true;
     const cleanup = approved ? this.#writeProfile(null) : Promise.resolve();
     this.#approval = null;
     if (this.#activeClient === client) {

@@ -144,6 +144,7 @@ async function startApproval(store: SecureProfileStore) {
     instance: "test",
     salt: "test",
   } as const;
+  let mobile = false;
   const client = {
     signIn: { id: "phone", url: "https://connect.example.org/sign-in", phrase: "test" },
     id: "phone",
@@ -152,7 +153,7 @@ async function startApproval(store: SecureProfileStore) {
     unlocked: true,
     resumeMobile: vi.fn(),
     leaveTab: vi.fn(async () => {}),
-    status: async () => status,
+    status: vi.fn(async () => status),
     unlockFleet: async () => ({
       hosts: profile.hosts,
       unlistedHosts: [],
@@ -161,7 +162,11 @@ async function startApproval(store: SecureProfileStore) {
       recipient: "phone",
       syncAvailable: false,
     }),
-    allowFleet: vi.fn(async () => status),
+    credentials: () => ({ ...profile.credentials, mobile }),
+    allowFleet: vi.fn(async () => {
+      mobile = true;
+      return client.status();
+    }),
     mobileProfile: () => profile,
     attach: vi.fn(async () => ({ wire: 2, ticket: "ticket", relay: "wss://connect.example.org" })),
     routes: async () => [],
@@ -200,6 +205,30 @@ it("locks an empty Fleet and allows a fresh unlock without saving a partial prof
   await session.unlockFleet("test");
   await session.approveMobileProfile();
   expect(session.getSnapshot().phase).toBe("connected");
+});
+
+it("returns to pairing when the final approval status confirms removal", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  client.status.mockRejectedValueOnce(Object.assign(new Error(), { code: "blocked" }));
+  await expect(session.approveMobileProfile()).resolves.toMatchObject({ phase: "revoked" });
+  expect(store.saves).toHaveLength(0);
+  expect(client.attach).not.toHaveBeenCalled();
+  await session.beginPairing({ serverUrl: client.origin, deviceName: client.name });
+  expect(session.getSnapshot().phase).toBe("awaiting-sign-in");
+});
+
+it("retries status with the scoped device after losing the approval response", async () => {
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  client.status.mockRejectedValueOnce(new Error("offline"));
+  await expect(session.approveMobileProfile()).rejects.toThrow("offline");
+  expect(store.current).toBeNull();
+  client.status.mockClear();
+  await expect(session.approveMobileProfile()).resolves.toMatchObject({ phase: "connected" });
+  expect(client.status).toHaveBeenCalledOnce();
+  expect(client.allowFleet).toHaveBeenCalledOnce();
+  expect(store.current?.profile.credentials.mobile).toBe(true);
 });
 
 it("cancels an approval during a Keychain write without leaving a profile or connecting", async () => {
@@ -260,6 +289,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
       status: vi.fn().mockReturnValueOnce(status.promise).mockResolvedValue(signedIn),
       unlockFleet: vi.fn().mockRejectedValue(new Error("locked")),
       lock: vi.fn(),
+      credentials: () => ({}),
       cancel: async () => {},
     } as unknown as ConnectClientLike;
     const session = createNostrekaConnectSession({
@@ -418,6 +448,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
                 routes: async () => currentRoutes,
                 lock: () => {},
                 unlockFleet: vi.fn(),
+                credentials: () => profile.credentials,
                 allowFleet: vi.fn(),
                 mobileProfile: () => profile,
                 cancel: vi.fn(),
@@ -554,6 +585,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             routes: async () => [sampleRoute()],
             lock: () => {},
             unlockFleet: vi.fn(),
+            credentials: () => profile.credentials,
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(),
@@ -647,6 +679,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             routes: async () => [hostRoute, tetRoute],
             lock: () => {},
             unlockFleet: vi.fn(),
+            credentials: () => profile.credentials,
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(),
@@ -772,6 +805,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             routes: async () => [sampleRoute()],
             lock: () => {},
             unlockFleet: vi.fn(),
+            credentials: () => profile.credentials,
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(async () => {}),
