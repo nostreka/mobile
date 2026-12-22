@@ -26,6 +26,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsNotifications: [
     msg("Notify me when an agent finishes"),
+    msg("Tet's quiet hours"),
     msg({ context: "settings search keyword" })`push`,
     msg({ context: "settings search keyword" })`alerts`,
     msg({ context: "settings search keyword" })`live activity`,

@@ -53,7 +53,8 @@ import { ConversationContext } from "./conversationContext";
 import { ConversationHeader } from "./ConversationHeader";
 import { useLandscapeColors } from "./Landscape";
 import { draftDestination } from "./shell";
-import { useReading } from "./useReading";
+import { nostrekaTetClient } from "./tetClient";
+import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -101,6 +102,18 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
   );
 }
 
+const pickerStyle = {
+  paddingHorizontal: 14,
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+  minHeight: 44,
+  justifyContent: "center",
+  borderRadius: 23,
+  borderWidth: 1,
+  flexShrink: 1,
+} as const;
+
 export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const [metadata] = useState(makeTurnCommandMetadata);
   const draftKey =
@@ -133,8 +146,38 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     locked: sending || !loaded,
   });
   const header = <ConversationHeader subtitle={live ? undefined : gt`Offline`} />;
-  const hostPicker = choices.length ? (
-    <View style={{ alignSelf: "flex-start", marginBottom: 8 }}>
+  const { spaces } = useThreadSpaces();
+  const [spaceId, setSpaceId] = useState("personal");
+  const space = spaces.find((item) => item.id === spaceId);
+  const spacePicker =
+    spaces.length > 1 ? (
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={gt`Space for this thread`}
+        actions={spaces.map((item) => ({
+          id: item.id,
+          title: item.name ?? item.id,
+          state: item.id === (space?.id ?? "personal") ? "on" : "off",
+        }))}
+        onPressAction={({ nativeEvent }) => {
+          if (!sending) setSpaceId(nativeEvent.event);
+        }}
+      >
+        <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
+          <SymbolView name="square.grid.2x2" size={17} tintColor={colors.muted} />
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
+          >
+            {space?.name ?? gt`Personal`}
+          </Text>
+          <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
+        </View>
+      </Menu>
+    ) : null;
+  const computerPicker = choices.length ? (
+    <View style={{ flexShrink: 1 }}>
       <Menu
         actions={choices.map((item) => ({
           id: item.environmentId,
@@ -149,20 +192,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
           setTarget(next.environmentId);
         }}
       >
-        <View
-          style={{
-            paddingHorizontal: 14,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            minHeight: 44,
-            justifyContent: "center",
-            borderRadius: 23,
-            backgroundColor: colors.quiet,
-            borderColor: colors.rim,
-            borderWidth: 1,
-          }}
-        >
+        <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
           <SymbolView name="desktopcomputer" size={17} tintColor={colors.muted} />
           <Text
             numberOfLines={1}
@@ -175,17 +205,24 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       </Menu>
     </View>
   ) : null;
+  const pickers =
+    spacePicker || computerPicker ? (
+      <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
+        {computerPicker}
+        {spacePicker}
+      </View>
+    ) : null;
   if (!loaded || !environmentId || !host || !config || !model || !mode)
     return (
       <ThreadScreenFallback header={header}>
-        {loaded ? <OfflineEditor draftKey={draftKey} hostPicker={hostPicker} /> : null}
+        {loaded ? <OfflineEditor draftKey={draftKey} hostPicker={pickers} /> : null}
       </ThreadScreenFallback>
     );
-  const threadId = ThreadId.make(metadata.threadId);
+  const draftThreadId = ThreadId.make(metadata.threadId);
   const creation = {
     environmentId,
     projectId: null,
-    threadId,
+    threadId: draftThreadId,
     modelSelection: model,
     runtimeMode: mode,
     interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -208,6 +245,19 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     const messageId = MessageId.make(metadata.messageId);
     const routing = autoTier ? { routedComplexity: autoTier } : {};
     setSending(true);
+    let threadId = draftThreadId;
+    if (spaceId !== "personal") {
+      try {
+        threadId = ThreadId.make(await nostrekaTetClient.reserveThread(environmentId, spaceId));
+      } catch {
+        setSending(false);
+        Dialog.alert(
+          gt`Could not start in this Space`,
+          gt`Tet did not confirm the Space. Your draft is still here.`,
+        );
+        return null;
+      }
+    }
     try {
       await enqueueThreadOutboxMessage({
         environmentId,
@@ -256,7 +306,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       header={header}
       draftMode={{
         content: () => null,
-        controls: () => hostPicker,
+        controls: () => pickers,
         editorRef,
         sendBlockedReason: blocked,
         modelMarker: autoTier

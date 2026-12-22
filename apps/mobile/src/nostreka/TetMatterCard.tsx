@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
 import { uuidv4 } from "../lib/uuid";
 import { useLandscapeColors } from "./Landscape";
@@ -13,13 +13,16 @@ import {
   useQuestionDraft,
 } from "./TetControls";
 import { TetAttachment } from "./TetAttachment";
+import { TetMarkdown } from "./TetMessage";
 import {
   isTetRejection,
   matterDraftKey,
+  matterNeedsReply,
   nostrekaTetClient as tet,
   type MatterAction,
   type TetContactQuestion,
   type TetMatter,
+  type TetThreadRef,
 } from "./tetClient";
 
 function MatterQuestion({
@@ -62,14 +65,19 @@ function MatterQuestion({
 
 export function TetMatterCard({
   matter,
+  expanded,
   focused,
   threadId,
   disabled,
+  openThread,
 }: {
   matter: TetMatter;
+  /** Whether the card starts open; the person can fold or open it. */
+  expanded: boolean;
   focused: boolean;
   threadId: string;
   disabled: boolean;
+  openThread: (thread: TetThreadRef) => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -78,7 +86,11 @@ export function TetMatterCard({
   const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(key));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toggled, setToggled] = useState<boolean | null>(null);
   const pending = draft.pendingMatter;
+  const { thread, adopted } = matter;
+  // An unconfirmed action needs its Retry in sight.
+  const open = toggled ?? (expanded || !!pending);
   const action = pending?.action;
   const message =
     !action || (!matter.thread && !("stop" in action))
@@ -87,9 +99,11 @@ export function TetMatterCard({
         ? action.text
         : "stop" in action
           ? gt`Stop`
-          : action.decision === "accept"
-            ? gt`Approve`
-            : gt`Decline`;
+          : "addToChats" in action
+            ? gt`Add to Threads`
+            : action.decision === "accept"
+              ? gt`Approve`
+              : gt`Decline`;
   const blocked = disabled || sending || !!pending;
   const send = async (action: MatterAction) => {
     if (disabled || sending) return;
@@ -137,8 +151,19 @@ export function TetMatterCard({
         },
       ]}
     >
-      <View style={[styles.actions, { flexWrap: "wrap", gap: 5 }]}>
-        <Text style={{ color: colors.muted, fontSize: 13 }}>{gt`Tet’s helper`}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        disabled={!thread}
+        onPress={() => setToggled(!open)}
+        style={{ gap: 4 }}
+      >
+        <Text style={{ color: colors.muted, fontSize: 13 }}>
+          {adopted ? `${adopted.agent} · ${adopted.host}` : gt`Tet’s helper`}
+        </Text>
+        {thread ? (
+          <Text style={[brandHeading, { color: colors.text, fontSize: 16 }]}>{matter.title}</Text>
+        ) : null}
         <Text
           ref={focused ? focusNotificationHeading : undefined}
           style={{
@@ -149,12 +174,9 @@ export function TetMatterCard({
         >
           {label}
         </Text>
-      </View>
-      {matter.thread ? (
+      </Pressable>
+      {thread && open ? (
         <>
-          <Text selectable style={[brandHeading, { color: colors.text, fontSize: 16 }]}>
-            {matter.title}
-          </Text>
           {matter.log?.map((line, index) => (
             <View
               // oxlint-disable-next-line react/no-array-index-key -- the log is append-only and identical corrections can repeat
@@ -176,11 +198,7 @@ export function TetMatterCard({
           {matter.missingReport ? (
             <Text style={{ color: colors.danger }}>{gt`The helper didn’t send a report.`}</Text>
           ) : null}
-          {report?.summary ? (
-            <Text selectable style={body}>
-              {report.summary}
-            </Text>
-          ) : null}
+          {report?.summary ? <TetMarkdown text={report.summary} /> : null}
           {result
             ? matter.files?.map((file) => (
                 <TetAttachment
@@ -224,7 +242,7 @@ export function TetMatterCard({
                 ?.question ?? request.prompt}
             </Text>
           ) : null}
-          {!stopping && state !== "cancelled" ? (
+          {!stopping && state !== "cancelled" && (!matter.added || matterNeedsReply(matter)) ? (
             question ? (
               <MatterQuestion draftKey={key} request={question} disabled={blocked} send={send} />
             ) : (
@@ -247,6 +265,16 @@ export function TetMatterCard({
               </View>
             )
           ) : null}
+          <View style={[styles.actions, { flexWrap: "wrap" }]}>
+            <Action label={gt`Full conversation`} onPress={() => openThread(thread)} />
+            {adopted || matter.added ? null : (
+              <Action
+                label={gt`Add to Threads`}
+                disabled={blocked}
+                onPress={() => void send({ addToChats: true })}
+              />
+            )}
+          </View>
         </>
       ) : null}
       {pending && !sending ? (

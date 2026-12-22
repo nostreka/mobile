@@ -16,7 +16,7 @@ import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
 import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
-import { nostrekaTetClient } from "./tetClient";
+import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
 export function useOfflineWindow() {
@@ -29,6 +29,58 @@ const contacts = () => {
 };
 export function useContactThreads() {
   return useSyncExternalStore(nostrekaTetClient.subscribe, contacts);
+}
+
+let hidden: {
+  readonly contacts: readonly TetThreadRef[];
+  readonly helpers: readonly TetThreadRef[];
+  readonly all: readonly TetThreadRef[];
+} | null = null;
+const hiddenThreads = () => {
+  const {
+    contactThreads: contacts,
+    helperThreads: helpers,
+    contactThreadsReady,
+    placementReady,
+    grant,
+  } = nostrekaTetClient.getSnapshot();
+  if (!contactThreadsReady || (grant === "online" && !placementReady)) return null;
+  if (hidden?.contacts !== contacts || hidden.helpers !== helpers)
+    hidden = { contacts, helpers, all: [...contacts, ...helpers] };
+  return hidden.all;
+};
+/** Tet's own conversation and its private helpers, which thread lists leave out. */
+export function useHiddenTetThreads() {
+  return useSyncExternalStore(nostrekaTetClient.subscribe, hiddenThreads);
+}
+
+const placementKey = (environmentId: string, threadId: string) =>
+  JSON.stringify([environmentId, threadId]);
+
+/** Where each thread belongs, by the home's catalog. A thread without a record is Personal. */
+export function useThreadSpaces() {
+  const { catalog, privateThreads } = useSyncExternalStore(
+    nostrekaTetClient.subscribe,
+    nostrekaTetClient.getSnapshot,
+  );
+  const spaces = catalog?.spaces.filter((space) => !space.archived) ?? [];
+  const byId = new Map(catalog?.spaces.map((space) => [space.id, space]));
+  const placement = new Map(
+    catalog?.assignments?.map(({ ref, spaceId }) => [
+      placementKey(ref.environmentId, ref.threadId),
+      spaceId,
+    ]),
+  );
+  const masked = new Set(
+    privateThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
+  );
+  return {
+    spaces,
+    spaceOf: (environmentId: string, threadId: string) =>
+      byId.get(placement.get(placementKey(environmentId, threadId)) ?? "personal"),
+    isPrivate: (environmentId: string, threadId: string) =>
+      masked.has(placementKey(environmentId, threadId)),
+  };
 }
 
 const hostConnections = Atom.make((get) => {
@@ -93,9 +145,14 @@ export function useThreadAccess(environmentId: EnvironmentId | undefined) {
 
 export function useThreadListFilter() {
   const { state } = useReading();
-  const contacts = useContactThreads();
-  return (threads: Parameters<typeof visibleHostThreads>[0]) =>
-    visibleHostThreads(threads, contacts, state);
+  const hidden = useHiddenTetThreads();
+  const { isPrivate } = useThreadSpaces();
+  return (threads: Parameters<typeof visibleHostThreads>[0], titled = false) => {
+    const visible = visibleHostThreads(threads, hidden, state);
+    return titled
+      ? visible.filter((thread) => !isPrivate(thread.environmentId, thread.id))
+      : visible;
+  };
 }
 
 export function useCacheLabel(verified: number | null | undefined) {

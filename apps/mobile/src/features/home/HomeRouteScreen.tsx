@@ -16,7 +16,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-selection";
 import { useThreadSearchHistory } from "./useThreadSearchHistory";
 
-import { useHostThreads, useProjects } from "../../state/entities";
+import { useTitledThreads, useProjects } from "../../state/entities";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { searchThreadShellsAtom } from "../../state/threads";
 import { useLaunchingThreads, usePendingNewTasks } from "../../state/use-pending-new-tasks";
@@ -73,7 +73,7 @@ function ThreadSearch({
   const projects = useProjects();
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
-  const threads = useHostThreads(
+  const threads = useTitledThreads(
     useLaunchingThreads(useAtomValueWhileVisible(searchThreadShellsAtom, visible)),
   );
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();

@@ -19,7 +19,7 @@ import Svg, {
   RadialGradient,
   Stop,
 } from "react-native-svg";
-import type { TetContactPage, TetMatter } from "./tetClient";
+import type { TetMatter } from "./tetClient";
 
 // Tet R3 from the Nostreka brand kit. Poses and springs match assets/tet/tet.mjs in nostreka/brand.
 type Expression =
@@ -56,22 +56,28 @@ const TILT = { stiffness: 150, damping: 11 };
 const HOP = { stiffness: 230, damping: 13 };
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** The bubble's emoji for a running tool, or for the newest work a helper is doing. */
-function workOf(page: TetContactPage | null, matters: readonly TetMatter[]) {
+/** The emoji of the newest work a helper is doing for Tet. */
+export function workingTopic(matters: readonly TetMatter[]) {
   const job = matters.findLast((matter) => matter.state === "working" && matter.canStop);
-  if (page?.running) return { working: true, topic: page.presence?.topic, job: Boolean(job) };
-  return { working: Boolean(job), topic: job && (job.emoji ?? "🛠️"), job: Boolean(job) };
+  return job && (job.emoji ?? "🛠️");
 }
 
-function useExpression(
-  page: TetContactPage | null,
-  work: ReturnType<typeof workOf>,
-  typing: boolean,
-  offline: boolean,
-) {
+interface Status {
+  readonly waiting?: boolean;
+  readonly running?: boolean;
+  readonly topic?: string;
+  readonly job?: string;
+  readonly failed?: boolean;
+  readonly typing?: boolean;
+  readonly offline?: boolean;
+}
+
+function useExpression(status: Status): Expression {
+  const { waiting, running, topic, failed, typing, offline } = status;
+  const job = Boolean(status.job);
+  const working = running || job;
   const [celebrating, setCelebrating] = useState(false);
   const began = useRef<{ at: number; job: boolean } | null>(null);
-  const { working, job } = work;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Finished work arrives from Tet, and the joy it causes runs on timers.
   useEffect(() => {
     if (working) {
@@ -91,9 +97,9 @@ function useExpression(
     };
   }, [working, job]);
   if (offline) return "offline";
-  if (page?.requests.length) return "asking";
-  if (working) return work.topic ? "working" : "thinking";
-  if (page?.presence?.failed && !typing) return "trouble";
+  if (waiting) return "asking";
+  if (working) return topic || !running ? "working" : "thinking";
+  if (failed && !typing) return "trouble";
   return celebrating ? "done" : typing ? "looking" : "idle";
 }
 
@@ -105,21 +111,9 @@ function Layer({ size, children }: { size: number; children: ReactNode }) {
   );
 }
 
-export function TetAvatar({
-  page,
-  matters = [],
-  typing = false,
-  offline = false,
-  size = 28,
-}: {
-  page: TetContactPage | null;
-  matters?: readonly TetMatter[];
-  typing?: boolean;
-  offline?: boolean;
-  size?: number;
-}) {
-  const work = workOf(page, matters);
-  const expression = useExpression(page, work, typing, offline);
+export function TetAvatar({ size = 28, ...status }: Status & { size?: number }) {
+  const { running, topic, job, offline } = status;
+  const expression = useExpression(status);
   const pose = POSES[expression];
   const still = useReducedMotion();
   const small = size < 32;
@@ -256,7 +250,7 @@ export function TetAvatar({
   const origin = { transformOrigin: [size / 2, 23.15 * unit, 0] };
   const fill = { position: "absolute" as const, inset: 0 };
   const line = LINES[pose.mouth];
-  const bubble = { thinking: "•••", working: work.topic, trouble: "⚠️", done: "✅" }[
+  const bubble = { thinking: "•••", working: running ? topic : job, trouble: "⚠️", done: "✅" }[
     expression as string
   ];
   return (

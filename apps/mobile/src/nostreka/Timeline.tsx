@@ -25,32 +25,37 @@ import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
-import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
-import { nostrekaTetClient } from "./tetClient";
-import { useContactThreads, useOfflineWindow, useReading } from "./useReading";
+import { nostrekaTetClient, tetWaiting } from "./tetClient";
+import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
+import { Menu } from "../components/ui/Menu";
 
 function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const colors = useLandscapeColors();
   const name = "Tet";
-  const window = useOfflineWindow();
-  const { page, status } = snapshot.contact;
-  const known =
-    snapshot.grant !== "none" &&
-    status !== "denied" &&
-    window.environments.get(TET_CONTACT_KEY)?.expired === false;
+  const gt = useGT();
+  const now = useNowMinuteMs(true);
+  const waiting = snapshot.grant === "online" ? tetWaiting(snapshot, now) : 0;
+  const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.button}>
-      {/* The list does not follow Tet, so a turn or failure from the last visit may be over. */}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={waiting ? gt`Tet, waiting for you: ${{ count: waiting }}` : name}
+      onPress={onPress}
+      style={styles.button}
+    >
       <TetAvatar
-        page={
-          known && page
-            ? { ...page, running: page.running && status === "live", presence: undefined }
-            : null
-        }
+        waiting={waiting > 0}
+        running={presence?.running}
+        topic={presence?.topic}
+        job={presence?.job}
+        offline={snapshot.grant === "offline"}
       />
       <Text style={{ color: colors.text, fontWeight: "600" }}>{name}</Text>
+      {waiting ? (
+        <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>{waiting}</Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -77,8 +82,8 @@ export function Timeline({
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
   const { hosts, state, window, verifiedAt } = useReading();
-  const contacts = useContactThreads();
-  const available = visibleHostThreads(threads, contacts, state);
+  const hidden = useHiddenTetThreads();
+  const available = visibleHostThreads(threads, hidden, state);
   const offlineNotice =
     timelineOfflineNotice(hosts, state, m) ??
     (threads.some((thread) => state(thread.environmentId) !== "live")
@@ -89,10 +94,17 @@ export function Timeline({
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const fullSearch =
-    search?.trim() &&
-    hosts.some((host) => state(host.environmentId) === "live") &&
-    contacts !== null;
-  const list = timeline(available, search === null ? filter : "all", search ?? "", state);
+    search?.trim() && hosts.some((host) => state(host.environmentId) === "live") && hidden !== null;
+  const { spaces, spaceOf, isPrivate } = useThreadSpaces();
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  // A Space that was archived or removed since stops filtering.
+  const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
+  const inSpaces = spaceIds.length
+    ? available.filter((thread) =>
+        spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
+      )
+    : available;
+  const list = timeline(inSpaces, search === null ? filter : "all", search ?? "", state, isPrivate);
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const now = useNowMinuteMs(visible);
   const formatTime = useMessageTimeFormatter();
@@ -138,6 +150,68 @@ export function Timeline({
                 },
               ]}
             >{gt`Threads`}</Text>
+          }
+          action={
+            spaces.length > 1 ? (
+              <Menu
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={
+                  spaceIds.length
+                    ? gt`Filter by Space, ${{ count: spaceIds.length }} selected`
+                    : gt`Filter by Space`
+                }
+                actions={[
+                  {
+                    id: "",
+                    title: gt`All Spaces`,
+                    state: spaceIds.length ? ("off" as const) : ("on" as const),
+                  },
+                  ...spaces.map((space) => ({
+                    id: space.id,
+                    title: space.name ?? space.id,
+                    state: spaceIds.includes(space.id) ? ("on" as const) : ("off" as const),
+                  })),
+                ]}
+                onPressAction={({ nativeEvent: { event } }) =>
+                  setChosen(
+                    !event
+                      ? []
+                      : spaceIds.includes(event)
+                        ? spaceIds.filter((id) => id !== event)
+                        : [...spaceIds, event],
+                  )
+                }
+              >
+                <View
+                  style={[
+                    styles.spaces,
+                    { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
+                  ]}
+                >
+                  <SymbolView
+                    name="line.3.horizontal.decrease"
+                    size={16}
+                    tintColor={spaceIds.length ? colors.accent : colors.text}
+                  />
+                  {spaceIds.length ? (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: colors.accent,
+                        fontSize: 13,
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      }}
+                    >
+                      {spaceIds.length === 1
+                        ? spaces.find((space) => space.id === spaceIds[0])?.name
+                        : spaceIds.length}
+                    </Text>
+                  ) : null}
+                </View>
+              </Menu>
+            ) : null
           }
         >
           <View
@@ -237,7 +311,7 @@ export function Timeline({
           renderScrollComponent={NativeScrollView}
           key={section}
           initialScrollOffset={start}
-          extraData={{ colors, now, hosts, window }}
+          extraData={{ colors, now, hosts, window, spaceOf }}
           data={list.rows}
           keyExtractor={({ thread }) => JSON.stringify([thread.environmentId, thread.id])}
           keyboardShouldPersistTaps="handled"
@@ -276,7 +350,7 @@ export function Timeline({
             </>
           }
           ListEmptyComponent={
-            contacts === null || offlineNotice || (filter === "all" && saved.length) ? undefined : (
+            hidden === null || offlineNotice || (filter === "all" && saved.length) ? undefined : (
               <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
                 {filter === "questions"
                   ? gt`No questions`
@@ -286,7 +360,8 @@ export function Timeline({
               </Text>
             )
           }
-          renderItem={({ item: { thread, date, time, value }, index }) => {
+          renderItem={({ item: { thread, date, time, value, masked }, index }) => {
+            const space = spaceOf(thread.environmentId, thread.id);
             const day = new Date(time);
             const dateKey = day.toDateString();
             const first =
@@ -416,14 +491,17 @@ export function Timeline({
                         letterSpacing: -0.3,
                       }}
                     >
-                      {thread.title}
+                      {masked ? gt`Private thread` : thread.title}
                     </Text>
                     <View style={styles.meta}>
                       <Text
                         numberOfLines={1}
                         style={{ color: colors.muted, fontSize: 12, lineHeight: 15, flexShrink: 1 }}
                       >
-                        {host?.environmentLabel ?? thread.environmentId}
+                        {[
+                          host?.environmentLabel ?? thread.environmentId,
+                          ...(space && space.id !== "personal" && !masked ? [space.name] : []),
+                        ].join(" · ")}
                       </Text>
                       {status ? (
                         <>
@@ -516,6 +594,17 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 24,
     borderWidth: 1,
+  },
+  spaces: {
+    minWidth: 44,
+    maxWidth: 150,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 22,
   },
   filter: {
     flex: 1,
