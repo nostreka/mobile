@@ -7,8 +7,10 @@ import { encryptedChannel } from "./connect/channel.mjs";
 import { attachControl } from "./connect/control.mjs";
 import { encode as encodeBase64Url } from "./connect/transport.mjs";
 import type { ConnectChannelLike, ConnectRouteRecord } from "./connect/transport.d.mts";
+import { openConnectDevice } from "./connectDevice";
 import { createConnectWebSocketConstructor } from "./connectWebSocket";
 import { createNostrekaHostRouter, hostHttpBaseUrl, hostWsBaseUrl } from "./hostRouter";
+import { createMediaBridge, type MediaSocketEvent } from "./mediaBridge";
 import {
   base64ToBytes,
   bytesToBase64,
@@ -988,5 +990,156 @@ describe("connectWebSocket adapter and control.mjs bufferedAmount guard", () => 
     expect(await badClose.promise).toBe(1006);
 
     router.clearHosts();
+  });
+});
+
+/** The parts of `serveRemote` that answer `media` and `screenshot`. */
+async function connectMediaHost() {
+  const { device, host } = await createPairedEncryptedChannels();
+  const received: Array<Record<string, unknown>> = [];
+  const waiting: Array<() => void> = [];
+  host.onmessage = (raw) => {
+    const message = raw as Record<string, unknown>;
+    if (message.hello) {
+      return void host.send({
+        id: message.id,
+        host: { environmentId: "e", name: "h", media: true },
+      });
+    }
+    received.push(message);
+    waiting.shift()?.();
+  };
+  const next = async () => {
+    if (received.length === 0) await new Promise<void>((resolve) => waiting.push(resolve));
+    return received.shift()!;
+  };
+  const router = createNostrekaHostRouter();
+  const { httpBaseUrl } = router.registerHost({ hostId: "media", openChannel: async () => device });
+  return { host, router, baseUrl: httpBaseUrl, next };
+}
+
+function mediaFrame(kind: 0 | 1, body: Uint8Array) {
+  const frame = new Uint8Array(5 + body.byteLength);
+  frame[0] = kind;
+  new DataView(frame.buffer).setUint32(1, body.byteLength);
+  frame.set(body, 5);
+  return frame;
+}
+
+describe("previews over the media channel", () => {
+  it("opens a tab's stream, joins split frames, relays input and fetches a screenshot", async () => {
+    const { host, router, baseUrl, next } = await connectMediaHost();
+    const events: Array<MediaSocketEvent> = [];
+    let notify = () => {};
+    const seen = async (count: number) => {
+      while (events.length < count) await new Promise<void>((resolve) => (notify = resolve));
+    };
+    const bridge = createMediaBridge(router, baseUrl, (_id, event) => {
+      events.push(event);
+      notify();
+    });
+    bridge.receive({
+      type: "socket",
+      id: 1,
+      event: "open",
+      url: `${baseUrl}/api/preview-stream/ws?threadId=t&tabId=b&maxWidth=780&maxHeight=1280`,
+    });
+    const opening = await next();
+    expect(opening.media).toEqual({
+      threadId: "t",
+      tabId: "b",
+      interactive: true,
+      maxWidth: 780,
+      maxHeight: 1280,
+      render: "gecko-v1",
+    });
+    const id = opening.id as number;
+    const jpeg = Uint8Array.from({ length: 70_000 }, (_, index) => index % 251);
+    const framed = mediaFrame(0, jpeg);
+    await host.send({ id, open: true });
+    // The host times the link with an empty frame, and the viewer has to acknowledge it.
+    await host.sendBinary(id, mediaFrame(0, new Uint8Array(0)));
+    await host.sendBinary(id, framed.subarray(0, 48 * 1024));
+    await host.sendBinary(id, framed.subarray(48 * 1024));
+    await host.sendBinary(id, mediaFrame(1, new TextEncoder().encode('{"type":"viewport"}')));
+    await seen(4);
+    await host.send({ request: "gecko-control", id, mediaControl: '{"type":"geckoRefresh"}' });
+    await seen(5);
+    expect(events).toEqual([
+      { type: "open" },
+      { type: "binary", base64: "" },
+      { type: "binary", base64: bytesToBase64(jpeg) },
+      { type: "text", data: '{"type":"viewport"}' },
+      { type: "text", data: '{"type":"geckoRefresh"}' },
+    ]);
+
+    bridge.receive({ type: "socket", id: 1, event: "send", data: '{"type":"ack"}' });
+    expect(await next()).toEqual({ id, send: '{"type":"ack"}' });
+    await host.send({ id, close: { code: 4404, reason: "tab closed" } });
+    await seen(6);
+    expect(events.at(-1)).toEqual({ type: "close", code: 4404, reason: "tab closed" });
+
+    const device = { deviceId: "emulator-5554", platform: "android" } as const;
+    const screenshot = router.deviceScreenshot(baseUrl, device, new AbortController().signal);
+    const request = await next();
+    expect(request.screenshot).toEqual(device);
+    await host.sendBinary(request.id as number, jpeg.subarray(0, 40_000));
+    await host.sendBinary(request.id as number, jpeg.subarray(40_000));
+    await host.send({ id: request.id, size: jpeg.byteLength });
+    expect(await screenshot).toEqual(jpeg);
+  });
+
+  it("ends the host's stream when the preview closes, even before it opened", async () => {
+    const { router, baseUrl, next } = await connectMediaHost();
+    const emit = vi.fn();
+    const url = `${baseUrl}/api/preview-stream/ws?threadId=t&tabId=b&maxWidth=1&maxHeight=1`;
+    const bridge = createMediaBridge(router, baseUrl, emit);
+    bridge.receive({ type: "socket", id: 1, event: "open", url });
+    const { id } = await next();
+    bridge.stop();
+    expect(await next()).toEqual({ id, close: true });
+    // A WebView that is still shutting down cannot start another one.
+    bridge.receive({ type: "socket", id: 2, event: "open", url });
+    const { hostLoad } = await router.ensureHostClient("media");
+    void hostLoad().catch(() => {});
+    expect(await next()).toMatchObject({ hostLoad: true });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("takes one screenshot after input settles and none once the device closes", async () => {
+    vi.useFakeTimers();
+    try {
+      const close = vi.fn();
+      const send = vi.fn();
+      const deviceScreenshot = vi.fn(async () => new Uint8Array(0));
+      const opened = Promise.withResolvers<void>();
+      const device = openConnectDevice(
+        {
+          deviceScreenshot,
+          openMedia: (_baseUrl, _input, events) => {
+            void opened.promise.then(events.open);
+            return { send, close };
+          },
+        },
+        "https://media.remote.invalid",
+        { deviceId: "emulator-5554", platform: "android" },
+        () => {},
+      );
+      opened.resolve();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(deviceScreenshot).toHaveBeenCalledTimes(1);
+      device.touch("down", 0.5, 0.5);
+      device.touch("up", 0.5, 0.5);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(deviceScreenshot).toHaveBeenCalledTimes(2);
+      device.button("home");
+      device.close();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(close).toHaveBeenCalledOnce();
+      expect(deviceScreenshot).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

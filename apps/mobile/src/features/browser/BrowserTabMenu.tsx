@@ -16,6 +16,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
 
+import { useIsConnectHost } from "../../nostreka/useConnectSession";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -56,17 +57,21 @@ export function BrowserTabMenu({
   environmentId,
   tab,
   streaming,
+  gecko,
   onPaste,
   onReleaseControl,
 }: {
   readonly environmentId: EnvironmentId;
   readonly tab: PreviewSessionSnapshot;
   readonly streaming: boolean;
+  /** A tab in Firefox, whose host cannot change its zoom, appearance, viewport or site data. */
+  readonly gecko: boolean;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
 }) {
   const openLocalPreview = useOpenLocalPreview();
   const tunnelOff = useEnvironmentPreviewTunnelOff(environmentId);
+  const connect = useIsConnectHost(environmentId);
   const adjust = useAtomCommand(previewEnvironment.adjust, "browser tab change");
   const resize = useAtomCommand(previewEnvironment.resize, "browser viewport change");
   const close = useAtomCommand(previewEnvironment.close, "browser tab close");
@@ -94,19 +99,13 @@ export function BrowserTabMenu({
     image: "xmark",
     attributes: { destructive: true, disabled: !canClose },
   };
-  const deviceUrl = tunnelOff ? null : loopbackUrlForDevice(browserTabUrl(tab));
+  // The tunnel to the computer's own ports does not cross Connect.
+  const deviceUrl = tunnelOff || connect ? null : loopbackUrlForDevice(browserTabUrl(tab));
   // The device preview has its own webview and tunnel, so it doesn't wait for the stream.
   const openOnDevice: MenuAction[] = deviceUrl
     ? [{ id: "open-on-device", title: gt`Open on this device`, image: "iphone" }]
     : [];
-  const actions: MenuAction[] = [
-    ...openOnDevice,
-    ...(onPaste
-      ? [{ id: "paste", title: gt({ context: "verb" })`Paste`, image: "doc.on.clipboard" }]
-      : []),
-    ...(onReleaseControl
-      ? [{ id: "release-control", title: gt`Release control`, image: "hand.raised" }]
-      : []),
+  const pageActions: MenuAction[] = [
     { id: "hard-reload", title: gt`Hard reload`, image: "arrow.clockwise.circle" },
     {
       id: "appearance",
@@ -147,6 +146,16 @@ export function BrowserTabMenu({
         { id: "clear:cache", title: gt`Clear cache`, attributes: { destructive: true } },
       ],
     },
+  ];
+  const actions: MenuAction[] = [
+    ...openOnDevice,
+    ...(onPaste
+      ? [{ id: "paste", title: gt({ context: "verb" })`Paste`, image: "doc.on.clipboard" }]
+      : []),
+    ...(onReleaseControl
+      ? [{ id: "release-control", title: gt`Release control`, image: "hand.raised" }]
+      : []),
+    ...(gecko ? [] : pageActions),
     closeAction,
   ];
 

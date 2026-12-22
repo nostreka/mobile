@@ -2,6 +2,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
+import geckoViewer from "@t3tools/mobile-gecko-viewer";
 import previewStreamScript from "@t3tools/mobile-preview-stream";
 import {
   previewStreamControlLabel,
@@ -34,6 +35,9 @@ import { PdfPreview } from "../../components/PdfPreview";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
+import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
+import { createMediaBridge } from "../../nostreka/mediaBridge";
+import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
 import { usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
 
@@ -54,6 +58,9 @@ export interface PreviewPictureInPictureState {
   readonly active: boolean;
 }
 
+/** `gecko` marks a tab in Firefox, which takes fewer commands than Chromium. */
+export type PreviewTabControl = PreviewStreamControl & { readonly gecko?: true };
+
 type NativeStreamBridge = {
   readonly ref?: Ref<PreviewStreamRef>;
   readonly onUnauthorized: () => void;
@@ -63,7 +70,7 @@ type NativeStreamBridge = {
   readonly onViewport?: (viewport: { readonly width: number; readonly height: number }) => void;
   /** The direction a drag scrolls the page, every few dozen pixels of it. */
   readonly onScrollDirection?: (direction: "up" | "down") => void;
-  readonly onControl?: (control: PreviewStreamControl | null) => void;
+  readonly onControl?: (control: PreviewTabControl | null) => void;
   readonly onPictureInPicture?: (state: PreviewPictureInPictureState, detail?: string) => void;
   /** True while frames show, so commands reach the page. */
   readonly onStreamingChange?: (streaming: boolean) => void;
@@ -130,14 +137,16 @@ function offerDownload(download: PreviewStreamDownload, m: M) {
 const MAX_REFUSALS = 3;
 
 export function PreviewStreamWebView(
-  props: Omit<PreviewStreamConfiguration, "access" | "labels"> &
+  props: Omit<PreviewStreamConfiguration, "access" | "connect" | "labels"> &
     Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
       readonly environmentId: EnvironmentId;
       readonly paused?: boolean;
     },
 ) {
   const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
+  const relayLimit = useRelayLimit(props.environmentId);
   const gt = useGT();
+  if (relayLimit) return <RelayLimitNotice {...relayLimit} compact={props.compact} />;
   if (access && !props.paused) {
     return (
       <AuthorizedPreviewStream
@@ -181,7 +190,7 @@ export function PreviewStreamWebView(
 function AuthorizedPreviewStream({
   ref,
   ...props
-}: Omit<PreviewStreamConfiguration, "labels"> & NativeStreamBridge) {
+}: Omit<PreviewStreamConfiguration, "connect" | "labels"> & NativeStreamBridge) {
   const gt = useGT();
   const [attempt, setAttempt] = useState(0);
   const [previousAccess, setPreviousAccess] = useState(props.access);
@@ -192,8 +201,10 @@ function AuthorizedPreviewStream({
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
+  const connect = isNostrekaRemoteUrl(props.access.httpBase);
   const configuration = JSON.stringify({
     access: props.access,
+    connect,
     threadId: props.threadId,
     tabId: props.tabId,
     interactive: props.interactive,
@@ -203,6 +214,8 @@ function AuthorizedPreviewStream({
       pageInput: gt`Browser page input`,
       pictureInPictureNotReady: gt`The page has not shown yet. Try again in a moment.`,
       pictureInPictureUnavailable: gt`Picture in picture is unavailable.`,
+      emptyPage: gt`No page is open. Enter an address above.`,
+      refused: gt`The page did not accept that. Check it and try again.`,
     },
   } satisfies PreviewStreamConfiguration);
   return (
@@ -211,6 +224,7 @@ function AuthorizedPreviewStream({
       {...props}
       ref={ref}
       configuration={configuration}
+      connectBaseUrl={connect ? props.access.httpBase : null}
       onUnauthorized={() => {
         const refusals = ++unauthorized.current;
         if (refusals >= MAX_REFUSALS) return false;
@@ -239,6 +253,7 @@ function AuthorizedPreviewStream({
 function PreviewStreamDocumentView({
   ref,
   configuration,
+  connectBaseUrl,
   interactive,
   background,
   compact,
@@ -255,6 +270,8 @@ function PreviewStreamDocumentView({
   onRecoverProcess,
 }: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
+  /** Set when the stream has to cross the host's Connect channel. */
+  readonly connectBaseUrl: string | null;
   readonly interactive: boolean;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
@@ -263,6 +280,7 @@ function PreviewStreamDocumentView({
   readonly onRecoverProcess: () => boolean;
 }) {
   const webView = useRef<WebView<object>>(null);
+  const bridge = useRef<ReturnType<typeof createMediaBridge> | null>(null);
   const gt = useGT();
   const messages = useMessages();
   const active = useRef(false);
@@ -272,7 +290,7 @@ function PreviewStreamDocumentView({
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [hostSetup, setHostSetup] = useState<PreviewStreamHostSetup | null>(null);
-  const [control, setControl] = useState<PreviewStreamControl | null>(null);
+  const [control, setControl] = useState<PreviewTabControl | null>(null);
   const dialogRef = useRef<PreviewStreamControl["dialog"]>(null);
   const [promptText, setPromptText] = useState("");
   const [password, setPassword] = useState("");
@@ -320,6 +338,7 @@ function PreviewStreamDocumentView({
     if (!active.current || failed.current) return;
     failed.current = true;
     clearBootstrapTimer();
+    bridge.current?.stop();
     webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
     onStreamingChange?.(false);
     setControl(null);
@@ -341,20 +360,30 @@ function PreviewStreamDocumentView({
   useLayoutEffect(() => {
     active.current = true;
     const view = webView.current;
+    if (connectBaseUrl !== null) {
+      bridge.current = createMediaBridge(nostrekaHostRouter, connectBaseUrl, (id, event) =>
+        view?.injectJavaScript(
+          `window.T3PreviewStream?.deliverSocketEvent(${id}, ${JSON.stringify(event)}); true;`,
+        ),
+      );
+    }
     bootstrapTimer.current = setTimeout(bootstrapTimedOut, 15_000);
     return () => {
       if (bootstrapTimer.current !== null) clearTimeout(bootstrapTimer.current);
       bootstrapTimer.current = null;
       active.current = false;
+      bridge.current?.stop();
+      bridge.current = null;
       view?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
       streamEnded();
     };
-  }, []);
+  }, [connectBaseUrl]);
   const source = {
     html: previewStreamDocument(
       configuration,
       previewStreamScript,
       gt`Browser viewer stopped unexpectedly.`,
+      connectBaseUrl === null ? null : geckoViewer,
     ),
     baseUrl: Platform.OS === "android" ? "https://localhost/" : "file:///",
   };
@@ -413,14 +442,21 @@ function PreviewStreamDocumentView({
           onContentProcessDidTerminate={processTerminated}
           onRenderProcessGone={processTerminated}
           onShouldStartLoadWithRequest={(request) =>
-            request.url === "about:blank" || request.url === source.baseUrl
+            request.url === "about:blank" ||
+            request.url === "about:srcdoc" ||
+            request.url === source.baseUrl
           }
           onMessage={(event) => {
             if (!active.current || failed.current) return;
             const message = previewStreamMessage(event.nativeEvent.data);
             if (message === null) return;
             switch (message.type) {
+              case "socket":
+                bridge.current?.receive(message);
+                return;
               case "control": {
+                // Firefox sends its page at full size only, too much for a thumbnail over the relay.
+                if (message.gecko && compact) return onGone?.();
                 setControl(message);
                 if (message.controller !== "you") setSelectMenu(null);
                 const previousDialog = dialogRef.current;
@@ -433,9 +469,17 @@ function PreviewStreamDocumentView({
               case "unauthorized":
                 if (!onUnauthorized()) {
                   fail(
-                    messages(
-                      msg("This session can't open the browser stream. Reconnect to try again."),
-                    ),
+                    connectBaseUrl === null
+                      ? messages(
+                          msg(
+                            "This session can't open the browser stream. Reconnect to try again.",
+                          ),
+                        )
+                      : messages(
+                          msg(
+                            "This computer did not open the browser. It may be offline or not allow previews.",
+                          ),
+                        ),
                   );
                 }
                 return;
@@ -458,9 +502,12 @@ function PreviewStreamDocumentView({
                 void Clipboard.setStringAsync(message.text).catch(() => undefined);
                 return;
               case "download":
+                // Connect carries the picture and input of a tab, not its files.
+                if (connectBaseUrl !== null) return;
                 offerDownload(message, messages);
                 return;
               case "fileChooser":
+                if (connectBaseUrl !== null) return;
                 setFileChooser(message.chooser);
                 return;
               case "selectMenu":

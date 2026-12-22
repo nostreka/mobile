@@ -6,6 +6,7 @@ import { NOSTREKA_CONNECT } from "../../components/brandAssets";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { relayLimitEnd } from "../../nostreka/RelayLimit";
 import { useConnectSession } from "../../nostreka/useConnectSession";
 import {
   nostrekaConnectSession as session,
@@ -49,15 +50,8 @@ export function ConnectStatus() {
   const connection = ({ online, path, relayLimit }: AuthorizedConnectHost) => {
     if (!online || phase !== "connected") return gt`Offline`;
     if (relayLimit && (relayLimit.until === null || relayLimit.until > now)) {
-      if (relayLimit.until === null) return gt`Relay limit reached`;
-      const until = new Date(relayLimit.until);
-      const today = until.toDateString() === new Date(now).toDateString();
-      return gt`Relay limit reached until ${{
-        time: until.toLocaleString(locale, {
-          timeStyle: "short",
-          ...(today ? {} : { dateStyle: "short" }),
-        }),
-      }}`;
+      const time = relayLimitEnd(relayLimit, now, locale);
+      return time === null ? gt`Relay limit reached` : gt`Relay limit reached until ${{ time }}`;
     }
     return path === "direct"
       ? gt({ context: "connection route to a computer" })`Direct`

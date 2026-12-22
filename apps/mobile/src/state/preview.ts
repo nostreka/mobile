@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { DeviceHubAccess } from "@t3tools/client-runtime/device/hub-access";
+import {
+  environmentEndpointUrl,
+  parseScopedThreadKey,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
 import { PREVIEW_STREAM_BASE_PATH } from "@t3tools/client-runtime/preview/server-browser-stream";
 import { createPreviewEnvironmentAtoms } from "@t3tools/client-runtime/state/preview";
 import { resolveDeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
@@ -15,6 +20,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
 import { appAtomRegistry } from "./atom-registry";
 import { useEnvironmentQuery } from "./query";
 import { environmentSession, usePreparedConnection } from "./session";
@@ -205,13 +211,26 @@ const previewStreamAccessAtom = Atom.family((environmentId: EnvironmentId) =>
       );
       const notBefore = get(previewStreamNotBeforeAtom(environmentId));
       if (prepared === null) return Effect.never;
-      const resolve = resolveDeviceHubAccess({ prepared, hubBasePath: PREVIEW_STREAM_BASE_PATH });
+      // Over Connect the host holds the socket and its ticket; the address only names the stream.
+      const resolve = isNostrekaRemoteUrl(prepared.httpBaseUrl)
+        ? Effect.sync(() => connectStreamAccess(prepared.httpBaseUrl))
+        : resolveDeviceHubAccess({ prepared, hubBasePath: PREVIEW_STREAM_BASE_PATH });
       // A recompute interrupts the wait, so only the newest retry resolves.
       const wait = notBefore - Date.now();
       return wait > 0 ? Effect.andThen(Effect.sleep(wait), resolve) : resolve;
     })
     .pipe(Atom.setIdleTTL(60_000), Atom.withLabel(`mobile-preview-stream-access:${environmentId}`)),
 );
+
+function connectStreamAccess(httpBaseUrl: string): DeviceHubAccess {
+  const httpBase = environmentEndpointUrl(httpBaseUrl, PREVIEW_STREAM_BASE_PATH);
+  return {
+    httpBase,
+    wsBase: httpBase.replace(/^http/, "ws"),
+    query: {},
+    credentials: false,
+  };
+}
 
 /** Resolves fresh stream access once `delayMs` has passed. */
 function retryPreviewStreamAccess(environmentId: EnvironmentId, delayMs: number) {

@@ -16,6 +16,7 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 
 import { useAppForeground } from "../../lib/appState";
 
+import { useIsConnectHost } from "../../nostreka/useConnectSession";
 import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -93,6 +94,8 @@ function BrowserPreviewScreen({
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
   const [canControl, setCanControl] = useState(false);
+  const [gecko, setGecko] = useState(false);
+  const connect = useIsConnectHost(environmentId);
   const streamRef = useRef<PreviewStreamRef>(null);
   const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
@@ -122,6 +125,8 @@ function BrowserPreviewScreen({
   const showPictureInPicture =
     // Android WebView cannot play video in picture in picture.
     Platform.OS === "ios" &&
+    // Leaving the app ends a stream over Connect, so the relay carries no frames in the background.
+    !connect &&
     pictureInPicture.supported &&
     (pictureInPicture.active || pdfUri === null);
 
@@ -147,6 +152,11 @@ function BrowserPreviewScreen({
               Dialog.alert(
                 resolveMessage(msg("Could not open this address")),
                 resolveMessage(msg("Enter an http or https URL.")),
+              );
+            else if (gecko && !/^https:\/\/[^/:]+\.[^/:]+(?:\/|$)/.test(url))
+              Dialog.alert(
+                resolveMessage(msg("Could not open this address")),
+                resolveMessage(msg("Firefox opens only public https addresses here.")),
               );
             else command({ type: "navigate", url });
           },
@@ -188,7 +198,8 @@ function BrowserPreviewScreen({
                   environmentId={environmentId}
                   tab={tab}
                   streaming={streaming}
-                  onPaste={ready ? () => streamRef.current?.paste() : undefined}
+                  gecko={gecko}
+                  onPaste={ready && !gecko ? () => streamRef.current?.paste() : undefined}
                   onReleaseControl={ready ? () => command({ type: "releaseControl" }) : undefined}
                 />
               ) : null}
@@ -211,7 +222,10 @@ function BrowserPreviewScreen({
                 onPictureInPicture={onPictureInPicture}
                 onStreamingChange={setStreaming}
                 onScrollDirection={onScrollDirection}
-                onControl={(control) => setCanControl(control?.controller === "you")}
+                onControl={(control) => {
+                  setCanControl(control?.controller === "you");
+                  setGecko(control?.gecko === true);
+                }}
               />
             ) : (
               <View className="flex-1" />
