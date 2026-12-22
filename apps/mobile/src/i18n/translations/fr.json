@@ -14537,7 +14537,6 @@
     ", elle envoie à l’équipe Nostreka AI la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
   ],
   "995e0ac3e7b7edc9": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe Nostreka AI le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14601,8 +14600,6 @@
   "02f197645a3b43fa": "Historique incomplet",
   "a6ad4bd4a7fdbbef": "Emplacements",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",

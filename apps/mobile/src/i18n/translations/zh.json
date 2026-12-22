@@ -13332,7 +13332,6 @@
     " 连接到电脑时，会向 Nostreka AI 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
   ],
   "995e0ac3e7b7edc9": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 Nostreka AI 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -13396,8 +13395,6 @@
   "02f197645a3b43fa": "历史记录不完整",
   "a6ad4bd4a7fdbbef": "位置",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",

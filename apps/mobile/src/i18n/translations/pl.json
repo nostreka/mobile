@@ -15616,7 +15616,6 @@
     ", wysyła zespołowi Nostreka AI czas trwania każdego kroku, typy błędów, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
   ],
   "995e0ac3e7b7edc9": "Gdy aplikacja ulega awarii albo napotyka błąd, wysyła komunikat błędu, ślad stosu, wersję aplikacji oraz model urządzenia i wersję systemu operacyjnego do zespołu Nostreka AI. Każde uruchomienie wysyła też czasy startu. Raporty zawierają losowy identyfikator tej instalacji.",
-  "80eea8bf570080ab": "Przegląd",
   "cbc8c349c33c0b8b": "Więcej",
   "6e35f9ef9bf19209": "Tylko do odczytu",
   "0b1aed47e0f18560": "Brak podłączonych lokalizacji",
@@ -15680,8 +15679,6 @@
   "02f197645a3b43fa": "Niepełna historia",
   "a6ad4bd4a7fdbbef": "Lokalizacje",
   "0fa173347d0b3d21": "Na Macu klonuj nowe drzewa robocze z kopii przechowywanej w katalogu domowym Nostreka AI. Jeśli to niemożliwe, Git wykona zwykły checkout. Wyłączenie tej opcji usuwa kopię.",
-  "7f99ddf764e1c1fd": "Wróć do zmian",
-  "2d7d1b0c9cbc05bf": "Częściowy diff",
   "d3c19fd240e2519d": "Możesz wprowadzać zmiany",
   "4a4069fc71b25dbe": "Otwórz Tet",
   "43a4281c909199c9": "Robocza",
