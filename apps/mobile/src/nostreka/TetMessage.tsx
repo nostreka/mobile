@@ -1,3 +1,4 @@
+import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -10,8 +11,10 @@ import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { SelectableMarkdownText } from "../native/SelectableMarkdownText";
 import { useLandscapeColors } from "./Landscape";
+import { SaveToSpace } from "./SaveToSpace";
 import { TetAttachment } from "./TetAttachment";
-import { styles } from "./TetControls";
+import { Action, styles } from "./TetControls";
+import { noteName } from "./spaceFiles";
 import type { TetContactMessage, TetWorkFile } from "./tetClient";
 
 export function TetMarkdown({ text, user = false }: { text: string; user?: boolean }) {
@@ -95,6 +98,10 @@ export function TetCard({ children, accent }: { children: ReactNode; accent?: st
   );
 }
 
+export function TetSave({ text, spaceId = "personal" }: { text: string; spaceId?: string }) {
+  return <SaveToSpace source={spaceId} items={() => [{ name: noteName(text, "Tet"), text }]} />;
+}
+
 function CardHeading({ label, at }: { label: string; at: string }) {
   const colors = useLandscapeColors();
   return (
@@ -103,6 +110,19 @@ function CardHeading({ label, at }: { label: string; at: string }) {
         {label}
       </Text>
       <TetTime at={at} />
+    </View>
+  );
+}
+
+function ReviewIntegration({ id }: { id: string }) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  return (
+    <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
+      <Action
+        label={gt`Review and connect`}
+        onPress={() => navigation.navigate("TetIntegration", { id })}
+      />
     </View>
   );
 }
@@ -156,9 +176,7 @@ export function TetMessage({
         <Text selectable style={[body, { fontWeight: "600" }]}>
           {text}
         </Text>
-        <Text
-          style={{ color: colors.muted, lineHeight: 20 }}
-        >{gt`Finish the setup in Nostreka on a computer, under Settings → Integrations.`}</Text>
+        <ReviewIntegration id={eventId.slice("integration-setup/".length)} />
       </TetCard>
     );
   }
@@ -198,7 +216,10 @@ export function TetMessage({
       >
         {text ? <TetMarkdown text={text} user /> : null}
         {attachments}
-        <TetTime at={createdAt} />
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <TetTime at={createdAt} />
+          {text ? <TetSave text={text} /> : null}
+        </View>
         {children}
       </View>
     );
@@ -211,6 +232,7 @@ export function TetMessage({
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <TetTime at={createdAt} />
           {text ? <TetCopy text={text} /> : null}
+          {text ? <TetSave text={text} /> : null}
         </View>
       )}
       {children}

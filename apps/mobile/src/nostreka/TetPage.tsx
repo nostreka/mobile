@@ -3,7 +3,11 @@ import { useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+  type SharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading } from "../components/brandAssets";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -11,15 +15,21 @@ import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { nostrekaTetClient as tet } from "./tetClient";
 
-export function TetPage({ title, children }: { title: string; children: ReactNode }) {
+export function TetFrame({
+  title,
+  scroll,
+  action,
+  children,
+}: {
+  title: string;
+  scroll: SharedValue<number>;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const colors = useLandscapeColors();
   const gt = useGT();
   const navigation = useNavigation();
-  const { bottom, left, right } = useSafeAreaInsets();
-  const scroll = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scroll.set(event.contentOffset.y);
-  });
+  const { left, right } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -44,7 +54,21 @@ export function TetPage({ title, children }: { title: string; children: ReactNod
         >
           {title}
         </Text>
+        {action}
       </Landscape>
+      {children}
+    </KeyboardAvoidingView>
+  );
+}
+
+export function TetPage({ title, children }: { title: string; children: ReactNode }) {
+  const { bottom } = useSafeAreaInsets();
+  const scroll = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scroll.set(event.contentOffset.y);
+  });
+  return (
+    <TetFrame title={title} scroll={scroll}>
       <Animated.ScrollView
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
@@ -59,7 +83,36 @@ export function TetPage({ title, children }: { title: string; children: ReactNod
       >
         {children}
       </Animated.ScrollView>
-    </KeyboardAvoidingView>
+    </TetFrame>
+  );
+}
+
+export function Row({
+  title,
+  subtitle,
+  onPress,
+}: {
+  title: string;
+  subtitle?: string | undefined;
+  onPress: () => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{
+        minHeight: 44,
+        paddingVertical: 10,
+        gap: 4,
+        justifyContent: "center",
+        borderBottomColor: colors.line,
+        borderBottomWidth: 1,
+      }}
+    >
+      <Text style={{ fontWeight: "600", color: colors.accent, fontSize: 16 }}>{title}</Text>
+      {subtitle ? <Text style={{ color: colors.muted }}>{subtitle}</Text> : null}
+    </Pressable>
   );
 }
 
@@ -75,12 +128,18 @@ export function Heading({ children }: { children: ReactNode }) {
   );
 }
 
-export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>) {
+/** `keep` shows the previous answer while `reload` fetches a new one. */
+export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>, keep = false) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
   const [version, setVersion] = useState(0);
-  const [result, setResult] = useState<{ load: typeof load; version: number; data?: T }>();
+  const [result, setResult] = useState<{
+    load: typeof load;
+    version: number;
+    data?: T;
+    error?: unknown;
+  }>();
   useFocusEffect(
     useCallback(() => {
       if (grant !== "online") return;
@@ -90,16 +149,16 @@ export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>) {
         (data) => {
           if (!signal.aborted) setResult({ load, version, data });
         },
-        () => {
-          if (!signal.aborted) setResult({ load, version });
+        (error: unknown) => {
+          if (!signal.aborted) setResult({ load, version, error });
         },
       );
       return () => controller.abort();
     }, [load, grant, version]),
   );
   const reload = () => setVersion((v) => v + 1);
-  const current =
-    grant === "online" && result?.load === load && result.version === version ? result : null;
+  const own = grant === "online" && result?.load === load ? result : null;
+  const current = own?.version === version || (keep && own?.data !== undefined) ? own : null;
   const status =
     grant !== "online" ? (
       <Text style={{ color: colors.muted }}>
@@ -116,5 +175,5 @@ export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>) {
         <Action label={gt`Try again`} onPress={reload} />
       </View>
     ) : null;
-  return { data: current?.data, status, reload };
+  return { data: current?.data, error: current?.error, status, reload };
 }

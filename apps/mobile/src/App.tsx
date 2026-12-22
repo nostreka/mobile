@@ -26,6 +26,7 @@ import { nostrekaIcon } from "./components/brandAssets";
 import { prepareAssetCache } from "./nostreka/hostRouter";
 import { nostrekaTetClient } from "./nostreka/tetClient";
 import { ThreadListFilterContext } from "./state/entities";
+import { installSignInReturns } from "./nostreka/signInReturns";
 import { installHostVerifications, useThreadListFilter } from "./nostreka/useReading";
 import { nostrekaOfflineWindow } from "./nostreka/offlineWindow";
 import { installPushNotifications, push } from "./nostreka/notifications";
@@ -280,6 +281,7 @@ const appServiceDisposers = [
   installPushNotifications(),
   installAgentNotificationNavigation(linkToAppPath, push ? encryptedNavigation : undefined),
   installAppShortcuts(linkToAppPath),
+  installSignInReturns(),
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
 ];

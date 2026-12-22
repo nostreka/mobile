@@ -12,6 +12,8 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
   return (
     !route.includes("://expo-development-client") &&
     !route.includes("://expo-sharing") &&
+    // An integration's sign-in answer belongs to the sign-in that waits for it.
+    !route.includes("://oauth/callback") &&
     !/^nostreka(-dev|-preview)?:\/*$/.test(url) &&
     (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
   );

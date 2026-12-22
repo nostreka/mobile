@@ -15,8 +15,8 @@ import {
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
-import { useNavigationState } from "@react-navigation/native";
-import { use, type ComponentProps } from "react";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
+import { use, useSyncExternalStore, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
@@ -30,6 +30,7 @@ import {
 
 import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import { push } from "../../nostreka/notifications";
+import { nostrekaTetClient as tet } from "../../nostreka/tetClient";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
@@ -212,8 +213,21 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
+  const navigation = useNavigation();
+  const tetLinked = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant !== "none");
+  const connections: SettingsListRow[] = tetLinked
+    ? [
+        ...props.connections,
+        {
+          id: "TetIntegrations",
+          icon: "link",
+          label: gt`Integrations`,
+          onPress: () => navigation.navigate("TetIntegrations"),
+        },
+      ]
+    : [...props.connections];
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
+    [{ rows: overflowRows }, { title: gt`Connections`, rows: connections }, ...indexSections],
     query,
     m,
   );

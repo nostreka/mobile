@@ -98,7 +98,7 @@ export function DateField({
   );
 }
 
-function Field({
+export function Field({
   label,
   ...props
 }: { label: string } & Pick<
@@ -110,6 +110,7 @@ function Field({
   | "maxLength"
   | "autoCapitalize"
   | "autoCorrect"
+  | "keyboardType"
   | "style"
 >) {
   const colors = useLandscapeColors();

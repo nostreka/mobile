@@ -219,6 +219,7 @@ export function TetMatterCard({
                   key={`${result}/${file.id}`}
                   file={file}
                   messageId={result}
+                  spaceId={matter.spaceId}
                   disabled={disabled}
                 />
               ))

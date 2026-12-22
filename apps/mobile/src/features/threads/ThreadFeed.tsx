@@ -223,7 +223,12 @@ import {
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import {
+  downloadAndShareAttachment,
+  downloadAttachmentForPreview,
+} from "../../lib/attachmentDownload";
+import { SaveToSpace } from "../../nostreka/SaveToSpace";
+import { noteName, type SpaceSave } from "../../nostreka/spaceFiles";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { splitMarkdownDetails } from "../../lib/markdownDetails";
 import { markdownReferenceDefinitions, withReferenceDefinitions } from "../../lib/markdownDocument";
@@ -344,7 +349,12 @@ import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
-import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
+import {
+  assetEnvironment,
+  refreshAssetUrl,
+  useAssetUrl,
+  useRefreshAssetUrl,
+} from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import {
   environmentSession,
@@ -777,7 +787,7 @@ function MessageAttachmentImage(props: {
   const { resource } = previewSource;
   const sourceIdentifier = filePreviewSourceIdentifier(previewSource);
   const { uri, failed, retry } = useAssetUrl(props.environmentId, resource);
-  const refreshAssetUrl = useRefreshAssetUrl(props.environmentId, resource);
+  const refreshImageUrl = useRefreshAssetUrl(props.environmentId, resource);
   const retriedImage = useRef(false);
   const { handoff } = props;
   const source =
@@ -805,7 +815,7 @@ function MessageAttachmentImage(props: {
             className="items-center gap-1 p-2"
             onPress={() => {
               retry();
-              void refreshAssetUrl();
+              void refreshImageUrl();
             }}
           >
             <Text className="text-sm text-foreground-muted">{gt`Image unavailable`}</Text>
@@ -837,7 +847,7 @@ function MessageAttachmentImage(props: {
         onError={() => {
           if (retriedImage.current) return;
           retriedImage.current = true;
-          void refreshAssetUrl();
+          void refreshImageUrl();
         }}
       />
     </PresentationSource>
@@ -850,6 +860,45 @@ function isImageAttachment(attachment: ChatAttachment): attachment is ChatImageA
 
 function isFileAttachment(attachment: ChatAttachment): attachment is ChatFileAttachment {
   return attachment.type === "file";
+}
+
+const attachmentSave = (
+  environmentId: EnvironmentId,
+  attachment: ChatImageAttachment | ChatFileAttachment,
+): SpaceSave => ({
+  name: attachment.name,
+  async load(signal) {
+    const { id: attachmentId, name: fileName, mimeType } = attachment;
+    const resource = { _tag: "attachment", attachmentId, fileName, mimeType } as const;
+    const url = await refreshAssetUrl(environmentId, resource, signal);
+    return url === null ? null : downloadAttachmentForPreview({ url, attachment, signal });
+  },
+});
+
+/** Every message offers its text and each attachment, whoever sent it. */
+function MessageSave({
+  environmentId,
+  threadId,
+  text,
+  attachments = [],
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly text: string;
+  readonly attachments?: ReadonlyArray<ChatAttachment>;
+}) {
+  const m = useMessages();
+  const files = attachments.filter((file) => isImageAttachment(file) || isFileAttachment(file));
+  if (!text.trim() && !files.length) return null;
+  return (
+    <SaveToSpace
+      source={{ environmentId, threadId }}
+      items={() => [
+        ...(text.trim() ? [{ name: noteName(text, m(msg("Message"))), text }] : []),
+        ...files.map((file) => attachmentSave(environmentId, file)),
+      ]}
+    />
+  );
 }
 
 function isMediaAttachment(attachment: ChatAttachment): boolean {
@@ -2198,6 +2247,8 @@ type AssistantMessageRowProps = {
   readonly formatMessageTime: (input: string) => string;
   readonly iconSubtleColor: string | ColorValue;
   readonly replyActionSize: { readonly button: number; readonly icon: number };
+  /** An earlier reply of the turn, which has no other actions. */
+  readonly savable: boolean;
 };
 
 /**
@@ -2271,6 +2322,12 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
           />
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text={renderedText}
+            attachments={attachments}
+          />
           {message.projectedItem ? (
             <AssistantForkButton
               environmentId={props.environmentId}
@@ -2290,6 +2347,15 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
             {props.formatMessageTime(message.updatedAt)}
           </Text>
+        </View>
+      ) : props.savable ? (
+        <View className="-ml-2 flex-row items-center">
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text={renderedText}
+            attachments={attachments}
+          />
         </View>
       ) : null}
     </Animated.View>
@@ -2519,6 +2585,13 @@ function renderFeedEntry(
             skills={props.skills}
           />
         </MarkdownImageAvailableWidthContext>
+        <View className="-ml-2 flex-row items-center">
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text={entry.text}
+          />
+        </View>
       </View>
     );
   }
@@ -2532,6 +2605,14 @@ function renderFeedEntry(
           onPressPreview={props.onPressPreview}
           onPlaybackStart={props.onPlaybackStart}
         />
+        <View className="-ml-2 flex-row items-center">
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text=""
+            attachments={[entry.attachment]}
+          />
+        </View>
       </View>
     );
   }
@@ -3108,6 +3189,14 @@ function renderFeedEntry(
                   tintColor={iconSubtleColor}
                 />
               ) : null}
+              {!entry.pendingMessage || entry.acknowledged ? (
+                <MessageSave
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  text={replaceComposerContextReferences(renderedText, (ref) => ref.label)}
+                  attachments={attachments}
+                />
+              ) : null}
             </View>
           ) : null}
         </Animated.View>
@@ -3124,6 +3213,8 @@ function renderFeedEntry(
         threadTitle={props.threadTitle}
         attachments={attachments}
         showAssistantMeta={showAssistantMeta}
+        // While the turn runs, only files get the action, so passing remarks stay compact.
+        savable={!message.streaming && (!assistantTurnStillInProgress || attachments.length > 0)}
         failedRun={Boolean(message.runId && props.failedRunIds.has(message.runId))}
         markdownContentWidth={props.markdownContentWidth}
         markdownStyles={styles}

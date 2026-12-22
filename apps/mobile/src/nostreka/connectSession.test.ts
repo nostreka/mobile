@@ -25,6 +25,7 @@ import {
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
 import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
+import { StorageRoutes } from "./storageRoutes";
 
 function makeMemoryProfileStore(initial: PersistedMobileProfileRecord | null = null) {
   let value = initial;
@@ -126,8 +127,12 @@ function makeFakeHelloChannel(helloReply: Record<string, unknown>): ConnectChann
     },
     relayOnly() {},
     async send(message) {
-      const msg = message as { readonly id?: number; readonly hello?: boolean };
-      if (msg.hello === true && typeof msg.id === "number") {
+      const msg = message as {
+        readonly id?: number;
+        readonly hello?: boolean;
+        readonly action?: string;
+      };
+      if ((msg.hello === true || msg.action === "hello") && typeof msg.id === "number") {
         queueMicrotask(() => channel.onmessage?.({ id: msg.id, ...helloReply }));
       }
     },
@@ -561,8 +566,10 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           salt: "https://connect.nos.re",
         };
 
+        const storageRoutes = new StorageRoutes();
         const session = createNostrekaConnectSession({
           router: createNostrekaHostRouter(),
+          storage: storageRoutes,
           profileStore: profileStore.store,
           sentinelStore: sentinelStore.store,
           autoReconnect: false,
@@ -611,7 +618,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             const ch = makeFakeHelloChannel(
               route.service === "host"
                 ? { host: { environmentId: "env-draugr", name: "Draugr" } }
-                : { tet: { owner: "kacper", homeEnvironmentId: "env-athena" } },
+                : route.service === "storage"
+                  ? { ok: true, value: { storage: 1, hostId: "env-nas" } }
+                  : { tet: { owner: "kacper", homeEnvironmentId: "env-athena" } },
             );
             opened.push({ service: route.service, background: options?.background === true });
             queueMicrotask(() => options?.onopen?.(ch));
@@ -667,7 +676,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           { service: "host", background: true },
           { service: "host", background: true },
         ]);
-        currentRoutes = [storage];
+        currentRoutes = [{ ...storage, mode: "control" }];
         const removed = Promise.withResolvers<void>();
         const unsubscribe = session.subscribe((snapshot) => {
           if (!snapshot.tetGrant && !snapshot.authorizedHosts.length) removed.resolve();
@@ -678,6 +687,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         expect(session.getSnapshot().phase).toBe("connected");
         expect(profileStore.deleteCount).toBe(0);
         expect(session.getRegistrations()).toHaveLength(0);
+        expect(
+          yield* Effect.promise(() => storageRoutes.use("env-nas", async () => "reachable")),
+        ).toBe("reachable");
 
         yield* Fiber.interrupt(fiber);
         expect(emissions.length).toBeGreaterThanOrEqual(1);
