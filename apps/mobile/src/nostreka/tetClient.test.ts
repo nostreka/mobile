@@ -471,6 +471,8 @@ describe("NostrekaTetClient", () => {
       version: 1,
       threads: [{ environmentId: HOME, threadId: "tet-thread" }],
       helpers: [],
+      private: [],
+      isolated: [],
     });
 
     const follow = client.followContact();
@@ -649,7 +651,13 @@ describe("NostrekaTetClient", () => {
       value: { homeEnvironmentId: HOME, available: true, spaces: [], contact: null },
     });
     await learned;
-    expect(storage.value).toEqual({ version: 1, threads: [], helpers: [] });
+    expect(storage.value).toEqual({
+      version: 1,
+      threads: [],
+      helpers: [],
+      private: [],
+      isolated: [],
+    });
     releaseLoad();
 
     const sending = client.sendTet({
@@ -702,23 +710,33 @@ describe("NostrekaTetClient", () => {
       draftStorage: makeMemoryStorage().store,
     });
     const ref = (threadId: string) => ({ environmentId: "work", threadId });
-    const catalog = { homeEnvironmentId: HOME, available: true, spaces: [], contact: CONTACT };
+    const catalog = {
+      homeEnvironmentId: HOME,
+      available: true,
+      spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false, seesOthers: false }],
+      contact: CONTACT,
+    };
     client.start();
     (await tet.nextChanges()).answer(200, { revision: "r1" });
     (await tet.next()).answer(200, {
       value: {
         ...catalog,
         assignments: [
-          { ref: ref("own") },
-          { ref: ref("private"), helper: { added: false } },
-          { ref: ref("added"), helper: { added: true } },
-          { ref: ref("other-space"), hiddenHelper: true },
+          { ref: ref("own"), spaceId: "personal" },
+          { ref: ref("masked"), spaceId: "secret" },
+          { ref: ref("private"), spaceId: "personal", helper: { added: false } },
+          { ref: ref("added"), spaceId: "personal", helper: { added: true } },
+          { ref: ref("other-space"), spaceId: "personal", hiddenHelper: true },
         ],
       },
     });
     const feed = await tet.nextChanges();
     expect(feed.params).toEqual({ after: "r1" });
     expect(client.getSnapshot().helperThreads).toEqual([ref("private"), ref("other-space")]);
+    expect(client.getSnapshot()).toMatchObject({
+      privateThreads: [ref("masked")],
+      isolatedThreads: [ref("masked")],
+    });
     // A list leaves the helper out, and its card can still open it.
     expect(canOpenWorkThread(client.getSnapshot(), "work", "private")).toBe(true);
 
@@ -726,7 +744,10 @@ describe("NostrekaTetClient", () => {
     const changed = await tet.nextChanges();
     changed.answer(200, { revision: "r2" });
     (await tet.next()).answer(200, {
-      value: { ...catalog, assignments: [{ ref: ref("private"), helper: { added: true } }] },
+      value: {
+        ...catalog,
+        assignments: [{ ref: ref("private"), spaceId: "personal", helper: { added: true } }],
+      },
     });
     await tet.nextChanges();
     expect(client.getSnapshot().helperThreads).toEqual([]);

@@ -36,6 +36,10 @@ export interface TetSpace {
   readonly id: string;
   readonly name?: string;
   readonly archived?: boolean;
+  /** False for a private Space, whose titles stay out of lists that mix Spaces. */
+  readonly visibleToOthers?: boolean;
+  /** False for a Space kept apart, where the person's own rules stay out of new messages. */
+  readonly seesOthers?: boolean;
 }
 
 export interface TetIntegrationAction {
@@ -88,6 +92,7 @@ export interface TetCatalog {
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
   readonly assignments?: ReadonlyArray<{
     readonly ref: TetThreadRef;
+    readonly spaceId: string;
     readonly hiddenHelper?: boolean;
     readonly helper?: { readonly added: boolean };
   }>;
@@ -171,6 +176,10 @@ export interface NostrekaTetSnapshot {
   readonly contactThreadsReady: boolean;
   /** Tet's private helper threads, saved like `contactThreads`. Lists hide them; links open them. */
   readonly helperThreads: ReadonlyArray<TetThreadRef>;
+  /** Threads of private Spaces, saved so their titles never show before the first catalog. */
+  readonly privateThreads: ReadonlyArray<TetThreadRef>;
+  /** Threads whose messages leave the person's own rules out; saved for sending without Tet. */
+  readonly isolatedThreads: ReadonlyArray<TetThreadRef>;
   readonly contact: TetContactState;
 }
 
@@ -441,15 +450,31 @@ function threadRefs(value: unknown): ReadonlyArray<TetThreadRef> {
 
 function storedThreads(value: unknown) {
   if (typeof value !== "object" || value === null) return null;
-  const { version, threads, helpers } = value as Record<string, unknown>;
+  const { version, threads, helpers, private: hidden, isolated } = value as Record<string, unknown>;
   if (version !== 1 || !Array.isArray(threads)) return null;
-  return { contacts: threadRefs(threads), helpers: threadRefs(helpers) };
+  return {
+    contactThreads: threadRefs(threads),
+    helperThreads: threadRefs(helpers),
+    privateThreads: threadRefs(hidden),
+    isolatedThreads: threadRefs(isolated),
+  };
 }
 
-const hiddenHelpers = (catalog: TetCatalog) =>
-  (catalog.assignments ?? []).flatMap(({ ref, helper, hiddenHelper }) =>
-    hiddenHelper || helper?.added === false ? [ref] : [],
+function threadPlacement({ assignments = [], spaces }: TetCatalog) {
+  const masked = new Set(spaces.flatMap((s) => (s.visibleToOthers === false ? [s.id] : [])));
+  const shared = new Set(
+    spaces.flatMap((s) => (s.archived || s.seesOthers === false ? [] : [s.id])),
   );
+  const helperThreads: TetThreadRef[] = [];
+  const privateThreads: TetThreadRef[] = [];
+  const isolatedThreads: TetThreadRef[] = [];
+  for (const { ref, spaceId, helper, hiddenHelper } of assignments) {
+    if (hiddenHelper || helper?.added === false) helperThreads.push(ref);
+    else if (masked.has(spaceId)) privateThreads.push(ref);
+    if (spaceId !== "personal" && !shared.has(spaceId)) isolatedThreads.push(ref);
+  }
+  return { helperThreads, privateThreads, isolatedThreads };
+}
 
 const sameThreads = (left: ReadonlyArray<TetThreadRef>, right: ReadonlyArray<TetThreadRef>) =>
   left.length === right.length &&
@@ -545,6 +570,8 @@ export class NostrekaTetClient {
     contactThreads: [],
     contactThreadsReady: false,
     helperThreads: [],
+    privateThreads: [],
+    isolatedThreads: [],
     contact: IDLE_CONTACT,
   };
   #started = false;
@@ -592,6 +619,11 @@ export class NostrekaTetClient {
 
   isTetContactThread(environmentId: string, threadId: string): boolean {
     return isTetContactThreadIn(this.#snapshot.contactThreads, environmentId, threadId);
+  }
+
+  /** Gives a thread that is about to start its Space, and the ID it must use. */
+  async reserveThread(environmentId: string, spaceId: string) {
+    return (await this.call<TetSeszatRef>("reserve", spaceId, { environmentId })).threadId;
   }
 
   readonly subscribeDrafts = (listener: () => void) => {
@@ -805,7 +837,7 @@ export class NostrekaTetClient {
     if (generation !== this.#generation) return catalog;
     const contact = threadRef(catalog.contact);
     this.#update({ catalog });
-    this.#setThreads(contact === null ? [] : [contact], hiddenHelpers(catalog));
+    this.#setThreads(contact === null ? [] : [contact], threadPlacement(catalog));
     return catalog;
   }
 
@@ -1193,24 +1225,47 @@ export class NostrekaTetClient {
     const generation = this.#generation;
     const stored = storedThreads(await this.#storage.load().catch(() => null));
     if (generation !== this.#generation || this.#liveContactThreads) return;
-    this.#update({
-      contactThreads: stored?.contacts ?? [],
-      helperThreads: stored?.helpers ?? [],
-      contactThreadsReady: true,
-    });
+    this.#update({ ...stored, contactThreadsReady: true });
   }
 
-  #setThreads(contacts: ReadonlyArray<TetThreadRef>, helpers = this.#snapshot.helperThreads): void {
+  #setThreads(
+    contactThreads: ReadonlyArray<TetThreadRef>,
+    {
+      helperThreads,
+      privateThreads,
+      isolatedThreads,
+    }: Pick<
+      NostrekaTetSnapshot,
+      "helperThreads" | "privateThreads" | "isolatedThreads"
+    > = this.#snapshot,
+  ): void {
     const wasLive = this.#liveContactThreads;
     this.#liveContactThreads = true;
+    const current = this.#snapshot;
     const changed =
-      !sameThreads(contacts, this.#snapshot.contactThreads) ||
-      !sameThreads(helpers, this.#snapshot.helperThreads);
-    if (changed || !this.#snapshot.contactThreadsReady)
-      this.#update({ contactThreads: contacts, helperThreads: helpers, contactThreadsReady: true });
+      !sameThreads(contactThreads, current.contactThreads) ||
+      !sameThreads(helperThreads, current.helperThreads) ||
+      !sameThreads(privateThreads, current.privateThreads) ||
+      !sameThreads(isolatedThreads, current.isolatedThreads);
+    if (changed || !current.contactThreadsReady)
+      this.#update({
+        contactThreads,
+        helperThreads,
+        privateThreads,
+        isolatedThreads,
+        contactThreadsReady: true,
+      });
     // The first live answer also replaces a saved copy that has not finished loading.
     if (changed || !wasLive) {
-      void this.#storage.save({ version: 1, threads: contacts, helpers }).catch(() => undefined);
+      void this.#storage
+        .save({
+          version: 1,
+          threads: contactThreads,
+          helpers: helperThreads,
+          private: privateThreads,
+          isolated: isolatedThreads,
+        })
+        .catch(() => undefined);
     }
   }
 
@@ -1229,6 +1284,8 @@ export class NostrekaTetClient {
       current.catalog !== null ||
       current.contactThreads.length > 0 ||
       current.helperThreads.length > 0 ||
+      current.privateThreads.length > 0 ||
+      current.isolatedThreads.length > 0 ||
       current.contact !== IDLE_CONTACT
     ) {
       this.#update({
@@ -1236,6 +1293,8 @@ export class NostrekaTetClient {
         catalog: null,
         contactThreads: [],
         helperThreads: [],
+        privateThreads: [],
+        isolatedThreads: [],
         contactThreadsReady: true,
         contact: IDLE_CONTACT,
       });

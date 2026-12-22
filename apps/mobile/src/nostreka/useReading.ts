@@ -52,6 +52,35 @@ export function useHiddenTetThreads() {
   return useSyncExternalStore(nostrekaTetClient.subscribe, hiddenThreads);
 }
 
+const placementKey = (environmentId: string, threadId: string) =>
+  JSON.stringify([environmentId, threadId]);
+
+/** Where each thread belongs, by the home's catalog. A thread without a record is Personal. */
+export function useThreadSpaces() {
+  const { catalog, privateThreads } = useSyncExternalStore(
+    nostrekaTetClient.subscribe,
+    nostrekaTetClient.getSnapshot,
+  );
+  const spaces = catalog?.spaces.filter((space) => !space.archived) ?? [];
+  const byId = new Map(catalog?.spaces.map((space) => [space.id, space]));
+  const placement = new Map(
+    catalog?.assignments?.map(({ ref, spaceId }) => [
+      placementKey(ref.environmentId, ref.threadId),
+      spaceId,
+    ]),
+  );
+  const masked = new Set(
+    privateThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
+  );
+  return {
+    spaces,
+    spaceOf: (environmentId: string, threadId: string) =>
+      byId.get(placement.get(placementKey(environmentId, threadId)) ?? "personal"),
+    isPrivate: (environmentId: string, threadId: string) =>
+      masked.has(placementKey(environmentId, threadId)),
+  };
+}
+
 const hostConnections = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
   return get(workspaceConnections.environmentsAtom).map((host) => {

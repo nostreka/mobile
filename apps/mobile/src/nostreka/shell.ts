@@ -115,10 +115,17 @@ export function timeline(
   filter: TimelineFilter,
   query: string,
   state: (id: string) => ReadingState,
+  isPrivate: (environmentId: string, threadId: string) => boolean = () => false,
 ) {
   const search = query.trim().toLocaleLowerCase();
   const rows = threads
-    .filter((thread) => !thread.archivedAt && thread.title.toLocaleLowerCase().includes(search))
+    .filter(
+      (thread) =>
+        !thread.archivedAt &&
+        (!search ||
+          (thread.title.toLocaleLowerCase().includes(search) &&
+            !isPrivate(thread.environmentId, thread.id))),
+    )
     .map((thread) => {
       const status = resolveThreadListStatus(thread);
       const date = resolveThreadActivityTimestamp(thread) ?? thread.updatedAt;
@@ -146,7 +153,8 @@ export function timeline(
                 : hasUnseenCompletion(thread)
                   ? "unread"
                   : null;
-      return { thread, date, time: Date.parse(date), value, questions, running } as const;
+      const masked = isPrivate(thread.environmentId, thread.id);
+      return { thread, date, time: Date.parse(date), value, questions, running, masked } as const;
     });
   return {
     questions: rows.filter((row) => row.questions).length,

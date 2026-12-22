@@ -28,7 +28,8 @@ import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilte
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
 import { nostrekaTetClient, tetWaiting } from "./tetClient";
-import { useHiddenTetThreads, useOfflineWindow, useReading } from "./useReading";
+import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
+import { Menu } from "../components/ui/Menu";
 
 function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
@@ -97,7 +98,16 @@ export function Timeline({
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const fullSearch =
     search?.trim() && hosts.some((host) => state(host.environmentId) === "live") && hidden !== null;
-  const list = timeline(available, search === null ? filter : "all", search ?? "", state);
+  const { spaces, spaceOf, isPrivate } = useThreadSpaces();
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  // A Space that was archived or removed since stops filtering.
+  const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
+  const inSpaces = spaceIds.length
+    ? available.filter((thread) =>
+        spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
+      )
+    : available;
+  const list = timeline(inSpaces, search === null ? filter : "all", search ?? "", state, isPrivate);
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const now = useNowMinuteMs(visible);
   const formatTime = useMessageTimeFormatter();
@@ -143,6 +153,68 @@ export function Timeline({
                 },
               ]}
             >{gt`Threads`}</Text>
+          }
+          action={
+            spaces.length > 1 ? (
+              <Menu
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={
+                  spaceIds.length
+                    ? gt`Filter by Space, ${{ count: spaceIds.length }} selected`
+                    : gt`Filter by Space`
+                }
+                actions={[
+                  {
+                    id: "",
+                    title: gt`All Spaces`,
+                    state: spaceIds.length ? ("off" as const) : ("on" as const),
+                  },
+                  ...spaces.map((space) => ({
+                    id: space.id,
+                    title: space.name ?? space.id,
+                    state: spaceIds.includes(space.id) ? ("on" as const) : ("off" as const),
+                  })),
+                ]}
+                onPressAction={({ nativeEvent: { event } }) =>
+                  setChosen(
+                    !event
+                      ? []
+                      : spaceIds.includes(event)
+                        ? spaceIds.filter((id) => id !== event)
+                        : [...spaceIds, event],
+                  )
+                }
+              >
+                <View
+                  style={[
+                    styles.spaces,
+                    { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
+                  ]}
+                >
+                  <SymbolView
+                    name="line.3.horizontal.decrease"
+                    size={16}
+                    tintColor={spaceIds.length ? colors.accent : colors.text}
+                  />
+                  {spaceIds.length ? (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: colors.accent,
+                        fontSize: 13,
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      }}
+                    >
+                      {spaceIds.length === 1
+                        ? spaces.find((space) => space.id === spaceIds[0])?.name
+                        : spaceIds.length}
+                    </Text>
+                  ) : null}
+                </View>
+              </Menu>
+            ) : null
           }
         >
           <View
@@ -242,7 +314,7 @@ export function Timeline({
           renderScrollComponent={NativeScrollView}
           key={section}
           initialScrollOffset={start}
-          extraData={{ colors, now, hosts, window }}
+          extraData={{ colors, now, hosts, window, spaceOf }}
           data={list.rows}
           keyExtractor={({ thread }) => JSON.stringify([thread.environmentId, thread.id])}
           keyboardShouldPersistTaps="handled"
@@ -291,7 +363,8 @@ export function Timeline({
               </Text>
             )
           }
-          renderItem={({ item: { thread, date, time, value }, index }) => {
+          renderItem={({ item: { thread, date, time, value, masked }, index }) => {
+            const space = spaceOf(thread.environmentId, thread.id);
             const day = new Date(time);
             const dateKey = day.toDateString();
             const first =
@@ -421,14 +494,17 @@ export function Timeline({
                         letterSpacing: -0.3,
                       }}
                     >
-                      {thread.title}
+                      {masked ? gt`Private thread` : thread.title}
                     </Text>
                     <View style={styles.meta}>
                       <Text
                         numberOfLines={1}
                         style={{ color: colors.muted, fontSize: 12, lineHeight: 15, flexShrink: 1 }}
                       >
-                        {host?.environmentLabel ?? thread.environmentId}
+                        {[
+                          host?.environmentLabel ?? thread.environmentId,
+                          ...(space && space.id !== "personal" && !masked ? [space.name] : []),
+                        ].join(" · ")}
                       </Text>
                       {status ? (
                         <>
@@ -521,6 +597,17 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 24,
     borderWidth: 1,
+  },
+  spaces: {
+    minWidth: 44,
+    maxWidth: 150,
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 22,
   },
   filter: {
     flex: 1,
