@@ -5,6 +5,7 @@ export interface ReviewSectionMenu {
   readonly branchChanges: ReviewSectionItem | null;
   readonly latestTurn: ReviewSectionItem | null;
   readonly turns: ReadonlyArray<ReviewSectionItem>;
+  readonly commits: ReadonlyArray<ReviewSectionItem>;
 }
 
 export function buildReviewSectionMenu(
@@ -17,5 +18,6 @@ export function buildReviewSectionMenu(
     branchChanges: sections.find((section) => section.kind === "branch-range") ?? null,
     latestTurn: turns[0] ?? null,
     turns,
+    commits: sections.filter((section) => section.kind === "commits"),
   };
 }

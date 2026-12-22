@@ -13706,7 +13706,7 @@
   "a8085dafb74a001e": "Connect a computer to send",
   "524eb5c3904fdee3": "このスレッドのSpace",
   "bb3d45845cb2f870": "個人用",
-  "bc6d7c6f8a892c2c": "Computer",
+  "bc6d7c6f8a892c2c": "コンピューター",
   "1b906b2cf4fbeeca": "このSpaceで開始できませんでした",
   "5d0fbde1c923801f": "TetがSpaceを確認できませんでした。下書きは残っています。",
   "04dabc257b87d035": [
@@ -13715,7 +13715,6 @@
     " 経由でコンピューターに接続すると、各ステップの所要時間、エラーの種類、このアプリセッションの ID、アプリのバージョンを Nostreka AI チームに送信します。トレースにスレッド、プロンプト、コードは含まれません。"
   ],
   "995e0ac3e7b7edc9": "アプリがクラッシュしたりエラーが発生したりすると、エラーメッセージ、スタックトレース、アプリのバージョン、デバイスのモデルと OS のバージョンを Nostreka AI チームに送信します。起動のたびに起動時間も送信します。レポートにはこのインストール固有のランダムな ID が含まれます。",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -13740,11 +13739,11 @@
   "8654be2ea857e6fc": "詳細を確認中…",
   "79c76abeed1d8415": "待機しています…",
   "0c74d1bfbb308dbd": "Answer",
-  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "658c1f27d6120ed9": "操作を確認できませんでした。もう一度お試しください。",
   "a6d0258de07f842a": "連携からの質問",
   "19664df1b3a6ccd9": ["期限: ", ["time"]],
   "c56a4580f0c9da13": "Connect to give this device access to Tet.",
-  "d99136a4ca38b013": "Access denied",
+  "d99136a4ca38b013": "アクセスが拒否されました",
   "047f62321e538983": "Reconnect to refresh",
   "13de75e54231d1f7": "Live",
   "57ac536acf916851": ["バックグラウンド · ", ["topic"]],
@@ -13776,11 +13775,9 @@
   "449d7c48b8113f6a": "今日",
   "481c4287ed5320ed": "昨日",
   "4ad878e8511ebf78": "プライベートスレッド",
-  "02f197645a3b43fa": "Incomplete history",
-  "a6ad4bd4a7fdbbef": "Locations",
+  "02f197645a3b43fa": "履歴が不完全です",
+  "a6ad4bd4a7fdbbef": "場所",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
@@ -13972,5 +13969,32 @@
   "305ed6de28550f37": "Tetに送信しました。メモリの更新を待っています。",
   "d324b09482ed9f0c": "元の依頼",
   "180a160f89d51b43": "参照元",
-  "d95195a20528499e": "訂正"
+  "d95195a20528499e": "訂正",
+  "323a1513e37d3556": "このデバイスはブロックされました。",
+  "2a7e5f2f2050bbbc": "このデバイスからのアクセスは取り消されました。",
+  "beed55f0aeddeb10": "リレーの上限に達しました",
+  "254fdf284fcc98e3": ["リレーの上限に達しました（", ["time"], " まで）"],
+  "c5cb73cf301cea74": "直接接続",
+  "69f78dbf16f6988e": "リレー",
+  "0982a550ebdbe38b": [["computer"], " への接続を再試行"],
+  "fd60fc60a3065acd": "場所",
+  "a85b47a3f605095c": "コミット",
+  "d3cc9d703c9bc46d": "最後のコミット以降の変更です。このスレッド以外の作業も含まれます。",
+  "18b7490b049e394e": "追加後のコミット",
+  "1bd7b1ed9b418fd2": "追加前の変更",
+  "9ac1793a6d2941fe": "最後のスナップショット",
+  "65bf38da0570ca0d": [["ref"], " 以降のコミット"],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のコミット"]
+      }
+    ]
+  ],
+  "146520b52fc8d0d7": "測定値なし",
+  "48f9e43d3a1bdfdf": "負荷を確認中…",
+  "565531ce25577f90": ["CPU ", ["cpu"]],
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
 }

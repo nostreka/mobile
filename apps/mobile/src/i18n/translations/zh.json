@@ -13323,7 +13323,7 @@
   "a8085dafb74a001e": "Connect a computer to send",
   "524eb5c3904fdee3": "此线程的 Space",
   "bb3d45845cb2f870": "个人",
-  "bc6d7c6f8a892c2c": "Computer",
+  "bc6d7c6f8a892c2c": "计算机",
   "1b906b2cf4fbeeca": "无法在此 Space 中开始",
   "5d0fbde1c923801f": "Tet 未确认该 Space。你的草稿仍在这里。",
   "04dabc257b87d035": [
@@ -13332,7 +13332,6 @@
     " 连接到电脑时，会向 Nostreka AI 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
   ],
   "995e0ac3e7b7edc9": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 Nostreka AI 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -13357,11 +13356,11 @@
   "8654be2ea857e6fc": "正在核对细节…",
   "79c76abeed1d8415": "等待中…",
   "0c74d1bfbb308dbd": "Answer",
-  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "658c1f27d6120ed9": "无法确认操作。请重试。",
   "a6d0258de07f842a": "来自集成的问题",
   "19664df1b3a6ccd9": ["到期时间：", ["time"]],
   "c56a4580f0c9da13": "Connect to give this device access to Tet.",
-  "d99136a4ca38b013": "Access denied",
+  "d99136a4ca38b013": "访问被拒绝",
   "047f62321e538983": "Reconnect to refresh",
   "13de75e54231d1f7": "Live",
   "57ac536acf916851": ["后台进行中 · ", ["topic"]],
@@ -13393,11 +13392,9 @@
   "449d7c48b8113f6a": "今天",
   "481c4287ed5320ed": "昨天",
   "4ad878e8511ebf78": "私密线程",
-  "02f197645a3b43fa": "Incomplete history",
-  "a6ad4bd4a7fdbbef": "Locations",
+  "02f197645a3b43fa": "历史记录不完整",
+  "a6ad4bd4a7fdbbef": "位置",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
@@ -13572,5 +13569,32 @@
   "305ed6de28550f37": "已发送给 Tet，正在等待记忆更新。",
   "d324b09482ed9f0c": "原始请求",
   "180a160f89d51b43": "来源",
-  "d95195a20528499e": "更正"
+  "d95195a20528499e": "更正",
+  "323a1513e37d3556": "此设备已被屏蔽。",
+  "2a7e5f2f2050bbbc": "此设备的访问权限已被撤销。",
+  "beed55f0aeddeb10": "已达到中继上限",
+  "254fdf284fcc98e3": ["已达到中继上限，持续到 ", ["time"]],
+  "c5cb73cf301cea74": "直连",
+  "69f78dbf16f6988e": "中继",
+  "0982a550ebdbe38b": ["重试连接 ", ["computer"]],
+  "fd60fc60a3065acd": "位置",
+  "a85b47a3f605095c": "提交",
+  "d3cc9d703c9bc46d": "自上次提交以来的更改，包括此会话之外的工作。",
+  "18b7490b049e394e": "附加后的提交",
+  "1bd7b1ed9b418fd2": "附加前的更改",
+  "9ac1793a6d2941fe": "上次快照",
+  "65bf38da0570ca0d": ["自 ", ["ref"], " 以来的提交"],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个提交"]
+      }
+    ]
+  ],
+  "146520b52fc8d0d7": "无读数",
+  "48f9e43d3a1bdfdf": "正在检查负载…",
+  "565531ce25577f90": ["CPU ", ["cpu"]],
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
 }

@@ -14268,7 +14268,6 @@
     ", it sends the Nostreka team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
   ],
   "995e0ac3e7b7edc9": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the Nostreka team. Each launch also sends startup timings. Reports carry a random ID for this install.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14332,8 +14331,6 @@
   "02f197645a3b43fa": "Incomplete history",
   "a6ad4bd4a7fdbbef": "Locations",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
@@ -14513,5 +14510,33 @@
   "305ed6de28550f37": "Sent to Tet. Waiting for the memory update.",
   "d324b09482ed9f0c": "Original request",
   "180a160f89d51b43": "Source",
-  "d95195a20528499e": "Correct"
+  "d95195a20528499e": "Correct",
+  "323a1513e37d3556": "This device was blocked.",
+  "2a7e5f2f2050bbbc": "Access from this device was revoked.",
+  "beed55f0aeddeb10": "Relay limit reached",
+  "254fdf284fcc98e3": ["Relay limit reached until ", ["time"]],
+  "c5cb73cf301cea74": "Direct",
+  "69f78dbf16f6988e": "Relay",
+  "0982a550ebdbe38b": ["Retry connecting to ", ["computer"]],
+  "fd60fc60a3065acd": "Location",
+  "a85b47a3f605095c": "Commits",
+  "d3cc9d703c9bc46d": "Changes since the last commit, including work outside this thread.",
+  "18b7490b049e394e": "Commits since attach",
+  "1bd7b1ed9b418fd2": "Changes before attach",
+  "9ac1793a6d2941fe": "Last snapshot",
+  "65bf38da0570ca0d": ["Commits since ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit"],
+        "other": [["count"], " commits"]
+      }
+    ]
+  ],
+  "146520b52fc8d0d7": "No reading",
+  "48f9e43d3a1bdfdf": "Checking load…",
+  "565531ce25577f90": ["CPU ", ["cpu"]],
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
 }

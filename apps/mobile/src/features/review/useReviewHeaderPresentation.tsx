@@ -1,6 +1,7 @@
 import { useEnvironmentQuery } from "../../state/query";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
+import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { vcsEnvironment } from "../../state/vcs";
 import { useThreadGitMenuDefinition } from "../threads/ThreadGitControls";
@@ -38,9 +39,12 @@ export function useReviewHeaderPresentation(props: {
         })
       : null,
   );
-  // Selection-based git hooks apply only to reviews of the selected thread.
+  const { selectedThreadCwd: threadCwd } = useSelectedThreadWorktree();
+  // Selection-based git hooks apply only to the selected thread, in its own folder.
   const gitMenuAvailable =
-    selectedThread !== null && String(selectedThread.id) === String(props.threadId);
+    selectedThread !== null &&
+    String(selectedThread.id) === String(props.threadId) &&
+    props.selectedThreadCwd === threadCwd;
   const gitMenu = useThreadGitMenuDefinition({
     environmentId: props.environmentId,
     threadId: props.threadId,

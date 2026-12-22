@@ -22,7 +22,15 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+} from "@t3tools/contracts";
+
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import { push } from "../../nostreka/notifications";
+import { useEnvironmentsWithScope } from "../../state/session";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -112,11 +120,21 @@ interface SettingsListSection {
   readonly rows: readonly SettingsListRow[];
 }
 
+/** Every saved computer is reached through Connect, where a T3 account has no part. */
+function useConnectOnly() {
+  const connections = Object.values(useSavedRemoteConnections().savedConnectionsById);
+  return (
+    connections.length > 0 &&
+    connections.every((connection) => isNostrekaRemoteUrl(connection.httpBaseUrl))
+  );
+}
+
 function ConfiguredSettingsRouteScreen() {
   const gt = useGT();
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const { user } = useUser();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const connectOnly = useConnectOnly();
   const accountLabel = !isLoaded
     ? gt`Checking`
     : !isSignedIn
@@ -126,21 +144,30 @@ function ConfiguredSettingsRouteScreen() {
   return (
     <SettingsList
       connections={[
-        {
-          id: "account",
-          icon: "person.crop.circle",
-          label: gt`T3 Account`,
-          value: accountLabel,
-          disabled: !isLoaded,
-          onPress: openAccount,
-        },
+        // Someone already signed in keeps the way to sign out.
+        ...(connectOnly && !isSignedIn
+          ? []
+          : [
+              {
+                id: "account",
+                icon: "person.crop.circle",
+                label: gt`T3 Account`,
+                value: accountLabel,
+                disabled: !isLoaded,
+                onPress: openAccount,
+              } as const,
+            ]),
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
-        {
-          id: "SettingsNotifications",
-          icon: "bell.badge",
-          label: gt`Notifications`,
-          target: "SettingsNotifications",
-        },
+        ...(connectOnly && !push
+          ? []
+          : [
+              {
+                id: "SettingsNotifications",
+                icon: "bell.badge",
+                label: gt`Notifications`,
+                target: "SettingsNotifications",
+              } as const,
+            ]),
       ]}
     />
   );
@@ -232,6 +259,10 @@ function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
+  const { savedConnectionsById } = useSavedRemoteConnections();
+  const connectOnly = useConnectOnly();
+  const writable = useEnvironmentsWithScope(selectedTargets, AuthSettingsWriteScope);
+  const manageable = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const scopedProjectMembers =
     selectedProject?.members
@@ -253,8 +284,21 @@ function useSettingsIndexSections(): SettingsListSection[] {
     label: string,
     extra?: Pick<SettingsListRow, "disabled" | "value">,
   ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
-  const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
-    page(target, icon, label, { disabled: noServerTargets });
+  // A Connect host usually grants threads only, so a page that cannot change it is left out.
+  const works = (permitted: ReadonlySet<EnvironmentId>) =>
+    noServerTargets
+      ? !connectOnly
+      : selectedTargets.some(
+          ({ environmentId }) =>
+            permitted.has(environmentId) ||
+            !isNostrekaRemoteUrl(savedConnectionsById[environmentId]?.httpBaseUrl ?? ""),
+        );
+  const serverPage = (
+    target: SettingsPageTarget,
+    icon: SettingsListRow["icon"],
+    label: string,
+    permitted = writable,
+  ) => (works(permitted) ? [page(target, icon, label, { disabled: noServerTargets })] : []);
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
     {
@@ -271,8 +315,8 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       title: gt`Agents`,
       rows: [
-        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
-        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+        ...serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`, manageable),
+        ...serverPage("SettingsThreads", "text.bubble", gt`Threads`),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
       ],
     },
@@ -285,17 +329,17 @@ function useSettingsIndexSections(): SettingsListSection[] {
           gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
-        serverPage(
+        ...serverPage(
           "SettingsEnvironmentSourceControl",
           "arrow.triangle.branch",
           gt`Source control & issues`,
         ),
-        serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
+        ...serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
       ],
     },
     {
       rows: [
-        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        ...serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
         page("SettingsLabs", "flask", gt`Labs`),
         page("SettingsAbout", "info.circle", gt`About`),
         page("SettingsArchive", "archivebox", gt`Archive`),

@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { NOSTREKA_CONNECT } from "../../components/brandAssets";
@@ -7,12 +7,22 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { useConnectSession } from "../../nostreka/useConnectSession";
-import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
+import {
+  nostrekaConnectSession as session,
+  type AuthorizedConnectHost,
+} from "../../nostreka/connectSession";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { useNowMinuteMs } from "../../lib/clock";
+import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 
 export function ConnectStatus() {
   const navigation = useNavigation();
   const gt = useGT();
-  const { phase, authorizedHosts, tetGrant } = useConnectSession();
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  const retryEnvironment = useRetryEnvironment();
+  const { phase, authorizedHosts, tetGrant, lastError } = useConnectSession();
+  const now = useNowMinuteMs(authorizedHosts.some((host) => host.relayLimit?.until != null));
   const [busy, setBusy] = useState(false);
   const paired = phase === "connected" || phase === "offline" || phase === "connecting";
   const status =
@@ -36,6 +46,30 @@ export function ConnectStatus() {
     }
     setBusy(false);
   };
+  const connection = ({ online, path, relayLimit }: AuthorizedConnectHost) => {
+    if (!online || phase !== "connected") return gt`Offline`;
+    if (relayLimit && (relayLimit.until === null || relayLimit.until > now)) {
+      if (relayLimit.until === null) return gt`Relay limit reached`;
+      const until = new Date(relayLimit.until);
+      const today = until.toDateString() === new Date(now).toDateString();
+      return gt`Relay limit reached until ${{
+        time: until.toLocaleString(locale, {
+          timeStyle: "short",
+          ...(today ? {} : { dateStyle: "short" }),
+        }),
+      }}`;
+    }
+    return path === "direct"
+      ? gt({ context: "connection route to a computer" })`Direct`
+      : path === "relay"
+        ? gt({ context: "connection route to a computer" })`Relay`
+        : gt`Online`;
+  };
+  const retry = (host: AuthorizedConnectHost) =>
+    void run(async () => {
+      await session.retryHost(host.hostId);
+      if (host.environmentId) await retryEnvironment(host.environmentId);
+    });
   const pair = () => navigation.navigate("ConnectOnboarding");
   const signOut = (again: boolean) =>
     void Dialog.confirm({
@@ -54,10 +88,23 @@ export function ConnectStatus() {
         <Text className="text-base font-t3-bold">{NOSTREKA_CONNECT}</Text>
         <Text className="text-sm text-foreground-muted">{status}</Text>
       </View>
+      {phase === "revoked" && lastError ? (
+        <Text className="text-sm text-foreground-muted">{m(lastError)}</Text>
+      ) : null}
       {authorizedHosts.map((host) => (
-        <Text key={host.hostId}>
-          {host.name} · {host.online ? gt`Online` : gt`Offline`}
-        </Text>
+        <View key={host.hostId} className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text className="shrink">
+            {host.name} · {connection(host)}
+          </Text>
+          {host.relayLimit && phase === "connected" ? (
+            <Button
+              label={gt`Retry`}
+              accessibilityLabel={gt`Retry connecting to ${{ computer: host.name }}`}
+              disabled={busy}
+              onPress={() => retry(host)}
+            />
+          ) : null}
+        </View>
       ))}
       {tetGrant && (
         <Text>
