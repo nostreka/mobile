@@ -41,8 +41,10 @@ const hiddenThreads = () => {
     contactThreads: contacts,
     helperThreads: helpers,
     contactThreadsReady,
+    placementReady,
+    grant,
   } = nostrekaTetClient.getSnapshot();
-  if (!contactThreadsReady) return null;
+  if (!contactThreadsReady || (grant === "online" && !placementReady)) return null;
   if (hidden?.contacts !== contacts || hidden.helpers !== helpers)
     hidden = { contacts, helpers, all: [...contacts, ...helpers] };
   return hidden.all;
@@ -144,8 +146,13 @@ export function useThreadAccess(environmentId: EnvironmentId | undefined) {
 export function useThreadListFilter() {
   const { state } = useReading();
   const hidden = useHiddenTetThreads();
-  return (threads: Parameters<typeof visibleHostThreads>[0]) =>
-    visibleHostThreads(threads, hidden, state);
+  const { isPrivate } = useThreadSpaces();
+  return (threads: Parameters<typeof visibleHostThreads>[0], titled = false) => {
+    const visible = visibleHostThreads(threads, hidden, state);
+    return titled
+      ? visible.filter((thread) => !isPrivate(thread.environmentId, thread.id))
+      : visible;
+  };
 }
 
 export function useCacheLabel(verified: number | null | undefined) {

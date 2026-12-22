@@ -174,6 +174,11 @@ export interface NostrekaTetSnapshot {
    */
   readonly contactThreads: ReadonlyArray<TetThreadRef>;
   readonly contactThreadsReady: boolean;
+  /**
+   * False while a connected home has yet to say which threads are helpers or private and no
+   * saved copy says so either. Lists wait instead of showing them for a moment.
+   */
+  readonly placementReady: boolean;
   /** Tet's private helper threads, saved like `contactThreads`. Lists hide them; links open them. */
   readonly helperThreads: ReadonlyArray<TetThreadRef>;
   /** Threads of private Spaces, saved so their titles never show before the first catalog. */
@@ -453,6 +458,7 @@ function storedThreads(value: unknown) {
   const { version, threads, helpers, private: hidden, isolated } = value as Record<string, unknown>;
   if (version !== 1 || !Array.isArray(threads)) return null;
   return {
+    placementReady: [helpers, hidden, isolated].every(Array.isArray),
     contactThreads: threadRefs(threads),
     helperThreads: threadRefs(helpers),
     privateThreads: threadRefs(hidden),
@@ -460,7 +466,7 @@ function storedThreads(value: unknown) {
   };
 }
 
-function threadPlacement({ assignments = [], spaces }: TetCatalog) {
+function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignments" | "spaces">) {
   const masked = new Set(spaces.flatMap((s) => (s.visibleToOthers === false ? [s.id] : [])));
   const shared = new Set(
     spaces.flatMap((s) => (s.archived || s.seesOthers === false ? [] : [s.id])),
@@ -569,12 +575,14 @@ export class NostrekaTetClient {
     catalog: null,
     contactThreads: [],
     contactThreadsReady: false,
+    placementReady: false,
     helperThreads: [],
     privateThreads: [],
     isolatedThreads: [],
     contact: IDLE_CONTACT,
   };
   #started = false;
+  #background = false;
   // Bumped by sign-out: answers from before it must not restore what it removed.
   #generation = 0;
   #liveContactThreads = false;
@@ -623,7 +631,44 @@ export class NostrekaTetClient {
 
   /** Gives a thread that is about to start its Space, and the ID it must use. */
   async reserveThread(environmentId: string, spaceId: string) {
-    return (await this.call<TetSeszatRef>("reserve", spaceId, { environmentId })).threadId;
+    const generation = this.#generation;
+    const { threadId } = await this.call<TetSeszatRef>("reserve", spaceId, { environmentId });
+    if (generation !== this.#generation) return threadId;
+    // The first message can leave before the home's catalog names this thread.
+    const { catalog, contactThreads, helperThreads, privateThreads, isolatedThreads } =
+      this.#snapshot;
+    const placed = threadPlacement({
+      spaces: catalog?.spaces ?? [],
+      assignments: [{ ref: { environmentId, threadId }, spaceId }],
+    });
+    this.#setThreads(contactThreads, {
+      helperThreads,
+      privateThreads: [...privateThreads, ...placed.privateThreads],
+      isolatedThreads: [...isolatedThreads, ...placed.isolatedThreads],
+    });
+    return threadId;
+  }
+
+  /** Resolves once the saved exclusions are read, so nothing leaves before they apply. */
+  readonly threadsLoaded = () =>
+    new Promise<void>((resolve) => {
+      if (this.#snapshot.contactThreadsReady) return resolve();
+      const stop = this.subscribe(() => {
+        if (!this.#snapshot.contactThreadsReady) return;
+        stop();
+        resolve();
+      });
+    });
+
+  /** Long polls stop in the background and start fresh on return. */
+  setForeground(foreground: boolean) {
+    this.#background = !foreground;
+    if (foreground) {
+      if (this.#snapshot.grant === "online") this.#syncCatalog();
+    } else {
+      this.#catalogRun?.abort();
+      this.#catalogRun = null;
+    }
   }
 
   readonly subscribeDrafts = (listener: () => void) => {
@@ -638,9 +683,11 @@ export class NostrekaTetClient {
 
   async #loadDrafts() {
     const saved = await this.#draftStorage.load().catch(() => null);
-    if (!this.#draftsReady && isDrafts(saved)) {
+    if (isDrafts(saved)) {
       for (const [space, draft] of Object.entries(saved)) {
-        this.#drafts.set(space, { ...draft, answers: new Map(Object.entries(draft.answers)) });
+        // Signed out while this was loading: only the files are left to remove.
+        if (this.#draftsReady) this.#removeFiles(draft);
+        else this.#drafts.set(space, { ...draft, answers: new Map(Object.entries(draft.answers)) });
       }
     }
     this.#draftsReady = true;
@@ -766,12 +813,15 @@ export class NostrekaTetClient {
     this.#release(pending.attachments, spaceId);
   }
 
+  #removeFiles({ attachments = [], pending }: Pick<TetDraft, "attachments" | "pending">) {
+    const files = [...attachments, ...(pending?.attachments ?? [])];
+    for (const file of new Map(files.map((item) => [item.id, item])).values())
+      this.#files.remove(file);
+  }
+
   #clearDrafts() {
     this.#draftsReady = true;
-    for (const { attachments = [], pending } of this.#drafts.values()) {
-      for (const attachment of new Set([...attachments, ...(pending?.attachments ?? [])]))
-        this.#files.remove(attachment);
-    }
+    for (const draft of this.#drafts.values()) this.#removeFiles(draft);
     this.#drafts.clear();
     this.#matterCleanup.clear();
     void this.#draftStorage.delete().catch(() => undefined);
@@ -836,7 +886,7 @@ export class NostrekaTetClient {
     const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal, false);
     if (generation !== this.#generation) return catalog;
     const contact = threadRef(catalog.contact);
-    this.#update({ catalog });
+    this.#update({ catalog, placementReady: true });
     this.#setThreads(contact === null ? [] : [contact], threadPlacement(catalog));
     return catalog;
   }
@@ -1173,7 +1223,7 @@ export class NostrekaTetClient {
     }
     if (grant !== previous) this.#update({ grant });
     if (grant === "online" && previous !== "online") {
-      this.#syncCatalog();
+      if (!this.#background) this.#syncCatalog();
       this.#refreshWork?.();
     }
     if (grant !== "online") {
@@ -1200,7 +1250,16 @@ export class NostrekaTetClient {
             { after },
             run.signal,
             false,
-          );
+          ).catch((error) => {
+            // A home older than the feed refuses the method; a removed grant refuses the read too.
+            if (
+              after === undefined &&
+              isTetCallError(error) &&
+              [400, 403, 404].includes(error.status ?? 0)
+            )
+              return { revision: undefined };
+            throw error;
+          });
           if (revision === undefined || revision !== after) {
             await this.refreshCatalog(run.signal);
             this.#refreshWork?.();
@@ -1211,6 +1270,7 @@ export class NostrekaTetClient {
           attempt = -1;
         } catch (error) {
           if (run.signal.aborted) return;
+          if (!this.#snapshot.placementReady) this.#update({ placementReady: true });
           if (isAccessDenied(error)) return;
           const delay = Math.min(CATALOG_RETRY_MAX_MS, CATALOG_RETRY_BASE_MS * 2 ** attempt);
           await this.#wait(delay, run.signal).catch(() => undefined);

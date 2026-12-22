@@ -751,6 +751,32 @@ describe("NostrekaTetClient", () => {
     });
     await tet.nextChanges();
     expect(client.getSnapshot().helperThreads).toEqual([]);
+
+    // Its first message can leave before the next catalog.
+    const reserved = client.reserveThread("work", "secret");
+    (await tet.next()).answer(200, { value: { source: "seszat", ...ref("fresh") } });
+    expect(await reserved).toBe("fresh");
+    expect(client.getSnapshot()).toMatchObject({
+      privateThreads: [ref("fresh")],
+      isolatedThreads: [ref("fresh")],
+    });
+  });
+
+  it("still reads the catalog of a home that refuses the change feed", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: TET_GRANT }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    client.start();
+    (await tet.nextChanges()).answer(400, { error: "Unknown home request." });
+    const catalog = await tet.next();
+    expect(catalog.method).toBe("catalog");
+    const learned = nextChange(client, () => client.getSnapshot().placementReady);
+    catalog.answer(200, { value: { homeEnvironmentId: HOME, available: true, spaces: [] } });
+    await learned;
   });
 
   it("keeps an attached file for the retry of a message whose delivery is unknown", async () => {

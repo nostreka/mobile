@@ -266,10 +266,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         commandId: CommandId.make(metadata.commandId),
         text,
         attachments: current.attachments,
-        context:
-          spaceId !== "personal" && (!space || space.seesOthers === false)
-            ? { version: 1, records: [], ...current.context, excludePersonalGuidance: true }
-            : current.context,
+        context: current.context,
         modelSelection: model,
         runtimeMode: mode,
         interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

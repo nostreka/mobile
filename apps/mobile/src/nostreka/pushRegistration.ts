@@ -65,6 +65,7 @@ export class PushRegistration implements ConnectPush {
     if (this.#device?.pairingId !== pairingId) {
       this.#publicKey = undefined;
       this.#accepted = false;
+      this.#setState("registering");
       this.#options.publish(null);
     }
     this.#device = { origin, access, pairingId };

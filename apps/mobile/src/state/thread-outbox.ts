@@ -1,4 +1,3 @@
-import { isTetContactThreadIn, nostrekaTetClient } from "../nostreka/tetClient";
 import { appAtomRegistry } from "./atom-registry";
 import { createThreadOutboxManager } from "./thread-outbox-manager";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
@@ -18,14 +17,7 @@ export async function flushThreadOutbox(): Promise<void> {
 }
 
 export function enqueueThreadOutboxMessage(message: QueuedThreadMessage): Promise<void> {
-  const { isolatedThreads } = nostrekaTetClient.getSnapshot();
-  if (!isTetContactThreadIn(isolatedThreads, message.environmentId, message.threadId))
-    return threadOutboxManager.enqueue(message);
-  const context = { version: 1 as const, records: [], ...message.context };
-  return threadOutboxManager.enqueue({
-    ...message,
-    context: { ...context, excludePersonalGuidance: true },
-  });
+  return threadOutboxManager.enqueue(message);
 }
 
 export function confirmThreadOutboxMessageQueued(message: QueuedThreadMessage): Promise<boolean> {

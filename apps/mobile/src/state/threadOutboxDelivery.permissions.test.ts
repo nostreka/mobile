@@ -190,6 +190,7 @@ import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./
 const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueuedMessageIdsAtom));
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
 import { workspaceConnections } from "./workspace";
+import { nostrekaTetClient } from "../nostreka/tetClient";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
   environmentId: EnvironmentId.make("secondary"),
@@ -412,6 +413,22 @@ describe("queued task operation access", () => {
     await runDrain();
     expect(state.start).toHaveBeenCalledOnce();
     expect(remaining()).toEqual([]);
+  });
+
+  it("leaves the person's own rules out of a thread moved to an isolated Space while queued", async () => {
+    await state.manager.enqueue(message());
+    startDelivery();
+    const isolated = vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({
+      ...nostrekaTetClient.getSnapshot(),
+      contactThreadsReady: true,
+      isolatedThreads: [{ environmentId: "secondary", threadId: "thread" }],
+    });
+    state.cleanups.push(() => isolated.mockRestore());
+    setOperateGrant("secondary", true);
+    await runDrain();
+    expect(state.start.mock.lastCall?.[0]).toMatchObject({
+      input: { message: { context: { records: [], excludePersonalGuidance: true } } },
+    });
   });
 
   it("starts one delivery when mounting a thread family changes the rows mid-pass", async () => {
