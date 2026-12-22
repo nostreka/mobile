@@ -5,13 +5,24 @@ import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 import { brandHeading } from "../components/brandAssets";
+import { ComposerAttachmentStrip } from "../components/ComposerAttachmentStrip";
 import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
+import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
+import { ComposerAttachmentButton } from "../features/threads/ComposerAttachmentButton";
+import {
+  pickComposerFiles,
+  pickComposerMedia,
+  type ComposerMediaSource,
+  type DraftComposerAttachment,
+} from "../lib/composerImages";
+import { loadResizeImageAttachments } from "../state/preferences";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { uuidv4 } from "../lib/uuid";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -21,13 +32,17 @@ import { TetAvatar } from "./TetAvatar";
 import {
   conversationRows,
   isTetRejection,
+  matterNeedsReply,
   nostrekaTetClient as tet,
   type TetContactFollow,
   type TetContactQuestion,
+  type TetThreadRef,
 } from "./tetClient";
 import { Action, QuestionFields, useQuestionDraft, styles } from "./TetControls";
-import { TetMatterCard } from "./TetMatterCard";
-import { TetAttachment } from "./TetAttachment";
+import { TetHelperReply } from "./TetHelperReply";
+import { TetHelpers } from "./TetHelpers";
+import { TetIntegrationCard } from "./TetIntegrationCard";
+import { TetMessage } from "./TetMessage";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { useCacheLabel, useOfflineWindow } from "./useReading";
 import { useConnectSession } from "./useConnectSession";
@@ -49,12 +64,14 @@ function TetQuestion({
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const { fields, setFields, answers } = useQuestionDraft(request);
-  const submit = async () => {
-    if (!answers || sending || disabled) return;
+  const respond = async (
+    response: { answers: NonNullable<typeof answers> } | { dismiss: true },
+  ) => {
+    if (sending || disabled) return;
     setSending(true);
     setFailed(false);
     try {
-      await tet.respondTet({ targetThreadId: threadId, requestId: request.id, answers });
+      await tet.respondTet({ targetThreadId: threadId, requestId: request.id, ...response });
       tet.setAnswer(request.id, null);
       setHidden(true);
     } catch {
@@ -86,18 +103,45 @@ function TetQuestion({
       ) : null}
       <View style={styles.actions}>
         <Action label={gt`Hide`} onPress={() => setHidden(true)} />
+        {request.dismissible ? (
+          <Action
+            label={gt`Skip question`}
+            disabled={disabled || sending}
+            onPress={() => void respond({ dismiss: true })}
+          />
+        ) : null}
         <Action
           label={gt`Answer`}
           disabled={disabled || sending || !answers}
-          onPress={() => void submit()}
+          onPress={() => {
+            if (answers) void respond({ answers });
+          }}
         />
       </View>
     </View>
   );
 }
 
+function useActivityLabel(activity: string | undefined) {
+  const gt = useGT();
+  const labels: Record<string, string> = {
+    queued: gt`Queued…`,
+    starting: gt`Starting…`,
+    preparing: gt`Preparing…`,
+    sending: gt`Sending to Tet…`,
+    replying: gt`Preparing a reply…`,
+    web_search: gt`Searching the web…`,
+    ask_memory: gt`Checking memory…`,
+    start_work: gt`Starting a job…`,
+    checking: gt`Checking details…`,
+    waiting: gt`Waiting…`,
+  };
+  const working = gt`Working`;
+  return !activity || activity === "running" ? working : (labels[activity] ?? activity);
+}
+
 export function TetScreen() {
-  const { contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const verified = useOfflineWindow().environments.get(TET_CONTACT_KEY);
   const connected = useConnectSession().phase === "connected";
   const cacheLabel = useCacheLabel(verified?.lastVerifiedAtMs);
@@ -123,7 +167,11 @@ export function TetScreen() {
   const colors = useLandscapeColors();
   const { bottom, left, right } = useSafeAreaInsets();
   const scroll = useSharedValue(0);
-  const { text, pending } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const {
+    text,
+    attachments = [],
+    pending,
+  } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
   const draftsReady = useSyncExternalStore(tet.subscribeDrafts, tet.draftsReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +195,39 @@ export function TetScreen() {
     }
     setBusy(false);
   };
+  const activity = useActivityLabel(page?.activity);
+  const select = useSelectWorkspaceDetail();
+  const [helpers, setHelpers] = useState<{ target?: string; focused?: boolean } | null>(null);
+  const openThread = ({ environmentId, threadId }: TetThreadRef) => {
+    setHelpers(null);
+    select({ name: "Thread", params: { environmentId, threadId } });
+  };
+  const attach = async (
+    pick: (options: { existingCount: number; resizeImages: boolean }) => Promise<{
+      attachments: ReadonlyArray<DraftComposerAttachment>;
+      error: string | null;
+    }>,
+  ) => {
+    const resizeImages = await loadResizeImageAttachments();
+    const existingCount = tet.getDraft().attachments?.length ?? 0;
+    const { attachments: added, error } = await pick({ existingCount, resizeImages });
+    if (added.length) {
+      await tet.addAttachments(added).catch(() => setError(gt`Could not save the draft.`));
+    }
+    if (error) Dialog.alert(gt`Could not attach file`, error);
+  };
+  const pickMedia = (source: ComposerMediaSource) =>
+    attach((options) =>
+      pickComposerMedia({ ...options, source, maxVideoBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES }),
+    );
+  const pickFiles = () =>
+    attach(async (options) => {
+      const { files, error } = await pickComposerFiles({
+        ...options,
+        maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+      });
+      return { attachments: files, error };
+    });
   const send = () => run(() => tet.sendDraft(page?.running === true, uuidv4));
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
@@ -161,7 +242,7 @@ export function TetScreen() {
             : page?.readOnly || page?.archived
               ? gt`Read only`
               : page?.running
-                ? gt`Working`
+                ? activity
                 : gt`Live`;
   const name = "Tet";
   const targetRun = page?.running ? page.steerRunId : null;
@@ -174,24 +255,24 @@ export function TetScreen() {
     target.threadId === threadId
       ? target.requestId
       : undefined;
-  const rows = page ? conversationRows(page, contact.matters) : [];
-  const cardIndex =
+  const rows = page ? conversationRows(page, contact.matters, catalog?.integrationActions) : [];
+  const waiting = page ? contact.matters.filter(matterNeedsReply).length : 0;
+  const working = page
+    ? contact.matters.filter((matter) => matter.state === "working" && !matter.stopping).length
+    : 0;
+  const card =
     requestId && contact.workReady
-      ? rows.findIndex((row) => "matter" in row && row.matter.request?.id === requestId)
-      : -1;
+      ? contact.matters.find((matter) => matter.request?.id === requestId)?.id
+      : undefined;
   const list = useRef<LegendListRef>(null);
   const questions = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const opened = useRef<typeof target>(null);
   useFocusEffect(
     useCallback(() => {
-      if (cardIndex < 0 || !target || opened.current === target) return;
-      const frame = requestAnimationFrame(() => {
-        if (!list.current) return;
-        opened.current = target;
-        void list.current.scrollToIndex({ index: cardIndex, viewOffset: 14, animated: false });
-      });
-      return () => cancelAnimationFrame(frame);
-    }, [cardIndex, target]),
+      if (!card || !target || opened.current === target) return;
+      opened.current = target;
+      setHelpers({ target: card, focused: true });
+    }, [card, target]),
   );
   return (
     <KeyboardAvoidingView
@@ -234,11 +315,10 @@ export function TetScreen() {
         renderScrollComponent={NativeScrollView}
         key={page ? "contact" : "connecting"}
         ref={list}
-        initialScrollAtEnd={cardIndex < 0}
-        initialScrollIndex={cardIndex < 0 ? undefined : { index: cardIndex, viewOffset: 14 }}
+        initialScrollAtEnd
         maintainScrollAtEnd
         maintainVisibleContentPosition
-        extraData={{ disabled, colors, cardIndex }}
+        extraData={{ disabled, live, colors, eventFiles: contact.eventFiles }}
         keyExtractor={(item) => item.id}
         data={rows}
         keyboardShouldPersistTaps="handled"
@@ -258,49 +338,22 @@ export function TetScreen() {
             />
           ) : undefined
         }
-        renderItem={({ item, index }) =>
-          "matter" in item ? (
-            <TetMatterCard
-              key={item.id}
-              matter={item.matter}
-              focused={index === cardIndex}
-              threadId={threadId ?? ""}
-              disabled={disabled || !contact.workReady || !draftsReady || !threadId}
+        renderItem={({ item }) =>
+          "reply" in item ? (
+            <TetHelperReply
+              row={item}
+              disabled={!live}
+              openThread={() => item.matter.thread && openThread(item.matter.thread)}
+              showHelper={() => setHelpers({ target: item.matter.id })}
             />
+          ) : "action" in item ? (
+            <TetIntegrationCard action={item.action} disabled={disabled} />
           ) : (
-            <View
-              style={[
-                styles.message,
-                item.role === "user" && {
-                  backgroundColor: colors.bubble,
-                  alignSelf: "flex-end",
-                  borderRadius: 19,
-                  borderBottomRightRadius: 4,
-                  paddingVertical: 11,
-                  paddingHorizontal: 14,
-                  marginBottom: 18,
-                  maxWidth: "92%",
-                },
-              ]}
+            <TetMessage
+              message={item}
+              files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
+              live={live}
             >
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
-                {item.author} · {new Date(item.createdAt).toLocaleString()}
-              </Text>
-              <Text
-                selectable
-                style={{
-                  color: colors.text,
-                  fontSize: item.role === "user" ? 14.5 : 15,
-                  lineHeight: item.role === "user" ? 21 : 22,
-                  letterSpacing: -0.25,
-                }}
-              >
-                {item.text}
-                {item.streaming ? " ▍" : ""}
-              </Text>
-              {item.files.map((file) => (
-                <TetAttachment key={file.id} file={file} messageId={item.id} disabled={!live} />
-              ))}
               {item.queuedRunId ? (
                 <Action
                   label={gt`Cancel queued message`}
@@ -308,10 +361,44 @@ export function TetScreen() {
                   onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
                 />
               ) : null}
-            </View>
+            </TetMessage>
           )
         }
       />
+      {helpers && threadId ? (
+        <TetHelpers
+          matters={contact.matters}
+          target={helpers.target}
+          focused={helpers.focused === true}
+          threadId={threadId}
+          disabled={disabled || !contact.workReady || !draftsReady}
+          openThread={openThread}
+          onClose={() => setHelpers(null)}
+        />
+      ) : null}
+      {page && contact.matters.length ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setHelpers({})}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 44,
+            paddingHorizontal: 20,
+          }}
+        >
+          <Text style={{ color: colors.text, fontWeight: "600" }}>{gt`Helpers`}</Text>
+          {waiting ? (
+            <Text style={{ color: colors.question, fontWeight: "600" }}>
+              {gt`Waiting for you · ${{ count: waiting }}`}
+            </Text>
+          ) : null}
+          {working ? (
+            <Text style={{ color: colors.accent }}>{gt`In progress · ${{ count: working }}`}</Text>
+          ) : null}
+        </Pressable>
+      ) : null}
       {draftsReady && threadId && page?.requests.length ? (
         <ScrollView
           ref={questions}
@@ -382,6 +469,14 @@ export function TetScreen() {
           </View>
         </View>
       ) : null}
+      {draftsReady && linked && !denied && attachments.length ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
+          <ComposerAttachmentStrip
+            attachments={attachments}
+            onRemove={(id) => tet.removeAttachment(id)}
+          />
+        </View>
+      ) : null}
       {draftsReady && linked && !denied ? (
         <View
           style={[
@@ -399,6 +494,7 @@ export function TetScreen() {
             },
           ]}
         >
+          <ComposerAttachmentButton supportsFiles onPickMedia={pickMedia} onPickFiles={pickFiles} />
           <TextInput
             multiline
             placeholder={gt`Message Tet`}
@@ -416,7 +512,7 @@ export function TetScreen() {
           ) : null}
           <Action
             label={pending && !busy ? gt`Retry` : page?.running ? gt`Queue` : gt`Send`}
-            disabled={disabled || (!pending && !text.trim())}
+            disabled={disabled || (!pending && !text.trim() && !attachments.length)}
             onPress={() => void send()}
           />
         </View>

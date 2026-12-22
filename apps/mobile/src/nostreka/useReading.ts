@@ -16,7 +16,7 @@ import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
 import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
-import { nostrekaTetClient } from "./tetClient";
+import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
 export function useOfflineWindow() {
@@ -29,6 +29,27 @@ const contacts = () => {
 };
 export function useContactThreads() {
   return useSyncExternalStore(nostrekaTetClient.subscribe, contacts);
+}
+
+let hidden: {
+  readonly contacts: readonly TetThreadRef[];
+  readonly helpers: readonly TetThreadRef[];
+  readonly all: readonly TetThreadRef[];
+} | null = null;
+const hiddenThreads = () => {
+  const {
+    contactThreads: contacts,
+    helperThreads: helpers,
+    contactThreadsReady,
+  } = nostrekaTetClient.getSnapshot();
+  if (!contactThreadsReady) return null;
+  if (hidden?.contacts !== contacts || hidden.helpers !== helpers)
+    hidden = { contacts, helpers, all: [...contacts, ...helpers] };
+  return hidden.all;
+};
+/** Tet's own conversation and its private helpers, which thread lists leave out. */
+export function useHiddenTetThreads() {
+  return useSyncExternalStore(nostrekaTetClient.subscribe, hiddenThreads);
 }
 
 const hostConnections = Atom.make((get) => {
@@ -93,9 +114,9 @@ export function useThreadAccess(environmentId: EnvironmentId | undefined) {
 
 export function useThreadListFilter() {
   const { state } = useReading();
-  const contacts = useContactThreads();
+  const hidden = useHiddenTetThreads();
   return (threads: Parameters<typeof visibleHostThreads>[0]) =>
-    visibleHostThreads(threads, contacts, state);
+    visibleHostThreads(threads, hidden, state);
 }
 
 export function useCacheLabel(verified: number | null | undefined) {

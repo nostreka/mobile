@@ -10,6 +10,8 @@ import {
 import { nostrekaHostRouter, type NostrekaHostRouter } from "./hostRouter";
 import type { TetFileInput } from "./remoteClient";
 import { createSandboxJsonStore, type SandboxJsonStore } from "./sandboxStore";
+import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
+import { resolveOwnedComposerAttachmentFileUri } from "../lib/composerAttachmentFiles";
 
 // Tet answers an unchanged contact after about 20 seconds; nostreka's client allows 35.
 const CONTACT_TIMEOUT_MS = 35_000;
@@ -36,6 +38,41 @@ export interface TetSpace {
   readonly archived?: boolean;
 }
 
+export interface TetIntegrationAction {
+  readonly id: string;
+  readonly spaceId: string;
+  readonly status:
+    | "pending"
+    | "running"
+    | "done"
+    | "failed"
+    | "declined"
+    | "expired"
+    | "continued"
+    | "unknown";
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly integration: string;
+  readonly tool: string;
+  readonly summary: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly outcome?: { readonly text?: string; readonly error?: string } | null;
+  /** The integration's own question; its choices replace a plain yes. */
+  readonly input?: {
+    readonly message: string;
+    readonly choices: ReadonlyArray<{
+      readonly label?: string;
+      readonly value: string | boolean;
+    }>;
+  } | null;
+}
+
+/** A hidden Space's action arrives without its content; the owner decides there. */
+type RedactedIntegrationAction = Pick<
+  TetIntegrationAction,
+  "id" | "spaceId" | "status" | "createdAt" | "expiresAt"
+>;
+
 /** The `catalog` fields the phone uses; Tet sends more. */
 export interface TetCatalog {
   readonly homeEnvironmentId: string;
@@ -46,6 +83,14 @@ export interface TetCatalog {
   /** The owner's one Tet conversation, a thread on the home host; absent before the first message. */
   readonly contact?: TetSeszatRef | null;
   readonly contactLastMessageAt?: string;
+  readonly contactWaiting?: boolean;
+  readonly waitingJobs?: ReadonlyArray<TetThreadRef>;
+  readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
+  readonly assignments?: ReadonlyArray<{
+    readonly ref: TetThreadRef;
+    readonly hiddenHelper?: boolean;
+    readonly helper?: { readonly added: boolean };
+  }>;
 }
 
 export interface TetContactFile {
@@ -70,6 +115,8 @@ export interface TetContactMessage {
   readonly eventId?: string;
   /** Set while the message waits in the queue; `cancelQueuedTet` takes it. */
   readonly queuedRunId?: string;
+  readonly reminder?: { readonly late: boolean };
+  readonly update?: { readonly build: number | null; readonly state: string | null };
 }
 
 export interface TetContactQuestion {
@@ -88,7 +135,8 @@ export interface TetContactPage {
   readonly workLog: ReadonlyArray<unknown>;
   readonly requests: ReadonlyArray<TetContactQuestion>;
   readonly running: boolean;
-  readonly activity?: unknown;
+  /** What Tet is doing: a known key such as `web_search`, or its own words. */
+  readonly activity?: string;
   /** The running reply; `stopTet` takes it. */
   readonly steerRunId?: string;
   readonly readOnly: boolean;
@@ -106,6 +154,8 @@ export interface TetContactState {
   readonly page: TetContactPage | null;
   readonly loadingOlder: boolean;
   readonly matters: readonly TetMatter[];
+  /** Files the home keeps for its own notifications, by `eventId`. */
+  readonly eventFiles: Readonly<Record<string, ReadonlyArray<TetWorkFile>>>;
   readonly workReady: boolean;
 }
 
@@ -119,6 +169,8 @@ export interface NostrekaTetSnapshot {
    */
   readonly contactThreads: ReadonlyArray<TetThreadRef>;
   readonly contactThreadsReady: boolean;
+  /** Tet's private helper threads, saved like `contactThreads`. Lists hide them; links open them. */
+  readonly helperThreads: ReadonlyArray<TetThreadRef>;
   readonly contact: TetContactState;
 }
 
@@ -146,6 +198,26 @@ export interface TetRespondParams {
   readonly dismiss?: boolean;
 }
 
+export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime">;
+
+/** A published answer of a helper, or the person's own follow-up to it. */
+export interface TetMatterReply {
+  readonly id: string;
+  readonly at: number;
+  readonly text?: string;
+  readonly question?: string;
+}
+export interface TetHelperAnswer extends TetMatterReply {
+  readonly own?: undefined;
+  /** The message ID that `contactFile` takes for `files`. */
+  readonly result?: string;
+  readonly files?: ReadonlyArray<TetWorkFile>;
+}
+export interface TetOwnFollowUp extends TetMatterReply {
+  readonly own: true;
+  readonly files?: ReadonlyArray<string>;
+}
+
 export interface TetMatter {
   readonly id: string;
   readonly spaceId: string;
@@ -168,7 +240,11 @@ export interface TetMatter {
   readonly report?: { readonly summary?: string; readonly question?: string };
   readonly missingReport?: boolean;
   readonly result?: string;
-  readonly files?: ReadonlyArray<Pick<TetContactFile, "id" | "name" | "mime">>;
+  readonly files?: ReadonlyArray<TetWorkFile>;
+  readonly replies?: ReadonlyArray<TetHelperAnswer | TetOwnFollowUp>;
+  /** The person moved this helper's thread to their own threads. */
+  readonly added?: boolean;
+  readonly adopted?: { readonly agent: string; readonly host: string };
   readonly log?: ReadonlyArray<{
     readonly text: string;
     readonly files?: ReadonlyArray<string>;
@@ -180,6 +256,7 @@ export interface TetMatter {
 const MatterAction = Schema.Union([
   Schema.Struct({ stop: Schema.Literal(true) }),
   Schema.Struct({ decision: Schema.Literals(["accept", "decline"]) }),
+  Schema.Struct({ addToChats: Schema.Literal(true) }),
   Schema.Struct({
     text: Schema.String,
     answers: Schema.optional(
@@ -203,15 +280,75 @@ export function matterDraftKey(threadId: string, matter: TetMatter) {
   return JSON.stringify(["matter", threadId, matter.spaceId, matter.id]);
 }
 
-export function conversationRows(page: TetContactPage, matters: readonly TetMatter[]) {
-  const rows: Array<TetContactMessage | { id: string; matter: TetMatter }> = [...page.messages];
-  for (const matter of [...matters].sort((a, b) => (a.cardAt ?? 0) - (b.cardAt ?? 0))) {
-    const index = rows.findLastIndex(
-      (row) => "matter" in row || Date.parse(row.createdAt) <= (matter.cardAt ?? 0),
-    );
-    rows.splice(index + 1, 0, { id: `matter/${matter.id}`, matter });
+export const matterNeedsReply = (matter: TetMatter) =>
+  !matter.stopping && ["question", "approval", "takeover"].includes(matter.state);
+
+export type TetConversationRow =
+  | TetContactMessage
+  | {
+      readonly id: string;
+      readonly matter: TetMatter;
+      readonly reply: TetHelperAnswer;
+      readonly followUps: ReadonlyArray<TetHelperAnswer | TetOwnFollowUp>;
+    }
+  | { readonly id: string; readonly action: TetIntegrationAction };
+
+/**
+ * Only what a helper delivered joins the conversation; its changing state belongs in Helpers.
+ * The first answer anchors the exchange, so a follow-up never moves it past Tet's later messages.
+ */
+export function conversationRows(
+  page: Pick<TetContactPage, "messages" | "hasOlder">,
+  matters: readonly TetMatter[],
+  actions: TetCatalog["integrationActions"] = [],
+): ReadonlyArray<TetConversationRow> {
+  const start = page.hasOlder ? Date.parse(page.messages[0]?.createdAt ?? "") : -Infinity;
+  const events: Array<{ at: number; row: TetConversationRow }> = [];
+  for (const action of actions) {
+    const at = Date.parse(action.createdAt);
+    if ("summary" in action && (at >= start || action.status === "pending"))
+      events.push({ at, row: { id: `integration/${action.id}`, action } });
   }
-  return rows;
+  for (const matter of matters) {
+    const replies = matter.replies ?? [];
+    const first = replies.findIndex((reply) => !reply.own);
+    const reply = replies[first];
+    if (!matter.thread || !reply || reply.own || reply.at < start) continue;
+    events.push({
+      at: reply.at,
+      row: {
+        id: reply.id,
+        matter,
+        reply,
+        followUps: matter.added ? [] : replies.slice(first + 1),
+      },
+    });
+  }
+  events.sort((left, right) => left.at - right.at);
+  const rows: TetConversationRow[] = [];
+  let next = 0;
+  for (const message of page.messages) {
+    const at = Date.parse(message.createdAt);
+    while (events[next] && events[next]!.at < at) rows.push(events[next++]!.row);
+    rows.push(message);
+  }
+  return rows.concat(events.slice(next).map((event) => event.row));
+}
+
+/** Everything in Tet's conversation that waits for the person. */
+export function tetWaiting(
+  { catalog, contact }: Pick<NostrekaTetSnapshot, "catalog" | "contact">,
+  now: number,
+) {
+  const live = contact.status === "live" && contact.page;
+  const questions = live ? live.requests.length : catalog?.contactWaiting ? 1 : 0;
+  const helpers = contact.workReady
+    ? contact.matters.filter(matterNeedsReply).length
+    : (catalog?.waitingJobs?.length ?? 0);
+  const actions = (catalog?.integrationActions ?? []).filter(
+    (action) => action.status === "pending" && Date.parse(action.expiresAt) > now,
+  ).length;
+  return questions + helpers + actions;
 }
 
 /** `status` is null when Tet could not be reached at all. */
@@ -231,12 +368,39 @@ export function isTetRejection(error: unknown) {
   );
 }
 
+type TetDraftAttachment = typeof DraftComposerAttachmentSchema.Type;
+export interface TetDraftFiles {
+  readonly read: (attachment: TetDraftAttachment) => Promise<TetFileInput>;
+  readonly remove: (attachment: TetDraftAttachment) => void;
+}
+
+const draftFiles: TetDraftFiles = {
+  async read(attachment) {
+    const { name, mimeType: mime } = attachment;
+    if (attachment.fileUri === undefined) {
+      const inline = attachment.type === "image" ? attachment.dataUrl : undefined;
+      return { name, mime, base64: inline?.slice(inline.indexOf(",") + 1) ?? "" };
+    }
+    const { File, Paths } = await import("expo-file-system");
+    const uri = resolveOwnedComposerAttachmentFileUri(attachment.fileUri, Paths.document.uri);
+    return { name, mime, base64: await new File(uri ?? attachment.fileUri).base64() };
+  },
+  remove(attachment) {
+    if (attachment.fileUri === undefined) return;
+    const uri = attachment.fileUri;
+    void import("../lib/composerImages").then((images) =>
+      images.removePersistedComposerAttachmentFile(uri),
+    );
+  },
+};
+
 export interface NostrekaTetClientOptions {
   readonly onContactVerified?: () => void;
   readonly router?: Pick<NostrekaHostRouter, "tetCall">;
   readonly session?: Pick<NostrekaConnectSession, "getSnapshot" | "subscribe">;
   readonly storage?: SandboxJsonStore;
   readonly draftStorage?: SandboxJsonStore;
+  readonly files?: TetDraftFiles;
   /** Resolves after `ms`; rejects once `signal` aborts. */
   readonly wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -267,15 +431,25 @@ function threadRef(value: unknown): TetThreadRef | null {
     : null;
 }
 
-function storedContactThreads(value: unknown): ReadonlyArray<TetThreadRef> | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { version, threads } = value as { version?: unknown; threads?: unknown };
-  if (version !== 1 || !Array.isArray(threads)) return null;
-  return threads.flatMap((entry) => {
+function threadRefs(value: unknown): ReadonlyArray<TetThreadRef> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
     const ref = threadRef(entry);
     return ref === null ? [] : [ref];
   });
 }
+
+function storedThreads(value: unknown) {
+  if (typeof value !== "object" || value === null) return null;
+  const { version, threads, helpers } = value as Record<string, unknown>;
+  if (version !== 1 || !Array.isArray(threads)) return null;
+  return { contacts: threadRefs(threads), helpers: threadRefs(helpers) };
+}
+
+const hiddenHelpers = (catalog: TetCatalog) =>
+  (catalog.assignments ?? []).flatMap(({ ref, helper, hiddenHelper }) =>
+    hiddenHelper || helper?.added === false ? [ref] : [],
+  );
 
 const sameThreads = (left: ReadonlyArray<TetThreadRef>, right: ReadonlyArray<TetThreadRef>) =>
   left.length === right.length &&
@@ -296,13 +470,16 @@ export function isTetContactThreadIn(
 }
 
 type AnswerFields = Record<string, PendingUserInputDraftAnswer>;
+const Attachments = Schema.optional(Schema.Array(DraftComposerAttachmentSchema));
 const StoredDraft = Schema.Struct({
   text: Schema.String,
+  attachments: Attachments,
   revision: Schema.Int,
   pending: Schema.optional(
     Schema.Struct({
       commandId: Schema.String,
       text: Schema.String,
+      attachments: Attachments,
       queue: Schema.optionalKey(Schema.Boolean),
       revision: Schema.Int,
     }),
@@ -343,6 +520,7 @@ const IDLE_CONTACT: TetContactState = {
   spaceId: null,
   page: null,
   matters: [],
+  eventFiles: {},
   workReady: false,
   loadingOlder: false,
 };
@@ -366,6 +544,7 @@ export class NostrekaTetClient {
     catalog: null,
     contactThreads: [],
     contactThreadsReady: false,
+    helperThreads: [],
     contact: IDLE_CONTACT,
   };
   #started = false;
@@ -373,6 +552,7 @@ export class NostrekaTetClient {
   #generation = 0;
   #liveContactThreads = false;
   readonly #draftStorage: SandboxJsonStore;
+  readonly #files: TetDraftFiles;
   #draftsReady = false;
   #grantRemoved = false;
   #catalogRun: AbortController | null = null;
@@ -386,6 +566,7 @@ export class NostrekaTetClient {
     this.#storage = options.storage ?? createSandboxJsonStore("nostreka-tet-contacts.v1.json");
     this.#draftStorage =
       options.draftStorage ?? createSandboxJsonStore("nostreka-tet-drafts.v1.json");
+    this.#files = options.files ?? draftFiles;
     this.#wait = options.wait ?? waitFor;
   }
 
@@ -460,6 +641,32 @@ export class NostrekaTetClient {
     );
   }
 
+  addAttachments(added: ReadonlyArray<TetDraftAttachment>, spaceId = "personal") {
+    const draft = this.getDraft(spaceId);
+    const attachments = [...(draft.attachments ?? []), ...added];
+    return this.#saveDraft(spaceId, { ...draft, attachments, revision: draft.revision + 1 });
+  }
+
+  removeAttachment(id: string, spaceId = "personal") {
+    const draft = this.getDraft(spaceId);
+    const removed = draft.attachments?.find((attachment) => attachment.id === id);
+    if (!removed) return;
+    const attachments = draft.attachments?.filter((attachment) => attachment !== removed);
+    void this.#saveDraft(spaceId, { ...draft, attachments, revision: draft.revision + 1 }).catch(
+      () => undefined,
+    );
+    this.#release([removed], spaceId);
+  }
+
+  // A message waiting for confirmation may still need the file for its retry.
+  #release(attachments: ReadonlyArray<TetDraftAttachment> | undefined, spaceId: string) {
+    const { attachments: drafted = [], pending } = this.getDraft(spaceId);
+    const used = new Set([...drafted, ...(pending?.attachments ?? [])].map(({ id }) => id));
+    for (const attachment of attachments ?? []) {
+      if (!used.has(attachment.id)) this.#files.remove(attachment);
+    }
+  }
+
   setAnswer(requestId: string, fields: AnswerFields | null, spaceId = "personal") {
     const draft = this.getDraft(spaceId);
     const answers = new Map(draft.answers);
@@ -471,19 +678,21 @@ export class NostrekaTetClient {
   async sendDraft(queue: boolean, newId: () => string, spaceId = "personal") {
     const draft = this.getDraft(spaceId);
     const text = draft.text.trim();
-    if (!draft.pending && !text) return;
+    if (!draft.pending && !text && !draft.attachments?.length) return;
     const pending = draft.pending ?? {
       commandId: newId(),
       text,
+      ...(draft.attachments?.length ? { attachments: draft.attachments } : {}),
       revision: draft.revision,
       ...(queue ? { queue: true } : {}),
     };
     // Persist the exact retry before dispatch. Edits can advance the composer independently.
     await this.#saveDraft(spaceId, { ...draft, pending });
     if (this.getDraft(spaceId).pending !== pending) return;
-    const { revision: _revision, ...params } = pending;
+    const { revision: _revision, attachments, ...params } = pending;
     try {
-      await this.sendTet(params, spaceId);
+      const files = await Promise.all((attachments ?? []).map((item) => this.#files.read(item)));
+      await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
     } catch (error) {
       if (isTetRejection(error)) await this.dismissPending(pending, spaceId);
       throw error;
@@ -506,11 +715,15 @@ export class NostrekaTetClient {
   async #confirmDelivery(pending: NonNullable<TetDraft["pending"]>, spaceId: string) {
     const current = this.getDraft(spaceId);
     if (current.pending !== pending) return false;
+    const unchanged = current.revision === pending.revision;
+    const sent = new Set(pending.attachments?.map(({ id }) => id));
     await this.#saveDraft(spaceId, {
       ...current,
       pending: undefined,
-      text: current.revision === pending.revision ? "" : current.text,
+      text: unchanged ? "" : current.text,
+      attachments: current.attachments?.filter(({ id }) => !sent.has(id)),
     });
+    this.#release(pending.attachments, spaceId);
     return true;
   }
 
@@ -518,10 +731,15 @@ export class NostrekaTetClient {
     const current = this.getDraft(spaceId);
     if (current.pending !== pending) return;
     await this.#saveDraft(spaceId, { ...current, pending: undefined });
+    this.#release(pending.attachments, spaceId);
   }
 
   #clearDrafts() {
     this.#draftsReady = true;
+    for (const { attachments = [], pending } of this.#drafts.values()) {
+      for (const attachment of new Set([...attachments, ...(pending?.attachments ?? [])]))
+        this.#files.remove(attachment);
+    }
     this.#drafts.clear();
     this.#matterCleanup.clear();
     void this.#draftStorage.delete().catch(() => undefined);
@@ -536,12 +754,25 @@ export class NostrekaTetClient {
     signal?: AbortSignal,
     foreground = true,
   ): Promise<T> {
+    return (await this.#request<T>(method, spaceId, params, signal, foreground)).value as T;
+  }
+
+  async #request<T>(
+    method: string,
+    spaceId: string,
+    params: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+    foreground: boolean,
+  ): Promise<{ readonly value?: T; readonly revision?: string }> {
     this.start();
     const controller = new AbortController();
     const abort = () => controller.abort();
     if (signal?.aborted) abort();
     signal?.addEventListener("abort", abort, { once: true });
-    const timer = setTimeout(abort, method === "contact" ? CONTACT_TIMEOUT_MS : CALL_TIMEOUT_MS);
+    const timer = setTimeout(
+      abort,
+      method === "contact" || method === "changes" ? CONTACT_TIMEOUT_MS : CALL_TIMEOUT_MS,
+    );
     try {
       let result: { readonly status: number; readonly data: unknown };
       try {
@@ -550,14 +781,18 @@ export class NostrekaTetClient {
         if (signal?.aborted) throw error;
         throw new TetCallError({ status: null, message: "Tet is offline." });
       }
-      const data = (result.data ?? {}) as { readonly value?: T; readonly error?: unknown };
+      const data = (result.data ?? {}) as {
+        readonly value?: T;
+        readonly revision?: string;
+        readonly error?: unknown;
+      };
       if (result.status !== 200) {
         throw new TetCallError({
           status: result.status,
           message: typeof data.error === "string" ? data.error : "Tet is unavailable.",
         });
       }
-      return data.value as T;
+      return data;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
@@ -570,7 +805,7 @@ export class NostrekaTetClient {
     if (generation !== this.#generation) return catalog;
     const contact = threadRef(catalog.contact);
     this.#update({ catalog });
-    this.#setContactThreads(contact === null ? [] : [contact]);
+    this.#setThreads(contact === null ? [] : [contact], hiddenHelpers(catalog));
     return catalog;
   }
 
@@ -595,7 +830,10 @@ export class NostrekaTetClient {
         const threadId = page?.ref?.threadId;
         if (!page || !threadId) break;
         try {
-          const work = await this.call<{ matters: readonly TetMatter[] }>(
+          const work = await this.call<{
+            matters: readonly TetMatter[];
+            files?: ReadonlyArray<TetWorkFile & { readonly eventId: string }>;
+          }>(
             "contactWork",
             spaceId,
             {
@@ -607,7 +845,10 @@ export class NostrekaTetClient {
           );
           const contact = this.#snapshot.contact;
           if (!current.signal.aborted && contact.page?.ref?.threadId === threadId) {
-            this.#updateContact({ ...contact, matters: work.matters ?? [], workReady: true });
+            const eventFiles: Record<string, TetWorkFile[]> = {};
+            for (const file of work.files ?? []) (eventFiles[file.eventId] ??= []).push(file);
+            const matters = work.matters ?? [];
+            this.#updateContact({ ...contact, matters, eventFiles, workReady: true });
           }
         } catch (error) {
           const contact = this.#snapshot.contact;
@@ -661,7 +902,7 @@ export class NostrekaTetClient {
             through = first;
             older = false;
             const contact = threadRef(page.ref);
-            this.#setContactThreads(contact === null ? [] : [contact]);
+            this.#setThreads(contact === null ? [] : [contact]);
             const previous = this.#snapshot.contact;
             const same = previous.page?.ref?.threadId === contact?.threadId;
             this.#updateContact({
@@ -670,6 +911,7 @@ export class NostrekaTetClient {
               page,
               loadingOlder: false,
               matters: same ? previous.matters : [],
+              eventFiles: same ? previous.eventFiles : {},
               workReady: same && previous.status === "live" && previous.workReady,
             });
             if (contact) void refreshWork();
@@ -705,7 +947,13 @@ export class NostrekaTetClient {
       const { page, status } = this.#snapshot.contact;
       this.#updateContact(
         page && status !== "denied"
-          ? { ...IDLE_CONTACT, spaceId, page, matters: this.#snapshot.contact.matters }
+          ? {
+              ...IDLE_CONTACT,
+              spaceId,
+              page,
+              matters: this.#snapshot.contact.matters,
+              eventFiles: this.#snapshot.contact.eventFiles,
+            }
           : IDLE_CONTACT,
       );
     };
@@ -715,6 +963,7 @@ export class NostrekaTetClient {
       status: "connecting",
       spaceId,
       matters: previous.spaceId === spaceId ? previous.matters : [],
+      eventFiles: previous.spaceId === spaceId ? previous.eventFiles : {},
       workReady: false,
       page: previous.spaceId === spaceId ? previous.page : null,
       loadingOlder: false,
@@ -753,7 +1002,7 @@ export class NostrekaTetClient {
       signal,
     );
     const contact = threadRef(result.ref);
-    if (generation === this.#generation && contact !== null) this.#setContactThreads([contact]);
+    if (generation === this.#generation && contact !== null) this.#setThreads([contact]);
     return result;
   }
 
@@ -853,6 +1102,24 @@ export class NostrekaTetClient {
     await this.#saveDraft(key, { ...draft, pendingMatter: undefined, answers, text });
   }
 
+  /** The person's answer to an integration that asked before acting. */
+  async resolveIntegrationAction(params: {
+    readonly id: string;
+    readonly approve: boolean;
+    readonly choice?: string | boolean;
+  }) {
+    const generation = this.#generation;
+    const action = await this.call<TetIntegrationAction>("resolveIntegrationAction", "personal", {
+      ...params,
+    });
+    const { catalog } = this.#snapshot;
+    if (generation !== this.#generation || !catalog) return;
+    const integrationActions = catalog.integrationActions?.map((item) =>
+      item.id === action.id ? action : item,
+    );
+    this.#update({ catalog: { ...catalog, integrationActions } });
+  }
+
   contactFile(messageId: string, fileId: string, signal: AbortSignal) {
     return this.call<{ base64: string }>("contactFile", "personal", { messageId, fileId }, signal);
   }
@@ -885,16 +1152,31 @@ export class NostrekaTetClient {
     }
   }
 
-  // Each time the grant comes online, until one catalog read succeeds or access is denied.
+  // While the grant is online: read the catalog again whenever the home reports a change.
   #syncCatalog(): void {
     this.#catalogRun?.abort();
     const run = new AbortController();
     this.#catalogRun = run;
     void (async () => {
+      let after: string | undefined;
       for (let attempt = 0; !run.signal.aborted; attempt++) {
         try {
-          await this.refreshCatalog(run.signal);
-          return;
+          // Take the revision first, so a change during the read is read again.
+          const { revision } = await this.#request(
+            "changes",
+            "personal",
+            { after },
+            run.signal,
+            false,
+          );
+          if (revision === undefined || revision !== after) {
+            await this.refreshCatalog(run.signal);
+            this.#refreshWork?.();
+          }
+          // A home without a change feed is read once.
+          if (revision === undefined) return;
+          after = revision;
+          attempt = -1;
         } catch (error) {
           if (run.signal.aborted) return;
           if (isAccessDenied(error)) return;
@@ -909,25 +1191,26 @@ export class NostrekaTetClient {
 
   async #loadContactThreads(): Promise<void> {
     const generation = this.#generation;
-    const stored = storedContactThreads(await this.#storage.load().catch(() => null));
+    const stored = storedThreads(await this.#storage.load().catch(() => null));
     if (generation !== this.#generation || this.#liveContactThreads) return;
-    if (
-      !this.#snapshot.contactThreadsReady ||
-      (stored && !sameThreads(stored, this.#snapshot.contactThreads))
-    ) {
-      this.#update({ contactThreads: stored ?? [], contactThreadsReady: true });
-    }
+    this.#update({
+      contactThreads: stored?.contacts ?? [],
+      helperThreads: stored?.helpers ?? [],
+      contactThreadsReady: true,
+    });
   }
 
-  #setContactThreads(next: ReadonlyArray<TetThreadRef>): void {
+  #setThreads(contacts: ReadonlyArray<TetThreadRef>, helpers = this.#snapshot.helperThreads): void {
     const wasLive = this.#liveContactThreads;
     this.#liveContactThreads = true;
-    const changed = !sameThreads(next, this.#snapshot.contactThreads);
+    const changed =
+      !sameThreads(contacts, this.#snapshot.contactThreads) ||
+      !sameThreads(helpers, this.#snapshot.helperThreads);
     if (changed || !this.#snapshot.contactThreadsReady)
-      this.#update({ contactThreads: next, contactThreadsReady: true });
+      this.#update({ contactThreads: contacts, helperThreads: helpers, contactThreadsReady: true });
     // The first live answer also replaces a saved copy that has not finished loading.
     if (changed || !wasLive) {
-      void this.#storage.save({ version: 1, threads: next }).catch(() => undefined);
+      void this.#storage.save({ version: 1, threads: contacts, helpers }).catch(() => undefined);
     }
   }
 
@@ -945,12 +1228,14 @@ export class NostrekaTetClient {
       current.grant !== "none" ||
       current.catalog !== null ||
       current.contactThreads.length > 0 ||
+      current.helperThreads.length > 0 ||
       current.contact !== IDLE_CONTACT
     ) {
       this.#update({
         grant: "none",
         catalog: null,
         contactThreads: [],
+        helperThreads: [],
         contactThreadsReady: true,
         contact: IDLE_CONTACT,
       });

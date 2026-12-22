@@ -56,13 +56,13 @@ export function threadAccess(
 
 export function visibleHostThreads(
   threads: readonly EnvironmentThreadShell[],
-  contacts: readonly TetThreadRef[] | null,
+  hidden: readonly TetThreadRef[] | null,
   state: (id: string) => ReadingState,
 ) {
-  if (contacts === null) return [];
+  if (hidden === null) return [];
   return threads.filter(
     (thread) =>
-      !isTetContactThreadIn(contacts, thread.environmentId, thread.id) &&
+      !isTetContactThreadIn(hidden, thread.environmentId, thread.id) &&
       state(thread.environmentId) !== "expired",
   );
 }

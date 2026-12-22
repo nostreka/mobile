@@ -27,16 +27,24 @@ import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
-import { nostrekaTetClient } from "./tetClient";
-import { useContactThreads, useOfflineWindow, useReading } from "./useReading";
+import { nostrekaTetClient, tetWaiting } from "./tetClient";
+import { useHiddenTetThreads, useOfflineWindow, useReading } from "./useReading";
 
 function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const colors = useLandscapeColors();
   const name = "Tet";
   const window = useOfflineWindow();
+  const gt = useGT();
+  const now = useNowMinuteMs(true);
+  const waiting = snapshot.grant === "online" ? tetWaiting(snapshot, now) : 0;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.button}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={waiting ? gt`Tet, waiting for you: ${{ count: waiting }}` : name}
+      onPress={onPress}
+      style={styles.button}
+    >
       <TetAvatar
         page={
           snapshot.grant === "none" ||
@@ -47,6 +55,9 @@ function TetButton({ onPress }: { onPress: () => void }) {
         }
       />
       <Text style={{ color: colors.text, fontWeight: "600" }}>{name}</Text>
+      {waiting ? (
+        <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>{waiting}</Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -73,8 +84,8 @@ export function Timeline({
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
   const { hosts, state, window, verifiedAt } = useReading();
-  const contacts = useContactThreads();
-  const available = visibleHostThreads(threads, contacts, state);
+  const hidden = useHiddenTetThreads();
+  const available = visibleHostThreads(threads, hidden, state);
   const offlineNotice =
     timelineOfflineNotice(hosts, state, m) ??
     (threads.some((thread) => state(thread.environmentId) !== "live")
@@ -85,9 +96,7 @@ export function Timeline({
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const fullSearch =
-    search?.trim() &&
-    hosts.some((host) => state(host.environmentId) === "live") &&
-    contacts !== null;
+    search?.trim() && hosts.some((host) => state(host.environmentId) === "live") && hidden !== null;
   const list = timeline(available, search === null ? filter : "all", search ?? "", state);
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const now = useNowMinuteMs(visible);
@@ -272,7 +281,7 @@ export function Timeline({
             </>
           }
           ListEmptyComponent={
-            contacts === null || offlineNotice || (filter === "all" && saved.length) ? undefined : (
+            hidden === null || offlineNotice || (filter === "all" && saved.length) ? undefined : (
               <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
                 {filter === "questions"
                   ? gt`No questions`
