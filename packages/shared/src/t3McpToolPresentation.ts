@@ -115,14 +115,23 @@ function tool(
   return { displayName, labels, icon, summaryAction };
 }
 
-// Codex registers "t3-code-direct" for T3 tools kept out of Code Mode.
+// Codex registers "*-direct" for tools kept out of Code Mode; accept both Seszat and legacy T3 names.
 const T3_MCP_SERVER_ALIASES = new Set([
+  "seszat",
+  "seszat-direct",
+  "seszat_direct",
   "t3-code",
   "t3_code",
   "t3code",
   "t3-code-direct",
   "t3_code_direct",
 ]);
+
+const T3_MCP_NAMESPACED_TOOL =
+  /^(?<server>seszat(?:[-_]direct)?|t3[-_]code[-_]direct|t3-code|t3_code|t3code)(?:[.:/]|\s*·\s*)(?<tool>.+)$/i;
+
+const T3_MCP_TITLE_CALL =
+  /^(?:@|mcp[-_]{1,2})?(?:seszat|t3[-_ ]?code)[-_.:/ ]{1,3}(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*)(?::.*)?$/i;
 
 // `server: null` removes the server, so that call reads as a removal.
 const MCP_SERVER_REMOVE = tool(
@@ -474,6 +483,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   t3_project_update: tool(["Update", "Updating", "Updated", "a project"], "project-update"),
   t3_project_delete: tool(["Delete", "Deleting", "Deleted", "a project"], "project-delete"),
   t3_project_clone: tool(["Clone", "Cloning", "Cloned", "a repository"], "project-clone"),
+  t3_attachment_publish: tool(["Publish", "Publishing", "Published", "a file"], "attachment-send"),
   t3_attachment_prepare_upload: tool(
     ["Prepare", "Preparing", "Prepared", "an attachment upload"],
     "attachment-prepare",
@@ -493,7 +503,14 @@ const T3_MCP_TOOL_DEFINITIONS = {
 /** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */
 export type T3McpToolId = keyof typeof T3_MCP_TOOL_DEFINITIONS;
 
-const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = T3_MCP_TOOL_DEFINITIONS;
+const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
+  ...Object.fromEntries(
+    Object.entries(T3_MCP_TOOL_DEFINITIONS)
+      .filter(([name]) => name.startsWith("t3_"))
+      .map(([name, definition]) => [`seszat_${name.slice(3)}`, definition]),
+  ),
+  ...T3_MCP_TOOL_DEFINITIONS,
+};
 
 export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));
 
@@ -530,19 +547,16 @@ function parseT3McpToolName(value: string): string | null {
       : null;
   }
 
-  const namespaceMatch =
-    /^(?<server>t3[-_]code[-_]direct|t3-code|t3_code|t3code)(?:[.:/]|\s*·\s*)(?<tool>.+)$/i.exec(
-      label,
-    );
+  const namespaceMatch = T3_MCP_NAMESPACED_TOOL.exec(label);
   if (namespaceMatch?.groups) {
     return namespaceMatch.groups.tool ?? null;
   }
 
-  const prefixed = /^(?:mcp[-_]{1,2})?t3[-_ ]?code(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(label);
-  const candidate = prefixed?.groups?.tool ?? label;
-  if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
+  if (Object.hasOwn(T3_MCP_TOOLS, label)) return label;
+  const candidate = T3_MCP_TITLE_CALL.exec(label)?.groups?.tool;
+  if (candidate && Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
   // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
-  if (!/^t3-code-/i.test(label)) return null;
+  if (!/^(?:seszat|t3-code)-/i.test(label)) return null;
   let longest: string | null = null;
   for (const tool of Object.keys(T3_MCP_TOOLS)) {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
@@ -556,7 +570,9 @@ export function isT3McpServerName(server: string): boolean {
 
 export function resolveT3McpToolId(toolName: string | null | undefined): string | null {
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
-  return name !== null && Object.hasOwn(T3_MCP_TOOLS, name) ? name : null;
+  return name !== null && Object.hasOwn(T3_MCP_TOOLS, name)
+    ? name.replace(/^seszat_/u, "t3_")
+    : null;
 }
 
 type SummaryInput = Readonly<Record<string, unknown>>;
@@ -587,9 +603,10 @@ export function resolveT3McpToolDefinition(
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
-  if (name === "t3_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
+  const canonicalName = name.replace(/^seszat_/u, "t3_");
+  if (canonicalName === "t3_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
   const action = fields?.action;
-  const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
+  const actionTool = typeof action === "string" ? ACTION_TOOLS[canonicalName]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)
     ? T3_MCP_TOOLS[actionTool]!
     : T3_MCP_TOOLS[name]!;
@@ -611,7 +628,8 @@ export function resolveT3McpSummaryAction(
 ): T3McpToolSummaryAction | null {
   const definition = resolveT3McpToolDefinition(toolName, input);
   if (definition === null) return null;
-  const summarize = ACTION_SUMMARIES[resolveT3McpToolName(toolName!) ?? ""];
+  const summarize =
+    ACTION_SUMMARIES[(resolveT3McpToolName(toolName!) ?? "").replace(/^seszat_/u, "t3_")];
   const fields = asSummaryInput(input);
   return (fields && summarize?.(fields)) ?? definition.summaryAction;
 }

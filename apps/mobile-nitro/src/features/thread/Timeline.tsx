@@ -2015,6 +2015,8 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
       return <ActivityGroup row={props.row} entry={entry} />;
     case "sent-message":
       return <SentMessageEntry itemId={entry.itemId} text={entry.text} />;
+    case "published-file":
+      return <PublishedFileEntry attachment={entry.attachment} />;
     case "viewed-images":
       return <ViewedImagesEntry images={entry.images} />;
     case "html-render":
@@ -2050,6 +2052,36 @@ function SentMessageEntry(props: { readonly itemId: string; readonly text: strin
           </Pressable>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function PublishedFileEntry(props: {
+  readonly attachment: Extract<ThreadFeedEntry, { type: "published-file" }>["attachment"];
+}) {
+  const theme = useTheme();
+  const { threadRef } = useActions();
+  const width = useTimelineEmbedWidth();
+  const views = useState(() => new Map<string, NativeView>())[0];
+  return (
+    <View layout={SENT_MESSAGE_OUTER}>
+      {isImageAttachment(props.attachment) ? (
+        <AttachmentImage
+          threadRef={threadRef}
+          attachment={props.attachment}
+          gallery={[props.attachment]}
+          views={views}
+          size={{ width, height: Math.round(width / 1.3) }}
+          cornerRadius={18}
+          background={theme.subtleStrong}
+        />
+      ) : (
+        <AttachmentFileCard
+          threadRef={threadRef}
+          attachment={props.attachment}
+          maxWidth={Math.min(width, FILE_CARD_WIDTH)}
+        />
+      )}
     </View>
   );
 }
