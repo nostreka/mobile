@@ -1,0 +1,326 @@
+import {
+  isStorageError,
+  SPACE_CHUNK_BYTES,
+  StorageError,
+  type SpaceChunk,
+  type StorageSpaceRef,
+} from "./connect/storage";
+import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
+import { isTetCallError, nostrekaTetClient, type NostrekaTetClient } from "./tetClient";
+
+export interface SpaceFile {
+  readonly kind: "file";
+  readonly name: string;
+  readonly path: string;
+  readonly size: number;
+  readonly mtimeMs: number;
+  readonly mime: string;
+  readonly revisionId: string;
+  /** The bytes are only in the cloud; reading the file downloads it to its computer first. */
+  readonly dataless?: boolean;
+  readonly canUndoDelete?: boolean;
+}
+export interface SpaceFolder {
+  readonly kind: "directory";
+  readonly name: string;
+  readonly path: string;
+  readonly mtimeMs: number;
+  readonly revisionId: string;
+}
+export type SpaceEntry = SpaceFile | SpaceFolder;
+
+/** A copy a cloud sync client left beside the original. */
+export type SpaceConflict = Omit<SpaceFile, "kind" | "mime" | "canUndoDelete">;
+
+export interface SpaceListing {
+  readonly entries: ReadonlyArray<SpaceEntry>;
+  readonly conflicts: ReadonlyArray<SpaceConflict>;
+}
+
+type SpaceAction =
+  | "list"
+  | "stat"
+  | "read"
+  | "write"
+  | "mkdir"
+  | "move"
+  | "remove"
+  | "undoRestore"
+  | "uploadStart"
+  | "uploadCommit"
+  | "uploadAbort";
+
+/** One Space's folder on the computer that keeps it, whichever route leads there. */
+export interface SpaceFiles {
+  call<T>(action: SpaceAction, params: Record<string, unknown>, signal?: AbortSignal): Promise<T>;
+  downloadChunk(
+    params: { readonly path: string; readonly offset: number; readonly length: number },
+    signal?: AbortSignal,
+  ): Promise<SpaceChunk>;
+  uploadChunk(
+    params: { readonly uploadId: string; readonly offset: number; readonly bytes: Uint8Array },
+    signal?: AbortSignal,
+  ): Promise<{ readonly offset: number }>;
+}
+
+/** Null when the computer could not be reached at all. */
+export const fileErrorStatus = (error: unknown) =>
+  isStorageError(error) || isTetCallError(error) ? error.status : undefined;
+
+/** The home says where a Space's folder is. Its own folders come through Tet, others directly. */
+export async function openSpaceFiles(
+  spaceId: string,
+  signal?: AbortSignal,
+  tet: Pick<NostrekaTetClient, "call" | "getSnapshot"> = nostrekaTetClient,
+  storage: Pick<StorageRoutes, "use"> = nostrekaStorageRoutes,
+): Promise<SpaceFiles> {
+  const { space } = await tet.call<{
+    readonly space?: StorageSpaceRef & { readonly storageHostId?: string | null };
+  }>("spaceStorageBindings", spaceId, {}, signal);
+  const home = tet.getSnapshot().catalog?.homeEnvironmentId;
+  if (space?.id !== spaceId || !home)
+    throw new StorageError({ status: 404, message: "Space not found." });
+  const { storageHostId, folderName, storageRootId } = space;
+  if (!storageHostId || storageHostId === home) {
+    return {
+      call: (action, params, abort) =>
+        tet.call(`spaceFiles${action[0]!.toUpperCase()}${action.slice(1)}`, spaceId, params, abort),
+      downloadChunk: (params, abort) => tet.call("spaceFilesDownloadChunk", spaceId, params, abort),
+      uploadChunk: (params, abort) => tet.call("spaceFilesUploadChunk", spaceId, params, abort),
+    };
+  }
+  const ref = { id: spaceId, folderName, storageRootId };
+  return {
+    call: (action, params, abort) =>
+      storage.use(
+        storageHostId,
+        (client) => client.call(action, { ...params, space: ref }, abort),
+        abort,
+      ),
+    downloadChunk: (params, abort) =>
+      storage.use(storageHostId, (client) => client.downloadChunk(ref, params, abort), abort),
+    uploadChunk: (params, abort) =>
+      storage.use(storageHostId, (client) => client.uploadChunk(ref, params, abort), abort),
+  };
+}
+
+export type TransferProgress = (done: number, total: number) => void;
+
+export async function downloadSpaceFile(
+  files: SpaceFiles,
+  path: string,
+  write: (bytes: Uint8Array) => Promise<void>,
+  signal: AbortSignal,
+  progress: TransferProgress,
+) {
+  const { size, revisionId, dataless } = await files.call<SpaceFile>("stat", { path }, signal);
+  // Fetching a cloud-only file may change its revision on the first read.
+  let etag = dataless ? undefined : JSON.stringify(revisionId);
+  for (let offset = 0; offset < size;) {
+    const length = Math.min(SPACE_CHUNK_BYTES, size - offset);
+    const chunk = await files.downloadChunk({ path, offset, length }, signal);
+    if (chunk.bytes.length !== length || !chunk.etag || (etag && chunk.etag !== etag))
+      throw new StorageError({ status: 409, message: "File changed." });
+    etag = chunk.etag;
+    await write(chunk.bytes);
+    offset += length;
+    progress(offset, size);
+  }
+}
+
+export interface UploadSource {
+  readonly size: number;
+  readonly sha256: string;
+  readonly read: (length: number) => Promise<Uint8Array>;
+}
+
+/** Never replaces a file: a taken name fails with 409. */
+export async function uploadSpaceFile(
+  files: SpaceFiles,
+  path: string,
+  { size, sha256, read }: UploadSource,
+  signal: AbortSignal,
+  progress: TransferProgress,
+): Promise<{ readonly path: string; readonly revisionId: string }> {
+  // Without the signal: a cancel during the start must still learn the ID it has to clean up.
+  const { uploadId } = await files.call<{ uploadId: string }>("uploadStart", {
+    path,
+    size,
+    baseRevisionId: null,
+  });
+  try {
+    for (let offset = 0; offset < size;) {
+      if (signal.aborted) throw new Error("Aborted.");
+      const bytes = await read(Math.min(SPACE_CHUNK_BYTES, size - offset));
+      const ack = await files.uploadChunk({ uploadId, offset, bytes }, signal);
+      if (!bytes.length || ack.offset !== offset + bytes.length)
+        throw new Error("Incomplete upload.");
+      offset = ack.offset;
+      progress(offset, size);
+    }
+    if (signal.aborted) throw new Error("Aborted.");
+    return await files.call("uploadCommit", { uploadId, sha256 }, signal);
+  } catch (error) {
+    await files.call("uploadAbort", { uploadId }).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function uploadLocalFile(
+  files: SpaceFiles,
+  path: string,
+  uri: string,
+  signal: AbortSignal,
+  progress: TransferProgress,
+) {
+  const { File, FileMode } = await import("expo-file-system");
+  const file = new File(uri);
+  const sha256 = await file.digest("SHA-256");
+  const handle = file.open(FileMode.ReadOnly);
+  try {
+    const read = (length: number) => handle.readBytes(length);
+    return await uploadSpaceFile(
+      files,
+      path,
+      { size: handle.size ?? file.size, sha256, read },
+      signal,
+      progress,
+    );
+  } finally {
+    handle.close();
+  }
+}
+
+export interface PickedFile {
+  readonly name: string;
+  readonly uri: string;
+}
+export interface UploadResult {
+  readonly uploaded: number;
+  /** Names the folder already had; those files stay as they were. */
+  readonly skipped: number;
+  readonly failed: ReadonlyArray<string>;
+}
+
+export async function uploadPickedFiles(
+  spaceId: string,
+  folder: string,
+  picked: ReadonlyArray<PickedFile>,
+  signal: AbortSignal,
+  progress: (name: string, ...amount: Parameters<TransferProgress>) => void,
+): Promise<UploadResult> {
+  const files = await openSpaceFiles(spaceId, signal);
+  let uploaded = 0;
+  let skipped = 0;
+  const failed: string[] = [];
+  for (const { name, uri } of picked) {
+    const path = childPath(folder, name);
+    try {
+      progress(name, 0, 0);
+      await uploadLocalFile(files, path, uri, signal, (done, total) => progress(name, done, total));
+      uploaded++;
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // A 409 can also be a lost chunk. Only a file that is really there counts as skipped.
+      const existing =
+        fileErrorStatus(error) === 409
+          ? await files.call<SpaceEntry>("stat", { path }, signal).catch(() => null)
+          : null;
+      if (existing?.kind === "file") skipped++;
+      else failed.push(name);
+    }
+  }
+  return { uploaded, skipped, failed };
+}
+
+export const childPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
+export const parentPath = (path: string) => path.split("/").slice(0, -1).join("/");
+
+/** Files a sync copy may have come from, the likeliest first. */
+export function conflictOriginals(
+  conflict: SpaceConflict,
+  entries: ReadonlyArray<SpaceEntry>,
+): ReadonlyArray<SpaceFile> {
+  // Sync clients may insert the computer's name before "-safeBackup-".
+  const prefix = conflict.name.split(/-safeBackup-/i)[0]!;
+  const matches = (name: string) => {
+    const stem = name.replace(/\.[^.]+$/, "");
+    return prefix === name || prefix === stem || prefix.startsWith(`${stem}-`);
+  };
+  return entries
+    .filter((entry) => entry.kind === "file")
+    .sort(
+      (a, b) =>
+        Number(matches(b.name)) - Number(matches(a.name)) ||
+        (matches(a.name) ? b.name.length - a.name.length : a.name.localeCompare(b.name)),
+    );
+}
+
+/** A name every synced folder accepts, cut from the text it stands for. */
+export function noteName(text: string, fallback: string) {
+  const line = text.split("\n").find((row) => /[\p{L}\p{N}]/u.test(row)) ?? "";
+  const name = line
+    .replace(/[<>:"/\\|?*#_`~[\]\p{Cc}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60)
+    .replace(/^[.\s-]+|[.\s-]+$/g, "");
+  return `${name || fallback}.md`;
+}
+
+function freeName(name: string, entries: SpaceListing["entries"]) {
+  const taken = new Set(entries.map((entry) => entry.name.normalize("NFC").toLowerCase()));
+  const dot = name.lastIndexOf(".");
+  const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  let candidate = name;
+  for (let n = 2; taken.has(candidate.normalize("NFC").toLowerCase()); n++)
+    candidate = `${stem}-${n}${extension}`;
+  return candidate;
+}
+
+export type SpaceSave = { readonly name: string } & (
+  | { readonly text: string }
+  | {
+      readonly load: (
+        signal: AbortSignal,
+      ) => Promise<{ readonly uri: string; readonly dispose: () => void } | null>;
+    }
+);
+export interface SavedSpaceFile {
+  readonly spaceId: string;
+  readonly path: string;
+  readonly revisionId: string;
+}
+
+/** Adds a new file at the top of the Space, next to any with the same name. */
+export async function saveToSpace(
+  spaceId: string,
+  item: SpaceSave,
+  signal: AbortSignal,
+): Promise<SavedSpaceFile> {
+  const files = await openSpaceFiles(spaceId, signal);
+  const { entries } = await files.call<SpaceListing>("list", { path: "" }, signal);
+  const path = freeName(item.name, entries);
+  if ("text" in item) {
+    const saved = await files.call<{ revisionId: string }>(
+      "write",
+      { path, text: item.text, baseRevisionId: null },
+      signal,
+    );
+    return { spaceId, path, revisionId: saved.revisionId };
+  }
+  const file = await item.load(signal);
+  if (!file) throw new Error("The file is unavailable.");
+  try {
+    const saved = await uploadLocalFile(files, path, file.uri, signal, () => {});
+    return { spaceId, path, revisionId: saved.revisionId };
+  } finally {
+    file.dispose();
+  }
+}
+
+/** Removes exactly what was saved; a file edited since then stays. */
+export async function undoSpaceSave({ spaceId, path, revisionId }: SavedSpaceFile) {
+  const files = await openSpaceFiles(spaceId);
+  await files.call("remove", { path, baseRevisionId: revisionId, expectedKind: "file" });
+}

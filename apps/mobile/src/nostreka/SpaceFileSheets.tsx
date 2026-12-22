@@ -1,0 +1,273 @@
+import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { useGT, useMessages } from "gt-react-native";
+import { useCallback, useState, type ReactNode } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { SymbolView } from "../components/ui/AppSymbol";
+import { Menu } from "../components/ui/Menu";
+import { Sheet } from "../components/ui/Sheet";
+import { useFormattingLocale } from "../i18n/formattingLocale";
+import { useLandscapeColors } from "./Landscape";
+import {
+  conflictOriginals,
+  openSpaceFiles,
+  parentPath,
+  type SpaceConflict,
+  type SpaceEntry,
+  type SpaceFile,
+  type SpaceListing,
+} from "./spaceFiles";
+import { Action, styles } from "./TetControls";
+import { Row, useTetRead } from "./TetPage";
+import { Field } from "./TetReminderEditor";
+
+/** Larger text opens in the device's viewer instead. */
+export const INLINE_TEXT_BYTES = 1024 * 1024;
+
+export function FileSheet({
+  title,
+  dismissDisabled = false,
+  onClose,
+  children,
+}: {
+  title: string;
+  dismissDisabled?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Sheet title={title} onClose={onClose} dismissDisabled={dismissDisabled}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        style={{ flex: 1, backgroundColor: colors.paper }}
+        contentContainerStyle={{ padding: 16, gap: 14 }}
+      >
+        {children}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+export function useFileDetails() {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  return (entry: SpaceEntry | SpaceConflict) => {
+    const date = new Date(entry.mtimeMs).toLocaleDateString(locale, { dateStyle: "medium" });
+    if (!("size" in entry)) return date;
+    return [
+      formatAttachmentSize(entry.size, m, locale),
+      date,
+      ...(entry.dataless ? [gt`Cloud only`] : []),
+    ].join(" · ");
+  };
+}
+
+/** Stays open until the file is confirmed, so a refused name never costs the text. */
+export function NewTextFile({
+  create,
+  onClose,
+}: {
+  create: (name: string, text: string) => Promise<string | null>;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    const problem = await create(name.trim(), text);
+    setBusy(false);
+    setError(problem);
+    if (!problem) onClose();
+  };
+  return (
+    <FileSheet title={gt`New text file`} dismissDisabled={busy} onClose={onClose}>
+      <Field label={gt`Name`} value={name} editable={!busy} onChangeText={setName} />
+      <Field
+        label={gt`File contents`}
+        multiline
+        value={text}
+        editable={!busy}
+        onChangeText={setText}
+        style={{ minHeight: 180, maxHeight: 320, textAlignVertical: "top" }}
+      />
+      {error ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {error}
+        </Text>
+      ) : null}
+      <View style={[styles.actions, { justifyContent: "flex-end" }]}>
+        <Action
+          label={busy ? gt`Saving…` : gt`Create`}
+          disabled={busy || !name.trim()}
+          onPress={() => void save()}
+        />
+      </View>
+    </FileSheet>
+  );
+}
+
+function useFolder(spaceId: string, path: string) {
+  return useTetRead(
+    useCallback(
+      async (signal: AbortSignal) =>
+        (await openSpaceFiles(spaceId, signal)).call<SpaceListing>("list", { path }, signal),
+      [spaceId, path],
+    ),
+  );
+}
+
+export function MoveFile({
+  spaceId,
+  spaceName,
+  entry,
+  onMove,
+  onClose,
+}: {
+  spaceId: string;
+  spaceName: string;
+  entry: SpaceEntry;
+  onMove: (folder: string) => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const current = parentPath(entry.path);
+  const [folder, setFolder] = useState(current);
+  const { data, status } = useFolder(spaceId, folder);
+  const folders = data?.entries.filter(
+    (child) => child.kind === "directory" && child.path !== entry.path,
+  );
+  return (
+    <FileSheet
+      title={gt({ context: "verb, moves a file to another folder" })`Move`}
+      onClose={onClose}
+    >
+      <Text style={{ color: colors.muted }}>{entry.name}</Text>
+      <Text accessibilityRole="header" style={{ color: colors.text, fontWeight: "600" }}>
+        {[spaceName, ...folder.split("/").filter(Boolean)].join(" / ")}
+      </Text>
+      <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
+        <Action
+          label={gt`Move here`}
+          disabled={folder === current || !data}
+          onPress={() => onMove(folder)}
+        />
+        {folder ? (
+          <Action label={gt`Up one folder`} onPress={() => setFolder(parentPath(folder))} />
+        ) : null}
+      </View>
+      {status}
+      {folders?.length === 0 ? (
+        <Text style={{ color: colors.muted }}>{gt`No folders here.`}</Text>
+      ) : null}
+      <View>
+        {folders?.map((child) => (
+          <Row key={child.path} title={child.name} onPress={() => setFolder(child.path)} />
+        ))}
+      </View>
+    </FileSheet>
+  );
+}
+
+function CopyPreview({
+  spaceId,
+  file,
+  onOpen,
+}: {
+  spaceId: string;
+  file: SpaceFile | SpaceConflict;
+  onOpen: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const details = useFileDetails();
+  const { path, dataless, size } = file;
+  const readable = !dataless && size <= INLINE_TEXT_BYTES;
+  const read = useCallback(
+    async (signal: AbortSignal) =>
+      readable
+        ? (await openSpaceFiles(spaceId, signal)).call<{ text?: string }>("read", { path }, signal)
+        : null,
+    [spaceId, path, readable],
+  );
+  const { data } = useTetRead(read);
+  return (
+    <View style={[styles.card, { marginHorizontal: 0, backgroundColor: colors.quiet }]}>
+      <Text style={{ color: colors.text, fontWeight: "600" }}>{file.name}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13 }}>{details(file)}</Text>
+      {data?.text ? (
+        <ScrollView nestedScrollEnabled style={{ maxHeight: 220 }}>
+          <Text selectable style={{ color: colors.text, fontSize: 14, lineHeight: 20 }}>
+            {data.text}
+          </Text>
+        </ScrollView>
+      ) : null}
+      <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
+        <Action label={gt({ context: "verb, opens a file" })`Open`} onPress={onOpen} />
+      </View>
+    </View>
+  );
+}
+
+export function CompareCopies({
+  spaceId,
+  conflict,
+  entries,
+  onOpen,
+  onClose,
+}: {
+  spaceId: string;
+  conflict: SpaceConflict;
+  entries: ReadonlyArray<SpaceEntry>;
+  onOpen: (file: SpaceFile | SpaceConflict) => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const files = conflictOriginals(conflict, entries);
+  const [path, setPath] = useState(files[0]?.path);
+  const original = files.find((file) => file.path === path);
+  return (
+    <FileSheet title={gt`Compare copies`} onClose={onClose}>
+      <CopyPreview
+        key={conflict.path}
+        spaceId={spaceId}
+        file={conflict}
+        onOpen={() => onOpen(conflict)}
+      />
+      {files.length > 1 ? (
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Compare with`}
+          actions={files.map((file) => ({
+            id: file.path,
+            title: file.name,
+            state: file.path === path ? ("on" as const) : ("off" as const),
+          }))}
+          onPressAction={({ nativeEvent }) => setPath(nativeEvent.event)}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}>
+            <Text style={{ color: colors.accent, fontWeight: "600" }}>{gt`Compare with`}</Text>
+            <SymbolView name="chevron.down" size={12} tintColor={colors.accent} />
+          </View>
+        </Menu>
+      ) : null}
+      {original ? (
+        <CopyPreview
+          key={original.path}
+          spaceId={spaceId}
+          file={original}
+          onOpen={() => onOpen(original)}
+        />
+      ) : null}
+    </FileSheet>
+  );
+}

@@ -223,7 +223,12 @@ import {
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import {
+  downloadAndShareAttachment,
+  downloadAttachmentForPreview,
+} from "../../lib/attachmentDownload";
+import { SaveToSpace } from "../../nostreka/SaveToSpace";
+import { noteName, type SpaceSave } from "../../nostreka/spaceFiles";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { splitMarkdownDetails } from "../../lib/markdownDetails";
 import { markdownReferenceDefinitions, withReferenceDefinitions } from "../../lib/markdownDocument";
@@ -344,7 +349,12 @@ import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
-import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
+import {
+  assetEnvironment,
+  refreshAssetUrl,
+  useAssetUrl,
+  useRefreshAssetUrl,
+} from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import {
   environmentSession,
@@ -777,7 +787,7 @@ function MessageAttachmentImage(props: {
   const { resource } = previewSource;
   const sourceIdentifier = filePreviewSourceIdentifier(previewSource);
   const { uri, failed, retry } = useAssetUrl(props.environmentId, resource);
-  const refreshAssetUrl = useRefreshAssetUrl(props.environmentId, resource);
+  const refreshImageUrl = useRefreshAssetUrl(props.environmentId, resource);
   const retriedImage = useRef(false);
   const { handoff } = props;
   const source =
@@ -805,7 +815,7 @@ function MessageAttachmentImage(props: {
             className="items-center gap-1 p-2"
             onPress={() => {
               retry();
-              void refreshAssetUrl();
+              void refreshImageUrl();
             }}
           >
             <Text className="text-sm text-foreground-muted">{gt`Image unavailable`}</Text>
@@ -837,7 +847,7 @@ function MessageAttachmentImage(props: {
         onError={() => {
           if (retriedImage.current) return;
           retriedImage.current = true;
-          void refreshAssetUrl();
+          void refreshImageUrl();
         }}
       />
     </PresentationSource>
@@ -851,6 +861,19 @@ function isImageAttachment(attachment: ChatAttachment): attachment is ChatImageA
 function isFileAttachment(attachment: ChatAttachment): attachment is ChatFileAttachment {
   return attachment.type === "file";
 }
+
+const attachmentSave = (
+  environmentId: EnvironmentId,
+  attachment: ChatImageAttachment | ChatFileAttachment,
+): SpaceSave => ({
+  name: attachment.name,
+  async load(signal) {
+    const { id: attachmentId, name: fileName, mimeType } = attachment;
+    const resource = { _tag: "attachment", attachmentId, fileName, mimeType } as const;
+    const url = await refreshAssetUrl(environmentId, resource, signal);
+    return url === null ? null : downloadAttachmentForPreview({ url, attachment, signal });
+  },
+});
 
 function isMediaAttachment(attachment: ChatAttachment): boolean {
   return (
@@ -2270,6 +2293,22 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconColor={iconSubtleColor}
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
+          />
+          <SaveToSpace
+            thread={{ environmentId: props.environmentId, threadId: props.threadId }}
+            items={() => [
+              ...(renderedText.trim()
+                ? [
+                    {
+                      name: noteName(renderedText, m(msg("Reply"))),
+                      text: renderedText,
+                    },
+                  ]
+                : []),
+              ...attachments
+                .filter((file) => isImageAttachment(file) || isFileAttachment(file))
+                .map((file) => attachmentSave(props.environmentId, file)),
+            ]}
           />
           {message.projectedItem ? (
             <AssistantForkButton

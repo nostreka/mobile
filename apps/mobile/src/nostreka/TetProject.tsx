@@ -3,14 +3,14 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
-import { Heading, TetPage, useTetRead } from "./TetPage";
+import { Heading, Row, TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet, isTetCallError } from "./tetClient";
 import { linkedTasks } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
@@ -22,35 +22,6 @@ type Proposal = { id: string; reason: string; duplicate?: string; evidence: stri
 type Detail = Task & { body: string; proposal?: Proposal };
 type DocumentRef = { name: string; revisionId: string };
 type DocumentData = DocumentRef & ({ text: string } | { base64: string; mime: string });
-
-function Row({
-  title,
-  subtitle,
-  onPress,
-}: {
-  title: string;
-  subtitle?: string | undefined;
-  onPress: () => void;
-}) {
-  const colors = useLandscapeColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{
-        minHeight: 44,
-        paddingVertical: 10,
-        gap: 4,
-        justifyContent: "center",
-        borderBottomColor: colors.line,
-        borderBottomWidth: 1,
-      }}
-    >
-      <Text style={{ fontWeight: "600", color: colors.accent, fontSize: 16 }}>{title}</Text>
-      {subtitle ? <Text style={{ color: colors.muted }}>{subtitle}</Text> : null}
-    </Pressable>
-  );
-}
 
 export function LinkedTasks({
   environmentId,

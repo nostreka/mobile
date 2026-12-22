@@ -40,6 +40,7 @@ import {
   nostrekaHostRouter,
   type NostrekaHostRouter,
 } from "./hostRouter";
+import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
 
 const MOBILE_PROFILE_KEYCHAIN_KEY = "nostreka.connect.mobile-profile.v1";
 const INSTALL_SENTINEL_FILENAME = "nostreka-connect-install-sentinel.v1";
@@ -142,6 +143,7 @@ export interface ConnectPush {
 
 export interface NostrekaConnectSessionOptions {
   readonly router?: NostrekaHostRouter;
+  readonly storage?: StorageRoutes;
   readonly profileStore?: SecureProfileStore;
   readonly sentinelStore?: InstallSentinelStore;
   readonly connectFactory?: ConnectFactory;
@@ -312,6 +314,7 @@ const defaultConnectFactory: ConnectFactory = {
 
 export class NostrekaConnectSession {
   readonly #router: NostrekaHostRouter;
+  readonly #storage: StorageRoutes;
   readonly #profileStore: SecureProfileStore;
   readonly #sentinelStore: InstallSentinelStore;
   readonly #connectFactory: ConnectFactory;
@@ -355,6 +358,7 @@ export class NostrekaConnectSession {
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #registeredHostSlots = new Map<string, RegisteredRouteSlot>();
   #registeredTetSlot: RegisteredRouteSlot | null = null;
+  #registeredStorageSlots = new Map<string, RegisteredRouteSlot>();
   #control: ConnectControlLike | null = null;
   #controlAbortController: AbortController | null = null;
   #lastAppliedVersion: number | string | null = null;
@@ -368,6 +372,7 @@ export class NostrekaConnectSession {
 
   constructor(options: NostrekaConnectSessionOptions = {}) {
     this.#router = options.router ?? nostrekaHostRouter;
+    this.#storage = options.storage ?? nostrekaStorageRoutes;
     this.#profileStore = options.profileStore ?? createExpoSecureProfileStore();
     this.#sentinelStore = options.sentinelStore ?? createExpoInstallSentinelStore();
     this.#connectFactory = options.connectFactory ?? defaultConnectFactory;
@@ -972,10 +977,37 @@ export class NostrekaConnectSession {
       this.#router.unregisterTet();
     }
 
+    this.#applyStorageRoutes(
+      routes.filter((route) => route.service === "storage"),
+      control,
+      generation,
+    );
     this.#syncSnapshotAndRegistrations(hostRoutes, tetRoute);
 
     for (const hostId of hostsToProbe) {
       void this.#probeHostHello(hostId, generation);
+    }
+  }
+
+  #applyStorageRoutes(
+    routes: ReadonlyArray<ConnectRouteRecord>,
+    control: ConnectControlLike,
+    generation: number,
+  ): void {
+    const granted = new Set(routes.map((route) => route.id));
+    for (const routeId of Array.from(this.#registeredStorageSlots.keys())) {
+      if (granted.has(routeId)) continue;
+      this.#registeredStorageSlots.delete(routeId);
+      this.#storage.revoke(routeId);
+    }
+    for (const route of routes) {
+      this.#activeRoutes.set(route.id, route);
+      if (!sameRouteSlot(this.#registeredStorageSlots.get(route.id), route, control)) {
+        this.#storage.register(route.id, (signal) =>
+          this.#openRouteChannel(route, control, generation, signal),
+        );
+      }
+      this.#registeredStorageSlots.set(route.id, { route, control });
     }
   }
 
@@ -1093,6 +1125,9 @@ export class NostrekaConnectSession {
     } else if (route.service === "tet") {
       this.#registeredTetSlot = null;
       this.#router.unregisterTet();
+    } else if (route.service === "storage") {
+      this.#registeredStorageSlots.delete(route.id);
+      this.#storage.revoke(route.id);
     }
     this.#rebuildSnapshotFromActiveRoutes();
   }
@@ -1256,6 +1291,8 @@ export class NostrekaConnectSession {
     this.#activeRoutes.clear();
     this.#registeredHostSlots.clear();
     this.#registeredTetSlot = null;
+    this.#registeredStorageSlots.clear();
+    this.#storage.clear();
     this.#hostTokens.clear();
     this.#router.clearHosts();
     this.#router.unregisterTet();

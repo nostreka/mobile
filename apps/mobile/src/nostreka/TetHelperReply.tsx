@@ -6,7 +6,7 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
 import { TetAttachment } from "./TetAttachment";
 import { Action, styles } from "./TetControls";
-import { TetCopy, TetMarkdown, TetTime } from "./TetMessage";
+import { TetCopy, TetMarkdown, TetSave, TetTime } from "./TetMessage";
 import type { TetConversationRow, TetHelperAnswer, TetOwnFollowUp } from "./tetClient";
 
 function Answer({ reply, disabled }: { reply: TetHelperAnswer; disabled: boolean }) {
@@ -23,6 +23,7 @@ function Answer({ reply, disabled }: { reply: TetHelperAnswer; disabled: boolean
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <TetTime at={reply.at} />
         {text ? <TetCopy text={text} /> : null}
+        <TetSave text={text} files={result ? reply.files : undefined} messageId={result ?? ""} />
       </View>
     </View>
   );

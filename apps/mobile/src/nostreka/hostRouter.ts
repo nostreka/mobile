@@ -148,7 +148,7 @@ interface TetSlot {
   disposed: boolean;
 }
 
-function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (signal === undefined) return promise;
   if (signal.aborted) {
     return Promise.reject(signal.reason ?? new Error("Aborted."));

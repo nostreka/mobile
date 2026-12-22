@@ -9,7 +9,22 @@ import {
 } from "../lib/attachmentDownload";
 import { base64ToBytes } from "./remoteClient";
 import { useLandscapeColors } from "./Landscape";
+import type { SpaceSave } from "./spaceFiles";
 import { nostrekaTetClient as tet, type TetContactFile } from "./tetClient";
+
+export const contactFileSave = (
+  messageId: string,
+  { id, name, mime }: Pick<TetContactFile, "id" | "name" | "mime">,
+): SpaceSave => ({
+  name,
+  async load(signal) {
+    const { base64 } = await tet.contactFile(messageId, id, signal);
+    return writeGeneratedAttachmentFile({
+      attachment: { name, mimeType: mime },
+      bytes: base64ToBytes(base64),
+    });
+  },
+});
 
 export function TetAttachment({
   file,
