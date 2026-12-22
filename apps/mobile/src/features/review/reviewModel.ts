@@ -2,7 +2,11 @@ import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import type { ChangeTypes, FileDiffMetadata } from "@pierre/diffs/types";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { turnChanges, turnHasChanges } from "@t3tools/client-runtime/state/thread-repositories";
-import type { ReviewDiffPreviewSource } from "@t3tools/contracts";
+import type {
+  ConversationRangeDiffInput,
+  ConversationRangeDiffResult,
+  ReviewDiffPreviewSource,
+} from "@t3tools/contracts";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
@@ -11,11 +15,14 @@ import { mSource, msg, plural, part } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-export type ReviewSectionKind = "turn" | "working-tree" | "branch-range";
-export type ReviewGitSectionKind = Exclude<ReviewSectionKind, "turn">;
+export type ReviewSectionKind = "turn" | "working-tree" | "branch-range" | "commits";
+export type ReviewGitSectionKind = Exclude<ReviewSectionKind, "turn" | "commits">;
 type ReviewGitSource = ReviewDiffPreviewSource & { readonly kind: ReviewGitSectionKind };
+type ReviewRangeSource = ConversationRangeDiffResult & {
+  readonly kind: "commits";
+  readonly range: ConversationRangeDiffInput;
+};
 
-const CHANGES_SECTION_ID = "git:branch-range";
 const GIT_SECTION_KINDS = ["working-tree", "branch-range"] as const;
 const GIT_PLACEHOLDER_TITLES = {
   "working-tree": msg({ context: "diff section: working tree" })`Uncommitted`,
@@ -39,7 +46,9 @@ export interface ReviewSectionItem {
   readonly isLoading: boolean;
   readonly files?: ReviewDiffPreviewSource["files"];
   readonly truncated?: boolean;
-  readonly source?: ReviewGitSource;
+  readonly source?: ReviewGitSource | ReviewRangeSource;
+  /** The recorded commits a "commits" section compares. */
+  readonly range?: ConversationRangeDiffInput;
   /** Set when a turn's patch spans more than one folder. */
   readonly repositoryGroups?: ReadonlyArray<ReviewRepositoryGroup>;
   /** Repositories the turn changed that have nothing recorded before it to compare with. */
@@ -669,7 +678,7 @@ export function getDefaultReviewSectionId(
   return (
     (
       sections.find((section) => section.kind === kind) ??
-      sections.find((section) => section.id === CHANGES_SECTION_ID) ??
+      sections.find((section) => section.kind === "branch-range") ??
       sections[0]
     )?.id ?? null
   );

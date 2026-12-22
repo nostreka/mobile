@@ -1,3 +1,4 @@
+import { type ConversationChangesResult, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -10,6 +11,7 @@ import {
   type ReviewRenderableFile,
   type ReviewSectionItem,
 } from "./reviewModel";
+import { nameReviewCheckout, reviewLocations, reviewRangeSections } from "./reviewLocations";
 
 function makeSection(id: string): ReviewSectionItem {
   return {
@@ -297,6 +299,48 @@ describe("buildReviewSectionItems", () => {
       ["git:working-tree", true, true],
       ["git:branch-range", false, false],
     ]);
+  });
+});
+
+describe("review checkouts", () => {
+  it("joins a subagent's record of a checkout and keeps other checkouts' comments apart", () => {
+    const record = (cwd: string, locationId: string, kind: string) => ({
+      cwd,
+      locationId,
+      availability: "live",
+      branch: "main",
+      coverage: { hasCoverageGaps: false, error: null },
+      ranges: [
+        { kind, title: "Commits since main", fromCommit: "a", toCommit: "b", commitCount: 1 },
+      ],
+    });
+    const locations = reviewLocations(
+      {
+        repositories: [
+          {
+            locations: [record("/w/app", "own", "committed"), record("/w/app", "child", "adopted")],
+          },
+          { locations: [record("/w/api", "api", "committed")] },
+        ],
+      } as unknown as ConversationChangesResult,
+      "/w/home",
+    );
+    expect(locations.map((location) => [location.cwd, location.ranges.length])).toEqual([
+      ["/w/home", 0],
+      ["/w/app", 2],
+      ["/w/api", 1],
+    ]);
+
+    // Draft comments follow their section id, so two checkouts must never share one.
+    const git = [{ ...makeSection("git:branch-range"), title: "Changes" }];
+    const ids = locations.flatMap((location) =>
+      [
+        ...nameReviewCheckout(git, location.cwd, "/w/home"),
+        ...reviewRangeSections(location, ThreadId.make("thread")),
+      ].map((section) => section.id),
+    );
+    expect(ids).toContain("git:branch-range");
+    expect(new Set(ids).size).toBe(6);
   });
 });
 

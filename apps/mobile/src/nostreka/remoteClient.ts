@@ -230,6 +230,13 @@ export interface RemoteSocketLike extends Socket.WebSocketLike {
   onclose: ((event: Socket.WebSocketEvent) => void) | null;
 }
 
+export interface HostLoad {
+  readonly sampledAt: number;
+  readonly cpuUtilization: number | null;
+  readonly availableMemoryBytes: number;
+  readonly totalMemoryBytes: number;
+}
+
 interface NotificationSource {
   readonly notificationKey?: (publicKey: string, kinds: readonly string[]) => Promise<void>;
 }
@@ -247,6 +254,8 @@ export interface RemoteHostClient extends NotificationSource {
     init?: RequestInit,
   ) => Promise<RemoteBytesResponse>;
   readonly connectSocket: (address: string, browser?: unknown) => RemoteSocketLike;
+  /** Null when the host has no reading. */
+  readonly hostLoad: (signal?: AbortSignal) => Promise<HostLoad | null>;
   readonly close: () => void;
 }
 
@@ -310,6 +319,7 @@ interface WireMessage {
   readonly messageGzip?: string;
   readonly close?: { readonly code?: number; readonly reason?: string };
   readonly data?: Record<string, unknown>;
+  readonly sample?: HostLoad | null;
 }
 
 interface ExchangeHandler {
@@ -857,6 +867,7 @@ export async function createRemoteClient(
     fetch: remoteFetch,
     fetchBytes,
     connectSocket,
+    hostLoad: async (signal) => (await exchange({ hostLoad: true }, signal)).sample ?? null,
     close: () => channel.close(),
   };
 

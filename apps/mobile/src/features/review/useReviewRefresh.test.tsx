@@ -29,6 +29,7 @@ it("keeps the Review spinner active through a slow pull but ignores background f
         "working-tree": query,
         "branch-range": null,
         turn: null,
+        commits: null,
       },
       () => {},
     );

@@ -6,6 +6,7 @@ import {
   type PlatformConnectionRegistration,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react-native";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -65,6 +66,10 @@ export interface AuthorizedConnectHost {
   readonly httpBaseUrl: string;
   readonly wsBaseUrl: string;
   readonly online: boolean;
+  /** How the open channel reaches the computer; null while there is none. */
+  readonly path: "direct" | "relay" | null;
+  /** Set while Connect refuses to relay; `until` is null when it gave no time. */
+  readonly relayLimit: { readonly until: number | null } | null;
 }
 
 export interface AuthorizedTetGrant {
@@ -81,6 +86,7 @@ export interface ConnectSessionSnapshot {
   readonly signIn: ConnectSignInInfo | null;
   readonly authorizedHosts: ReadonlyArray<AuthorizedConnectHost>;
   readonly tetGrant: AuthorizedTetGrant | null;
+  /** After a revocation, a `msg()` reason to show; otherwise a diagnostic in English. */
   readonly lastError: string | null;
 }
 
@@ -353,6 +359,8 @@ export class NostrekaConnectSession {
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
   #hostTokens = new Map<string, string>();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
+  #hostPaths = new Map<string, "direct" | "relay">();
+  #relayLimits = new Map<string, { readonly until: number | null }>();
   #registeredHostSlots = new Map<string, RegisteredRouteSlot>();
   #registeredTetSlot: RegisteredRouteSlot | null = null;
   #control: ConnectControlLike | null = null;
@@ -648,7 +656,7 @@ export class NostrekaConnectSession {
       return this.#snapshot;
     } catch (error) {
       if (client === this.#pendingClient && isBlockedDeviceError(error)) {
-        await this.#handleExplicitRevocation("This mobile device was blocked.");
+        await this.#handleExplicitRevocation(msg("This device was blocked."));
         return this.#snapshot;
       }
       if (client === this.#pendingClient && isEmptyFleetError(error)) {
@@ -693,6 +701,11 @@ export class NostrekaConnectSession {
     const profile = this.#activeProfile ?? (await this.#profileStore.load())?.profile ?? null;
     if (profile === null) return false;
     return this.#resumeProfile(profile, signal);
+  }
+
+  /** Opens the computer's channel again now, for example once a relay limit has ended. */
+  async retryHost(hostId: string): Promise<void> {
+    await this.#router.ensureHostClient(hostId);
   }
 
   async handleAppForeground(signal?: AbortSignal): Promise<boolean> {
@@ -772,7 +785,7 @@ export class NostrekaConnectSession {
     } catch (error) {
       if (generation !== this.#generation) return false;
       if (isBlockedDeviceError(error)) {
-        await this.#handleExplicitRevocation("This mobile device was blocked.");
+        await this.#handleExplicitRevocation(msg("This device was blocked."));
         return false;
       }
       // Never wipe saved mobile profile on transient network or 401/403 failures.
@@ -879,7 +892,7 @@ export class NostrekaConnectSession {
         } catch (error) {
           if (generation !== this.#generation) return;
           if (isBlockedDeviceError(error)) {
-            await this.#handleExplicitRevocation("This mobile device was blocked.");
+            await this.#handleExplicitRevocation(msg("This device was blocked."));
             return;
           }
           // Transient directory refresh errors keep the saved profile intact.
@@ -909,7 +922,7 @@ export class NostrekaConnectSession {
     this.#control = null;
     this.#controlAbortController = null;
     if (code === 4003) {
-      await this.#handleExplicitRevocation("Mobile Connect access was revoked.");
+      await this.#handleExplicitRevocation(msg("Access from this device was revoked."));
       return;
     }
     this.#setSnapshot({
@@ -1058,13 +1071,20 @@ export class NostrekaConnectSession {
           control,
           Peer: null,
           background: true,
+          onpath: (path) => this.#setHostPath(route, generation, path),
           onopen: (opened) => {
             if (settled) return;
             settled = true;
             signal?.removeEventListener("abort", onAbort);
             resolve(opened);
           },
-          onclose: (code, reason) => {
+          onclose: (code, reason, retryAt) => {
+            this.#setHostPath(
+              route,
+              generation,
+              null,
+              reason === "relay_limited" ? { until: retryAt || null } : undefined,
+            );
             if (!settled) {
               settled = true;
               signal?.removeEventListener("abort", onAbort);
@@ -1081,6 +1101,33 @@ export class NostrekaConnectSession {
         reject(error);
       }
     });
+  }
+
+  #setHostPath(
+    route: ConnectRouteRecord,
+    generation: number,
+    path: "direct" | "relay" | null,
+    limit?: { readonly until: number | null },
+  ): void {
+    if (generation !== this.#generation || route.service !== "host") return;
+    if (path) {
+      this.#hostPaths.set(route.host, path);
+      this.#relayLimits.delete(route.host);
+    } else this.#hostPaths.delete(route.host);
+    if (limit) this.#relayLimits.set(route.host, limit);
+    this.#setSnapshot({
+      ...this.#snapshot,
+      authorizedHosts: this.#snapshot.authorizedHosts.map((host) =>
+        host.hostId === route.host ? { ...host, ...this.#hostConnection(route.host) } : host,
+      ),
+    });
+  }
+
+  #hostConnection(hostId: string): Pick<AuthorizedConnectHost, "path" | "relayLimit"> {
+    return {
+      path: this.#hostPaths.get(hostId) ?? null,
+      relayLimit: this.#relayLimits.get(hostId) ?? null,
+    };
   }
 
   #handleRouteRevoked(route: ConnectRouteRecord, generation: number): void {
@@ -1138,6 +1185,7 @@ export class NostrekaConnectSession {
         httpBaseUrl,
         wsBaseUrl,
         online: route.mode === "control",
+        ...this.#hostConnection(route.host),
       });
 
       if (environmentId !== null) {
@@ -1254,6 +1302,8 @@ export class NostrekaConnectSession {
     this.#activeClient?.lock();
     this.#activeClient = null;
     this.#activeRoutes.clear();
+    this.#hostPaths.clear();
+    this.#relayLimits.clear();
     this.#registeredHostSlots.clear();
     this.#registeredTetSlot = null;
     this.#hostTokens.clear();
