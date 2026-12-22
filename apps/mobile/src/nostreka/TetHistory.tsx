@@ -265,7 +265,10 @@ export function HistorySearch({ scope, query }: { scope: "tet" | "history"; quer
                 }}
               >
                 <Text style={{ color: colors.muted, fontSize: 13 }}>
-                  {[space?.name ?? id, createdAt ? new Date(createdAt).toLocaleDateString() : null]
+                  {[
+                    masked ? null : space?.name,
+                    createdAt ? new Date(createdAt).toLocaleDateString() : null,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
