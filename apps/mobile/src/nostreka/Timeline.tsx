@@ -30,6 +30,7 @@ import { TetAvatar } from "./TetAvatar";
 import { nostrekaTetClient, tetWaiting } from "./tetClient";
 import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
+import { ProjectLink } from "./TetProject";
 import { Menu } from "../components/ui/Menu";
 
 function TetButton({ onPress }: { onPress: () => void }) {
@@ -104,6 +105,10 @@ export function Timeline({
   const [chosen, setChosen] = useState<readonly string[]>([]);
   // A Space that was archived or removed since stops filtering.
   const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
+  const project =
+    spaceIds.length === 1
+      ? spaces.find((space) => space.id === spaceIds[0] && space.kataProject)
+      : undefined;
   const inSpaces = spaceIds.length
     ? available.filter((thread) =>
         spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
@@ -330,6 +335,7 @@ export function Timeline({
           ListHeaderComponent={
             <>
               {banner}
+              {project && search === null && <ProjectLink spaceId={project.id} />}
               {filter === "all"
                 ? saved.map(([key, draft]) => (
                     <Pressable

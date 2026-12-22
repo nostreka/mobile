@@ -1,3 +1,4 @@
+import { linkedTasks } from "./taskLinks";
 import {
   buildThreadFeed,
   deriveThreadFeedPresentation,
@@ -234,4 +235,20 @@ it("keeps the answer in Chat and restores tool activity in Pro on the same feed"
     });
   expect(rows(false)).toMatchObject([{ type: "message", message: { text: "Done" } }]);
   expect(rows(true).map((row) => row.type)).toContain("activity-group");
+});
+
+it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {
+  const first = { spaceId: "own", issue: "a", threadIds: ["root"] };
+  const child = { spaceId: "own", issue: "b", threadIds: ["child"], closed: true };
+  const links = [
+    first,
+    child,
+    { ...first, spaceId: "private" },
+    { ...first, spaceId: "shared", title: "Visible" },
+  ];
+  const ids = ["root", "child"];
+  const groups = linkedTasks(links, { id: "own", seesOthers: true }, ids);
+  expect([...groups.keys()]).toEqual(["own", "shared"]);
+  expect(groups.get("own")).toEqual([first, child]);
+  expect([...linkedTasks(links, { id: "own", seesOthers: false }, ids).keys()]).toEqual(["own"]);
 });

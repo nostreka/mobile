@@ -33,6 +33,7 @@ export interface TetSeszatRef extends TetThreadRef {
 }
 
 export interface TetSpace {
+  readonly kataProject?: string;
   readonly id: string;
   readonly name?: string;
   readonly archived?: boolean;
@@ -79,6 +80,7 @@ type RedactedIntegrationAction = Pick<
 
 /** The `catalog` fields the phone uses; Tet sends more. */
 export interface TetCatalog {
+  readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
   readonly pageRevision?: string;
   readonly history?: readonly { ref: TetThreadRef & { source: string }; spaceId: string }[];
   readonly files?: readonly { id: string; spaceId: string }[];
@@ -369,7 +371,7 @@ export class TetCallError extends Schema.TaggedError<TetCallError>()("TetCallErr
   message: Schema.String,
 }) {}
 
-const isTetCallError = Schema.is(TetCallError);
+export const isTetCallError = Schema.is(TetCallError);
 const isAccessDenied = (error: unknown) =>
   isTetCallError(error) && DENIED_STATUSES.includes(error.status ?? 0);
 
