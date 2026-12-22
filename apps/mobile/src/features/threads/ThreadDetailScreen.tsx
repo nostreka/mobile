@@ -1,3 +1,4 @@
+import { useIsConnectHost } from "../../nostreka/useConnectSession";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { feedVisibility } from "../../nostreka/shell";
 import { use } from "react";
@@ -564,8 +565,10 @@ function ThreadDetailBody(
   const openInspector = useOpenThreadInspector();
   const { session: voiceInputSession, pendingSendOwnerKey } = useGlobalVoiceInput();
   const reportedModelSelection = useThreadReportedModelSelection(props.selectedThreadDetailRef);
+  // Connect does not carry the preview streams yet.
+  const previewsReachable = !useIsConnectHost(props.environmentId) && !props.draftMode;
   const deviceSupportEnabled =
-    !props.draftMode && props.serverConfig?.settings.enableDeviceSupport === true;
+    previewsReachable && props.serverConfig?.settings.enableDeviceSupport === true;
   const devicePreviewCount = useThreadDevicePreviewCount({
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
@@ -586,7 +589,7 @@ function ThreadDetailBody(
     });
   };
   const serverBrowserEnabled =
-    !props.draftMode && props.serverConfig?.environment.capabilities.serverBrowser === true;
+    previewsReachable && props.serverConfig?.environment.capabilities.serverBrowser === true;
   const browserTabCount = useThreadServerBrowserTabCount({
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
