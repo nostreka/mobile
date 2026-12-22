@@ -305,11 +305,7 @@ export function publishedFileFromToolItem(item: {
   readonly output?: unknown;
 }): PublishedFileReference | undefined {
   const tool = resolveT3McpToolId(item.toolName);
-  if (
-    tool !== "t3_attachment_publish" &&
-    tool !== "seszat_attachment_publish" &&
-    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME
-  ) {
+  if (tool !== "t3_attachment_publish" && item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME) {
     return undefined;
   }
   const output = compactDynamicToolOutput(item.output);
