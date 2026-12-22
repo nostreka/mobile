@@ -207,7 +207,13 @@ export function TetScreen() {
         >
           <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
-        <TetAvatar page={page} size={26} />
+        <TetAvatar
+          page={page}
+          matters={page ? contact.matters : undefined}
+          typing={text.trim().length > 0}
+          offline={linked && !denied && (grant === "offline" || contact.status === "offline")}
+          size={34}
+        />
         <View style={{ flex: 1 }}>
           <Text
             style={[brandHeading, { color: colors.text, fontSize: 16.25, letterSpacing: -0.52 }]}

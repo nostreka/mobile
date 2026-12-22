@@ -89,6 +89,8 @@ export interface TetContactPage {
   readonly requests: ReadonlyArray<TetContactQuestion>;
   readonly running: boolean;
   readonly activity?: unknown;
+  /** What the avatar shows: one emoji for the current tool, and the last run if it failed. */
+  readonly presence?: { readonly topic?: string; readonly failed?: string };
   /** The running reply; `stopTet` takes it. */
   readonly steerRunId?: string;
   readonly readOnly: boolean;
@@ -154,6 +156,8 @@ export interface TetMatter {
   readonly canStop: boolean;
   readonly thread?: TetThreadRef;
   readonly title?: string;
+  /** Chosen by Tet for what the work is about. */
+  readonly emoji?: string;
   readonly runId?: string;
   readonly stopping?: boolean;
   readonly request?:

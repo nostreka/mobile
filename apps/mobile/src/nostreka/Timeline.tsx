@@ -35,15 +35,19 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const colors = useLandscapeColors();
   const name = "Tet";
   const window = useOfflineWindow();
+  const { page, status } = snapshot.contact;
+  const known =
+    snapshot.grant !== "none" &&
+    status !== "denied" &&
+    window.environments.get(TET_CONTACT_KEY)?.expired === false;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.button}>
+      {/* The list does not follow Tet, so a turn or failure from the last visit may be over. */}
       <TetAvatar
         page={
-          snapshot.grant === "none" ||
-          snapshot.contact.status === "denied" ||
-          window.environments.get(TET_CONTACT_KEY)?.expired !== false
-            ? null
-            : snapshot.contact.page
+          known && page
+            ? { ...page, running: page.running && status === "live", presence: undefined }
+            : null
         }
       />
       <Text style={{ color: colors.text, fontWeight: "600" }}>{name}</Text>
