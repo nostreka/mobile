@@ -4,9 +4,9 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withSequence,
   withSpring,
+  withTiming,
   ZoomIn,
 } from "react-native-reanimated";
 import Svg, {
@@ -54,7 +54,6 @@ const LINES: Partial<Record<Mouth, string>> = {
 const GAZE = { stiffness: 210, damping: 24 };
 const TILT = { stiffness: 150, damping: 11 };
 const HOP = { stiffness: 230, damping: 13 };
-const LID = { stiffness: 1100, damping: 58 };
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** The bubble's emoji for a running tool, or for the newest work a helper is doing. */
@@ -161,15 +160,13 @@ export function TetAvatar({
       gy.set(withSpring(toY, GAZE));
     };
     const hop = (height: number) =>
-      lift.set(
-        withSequence(withSpring(-height, { ...HOP, overshootClamping: true }), withSpring(0, HOP)),
-      );
+      lift.set(withSequence(withTiming(-height, { duration: 130 }), withSpring(0, HOP)));
     look(x);
     tilt.set(withSpring(r, TILT));
     lid.set(1);
     if (!eyes) {
       every(2200, 5600, () =>
-        lid.set(withSequence(withSpring(0.05, LID), withDelay(20, withSpring(1, LID)))),
+        lid.set(withSequence(withTiming(0.05, { duration: 80 }), withTiming(1, { duration: 110 }))),
       );
     }
     let side = 1;
@@ -397,7 +394,7 @@ export function TetAvatar({
             allowFontScaling={false}
             style={{
               color: "#245aea",
-              fontSize: size * (expression === "thinking" ? 0.2 : 0.34),
+              fontSize: size * (expression === "thinking" ? 0.28 : 0.34),
               lineHeight: size * 0.46,
               textAlign: "center",
             }}
