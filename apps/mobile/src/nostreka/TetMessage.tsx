@@ -1,3 +1,4 @@
+import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -12,7 +13,7 @@ import { SelectableMarkdownText } from "../native/SelectableMarkdownText";
 import { useLandscapeColors } from "./Landscape";
 import { SaveToSpace } from "./SaveToSpace";
 import { contactFileSave, TetAttachment } from "./TetAttachment";
-import { styles } from "./TetControls";
+import { Action, styles } from "./TetControls";
 import { noteName } from "./spaceFiles";
 import type { TetContactMessage, TetWorkFile } from "./tetClient";
 
@@ -129,6 +130,19 @@ function CardHeading({ label, at }: { label: string; at: string }) {
   );
 }
 
+function ReviewIntegration({ id }: { id: string }) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  return (
+    <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
+      <Action
+        label={gt`Review and connect`}
+        onPress={() => navigation.navigate("TetIntegration", { id })}
+      />
+    </View>
+  );
+}
+
 export function TetMessage({
   message,
   files,
@@ -178,9 +192,7 @@ export function TetMessage({
         <Text selectable style={[body, { fontWeight: "600" }]}>
           {text}
         </Text>
-        <Text
-          style={{ color: colors.muted, lineHeight: 20 }}
-        >{gt`Finish the setup in Nostreka on a computer, under Settings → Integrations.`}</Text>
+        <ReviewIntegration id={eventId.slice("integration-setup/".length)} />
       </TetCard>
     );
   }
