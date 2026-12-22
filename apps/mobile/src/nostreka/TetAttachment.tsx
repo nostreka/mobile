@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { FilePreviewModal } from "../components/ui/FilePreviewModal";
 import {
@@ -9,23 +9,47 @@ import {
 } from "../lib/attachmentDownload";
 import { base64ToBytes } from "./remoteClient";
 import { useLandscapeColors } from "./Landscape";
+import { SaveToSpace } from "./SaveToSpace";
+import type { SpaceSave } from "./spaceFiles";
 import { nostrekaTetClient as tet, type TetContactFile } from "./tetClient";
+
+const contactFileSave = (
+  messageId: string,
+  { id, name, mime }: Pick<TetContactFile, "id" | "name" | "mime">,
+): SpaceSave => ({
+  name,
+  async load(signal) {
+    const { base64 } = await tet.contactFile(messageId, id, signal);
+    return writeGeneratedAttachmentFile({
+      attachment: { name, mimeType: mime },
+      bytes: base64ToBytes(base64),
+    });
+  },
+});
 
 export function TetAttachment({
   file,
   messageId,
+  spaceId = "personal",
   disabled,
 }: {
   file: Pick<TetContactFile, "id" | "name" | "mime">;
   messageId: string;
+  /** The Space it comes from. Tet's own conversation is Personal. */
+  spaceId?: string;
   disabled: boolean;
 }) {
   return (
-    <TetFile
-      file={file}
-      disabled={disabled}
-      load={(signal) => tet.contactFile(messageId, file.id, signal)}
-    />
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
+      <View style={{ flexShrink: 1 }}>
+        <TetFile
+          file={file}
+          disabled={disabled}
+          load={(signal) => tet.contactFile(messageId, file.id, signal)}
+        />
+      </View>
+      <SaveToSpace source={spaceId} items={() => [contactFileSave(messageId, file)]} />
+    </View>
   );
 }
 export function TetFile({

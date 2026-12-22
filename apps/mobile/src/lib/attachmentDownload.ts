@@ -337,6 +337,28 @@ export async function writeGeneratedAttachmentFile(input: {
   }
 }
 
+/** For a file that arrives in pieces, so a large one never sits in memory whole. */
+export async function writeStreamedAttachmentFile(input: {
+  readonly attachment: AttachmentFileMetadata;
+  readonly write: (append: (bytes: Uint8Array) => Promise<void>) => Promise<void>;
+}): Promise<AttachmentPreviewFile> {
+  const { FileMode } = await import("expo-file-system");
+  const cached = await createCachedAttachmentFile(input.attachment);
+  try {
+    cached.file.create();
+    const handle = cached.file.open(FileMode.WriteOnly);
+    try {
+      await input.write((bytes) => handle.writeBytes(bytes));
+    } finally {
+      handle.close();
+    }
+    return cached.preview;
+  } catch (error) {
+    cached.preview.dispose();
+    throw error;
+  }
+}
+
 export async function shareGeneratedAttachment(input: {
   readonly bytes: Uint8Array;
   readonly attachment: AttachmentFileMetadata;

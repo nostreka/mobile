@@ -17,6 +17,7 @@ import {
   createRemoteClient,
   decompressGzipBase64ToText,
 } from "./remoteClient";
+import { StorageRoutes } from "./storageRoutes";
 
 function createPairedEncryptedChannels(): Promise<{
   readonly device: ConnectChannelLike;
@@ -335,6 +336,7 @@ function attachMockServeRemoteHost(
 function attachMockServeRemoteTet(channel: ConnectChannelLike) {
   const receivedUploads: Array<Uint8Array> = [];
   const inFlight = new Map<number, Array<Uint8Array>>();
+  const spaceUploads = new Map<number, { readonly offset: number; readonly files: unknown }>();
 
   channel.onbinary = (id, bytes) => {
     if (typeof id !== "number") return;
@@ -365,7 +367,12 @@ function attachMockServeRemoteTet(channel: ConnectChannelLike) {
         offset += part.byteLength;
       }
       receivedUploads.push(out);
-      void channel.send({ id, status: 200, data: { uploadedBytes: total } });
+      const chunk = spaceUploads.get(id);
+      void channel.send({
+        id,
+        status: 200,
+        data: chunk ? { value: { offset: chunk.offset + total } } : { uploadedBytes: total },
+      });
       return;
     }
 
@@ -402,12 +409,32 @@ function attachMockServeRemoteTet(channel: ConnectChannelLike) {
       return;
     }
 
+    if (call.method === "spaceFilesDownloadChunk") {
+      void (async () => {
+        const bytes = new Uint8Array(Number(call.params?.length)).fill(7);
+        for (let i = 0; i < bytes.length; i += 48 * 1024)
+          await channel.sendBinary(id, bytes.subarray(i, i + 48 * 1024));
+        await channel.send({
+          id,
+          status: 200,
+          data: { value: { size: bytes.length, etag: '"r1"' } },
+        });
+      })();
+      return;
+    }
+
+    if (call.method === "spaceFilesUploadChunk") {
+      spaceUploads.set(id, call.params as { offset: number; files: unknown });
+      inFlight.set(id, []);
+      return;
+    }
+
     if (call.method === "sendTet" && Array.isArray(call.params?.files)) {
       inFlight.set(id, []);
     }
   };
 
-  return { receivedUploads };
+  return { receivedUploads, spaceUploads };
 }
 
 describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (relay-only)", () => {
@@ -630,7 +657,97 @@ describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (re
     });
     expect(sendReply).toEqual({ status: 200, data: { uploadedBytes: 6 } });
     expect(tetServer.receivedUploads[0]).toEqual(sendBytesPayload);
+
+    // 8. Space files on the home travel as bytes both ways, never as base64 in the call
+    const chunk = await tet.request<{ value: { bytes: Uint8Array; etag: string } }>({
+      method: "spaceFilesDownloadChunk",
+      spaceId: "personal",
+      params: { path: "a.bin", offset: 0, length: 100_000 },
+    });
+    expect(chunk.data.value.bytes).toEqual(new Uint8Array(100_000).fill(7));
+    expect(chunk.data.value.etag).toBe('"r1"');
+    const spaceBytes = new Uint8Array(60_000).fill(9);
+    const ack = await tet.request({
+      method: "spaceFilesUploadChunk",
+      spaceId: "personal",
+      params: { uploadId: "u1", offset: 5, bytes: spaceBytes },
+    });
+    expect(ack).toEqual({ status: 200, data: { value: { offset: 60_005 } } });
+    expect(tetServer.receivedUploads[1]).toEqual(spaceBytes);
+    expect(Array.from(tetServer.spaceUploads.values())).toEqual([
+      { uploadId: "u1", offset: 5, files: [{ size: 60_000 }] },
+    ]);
     tet.close();
+  });
+
+  it("moves Space files directly to the storage host that proved its identity, and to no other", async () => {
+    const content = new Uint8Array(120_000).map((_, i) => i % 251);
+    const received: Array<Uint8Array> = [];
+    const ref = { id: "home", folderName: "Home", storageRootId: "spaces" };
+    const hosts: Array<ConnectChannelLike> = [];
+    let hostId = "env-nas";
+    const open = async (served: () => string) => {
+      const { device, host } = await createPairedEncryptedChannels();
+      hosts.push(host);
+      const uploads = new Map<number, { size: number; offset: number }>();
+      host.onbinary = (_id, bytes) => {
+        received.push(bytes.slice());
+      };
+      host.onmessage = (raw) => {
+        const message = raw as Record<string, unknown> & { readonly id: number };
+        const { id, action } = message;
+        const reply = (value: Record<string, unknown>) => void host.send({ id, ...value });
+        if (action === "hello") reply({ ok: true, value: { storage: 1, hostId: served() } });
+        else if (action === "uploadChunk") {
+          uploads.set(id, message as unknown as { size: number; offset: number });
+          reply({ ready: true });
+        } else if (message.end) {
+          const { size, offset } = uploads.get(id)!;
+          reply({ ok: true, value: { offset: offset + size } });
+        } else if (action === "read") {
+          const offset = Number(message.offset);
+          const bytes = content.subarray(offset, offset + Number(message.length));
+          void (async () => {
+            await host.send({ id, start: { revisionId: "r1", length: bytes.length } });
+            for (let i = 0; i < bytes.length; i += 48 * 1024)
+              await host.sendBinary(id, bytes.subarray(i, i + 48 * 1024));
+            await host.send({ id, end: true, bytesSent: bytes.length });
+          })();
+        } else reply({ status: 409, error: "File already exists." });
+      };
+      return device;
+    };
+    const routes = new StorageRoutes();
+    routes.register("other", () => open(() => "env-other"));
+    routes.register("nas", () => open(() => hostId));
+
+    const chunk = await routes.use("env-nas", (client) =>
+      client.downloadChunk(ref, { path: "a.bin", offset: 1000, length: 110_000 }),
+    );
+    expect(chunk).toEqual({ bytes: content.slice(1000, 111_000), etag: '"r1"' });
+    await expect(
+      routes.use("env-nas", (client) =>
+        client.uploadChunk(ref, { uploadId: "u1", offset: 0, bytes: content }),
+      ),
+    ).resolves.toEqual({ offset: content.length });
+    expect(Buffer.concat(received)).toEqual(Buffer.from(content));
+    await expect(
+      routes.use("env-nas", (client) => client.call("write", { space: ref })),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(routes.use("env-missing", (client) => client.call("list"))).rejects.toMatchObject({
+      status: 503,
+    });
+
+    // The same grant answering as another computer after a reconnect must not receive the files.
+    hostId = "env-impostor";
+    for (const channel of hosts) channel.close();
+    await expect(routes.use("env-nas", (client) => client.call("list"))).rejects.toMatchObject({
+      status: 403,
+    });
+    routes.revoke("nas");
+    await expect(routes.use("env-nas", (client) => client.call("list"))).rejects.toMatchObject({
+      status: 401,
+    });
   });
 });
 

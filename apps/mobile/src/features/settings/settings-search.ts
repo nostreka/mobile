@@ -171,6 +171,11 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`vibration`,
     msg({ context: "settings search keyword" })`vibrate`,
   ],
+  TetIntegrations: [
+    "MCP",
+    msg({ context: "settings search keyword" })`calendar`,
+    msg({ context: "settings search keyword" })`mail`,
+  ],
   SettingsArchive: [
     msg({ context: "settings search keyword" })`archive`,
     msg({ context: "settings search keyword" })`archived`,
@@ -230,7 +235,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`terms`,
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
-} satisfies Partial<Record<SettingsPageTarget | "account", readonly (string | Msg)[]>>;
+} satisfies Partial<
+  Record<SettingsPageTarget | "account" | "TetIntegrations", readonly (string | Msg)[]>
+>;
 const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
 );

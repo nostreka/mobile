@@ -1534,7 +1534,13 @@ function ThreadRouteContent(
     state(environmentId) === "live" &&
     routeConnectionState === "connected" &&
     !environmentUnconfirmed;
-  const workspace = useProLocations(environmentId, threadId, live, selectedThreadCwd);
+  // The host refuses to list locations of a thread it has not created yet, and that answer is final.
+  const workspace = useProLocations(
+    environmentId,
+    threadId,
+    live && selectedThreadDetail !== null,
+    selectedThreadCwd,
+  );
   const canOperateThread = allowed && live;
   const syncError = props.detailError !== null;
   // A thread this client is creating has nothing older to sync, and cached messages only sync on

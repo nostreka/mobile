@@ -41,6 +41,8 @@ export interface ReviewSectionItem {
   readonly id: string;
   readonly kind: ReviewSectionKind;
   readonly title: string;
+  /** Names the section in a comment for the agent, where `title` alone would be ambiguous. */
+  readonly commentTitle?: string;
   readonly subtitle: string | null;
   readonly diff: string | null;
   readonly isLoading: boolean;

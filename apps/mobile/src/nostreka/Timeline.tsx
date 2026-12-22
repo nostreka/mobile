@@ -14,6 +14,7 @@ import {
 } from "../features/home/home-route-visibility";
 import { useAdaptiveWorkspaceLayout } from "../features/layout/adaptive-workspace-context";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
+import { workspaceHasColumns } from "../features/layout/workspace/workspace-selection-store";
 import { useSelectWorkspaceTab } from "../features/layout/workspace/useSelectWorkspaceTab";
 import { useNowMinuteMs } from "../lib/clock";
 import { useFormattingLocale } from "../i18n/formattingLocale";
@@ -36,6 +37,7 @@ import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
+import { FilesLink } from "./SpaceFiles";
 import { ProjectLink } from "./TetProject";
 import { Menu } from "../components/ui/Menu";
 import { useNavigation } from "@react-navigation/native";
@@ -117,10 +119,12 @@ export function Timeline({
   const [chosen, setChosen] = useState<readonly string[]>([]);
   // A Space that was archived or removed since stops filtering.
   const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
-  const project =
-    spaceIds.length === 1
-      ? spaces.find((space) => space.id === spaceIds[0] && space.kataProject)
-      : undefined;
+  const onlySpace =
+    spaces.length === 1
+      ? spaces[0]
+      : spaceIds.length === 1
+        ? spaces.find((space) => space.id === spaceIds[0])
+        : undefined;
   const inSpaces = spaceIds.length
     ? available.filter((thread) =>
         spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
@@ -262,7 +266,11 @@ export function Timeline({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Archived threads`}
-                onPress={() => openSettings(navigation, "SettingsArchive")}
+                onPress={() => {
+                  // Beside a list the page needs Settings under it; alone, Back returns to the threads.
+                  if (workspaceHasColumns()) openSettings(navigation, "SettingsArchive");
+                  else navigation.navigate("SettingsArchive");
+                }}
                 style={[
                   styles.spaces,
                   { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
@@ -384,7 +392,12 @@ export function Timeline({
           ListHeaderComponent={
             <>
               {banner}
-              {project && search === null && <ProjectLink spaceId={project.id} />}
+              {onlySpace && search === null ? (
+                <View style={{ flexDirection: "row", justifyContent: "center", gap: 16 }}>
+                  {onlySpace.kataProject ? <ProjectLink spaceId={onlySpace.id} /> : null}
+                  <FilesLink spaceId={onlySpace.id} />
+                </View>
+              ) : null}
               {filter === "all"
                 ? saved.map(([key, draft]) => (
                     <Pressable

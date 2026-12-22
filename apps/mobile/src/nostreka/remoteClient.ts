@@ -508,7 +508,9 @@ export async function createRemoteClient(
 
       const id = ++nextId;
       const callRecord = message.call as { readonly method?: string } | undefined;
+      const isSpaceChunk = callRecord?.method === "spaceFilesDownloadChunk";
       const isTetDownload =
+        isSpaceChunk ||
         callRecord?.method === "contactFile" ||
         callRecord?.method === "openFile" ||
         callRecord?.method === "openSaved";
@@ -546,13 +548,17 @@ export async function createRemoteClient(
         }
         if (binary && isTetDownload && reply.status === 200) {
           const dataValue = (
-            reply.data as { value?: { size?: number; base64?: string } } | undefined
+            reply.data as
+              | { value?: { size?: number; base64?: string; bytes?: Uint8Array } }
+              | undefined
           )?.value;
           if (!dataValue || dataValue.size !== size) {
             reject(error);
             return;
           }
-          dataValue.base64 = bytesToBase64(concatUint8Arrays(parts, size));
+          const bytes = concatUint8Arrays(parts, size);
+          if (isSpaceChunk) dataValue.bytes = bytes;
+          else dataValue.base64 = bytesToBase64(bytes);
           resolve(reply);
           return;
         }
@@ -661,6 +667,15 @@ export async function createRemoteClient(
       homeEnvironmentId,
       contactOnly: true,
       async request<T = unknown>(call: TetCallRequest, signal?: AbortSignal) {
+        if (call.method === "spaceFilesUploadChunk") {
+          const { bytes, ...params } = call.params as { bytes: Uint8Array<ArrayBuffer> };
+          const reply = await exchange(
+            { call: { ...call, params: { ...params, files: [{ size: bytes.byteLength }] } } },
+            signal,
+            bytes,
+          );
+          return { status: reply.status ?? 500, data: reply.data as T };
+        }
         const files =
           binary &&
           ["sendTet", "respondTet", "writeMatter"].includes(call.method) &&
