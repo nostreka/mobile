@@ -11,7 +11,7 @@ import {
 import { trimMessageText } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import {
   KeyboardStickyView,
   useReanimatedKeyboardAnimation,
@@ -49,6 +49,7 @@ import {
   setComposerDraftText,
   useComposerDraft,
 } from "../state/use-composer-drafts";
+import { ComputerPicker } from "./ComputerPicker";
 import { ConversationContext } from "./conversationContext";
 import { ConversationHeader } from "./ConversationHeader";
 import { useLandscapeColors } from "./Landscape";
@@ -138,6 +139,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const reconnect = useRetryEnvironment();
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [sending, setSending] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const live = environmentId !== null && state(environmentId) === "live";
   const allowed = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && live;
   const attachmentActions = useComposerAttachmentActions({
@@ -176,20 +178,21 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         </View>
       </Menu>
     ) : null;
+  const pickComputer = async (next: EnvironmentId) => {
+    if (sending || !loaded || next === environmentId) return;
+    await editorRef.current?.flushPendingInput();
+    retargetNewTaskDraft(draftKey, { environmentId: next, projectId: null });
+    setTarget(next);
+  };
   const computerPicker = choices.length ? (
     <View style={{ flexShrink: 1 }}>
-      <Menu
-        actions={choices.map((item) => ({
-          id: item.environmentId,
-          title: item.environmentLabel,
-          state: item.environmentId === environmentId ? "on" : "off",
-        }))}
-        onPressAction={async ({ nativeEvent }) => {
-          const next = choices.find((item) => item.environmentId === nativeEvent.event);
-          if (!next || sending || !loaded || next.environmentId === environmentId) return;
-          await editorRef.current?.flushPendingInput();
-          retargetNewTaskDraft(draftKey, { environmentId: next.environmentId, projectId: null });
-          setTarget(next.environmentId);
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Computer`}
+        accessibilityValue={host ? { text: host.environmentLabel } : undefined}
+        onPress={() => {
+          Keyboard.dismiss();
+          setChoosing(true);
         }}
       >
         <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
@@ -202,7 +205,18 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
           </Text>
           <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
         </View>
-      </Menu>
+      </Pressable>
+      {choosing ? (
+        <ComputerPicker
+          choices={choices}
+          selected={environmentId}
+          onClose={() => setChoosing(false)}
+          onPick={(next) => {
+            setChoosing(false);
+            void pickComputer(next);
+          }}
+        />
+      ) : null}
     </View>
   ) : null;
   const pickers =

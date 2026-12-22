@@ -771,6 +771,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     let controlOptions: AttachControlOptions | undefined;
     const openedHostChannels: Array<ConnectChannelLike> = [];
     const openedTetChannels: Array<ConnectChannelLike> = [];
+    let hostOptions: ConnectChannelOpenOptions | undefined;
     let hostCloseCalls = 0;
     let tetCloseCalls = 0;
 
@@ -853,9 +854,14 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           else tetCloseCalls++;
           rawClose();
         };
-        if (route.service === "host") openedHostChannels.push(ch);
-        else openedTetChannels.push(ch);
-        queueMicrotask(() => options?.onopen?.(ch));
+        if (route.service === "host") {
+          hostOptions = options;
+          openedHostChannels.push(ch);
+        } else openedTetChannels.push(ch);
+        queueMicrotask(() => {
+          options?.onpath?.("relay");
+          void options?.onopen?.(ch);
+        });
         return ch;
       },
     });
@@ -899,6 +905,16 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         ? afterReg.credential.token
         : null;
     expect(afterToken).toBe(initialToken);
+
+    // A relay limit stays visible with its end until a retry gets through.
+    const connection = () => session.getSnapshot().authorizedHosts[0];
+    expect(connection()).toMatchObject({ path: "relay", relayLimit: null });
+    openedHostChannels[0]!.close();
+    hostOptions?.onclose?.(4008, "relay_limited", 1_000);
+    expect(connection()).toMatchObject({ path: null, relayLimit: { until: 1_000 } });
+    await session.retryHost("host-draugr");
+    expect(openedHostChannels).toHaveLength(2);
+    expect(connection()).toMatchObject({ path: "relay", relayLimit: null });
   });
 
   it("decouples control socket lifetime from caller AbortSignal after initialize and reconnects immediately on handleAppForeground", async () => {
