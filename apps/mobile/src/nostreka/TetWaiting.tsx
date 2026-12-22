@@ -1,0 +1,102 @@
+import { useGT } from "gt-react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useLandscapeColors } from "./Landscape";
+import { TetIntegrationCard } from "./TetIntegrationCard";
+import type { TetWaitingItem } from "./tetClient";
+import { useConnectSession } from "./useConnectSession";
+
+/** Something in Tet's care that waits for the person, among the threads that ask a question. */
+export function TetWaitingRow({
+  item,
+  space,
+  onOpen,
+}: {
+  item: TetWaitingItem;
+  /** The Space's name, when it is worth telling apart. */
+  space: string | undefined;
+  onOpen: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const connected = useConnectSession().phase === "connected";
+  if (item.kind === "action" && !item.masked) {
+    return (
+      <View style={{ paddingHorizontal: 14 }}>
+        <TetIntegrationCard action={item.action} disabled={!connected} />
+      </View>
+    );
+  }
+  // A hidden Space's request came without its content, so there is nothing to answer here.
+  const elsewhere = item.kind === "action";
+  const title = item.masked
+    ? gt`Waiting for your answer`
+    : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
+  const source = item.masked
+    ? elsewhere
+      ? gt`Private · Open this Space on a computer to answer.`
+      : gt({ context: "an item from a hidden Space" })`Private`
+    : [
+        item.kind === "question"
+          ? "Tet"
+          : item.kind === "helper"
+            ? gt`Tet’s helper`
+            : item.kind === "decision"
+              ? `#${item.issue}`
+              : null,
+        space,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  return (
+    <Pressable
+      accessibilityRole={elsewhere ? "text" : "button"}
+      disabled={elsewhere}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
+    >
+      <View
+        style={[
+          styles.dot,
+          {
+            backgroundColor: colors.night ? colors.question : "#cd6417",
+            borderColor: colors.night ? "#533b42" : "#ffe4c5",
+          },
+        ]}
+      />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text numberOfLines={2} style={[styles.title, { color: colors.text }]}>
+          {title}
+        </Text>
+        <Text
+          numberOfLines={elsewhere ? 2 : 1}
+          style={{ color: colors.muted, fontSize: 12, lineHeight: 15 }}
+        >
+          {source}
+          {item.masked ? null : (
+            <Text style={{ color: colors.question, fontWeight: "500" }}>
+              {" · "}
+              {item.kind === "decision"
+                ? gt({ context: "a task that needs the person's decision" })`Decision`
+                : gt`Question`}
+            </Text>
+          )}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// The dot and text line up with the thread rows below.
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    minHeight: 44,
+    paddingLeft: 52.5,
+    paddingRight: 14,
+    paddingTop: 8,
+    paddingBottom: 9,
+    gap: 4.5,
+  },
+  dot: { width: 15, height: 15, borderRadius: 8, borderWidth: 3, marginTop: 3 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: "600", letterSpacing: -0.3 },
+});

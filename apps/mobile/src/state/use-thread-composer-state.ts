@@ -603,7 +603,7 @@ export function useThreadComposerState(input: {
       uploaded: prepared.value.attachments,
     });
     const context = withSpaceGuidance(
-      { environmentId: thread.environmentId, threadId: thread.id },
+      { environmentId: thread.environmentId, threadId: thread.lineage.rootThreadId },
       payload.context,
     );
     const result = await editQueuedRun({
@@ -771,7 +771,10 @@ export function useThreadComposerState(input: {
                   prepared.attachments.length > 0,
                 ),
                 withSpaceGuidance(
-                  { environmentId: thread.environmentId, threadId: thread.id },
+                  {
+                    environmentId: thread.environmentId,
+                    threadId: thread.lineage.rootThreadId,
+                  },
                   uploadedComposerContext(draft.context, attachments, prepared.attachments),
                 ),
               ),

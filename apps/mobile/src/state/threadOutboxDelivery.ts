@@ -1067,7 +1067,10 @@ export function createThreadOutboxDelivery(): {
           ...serializeComposerMessageForServer(
             queuedMessage.text,
             withSpaceGuidance(
-              queuedMessage,
+              {
+                environmentId: queuedMessage.environmentId,
+                threadId: thread.lineage.rootThreadId,
+              },
               uploadedComposerContext(
                 queuedMessage.context,
                 queuedMessage.attachments,
