@@ -2,7 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   T3_MCP_TOOL_NAMES,
+  isT3McpServerName,
   resolveT3McpSummaryAction,
+  resolveT3McpToolId,
   resolveT3McpToolPresentation,
 } from "./t3McpToolPresentation.ts";
 
@@ -47,5 +49,32 @@ describe("resolveT3McpSummaryAction", () => {
       "schedule-update",
     );
     expect(resolveT3McpSummaryAction("delegate_task", { task: "x" })).toBe("delegate");
+  });
+
+  it("resolves seszat server prefixes and seszat_-prefixed tools alongside t3-code names", () => {
+    expect(isT3McpServerName("seszat")).toBe(true);
+    expect(isT3McpServerName("seszat-direct")).toBe(true);
+    expect(isT3McpServerName("t3-code")).toBe(true);
+
+    expect(resolveT3McpToolId("mcp__seszat__html_render")).toBe("html_render");
+    expect(resolveT3McpToolId("seszat.html_render")).toBe("html_render");
+    expect(resolveT3McpToolId("mcp__seszat__send_to_user")).toBe("send_to_user");
+    expect(resolveT3McpToolId("mcp__seszat__delegate_task")).toBe("delegate_task");
+    expect(resolveT3McpToolId("mcp__seszat-direct__seszat_thread_wait")).toBe("t3_thread_wait");
+    expect(resolveT3McpToolId("seszat-direct.seszat_attachment_publish")).toBe(
+      "t3_attachment_publish",
+    );
+    expect(resolveT3McpToolId("seszat-abc_seszat_thread_wait")).toBe("t3_thread_wait");
+    expect(resolveT3McpToolId("mcp__t3-code__t3_thread_wait")).toBe("t3_thread_wait");
+
+    expect(resolveT3McpToolPresentation("mcp__seszat__html_render")).toEqual(
+      resolveT3McpToolPresentation("html_render"),
+    );
+    expect(resolveT3McpSummaryAction("mcp__seszat__seszat_queue", { action: "list" })).toBe(
+      "queue-list",
+    );
+    expect(resolveT3McpSummaryAction("mcp__seszat__seszat_thread_configure", {})).toBe(
+      "thread-configuration",
+    );
   });
 });

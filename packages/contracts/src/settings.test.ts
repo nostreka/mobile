@@ -403,3 +403,25 @@ it.each(["chatgpt", "openai"])(
     expect(settings.speechCorrectionWord).toBe("correct");
   },
 );
+
+describe("codexMcpToolApprovals", () => {
+  it("decodes seszat and legacy t3-code entries and skips unreadable entries", () => {
+    const projectId = ProjectId.make("project-1");
+    const instanceId = ProviderInstanceId.make("codex");
+    const settings = decodeServerSettings({
+      codexMcpToolApprovals: [
+        { projectId, instanceId, server: "seszat", tool: "html_render" },
+        { projectId, instanceId, server: "seszat-direct", tool: "delegate_task" },
+        { projectId, instanceId, server: "t3-code", tool: "send_to_user" },
+        { projectId, instanceId, server: "t3-code-direct", tool: "t3_thread_wait" },
+        { projectId, instanceId, server: "future-server", tool: "unknown_tool" },
+      ],
+    });
+    expect(settings.codexMcpToolApprovals).toEqual([
+      { projectId, instanceId, server: "seszat", tool: "html_render" },
+      { projectId, instanceId, server: "seszat-direct", tool: "delegate_task" },
+      { projectId, instanceId, server: "t3-code", tool: "send_to_user" },
+      { projectId, instanceId, server: "t3-code-direct", tool: "t3_thread_wait" },
+    ]);
+  });
+});

@@ -231,6 +231,7 @@ function entryCellType(entry: TimelineRow["entry"]): EntryCellType {
     case "viewed-images":
     case "html-render":
     case "home-widget":
+    case "published-file":
     case "mcp-app":
       return "embed";
     default:

@@ -2523,6 +2523,19 @@ function renderFeedEntry(
     );
   }
 
+  if (entry.type === "published-file") {
+    return (
+      <View className="mb-1 px-1">
+        <MessageAttachmentList
+          attachments={[entry.attachment]}
+          environmentId={props.environmentId}
+          onPressPreview={props.onPressPreview}
+          onPlaybackStart={props.onPlaybackStart}
+        />
+      </View>
+    );
+  }
+
   if (entry.type === "viewed-images") {
     const thumbnailWidth = Math.floor((props.contentWidth - VIEWED_IMAGE_GAP) / 2);
     return (

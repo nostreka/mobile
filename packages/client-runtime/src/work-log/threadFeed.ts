@@ -57,6 +57,7 @@ import {
 import { resolveT3McpToolPresentation } from "@t3tools/shared/t3McpToolPresentationCopy";
 import type {
   ChatAttachment,
+  ChatFileAttachment,
   EnvironmentId,
   MessageId,
   OrchestrationV2Actor,
@@ -93,6 +94,7 @@ import {
   compactDynamicToolOutput,
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
+  publishedFileFromToolItem,
   sentMessageFromToolItem,
   mcpAppFromToolItem,
 } from "@t3tools/shared/toolOutput";
@@ -219,6 +221,13 @@ type RawThreadFeedEntry = (
       readonly text: string;
     }
   | {
+      readonly type: "published-file";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly attachment: ChatFileAttachment;
+    }
+  | {
       readonly type: "mcp-app";
       readonly id: string;
       readonly createdAt: string;
@@ -252,7 +261,15 @@ export interface ThreadFeedStreamingTextSource {
 type ThreadFeedEntryContent =
   | Extract<
       RawThreadFeedEntry,
-      { type: "message" | "html-render" | "home-widget" | "sent-message" | "mcp-app" }
+      {
+        type:
+          | "message"
+          | "html-render"
+          | "home-widget"
+          | "sent-message"
+          | "published-file"
+          | "mcp-app";
+      }
     >
   | {
       readonly type: "activity-group";
@@ -1511,6 +1528,7 @@ function feedEntryFoldRunId(entry: ThreadFeedEntry, runlessKey: RunId | null): R
     entry.type === "html-render" ||
     entry.type === "home-widget" ||
     entry.type === "sent-message" ||
+    entry.type === "published-file" ||
     entry.type === "mcp-app"
     ? (entry.runId ?? runlessKey)
     : null;
@@ -1979,6 +1997,7 @@ function staysOutOfFold(entry: ThreadFeedEntry): boolean {
     entry.type === "html-render" ||
     entry.type === "home-widget" ||
     entry.type === "sent-message" ||
+    entry.type === "published-file" ||
     entry.type === "mcp-app" ||
     (entry.type === "activity-group" &&
       entry.activities.some(
@@ -3552,6 +3571,30 @@ export function buildThreadFeed(
         runId: item.runId,
         itemId: item.id,
         text: sentMessage,
+      };
+      projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
+      entries.push(entry);
+      entryRows.push(index);
+      continue;
+    }
+    const publishedFile =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? publishedFileFromToolItem(item)
+        : undefined;
+    if (publishedFile !== undefined) {
+      const entry: RawThreadFeedEntry = {
+        type: "published-file",
+        id: `published-file:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
+        createdAt,
+        runId: item.runId,
+        attachment: {
+          type: "file",
+          id: publishedFile.id,
+          name: publishedFile.name,
+          mimeType: publishedFile.mimeType,
+          sizeBytes: publishedFile.sizeBytes,
+        },
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
       entries.push(entry);
