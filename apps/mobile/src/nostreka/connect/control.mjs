@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/control.mjs).
-// Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor.
+// Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor;
+// probe() finds a socket that died without closing.
 import { encryptedChannel } from "./channel.mjs";
 import { encode } from "./transport.mjs";
 
@@ -57,6 +58,8 @@ export async function attachControl(
     idle,
     drain;
   let leaseTimer,
+    probing,
+    probeEnd,
     previous = 0,
     queued = 0,
     quick = 0,
@@ -91,6 +94,7 @@ export async function attachControl(
     clearTimeout(idle);
     clearTimeout(retry);
     clearTimeout(drain);
+    clearTimeout(probing);
     clearInterval(leaseTimer);
     signal?.removeEventListener("abort", cancel);
     socket.close();
@@ -132,6 +136,20 @@ export async function attachControl(
       previous = sent.mono;
       send({ type: "lease", channels: [...active.keys()], challenge });
     }
+  }
+
+  // Connect echoes an empty lease. Traffic on either socket also proves the path is alive.
+  function probe(ms) {
+    const end = performance.now() + ms;
+    if (!started || closed || (probing && end >= probeEnd)) return;
+    clearTimeout(probing);
+    probeEnd = end;
+    probing = setTimeout(() => close(4008), ms);
+    send({ type: "lease", channels: [], challenge: nonce() });
+  }
+  function answered() {
+    clearTimeout(probing);
+    probing = null;
   }
 
   function wantsRelay() {
@@ -196,6 +214,7 @@ export async function attachControl(
     relay.onerror = () => relay.close();
     relay.onmessage = (event) => {
       if (data !== relay || closed) return;
+      answered();
       if (!bound) {
         if (typeof event.data !== "string" || event.data !== '{"type":"ready"}')
           return relay.close();
@@ -312,6 +331,7 @@ export async function attachControl(
 
   const control = {
     open,
+    probe,
     close: cancel,
     get active() {
       return started && !closed;
@@ -421,6 +441,7 @@ export async function attachControl(
   }
   socket.onmessage = (event) => {
     if (closed) return;
+    answered();
     try {
       message(JSON.parse(event.data));
     } catch {

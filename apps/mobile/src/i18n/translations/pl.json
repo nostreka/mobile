@@ -15752,6 +15752,7 @@
   "7566f56ca0c89f26": "Usuń wiadomość z kolejki",
   "dc726e325c4d21e3": ["Czekają na Ciebie · ", ["count"]],
   "931f4e1421b18997": ["W toku · ", ["count"]],
+  "96411ec835a228a5": ["Czeka na wysłanie · ", ["message"]],
   "83905fcc2d3a9d62": "Napisz do Tet",
   "d7d74ac6a9f96f6a": "Zatrzymaj",
   "657b168f14379fa5": "Dodaj do Wątków",

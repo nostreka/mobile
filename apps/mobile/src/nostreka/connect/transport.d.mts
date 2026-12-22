@@ -43,6 +43,8 @@ export interface ConnectControlLike {
     options?: ConnectChannelOpenOptions,
     offer?: number,
   ): ConnectChannelLike;
+  /** Closes as lost unless Connect answers within `ms`. */
+  probe(ms: number): void;
   close(): void;
   hint(service: string): void;
   subscribe(ids: ReadonlyArray<string>): void;

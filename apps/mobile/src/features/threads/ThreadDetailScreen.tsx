@@ -281,6 +281,8 @@ export interface ThreadDetailScreenProps {
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly canOperateThread: boolean;
+  /** Also true offline, where a message waits for its environment. */
+  readonly canSendMessage?: boolean;
   readonly selectedThread: EnvironmentThreadShell;
   /** Use this for detail reads; it stays null until queued creation reaches the server. */
   readonly selectedThreadDetailRef: ScopedThreadRef | null;
@@ -1145,10 +1147,17 @@ function ThreadDetailBody(
     jumpMessageLoaded,
     selectedThreadKey,
   ]);
+  // A message can wait on this device, but not an answer or an edit of what the host already has.
+  const canSendMessage =
+    props.canOperateThread ||
+    (props.canSendMessage === true &&
+      props.queuedRunEdit === null &&
+      props.activePendingApprovals.length === 0 &&
+      props.activePendingUserInput === null);
   // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
   const freshSessionAvailable =
     !props.draftMode &&
-    props.canOperateThread &&
+    canSendMessage &&
     props.queuedRunEdit === null &&
     props.activePendingApproval === null &&
     props.activePendingUserInput === null &&
@@ -2263,6 +2272,7 @@ function ThreadDetailBody(
                         onScrollToEnd={jumpInComposer ? handleScrollToEnd : undefined}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
+                        canSendMessage={canSendMessage}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}
                         promptSuggestion={

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@c77df1bf018c9fd7397aee5493701a66c7dda539 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
-// Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream.
+// Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
+// send requests through connectFetch, whose connection can be replaced.
 // The same client runs in browser chrome and in the host owner's local tool.
+import { connectFetch } from "../connectRequest";
+
 const { setTimeout, clearTimeout } =
   typeof ChromeUtils === "undefined"
     ? globalThis
@@ -455,7 +458,7 @@ export class Connect {
       if (action === "read") headers.Accept = "application/octet-stream, application/json";
       if (revision !== undefined) headers["X-Connect-Revision"] = String(revision);
       const path = action.startsWith("/") ? action : "/v1/" + action;
-      const response = await fetch(this.origin + path, {
+      const response = await connectFetch(this.origin + path, {
         method: "POST",
         cache: "no-store",
         credentials: "omit",

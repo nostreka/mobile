@@ -190,6 +190,7 @@ async function startApproval(store: SecureProfileStore) {
       open: vi.fn(),
       close: vi.fn(),
       hint: vi.fn(),
+      probe: vi.fn(),
       subscribe: vi.fn(),
     }),
   });
@@ -611,6 +612,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
               open: vi.fn(),
               close: vi.fn(),
               hint: vi.fn(),
+              probe: vi.fn(),
               subscribe: vi.fn(),
             } satisfies ConnectControlLike;
           },
@@ -753,6 +755,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           open: vi.fn(),
           close: vi.fn(),
           hint: vi.fn(),
+          probe: vi.fn(),
           subscribe: vi.fn(),
         };
       },
@@ -851,6 +854,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           open: vi.fn(),
           close: vi.fn(),
           hint: vi.fn(),
+          probe: vi.fn(),
           subscribe: vi.fn(),
         };
       },
@@ -993,6 +997,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           open: vi.fn(),
           close: vi.fn(),
           hint: vi.fn(),
+          probe: vi.fn(),
           subscribe: vi.fn(),
         };
       },
@@ -1025,6 +1030,117 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     const latestControlSignal = capturedControlSignal;
     await session.signOut();
     expect(latestControlSignal?.aborted).toBe(true);
+  });
+});
+
+/** Connect's sockets. While not `alive` they look open and never answer, as after a long sleep. */
+function makeConnectSockets() {
+  const network = { alive: true };
+  const controls: Array<FakeSocket> = [];
+  class FakeSocket {
+    readyState = 1;
+    bufferedAmount = 0;
+    onopen: (() => void) | null = null;
+    onmessage: ((event: { data: string }) => void) | null = null;
+    onclose: ((event: { code: number }) => void) | null = null;
+    constructor() {
+      controls.push(this);
+      queueMicrotask(() => this.onopen?.());
+    }
+    send(data: string) {
+      if (!network.alive) return;
+      const message = JSON.parse(data) as { ticket?: string; type?: string; challenge?: string };
+      const answer = message.ticket
+        ? { type: "ready", wire: 2, leaseMs: 15_000, maxFrame: 65_536, version: 1 }
+        : message.type === "lease"
+          ? { type: "lease", channels: [], challenge: message.challenge }
+          : null;
+      if (answer) queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(answer) }));
+    }
+    close() {
+      this.readyState = 3;
+    }
+  }
+  return { network, controls, WebSocket: FakeSocket as never };
+}
+
+describe("NostrekaConnectSession on a weak network", () => {
+  it("lists saved hosts before Connect answers, retries on a new network and replaces a silent socket", async () => {
+    vi.useFakeTimers();
+    try {
+      const profile = sampleMobileProfile();
+      const status = { status: "connected", version: 1 } as unknown as ConnectStatusResponse;
+      const sockets = makeConnectSockets();
+      let answers: Array<PromiseWithResolvers<ConnectStatusResponse>> = [];
+      const session = createNostrekaConnectSession({
+        router: createNostrekaHostRouter(),
+        profileStore: makeMemoryProfileStore({
+          profile,
+          hostHints: { "host-draugr": { environmentId: "env-draugr", name: "Draugr" } },
+        }).store,
+        sentinelStore: makeMemorySentinelStore(true).store,
+        webSocketConstructor: sockets.WebSocket,
+        connectFactory: {
+          begin: vi.fn(),
+          restore: async () =>
+            ({
+              origin: "https://connect.nos.re",
+              attach: async () => ({
+                wire: 2,
+                ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+                relay: "wss://connect.nos.re/v2/relay",
+              }),
+              resumeMobile: () => {
+                const answer = Promise.withResolvers<ConnectStatusResponse>();
+                answers.push(answer);
+                return answer.promise;
+              },
+              routes: async () => [sampleRoute()],
+              lock: () => {},
+              leaveTab: async () => {},
+            }) as unknown as ConnectClientLike,
+        },
+      });
+
+      const launch = session.initialize();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.getSnapshot()).toMatchObject({
+        phase: "connecting",
+        authorizedHosts: [{ environmentId: "env-draugr", online: false }],
+        tetGrant: { online: false },
+      });
+      expect(session.getRegistrations()).toHaveLength(1);
+
+      // The first request hangs on the network the phone has left.
+      expect(answers).toHaveLength(1);
+      const moved = session.retryNow();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(answers).toHaveLength(2);
+      answers[1]!.resolve(status);
+      expect(await moved).toBe(true);
+      expect(session.getSnapshot().phase).toBe("connected");
+      answers[0]!.reject(new Error("Timed out."));
+      expect((await launch).resumed).toBe(false);
+      expect(session.getSnapshot().phase).toBe("connected");
+
+      await session.handleAppForeground();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(sockets.controls).toHaveLength(1);
+
+      answers = [];
+      sockets.network.alive = false;
+      await session.handleAppForeground();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(answers).toHaveLength(1);
+      sockets.network.alive = true;
+      answers[0]!.resolve(status);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.getSnapshot().phase).toBe("connected");
+      expect(sockets.controls).toHaveLength(2);
+      await session.signOut();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

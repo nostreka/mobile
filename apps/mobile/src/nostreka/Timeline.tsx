@@ -17,6 +17,7 @@ import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelect
 import { workspaceHasColumns } from "../features/layout/workspace/workspace-selection-store";
 import { useSelectWorkspaceTab } from "../features/layout/workspace/useSelectWorkspaceTab";
 import { useNowMinuteMs } from "../lib/clock";
+import { useDelayedStatus } from "../lib/useDelayedStatus";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { relativeTime } from "../lib/time";
@@ -35,7 +36,12 @@ import { TetAvatar } from "./TetAvatar";
 import { TetDecision } from "./TetDecision";
 import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
-import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
+import {
+  OFFLINE_SHOW_DELAY_MS,
+  useHiddenTetThreads,
+  useReading,
+  useThreadSpaces,
+} from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
 import { FilesLink } from "./SpaceFiles";
 import { ProjectLink } from "./TetProject";
@@ -57,6 +63,8 @@ function TetButton({ onPress }: { onPress: () => void }) {
     (item) => item.kind !== "decision" && !(item.kind === "action" && item.masked),
   ).length;
   const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
+  const down = snapshot.grant === "offline";
+  const offline = useDelayedStatus("tet", down || null, OFFLINE_SHOW_DELAY_MS) === true && down;
   return (
     <Pressable
       accessibilityRole="button"
@@ -69,7 +77,7 @@ function TetButton({ onPress }: { onPress: () => void }) {
         running={presence?.running}
         topic={presence?.topic}
         job={presence?.job}
-        offline={snapshot.grant === "offline"}
+        offline={offline}
       />
       <Text style={{ color: colors.text, fontWeight: "600" }}>{name}</Text>
       {waiting ? (
@@ -100,12 +108,12 @@ export function Timeline({
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
-  const { hosts, state, window, verifiedAt } = useReading();
+  const { hosts, state, shownState, window, verifiedAt } = useReading();
   const hidden = useHiddenTetThreads();
   const available = visibleHostThreads(threads, hidden, state);
   const offlineNotice =
-    timelineOfflineNotice(hosts, state, m) ??
-    (threads.some((thread) => state(thread.environmentId) !== "live")
+    timelineOfflineNotice(hosts, shownState, m) ??
+    (threads.some((thread) => shownState(thread.environmentId) !== "live")
       ? gt`Reconnect to refresh cached threads.`
       : null);
   const banner = offlineNotice ? (
@@ -136,7 +144,7 @@ export function Timeline({
     inSpaces,
     search === null ? filter : "all",
     search ?? "",
-    state,
+    shownState,
     isPrivate,
     tetWaiting(tet, now).filter((item) => !spaceIds.length || spaceIds.includes(item.spaceId)),
   );

@@ -25,8 +25,16 @@ private enum NostrekaCryptoError: Error, LocalizedError {
 }
 
 public final class NostrekaCryptoModule: Module {
+  private let connect = ConnectRequests()
+
   public func definition() -> ModuleDefinition {
     Name("NostrekaCrypto")
+
+    AsyncFunction("connectRequest") {
+      (url: URL, headers: [String: String], body: Data) async throws -> [String: Any] in
+      try await self.connect.post(url, headers: headers, body: body)
+    }
+    Function("renewConnectSession") { self.connect.renew() }
 
     AsyncFunction("notificationPublicKey") { try NotificationKey.publicKey() }
     AsyncFunction("removeNotificationKey") { try NotificationKey.remove() }

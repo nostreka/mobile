@@ -991,7 +991,11 @@ export function useThreadComposerState(input: {
     if (selectedThreadShell?.lineage.relationshipToParent === "subagent") {
       return resolve(msg("Subagent threads cannot start side chats."));
     }
-    if (!selectedThreadShell || !serverConfig) {
+    if (
+      !selectedThreadShell ||
+      !serverConfig ||
+      selectedEnvironmentRuntime.connectionState !== "connected"
+    ) {
       return resolve(msg("Side chats are not ready yet. Try again in a moment."));
     }
     if (serverConfig.environment.capabilities.sideChats !== true) {
