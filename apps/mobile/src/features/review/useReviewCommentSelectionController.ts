@@ -28,7 +28,6 @@ import type { NativeReviewDiffData } from "./nativeReviewDiffAdapter";
 
 export interface ReviewSelectionActionState {
   readonly title: string;
-  readonly commentTitle?: string;
   readonly subtitle: string | null;
   readonly onOpenComment: (() => void) | null;
   readonly onQuote: (() => void) | null;
@@ -40,6 +39,7 @@ export function useReviewCommentSelectionController(input: {
   readonly selectedSection: {
     readonly id: string;
     readonly title: string;
+    readonly commentTitle?: string;
     readonly diff: string | null;
     readonly source?: { readonly diffHash?: string | null };
   } | null;
