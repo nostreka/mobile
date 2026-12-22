@@ -63,6 +63,34 @@ function MatterQuestion({
   );
 }
 
+export function useMatterStatus(matter: TetMatter) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { state, stopping } = matter;
+  const label = matter.replyPending
+    ? gt`Preparing a reply…`
+    : stopping && !["done", "failed", "cancelled"].includes(state)
+      ? gt`Stopping…`
+      : state === "approval"
+        ? gt`Approval required`
+        : state === "question"
+          ? gt`Waiting for an answer`
+          : state === "takeover"
+            ? gt`Waiting for you`
+            : state === "done"
+              ? gt`Done`
+              : state === "cancelled"
+                ? gt`Cancelled`
+                : state === "failed"
+                  ? gt`Failed`
+                  : matter.consultation
+                    ? gt`Checking details…`
+                    : gt`Working`;
+  const color =
+    state === "failed" ? colors.danger : matterNeedsReply(matter) ? colors.question : colors.accent;
+  return { label, color };
+}
+
 export function TetMatterCard({
   matter,
   expanded,
@@ -120,22 +148,7 @@ export function TetMatterCard({
     }
     setSending(false);
   };
-  const label =
-    stopping && !["done", "failed", "cancelled"].includes(state)
-      ? gt`Stopping…`
-      : state === "approval"
-        ? gt`Approval required`
-        : state === "question"
-          ? gt`Waiting for an answer`
-          : state === "takeover"
-            ? gt`Waiting for you`
-            : state === "done"
-              ? gt`Done`
-              : state === "cancelled"
-                ? gt`Cancelled`
-                : state === "failed"
-                  ? gt`Failed`
-                  : gt`Working`;
+  const { label, color } = useMatterStatus(matter);
   const body = { color: colors.text, fontSize: 15, lineHeight: 21 };
   const question = state === "question" && request?.kind === "question" ? request : null;
   return (
@@ -168,7 +181,7 @@ export function TetMatterCard({
           ref={focused ? focusNotificationHeading : undefined}
           style={{
             fontWeight: "600",
-            color: state === "failed" ? colors.danger : request ? colors.question : colors.accent,
+            color,
             fontSize: 13,
           }}
         >
@@ -177,6 +190,7 @@ export function TetMatterCard({
       </Pressable>
       {thread && open ? (
         <>
+          {matter.consultation && matter.brief ? <TetMarkdown text={matter.brief} /> : null}
           {matter.log?.map((line, index) => (
             <View
               // oxlint-disable-next-line react/no-array-index-key -- the log is append-only and identical corrections can repeat
