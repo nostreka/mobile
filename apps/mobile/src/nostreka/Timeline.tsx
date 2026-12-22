@@ -14,6 +14,7 @@ import {
 } from "../features/home/home-route-visibility";
 import { useAdaptiveWorkspaceLayout } from "../features/layout/adaptive-workspace-context";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
+import { workspaceHasColumns } from "../features/layout/workspace/workspace-selection-store";
 import { useSelectWorkspaceTab } from "../features/layout/workspace/useSelectWorkspaceTab";
 import { useNowMinuteMs } from "../lib/clock";
 import { useFormattingLocale } from "../i18n/formattingLocale";
@@ -262,7 +263,11 @@ export function Timeline({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Archived threads`}
-                onPress={() => openSettings(navigation, "SettingsArchive")}
+                onPress={() => {
+                  // Beside a list the page needs Settings under it; alone, Back returns to the threads.
+                  if (workspaceHasColumns()) openSettings(navigation, "SettingsArchive");
+                  else navigation.navigate("SettingsArchive");
+                }}
                 style={[
                   styles.spaces,
                   { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
