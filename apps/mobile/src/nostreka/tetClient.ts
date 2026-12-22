@@ -88,14 +88,35 @@ export interface TetCatalog {
   readonly contact?: TetSeszatRef | null;
   readonly contactLastMessageAt?: string;
   readonly contactWaiting?: boolean;
-  readonly waitingJobs?: ReadonlyArray<TetThreadRef>;
+  readonly waitingJobs?: ReadonlyArray<
+    TetThreadRef & { readonly spaceId: string; readonly title?: string }
+  >;
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
+  /** Tasks that wait for the person's decision; a hidden Space's task has no title. */
+  readonly decisions?: ReadonlyArray<{
+    readonly spaceId: string;
+    readonly issue: string;
+    readonly title?: string;
+  }>;
+  readonly decisionsPartial?: boolean;
   readonly assignments?: ReadonlyArray<{
     readonly ref: TetThreadRef;
     readonly spaceId: string;
     readonly hiddenHelper?: boolean;
     readonly helper?: { readonly added: boolean };
   }>;
+}
+
+export interface TetTask {
+  readonly title: string;
+  readonly body?: string;
+  /** Tet's reason to close the task, for the person to accept or turn down. */
+  readonly proposal?: {
+    readonly id: string;
+    readonly reason: "done" | "wontfix" | "duplicate";
+    readonly evidence: string;
+    readonly duplicate?: string;
+  };
 }
 
 export interface TetContactFile {
@@ -349,20 +370,76 @@ export function conversationRows(
   return rows.concat(events.slice(next).map((event) => event.row));
 }
 
-/** Everything in Tet's conversation that waits for the person. */
+export type TetWaitingItem = {
+  readonly id: string;
+  readonly spaceId: string;
+  readonly title?: string;
+  /** From a hidden Space: a list says only that something waits. */
+  readonly masked: boolean;
+} & (
+  | { readonly kind: "question" }
+  | { readonly kind: "helper"; readonly thread?: TetThreadRef }
+  | { readonly kind: "decision"; readonly issue: string }
+  | {
+      readonly kind: "action";
+      readonly masked: false;
+      readonly action: TetIntegrationAction;
+    }
+  | { readonly kind: "action"; readonly masked: true }
+);
+
+/** Everything in Tet's care that waits for the person. Its length is the count. */
 export function tetWaiting(
-  { catalog, contact }: Pick<NostrekaTetSnapshot, "catalog" | "contact">,
+  { grant, catalog, contact }: Pick<NostrekaTetSnapshot, "grant" | "catalog" | "contact">,
   now: number,
-) {
-  const live = contact.status === "live" && contact.page;
-  const questions = live ? live.requests.length : catalog?.contactWaiting ? 1 : 0;
+): readonly TetWaitingItem[] {
+  if (grant !== "online") return [];
+  const hidden = new Set(
+    catalog?.spaces.flatMap((space) => (space.visibleToOthers === false ? [space.id] : [])),
+  );
+  const content = (spaceId: string, title: string | undefined) =>
+    title === undefined || hidden.has(spaceId) ? { masked: true } : { masked: false, title };
+  const items: TetWaitingItem[] = [];
+
+  const asked = { kind: "question", spaceId: "personal", masked: false } as const;
+  if (contact.status === "live" && contact.page) {
+    for (const { id, prompt } of contact.page.requests)
+      items.push({ ...asked, id: `question/${id}`, title: prompt });
+  } else if (catalog?.contactWaiting) items.push({ ...asked, id: "question" });
+
   const helpers = contact.workReady
-    ? contact.matters.filter(matterNeedsReply).length
-    : (catalog?.waitingJobs?.length ?? 0);
-  const actions = (catalog?.integrationActions ?? []).filter(
-    (action) => action.status === "pending" && Date.parse(action.expiresAt) > now,
-  ).length;
-  return questions + helpers + actions;
+    ? contact.matters.filter(matterNeedsReply)
+    : (catalog?.waitingJobs ?? []).map(({ spaceId, title, ...thread }) => ({
+        id: JSON.stringify([thread.environmentId, thread.threadId]),
+        spaceId,
+        title,
+        thread,
+      }));
+  for (const { id, spaceId, title, thread } of helpers) {
+    items.push({
+      kind: "helper",
+      id: `helper/${id}`,
+      spaceId,
+      ...content(spaceId, title),
+      ...(thread ? { thread } : {}),
+    });
+  }
+
+  for (const action of catalog?.integrationActions ?? []) {
+    if (action.status !== "pending" || Date.parse(action.expiresAt) <= now) continue;
+    const item = { kind: "action", id: `action/${action.id}`, spaceId: action.spaceId } as const;
+    items.push(
+      "summary" in action && !hidden.has(action.spaceId)
+        ? { ...item, masked: false, action }
+        : { ...item, masked: true },
+    );
+  }
+
+  for (const { spaceId, issue, title } of catalog?.decisions ?? []) {
+    const id = `decision/${JSON.stringify([spaceId, issue])}`;
+    items.push({ kind: "decision", id, spaceId, issue, ...content(spaceId, title) });
+  }
+  return items;
 }
 
 /** `status` is null when Tet could not be reached at all. */
@@ -374,6 +451,9 @@ export class TetCallError extends Schema.TaggedError<TetCallError>()("TetCallErr
 const isTetCallError = Schema.is(TetCallError);
 const isAccessDenied = (error: unknown) =>
   isTetCallError(error) && DENIED_STATUSES.includes(error.status ?? 0);
+
+/** The home refused because something changed since it was shown. */
+export const isTetConflict = (error: unknown) => isTetCallError(error) && error.status === 409;
 
 export function isTetRejection(error: unknown) {
   if (!isTetCallError(error) || error.status === null || isAccessDenied(error)) return false;
@@ -1182,6 +1262,39 @@ export class NostrekaTetClient {
       else if (text.trim() === action.text) text = "";
     }
     await this.#saveDraft(key, { ...draft, pendingMatter: undefined, answers, text });
+  }
+
+  /**
+   * `readers` are the Spaces that would gain the conversation, `unavailable` the saved items it would
+   * lose. `moveThread` takes the `preview` the person agreed to.
+   */
+  previewMove({ environmentId, threadId }: TetThreadRef, from: string, to: string) {
+    const ref = { source: "seszat", environmentId, threadId };
+    return this.call<{
+      readonly readers: readonly string[];
+      readonly unavailable: readonly string[];
+      readonly preview: string;
+    }>("previewMove", from, { ref, to });
+  }
+
+  async moveThread(
+    { environmentId, threadId }: TetThreadRef,
+    from: string,
+    to: string,
+    preview: string,
+  ) {
+    const ref = { source: "seszat", environmentId, threadId };
+    await this.call("move", from, { ref, to, preview });
+    // Lists hide a private Space's titles by the catalog, so it must follow at once.
+    await this.refreshCatalog().catch(() => undefined);
+  }
+
+  task(spaceId: string, issue: string, signal: AbortSignal) {
+    return this.call<TetTask>("projectTasks", spaceId, { issue }, signal);
+  }
+
+  resolveTaskProposal(spaceId: string, id: string, action: "keep" | "close") {
+    return this.call<true>("resolveTaskProposal", spaceId, { id, action });
   }
 
   /** The person's answer to an integration that asked before acting. */

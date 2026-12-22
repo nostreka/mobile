@@ -820,6 +820,36 @@ describe("NostrekaTetClient", () => {
     expect(removed).toEqual(["scan"]);
   });
 
+  it("moves a thread as previewed and hides its title before the move resolves", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({}),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    const thread = { environmentId: "work", threadId: "plan" };
+    const ref = { source: "seszat", ...thread };
+    const moving = client.moveThread(thread, "personal", "secret", "digest");
+    const move = await tet.next();
+    expect(move).toMatchObject({
+      method: "move",
+      spaceId: "personal",
+      params: { ref, to: "secret", preview: "digest" },
+    });
+    move.answer(200, { value: {} });
+    (await tet.next()).answer(200, {
+      value: {
+        homeEnvironmentId: HOME,
+        available: true,
+        spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false }],
+        assignments: [{ ref, spaceId: "secret" }],
+      },
+    });
+    await moving;
+    expect(client.getSnapshot().privateThreads).toEqual([ref]);
+  });
+
   it("puts a helper's first answer and an integration's question where they arrived", () => {
     const at = (minute: number) => Date.parse("2026-12-18T08:00:00.000Z") + minute * 60_000;
     const { messages } = page("v1", ["before", "after"], false);

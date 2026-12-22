@@ -58,6 +58,10 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
 export const notificationRequestAtom = Atom.make<NotificationTarget | null>(null).pipe(
   Atom.keepAlive,
 );
+/** The helper that Tet's screen should show in Helpers once its work has loaded. */
+export const tetHelperRequestAtom = Atom.make<{
+  readonly thread: { readonly environmentId: string; readonly threadId: string } | undefined;
+} | null>(null).pipe(Atom.keepAlive);
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
   Atom.keepAlive,
