@@ -6,8 +6,9 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
 import { TetAttachment } from "./TetAttachment";
 import { Action, styles } from "./TetControls";
+import { useMatterStatus } from "./TetMatterCard";
 import { TetCopy, TetMarkdown, TetSave, TetTime } from "./TetMessage";
-import type { TetConversationRow, TetHelperAnswer, TetOwnFollowUp } from "./tetClient";
+import type { TetConversationRow, TetHelperAnswer, TetMatter, TetOwnFollowUp } from "./tetClient";
 
 function Answer({ reply, disabled }: { reply: TetHelperAnswer; disabled: boolean }) {
   const text = [reply.text, reply.question].filter(Boolean).join("\n\n");
@@ -50,7 +51,82 @@ function FollowUp({ reply }: { reply: TetOwnFollowUp }) {
   );
 }
 
-/** What a helper delivered, in the place it arrived. Its current state lives in Helpers. */
+export function TetConsultation({
+  matter,
+  disabled,
+  openThread,
+  showHelper,
+}: {
+  matter: TetMatter;
+  disabled: boolean;
+  openThread: () => void;
+  showHelper: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [open, setOpen] = useState(false);
+  const { label, color } = useMatterStatus(matter);
+  const done = matter.state === "done" && !matter.replyPending && !matter.missingReport;
+  const { report, result, files } = matter;
+  return (
+    <View style={{ marginTop: -12, marginBottom: 8 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
+      >
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={12}
+          tintColor={colors.muted}
+        />
+        <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>
+          <Text style={{ color: done ? colors.muted : color, fontWeight: "600" }}>
+            {done ? gt`How I checked` : label}
+          </Text>
+          {matter.title ? ` · ${matter.title}` : null}
+        </Text>
+      </Pressable>
+      {open ? (
+        <View style={{ gap: 6, marginLeft: 18 }}>
+          {matter.brief ? (
+            <>
+              <Text style={{ color: colors.muted, fontWeight: "600" }}>{gt`Via Tet`}</Text>
+              <TetMarkdown text={matter.brief} />
+            </>
+          ) : null}
+          {report?.summary || result ? (
+            <>
+              <Text style={{ color: colors.muted, fontWeight: "600" }}>{matter.title}</Text>
+              {report?.summary ? <TetMarkdown text={report.summary} /> : null}
+              {result
+                ? files?.map((file) => (
+                    <TetAttachment
+                      key={file.id}
+                      file={file}
+                      messageId={result}
+                      disabled={disabled}
+                    />
+                  ))
+                : null}
+            </>
+          ) : null}
+          <View
+            style={[
+              styles.actions,
+              { flexWrap: "wrap", justifyContent: "flex-start", marginLeft: -8 },
+            ]}
+          >
+            <Action label={gt`Full conversation`} onPress={openThread} />
+            <Action label={gt`View current status`} onPress={showHelper} />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function TetHelperReply({
   row,
   disabled,
@@ -65,6 +141,7 @@ export function TetHelperReply({
   const gt = useGT();
   const colors = useLandscapeColors();
   const { matter, reply, followUps } = row;
+  const { label, color } = useMatterStatus(matter);
   const [open, setOpen] = useState(true);
   const count = followUps.length;
   return (
@@ -92,7 +169,7 @@ export function TetHelperReply({
       </Pressable>
       {matter.added ? null : (
         <>
-          <Answer reply={reply} disabled={disabled} />
+          {reply ? <Answer reply={reply} disabled={disabled} /> : null}
           {open
             ? followUps.map((item) =>
                 item.own ? (
@@ -102,15 +179,26 @@ export function TetHelperReply({
                 ),
               )
             : null}
-          <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
-            <Action
-              label={
-                matter.state === "done" && !matter.stopping
-                  ? gt`Follow up`
-                  : gt`View current status`
-              }
-              onPress={showHelper}
-            />
+          <View
+            style={[
+              styles.actions,
+              { flexWrap: "wrap", justifyContent: "flex-start", marginLeft: -8 },
+            ]}
+          >
+            {reply && matter.state === "done" && !matter.stopping ? (
+              <Action label={gt`Follow up`} onPress={showHelper} />
+            ) : matter.startedAt === undefined ? (
+              <Action label={gt`View current status`} onPress={showHelper} />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={showHelper}
+                style={[styles.action, { flexDirection: "row", gap: 5 }]}
+              >
+                <Text style={{ color, fontWeight: "600" }}>{label}</Text>
+                <SymbolView name="chevron.right" size={12} tintColor={color} />
+              </Pressable>
+            )}
             {count ? (
               <Action
                 label={open ? gt`Collapse conversation` : gt`Messages · ${{ count }}`}

@@ -4,6 +4,7 @@ import type { ConnectSessionSnapshot } from "./connectSession";
 import type { NostrekaHostRouter } from "./hostRouter";
 import type { SandboxJsonStore } from "./sandboxStore";
 import {
+  backgroundConsultations,
   conversationRows,
   matterDraftKey,
   canOpenWorkThread,
@@ -890,5 +891,72 @@ describe("NostrekaTetClient", () => {
     const rows = conversationRows(conversation, [matter], [{ ...action, ...deadline }, asked]);
     expect(rows.map(({ id }) => id)).toEqual(["before", "matter/m/1", "after", "integration/b"]);
     expect(rows[1]).toMatchObject({ followUps: [{ id: "reply/m/c" }, { id: "matter/m/2" }] });
+
+    const job = {
+      ...matter,
+      startedAt: at(1),
+      cardAt: at(15),
+      replies: matter.replies.map((reply) => ({ ...reply, at: reply.at + 600_000 })),
+    };
+    const running = { ...job, state: "working", replies: [] };
+    const before = conversationRows(conversation, [running]);
+    expect(before.map((row) => row.id)).toEqual(["before", "job/m", "after"]);
+    expect(conversationRows(conversation, [job])[1]).toMatchObject({
+      id: before[1]?.id,
+      reply: job.replies[0],
+      followUps: job.replies.slice(1),
+    });
+    expect(conversationRows(conversation, [{ ...job, added: true }])[1]).toMatchObject({
+      id: before[1]?.id,
+      reply: undefined,
+      followUps: [],
+    });
+    const adopted = { agent: "Agent", host: "Host" };
+    expect(conversationRows(conversation, [{ ...running, adopted }])).toEqual(
+      conversation.messages,
+    );
+  });
+
+  it("keeps a consultation with its question and leaves Tet's eventual reply at the end", () => {
+    const contact = page("v1", ["ask", "next", "answer"], false);
+    const conversation = {
+      ...contact,
+      messages: contact.messages.map((message, index) => ({
+        ...message,
+        role: message.id === "answer" ? message.role : ("user" as const),
+        createdAt: new Date(Date.parse(message.createdAt) + index * 1000).toISOString(),
+      })),
+    };
+    const startedAt = Date.parse(conversation.messages[0]!.createdAt) + 1;
+    const job = {
+      id: "search",
+      spaceId: "personal",
+      thread: { environmentId: "work", threadId: "search" },
+      state: "done",
+      canStop: false,
+      startedAt,
+      consultation: true as const,
+      originMessageId: "ask",
+      report: { summary: "Helper findings" },
+      replies: [],
+    };
+    const pending = { ...job, replyPending: true as const };
+    const current = { ...pending, id: "current", originMessageId: "next" };
+    const hidden = { ...pending, id: "hidden", thread: undefined };
+    const rows = conversationRows(conversation, [job, current, hidden]);
+    expect(rows.map((row) => row.id)).toEqual([
+      "ask",
+      "job/search",
+      "next",
+      "job/current",
+      "answer",
+    ]);
+    expect(rows[1]).toEqual({ id: "job/search", consultation: job });
+    expect(backgroundConsultations(conversation, [pending, current, hidden])).toEqual([pending]);
+    expect(backgroundConsultations(conversation, [job, { ...pending, added: true }])).toEqual([]);
+    expect(conversationRows(conversation, [{ ...job, added: true }])[1]).toMatchObject({
+      id: "job/search",
+      reply: undefined,
+    });
   });
 });
