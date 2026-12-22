@@ -183,15 +183,14 @@ export function TetReminderEditor({
     setError(problem);
     if (problem) return;
     setSaving(true);
+    const edit = {
+      title: title.trim(),
+      duringQuietHours: exception,
+      ...(isTask ? { task: task.trim(), onlyNews } : {}),
+      ...(repeat ? { repeat: { time, timeZone, days: [...days].sort((a, b) => a - b) } } : { at }),
+    };
     try {
-      await changeReminder(row, "edit", {
-        title: title.trim(),
-        duringQuietHours: exception,
-        ...(isTask ? { task: task.trim(), onlyNews } : {}),
-        ...(repeat
-          ? { repeat: { time, timeZone, days: [...days].sort((a, b) => a - b) } }
-          : { at }),
-      });
+      await changeReminder(row, "edit", edit);
       onClose();
     } catch (cause) {
       const status = callStatus(cause);

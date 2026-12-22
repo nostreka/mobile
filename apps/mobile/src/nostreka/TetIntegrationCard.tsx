@@ -27,7 +27,8 @@ export function TetIntegrationCard({
   const status =
     action.status === "pending" && expires.getTime() <= now ? "expired" : action.status;
   // The home appends the arguments to the title; they are listed in full below.
-  const [name = action.integration, ...parts] = action.summary.split(" · ");
+  const [first, ...parts] = action.summary.split(" · ");
+  const name = first || action.integration;
   const title = parts.join(" · ").split(" {")[0] || action.tool;
   const labels = {
     pending: gt`Waiting for you`,
@@ -56,12 +57,9 @@ export function TetIntegrationCard({
     if (disabled || sending) return;
     setSending(true);
     setError(null);
+    const decision = { id, approve, ...(choice === undefined ? {} : { choice }) };
     try {
-      await tet.resolveIntegrationAction({
-        id,
-        approve,
-        ...(choice === undefined ? {} : { choice }),
-      });
+      await tet.resolveIntegrationAction(decision);
     } catch (cause) {
       setError(
         isTetRejection(cause)
