@@ -1214,6 +1214,31 @@ export class NostrekaTetClient {
     await this.#saveDraft(key, { ...draft, pendingMatter: undefined, answers, text });
   }
 
+  /**
+   * `readers` are the Spaces that would gain the conversation, `unavailable` the saved items it would
+   * lose. `moveThread` takes the `preview` the person agreed to.
+   */
+  previewMove({ environmentId, threadId }: TetThreadRef, from: string, to: string) {
+    const ref = { source: "seszat", environmentId, threadId };
+    return this.call<{
+      readonly readers: readonly string[];
+      readonly unavailable: readonly string[];
+      readonly preview: string;
+    }>("previewMove", from, { ref, to });
+  }
+
+  async moveThread(
+    { environmentId, threadId }: TetThreadRef,
+    from: string,
+    to: string,
+    preview: string,
+  ) {
+    const ref = { source: "seszat", environmentId, threadId };
+    await this.call("move", from, { ref, to, preview });
+    // Lists hide a private Space's titles by the catalog, so it must follow at once.
+    await this.refreshCatalog().catch(() => undefined);
+  }
+
   task(spaceId: string, issue: string, signal: AbortSignal) {
     return this.call<TetTask>("projectTasks", spaceId, { issue }, signal);
   }

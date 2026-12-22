@@ -37,6 +37,11 @@ import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
 import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
 import { Menu } from "../components/ui/Menu";
+import { useNavigation } from "@react-navigation/native";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { useThreadListActions } from "../features/home/useThreadListActions";
+import { openSettings } from "../features/settings/settings-navigation";
+import { ThreadMenu } from "./ThreadMenu";
 
 function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
@@ -134,7 +139,14 @@ export function Timeline({
     if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
     select({ name: "Tet", params: undefined });
   };
+  const navigation = useNavigation();
+  const actions = useThreadListActions();
   const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
+  const marks = {
+    pinned: gt({ context: "thread state" })`Pinned`,
+    snoozed: gt({ context: "thread state" })`Snoozed`,
+    settled: gt({ context: "thread state" })`Settled`,
+  };
   const formatTime = useMessageTimeFormatter();
   const locale = useFormattingLocale();
   const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" });
@@ -180,66 +192,79 @@ export function Timeline({
             >{gt`Threads`}</Text>
           }
           action={
-            spaces.length > 1 ? (
-              <Menu
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={
-                  spaceIds.length
-                    ? gt`Filter by Space, ${{ count: spaceIds.length }} selected`
-                    : gt`Filter by Space`
-                }
-                actions={[
-                  {
-                    id: "",
-                    title: gt`All Spaces`,
-                    state: spaceIds.length ? ("off" as const) : ("on" as const),
-                  },
-                  ...spaces.map((space) => ({
-                    id: space.id,
-                    title: space.name ?? space.id,
-                    state: spaceIds.includes(space.id) ? ("on" as const) : ("off" as const),
-                  })),
-                ]}
-                onPressAction={({ nativeEvent: { event } }) =>
-                  setChosen(
-                    !event
-                      ? []
-                      : spaceIds.includes(event)
-                        ? spaceIds.filter((id) => id !== event)
-                        : [...spaceIds, event],
-                  )
-                }
-              >
-                <View
-                  style={[
-                    styles.spaces,
-                    { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {spaces.length > 1 ? (
+                <Menu
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    spaceIds.length
+                      ? gt`Filter by Space, ${{ count: spaceIds.length }} selected`
+                      : gt`Filter by Space`
+                  }
+                  actions={[
+                    {
+                      id: "",
+                      title: gt`All Spaces`,
+                      state: spaceIds.length ? ("off" as const) : ("on" as const),
+                    },
+                    ...spaces.map((space) => ({
+                      id: space.id,
+                      title: space.name ?? space.id,
+                      state: spaceIds.includes(space.id) ? ("on" as const) : ("off" as const),
+                    })),
                   ]}
+                  onPressAction={({ nativeEvent: { event } }) =>
+                    setChosen(
+                      !event
+                        ? []
+                        : spaceIds.includes(event)
+                          ? spaceIds.filter((id) => id !== event)
+                          : [...spaceIds, event],
+                    )
+                  }
                 >
-                  <SymbolView
-                    name="line.3.horizontal.decrease"
-                    size={16}
-                    tintColor={spaceIds.length ? colors.accent : colors.text}
-                  />
-                  {spaceIds.length ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: colors.accent,
-                        fontSize: 13,
-                        fontWeight: "600",
-                        flexShrink: 1,
-                      }}
-                    >
-                      {spaceIds.length === 1
-                        ? spaces.find((space) => space.id === spaceIds[0])?.name
-                        : spaceIds.length}
-                    </Text>
-                  ) : null}
-                </View>
-              </Menu>
-            ) : null
+                  <View
+                    style={[
+                      styles.spaces,
+                      { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
+                    ]}
+                  >
+                    <SymbolView
+                      name="line.3.horizontal.decrease"
+                      size={16}
+                      tintColor={spaceIds.length ? colors.accent : colors.text}
+                    />
+                    {spaceIds.length ? (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: colors.accent,
+                          fontSize: 13,
+                          fontWeight: "600",
+                          flexShrink: 1,
+                        }}
+                      >
+                        {spaceIds.length === 1
+                          ? spaces.find((space) => space.id === spaceIds[0])?.name
+                          : spaceIds.length}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Menu>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Archived threads`}
+                onPress={() => openSettings(navigation, "SettingsArchive")}
+                style={[
+                  styles.spaces,
+                  { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" },
+                ]}
+              >
+                <SymbolView name="archivebox" size={16} tintColor={colors.text} />
+              </Pressable>
+            </View>
           }
         >
           <View
@@ -458,6 +483,108 @@ export function Timeline({
                           : value === "offline"
                             ? gt`Offline`
                             : null;
+            const row = (
+              <Pressable
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && { backgroundColor: colors.surface },
+                ]}
+                onPress={() =>
+                  select({
+                    name: "Thread",
+                    params: { environmentId: thread.environmentId, threadId: thread.id },
+                  })
+                }
+              >
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.time, { color: colors.night ? "#c0cde8" : colors.muted }]}
+                >
+                  {formatTime(date, time)}
+                </Text>
+                <View style={styles.rail}>
+                  {!last ? (
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: 18,
+                        bottom: -18,
+                        width: 1,
+                        backgroundColor: colors.night ? "#39496c" : "#c3d0ea",
+                      }}
+                    />
+                  ) : null}
+                  <View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor:
+                          dot ?? (value ? color : colors.night ? "#697c9f" : "#8da2c9"),
+                        borderColor: !active
+                          ? colors.paper
+                          : value === "questions"
+                            ? colors.night
+                              ? "#533b42"
+                              : "#ffe4c5"
+                            : colors.night
+                              ? "#283e68"
+                              : "#dce8ff",
+                      },
+                      active && { width: 15, height: 15, marginTop: 11 },
+                    ]}
+                  />
+                </View>
+                <View style={styles.body}>
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      color: colors.text,
+                      fontSize: 15,
+                      lineHeight: 20,
+                      fontWeight: value === "questions" ? "600" : "500",
+                      letterSpacing: -0.3,
+                    }}
+                  >
+                    {masked ? gt`Private thread` : thread.title}
+                  </Text>
+                  <View style={styles.meta}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: colors.muted, fontSize: 12, lineHeight: 15, flexShrink: 1 }}
+                    >
+                      {[
+                        ...(thread.pinnedAt ? [marks.pinned] : []),
+                        ...(effectiveSnoozed(thread, { now: new Date(now).toISOString() })
+                          ? [marks.snoozed]
+                          : thread.settledOverride === "settled"
+                            ? [marks.settled]
+                            : []),
+                        host?.environmentLabel ?? thread.environmentId,
+                        ...(space && space.id !== "personal" && !masked ? [space.name] : []),
+                      ].join(" · ")}
+                    </Text>
+                    {status ? (
+                      <>
+                        <Text style={{ color: colors.muted }}>·</Text>
+                        <Text
+                          style={{
+                            color,
+                            fontSize: 12,
+                            lineHeight: 15,
+                            fontWeight: "500",
+                            flexShrink: 1,
+                          }}
+                        >
+                          {status}
+                        </Text>
+                      </>
+                    ) : null}
+                  </View>
+                </View>
+              </Pressable>
+            );
             return (
               <View>
                 {first && Number.isFinite(time) ? (
@@ -480,100 +607,20 @@ export function Timeline({
                     />
                   </View>
                 ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.row,
-                    pressed && { backgroundColor: colors.surface },
-                  ]}
-                  onPress={() =>
-                    select({
-                      name: "Thread",
-                      params: { environmentId: thread.environmentId, threadId: thread.id },
-                    })
-                  }
-                >
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={[styles.time, { color: colors.night ? "#c0cde8" : colors.muted }]}
+                {thread.pendingSend ? (
+                  row
+                ) : (
+                  <ThreadMenu
+                    thread={thread}
+                    live={state(thread.environmentId) === "live"}
+                    actions={actions}
+                    spaces={spaces}
+                    spaceId={space?.id}
+                    masked={masked}
                   >
-                    {formatTime(date, time)}
-                  </Text>
-                  <View style={styles.rail}>
-                    {!last ? (
-                      <View
-                        style={{
-                          position: "absolute",
-                          top: 18,
-                          bottom: -18,
-                          width: 1,
-                          backgroundColor: colors.night ? "#39496c" : "#c3d0ea",
-                        }}
-                      />
-                    ) : null}
-                    <View
-                      style={[
-                        styles.dot,
-                        {
-                          backgroundColor:
-                            dot ?? (value ? color : colors.night ? "#697c9f" : "#8da2c9"),
-                          borderColor: !active
-                            ? colors.paper
-                            : value === "questions"
-                              ? colors.night
-                                ? "#533b42"
-                                : "#ffe4c5"
-                              : colors.night
-                                ? "#283e68"
-                                : "#dce8ff",
-                        },
-                        active && { width: 15, height: 15, marginTop: 11 },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.body}>
-                    <Text
-                      numberOfLines={2}
-                      style={{
-                        color: colors.text,
-                        fontSize: 15,
-                        lineHeight: 20,
-                        fontWeight: value === "questions" ? "600" : "500",
-                        letterSpacing: -0.3,
-                      }}
-                    >
-                      {masked ? gt`Private thread` : thread.title}
-                    </Text>
-                    <View style={styles.meta}>
-                      <Text
-                        numberOfLines={1}
-                        style={{ color: colors.muted, fontSize: 12, lineHeight: 15, flexShrink: 1 }}
-                      >
-                        {[
-                          host?.environmentLabel ?? thread.environmentId,
-                          ...(space && space.id !== "personal" && !masked ? [space.name] : []),
-                        ].join(" · ")}
-                      </Text>
-                      {status ? (
-                        <>
-                          <Text style={{ color: colors.muted }}>·</Text>
-                          <Text
-                            style={{
-                              color,
-                              fontSize: 12,
-                              lineHeight: 15,
-                              fontWeight: "500",
-                              flexShrink: 1,
-                            }}
-                          >
-                            {status}
-                          </Text>
-                        </>
-                      ) : null}
-                    </View>
-                  </View>
-                </Pressable>
+                    {row}
+                  </ThreadMenu>
+                )}
               </View>
             );
           }}
@@ -650,7 +697,7 @@ const styles = StyleSheet.create({
   },
   spaces: {
     minWidth: 44,
-    maxWidth: 150,
+    maxWidth: 120,
     height: 44,
     flexDirection: "row",
     alignItems: "center",

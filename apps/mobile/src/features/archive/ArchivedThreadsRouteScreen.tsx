@@ -3,8 +3,10 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { useFocusEffect } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
 import { use, useCallback, useMemo, useState } from "react";
 
+import { useThreadSpaces } from "../../nostreka/useReading";
 import { ThreadListFilterContext } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useArchivedThreadListActions } from "../home/useThreadListActions";
@@ -76,6 +78,22 @@ export function ArchivedThreadsRouteScreen() {
         .filter((group) => group.threads.length > 0),
     [activeSelectedEnvironmentId, environmentLabels, searchQuery, snapshots, sortOrder, filter],
   );
+  // A private Space's titles stay out of lists that mix Spaces, and out of their search.
+  const gt = useGT();
+  const { isPrivate } = useThreadSpaces();
+  const title = gt`Private thread`;
+  const shownGroups = groups
+    .map((group) => ({
+      ...group,
+      threads: group.threads.flatMap((thread) =>
+        !isPrivate(thread.environmentId, thread.id)
+          ? [thread]
+          : searchQuery.trim()
+            ? []
+            : [{ ...thread, title }],
+      ),
+    }))
+    .filter((group) => group.threads.length > 0);
   const refreshChangedEnvironment = (thread: { readonly environmentId: EnvironmentId }) => {
     refreshArchivedThreadsForEnvironment(thread.environmentId);
   };
@@ -92,7 +110,7 @@ export function ArchivedThreadsRouteScreen() {
     <ArchivedThreadsScreen
       environments={environments}
       error={error}
-      groups={groups}
+      groups={shownGroups}
       isLoading={isLoading}
       onDeleteThread={confirmDeleteThread}
       onEnvironmentChange={setSelectedEnvironmentId}
