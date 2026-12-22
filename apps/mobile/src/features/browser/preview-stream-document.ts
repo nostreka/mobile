@@ -25,6 +25,7 @@ export interface PreviewStreamConfiguration {
     readonly pictureInPictureUnavailable: string;
     readonly emptyPage: string;
     readonly refused: string;
+    readonly hidden: string;
   };
 }
 
@@ -62,12 +63,13 @@ export function previewStreamDocument(
   script: string,
   stoppedDetail: string,
   geckoViewer: string | null,
+  token: string,
 ) {
   const safeConfiguration = configuration.replace(/</g, "\\u003c");
   const safeScript = script.replace(/<\/script/gi, "<\\/script");
   const safeViewer = JSON.stringify(geckoViewer).replace(/</g, "\\u003c");
   const safeStoppedDetail = JSON.stringify(stoppedDetail).replace(/</g, "\\u003c");
-  const failure = `window.ReactNativeWebView.postMessage(JSON.stringify({type:"status",status:"error",detail:${safeStoppedDetail}}));`;
+  const failure = `window.ReactNativeWebView.postMessage(JSON.stringify({token:${JSON.stringify(token)},message:{type:"status",status:"error",detail:${safeStoppedDetail}}}));`;
   // oxlint-disable-next-line t3code/no-untranslated-copy -- WebView document markup
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
@@ -104,12 +106,20 @@ export function previewStreamDocument(
     padding: 0; margin: -1px; border: 0; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; font-size: 16px;
   }
-</style></head><body><script>window.addEventListener("error",function(){${failure}});window.addEventListener("unhandledrejection",function(){${failure}});\n${safeScript}\ntry{T3PreviewStream.start(${safeConfiguration},${safeViewer});}catch{${failure}}</script></body></html>`;
+</style></head><body><script>window.addEventListener("error",function(){${failure}});window.addEventListener("unhandledrejection",function(){${failure}});\n${safeScript}\ntry{T3PreviewStream.start(${safeConfiguration},${safeViewer},${JSON.stringify(token)});}catch{${failure}}</script></body></html>`;
 }
 
-export function previewStreamMessage(data: string): PreviewStreamMessage | null {
+/**
+ * react-native-webview gives its message bridge to every frame, also to the sandboxed one that
+ * draws Firefox pages. Only this document knows its token, so only its messages are read.
+ */
+export function previewStreamMessage(data: string, token: string): PreviewStreamMessage | null {
   try {
-    return JSON.parse(data) as PreviewStreamMessage;
+    const envelope = JSON.parse(data) as {
+      readonly token?: unknown;
+      readonly message: PreviewStreamMessage;
+    } | null;
+    return envelope?.token === token ? envelope.message : null;
   } catch {
     return null;
   }

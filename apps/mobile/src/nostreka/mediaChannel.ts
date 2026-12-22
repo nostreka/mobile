@@ -50,6 +50,8 @@ export interface MediaHandler {
 /** One exchange on the host's channel. */
 export interface MediaLink {
   readonly id: number;
+  /** False on a closed channel and on a host that never answers media requests. */
+  readonly available: boolean;
   readonly handlers: Map<number, MediaHandler>;
   readonly send: (message: Record<string, unknown>) => Promise<void>;
   readonly encode: (bytes: Uint8Array) => string;
@@ -57,14 +59,20 @@ export interface MediaLink {
 
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 32 * 1024 * 1024;
+// The host allows the device this long too. Each piece starts the wait again.
+const SCREENSHOT_IDLE_MS = 30_000;
 const HEADER_BYTES = 5;
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
 export function openMediaStream(
-  { id, handlers, send, encode }: MediaLink,
+  { id, available, handlers, send, encode }: MediaLink,
   input: MediaInput,
   events: MediaEvents,
 ): MediaStream {
+  if (!available) {
+    events.close(1006, "");
+    return { send: () => {}, close: () => {} };
+  }
   let opened = false;
   let text = false;
   let message: Uint8Array<ArrayBuffer> | null = null;
@@ -142,16 +150,18 @@ export function openMediaStream(
 }
 
 export function requestScreenshot(
-  { id, handlers, send }: MediaLink,
+  { id, available, handlers, send }: MediaLink,
   device: MediaDevice,
   signal: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
+    if (!available) return reject(new Error("Screenshots are unavailable on this host."));
     const parts: Array<Uint8Array> = [];
     let size = 0;
     const finish = (settle: () => void) => {
       if (!handlers.delete(id)) return;
+      clearTimeout(idle);
       signal.removeEventListener("abort", stop);
       settle();
     };
@@ -159,6 +169,7 @@ export function requestScreenshot(
       void send({ id, abort: true }).catch(() => {});
       finish(() => reject(signal.aborted ? signal.reason : new Error("Screenshot failed.")));
     };
+    let idle = setTimeout(stop, SCREENSHOT_IDLE_MS);
     const handle: MediaHandler = (reply) =>
       finish(() => {
         if (!reply || reply.error || reply.size !== size) {
@@ -176,6 +187,8 @@ export function requestScreenshot(
       size += bytes.byteLength;
       if (size > MAX_SCREENSHOT_BYTES) return stop();
       parts.push(bytes.slice());
+      clearTimeout(idle);
+      idle = setTimeout(stop, SCREENSHOT_IDLE_MS);
     };
     handlers.set(id, handle);
     signal.addEventListener("abort", stop, { once: true });

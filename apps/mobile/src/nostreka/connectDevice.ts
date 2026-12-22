@@ -83,6 +83,7 @@ export function openConnectDevice(
     readonly height: number;
     readonly orientation?: string;
   } | null = null;
+  let attempt = 0;
   let capturing = false;
   let stale = false;
   let lastMove = 0;
@@ -130,24 +131,32 @@ export function openConnectDevice(
     settle = setTimeout(() => void capture(), SETTLE_MS);
   };
 
-  const inputLost = () => {
+  const disconnect = () => {
+    attempt++;
     clearTimeout(admission);
     stream?.close();
     stream = null;
-    update({ input: false });
   };
 
   const connect = () => {
+    disconnect();
+    const own = attempt;
+    const inputLost = () => {
+      if (own !== attempt) return;
+      disconnect();
+      update({ input: false });
+    };
     let admitted = !ios;
     let unavailable = false;
     update({ input: null });
     stream = router.openMedia(baseUrl, device, {
       open: () => {
+        if (own !== attempt) return;
         if (ios) admission = setTimeout(inputLost, ADMISSION_MS);
         else update({ input: true });
       },
       message: (data) => {
-        if (!ios || typeof data === "string") return;
+        if (own !== attempt || !ios || typeof data === "string") return;
         if (data[0] === IOS_ADMITTED) {
           clearTimeout(admission);
           admitted = true;
@@ -226,9 +235,7 @@ export function openConnectDevice(
     close() {
       life.abort();
       clearTimeout(settle);
-      clearTimeout(admission);
-      stream?.close();
-      stream = null;
+      disconnect();
     },
   };
 }

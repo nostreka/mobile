@@ -14,11 +14,6 @@ export interface GeckoFrameState {
   readonly refused: boolean;
 }
 
-interface GeckoViewerCommand {
-  readonly op: string;
-  readonly scroll?: boolean;
-}
-
 const ACK = JSON.stringify({ type: "ack" });
 const MAX_PATCH_BYTES = 32 * 1024 * 1024;
 
@@ -39,6 +34,8 @@ export function createGeckoPane(options: {
   let frame: HTMLIFrameElement | null = null;
   let port: MessagePort | null = null;
   let grant = "";
+  let phase: GeckoFrameState["phase"] = "loading";
+  let repeated = false;
   let sequence = 0;
   let packet: { readonly id: number; readonly bytes: Uint8Array; filled: number } | null = null;
 
@@ -49,6 +46,8 @@ export function createGeckoPane(options: {
     frame?.remove();
     frame = null;
     grant = "";
+    phase = "loading";
+    repeated = false;
   };
 
   // The frame belongs to one grant: a change of control replaces it, so nothing queued under the
@@ -65,12 +64,23 @@ export function createGeckoPane(options: {
       const own = port;
       own.addEventListener("message", (event: MessageEvent) => {
         if (port !== own) return;
-        const { id, command } = event.data as {
-          readonly id: number;
-          readonly command: GeckoViewerCommand;
+        const { id, command } = (event.data ?? {}) as {
+          readonly id?: unknown;
+          readonly command?: { readonly op?: unknown; readonly scroll?: unknown };
         };
-        const watches = command.op === "attach" || (command.op === "sync" && !command.scroll);
-        if (!interactive && !watches) return port.postMessage({ id, error: "refused" });
+        const op = command?.op;
+        const watches = op === "attach" || (op === "sync" && !command?.scroll);
+        if (
+          typeof id !== "number" ||
+          !Number.isSafeInteger(id) ||
+          id < 1 ||
+          typeof op !== "string" ||
+          // Moves the tab to the person's own logins, which only they may choose.
+          op === "profile" ||
+          (!interactive && !watches)
+        ) {
+          return port.postMessage({ id, error: "refused" });
+        }
         // Numbers stay unique for the whole stream, so a late patch never reaches a new frame.
         pending.set(++sequence, id);
         options.send(JSON.stringify({ type: "gecko", id: sequence, command }));
@@ -88,10 +98,20 @@ export function createGeckoPane(options: {
     options.container.append(next);
   };
 
+  const replace = (next: string) => {
+    detach();
+    grant = next;
+    const [, , controller, canOperate] = JSON.parse(next) as ReadonlyArray<unknown>;
+    attach(options.interactive && controller === "you" && canOperate === true);
+  };
+
   const onFrameMessage = (event: MessageEvent) => {
     if (frame === null || event.source !== frame.contentWindow) return;
     const state = event.data as GeckoFrameState;
-    if (state?.type === "remote-tabs-state") options.onState(state);
+    if (state?.type !== "remote-tabs-state") return;
+    phase = state.phase;
+    if (phase === "failed" && repeated) return replace(grant);
+    options.onState(state);
   };
   window.addEventListener("message", onFrameMessage);
 
@@ -126,7 +146,12 @@ export function createGeckoPane(options: {
         receiveBytes(data);
         return true;
       }
-      const message = JSON.parse(data) as Record<string, unknown>;
+      let message: Record<string, unknown>;
+      try {
+        message = Object(JSON.parse(data));
+      } catch {
+        return false;
+      }
       if (message.type === "control") {
         if (message.renderer !== "gecko-v1") return false;
         const next = JSON.stringify([
@@ -135,13 +160,10 @@ export function createGeckoPane(options: {
           message.controller,
           message.canOperate,
         ]);
-        if (next !== grant) {
-          detach();
-          grant = next;
-          attach(
-            options.interactive && message.controller === "you" && message.canOperate === true,
-          );
-        }
+        // The host repeats an unchanged grant once a private sign-in has really ended. A frame
+        // refused before that asks again.
+        if (next !== grant || phase === "failed") replace(next);
+        else if (phase === "loading") repeated = true;
         return false;
       }
       if (message.type === "geckoRefresh") {

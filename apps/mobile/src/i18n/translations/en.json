@@ -10899,6 +10899,7 @@
   "8c67e82a52b35d01": "This computer did not open the browser. It may be offline or not allow previews.",
   "a9dd470c37f2ddcc": "No page is open. Enter an address above.",
   "633861b89c7f1e27": "The page did not accept that. Check it and try again.",
+  "b0644b352311d385": "This page is hidden for now, for example during a private sign-in. It returns when control changes.",
   "e0dba26c06830eb7": "Choose files",
   "2d953f6a28ba58e5": "Choose file",
   "8b792eeab644546b": "Dialog response",

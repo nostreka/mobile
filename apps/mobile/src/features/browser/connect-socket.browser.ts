@@ -37,7 +37,14 @@ export function connectSocketClass(options: ConnectSocketOptions): typeof WebSoc
     constructor(url: string) {
       super();
       sockets.set(this.#id, (event) => this.#receive(event));
-      options.post({ type: "socket", id: this.#id, event: "open", url });
+      const size = new URL(url).searchParams;
+      options.post({
+        type: "socket",
+        id: this.#id,
+        event: "open",
+        maxWidth: Number(size.get("maxWidth")),
+        maxHeight: Number(size.get("maxHeight")),
+      });
     }
 
     send(data: string) {

@@ -309,7 +309,7 @@ export function DevicePreviewScreen({
           streamRef={streamRef}
           onInputConnected={(connected) => void onInputConnected(connected)}
         />
-      ) : preview && focused && foreground ? (
+      ) : preview && focused && foreground && connection ? (
         <OpenDevicePreview
           key={`${preview.key}:${streamAttempt}`}
           environmentId={environmentId}

@@ -9,27 +9,31 @@ const shown = (id: string) => !element(id).hidden;
 
 // The viewer reconnects by itself for a few seconds before it gives up.
 const RECONNECT_MS = 6_000;
-let failingSince: number | null = null;
+let givingUp: ReturnType<typeof setTimeout> | undefined;
+let gaveUp = false;
 const failed = () => {
   if (!shown("retry")) {
-    failingSince = null;
-    return false;
+    clearTimeout(givingUp);
+    givingUp = undefined;
+    gaveUp = false;
+  } else {
+    givingUp ??= setTimeout(() => {
+      gaveUp = true;
+      report();
+    }, RECONNECT_MS);
   }
-  if (failingSince === null) {
-    failingSince = performance.now();
-    setTimeout(report, RECONNECT_MS);
-  }
-  return performance.now() - failingSince >= RECONNECT_MS;
+  return gaveUp;
 };
 
 let reported = "";
 function report() {
+  const lost = failed();
   const state: GeckoFrameState = {
     type: "remote-tabs-state",
     phase:
       document.body.dataset.ready === "true"
         ? "ready"
-        : failed()
+        : lost
           ? "failed"
           : shown("retry") || shown("progress")
             ? "loading"

@@ -39,6 +39,7 @@ import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRout
 import { createMediaBridge } from "../../nostreka/mediaBridge";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
 import { usePreviewStreamAccess } from "../../state/preview";
+import { uuidv4 } from "../../lib/uuid";
 import { previewPromptText } from "./previewPromptText";
 
 import {
@@ -216,6 +217,7 @@ function AuthorizedPreviewStream({
       pictureInPictureUnavailable: gt`Picture in picture is unavailable.`,
       emptyPage: gt`No page is open. Enter an address above.`,
       refused: gt`The page did not accept that. Check it and try again.`,
+      hidden: gt`This page is hidden for now, for example during a private sign-in. It returns when control changes.`,
     },
   } satisfies PreviewStreamConfiguration);
   return (
@@ -254,6 +256,8 @@ function PreviewStreamDocumentView({
   ref,
   configuration,
   connectBaseUrl,
+  threadId,
+  tabId,
   interactive,
   background,
   compact,
@@ -272,6 +276,8 @@ function PreviewStreamDocumentView({
   readonly configuration: string;
   /** Set when the stream has to cross the host's Connect channel. */
   readonly connectBaseUrl: string | null;
+  readonly threadId: string;
+  readonly tabId: string;
   readonly interactive: boolean;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
@@ -280,6 +286,7 @@ function PreviewStreamDocumentView({
   readonly onRecoverProcess: () => boolean;
 }) {
   const webView = useRef<WebView<object>>(null);
+  const [token] = useState(uuidv4);
   const bridge = useRef<ReturnType<typeof createMediaBridge> | null>(null);
   const gt = useGT();
   const messages = useMessages();
@@ -361,10 +368,14 @@ function PreviewStreamDocumentView({
     active.current = true;
     const view = webView.current;
     if (connectBaseUrl !== null) {
-      bridge.current = createMediaBridge(nostrekaHostRouter, connectBaseUrl, (id, event) =>
-        view?.injectJavaScript(
-          `window.T3PreviewStream?.deliverSocketEvent(${id}, ${JSON.stringify(event)}); true;`,
-        ),
+      bridge.current = createMediaBridge(
+        nostrekaHostRouter,
+        connectBaseUrl,
+        { threadId, tabId, interactive },
+        (id, event) =>
+          view?.injectJavaScript(
+            `window.T3PreviewStream?.deliverSocketEvent(${id}, ${JSON.stringify(event)}); true;`,
+          ),
       );
     }
     bootstrapTimer.current = setTimeout(bootstrapTimedOut, 15_000);
@@ -377,13 +388,14 @@ function PreviewStreamDocumentView({
       view?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
       streamEnded();
     };
-  }, [connectBaseUrl]);
+  }, [connectBaseUrl, threadId, tabId, interactive]);
   const source = {
     html: previewStreamDocument(
       configuration,
       previewStreamScript,
       gt`Browser viewer stopped unexpectedly.`,
       connectBaseUrl === null ? null : geckoViewer,
+      token,
     ),
     baseUrl: Platform.OS === "android" ? "https://localhost/" : "file:///",
   };
@@ -393,6 +405,9 @@ function PreviewStreamDocumentView({
     togglePictureInPicture: () =>
       webView.current?.injectJavaScript("window.T3PreviewStream?.pictureInPicture(); true;"),
   }));
+  // Over Connect only Android downloads the file through the channel; the iOS viewer would load the
+  // placeholder address. A thumbnail is not worth a whole PDF over the relay.
+  const showsPdf = connectBaseUrl === null || (Platform.OS === "android" && !compact);
   const processTerminated = () => {
     if (!active.current || failed.current) return;
     if (!onRecoverProcess()) fail(messages(msg("Browser viewer stopped. Reconnect to try again.")));
@@ -448,7 +463,7 @@ function PreviewStreamDocumentView({
           }
           onMessage={(event) => {
             if (!active.current || failed.current) return;
-            const message = previewStreamMessage(event.nativeEvent.data);
+            const message = previewStreamMessage(event.nativeEvent.data, token);
             if (message === null) return;
             switch (message.type) {
               case "socket":
@@ -534,7 +549,7 @@ function PreviewStreamDocumentView({
             }
           }}
         />
-        {pdfUri ? (
+        {pdfUri && showsPdf ? (
           <View className="absolute inset-0">
             <PdfPreview key={pdfUri} uri={pdfUri} />
           </View>

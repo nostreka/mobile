@@ -71,11 +71,15 @@ export function pictureInPicture() {
 }
 
 /** `geckoViewer` is the page for tabs of a Firefox host, which only Connect hosts have. */
-export function start(configuration: PreviewStreamConfiguration, geckoViewer: string | null) {
+export function start(
+  configuration: PreviewStreamConfiguration,
+  geckoViewer: string | null,
+  token: string,
+) {
   stop();
   const post = (message: PreviewStreamMessage) => {
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- The native WebView bridge takes one string.
-    window.ReactNativeWebView.postMessage(JSON.stringify(message));
+    window.ReactNativeWebView.postMessage(JSON.stringify({ token, message }));
   };
   const { interactive } = configuration;
   document.body.style.background = configuration.background;
@@ -170,8 +174,14 @@ export function start(configuration: PreviewStreamConfiguration, geckoViewer: st
           send: (data) => connection?.send(data),
           onState: ({ phase, refused }) => {
             if (stopped) return;
-            if (phase === "failed") return post({ type: "status", status: "error" });
+            // The host refuses a watching viewer while someone signs in privately, and tells it
+            // only that the tab is held or unclaimed. Stay, so the page returns with control.
+            const hidden =
+              phase === "failed" &&
+              (control?.controller === "another-viewer" || control?.controller === "unclaimed");
+            if (phase === "failed" && !hidden) return post({ type: "status", status: "error" });
             if (phase !== "loading" && !streaming) reportStatus("streaming");
+            if (hidden) return showNotice(configuration.labels.hidden);
             if (phase === "empty") showNotice(configuration.labels.emptyPage);
             else if (refused) showNotice(configuration.labels.refused, NOTICE_MS);
             else if (noticeTimer === null) showNotice(null);

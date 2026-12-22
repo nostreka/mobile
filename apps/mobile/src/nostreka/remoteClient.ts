@@ -884,7 +884,13 @@ export async function createRemoteClient(
     return socket;
   }
 
-  const mediaLink = () => ({ id: ++nextId, handlers, send, encode: bytesToBase64 });
+  const mediaLink = () => ({
+    id: ++nextId,
+    available: !closed && channel.active && hello.host?.media === true,
+    handlers,
+    send,
+    encode: bytesToBase64,
+  });
 
   const hostClient: RemoteHostClient = {
     kind: "host",

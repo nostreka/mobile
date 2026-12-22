@@ -2,6 +2,7 @@ import * as NodeZlib from "node:zlib";
 
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { previewStreamMessage } from "../features/browser/preview-stream-document";
 import type { NativeModule as T3NativeWebSocketModule } from "../native/nativeWebSocket.ios";
 import { encryptedChannel } from "./connect/channel.mjs";
 import { attachControl } from "./connect/control.mjs";
@@ -11,6 +12,7 @@ import { openConnectDevice } from "./connectDevice";
 import { createConnectWebSocketConstructor } from "./connectWebSocket";
 import { createNostrekaHostRouter, hostHttpBaseUrl, hostWsBaseUrl } from "./hostRouter";
 import { createMediaBridge, type MediaSocketEvent } from "./mediaBridge";
+import { requestScreenshot, type MediaEvents, type MediaHandler } from "./mediaChannel";
 import {
   base64ToBytes,
   bytesToBase64,
@@ -1111,7 +1113,7 @@ describe("connectWebSocket adapter and control.mjs bufferedAmount guard", () => 
 });
 
 /** The parts of `serveRemote` that answer `media` and `screenshot`. */
-async function connectMediaHost() {
+async function connectMediaHost(capabilities: { readonly media?: boolean } = { media: true }) {
   const { device, host } = await createPairedEncryptedChannels();
   const received: Array<Record<string, unknown>> = [];
   const waiting: Array<() => void> = [];
@@ -1120,7 +1122,7 @@ async function connectMediaHost() {
     if (message.hello) {
       return void host.send({
         id: message.id,
-        host: { environmentId: "e", name: "h", media: true },
+        host: { environmentId: "e", name: "h", ...capabilities },
       });
     }
     received.push(message);
@@ -1134,6 +1136,8 @@ async function connectMediaHost() {
   const { httpBaseUrl } = router.registerHost({ hostId: "media", openChannel: async () => device });
   return { host, router, baseUrl: httpBaseUrl, next };
 }
+
+const TAB = { threadId: "t", tabId: "b", interactive: true };
 
 function mediaFrame(kind: 0 | 1, body: Uint8Array) {
   const frame = new Uint8Array(5 + body.byteLength);
@@ -1151,16 +1155,11 @@ describe("previews over the media channel", () => {
     const seen = async (count: number) => {
       while (events.length < count) await new Promise<void>((resolve) => (notify = resolve));
     };
-    const bridge = createMediaBridge(router, baseUrl, (_id, event) => {
+    const bridge = createMediaBridge(router, baseUrl, TAB, (_id, event) => {
       events.push(event);
       notify();
     });
-    bridge.receive({
-      type: "socket",
-      id: 1,
-      event: "open",
-      url: `${baseUrl}/api/preview-stream/ws?threadId=t&tabId=b&maxWidth=780&maxHeight=1280`,
-    });
+    bridge.receive({ type: "socket", id: 1, event: "open", maxWidth: 780, maxHeight: 1280 });
     const opening = await next();
     expect(opening.media).toEqual({
       threadId: "t",
@@ -1209,18 +1208,107 @@ describe("previews over the media channel", () => {
   it("ends the host's stream when the preview closes, even before it opened", async () => {
     const { router, baseUrl, next } = await connectMediaHost();
     const emit = vi.fn();
-    const url = `${baseUrl}/api/preview-stream/ws?threadId=t&tabId=b&maxWidth=1&maxHeight=1`;
-    const bridge = createMediaBridge(router, baseUrl, emit);
-    bridge.receive({ type: "socket", id: 1, event: "open", url });
+    const size = { maxWidth: 1, maxHeight: 1 };
+    const bridge = createMediaBridge(router, baseUrl, TAB, emit);
+    bridge.receive({ type: "socket", id: 1, event: "open", ...size });
     const { id } = await next();
     bridge.stop();
     expect(await next()).toEqual({ id, close: true });
     // A WebView that is still shutting down cannot start another one.
-    bridge.receive({ type: "socket", id: 2, event: "open", url });
+    bridge.receive({ type: "socket", id: 2, event: "open", ...size });
     const { hostLoad } = await router.ensureHostClient("media");
     void hostLoad().catch(() => {});
     expect(await next()).toMatchObject({ hostLoad: true });
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a message from the sandboxed page and a stream of another tab", async () => {
+    const { router, baseUrl, next } = await connectMediaHost();
+    const request = { type: "socket", id: 1, event: "open", maxWidth: 1, maxHeight: 1 };
+    expect(previewStreamMessage(JSON.stringify(request), "token")).toBeNull();
+    const guess = JSON.stringify({ token: "guess", message: request });
+    expect(previewStreamMessage(guess, "token")).toBeNull();
+    const own = JSON.stringify({ token: "token", message: request });
+    expect(previewStreamMessage(own, "token")).toEqual(request);
+
+    const emit = vi.fn();
+    const watching = { ...TAB, interactive: false };
+    const bridge = createMediaBridge(router, baseUrl, watching, emit);
+    // The id ends up in a script the app runs in the WebView.
+    bridge.receive({ ...request, id: "1);alert(1" });
+    bridge.receive({ ...request, id: 1.5 });
+    bridge.receive({ ...request, threadId: "other", tabId: "other", interactive: true });
+    const first = await next();
+    expect(first.media).toMatchObject(watching);
+    bridge.receive(request);
+    expect(await next()).toEqual({ id: first.id, close: true });
+    expect((await next()).media).toMatchObject(watching);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("fails at once on a host without media and gives up on a silent screenshot", async () => {
+    const { router, baseUrl, next } = await connectMediaHost({});
+    const device = { deviceId: "emulator-5554", platform: "android" } as const;
+    const { signal } = new AbortController();
+    await expect(router.deviceScreenshot(baseUrl, device, signal)).rejects.toThrow("unavailable");
+    const closed = Promise.withResolvers<number>();
+    router.openMedia(baseUrl, device, { open: () => {}, message: () => {}, close: closed.resolve });
+    expect(await closed.promise).toBe(1006);
+    void router.hostLoad("media").catch(() => {});
+    expect(await next()).toMatchObject({ hostLoad: true });
+
+    vi.useFakeTimers();
+    try {
+      const handlers = new Map<number, MediaHandler>();
+      const send = vi.fn(async () => {});
+      const link = { id: 1, available: true, handlers, send, encode: bytesToBase64 };
+      const failure = expect(requestScreenshot(link, device, signal)).rejects.toThrow("failed");
+      await vi.advanceTimersByTimeAsync(29_000);
+      // A slow relay that still delivers pieces is not a silent one.
+      handlers.get(1)?.write?.(new Uint8Array(1));
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(handlers.size).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await failure;
+      expect(send).toHaveBeenLastCalledWith({ id: 1, abort: true });
+      expect(handlers.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refreshes a simulator without input over one stream", () => {
+    const streams: Array<{ readonly events: MediaEvents; readonly close: () => void }> = [];
+    const states: Array<boolean | null> = [];
+    const device = openConnectDevice(
+      {
+        deviceScreenshot: async () => new Uint8Array(0),
+        openMedia: (_baseUrl, _input, events) => {
+          const close = vi.fn();
+          streams.push({ events, close });
+          return { send: () => {}, close };
+        },
+      },
+      "https://media.remote.invalid",
+      { deviceId: "simulator", platform: "ios" },
+      ({ input }) => states.push(input),
+    );
+    const screen = (config: object) =>
+      Uint8Array.from([0x82, ...new TextEncoder().encode(JSON.stringify(config))]);
+    const [first] = streams;
+    first!.events.open();
+    first!.events.message(Uint8Array.of(0x83));
+    first!.events.message(screen({ width: 1, height: 2, inputUnavailable: true }));
+    expect(states.at(-1)).toBe(false);
+    device.refresh();
+    expect(first!.close).toHaveBeenCalledOnce();
+    const second = streams[1]!;
+    second.events.open();
+    second.events.message(Uint8Array.of(0x83));
+    first!.events.close(1006, "");
+    expect(second.close).not.toHaveBeenCalled();
+    expect(states.at(-1)).toBe(true);
+    device.close();
   });
 
   it("takes one screenshot after input settles and none once the device closes", async () => {
