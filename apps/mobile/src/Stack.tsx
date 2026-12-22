@@ -1,3 +1,5 @@
+import { TetMemoryScreen } from "./nostreka/TetMemory";
+import { TetHistoryScreen } from "./nostreka/TetHistory";
 import { TetRemindersScreen } from "./nostreka/TetReminders";
 import { TetScreen } from "./nostreka/TetScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
@@ -688,6 +690,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Tet: createNativeStackScreen({
       screen: TetScreen,
       linking: "tet",
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetMemory: createNativeStackScreen({
+      screen: TetMemoryScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetHistory: createNativeStackScreen({
+      screen: TetHistoryScreen,
       options: { ...pageRoute(), headerShown: false },
     }),
     TetReminders: createNativeStackScreen({

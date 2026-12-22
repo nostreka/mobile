@@ -475,12 +475,13 @@ describe("NostrekaTetClient", () => {
       isolated: [],
     });
 
-    const follow = client.followContact();
+    // A search jump must load through its target before the first live poll takes over.
+    const follow = client.followContact("personal", "m3");
     const first = await tet.next();
     expect(first.foreground).toBe(true);
     expect([first.method, first.params]).toEqual([
       "contact",
-      { after: undefined, through: undefined, older: false },
+      { after: undefined, through: "m3", older: false },
     ]);
     first.answer(200, { value: page("v1", ["m2", "m3"], true) });
     const work = await tet.next();

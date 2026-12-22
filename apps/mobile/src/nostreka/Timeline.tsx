@@ -29,6 +29,7 @@ import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
 import { nostrekaTetClient, tetWaiting } from "./tetClient";
 import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
+import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
 import { Menu } from "../components/ui/Menu";
 
 function TetButton({ onPress }: { onPress: () => void }) {
@@ -96,6 +97,7 @@ export function Timeline({
     <Text style={{ color: colors.muted, padding: 16 }}>{offlineNotice}</Text>
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
+  const [scope, setScope] = useState<SearchScope>("threads");
   const fullSearch =
     search?.trim() && hosts.some((host) => state(host.environmentId) === "live") && hidden !== null;
   const { spaces, spaceOf, isPrivate } = useThreadSpaces();
@@ -287,8 +289,8 @@ export function Timeline({
         <View style={{ paddingTop: top, paddingHorizontal: 15, paddingBottom: 6 }}>
           <TextInput
             autoFocus
-            accessibilityLabel={gt`Search threads`}
-            placeholder={gt`Search threads`}
+            accessibilityLabel={scope === "threads" ? gt`Search threads` : gt`Search history`}
+            placeholder={scope === "threads" ? gt`Search threads` : gt`Search history`}
             placeholderTextColor={colors.muted}
             value={search}
             onChangeText={setSearch}
@@ -304,7 +306,10 @@ export function Timeline({
           />
         </View>
       )}
-      {fullSearch && search ? (
+      {search !== null && <SearchTabs scope={scope} onChange={setScope} />}
+      {search !== null && scope !== "threads" ? (
+        <HistorySearch scope={scope} query={search.trim()} />
+      ) : fullSearch && search ? (
         <View style={{ flex: 1 }}>
           {banner}
           {renderSearch(search, setSearch)}

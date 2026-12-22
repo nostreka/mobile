@@ -79,6 +79,9 @@ type RedactedIntegrationAction = Pick<
 
 /** The `catalog` fields the phone uses; Tet sends more. */
 export interface TetCatalog {
+  readonly pageRevision?: string;
+  readonly history?: readonly { ref: TetThreadRef & { source: string }; spaceId: string }[];
+  readonly files?: readonly { id: string; spaceId: string }[];
   readonly homeEnvironmentId: string;
   readonly available: boolean;
   readonly tetOnly?: boolean;
@@ -842,7 +845,7 @@ export class NostrekaTetClient {
   }
 
   /** Long-polls the contact conversation into `snapshot.contact` until `stop`. */
-  followContact(spaceId = "personal"): TetContactFollow {
+  followContact(spaceId = "personal", throughMessageId?: string): TetContactFollow {
     this.start();
     this.#stopFollow?.();
     let run: AbortController | null = null;
@@ -1000,7 +1003,7 @@ export class NostrekaTetClient {
       page: previous.spaceId === spaceId ? previous.page : null,
       loadingOlder: false,
     });
-    watch(undefined, false);
+    watch(throughMessageId, false);
     return {
       stop,
       older: () => {

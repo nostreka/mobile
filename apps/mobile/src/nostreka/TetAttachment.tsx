@@ -20,6 +20,23 @@ export function TetAttachment({
   messageId: string;
   disabled: boolean;
 }) {
+  return (
+    <TetFile
+      file={file}
+      disabled={disabled}
+      load={(signal) => tet.contactFile(messageId, file.id, signal)}
+    />
+  );
+}
+export function TetFile({
+  file,
+  disabled,
+  load,
+}: {
+  file: { name: string; mime: string };
+  disabled: boolean;
+  load: (signal: AbortSignal) => Promise<{ base64: string }>;
+}) {
   const colors = useLandscapeColors();
   const gt = useGT();
   const [loading, setLoading] = useState(false);
@@ -39,7 +56,7 @@ export function TetAttachment({
     setLoading(true);
     setFailed(false);
     try {
-      const { base64 } = await tet.contactFile(messageId, file.id, controller.signal);
+      const { base64 } = await load(controller.signal);
       if (controller.signal.aborted) return;
       const cached = await writeGeneratedAttachmentFile({
         attachment,

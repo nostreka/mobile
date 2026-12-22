@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
@@ -140,7 +140,10 @@ function useActivityLabel(activity: string | undefined) {
   return !activity || activity === "running" ? working : (labels[activity] ?? activity);
 }
 
-export function TetScreen() {
+export function TetScreen({
+  route,
+}: StaticScreenProps<{ messageId: string; request: string } | undefined>) {
+  const jump = route.params;
   const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const verified = useOfflineWindow().environments.get(TET_CONTACT_KEY);
   const connected = useConnectSession().phase === "connected";
@@ -152,7 +155,7 @@ export function TetScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!linked) return;
-      const subscription = tet.followContact("personal");
+      const subscription = tet.followContact("personal", jump?.messageId);
       follow.current = subscription;
       return () => {
         follow.current = null;
@@ -161,7 +164,7 @@ export function TetScreen() {
           appAtomRegistry.set(notificationRequestAtom, null);
         }
       };
-    }, [linked]),
+    }, [linked, jump]),
   );
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -260,6 +263,8 @@ export function TetScreen() {
       ? target.requestId
       : undefined;
   const rows = page ? conversationRows(page, contact.matters, catalog?.integrationActions) : [];
+  const jumpIndex = jump ? rows.findIndex((row) => row.id === jump.messageId) : -1;
+  const jumping = jump && live && jumpIndex >= 0;
   const waiting = page ? contact.matters.filter(matterNeedsReply).length : 0;
   const working = page
     ? contact.matters.filter((matter) => matter.state === "working" && !matter.stopping).length
@@ -308,6 +313,16 @@ export function TetScreen() {
         {linked ? (
           <Pressable
             style={styles.action}
+            accessibilityLabel={gt`Memory`}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("TetMemory")}
+          >
+            <SymbolView name="brain" size={20} tintColor={colors.text} />
+          </Pressable>
+        ) : null}
+        {linked ? (
+          <Pressable
+            style={styles.action}
             accessibilityLabel={gt`Reminders`}
             accessibilityRole="button"
             onPress={() => navigation.navigate("TetReminders")}
@@ -324,11 +339,17 @@ export function TetScreen() {
           />
         </View>
       ) : null}
+      {jump && live && jumpIndex < 0 ? (
+        <Text
+          style={{ paddingTop: TRAVEL, color: colors.danger }}
+        >{gt`Source temporarily unavailable.`}</Text>
+      ) : null}
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
-        key={page ? "contact" : "connecting"}
+        key={jumping ? jump.request : page ? "contact" : "connecting"}
         ref={list}
-        initialScrollAtEnd
+        initialScrollAtEnd={!jumping}
+        initialScrollIndex={jumping ? { index: jumpIndex, viewOffset: TRAVEL + 12 } : undefined}
         maintainScrollAtEnd
         maintainVisibleContentPosition
         extraData={{ disabled, live, colors, eventFiles: contact.eventFiles }}
@@ -362,19 +383,27 @@ export function TetScreen() {
           ) : "action" in item ? (
             <TetIntegrationCard action={item.action} disabled={disabled} />
           ) : (
-            <TetMessage
-              message={item}
-              files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
-              live={live}
+            <View
+              style={
+                item.id === jump?.messageId
+                  ? { backgroundColor: colors.bubble, borderRadius: 12, padding: 8 }
+                  : undefined
+              }
             >
-              {item.queuedRunId ? (
-                <Action
-                  label={gt`Cancel queued message`}
-                  disabled={disabled}
-                  onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
-                />
-              ) : null}
-            </TetMessage>
+              <TetMessage
+                message={item}
+                files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
+                live={live}
+              >
+                {item.queuedRunId ? (
+                  <Action
+                    label={gt`Cancel queued message`}
+                    disabled={disabled}
+                    onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
+                  />
+                ) : null}
+              </TetMessage>
+            </View>
           )
         }
       />
