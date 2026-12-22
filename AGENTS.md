@@ -6,6 +6,12 @@ When designing or reviewing a feature, ask what concrete harm each restriction o
 
 Give people safe defaults. Explain meaningful risks briefly, then honor their informed choice about their own data and how much to trust an agent. Keep that choice within the scope and duration they chose, make it easy to revoke, and protect other people’s rights.
 
+## Change every client together
+
+Nostreka Mobile is one of three Nostreka clients, next to the desktop browser and the web app in [nostreka/nostreka](https://github.com/nostreka/nostreka). Build a feature or fix for all of them in the same task, wherever it makes sense on that client. When you change something here that people also do on a computer, change it there too. Link the pull requests to each other, and if a client is left out, say why.
+
+The files in `apps/mobile/src/nostreka/connect` are adapted copies from `nostreka/nostreka`. Fix a shared defect in both places and update the source commit in the header.
+
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
