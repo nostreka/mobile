@@ -1,12 +1,13 @@
 import type { ConnectAttachInfo } from "./control.d.mts";
 import type { ConnectRouteRecord } from "./transport.d.mts";
 
-export type FleetServiceName = "host" | "tet" | "tools" | "storage";
+export type FleetServiceName = "host" | "tet" | "tools" | "storage" | "browser";
 
 export interface FleetHostPin {
   readonly id: string;
   readonly name: string;
   readonly services: Array<FleetServiceName>;
+  readonly placement?: "open" | "existing-only";
   readonly roles?: { readonly home?: boolean; readonly agents?: boolean };
 }
 
@@ -83,7 +84,14 @@ export interface ConnectUnlockResult {
   readonly unlistedHosts: Array<FleetHostPin>;
   readonly devices: Record<
     string,
-    { readonly name: string; readonly kind?: string; readonly computer?: string }
+    {
+      readonly name: string;
+      readonly kind?: string;
+      readonly computer?: string;
+      readonly household?: boolean;
+      readonly native?: boolean;
+      readonly browserAccess?: boolean;
+    }
   >;
   readonly syncAvailable: boolean;
 }

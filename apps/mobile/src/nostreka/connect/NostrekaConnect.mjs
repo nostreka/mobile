@@ -239,9 +239,10 @@ function* units(state) {
 }
 
 const validId = (id) => typeof id === "string" && /^[\w-]{43}$/.test(id);
-const deviceKinds = ["browser", "mobile", "host", "storage"];
+const deviceKinds = ["browser", "mobile", "host", "storage", "browser-host"];
 
 function inferHostKind(services) {
+  if (services?.length === 1 && services[0] === "browser") return "browser-host";
   return Array.isArray(services) && services.length > 0 && services.every((s) => s === "storage")
     ? "storage"
     : "host";
@@ -273,6 +274,8 @@ function normalizeFleetDevices(rawDevices, hosts = [], { allowUnknownKind = fals
       devices[id] = normalizeDeviceMeta(entry, { allowUnknownKind });
       if (validId(entry.computer)) devices[id].computer = entry.computer;
       if (entry.household === true) devices[id].household = true;
+      if (entry.native === true) devices[id].native = true;
+      if (typeof entry.browserAccess === "boolean") devices[id].browserAccess = entry.browserAccess;
     }
   }
   for (const host of hosts) {
@@ -744,7 +747,11 @@ export class Connect {
     const box = encode(bytes);
     requireValid(box.length <= 65536, 413);
     check?.();
-    await this.#request("vault", { box, previous });
+    await this.#request("vault", {
+      box,
+      previous,
+      generation: this.#directory?.browser?.generation,
+    });
     requireValid((await this.#request("vault", {})).box === box, 409);
     return fingerprint(box);
   }
@@ -1021,6 +1028,8 @@ export class Connect {
     const meta = normalizeDeviceMeta(entry);
     const current = fleet.devices?.[id];
     if (current?.computer) meta.computer = current.computer;
+    if (current?.native) meta.native = true;
+    if (current?.browserAccess !== undefined) meta.browserAccess = current.browserAccess;
     if ((entry.household ?? current?.household) === true) meta.household = true;
     if (
       current &&
