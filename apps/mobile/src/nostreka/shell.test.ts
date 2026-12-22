@@ -1,3 +1,4 @@
+import { linkedTasks } from "./taskLinks";
 import {
   buildThreadFeed,
   deriveThreadFeedPresentation,
@@ -287,4 +288,20 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
   expect(timeline([added], "questions", "", () => "cached", undefined, items).waiting).toHaveLength(
     5,
   );
+});
+
+it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {
+  const first = { spaceId: "own", issue: "a", threadIds: ["root"] };
+  const child = { spaceId: "own", issue: "b", threadIds: ["child"], closed: true };
+  const links = [
+    first,
+    child,
+    { ...first, spaceId: "private" },
+    { ...first, spaceId: "shared", title: "Visible" },
+  ];
+  const ids = ["root", "child"];
+  const groups = linkedTasks(links, { id: "own", seesOthers: true }, ids);
+  expect([...groups.keys()]).toEqual(["own", "shared"]);
+  expect(groups.get("own")).toEqual([first, child]);
+  expect([...linkedTasks(links, { id: "own", seesOthers: false }, ids).keys()]).toEqual(["own"]);
 });

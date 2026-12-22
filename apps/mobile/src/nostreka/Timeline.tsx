@@ -36,6 +36,8 @@ import { TetDecision } from "./TetDecision";
 import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
 import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
+import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
+import { ProjectLink } from "./TetProject";
 import { Menu } from "../components/ui/Menu";
 import { useNavigation } from "@react-navigation/native";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
@@ -109,12 +111,17 @@ export function Timeline({
     <Text style={{ color: colors.muted, padding: 16 }}>{offlineNotice}</Text>
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
+  const [scope, setScope] = useState<SearchScope>("threads");
   const fullSearch =
     search?.trim() && hosts.some((host) => state(host.environmentId) === "live") && hidden !== null;
   const { spaces, spaceOf, isPrivate } = useThreadSpaces();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   // A Space that was archived or removed since stops filtering.
   const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
+  const project =
+    spaceIds.length === 1
+      ? spaces.find((space) => space.id === spaceIds[0] && space.kataProject)
+      : undefined;
   const inSpaces = spaceIds.length
     ? available.filter((thread) =>
         spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
@@ -337,8 +344,8 @@ export function Timeline({
         <View style={{ paddingTop: top, paddingHorizontal: 15, paddingBottom: 6 }}>
           <TextInput
             autoFocus
-            accessibilityLabel={gt`Search threads`}
-            placeholder={gt`Search threads`}
+            accessibilityLabel={scope === "threads" ? gt`Search threads` : gt`Search history`}
+            placeholder={scope === "threads" ? gt`Search threads` : gt`Search history`}
             placeholderTextColor={colors.muted}
             value={search}
             onChangeText={setSearch}
@@ -354,7 +361,10 @@ export function Timeline({
           />
         </View>
       )}
-      {fullSearch && search ? (
+      {search !== null && <SearchTabs scope={scope} onChange={setScope} />}
+      {search !== null && scope !== "threads" ? (
+        <HistorySearch scope={scope} query={search.trim()} />
+      ) : fullSearch && search ? (
         <View style={{ flex: 1 }}>
           {banner}
           {renderSearch(search, setSearch)}
@@ -375,6 +385,7 @@ export function Timeline({
           ListHeaderComponent={
             <>
               {banner}
+              {project && search === null && <ProjectLink spaceId={project.id} />}
               {filter === "all"
                 ? saved.map(([key, draft]) => (
                     <Pressable
