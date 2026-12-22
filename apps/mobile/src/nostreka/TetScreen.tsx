@@ -195,6 +195,7 @@ export function TetScreen() {
     }
     setBusy(false);
   };
+  const list = useRef<LegendListRef>(null);
   const activity = useActivityLabel(page?.activity);
   const select = useSelectWorkspaceDetail();
   const [helpers, setHelpers] = useState<{ target?: string; focused?: boolean } | null>(null);
@@ -228,7 +229,10 @@ export function TetScreen() {
       });
       return { attachments: files, error };
     });
-  const send = () => run(() => tet.sendDraft(page?.running === true, uuidv4));
+  const send = () => {
+    void list.current?.scrollToEnd({ animated: true });
+    return run(() => tet.sendDraft(page?.running === true, uuidv4));
+  };
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
     : denied
@@ -264,7 +268,6 @@ export function TetScreen() {
     requestId && contact.workReady
       ? contact.matters.find((matter) => matter.request?.id === requestId)?.id
       : undefined;
-  const list = useRef<LegendListRef>(null);
   const questions = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const opened = useRef<typeof target>(null);
   useFocusEffect(

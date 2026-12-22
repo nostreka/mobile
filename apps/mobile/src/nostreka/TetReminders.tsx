@@ -129,7 +129,9 @@ function ReminderCard({
           {error}
         </Text>
       ) : null}
-      <View style={[styles.actions, { justifyContent: "flex-start", flexWrap: "wrap" }]}>
+      <View
+        style={[styles.actions, { justifyContent: "flex-start", flexWrap: "wrap", marginLeft: -8 }]}
+      >
         {task ? (
           <Action label={gt`Do it now`} disabled={blocked} onPress={() => void change("run")} />
         ) : null}
