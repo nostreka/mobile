@@ -1,11 +1,14 @@
 import { expect, it, vi } from "vite-plus/test";
 
 import {
+  editedSpaces,
+  finishSignIn,
   initialFields,
   signInIntegration,
   submittedFields,
   type IntegrationCall,
   type IntegrationField,
+  type SignInServices,
 } from "./integrations";
 
 it("keeps secrets apart from settings and never replaces a stored one with a blank", () => {
@@ -24,17 +27,38 @@ it("keeps secrets apart from settings and never replaces a stored one with a bla
   });
 });
 
-it("passes on only the answer to its own sign-in, after the person accepts another host", async () => {
-  const requests: unknown[] = [];
-  const call = (async (params) => {
-    requests.push(params.op);
-    return params.op === "signIn"
-      ? {
-          authorizationUrl: "https://login.example.org/authorize?state=mine",
-          issuerHost: "login.example.org",
-        }
-      : {};
-  }) as IntegrationCall;
+it("does not send back a Space removed on the computer when the person never touched Spaces", () => {
+  // The phone listed both Spaces; the computer has since removed "work".
+  expect(editedSpaces(["personal"], {})).toEqual({ chosen: ["personal"], update: {} });
+  expect(editedSpaces(["personal"], { home: true })).toEqual({
+    chosen: ["personal", "home"],
+    update: { spaces: ["personal", "home"] },
+  });
+  expect(editedSpaces(["personal"], { work: false }).update).toEqual({});
+});
+
+it("finishes its own sign-in once, also after a restart, and only at the exact address", async () => {
+  let saved: unknown = null;
+  const completed: unknown[] = [];
+  const answer = (state: string) => `nostreka://oauth/callback?code=c&state=${state}`;
+  const services = (state: string, openSignIn: SignInServices["openSignIn"]): SignInServices => ({
+    call: (async (params) => {
+      if (params.op === "completeSignIn") completed.push(params);
+      return params.op === "signIn"
+        ? {
+            authorizationUrl: `https://login.example.org/authorize?state=${state}`,
+            issuerHost: "login.example.org",
+          }
+        : {};
+    }) as IntegrationCall,
+    store: {
+      load: async () => saved,
+      save: async (value) => void (saved = structuredClone(value)),
+      delete: async () => void (saved = null),
+    },
+    online: async () => {},
+    openSignIn,
+  });
   const entry = {
     id: "i-1",
     revision: "r1",
@@ -42,19 +66,36 @@ it("passes on only the answer to its own sign-in, after the person accepts anoth
     url: "https://mcp.example.com/mcp",
   } as const;
   const confirmHosts = vi.fn(async () => true);
-  const answer = (state: string) => async () => `nostreka://oauth/callback?code=c&state=${state}`;
 
+  const declined = services("a", async () => answer("a"));
   await expect(
-    signInIntegration(entry, { call, confirmHosts: async () => false, openSignIn: answer("mine") }),
+    signInIntegration(entry, { services: declined, confirmHosts: async () => false }),
   ).resolves.toBe("declined");
-  await expect(
-    signInIntegration(entry, { call, confirmHosts, openSignIn: answer("someone-else") }),
-  ).resolves.toBe("not-returned");
-  expect(requests).toEqual(["signIn", "signIn"]);
-
-  await expect(
-    signInIntegration(entry, { call, confirmHosts, openSignIn: answer("mine") }),
-  ).resolves.toBe("finished");
+  await expect(signInIntegration(entry, { services: declined, confirmHosts })).resolves.toBe(
+    "finished",
+  );
   expect(confirmHosts).toHaveBeenCalledWith("login.example.org", "mcp.example.com");
-  expect(requests).toEqual(["signIn", "signIn", "signIn", "completeSignIn"]);
+  expect(completed).toHaveLength(1);
+  expect(saved).toBeNull();
+
+  // The window closed, or the app did, before the answer came.
+  const lost = services("b", async () => null);
+  await expect(signInIntegration(entry, { services: lost, confirmHosts })).resolves.toBe(
+    "not-returned",
+  );
+  expect(Object.keys(saved as object).sort()).toEqual(["expiresAt", "id", "state"]);
+  const record = saved;
+  for (const url of [
+    answer("someone-else"),
+    answer("b").replace("callback", "callback/x"),
+    answer("b").replace("nostreka:", "https:"),
+  ])
+    await expect(finishSignIn(url, lost)).resolves.toBeNull();
+  await expect(finishSignIn(answer("b"), lost)).resolves.toEqual({ id: "i-1" });
+  saved = record;
+  await expect(finishSignIn(answer("b"), lost)).resolves.toBeNull();
+  expect(completed).toHaveLength(2);
+  saved = { state: "c", id: "i-1", expiresAt: 0 };
+  await expect(finishSignIn(answer("c"), lost)).resolves.toBeNull();
+  expect(completed).toHaveLength(2);
 });

@@ -119,7 +119,11 @@ export function Timeline({
   // A Space that was archived or removed since stops filtering.
   const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
   const onlySpace =
-    spaceIds.length === 1 ? spaces.find((space) => space.id === spaceIds[0]) : undefined;
+    spaces.length === 1
+      ? spaces[0]
+      : spaceIds.length === 1
+        ? spaces.find((space) => space.id === spaceIds[0])
+        : undefined;
   const inSpaces = spaceIds.length
     ? available.filter((thread) =>
         spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),

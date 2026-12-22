@@ -12,7 +12,7 @@ import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { SelectableMarkdownText } from "../native/SelectableMarkdownText";
 import { useLandscapeColors } from "./Landscape";
 import { SaveToSpace } from "./SaveToSpace";
-import { contactFileSave, TetAttachment } from "./TetAttachment";
+import { TetAttachment } from "./TetAttachment";
 import { Action, styles } from "./TetControls";
 import { noteName } from "./spaceFiles";
 import type { TetContactMessage, TetWorkFile } from "./tetClient";
@@ -98,24 +98,8 @@ export function TetCard({ children, accent }: { children: ReactNode; accent?: st
   );
 }
 
-/** Saves Tet's words, or a file that came with them. */
-export function TetSave({
-  text,
-  files = [],
-  messageId,
-}: {
-  text: string;
-  files?: ReadonlyArray<TetWorkFile> | undefined;
-  messageId: string;
-}) {
-  return text || files.length ? (
-    <SaveToSpace
-      items={() => [
-        ...(text ? [{ name: noteName(text, "Tet"), text }] : []),
-        ...files.map((file) => contactFileSave(messageId, file)),
-      ]}
-    />
-  ) : null;
+export function TetSave({ text, spaceId = "personal" }: { text: string; spaceId?: string }) {
+  return <SaveToSpace source={spaceId} items={() => [{ name: noteName(text, "Tet"), text }]} />;
 }
 
 function CardHeading({ label, at }: { label: string; at: string }) {
@@ -232,7 +216,10 @@ export function TetMessage({
       >
         {text ? <TetMarkdown text={text} user /> : null}
         {attachments}
-        <TetTime at={createdAt} />
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <TetTime at={createdAt} />
+          {text ? <TetSave text={text} /> : null}
+        </View>
         {children}
       </View>
     );
@@ -245,7 +232,7 @@ export function TetMessage({
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <TetTime at={createdAt} />
           {text ? <TetCopy text={text} /> : null}
-          <TetSave text={text} files={files ?? message.files} messageId={message.id} />
+          {text ? <TetSave text={text} /> : null}
         </View>
       )}
       {children}

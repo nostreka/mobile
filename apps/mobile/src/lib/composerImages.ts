@@ -21,7 +21,7 @@ import {
   COMPOSER_ATTACHMENT_DIRECTORY,
   isComposerAttachmentFileRetained,
   resolveOwnedComposerAttachmentFileUri,
-  isDocumentPickerCacheFile,
+  isPickerCacheFile,
 } from "./composerAttachmentFiles";
 import { imageMimeType, imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -342,13 +342,13 @@ export async function createComposerFileAttachment(input: {
 }
 
 /** Deletes the cache copies `getDocumentAsync({ copyToCacheDirectory: true })` made once they are consumed. */
-export async function removeDocumentPickerCacheFiles(uris: ReadonlyArray<string>): Promise<void> {
+export async function removePickerCacheFiles(uris: ReadonlyArray<string>): Promise<void> {
   if (uris.length === 0) {
     return;
   }
   const { File, Paths } = await import("expo-file-system");
   for (const uri of uris) {
-    if (!isDocumentPickerCacheFile(uri, Paths.cache.uri)) {
+    if (!isPickerCacheFile(uri, Paths.cache.uri)) {
       continue;
     }
     try {
@@ -470,7 +470,7 @@ export async function pickComposerFiles(input: {
     }
     return { files: attachments, error };
   } finally {
-    await removeDocumentPickerCacheFiles(stagedUris);
+    await removePickerCacheFiles(stagedUris);
   }
 }
 

@@ -1,9 +1,14 @@
+import * as Schema from "effect/Schema";
+import { createSandboxJsonStore, type SandboxJsonStore } from "./sandboxStore";
 import { nostrekaTetClient as tet } from "./tetClient";
 
 /** Registered with every provider; the person's own OAuth client must allow it too. */
 export const OAUTH_REDIRECT_URI = "https://nostreka.com/oauth/callback";
 // The callback page passes the answer on here. The system sign-in window waits for this address.
 const APP_RETURN_URL = "nostreka://oauth/callback";
+// The home forgets an unfinished sign-in after the same time.
+const SIGN_IN_MS = 10 * 60_000;
+const RECONNECT_MS = 60_000;
 
 export interface IntegrationField {
   readonly name: string;
@@ -118,6 +123,105 @@ export const fieldsComplete = (
       !!String(values[name] ?? "").trim(),
   );
 
+/**
+ * The person's own changes to an integration's Spaces, on top of what the home says now. Without
+ * one, `update` is empty: sending the shown Spaces back could restore access removed elsewhere.
+ */
+export function editedSpaces(
+  current: ReadonlyArray<string>,
+  edits: Readonly<Record<string, boolean>>,
+) {
+  const chosen = new Set(current);
+  let changed = false;
+  for (const [id, on] of Object.entries(edits)) {
+    if (chosen.has(id) === on) continue;
+    changed = true;
+    if (on) chosen.add(id);
+    else chosen.delete(id);
+  }
+  const spaces = Array.from(chosen);
+  return { chosen: spaces, update: changed ? { spaces } : {} };
+}
+
+/** Lets a sign-in finish after the system closed the app. Never holds a code or a token. */
+const PendingSignIn = Schema.Struct({
+  state: Schema.String,
+  id: Schema.String,
+  expiresAt: Schema.Number,
+});
+const isPendingSignIn = Schema.is(PendingSignIn);
+
+export interface SignInServices {
+  readonly call: IntegrationCall;
+  readonly store: SandboxJsonStore;
+  /** Resolves once the home can be reached; the app often returns before it reconnects. */
+  readonly online: () => Promise<void>;
+  readonly openSignIn: (url: string) => Promise<string | null>;
+}
+
+function tetOnline() {
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  const check = () => {
+    if (tet.getSnapshot().grant === "online") resolve();
+  };
+  const stop = tet.subscribe(check);
+  const timer = setTimeout(() => reject(new Error("Tet is offline.")), RECONNECT_MS);
+  check();
+  return promise.finally(() => {
+    clearTimeout(timer);
+    stop();
+  });
+}
+
+const signInServices: SignInServices = {
+  call: callIntegrations,
+  store: createSandboxJsonStore("nostreka-integration-sign-in.v1.json"),
+  online: tetOnline,
+  openSignIn: openSystemSignIn,
+};
+
+const taken = new Set<string>();
+let sessionOpen = false;
+/** The sign-in window delivers its own answer, so the app's link handler leaves it alone. */
+export const isSignInOpen = () => sessionOpen;
+
+/**
+ * Finishes the pending sign-in this address answers, once. Null when it answers none: another
+ * address, another state, an expired one or one already used.
+ */
+export async function finishSignIn(
+  url: string,
+  { call, store, online }: Pick<SignInServices, "call" | "store" | "online"> = signInServices,
+): Promise<{ readonly id: string } | null> {
+  if (!url.startsWith(`${APP_RETURN_URL}?`)) return null;
+  const answer = new URLSearchParams(url.slice(APP_RETURN_URL.length + 1).split("#", 1)[0]);
+  const state = answer.get("state");
+  const pending = await store.load().catch(() => null);
+  if (!state || !isPendingSignIn(pending) || pending.state !== state || taken.has(state))
+    return null;
+  if (pending.expiresAt <= Date.now()) {
+    await store.delete().catch(() => undefined);
+    return null;
+  }
+  taken.add(state);
+  try {
+    await online();
+  } catch (error) {
+    // Not used yet, so the link on the page still works.
+    taken.delete(state);
+    throw error;
+  }
+  await store.delete().catch(() => undefined);
+  await call({
+    op: "completeSignIn",
+    state,
+    code: answer.get("code") ?? undefined,
+    iss: answer.get("iss") ?? undefined,
+    error: answer.get("error") ?? undefined,
+  });
+  return { id: pending.id };
+}
+
 async function openSystemSignIn(url: string) {
   const [{ openAuthSessionAsync }, { beginForegroundHandoff }] = await Promise.all([
     import("expo-web-browser"),
@@ -142,16 +246,11 @@ export async function signInIntegration(
     readonly ownClient?: { readonly clientId: string; readonly clientSecret?: string } | undefined;
     /** Asked when another host than the integration's own takes the sign-in. */
     readonly confirmHosts: (issuerHost: string, host: string) => Promise<boolean>;
-    readonly call?: IntegrationCall;
-    readonly openSignIn?: (url: string) => Promise<string | null>;
+    readonly services?: SignInServices;
   },
 ): Promise<SignInOutcome> {
-  const {
-    ownClient,
-    confirmHosts,
-    call = callIntegrations,
-    openSignIn = openSystemSignIn,
-  } = options;
+  const { ownClient, confirmHosts, services = signInServices } = options;
+  const { call, store, openSignIn } = services;
   if (ownClient) await call({ op: "update", id, revision, client: ownClient });
   const start = await call<{ authorizationUrl?: string; issuerHost?: string }>({
     op: "signIn",
@@ -172,15 +271,15 @@ export async function signInIntegration(
   const host = url ? new URL(url).host : target.host;
   if (source !== "catalog" && target.host !== host && !(await confirmHosts(target.host, host)))
     return "declined";
-  const returned = await openSignIn(target.href);
-  const answer = returned === null ? null : new URL(returned).searchParams;
-  if (answer?.get("state") !== state) return "not-returned";
-  await call({
-    op: "completeSignIn",
-    state,
-    code: answer.get("code") ?? undefined,
-    iss: answer.get("iss") ?? undefined,
-    error: answer.get("error") ?? undefined,
-  });
-  return "finished";
+  await store.save({ state, id, expiresAt: Date.now() + SIGN_IN_MS });
+  let returned: string | null;
+  sessionOpen = true;
+  try {
+    returned = await openSignIn(target.href);
+  } finally {
+    sessionOpen = false;
+  }
+  return returned !== null && (await finishSignIn(returned, services))
+    ? "finished"
+    : "not-returned";
 }

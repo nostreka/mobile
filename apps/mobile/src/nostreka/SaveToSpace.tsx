@@ -6,25 +6,16 @@ import * as Dialog from "../components/ui/Dialog";
 import { useLandscapeColors } from "./Landscape";
 import {
   fileErrorStatus,
+  isUploadUnconfirmed,
+  saveTargets,
   saveToSpace,
   undoSpaceSave,
   type SavedSpaceFile,
+  type SaveSource,
   type SpaceSave,
 } from "./spaceFiles";
 import { Action } from "./TetControls";
 import { nostrekaTetClient as tet, type TetSpace } from "./tetClient";
-
-// Read on press, not subscribed: a conversation mounts this in every reply.
-function savableSpaces(thread?: { environmentId: string; threadId: string }): TetSpace[] {
-  const { catalog } = tet.getSnapshot();
-  const own =
-    catalog?.assignments?.find(
-      ({ ref }) => ref.environmentId === thread?.environmentId && ref.threadId === thread.threadId,
-    )?.spaceId ?? "personal";
-  return (catalog?.spaces ?? [])
-    .filter((space) => !space.archived)
-    .sort((a, b) => Number(b.id === own) - Number(a.id === own));
-}
 
 const canSave = () => {
   const { grant, catalog } = tet.getSnapshot();
@@ -34,10 +25,10 @@ const canSave = () => {
 /** Puts a reply or one of its attachments into a Space's files. */
 export function SaveToSpace({
   items,
-  thread,
+  source,
 }: {
   items: () => readonly SpaceSave[];
-  thread?: { environmentId: string; threadId: string };
+  source: SaveSource;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -52,8 +43,13 @@ export function SaveToSpace({
     try {
       const file = await saveToSpace(space.id, item, new AbortController().signal);
       setSaved({ file, space: name });
-    } catch {
-      Dialog.alert(gt`Could not save to ${{ space: name }}`, gt`Try again.`);
+    } catch (error) {
+      Dialog.alert(
+        gt`Could not save to ${{ space: name }}`,
+        isUploadUnconfirmed(error)
+          ? gt`The computer didn’t confirm it. Check the Space’s files before you try again.`
+          : gt`Try again.`,
+      );
     }
     setBusy(false);
   };
@@ -72,9 +68,9 @@ export function SaveToSpace({
     setBusy(false);
   };
   const chooseSpace = (item: SpaceSave) => {
-    const spaces = savableSpaces(thread);
-    const [only] = spaces;
-    if (only && spaces.length === 1) void save(item, only);
+    // Read on press, not subscribed: a conversation mounts this in every message.
+    const { spaces, automatic } = saveTargets(tet.getSnapshot().catalog, source);
+    if (automatic) void save(item, automatic);
     else
       void Dialog.choose(
         title,

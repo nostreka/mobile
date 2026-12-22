@@ -875,6 +875,32 @@ const attachmentSave = (
   },
 });
 
+/** Every message offers its text and each attachment, whoever sent it. */
+function MessageSave({
+  environmentId,
+  threadId,
+  text,
+  attachments = [],
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly text: string;
+  readonly attachments?: ReadonlyArray<ChatAttachment>;
+}) {
+  const m = useMessages();
+  const files = attachments.filter((file) => isImageAttachment(file) || isFileAttachment(file));
+  if (!text.trim() && !files.length) return null;
+  return (
+    <SaveToSpace
+      source={{ environmentId, threadId }}
+      items={() => [
+        ...(text.trim() ? [{ name: noteName(text, m(msg("Message"))), text }] : []),
+        ...files.map((file) => attachmentSave(environmentId, file)),
+      ]}
+    />
+  );
+}
+
 function isMediaAttachment(attachment: ChatAttachment): boolean {
   return (
     isImageAttachment(attachment) ||
@@ -2221,6 +2247,8 @@ type AssistantMessageRowProps = {
   readonly formatMessageTime: (input: string) => string;
   readonly iconSubtleColor: string | ColorValue;
   readonly replyActionSize: { readonly button: number; readonly icon: number };
+  /** An earlier reply of the turn, which has no other actions. */
+  readonly savable: boolean;
 };
 
 /**
@@ -2294,21 +2322,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
           />
-          <SaveToSpace
-            thread={{ environmentId: props.environmentId, threadId: props.threadId }}
-            items={() => [
-              ...(renderedText.trim()
-                ? [
-                    {
-                      name: noteName(renderedText, m(msg("Reply"))),
-                      text: renderedText,
-                    },
-                  ]
-                : []),
-              ...attachments
-                .filter((file) => isImageAttachment(file) || isFileAttachment(file))
-                .map((file) => attachmentSave(props.environmentId, file)),
-            ]}
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text={renderedText}
+            attachments={attachments}
           />
           {message.projectedItem ? (
             <AssistantForkButton
@@ -2329,6 +2347,15 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
             {props.formatMessageTime(message.updatedAt)}
           </Text>
+        </View>
+      ) : props.savable ? (
+        <View className="-ml-2 flex-row items-center">
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text={renderedText}
+            attachments={attachments}
+          />
         </View>
       ) : null}
     </Animated.View>
@@ -2558,6 +2585,13 @@ function renderFeedEntry(
             skills={props.skills}
           />
         </MarkdownImageAvailableWidthContext>
+        <View className="-ml-2 flex-row items-center">
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text={entry.text}
+          />
+        </View>
       </View>
     );
   }
@@ -2571,6 +2605,14 @@ function renderFeedEntry(
           onPressPreview={props.onPressPreview}
           onPlaybackStart={props.onPlaybackStart}
         />
+        <View className="-ml-2 flex-row items-center">
+          <MessageSave
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            text=""
+            attachments={[entry.attachment]}
+          />
+        </View>
       </View>
     );
   }
@@ -3147,6 +3189,14 @@ function renderFeedEntry(
                   tintColor={iconSubtleColor}
                 />
               ) : null}
+              {!entry.pendingMessage || entry.acknowledged ? (
+                <MessageSave
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  text={replaceComposerContextReferences(renderedText, (ref) => ref.label)}
+                  attachments={attachments}
+                />
+              ) : null}
             </View>
           ) : null}
         </Animated.View>
@@ -3163,6 +3213,8 @@ function renderFeedEntry(
         threadTitle={props.threadTitle}
         attachments={attachments}
         showAssistantMeta={showAssistantMeta}
+        // While the turn runs, only files get the action, so passing remarks stay compact.
+        savable={!message.streaming && (!assistantTurnStillInProgress || attachments.length > 0)}
         failedRun={Boolean(message.runId && props.failedRunIds.has(message.runId))}
         markdownContentWidth={props.markdownContentWidth}
         markdownStyles={styles}

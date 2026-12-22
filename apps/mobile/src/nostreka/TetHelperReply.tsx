@@ -10,7 +10,15 @@ import { useMatterStatus } from "./TetMatterCard";
 import { TetCopy, TetMarkdown, TetSave, TetTime } from "./TetMessage";
 import type { TetConversationRow, TetHelperAnswer, TetMatter, TetOwnFollowUp } from "./tetClient";
 
-function Answer({ reply, disabled }: { reply: TetHelperAnswer; disabled: boolean }) {
+function Answer({
+  reply,
+  spaceId,
+  disabled,
+}: {
+  reply: TetHelperAnswer;
+  spaceId: string;
+  disabled: boolean;
+}) {
   const text = [reply.text, reply.question].filter(Boolean).join("\n\n");
   const { result } = reply;
   return (
@@ -18,13 +26,19 @@ function Answer({ reply, disabled }: { reply: TetHelperAnswer; disabled: boolean
       {text ? <TetMarkdown text={text} /> : null}
       {result
         ? reply.files?.map((file) => (
-            <TetAttachment key={file.id} file={file} messageId={result} disabled={disabled} />
+            <TetAttachment
+              key={file.id}
+              file={file}
+              messageId={result}
+              spaceId={spaceId}
+              disabled={disabled}
+            />
           ))
         : null}
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <TetTime at={reply.at} />
         {text ? <TetCopy text={text} /> : null}
-        <TetSave text={text} files={result ? reply.files : undefined} messageId={result ?? ""} />
+        {text ? <TetSave text={text} spaceId={spaceId} /> : null}
       </View>
     </View>
   );
@@ -106,6 +120,7 @@ export function TetConsultation({
                       key={file.id}
                       file={file}
                       messageId={result}
+                      spaceId={matter.spaceId}
                       disabled={disabled}
                     />
                   ))
@@ -169,13 +184,13 @@ export function TetHelperReply({
       </Pressable>
       {matter.added ? null : (
         <>
-          {reply ? <Answer reply={reply} disabled={disabled} /> : null}
+          {reply ? <Answer reply={reply} spaceId={matter.spaceId} disabled={disabled} /> : null}
           {open
             ? followUps.map((item) =>
                 item.own ? (
                   <FollowUp key={item.id} reply={item} />
                 ) : (
-                  <Answer key={item.id} reply={item} disabled={disabled} />
+                  <Answer key={item.id} reply={item} spaceId={matter.spaceId} disabled={disabled} />
                 ),
               )
             : null}

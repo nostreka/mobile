@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import {
   isStorageError,
   SPACE_CHUNK_BYTES,
@@ -6,7 +7,13 @@ import {
   type StorageSpaceRef,
 } from "./connect/storage";
 import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
-import { isTetCallError, nostrekaTetClient, type NostrekaTetClient } from "./tetClient";
+import {
+  isTetCallError,
+  nostrekaTetClient,
+  type NostrekaTetClient,
+  type TetCatalog,
+  type TetThreadRef,
+} from "./tetClient";
 
 export interface SpaceFile {
   readonly kind: "file";
@@ -113,7 +120,11 @@ export async function downloadSpaceFile(
   signal: AbortSignal,
   progress: TransferProgress,
 ) {
-  const { size, revisionId, dataless } = await files.call<SpaceFile>("stat", { path }, signal);
+  const file = await files.call<SpaceEntry>("stat", { path }, signal);
+  // A folder can take the file's place after it was listed.
+  if (file.kind !== "file" || !Number.isSafeInteger(file.size) || file.size < 0)
+    throw new StorageError({ status: 409, message: "File changed." });
+  const { size, revisionId, dataless } = file;
   // Fetching a cloud-only file may change its revision on the first read.
   let etag = dataless ? undefined : JSON.stringify(revisionId);
   for (let offset = 0; offset < size;) {
@@ -134,6 +145,30 @@ export interface UploadSource {
   readonly read: (length: number) => Promise<Uint8Array>;
 }
 
+/** The file may or may not be in place: the computer never answered. */
+export class UploadUnconfirmed extends Schema.TaggedError<UploadUnconfirmed>()(
+  "UploadUnconfirmed",
+  {},
+) {}
+export const isUploadUnconfirmed = Schema.is(UploadUnconfirmed);
+
+const COMMIT_ATTEMPTS = 3;
+type CommittedUpload = { readonly path: string; readonly revisionId: string };
+
+/** Cannot be cancelled: once it is sent, the file may already be in place. */
+async function commitUpload(files: SpaceFiles, params: { uploadId: string; sha256: string }) {
+  for (let attempt = 0; attempt < COMMIT_ATTEMPTS; attempt++) {
+    try {
+      // Repeating a commit waits for the first one and returns its result.
+      return await files.call<CommittedUpload>("uploadCommit", params);
+    } catch (error) {
+      const status = fileErrorStatus(error);
+      if (status !== null && status !== 503) throw error;
+    }
+  }
+  throw new UploadUnconfirmed();
+}
+
 /** Never replaces a file: a taken name fails with 409. */
 export async function uploadSpaceFile(
   files: SpaceFiles,
@@ -141,7 +176,7 @@ export async function uploadSpaceFile(
   { size, sha256, read }: UploadSource,
   signal: AbortSignal,
   progress: TransferProgress,
-): Promise<{ readonly path: string; readonly revisionId: string }> {
+): Promise<CommittedUpload> {
   // Without the signal: a cancel during the start must still learn the ID it has to clean up.
   const { uploadId } = await files.call<{ uploadId: string }>("uploadStart", {
     path,
@@ -159,8 +194,9 @@ export async function uploadSpaceFile(
       progress(offset, size);
     }
     if (signal.aborted) throw new Error("Aborted.");
-    return await files.call("uploadCommit", { uploadId, sha256 }, signal);
+    return await commitUpload(files, { uploadId, sha256 });
   } catch (error) {
+    if (isUploadUnconfirmed(error)) throw error;
     await files.call("uploadAbort", { uploadId }).catch(() => undefined);
     throw error;
   }
@@ -200,6 +236,10 @@ export interface UploadResult {
   /** Names the folder already had; those files stay as they were. */
   readonly skipped: number;
   readonly failed: ReadonlyArray<string>;
+  /** The computer stopped answering at the end, so these may be there. */
+  readonly unconfirmed: ReadonlyArray<string>;
+  /** Not sent, because the person cancelled. */
+  readonly remaining: number;
 }
 
 export async function uploadPickedFiles(
@@ -213,14 +253,27 @@ export async function uploadPickedFiles(
   let uploaded = 0;
   let skipped = 0;
   const failed: string[] = [];
-  for (const { name, uri } of picked) {
+  const unconfirmed: string[] = [];
+  let remaining = 0;
+  for (const [index, { name, uri }] of picked.entries()) {
+    if (signal.aborted) {
+      remaining = picked.length - index;
+      break;
+    }
     const path = childPath(folder, name);
     try {
       progress(name, 0, 0);
       await uploadLocalFile(files, path, uri, signal, (done, total) => progress(name, done, total));
       uploaded++;
     } catch (error) {
-      if (signal.aborted) throw error;
+      if (isUploadUnconfirmed(error)) {
+        unconfirmed.push(name);
+        continue;
+      }
+      if (signal.aborted) {
+        remaining = picked.length - index;
+        break;
+      }
       // A 409 can also be a lost chunk. Only a file that is really there counts as skipped.
       const existing =
         fileErrorStatus(error) === 409
@@ -230,7 +283,7 @@ export async function uploadPickedFiles(
       else failed.push(name);
     }
   }
-  return { uploaded, skipped, failed };
+  return { uploaded, skipped, failed, unconfirmed, remaining };
 }
 
 export const childPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
@@ -276,6 +329,31 @@ function freeName(name: string, entries: SpaceListing["entries"]) {
   for (let n = 2; taken.has(candidate.normalize("NFC").toLowerCase()); n++)
     candidate = `${stem}-${n}${extension}`;
   return candidate;
+}
+
+/** Where something to save comes from: a Space, or a thread the home places in one. */
+export type SaveSource = string | TetThreadRef;
+
+/**
+ * Offers the source's own Space first. `automatic` needs no question, so it is only ever that
+ * Space: with its private Space archived, a thread must not end up in Personal unasked.
+ */
+export function saveTargets(
+  catalog: Pick<TetCatalog, "spaces" | "assignments"> | null,
+  source: SaveSource,
+) {
+  const own =
+    typeof source === "string"
+      ? source
+      : catalog?.assignments?.find(
+          ({ ref }) =>
+            ref.environmentId === source.environmentId && ref.threadId === source.threadId,
+        )?.spaceId;
+  const spaces = (catalog?.spaces ?? [])
+    .filter((space) => !space.archived)
+    .sort((a, b) => Number(b.id === own) - Number(a.id === own));
+  const [only] = spaces;
+  return { spaces, automatic: spaces.length === 1 && only?.id === own ? only : undefined };
 }
 
 export type SpaceSave = { readonly name: string } & (

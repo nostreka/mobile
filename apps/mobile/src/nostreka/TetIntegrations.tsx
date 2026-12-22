@@ -14,6 +14,7 @@ import { SecretTextInput } from "../components/ui/SecretTextInput";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import {
   callIntegrations,
+  editedSpaces,
   fieldsComplete,
   initialFields,
   OAUTH_REDIRECT_URI,
@@ -330,7 +331,7 @@ function Connection({ entry, reload }: { entry: Integration; reload: () => void 
   const navigation = useNavigation();
   const { sources, states } = useIntegrationLabels();
   const { busy, error, run } = useRequest();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notReturned, setNotReturned] = useState<{ signedIn: boolean } | null>(null);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const { id, name, kind, source, status, secrets, url, account, setup } = entry;
@@ -349,19 +350,16 @@ function Connection({ entry, reload }: { entry: Integration; reload: () => void 
       });
     });
   const signIn = async (ownClient?: { clientId: string; clientSecret?: string }) => {
-    setNotice(null);
+    setNotReturned(null);
     setClientSecret("");
     await run(async () => {
       const outcome = await signInIntegration(entry, { ownClient, confirmHosts });
-      if (outcome === "not-returned")
-        setNotice(
-          gt`The sign-in didn’t return to the app. If you finished it in the browser, complete it in Nostreka on a computer.`,
-        );
+      if (outcome === "not-returned") setNotReturned({ signedIn });
     });
     reload();
   };
   const act = async (op: "test" | "disconnect") => {
-    setNotice(null);
+    setNotReturned(null);
     await run(() => callIntegrations({ op, id }));
     reload();
   };
@@ -426,9 +424,10 @@ function Connection({ entry, reload }: { entry: Integration; reload: () => void 
           />
         </>
       ) : null}
-      {notice ? (
+      {/* The page's link can still finish it later. */}
+      {notReturned?.signedIn === signedIn ? (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.question }}>
-          {notice}
+          {gt`The sign-in didn’t return to the app. If you finished it in the browser, tap the link on its last page.`}
         </Text>
       ) : null}
       <Problem text={error} />
@@ -499,7 +498,11 @@ function Settings({
   const fields = managed ? [] : (list.builtins.find((item) => item.kind === kind)?.fields ?? []);
   const [values, setValues] = useState(() => initialFields(fields, entry.settings));
   const [token, setToken] = useState("");
-  const [chosen, setChosen] = useState(entry.spaces);
+  const [edits, setEdits] = useState<Readonly<Record<string, boolean>>>({});
+  // What the home answered to the last save, until the list has caught up.
+  const [answer, setAnswer] = useState<{ to: Integration; spaces: Integration["spaces"] }>();
+  const current = answer?.to === entry ? answer.spaces : entry.spaces;
+  const { chosen, update: spacesUpdate } = editedSpaces(current, edits);
   const [saved, setSaved] = useState(false);
   const catalogItem = list.catalog.find((item) => item.id === entry.catalogId);
   const takesToken = !managed && !kind && (source !== "catalog" || !!catalogItem?.auth?.token);
@@ -512,7 +515,7 @@ function Settings({
       op: "update",
       id,
       revision,
-      spaces: chosen,
+      ...spacesUpdate,
       ...(fields.length ? submittedFields(fields, values) : {}),
       ...(token ? { token } : {}),
     };
@@ -524,7 +527,13 @@ function Settings({
         fields.flatMap(({ name, type }) => (type === "secret" ? [[name, ""]] : [])),
       ),
     });
-    setSaved(await run(() => callIntegrations(update)));
+    setSaved(
+      await run(async () => {
+        const { spaces } = await callIntegrations<Integration>(update);
+        setAnswer({ to: entry, spaces });
+        setEdits({});
+      }),
+    );
     reload();
   };
   return (
@@ -544,7 +553,7 @@ function Settings({
             disabled={managed || busy}
             onChange={(on) => {
               setSaved(false);
-              setChosen(on ? [...chosen, space.id] : chosen.filter((other) => other !== space.id));
+              setEdits({ ...edits, [space.id]: on });
             }}
           />
         ))}

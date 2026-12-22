@@ -15,7 +15,7 @@ import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { writeStreamedAttachmentFile, type AttachmentPreviewFile } from "../lib/attachmentDownload";
-import { removeDocumentPickerCacheFiles } from "../lib/composerImages";
+import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { TRAVEL, useLandscapeColors } from "./Landscape";
@@ -168,6 +168,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const [transfer, setTransfer] = useState<{ name: string; done: number; total: number } | null>(
     null,
   );
+  const [stopping, setStopping] = useState(false);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [preview, setPreview] = useState<{
     file: AttachmentPreviewFile;
@@ -218,6 +219,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     if (running.current) return;
     const controller = new AbortController();
     running.current = controller;
+    setStopping(false);
     setNotice(null);
     setTransfer({ name, done: 0, total: 0 });
     try {
@@ -240,7 +242,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     const [first] = picked;
     if (!first) return;
     await start(first.name, async (signal, progress) => {
-      const { uploaded, skipped, failed } = await uploadPickedFiles(
+      const { uploaded, skipped, failed, unconfirmed, remaining } = await uploadPickedFiles(
         spaceId,
         path,
         picked,
@@ -248,15 +250,18 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         progress,
       );
       setNotice({
-        problem: failed.length > 0,
+        problem: failed.length + unconfirmed.length > 0,
         text: [
           gt`Uploaded: ${{ count: uploaded }}`,
           ...(skipped ? [gt`Skipped, already here: ${{ count: skipped }}`] : []),
+          ...(remaining ? [gt`Cancelled, not uploaded: ${{ count: remaining }}`] : []),
           ...(failed.length ? [gt`Failed: ${{ names: failed.join(", ") }}`] : []),
+          ...(unconfirmed.length
+            ? [gt`Not confirmed, check the folder: ${{ names: unconfirmed.join(", ") }}`]
+            : []),
         ].join(" · "),
       });
-    });
-    void removeDocumentPickerCacheFiles(picked.map(({ uri }) => uri));
+    }).finally(() => removePickerCacheFiles(picked.map(({ uri }) => uri)));
     reload();
   };
 
@@ -652,7 +657,14 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
             ) : null}
           </View>
           {transfer ? (
-            <Action label={gt`Cancel`} onPress={() => running.current?.abort()} />
+            <Action
+              label={stopping ? gt`Stopping…` : gt`Cancel`}
+              disabled={stopping}
+              onPress={() => {
+                setStopping(true);
+                running.current?.abort();
+              }}
+            />
           ) : (
             <>
               {notice?.undo ? (
