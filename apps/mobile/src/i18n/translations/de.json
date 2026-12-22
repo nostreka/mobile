@@ -14572,7 +14572,6 @@
     " eine Verbindung zu einem Computer herstellt, sendet sie dem Nostreka AI-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
   ],
   "995e0ac3e7b7edc9": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das T3-Code-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14619,7 +14618,7 @@
   "8654be2ea857e6fc": "Details werden geprüft…",
   "79c76abeed1d8415": "Wartet…",
   "0c74d1bfbb308dbd": "Answer",
-  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "658c1f27d6120ed9": "Die Aktion konnte nicht bestätigt werden. Versuche es erneut.",
   "9890dfdd74994980": ["Hochgeladen: ", ["count"]],
   "ec4276effcb3f2c6": ["Übersprungen, schon vorhanden: ", ["count"]],
   "eaf5500cfdc90b11": ["Abgebrochen, nicht hochgeladen: ", ["count"]],
@@ -14645,7 +14644,7 @@
   "a6d0258de07f842a": "Frage der Integration",
   "19664df1b3a6ccd9": ["Läuft ab: ", ["time"]],
   "c56a4580f0c9da13": "Connect to give this device access to Tet.",
-  "d99136a4ca38b013": "Access denied",
+  "d99136a4ca38b013": "Zugriff verweigert",
   "047f62321e538983": "Reconnect to refresh",
   "13de75e54231d1f7": "Live",
   "57ac536acf916851": ["Im Hintergrund · ", ["topic"]],
@@ -14677,11 +14676,9 @@
   "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
   "4ad878e8511ebf78": "Privater Thread",
-  "02f197645a3b43fa": "Incomplete history",
-  "a6ad4bd4a7fdbbef": "Locations",
+  "02f197645a3b43fa": "Unvollständiger Verlauf",
+  "a6ad4bd4a7fdbbef": "Speicherorte",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
@@ -14894,5 +14891,33 @@
   "305ed6de28550f37": "An Tet gesendet. Warte auf die Aktualisierung des Gedächtnisses.",
   "d324b09482ed9f0c": "Ursprüngliche Anfrage",
   "180a160f89d51b43": "Quelle",
-  "d95195a20528499e": "Korrigieren"
+  "d95195a20528499e": "Korrigieren",
+  "323a1513e37d3556": "Dieses Gerät wurde gesperrt.",
+  "2a7e5f2f2050bbbc": "Der Zugriff von diesem Gerät wurde widerrufen.",
+  "beed55f0aeddeb10": "Relay-Limit erreicht",
+  "254fdf284fcc98e3": ["Relay-Limit erreicht bis ", ["time"]],
+  "c5cb73cf301cea74": "Direkt",
+  "69f78dbf16f6988e": "Relay",
+  "0982a550ebdbe38b": ["Verbindung zu ", ["computer"], " erneut versuchen"],
+  "fd60fc60a3065acd": "Speicherort",
+  "a85b47a3f605095c": "Commits",
+  "d3cc9d703c9bc46d": "Änderungen seit dem letzten Commit, auch solche von außerhalb dieses Threads.",
+  "18b7490b049e394e": "Commits seit dem Anhängen",
+  "1bd7b1ed9b418fd2": "Änderungen vor dem Anhängen",
+  "9ac1793a6d2941fe": "Letzter Snapshot",
+  "65bf38da0570ca0d": ["Commits seit ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Commit"],
+        "other": [["count"], " Commits"]
+      }
+    ]
+  ],
+  "146520b52fc8d0d7": "Kein Messwert",
+  "48f9e43d3a1bdfdf": "Auslastung wird geprüft…",
+  "565531ce25577f90": ["CPU ", ["cpu"]],
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
 }

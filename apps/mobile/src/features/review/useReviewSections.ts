@@ -18,7 +18,11 @@ import { useReviewRefresh } from "./useReviewRefresh";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { lastReviewGitSectionsAtom, reviewEnvironment } from "../../state/review";
+import {
+  conversationLocationEnvironment,
+  lastReviewGitSectionsAtom,
+  reviewEnvironment,
+} from "../../state/review";
 import { reviewTurnDiffText } from "@t3tools/client-runtime/state/thread-repositories";
 import { lastReviewTurnDiffsAtom } from "../../state/reviewTurnDiffs";
 import { environmentSession } from "../../state/session";
@@ -28,6 +32,7 @@ import { useThreadSelection } from "../../state/use-thread-selection";
 import { vcsEnvironment } from "../../state/vcs";
 import {
   buildReviewSectionItems,
+  getDefaultReviewSectionId,
   getReadyReviewCheckpoints,
   getReviewSectionIdForCheckpoint,
   resolveReviewSelectedSectionId,
@@ -36,6 +41,12 @@ import {
   type ReviewGitSectionKind,
   type ReviewSectionItem,
 } from "./reviewModel";
+import {
+  currentRangeSectionId,
+  nameReviewCheckout,
+  reviewLocations,
+  reviewRangeSections,
+} from "./reviewLocations";
 import { setReviewSelectedSectionId, type ReviewCacheForThread } from "./reviewState";
 
 const NO_GIT_SECTIONS_ATOM = Atom.make<ReadonlyArray<ReviewDiffPreviewSource>>([]).pipe(
@@ -81,7 +92,21 @@ export function useReviewSections(input: {
   const { canReadFiles } = fileAccess;
   const selectedThread = useSelectedThreadProjection();
   const { selectedThreadCwd: defaultCwd } = useSelectedThreadWorktree();
-  const selectedThreadCwd = input.cwd ?? defaultCwd;
+  const changesQuery =
+    canReadFiles && enabled && environmentId !== undefined && threadId !== undefined
+      ? conversationLocationEnvironment.changes({ environmentId, input: { threadId } })
+      : null;
+  const changes = useEnvironmentQuery(changesQuery);
+  const locations = reviewLocations(changes.data, defaultCwd);
+  const cwd =
+    input.cwd ??
+    defaultCwd ??
+    (locations.find((location) => location.live) ?? locations[0])?.cwd ??
+    null;
+  const location = locations.find((item) => item.cwd === cwd) ?? null;
+  const elsewhere = cwd !== defaultCwd;
+  // A removed checkout keeps its commits but has no working tree to read.
+  const selectedThreadCwd = location === null || location.live ? cwd : null;
   const { selectedThreadProject } = useThreadSelection();
   const atomRegistry = useContext(RegistryContext);
   const diffPreviewQuery = (sourceKind: ReviewGitSectionKind) =>
@@ -133,10 +158,7 @@ export function useReviewSections(input: {
   );
 
   const readyCheckpoints = getReadyReviewCheckpoints(
-    !readable ||
-      !canReadFiles ||
-      selectedThread === null ||
-      (input.cwd !== undefined && input.cwd !== defaultCwd)
+    !readable || !canReadFiles || selectedThread === null
       ? []
       : deriveThreadCheckpointSummaries(selectedThread.projection),
   );
@@ -145,7 +167,7 @@ export function useReviewSections(input: {
   );
   // Turns show their last answered diff; the active turn's live query below overrides it.
   // Section ids and the selection do not depend on the live query, so they are resolved first.
-  const cachedSections = !readable
+  const threadSections = !readable
     ? []
     : buildReviewSectionItems({
         checkpoints: readyCheckpoints,
@@ -158,11 +180,19 @@ export function useReviewSections(input: {
         ...(selectedThreadProject ? { rootName: selectedThreadProject.title } : {}),
         resolve: messages,
       });
-  const selectedSectionId = resolveReviewSelectedSectionId(
-    cachedSections,
-    reviewCache.selectedSectionId,
-    defaultSection,
-  );
+  const cachedSections = [
+    ...nameReviewCheckout(threadSections, cwd, defaultCwd),
+    ...(threadId === undefined ? [] : reviewRangeSections(location, threadId, messages)),
+  ];
+  const checkoutSections = cachedSections.filter((section) => section.kind !== "turn");
+  const storedSectionId = currentRangeSectionId(cachedSections, reviewCache.selectedSectionId);
+  const selectedSectionId =
+    elsewhere &&
+    checkoutSections.length > 0 &&
+    !cachedSections.some((section) => section.id === storedSectionId)
+      ? // Another checkout opens on its own changes, never on a turn of the thread's folder.
+        getDefaultReviewSectionId(checkoutSections, defaultSection)
+      : resolveReviewSelectedSectionId(cachedSections, storedSectionId, defaultSection);
 
   const selectedCheckpoint =
     selectedSectionId === null ? undefined : checkpointBySectionId.get(selectedSectionId);
@@ -185,7 +215,37 @@ export function useReviewSections(input: {
     [activeTurnDiffData],
   );
 
+  const selectedRange = cachedSections.find((section) => section.id === selectedSectionId)?.range;
+  const rangeQuery =
+    enabled && environmentId !== undefined && selectedRange !== undefined
+      ? conversationLocationEnvironment.rangeDiff({ environmentId, input: selectedRange })
+      : null;
+  const rangeDiff = useEnvironmentQuery(rangeQuery);
+  const rangeDiffData = rangeDiff.data;
+  const rangeSource = useMemo(
+    () =>
+      rangeDiffData && selectedRange
+        ? { ...rangeDiffData, kind: "commits" as const, range: selectedRange }
+        : null,
+    [rangeDiffData, selectedRange],
+  );
+
   const reviewSections = cachedSections.map((section): ReviewSectionItem => {
+    if (section.kind === "commits") {
+      if (section.id !== selectedSectionId) return section;
+      return {
+        ...section,
+        isLoading: rangeDiff.isPending,
+        ...(rangeSource
+          ? {
+              diff: rangeSource.diff,
+              files: rangeSource.files,
+              truncated: rangeSource.truncated,
+              source: rangeSource,
+            }
+          : {}),
+      };
+    }
     if (section.kind === "turn") {
       return section.id === activeSectionId
         ? {
@@ -201,16 +261,25 @@ export function useReviewSections(input: {
   const selectedSection =
     reviewSections.find((section) => section.id === selectedSectionId) ?? null;
 
-  const selectedGitPreview =
+  const selectedPreview =
     selectedSection?.kind === "working-tree"
       ? workingTreePreview
       : selectedSection?.kind === "branch-range"
         ? branchPreview
-        : null;
+        : selectedSection?.kind === "commits"
+          ? rangeDiff
+          : null;
 
   const { isPullRefreshing, refreshSelectedSection } = useReviewRefresh(
     selectedSection?.kind,
-    { turn: turnQuery, "working-tree": workingTreeQuery, "branch-range": branchQuery },
+    {
+      turn: turnQuery,
+      "working-tree": workingTreeQuery,
+      "branch-range": branchQuery,
+      // The diff between two commits never changes, so only a failed one is read again.
+      commits: rangeDiff.error === null ? null : rangeQuery,
+    },
+    changesQuery,
     (sourceKind) => {
       if (environmentId !== undefined && selectedThreadCwd !== null) {
         reviewEnvironment.markDiffPreviewUserRefresh(atomRegistry, {
@@ -232,17 +301,21 @@ export function useReviewSections(input: {
   };
 
   return {
+    limits: changes.data?.limits ?? [],
+    cwd,
+    location,
+    locations,
     error:
       (selectedSection?.kind === "turn"
         ? activeTurnDiff.error
-        : (selectedGitPreview?.error ?? null)) ??
+        : (selectedPreview?.error ?? null)) ??
       (selectedSection === null && !fileAccess.isPending && !canReadFiles
         ? (fileAccess.error ?? messages(msg("This connection cannot read local diffs.")))
         : null),
     isSelectedSectionPending:
       selectedSection?.kind === "turn"
         ? activeTurnDiff.isPending
-        : (selectedGitPreview?.isPending ?? false),
+        : (selectedPreview?.isPending ?? false),
     reviewSections,
     selectedSection,
     isPullRefreshing,

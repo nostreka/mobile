@@ -7,6 +7,7 @@ import {
   rewriteOutgoingPath,
   SESZAT_ORCHESTRATION_HEADER,
   T3_ORCHESTRATION_HEADER,
+  type HostLoad,
   type RemoteBytesResponse,
   type RemoteHostClient,
   type RemoteSocketLike,
@@ -516,6 +517,11 @@ export class NostrekaHostRouter {
         return;
       }
     }
+  }
+
+  async hostLoad(hostId: string, signal?: AbortSignal): Promise<HostLoad | null> {
+    const client = await this.ensureHostClient(hostId, signal);
+    return client.hostLoad(signal);
   }
 
   async ensureHostClient(hostId: string, signal?: AbortSignal): Promise<RemoteHostClient> {

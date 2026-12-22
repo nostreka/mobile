@@ -14511,7 +14511,7 @@
   "a8085dafb74a001e": "Connect a computer to send",
   "524eb5c3904fdee3": "Space para esta conversa",
   "bb3d45845cb2f870": "Pessoal",
-  "bc6d7c6f8a892c2c": "Computer",
+  "bc6d7c6f8a892c2c": "Computador",
   "1b906b2cf4fbeeca": "Não foi possível começar neste Space",
   "5d0fbde1c923801f": "Tet não confirmou o Space. Seu rascunho continua aqui.",
   "04dabc257b87d035": [
@@ -14520,7 +14520,6 @@
     ", ele envia à equipe do Nostreka AI quanto tempo cada etapa levou, o tipo de erro, um ID desta sessão do app e a versão do app. Os traces nunca incluem suas conversas, prompts ou código."
   ],
   "995e0ac3e7b7edc9": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do Nostreka AI. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14567,7 +14566,7 @@
   "8654be2ea857e6fc": "Verificando os detalhes…",
   "79c76abeed1d8415": "Aguardando…",
   "0c74d1bfbb308dbd": "Answer",
-  "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "658c1f27d6120ed9": "Não foi possível confirmar a ação. Tente novamente.",
   "9890dfdd74994980": ["Enviados: ", ["count"]],
   "ec4276effcb3f2c6": ["Ignorados, já existem aqui: ", ["count"]],
   "eaf5500cfdc90b11": ["Cancelado, não enviados: ", ["count"]],
@@ -14593,7 +14592,7 @@
   "a6d0258de07f842a": "Pergunta da integração",
   "19664df1b3a6ccd9": ["Expira: ", ["time"]],
   "c56a4580f0c9da13": "Connect to give this device access to Tet.",
-  "d99136a4ca38b013": "Access denied",
+  "d99136a4ca38b013": "Acesso negado",
   "047f62321e538983": "Reconnect to refresh",
   "13de75e54231d1f7": "Live",
   "57ac536acf916851": ["Em segundo plano · ", ["topic"]],
@@ -14625,11 +14624,9 @@
   "449d7c48b8113f6a": "Hoje",
   "481c4287ed5320ed": "Ontem",
   "4ad878e8511ebf78": "Conversa privada",
-  "02f197645a3b43fa": "Incomplete history",
-  "a6ad4bd4a7fdbbef": "Locations",
+  "02f197645a3b43fa": "Histórico incompleto",
+  "a6ad4bd4a7fdbbef": "Locais",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
@@ -14834,5 +14831,33 @@
   "305ed6de28550f37": "Enviado ao Tet. Aguardando a atualização da memória.",
   "d324b09482ed9f0c": "Pedido original",
   "180a160f89d51b43": "Fonte",
-  "d95195a20528499e": "Corrigir"
+  "d95195a20528499e": "Corrigir",
+  "323a1513e37d3556": "Este dispositivo foi bloqueado.",
+  "2a7e5f2f2050bbbc": "O acesso a partir deste dispositivo foi revogado.",
+  "beed55f0aeddeb10": "Limite do relay atingido",
+  "254fdf284fcc98e3": ["Limite do relay atingido até ", ["time"]],
+  "c5cb73cf301cea74": "Direta",
+  "69f78dbf16f6988e": "Relay",
+  "0982a550ebdbe38b": ["Tentar conectar novamente a ", ["computer"]],
+  "fd60fc60a3065acd": "Local",
+  "a85b47a3f605095c": "Commits",
+  "d3cc9d703c9bc46d": "Alterações desde o último commit, incluindo trabalho fora desta conversa.",
+  "18b7490b049e394e": "Commits desde a anexação",
+  "1bd7b1ed9b418fd2": "Alterações antes da anexação",
+  "9ac1793a6d2941fe": "Último instantâneo",
+  "65bf38da0570ca0d": ["Commits desde ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit"],
+        "other": [["count"], " commits"]
+      }
+    ]
+  ],
+  "146520b52fc8d0d7": "Sem leitura",
+  "48f9e43d3a1bdfdf": "Verificando a carga…",
+  "565531ce25577f90": ["CPU ", ["cpu"]],
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
 }
