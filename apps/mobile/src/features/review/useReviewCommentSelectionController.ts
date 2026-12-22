@@ -28,6 +28,7 @@ import type { NativeReviewDiffData } from "./nativeReviewDiffAdapter";
 
 export interface ReviewSelectionActionState {
   readonly title: string;
+  readonly commentTitle?: string;
   readonly subtitle: string | null;
   readonly onOpenComment: (() => void) | null;
   readonly onQuote: (() => void) | null;
@@ -167,7 +168,7 @@ export function useReviewCommentSelectionController(input: {
     if (selectionMode === "file") {
       const anchor = {
         sectionId: selectedSection.id,
-        sectionTitle: selectedSection.title,
+        sectionTitle: selectedSection.commentTitle ?? selectedSection.title,
         filePath: target.filePath,
         lines: target.lines,
         lineIndex: target.lineIndex,
@@ -201,7 +202,7 @@ export function useReviewCommentSelectionController(input: {
     if (gesture === "longPress") {
       startReviewCommentRange(scope, {
         sectionId: selectedSection.id,
-        sectionTitle: selectedSection.title,
+        sectionTitle: selectedSection.commentTitle ?? selectedSection.title,
         filePath: target.filePath,
         lines: target.lines,
         lineIndex: target.lineIndex,
@@ -219,7 +220,7 @@ export function useReviewCommentSelectionController(input: {
     }
 
     setReviewCommentTarget(scope, {
-      sectionTitle: selectedSection.title,
+      sectionTitle: selectedSection.commentTitle ?? selectedSection.title,
       sectionId: selectedSection.id,
       filePath: target.filePath,
       lines: target.lines,

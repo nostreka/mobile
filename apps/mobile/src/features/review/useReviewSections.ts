@@ -41,7 +41,12 @@ import {
   type ReviewGitSectionKind,
   type ReviewSectionItem,
 } from "./reviewModel";
-import { nameReviewCheckout, reviewLocations, reviewRangeSections } from "./reviewLocations";
+import {
+  currentRangeSectionId,
+  nameReviewCheckout,
+  reviewLocations,
+  reviewRangeSections,
+} from "./reviewLocations";
 import { setReviewSelectedSectionId, type ReviewCacheForThread } from "./reviewState";
 
 const NO_GIT_SECTIONS_ATOM = Atom.make<ReadonlyArray<ReviewDiffPreviewSource>>([]).pipe(
@@ -180,17 +185,14 @@ export function useReviewSections(input: {
     ...(threadId === undefined ? [] : reviewRangeSections(location, threadId, messages)),
   ];
   const checkoutSections = cachedSections.filter((section) => section.kind !== "turn");
+  const storedSectionId = currentRangeSectionId(cachedSections, reviewCache.selectedSectionId);
   const selectedSectionId =
     elsewhere &&
     checkoutSections.length > 0 &&
-    !cachedSections.some((section) => section.id === reviewCache.selectedSectionId)
+    !cachedSections.some((section) => section.id === storedSectionId)
       ? // Another checkout opens on its own changes, never on a turn of the thread's folder.
         getDefaultReviewSectionId(checkoutSections, defaultSection)
-      : resolveReviewSelectedSectionId(
-          cachedSections,
-          reviewCache.selectedSectionId,
-          defaultSection,
-        );
+      : resolveReviewSelectedSectionId(cachedSections, storedSectionId, defaultSection);
 
   const selectedCheckpoint =
     selectedSectionId === null ? undefined : checkpointBySectionId.get(selectedSectionId);
@@ -214,11 +216,11 @@ export function useReviewSections(input: {
   );
 
   const selectedRange = cachedSections.find((section) => section.id === selectedSectionId)?.range;
-  const rangeDiff = useEnvironmentQuery(
+  const rangeQuery =
     enabled && environmentId !== undefined && selectedRange !== undefined
       ? conversationLocationEnvironment.rangeDiff({ environmentId, input: selectedRange })
-      : null,
-  );
+      : null;
+  const rangeDiff = useEnvironmentQuery(rangeQuery);
   const rangeDiffData = rangeDiff.data;
   const rangeSource = useMemo(
     () =>
@@ -274,8 +276,10 @@ export function useReviewSections(input: {
       turn: turnQuery,
       "working-tree": workingTreeQuery,
       "branch-range": branchQuery,
-      commits: changesQuery,
+      // The diff between two commits never changes, so only a failed one is read again.
+      commits: rangeDiff.error === null ? null : rangeQuery,
     },
+    changesQuery,
     (sourceKind) => {
       if (environmentId !== undefined && selectedThreadCwd !== null) {
         reviewEnvironment.markDiffPreviewUserRefresh(atomRegistry, {

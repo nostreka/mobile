@@ -11,7 +11,12 @@ import {
   type ReviewRenderableFile,
   type ReviewSectionItem,
 } from "./reviewModel";
-import { nameReviewCheckout, reviewLocations, reviewRangeSections } from "./reviewLocations";
+import {
+  currentRangeSectionId,
+  nameReviewCheckout,
+  reviewLocations,
+  reviewRangeSections,
+} from "./reviewLocations";
 
 function makeSection(id: string): ReviewSectionItem {
   return {
@@ -341,6 +346,17 @@ describe("review checkouts", () => {
     );
     expect(ids).toContain("git:branch-range");
     expect(new Set(ids).size).toBe(6);
+
+    // New commits make a new section for comments, while the reader stays on the same range.
+    const [picked] = reviewRangeSections(locations[2]!, ThreadId.make("thread"));
+    const [{ locationId, range }] = locations[2]!.ranges as [(typeof locations)[2]["ranges"][0]];
+    const moved = reviewRangeSections(
+      { ...locations[2]!, ranges: [{ locationId, range: { ...range, toCommit: "newer" } }] },
+      ThreadId.make("thread"),
+    );
+    expect(moved[0]!.id).not.toBe(picked!.id);
+    expect(currentRangeSectionId(moved, picked!.id)).toBe(moved[0]!.id);
+    expect(picked!.commentTitle).toContain("/w/api");
   });
 });
 

@@ -73,16 +73,30 @@ function rangeTitle(title: string, resolve: MessageResolver): string {
   return ref === undefined ? title : resolve(msg`Commits since ${{ ref }}`);
 }
 
+const rangeSlot = (locationId: LocationId, kind: ConversationChangeRange["kind"]) =>
+  `range:${locationId}:${kind}:`;
+
+/** A picked range stays picked when new commits move it: same location, same kind. */
+export function currentRangeSectionId(
+  sections: ReadonlyArray<ReviewSectionItem>,
+  storedSectionId: string | null,
+): string | null {
+  if (!storedSectionId?.startsWith("range:")) return storedSectionId;
+  const slot = storedSectionId.slice(0, storedSectionId.lastIndexOf(":") + 1);
+  return sections.find((section) => section.id.startsWith(slot))?.id ?? storedSectionId;
+}
+
 export function reviewRangeSections(
   location: ReviewLocation | null,
   threadId: ThreadId,
   resolve: MessageResolver = mSource,
 ): ReviewSectionItem[] {
   return (location?.ranges ?? []).map(({ locationId, range }) => ({
-    // A location has one range of each kind, and its commits move as the agent works.
-    id: `range:${locationId}:${range.kind}`,
+    // The commits belong to the ID, or a comment would follow its section onto newer ones.
+    id: `${rangeSlot(locationId, range.kind)}${range.fromCommit}..${range.toCommit}`,
     kind: "commits",
     title: `${rangeTitle(range.title, resolve)} · ${folderName(location!.cwd)}`,
+    commentTitle: `${rangeTitle(range.title, resolve)} · ${location!.cwd} · ${range.fromCommit}..${range.toCommit}`,
     subtitle: [
       range.commitCount === null
         ? null
@@ -126,6 +140,7 @@ export function nameReviewCheckout(
           ...section,
           id: `${section.id}:${cwd}`,
           title: `${section.title} · ${folderName(cwd)}`,
+          commentTitle: `${section.title} · ${cwd}`,
         }
       : section,
   );
