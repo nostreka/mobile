@@ -3,6 +3,14 @@ import type * as Socket from "effect/socket/Socket";
 import { Gunzip } from "fflate";
 
 import type { ConnectChannelLike } from "./connect/transport.d.mts";
+import {
+  openMediaStream,
+  requestScreenshot,
+  type MediaDevice,
+  type MediaEvents,
+  type MediaInput,
+  type MediaStream,
+} from "./mediaChannel";
 
 const DEFAULT_ORIGIN = "https://remote.invalid";
 const PIECE_BYTES = 192 * 1024;
@@ -254,6 +262,11 @@ export interface RemoteHostClient extends NotificationSource {
     init?: RequestInit,
   ) => Promise<RemoteBytesResponse>;
   readonly connectSocket: (address: string, browser?: unknown) => RemoteSocketLike;
+  readonly openMedia: (input: MediaInput, events: MediaEvents) => MediaStream;
+  readonly deviceScreenshot: (
+    device: MediaDevice,
+    signal: AbortSignal,
+  ) => Promise<Uint8Array<ArrayBuffer>>;
   /** Null when the host has no reading. */
   readonly hostLoad: (signal?: AbortSignal) => Promise<HostLoad | null>;
   readonly close: () => void;
@@ -871,6 +884,14 @@ export async function createRemoteClient(
     return socket;
   }
 
+  const mediaLink = () => ({
+    id: ++nextId,
+    available: !closed && channel.active && hello.host?.media === true,
+    handlers,
+    send,
+    encode: bytesToBase64,
+  });
+
   const hostClient: RemoteHostClient = {
     kind: "host",
     ...(hello.host.notifications ? { notificationKey } : {}),
@@ -882,6 +903,8 @@ export async function createRemoteClient(
     fetch: remoteFetch,
     fetchBytes,
     connectSocket,
+    openMedia: (input, events) => openMediaStream(mediaLink(), input, events),
+    deviceScreenshot: (device, signal) => requestScreenshot(mediaLink(), device, signal),
     hostLoad: async (signal) => (await exchange({ hostLoad: true }, signal)).sample ?? null,
     close: () => channel.close(),
   };

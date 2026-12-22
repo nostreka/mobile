@@ -7,8 +7,12 @@ import type {
   PreviewStreamSelectMenu,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 
+import type { MediaSocketRequest } from "../../nostreka/mediaBridge";
+
 export interface PreviewStreamConfiguration {
   readonly access: DeviceHubAccess;
+  /** The host is reached through Nostreka Connect, so the app carries the stream's socket. */
+  readonly connect: boolean;
   readonly threadId: string;
   readonly tabId: string;
   readonly interactive: boolean;
@@ -19,11 +23,19 @@ export interface PreviewStreamConfiguration {
     readonly pageInput: string;
     readonly pictureInPictureNotReady: string;
     readonly pictureInPictureUnavailable: string;
+    readonly emptyPage: string;
+    readonly refused: string;
+    readonly hidden: string;
   };
 }
 
 export type PreviewStreamMessage =
-  | ({ readonly type: "control" } & PreviewStreamControl)
+  | ({
+      readonly type: "control";
+      /** The tab runs in Firefox, which takes fewer commands than Chromium. */
+      readonly gecko?: true;
+    } & PreviewStreamControl)
+  | MediaSocketRequest
   | {
       readonly type: "status";
       readonly status: "connecting" | "streaming" | "error";
@@ -50,11 +62,14 @@ export function previewStreamDocument(
   configuration: string,
   script: string,
   stoppedDetail: string,
+  geckoViewer: string | null,
+  token: string,
 ) {
   const safeConfiguration = configuration.replace(/</g, "\\u003c");
   const safeScript = script.replace(/<\/script/gi, "<\\/script");
+  const safeViewer = JSON.stringify(geckoViewer).replace(/</g, "\\u003c");
   const safeStoppedDetail = JSON.stringify(stoppedDetail).replace(/</g, "\\u003c");
-  const failure = `window.ReactNativeWebView.postMessage(JSON.stringify({type:"status",status:"error",detail:${safeStoppedDetail}}));`;
+  const failure = `window.ReactNativeWebView.postMessage(JSON.stringify({token:${JSON.stringify(token)},message:{type:"status",status:"error",detail:${safeStoppedDetail}}}));`;
   // oxlint-disable-next-line t3code/no-untranslated-copy -- WebView document markup
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
@@ -64,6 +79,12 @@ export function previewStreamDocument(
   canvas, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   video { pointer-events: none; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  .notice {
+    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 12px 16px; border-radius: 12px;
+    background: rgba(0,0,0,.78); color: #fff; font: 15px/1.35 system-ui; text-align: center; pointer-events: none;
+  }
+  .notice[hidden] { display: none; }
   /* The agent's pointer, positioned over the letterboxed frame by the viewer script. */
   .agent-cursor {
     position: absolute; left: 0; top: 0; width: 20px; height: 20px; pointer-events: none;
@@ -85,12 +106,20 @@ export function previewStreamDocument(
     padding: 0; margin: -1px; border: 0; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; font-size: 16px;
   }
-</style></head><body><script>window.addEventListener("error",function(){${failure}});window.addEventListener("unhandledrejection",function(){${failure}});\n${safeScript}\ntry{T3PreviewStream.start(${safeConfiguration});}catch{${failure}}</script></body></html>`;
+</style></head><body><script>window.addEventListener("error",function(){${failure}});window.addEventListener("unhandledrejection",function(){${failure}});\n${safeScript}\ntry{T3PreviewStream.start(${safeConfiguration},${safeViewer},${JSON.stringify(token)});}catch{${failure}}</script></body></html>`;
 }
 
-export function previewStreamMessage(data: string): PreviewStreamMessage | null {
+/**
+ * react-native-webview gives its message bridge to every frame, also to the sandboxed one that
+ * draws Firefox pages. Only this document knows its token, so only its messages are read.
+ */
+export function previewStreamMessage(data: string, token: string): PreviewStreamMessage | null {
   try {
-    return JSON.parse(data) as PreviewStreamMessage;
+    const envelope = JSON.parse(data) as {
+      readonly token?: unknown;
+      readonly message: PreviewStreamMessage;
+    } | null;
+    return envelope?.token === token ? envelope.message : null;
   } catch {
     return null;
   }

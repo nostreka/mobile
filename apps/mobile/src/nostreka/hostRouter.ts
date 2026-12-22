@@ -2,6 +2,7 @@ import type * as Socket from "effect/socket/Socket";
 
 import { decode as decodeBase64Url } from "./connect/transport.mjs";
 import type { ConnectChannelLike } from "./connect/transport.d.mts";
+import type { MediaDevice, MediaEvents, MediaInput, MediaStream } from "./mediaChannel";
 import {
   createRemoteClient,
   rewriteOutgoingPath,
@@ -728,6 +729,38 @@ export class NostrekaHostRouter {
       const client = await this.#ensureHostSlotClient(slot);
       return client.connectSocket(url);
     });
+  }
+
+  async #clientFor(url: string, signal: AbortSignal): Promise<RemoteHostClient> {
+    const slot = this.#hostsBySlug.get(extractRemoteHostSlug(url) ?? "");
+    if (slot === undefined) throw new TypeError("Unknown host.");
+    return this.#ensureHostSlotClient(slot, signal);
+  }
+
+  /** Streams a browser tab or a device's input socket; a closed channel opens again first. */
+  openMedia(baseUrl: string, input: MediaInput, events: MediaEvents): MediaStream {
+    const opening = new AbortController();
+    let stream: MediaStream | null = null;
+    void this.#clientFor(baseUrl, opening.signal).then(
+      (client) => {
+        if (!opening.signal.aborted) stream = client.openMedia(input, events);
+      },
+      () => {
+        if (!opening.signal.aborted) events.close(1006, "");
+      },
+    );
+    return {
+      send: (data) => stream?.send(data),
+      close: () => {
+        opening.abort();
+        stream?.close();
+      },
+    };
+  }
+
+  async deviceScreenshot(baseUrl: string, device: MediaDevice, signal: AbortSignal) {
+    const client = await this.#clientFor(baseUrl, signal);
+    return client.deviceScreenshot(device, signal);
   }
 
   async tetCall<T = unknown>(

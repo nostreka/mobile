@@ -9,7 +9,11 @@ import {
   type PreviewStreamViewport,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 
+import { connectSocketClass, deliverSocketEvent } from "./connect-socket.browser";
+import { createGeckoPane } from "./gecko-pane.browser";
 import type { PreviewStreamConfiguration, PreviewStreamMessage } from "./preview-stream-document";
+
+export { deliverSocketEvent };
 
 declare global {
   interface Window {
@@ -34,12 +38,14 @@ const MULTI_CLICK_SLOP_PX = 4;
 const WHEEL_LINE_PX = 16;
 const SCROLL_REPORT_PX = 24;
 const MAX_PIXEL_RATIO = 2;
+const CONNECT_FRAME_SIDE = 1280;
 // Reuse nearby probe answers so a repeat tap opens the keyboard without waiting on the server.
 const PROBE_REUSE_PX = 24;
 const PROBE_REUSE_MS = 10_000;
 // A sentinel makes backspace fire input; Gboard keydown supplies only keyCode 229.
 const SENTINEL = "\u200b";
 const AGENT_CURSOR_ACTIVE_MS = 700;
+const NOTICE_MS = 3_200;
 const AGENT_CURSOR_SVG =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></svg>';
 
@@ -64,11 +70,16 @@ export function pictureInPicture() {
   activeViewer?.togglePictureInPicture();
 }
 
-export function start(configuration: PreviewStreamConfiguration) {
+/** `geckoViewer` is the page for tabs of a Firefox host, which only Connect hosts have. */
+export function start(
+  configuration: PreviewStreamConfiguration,
+  geckoViewer: string | null,
+  token: string,
+) {
   stop();
   const post = (message: PreviewStreamMessage) => {
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- The native WebView bridge takes one string.
-    window.ReactNativeWebView.postMessage(JSON.stringify(message));
+    window.ReactNativeWebView.postMessage(JSON.stringify({ token, message }));
   };
   const { interactive } = configuration;
   document.body.style.background = configuration.background;
@@ -141,6 +152,53 @@ export function start(configuration: PreviewStreamConfiguration) {
     sendPictureInPictureFrame();
   });
   const send = (message: PreviewStreamInput) => client?.send(message) ?? false;
+  const notice = document.createElement("div");
+  notice.className = "notice";
+  notice.setAttribute("role", "status");
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  const showNotice = (text: string | null, forMs?: number) => {
+    if (noticeTimer !== null) clearTimeout(noticeTimer);
+    notice.textContent = text;
+    notice.hidden = text === null;
+    noticeTimer = forMs === undefined ? null : setTimeout(() => showNotice(null), forMs);
+  };
+  showNotice(null);
+  const gecko =
+    geckoViewer === null
+      ? null
+      : createGeckoPane({
+          container,
+          viewer: geckoViewer,
+          labels: configuration.labels,
+          interactive,
+          send: (data) => connection?.send(data),
+          onState: ({ phase, refused }) => {
+            if (stopped) return;
+            // The host refuses a watching viewer while someone signs in privately, and tells it
+            // only that the tab is held or unclaimed. Stay, so the page returns with control.
+            const hidden =
+              phase === "failed" &&
+              (control?.controller === "another-viewer" || control?.controller === "unclaimed");
+            if (phase === "failed" && !hidden) return post({ type: "status", status: "error" });
+            if (phase !== "loading" && !streaming) reportStatus("streaming");
+            if (hidden) return showNotice(configuration.labels.hidden);
+            if (phase === "empty") showNotice(configuration.labels.emptyPage);
+            else if (refused) showNotice(configuration.labels.refused, NOTICE_MS);
+            else if (noticeTimer === null) showNotice(null);
+          },
+        });
+  let connection: WebSocket | null = null;
+  if (configuration.connect) {
+    window.WebSocket = connectSocketClass({
+      post,
+      onOpen: (socket) => {
+        connection = socket;
+      },
+      intercept: (data) => gecko?.receive(data) ?? false,
+      onClose: () => gecko?.disconnect(),
+    });
+    container.append(notice);
+  }
   const clearInput = () => {
     if (wheelFrame !== null) cancelAnimationFrame(wheelFrame);
     if (mouseFrame !== null) cancelAnimationFrame(mouseFrame);
@@ -208,7 +266,11 @@ export function start(configuration: PreviewStreamConfiguration) {
           // An HTTP challenge can pause the page before it draws the first frame.
           if (nextControl.dialog?.type === "auth" && !streaming && !stopped)
             reportStatus("streaming");
-          post({ type: "control", ...nextControl });
+          post({
+            type: "control",
+            ...nextControl,
+            ...(gecko?.active ? { gecko: true as const } : {}),
+          });
           if (nextControl.controller === "you") agentCursor.style.opacity = "0";
           if (nextControl.controller !== "you") clearInput();
           else {
@@ -242,8 +304,15 @@ export function start(configuration: PreviewStreamConfiguration) {
     if (size?.width === next.width && size.height === next.height) return;
     size = next;
     if (interactive) send({ type: "resize", ...next });
-    const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    // The viewer scales Firefox's page itself; a new cap would only reconnect and drop control.
+    if (gecko?.active) return;
     const side = Math.max(next.width, next.height);
+    const ratio = Math.min(
+      window.devicePixelRatio || 1,
+      MAX_PIXEL_RATIO,
+      // The relay carries these frames; the host caps the first request at this size too.
+      configuration.connect ? CONNECT_FRAME_SIDE / side : Infinity,
+    );
     const width = Math.round((interactive ? next.width : side) * ratio);
     const height = Math.round((interactive ? next.height : side) * ratio);
     if (cap && cap.width >= width && cap.height >= height) return;
@@ -699,7 +768,9 @@ export function start(configuration: PreviewStreamConfiguration) {
       if (wheelFrame !== null) cancelAnimationFrame(wheelFrame);
       if (mouseFrame !== null) cancelAnimationFrame(mouseFrame);
       if (agentCursorTimer !== null) clearTimeout(agentCursorTimer);
+      if (noticeTimer !== null) clearTimeout(noticeTimer);
       painter.stop();
+      gecko?.stop();
       client?.stop();
       client = null;
       track?.stop();
@@ -707,7 +778,9 @@ export function start(configuration: PreviewStreamConfiguration) {
     },
     command: (message) => {
       probe = null;
-      send(message);
+      if (gecko?.active && message.type !== "takeControl" && message.type !== "releaseControl")
+        gecko.command(message);
+      else send(message);
     },
     togglePictureInPicture,
   };

@@ -35,10 +35,13 @@ import { useHardwareBack } from "../../lib/backHandler";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { uuidv4 } from "../../lib/uuid";
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import { deviceEnvironment, useDeviceHubAccess } from "../../state/device";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useSavedRemoteConnection } from "../../state/use-remote-environment-registry";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { ConnectDeviceView } from "./ConnectDeviceView";
 import { DeviceStreamWebView, type DeviceStreamRef } from "./DeviceStreamWebView";
 import {
   selectedThreadDevicePreview,
@@ -103,6 +106,9 @@ export function DevicePreviewScreen({
   const [inputConnected, setInputConnected] = useState(false);
   const gt = useGT();
   const [streamAttempt, setStreamAttempt] = useState(0);
+  const connection = useSavedRemoteConnection(environmentId);
+  const connectBaseUrl =
+    connection && isNostrekaRemoteUrl(connection.httpBaseUrl) ? connection.httpBaseUrl : null;
   const [shuttingDown, setShuttingDown] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const retryHost = useAtomCommand(deviceEnvironment.list);
@@ -205,7 +211,7 @@ export function DevicePreviewScreen({
     },
     {
       id: "reload",
-      title: gt`Reload stream`,
+      title: connectBaseUrl ? gt`Refresh the screen` : gt`Reload stream`,
       icon: "arrow.clockwise" as const,
       disabled: !preview || shuttingDown,
       onPress: () => {
@@ -231,7 +237,7 @@ export function DevicePreviewScreen({
       disabled: !inputConnected,
       onPress: () => streamRef.current?.appSwitcher(),
     },
-    ...(preview?.session.platform === "ios"
+    ...(preview?.session.platform === "ios" && !connectBaseUrl
       ? [
           {
             id: "rotate",
@@ -294,7 +300,16 @@ export function DevicePreviewScreen({
           <View style={{ height: barOverlap }} />
         </>
       ) : null}
-      {preview && focused && foreground ? (
+      {preview && focused && foreground && connectBaseUrl ? (
+        <ConnectDeviceView
+          key={`${preview.key}:${streamAttempt}`}
+          environmentId={environmentId}
+          baseUrl={connectBaseUrl}
+          preview={preview}
+          streamRef={streamRef}
+          onInputConnected={(connected) => void onInputConnected(connected)}
+        />
+      ) : preview && focused && foreground && connection ? (
         <OpenDevicePreview
           key={`${preview.key}:${streamAttempt}`}
           environmentId={environmentId}
