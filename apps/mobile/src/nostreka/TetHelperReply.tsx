@@ -65,8 +65,8 @@ export function TetConsultation({
   const colors = useLandscapeColors();
   const [open, setOpen] = useState(false);
   const { label, color } = useMatterStatus(matter);
-  const done = matter.state === "done" && !matter.replyPending;
-  const reply = matter.replies?.findLast((item) => !item.own);
+  const done = matter.state === "done" && !matter.replyPending && !matter.missingReport;
+  const { report, result, files } = matter;
   return (
     <View style={{ marginTop: -12, marginBottom: 8 }}>
       <Pressable
@@ -89,8 +89,28 @@ export function TetConsultation({
       </Pressable>
       {open ? (
         <View style={{ gap: 6, marginLeft: 18 }}>
-          {matter.brief ? <TetMarkdown text={matter.brief} /> : null}
-          {reply && !reply.own ? <Answer reply={reply} disabled={disabled} /> : null}
+          {matter.brief ? (
+            <>
+              <Text style={{ color: colors.muted, fontWeight: "600" }}>{gt`Via Tet`}</Text>
+              <TetMarkdown text={matter.brief} />
+            </>
+          ) : null}
+          {report?.summary || result ? (
+            <>
+              <Text style={{ color: colors.muted, fontWeight: "600" }}>{matter.title}</Text>
+              {report?.summary ? <TetMarkdown text={report.summary} /> : null}
+              {result
+                ? files?.map((file) => (
+                    <TetAttachment
+                      key={file.id}
+                      file={file}
+                      messageId={result}
+                      disabled={disabled}
+                    />
+                  ))
+                : null}
+            </>
+          ) : null}
           <View
             style={[
               styles.actions,

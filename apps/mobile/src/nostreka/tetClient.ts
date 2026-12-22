@@ -250,7 +250,7 @@ export interface TetMatter {
   readonly originMessageId?: string;
   readonly consultation?: true;
   readonly brief?: string;
-  readonly replyPending?: true;
+  readonly replyPending?: boolean;
   readonly canStop: boolean;
   readonly thread?: TetThreadRef;
   readonly title?: string;
@@ -311,7 +311,9 @@ export function matterDraftKey(threadId: string, matter: TetMatter) {
 }
 
 export const matterNeedsReply = (matter: TetMatter) =>
-  !matter.stopping && ["question", "approval", "takeover"].includes(matter.state);
+  !matter.stopping &&
+  !matter.replyPending &&
+  ["question", "approval", "takeover"].includes(matter.state);
 
 export function backgroundConsultations(page: TetContactPage, matters: readonly TetMatter[]) {
   const questions = page.messages.filter((message) => message.role === "user" && !message.eventId);

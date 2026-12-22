@@ -906,7 +906,8 @@ describe("NostrekaTetClient", () => {
       startedAt,
       consultation: true as const,
       originMessageId: "ask",
-      replies: [{ id: "report", at: startedAt + 1, text: "Helper findings" }],
+      report: { summary: "Helper findings" },
+      replies: [],
     };
     const pending = { ...job, replyPending: true as const };
     const current = { ...pending, id: "current", originMessageId: "next" };
