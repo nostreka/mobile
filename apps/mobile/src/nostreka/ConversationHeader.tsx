@@ -101,11 +101,13 @@ export function ConversationHeader({
   title,
   subtitle,
   tools,
+  menu,
   onBack,
 }: {
   title?: string;
   subtitle?: string;
   tools?: ReactNode;
+  menu?: ReactNode;
   onBack?: () => void;
 }) {
   const mode = use(ConversationContext)!;
@@ -214,6 +216,7 @@ export function ConversationHeader({
             </Pressable>
           ))}
         </View>
+        {menu}
       </Landscape>
     </>
   );

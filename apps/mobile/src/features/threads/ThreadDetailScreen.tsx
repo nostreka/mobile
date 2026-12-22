@@ -1,3 +1,4 @@
+import { LinkedTasks } from "../../nostreka/TetProject";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { feedVisibility } from "../../nostreka/shell";
 import { use } from "react";
@@ -1785,9 +1786,20 @@ function ThreadDetailBody(
         : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
-    footer: props.missingWorkspace ? (
-      <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />
-    ) : null,
+    footer: (
+      <>
+        {props.missingWorkspace ? (
+          <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />
+        ) : null}
+        {conversation && (
+          <LinkedTasks
+            environmentId={props.environmentId}
+            threadId={props.selectedThread.id}
+            rootThreadId={props.selectedThread.lineage.rootThreadId}
+          />
+        )}
+      </>
+    ),
     worktreeSetup: props.worktreeSetup,
     preparingWorktree:
       props.creationState?.kind === "preparing" &&

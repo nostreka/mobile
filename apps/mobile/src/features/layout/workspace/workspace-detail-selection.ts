@@ -12,7 +12,7 @@ type RootParams = ReactNavigation.RootParamList;
 
 /** A page the workspace's detail column shows on its own: what a list row selects. */
 export type WorkspaceDetail =
-  | { readonly name: "Tet"; readonly params: undefined }
+  | { readonly name: "Tet"; readonly params: RootParams["Tet"] }
   | { readonly name: "Thread"; readonly params: RootParams["Thread"] }
   | { readonly name: "PullRequest"; readonly params: RootParams["PullRequest"] }
   | { readonly name: "Issue"; readonly params: RootParams["Issue"] };

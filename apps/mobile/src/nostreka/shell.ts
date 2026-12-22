@@ -10,7 +10,7 @@ import {
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
-import { isTetContactThreadIn, type TetThreadRef } from "./tetClient";
+import { isTetContactThreadIn, type TetThreadRef, type TetWaitingItem } from "./tetClient";
 
 export type ReadingState = "live" | "cached" | "expired";
 export function readingState(
@@ -116,6 +116,7 @@ export function timeline(
   query: string,
   state: (id: string) => ReadingState,
   isPrivate: (environmentId: string, threadId: string) => boolean = () => false,
+  tetItems: readonly TetWaitingItem[] = [],
 ) {
   const search = query.trim().toLocaleLowerCase();
   const rows = threads
@@ -156,8 +157,19 @@ export function timeline(
       const masked = isPrivate(thread.environmentId, thread.id);
       return { thread, date, time: Date.parse(date), value, questions, running, masked } as const;
     });
+  const asking = rows.filter((row) => row.questions);
+  // A helper the person added to Threads asks from its own row.
+  const waiting = tetItems.filter(
+    (item) =>
+      item.kind !== "helper" ||
+      !asking.some(
+        ({ thread }) =>
+          thread.environmentId === item.thread?.environmentId && thread.id === item.thread.threadId,
+      ),
+  );
   return {
-    questions: rows.filter((row) => row.questions).length,
+    waiting,
+    questions: asking.length + waiting.length,
     running: rows.filter((row) => row.running).length,
     rows: rows.filter((row) => filter === "all" || row[filter]).sort((a, b) => b.time - a.time),
   };

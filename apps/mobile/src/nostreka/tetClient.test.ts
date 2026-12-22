@@ -476,12 +476,13 @@ describe("NostrekaTetClient", () => {
       isolated: [],
     });
 
-    const follow = client.followContact();
+    // A search jump must load through its target before the first live poll takes over.
+    const follow = client.followContact("personal", "m3");
     const first = await tet.next();
     expect(first.foreground).toBe(true);
     expect([first.method, first.params]).toEqual([
       "contact",
-      { after: undefined, through: undefined, older: false },
+      { after: undefined, through: "m3", older: false },
     ]);
     first.answer(200, { value: page("v1", ["m2", "m3"], true) });
     const work = await tet.next();
@@ -819,6 +820,36 @@ describe("NostrekaTetClient", () => {
     second.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
     await retried;
     expect(removed).toEqual(["scan"]);
+  });
+
+  it("moves a thread as previewed and hides its title before the move resolves", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({}),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    const thread = { environmentId: "work", threadId: "plan" };
+    const ref = { source: "seszat", ...thread };
+    const moving = client.moveThread(thread, "personal", "secret", "digest");
+    const move = await tet.next();
+    expect(move).toMatchObject({
+      method: "move",
+      spaceId: "personal",
+      params: { ref, to: "secret", preview: "digest" },
+    });
+    move.answer(200, { value: {} });
+    (await tet.next()).answer(200, {
+      value: {
+        homeEnvironmentId: HOME,
+        available: true,
+        spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false }],
+        assignments: [{ ref, spaceId: "secret" }],
+      },
+    });
+    await moving;
+    expect(client.getSnapshot().privateThreads).toEqual([ref]);
   });
 
   it("puts a helper's first answer and an integration's question where they arrived", () => {
