@@ -25,6 +25,7 @@ import {
   timeline,
   visibleHostThreads,
 } from "./shell";
+import { NostrekaTetClient, tetWaiting } from "./tetClient";
 
 it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
   const a = EnvironmentId.make("a");
@@ -234,4 +235,56 @@ it("keeps the answer in Chat and restores tool activity in Pro on the same feed"
     });
   expect(rows(false)).toMatchObject([{ type: "message", message: { text: "Done" } }]);
   expect(rows(true).map((row) => row.type)).toContain("activity-group");
+});
+
+it("counts what waits in Tet once and reveals nothing from a hidden Space", () => {
+  const work = EnvironmentId.make("work");
+  const added = makeThreadShellFixture({
+    id: ThreadId.make("added"),
+    environmentId: work,
+    hasPendingUserInput: true,
+  });
+  const soon = { createdAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-01T01:00:00Z" };
+  const items = tetWaiting(
+    {
+      grant: "online",
+      contact: new NostrekaTetClient().getSnapshot().contact,
+      catalog: {
+        homeEnvironmentId: "home",
+        available: true,
+        spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false }],
+        contactWaiting: true,
+        waitingJobs: [
+          { environmentId: work, threadId: "added", spaceId: "personal", title: "Added" },
+          { environmentId: work, threadId: "own", spaceId: "secret" },
+        ],
+        integrationActions: [
+          { id: "hidden", spaceId: "secret", status: "pending", ...soon },
+          {
+            id: "late",
+            spaceId: "personal",
+            status: "pending",
+            ...soon,
+            expiresAt: soon.createdAt,
+          },
+        ],
+        decisions: [{ spaceId: "secret", issue: "ab12", title: "Leaked" }],
+      },
+    },
+    Date.parse("2026-01-01T00:30:00Z"),
+  );
+  const list = timeline([added], "questions", "", () => "live", undefined, items);
+  expect(list.questions).toBe(list.rows.length + list.waiting.length);
+  expect(
+    list.waiting.map(({ kind, spaceId, masked, title }) => [kind, spaceId, masked, title]),
+  ).toEqual([
+    ["question", "personal", false, undefined],
+    ["helper", "secret", true, undefined],
+    ["action", "secret", true, undefined],
+    ["decision", "secret", true, undefined],
+  ]);
+  // An offline host cannot show its question, so Tet still does.
+  expect(timeline([added], "questions", "", () => "cached", undefined, items).waiting).toHaveLength(
+    5,
+  );
 });

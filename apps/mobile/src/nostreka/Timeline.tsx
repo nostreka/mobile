@@ -19,7 +19,12 @@ import { useNowMinuteMs } from "../lib/clock";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { relativeTime } from "../lib/time";
-import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
+import { appAtomRegistry } from "../state/atom-registry";
+import {
+  steadyNavigationThreadShellsAtom,
+  tetHelperRequestAtom,
+  useThreadListOnScreen,
+} from "../state/threads";
 import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
@@ -27,7 +32,9 @@ import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
-import { nostrekaTetClient, tetWaiting } from "./tetClient";
+import { TetDecision } from "./TetDecision";
+import { TetWaitingRow } from "./TetWaiting";
+import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
 import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
 import { Menu } from "../components/ui/Menu";
 
@@ -38,7 +45,8 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const window = useOfflineWindow();
   const gt = useGT();
   const now = useNowMinuteMs(true);
-  const waiting = snapshot.grant === "online" ? tetWaiting(snapshot, now) : 0;
+  // Tasks are decided in the Questions list, not in the conversation this opens.
+  const waiting = tetWaiting(snapshot, now).filter((item) => item.kind !== "decision").length;
   return (
     <Pressable
       accessibilityRole="button"
@@ -107,9 +115,26 @@ export function Timeline({
         spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
       )
     : available;
-  const list = timeline(inSpaces, search === null ? filter : "all", search ?? "", state, isPrivate);
-  const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
+  const tet = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const now = useNowMinuteMs(visible);
+  const list = timeline(
+    inSpaces,
+    search === null ? filter : "all",
+    search ?? "",
+    state,
+    isPrivate,
+    tetWaiting(tet, now).filter((item) => !spaceIds.length || spaceIds.includes(item.spaceId)),
+  );
+  const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
+  const openWaiting = (item: TetWaitingItem) => {
+    if (item.kind === "decision") {
+      setDecision(item);
+      return;
+    }
+    if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
+    select({ name: "Tet", params: undefined });
+  };
+  const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
   const formatTime = useMessageTimeFormatter();
   const locale = useFormattingLocale();
   const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" });
@@ -350,10 +375,34 @@ export function Timeline({
                     </Pressable>
                   ))
                 : null}
+              {section === "questions" ? (
+                <>
+                  {list.waiting.map((item) => (
+                    <TetWaitingRow
+                      key={item.id}
+                      item={item}
+                      space={
+                        item.spaceId === "personal"
+                          ? undefined
+                          : spaces.find((space) => space.id === item.spaceId)?.name
+                      }
+                      onOpen={() => openWaiting(item)}
+                    />
+                  ))}
+                  {tet.grant === "online" && tet.catalog?.decisionsPartial ? (
+                    <Text style={{ color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 }}>
+                      {gt`Some tasks may be missing.`}
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
             </>
           }
           ListEmptyComponent={
-            hidden === null || offlineNotice || (filter === "all" && saved.length) ? undefined : (
+            hidden === null ||
+            offlineNotice ||
+            (filter === "all" && saved.length) ||
+            (section === "questions" && list.waiting.length) ? undefined : (
               <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
                 {filter === "questions"
                   ? gt`No questions`
@@ -585,6 +634,7 @@ export function Timeline({
           >{gt`New thread`}</Text>
         </Pressable>
       </View>
+      {decision ? <TetDecision {...decision} onClose={() => setDecision(null)} /> : null}
     </View>
   );
 }

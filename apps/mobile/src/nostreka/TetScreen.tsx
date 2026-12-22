@@ -26,7 +26,7 @@ import { loadResizeImageAttachments } from "../state/preferences";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { uuidv4 } from "../lib/uuid";
 import { appAtomRegistry } from "../state/atom-registry";
-import { notificationRequestAtom } from "../state/threads";
+import { notificationRequestAtom, tetHelperRequestAtom } from "../state/threads";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { TetAvatar } from "./TetAvatar";
 import {
@@ -157,6 +157,7 @@ export function TetScreen() {
       return () => {
         follow.current = null;
         subscription.stop();
+        appAtomRegistry.set(tetHelperRequestAtom, null);
         if (appAtomRegistry.get(notificationRequestAtom)?.kind.startsWith("tet-")) {
           appAtomRegistry.set(notificationRequestAtom, null);
         }
@@ -276,6 +277,21 @@ export function TetScreen() {
       opened.current = target;
       setHelpers({ target: card, focused: true });
     }, [card, target]),
+  );
+  const helperRequest = useAtomValue(tetHelperRequestAtom);
+  const { workReady, matters } = contact;
+  useFocusEffect(
+    useCallback(() => {
+      if (!helperRequest || !workReady) return;
+      const { thread } = helperRequest;
+      const matter = matters.find(
+        (item) =>
+          item.thread?.environmentId === thread?.environmentId &&
+          item.thread?.threadId === thread?.threadId,
+      );
+      appAtomRegistry.set(tetHelperRequestAtom, null);
+      setHelpers({ target: thread && matter?.id, focused: true });
+    }, [helperRequest, workReady, matters]),
   );
   return (
     <KeyboardAvoidingView
