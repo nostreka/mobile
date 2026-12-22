@@ -47,6 +47,13 @@ interface ResultEnvelope {
   failed: boolean;
 }
 
+export interface PublishedFileReference {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+}
+
 interface CompactToolOutput {
   isError?: true;
   threadId?: string;
@@ -55,6 +62,7 @@ interface CompactToolOutput {
   scheduledTaskId?: string;
   status?: "rolled_back";
   htmlRender?: HtmlRenderReference;
+  publishedFile?: PublishedFileReference;
   [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
@@ -197,6 +205,25 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
+    if (Predicate.isObject(data.publishedFile)) {
+      const file = data.publishedFile;
+      const id = boundedId(file.id);
+      const name = boundedId(file.name);
+      const mimeType = boundedId(file.mimeType);
+      const sizeBytes = file.sizeBytes;
+      if (
+        id &&
+        /^[a-z0-9_-]{1,128}$/i.test(id) &&
+        name &&
+        !/[\\/\p{Cc}]/u.test(name) &&
+        mimeType &&
+        typeof sizeBytes === "number" &&
+        Number.isSafeInteger(sizeBytes) &&
+        sizeBytes > 0
+      ) {
+        output.publishedFile = { id, name, mimeType, sizeBytes };
+      }
+    }
     // The wire carries this compact form, which clients compact again.
     const homeWidgetId = boundedId(
       Predicate.isObject(data.widget) ? data.widget.id : data.homeWidgetId,
@@ -272,6 +299,18 @@ export function compactDynamicToolOutput(
 
 // OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
 const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
+
+export function publishedFileFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): PublishedFileReference | undefined {
+  const tool = resolveT3McpToolId(item.toolName);
+  if (tool !== "t3_attachment_publish" && item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME) {
+    return undefined;
+  }
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.publishedFile;
+}
 
 export function htmlRenderFromToolItem(item: {
   readonly toolName: string | null | undefined;

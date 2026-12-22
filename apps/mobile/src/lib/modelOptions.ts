@@ -88,7 +88,7 @@ function isProviderEnabledForProject(
   provider: T3ServerConfig["providers"][number] | undefined,
   projectId: ProjectId | null,
 ): boolean {
-  if (!provider) {
+  if (!provider || provider.applicationOnly) {
     return false;
   }
   return config?.settings
@@ -411,13 +411,15 @@ function computeModelOptions(
         ? agentId.trim() || undefined
         : undefined;
   };
-  const badgeEntries = (config?.providers ?? []).map((provider) => ({
-    instanceId: provider.instanceId,
-    displayName: resolveProviderInstanceDisplayName(provider),
-    driverKind: provider.driver,
-    enabled: provider.enabled,
-    acpRegistryAgentId: registryAgentId(provider.instanceId),
-  }));
+  const badgeEntries = (config?.providers ?? [])
+    .filter((provider) => !provider.applicationOnly)
+    .map((provider) => ({
+      instanceId: provider.instanceId,
+      displayName: resolveProviderInstanceDisplayName(provider),
+      driverKind: provider.driver,
+      enabled: provider.enabled,
+      acpRegistryAgentId: registryAgentId(provider.instanceId),
+    }));
   const providerBadgeFor = (instanceId: ModelSelection["instanceId"]) => {
     const snapshot = config?.providers.find((provider) => provider.instanceId === instanceId);
     const instance = config?.settings?.providerInstances[instanceId];
