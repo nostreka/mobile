@@ -15,7 +15,7 @@ import { TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet, type TetThreadRef, type TetContactPage } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
 
-export type PassageRef = TetThreadRef & { source: string; messageId: string };
+export type PassageRef = TetThreadRef & { source: string; messageId?: string };
 type Hit = { ref: PassageRef; title?: string; text: string; createdAt?: string };
 type Results = { hits: Hit[]; partial?: boolean; gaps?: string[] };
 type History = {
@@ -34,13 +34,16 @@ export function useOpenPassage() {
       return;
     }
     if (contact || tet.getSnapshot().contactThreads.some((row) => sameThread(row, ref))) {
-      select({ name: "Tet", params: { messageId, request: uuidv4() } });
+      select({ name: "Tet", params: messageId ? { messageId, request: uuidv4() } : undefined });
       return;
     }
-    requestThreadMessageJump(
-      scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
-      MessageId.make(messageId),
-    );
+    // A match in the title names no message.
+    if (messageId) {
+      requestThreadMessageJump(
+        scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+        MessageId.make(messageId),
+      );
+    }
     select({ name: "Thread", params: { environmentId, threadId } });
   };
 }
@@ -139,7 +142,7 @@ async function dateHits(hits: Hit[], signal: AbortSignal, update: (hits: Hit[]) 
   const cached = tet.getSnapshot().contact.page;
   for (const { ref } of hits) {
     if (signal.aborted) return;
-    if (dated.some((hit) => hit.ref === ref && hit.createdAt)) continue;
+    if (!ref.messageId || dated.some((hit) => hit.ref === ref && hit.createdAt)) continue;
     const live = ref.source === "seszat";
     const page = live
       ? cached?.messages.some((m) => m.id === ref.messageId)
@@ -150,7 +153,7 @@ async function dateHits(hits: Hit[], signal: AbortSignal, update: (hits: Hit[]) 
     const dates = new Map(page.messages.map((m) => [m.id, m.createdAt]));
     dated = dated.map((hit) =>
       hit.ref.source === ref.source && sameThread(hit.ref, ref)
-        ? { ...hit, createdAt: dates.get(hit.ref.messageId) ?? hit.createdAt }
+        ? { ...hit, createdAt: dates.get(hit.ref.messageId ?? "") ?? hit.createdAt }
         : hit,
     );
     update(dated);

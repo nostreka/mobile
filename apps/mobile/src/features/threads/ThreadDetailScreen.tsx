@@ -1792,7 +1792,11 @@ function ThreadDetailBody(
           <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />
         ) : null}
         {conversation && (
-          <LinkedTasks environmentId={props.environmentId} threadId={props.selectedThread.id} />
+          <LinkedTasks
+            environmentId={props.environmentId}
+            threadId={props.selectedThread.id}
+            rootThreadId={props.selectedThread.lineage.rootThreadId}
+          />
         )}
       </>
     ),

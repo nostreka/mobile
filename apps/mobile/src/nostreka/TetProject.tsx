@@ -55,9 +55,12 @@ function Row({
 export function LinkedTasks({
   environmentId,
   threadId,
+  rootThreadId,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
+  /** The home places whole conversations, so a subagent belongs where its root does. */
+  rootThreadId: ThreadId;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -66,7 +69,7 @@ export function LinkedTasks({
     environmentThreadShells.descendantSubagentsAtom({ environmentId, threadId }),
   );
   const { spaceOf, spaces } = useThreadSpaces();
-  const space = spaceOf(environmentId, threadId);
+  const space = spaceOf(environmentId, rootThreadId);
   if (!space || !catalog?.taskLinks || grant !== "online") return null;
   const groups = linkedTasks(catalog.taskLinks, space, [
     threadId,
@@ -286,7 +289,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
             />
           )}
           {data.body ? <TetMarkdown text={data.body} /> : null}
-          <RelatedThreads ids={data.threadIds ?? link?.threadIds ?? []} />
+          <RelatedThreads spaceId={spaceId} ids={data.threadIds ?? link?.threadIds ?? []} />
           <ProjectLink spaceId={spaceId} />
         </>
       )}
@@ -294,15 +297,21 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
   );
 }
 
-function RelatedThreads({ ids }: { ids: readonly string[] }) {
+function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly string[] }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const select = useSelectWorkspaceDetail();
   const filter = useThreadListFilter();
-  const { isPrivate } = useThreadSpaces();
-  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter((thread) =>
-    ids.includes(thread.id),
-  );
+  const { spaces, spaceOf } = useThreadSpaces();
+  const project = spaces.find((space) => space.id === spaceId);
+  // A task names threads from any Space; show only those its own Space may see.
+  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter((thread) => {
+    if (!project || !ids.includes(thread.id)) return false;
+    const space = spaceOf(thread.environmentId, thread.lineage.rootThreadId);
+    return (
+      space?.id === project.id || (project.seesOthers !== false && space?.visibleToOthers === true)
+    );
+  });
   if (!ids.length) return null;
   return (
     <View>
@@ -310,7 +319,7 @@ function RelatedThreads({ ids }: { ids: readonly string[] }) {
       {threads.map(({ environmentId, id, title }) => (
         <Row
           key={JSON.stringify([environmentId, id])}
-          title={isPrivate(environmentId, id) ? gt`Private thread` : title}
+          title={title}
           onPress={() => select({ name: "Thread", params: { environmentId, threadId: id } })}
         />
       ))}

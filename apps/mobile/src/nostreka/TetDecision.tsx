@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
 import { Sheet } from "../components/ui/Sheet";
@@ -24,6 +24,8 @@ export function TetDecision({
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<"stale" | "failed" | null>(null);
+  const open = useRef<AbortSignal | null>(null);
+  const deciding = useRef(false);
   const load = useCallback(
     (signal: AbortSignal) =>
       void tet.task(spaceId, issue, signal).then(setTask, () => {
@@ -34,17 +36,23 @@ export function TetDecision({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the task from Tet's home while the sheet is open
   useEffect(() => {
     const request = new AbortController();
+    open.current = request.signal;
     load(request.signal);
     return () => request.abort();
   }, [load]);
   const proposal = task?.proposal;
   const resolve = async (id: string, action: "keep" | "close") => {
+    const sheet = open.current;
+    if (deciding.current || !sheet) return;
+    deciding.current = true;
     setSending(true);
     setError(null);
     try {
       await tet.resolveTaskProposal(spaceId, id, action);
-      onClose();
+      // Closed meanwhile: the list may already show another task.
+      if (!sheet.aborted) onClose();
     } catch (cause) {
+      deciding.current = false;
       setError(isTetConflict(cause) ? "stale" : "failed");
       setSending(false);
     }
@@ -114,7 +122,7 @@ export function TetDecision({
               label={gt`Try again`}
               onPress={() => {
                 setFailed(false);
-                load(new AbortController().signal);
+                if (open.current) load(open.current);
               }}
             />
           </View>

@@ -412,14 +412,19 @@ export function tetWaiting(
       items.push({ ...asked, id: `question/${id}`, title: prompt });
   } else if (catalog?.contactWaiting) items.push({ ...asked, id: "question" });
 
+  const jobs = (catalog?.waitingJobs ?? []).map(({ spaceId, title, ...thread }) => ({
+    id: JSON.stringify([thread.environmentId, thread.threadId]),
+    spaceId,
+    title,
+    thread,
+  }));
+  // A private Space's card comes without its thread, which a list needs to count it once.
   const helpers = contact.workReady
-    ? contact.matters.filter(matterNeedsReply)
-    : (catalog?.waitingJobs ?? []).map(({ spaceId, title, ...thread }) => ({
-        id: JSON.stringify([thread.environmentId, thread.threadId]),
-        spaceId,
-        title,
-        thread,
-      }));
+    ? [
+        ...contact.matters.filter((matter) => matter.thread && matterNeedsReply(matter)),
+        ...jobs.filter(({ spaceId }) => hidden.has(spaceId)),
+      ]
+    : jobs;
   for (const { id, spaceId, title, thread } of helpers) {
     items.push({
       kind: "helper",
@@ -648,6 +653,7 @@ const IDLE_CONTACT: TetContactState = {
 export class NostrekaTetClient {
   readonly #drafts = new Map<string, TetDraft>();
   readonly #matterCleanup = new Set<string>();
+  readonly #answering = new Set<string>();
   readonly #draftListeners = new Set<() => void>();
   readonly #onContactVerified: (() => void) | undefined;
   readonly #router: Pick<NostrekaHostRouter, "tetCall">;
@@ -1308,16 +1314,24 @@ export class NostrekaTetClient {
     readonly approve: boolean;
     readonly choice?: string | boolean;
   }) {
+    const { id } = params;
+    // The same request can be on screen twice, in the list and in Tet. One answer counts.
+    if (this.#answering.has(id)) return;
+    this.#answering.add(id);
     const generation = this.#generation;
-    const action = await this.call<TetIntegrationAction>("resolveIntegrationAction", "personal", {
-      ...params,
-    });
-    const { catalog } = this.#snapshot;
-    if (generation !== this.#generation || !catalog) return;
-    const integrationActions = catalog.integrationActions?.map((item) =>
-      item.id === action.id ? action : item,
-    );
-    this.#update({ catalog: { ...catalog, integrationActions } });
+    try {
+      const action = await this.call<TetIntegrationAction>("resolveIntegrationAction", "personal", {
+        ...params,
+      });
+      const { catalog } = this.#snapshot;
+      if (generation !== this.#generation || !catalog) return;
+      const integrationActions = catalog.integrationActions?.map((item) =>
+        item.id === action.id ? action : item,
+      );
+      this.#update({ catalog: { ...catalog, integrationActions } });
+    } finally {
+      this.#answering.delete(id);
+    }
   }
 
   contactFile(messageId: string, fileId: string, signal: AbortSignal) {

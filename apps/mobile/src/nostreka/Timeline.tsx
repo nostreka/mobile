@@ -52,8 +52,10 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const window = useOfflineWindow();
   const gt = useGT();
   const now = useNowMinuteMs(true);
-  // Tasks are decided in the Questions list, not in the conversation this opens.
-  const waiting = tetWaiting(snapshot, now).filter((item) => item.kind !== "decision").length;
+  // Tasks and requests from private Spaces are not in the conversation this opens.
+  const waiting = tetWaiting(snapshot, now).filter(
+    (item) => item.kind !== "decision" && !(item.kind === "action" && item.masked),
+  ).length;
   return (
     <Pressable
       accessibilityRole="button"

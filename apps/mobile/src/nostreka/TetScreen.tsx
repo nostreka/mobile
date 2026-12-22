@@ -36,6 +36,7 @@ import {
   nostrekaTetClient as tet,
   type TetContactFollow,
   type TetContactQuestion,
+  type TetMatter,
   type TetThreadRef,
 } from "./tetClient";
 import { Action, QuestionFields, useQuestionDraft, styles } from "./TetControls";
@@ -140,6 +141,11 @@ function useActivityLabel(activity: string | undefined) {
   return !activity || activity === "running" ? working : (labels[activity] ?? activity);
 }
 
+const matterOf = (matters: readonly TetMatter[], { environmentId, threadId }: TetThreadRef) =>
+  matters.find(
+    ({ thread }) => thread?.environmentId === environmentId && thread.threadId === threadId,
+  );
+
 export function TetScreen({
   route,
 }: StaticScreenProps<{ messageId: string; request: string } | undefined>) {
@@ -160,12 +166,20 @@ export function TetScreen({
       return () => {
         follow.current = null;
         subscription.stop();
+      };
+    }, [linked, jump]),
+  );
+  // Only leaving the screen drops a request; a new jump inside it must not.
+  useFocusEffect(
+    useCallback(
+      () => () => {
         appAtomRegistry.set(tetHelperRequestAtom, null);
         if (appAtomRegistry.get(notificationRequestAtom)?.kind.startsWith("tet-")) {
           appAtomRegistry.set(notificationRequestAtom, null);
         }
-      };
-    }, [linked, jump]),
+      },
+      [],
+    ),
   );
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -289,13 +303,8 @@ export function TetScreen({
     useCallback(() => {
       if (!helperRequest || !workReady) return;
       const { thread } = helperRequest;
-      const matter = matters.find(
-        (item) =>
-          item.thread?.environmentId === thread?.environmentId &&
-          item.thread?.threadId === thread?.threadId,
-      );
       appAtomRegistry.set(tetHelperRequestAtom, null);
-      setHelpers({ target: thread && matter?.id, focused: true });
+      setHelpers({ target: thread && matterOf(matters, thread)?.id, focused: true });
     }, [helperRequest, workReady, matters]),
   );
   return (

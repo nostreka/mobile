@@ -4,7 +4,7 @@ import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import { View } from "react-native";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -34,36 +34,42 @@ function useMoveThread(thread: EnvironmentThreadShell, from: string) {
   const gt = useGT();
   const ref = { environmentId: thread.environmentId, threadId: thread.id };
   const failed = gt`Could not move thread`;
-  return async (space: TetSpace) => {
-    try {
-      const { readers, unavailable, preview } = await tet.previewMove(ref, from, space.id);
-      const message = [
-        gt`The whole conversation moves with its attachments. Saved files stay in their Spaces.`,
-        ...(readers.length
-          ? [
-              gt`${{ spaces: readers.join(", ") }} will be able to find the full history, including quotes.`,
-            ]
-          : []),
-        ...(unavailable.length
-          ? [gt`No longer available here: ${{ sources: unavailable.join(", ") }}`]
-          : []),
-      ].join("\n\n");
-      await Dialog.confirm({
-        title: gt`Move to ${{ space: space.name ?? space.id }}?`,
-        message,
-        confirmText: gt({ context: "verb, confirms moving a thread to another Space" })`Move`,
-        onConfirm: () =>
-          void tet
-            .moveThread(ref, from, space.id, preview)
-            .catch((error: unknown) =>
-              Dialog.alert(
-                failed,
-                isTetConflict(error)
-                  ? gt`The conversation or its access changed. Review the move again.`
-                  : gt`Try again.`,
-              ),
+  const asking = useRef(false);
+  const confirm = (space: TetSpace, plan: Awaited<ReturnType<typeof tet.previewMove>>) => {
+    const { readers, unavailable, preview } = plan;
+    const message = [
+      gt`The whole conversation moves with its attachments. Saved files stay in their Spaces.`,
+      ...(readers.length
+        ? [
+            gt`${{ spaces: readers.join(", ") }} will be able to find the full history, including quotes.`,
+          ]
+        : []),
+      ...(unavailable.length
+        ? [gt`No longer available here: ${{ sources: unavailable.join(", ") }}`]
+        : []),
+    ].join("\n\n");
+    return Dialog.confirm({
+      title: gt`Move to ${{ space: space.name ?? space.id }}?`,
+      message,
+      confirmText: gt({ context: "verb, confirms moving a thread to another Space" })`Move`,
+      onConfirm: () =>
+        void tet
+          .moveThread(ref, from, space.id, preview)
+          .catch((error: unknown) =>
+            Dialog.alert(
+              failed,
+              isTetConflict(error)
+                ? gt`The conversation or its access changed. Review the move again.`
+                : gt`Try again.`,
             ),
-      });
+          ),
+    });
+  };
+  return async (space: TetSpace) => {
+    if (asking.current) return;
+    asking.current = true;
+    try {
+      await confirm(space, await tet.previewMove(ref, from, space.id));
     } catch (error) {
       Dialog.alert(
         failed,
@@ -72,6 +78,7 @@ function useMoveThread(thread: EnvironmentThreadShell, from: string) {
           : gt`Try again.`,
       );
     }
+    asking.current = false;
   };
 }
 
@@ -137,7 +144,8 @@ function useThreadMenu({
     icon: "link",
     onPress: () => copyTextWithHaptic(hostedThreadLink({ environmentId, threadId })),
   });
-  if (movable && own && spaces.length > 1) {
+  // The choices would tell which private Space the thread is in.
+  if (movable && own && !masked && spaces.length > 1) {
     items.push({
       id: "move",
       title: gt`Move to…`,
