@@ -12039,11 +12039,14 @@
   "e8ca66826fa1869f": "Afficher les fichiers modifiés",
   "2801b4df3a4d8ab8": "Sélectionner un diff",
   "7a5d1c9379d91c1d": "Dernier tour",
+  "fd60fc60a3065acd": "Emplacement",
+  "a85b47a3f605095c": "Commits",
   "7e1351b99dc87a64": "Tour",
   "5278f972c1aa05e9": "Dépôt",
   "fc09b2c29743bc12": "Effacer la sélection de lignes",
   "dcb66ca96253d444": "Citer la sélection dans la zone de saisie",
   "d1e9fedec3944e77": "Commenter la sélection",
+  "d3cc9d703c9bc46d": "Modifications depuis le dernier commit, y compris le travail effectué hors de ce fil.",
   "2d6b4e67d9dec4b0": "Aucun diff à relire",
   "7d35634b7d263808": "Ce fil n’a aucun diff de tour prêt et le diff du worktree est vide.",
   "3431477a42a1792e": "Ce diff est vide.",
@@ -12063,6 +12066,20 @@
   "ceaff808ba0d18b9": ["Revue de la PR #", ["number"]],
   "b0de4bd3441de464": "Revue",
   "1dfec1c0298657df": "ligne",
+  "18b7490b049e394e": "Commits depuis le rattachement",
+  "1bd7b1ed9b418fd2": "Modifications avant le rattachement",
+  "9ac1793a6d2941fe": "Dernier instantané",
+  "65bf38da0570ca0d": ["Commits depuis ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit"],
+        "other": [["count"], " commits"]
+      }
+    ]
+  ],
   "c48d0a86cc82958b": "L’aperçu du fichier dépasse la limite de taille. Les compteurs incluent toutes les modifications.",
   "71ad2e0105adec60": "Impossible d’afficher l’aperçu du fichier.",
   "2c5bf0d0534bc852": "Impossible de charger le diff. Sélectionnez le fichier pour réessayer.",
@@ -14537,7 +14554,6 @@
     ", elle envoie à l’équipe Nostreka AI la durée de chaque étape, le type d’erreur, un identifiant de cette session de l’app et la version de l’app. Les traces n’incluent jamais vos fils, prompts ni votre code."
   ],
   "995e0ac3e7b7edc9": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe Nostreka AI le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14599,8 +14615,6 @@
   "02f197645a3b43fa": "Incomplete history",
   "a6ad4bd4a7fdbbef": "Locations",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",

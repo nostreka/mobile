@@ -24,7 +24,7 @@ import type {
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import { reviewEnvironment } from "../../state/review";
+import { conversationLocationEnvironment, reviewEnvironment } from "../../state/review";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   filterPullRequestTestFiles,
@@ -34,8 +34,12 @@ import { useHideTestFilesPreference } from "../pull-requests/usePullRequestFileF
 
 const EMPTY_INLINE_REVIEW_COMMENTS = Object.freeze([]);
 const NO_REVIEW_FILES: ReadonlyArray<ReviewRenderableFile> = Object.freeze([]);
+type FilePatchSource = Pick<ReviewDiffPreviewSource, "diff" | "diffHash" | "truncated" | "files">;
+// A host that stops serving commit ranges answers null.
+type FilePatchAtom = Atom.Atom<AsyncResult.AsyncResult<FilePatchSource | null, unknown>>;
+const NO_PATCH: FilePatchSource = { diff: "", diffHash: "none", truncated: false };
 type ParsedFilePatch = AsyncResult.AsyncResult<
-  { source: ReviewDiffPreviewSource; parsed: ReviewParsedDiff },
+  { source: FilePatchSource; parsed: ReviewParsedDiff },
   unknown
 >;
 const normalizedFiles = new WeakMap<
@@ -185,7 +189,12 @@ export function useReviewDiffData(input: {
   );
   const registry = useContext(RegistryContext);
   const { environmentId, cwd } = input;
-  const scope = JSON.stringify([environmentId, cwd, lazySource?.kind, source?.baseRef]);
+  const scope = JSON.stringify([
+    environmentId,
+    cwd,
+    lazySource?.kind,
+    source?.kind === "commits" ? source.range : source?.baseRef,
+  ]);
   const hideTestFilesPreference = useHideTestFilesPreference();
   const { hideTestFiles } = hideTestFilesPreference;
   const lazyFiles = lazySource?.files;
@@ -205,39 +214,50 @@ export function useReviewDiffData(input: {
     () =>
       !environmentId || !cwd || !lazySource
         ? []
-        : (lazySource.files ?? []).map((file, index) =>
-            indices.has(index)
-              ? reviewEnvironment.diffFilePatch({
-                  environmentId,
-                  input: {
-                    cacheKey: scope,
-                    // Newer preview revisions refresh patches read under an older one.
-                    preview: { cwd, sourceKind: lazySource.kind },
-                    request: {
-                      cwd,
-                      ...(lazySource.baseRef ? { baseRef: lazySource.baseRef } : {}),
-                      ...(lazySource.mergeBase ? { mergeBase: lazySource.mergeBase } : {}),
-                      file: {
-                        path: file.path,
-                        previousPath: file.previousPath,
-                        ...(file.changeType ? { changeType: file.changeType } : {}),
-                        sourceKind: lazySource.kind,
+        : (lazySource.files ?? []).map((file, index): FilePatchAtom | null =>
+            !indices.has(index)
+              ? null
+              : lazySource.kind === "commits"
+                ? conversationLocationEnvironment.rangeDiff({
+                    environmentId,
+                    input: {
+                      ...lazySource.range,
+                      file: { path: file.path, previousPath: file.previousPath },
+                    },
+                  })
+                : reviewEnvironment.diffFilePatch({
+                    environmentId,
+                    input: {
+                      cacheKey: scope,
+                      // Newer preview revisions refresh patches read under an older one.
+                      preview: { cwd, sourceKind: lazySource.kind },
+                      request: {
+                        cwd,
+                        ...(lazySource.baseRef ? { baseRef: lazySource.baseRef } : {}),
+                        ...(lazySource.mergeBase ? { mergeBase: lazySource.mergeBase } : {}),
+                        file: {
+                          path: file.path,
+                          previousPath: file.previousPath,
+                          ...(file.changeType ? { changeType: file.changeType } : {}),
+                          sourceKind: lazySource.kind,
+                        },
                       },
                     },
-                  },
-                })
-              : null,
+                  }),
           ),
     [environmentId, cwd, lazySource, indices, scope],
   );
   const parsedQuery = useMemo(
     () =>
-      Atom.family((query: ReturnType<typeof reviewEnvironment.diffFilePatch>) =>
+      Atom.family((query: FilePatchAtom) =>
         Atom.map(query, (result) =>
-          AsyncResult.map(result, (source) => ({
-            source,
-            parsed: buildReviewParsedDiff(source.diff, source.diffHash, messages),
-          })),
+          AsyncResult.map(result, (value) => {
+            const source = value ?? NO_PATCH;
+            return {
+              source,
+              parsed: buildReviewParsedDiff(source.diff, source.diffHash, messages),
+            };
+          }),
         ),
       ),
     [messages],

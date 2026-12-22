@@ -10959,11 +10959,14 @@
   "e8ca66826fa1869f": "显示已更改的文件",
   "2801b4df3a4d8ab8": "选择差异",
   "7a5d1c9379d91c1d": "最近一轮",
+  "fd60fc60a3065acd": "位置",
+  "a85b47a3f605095c": "提交",
   "7e1351b99dc87a64": "轮次",
   "5278f972c1aa05e9": "仓库",
   "fc09b2c29743bc12": "清除行选择",
   "dcb66ca96253d444": "在输入框中引用选区",
   "d1e9fedec3944e77": "评论选区",
+  "d3cc9d703c9bc46d": "自上次提交以来的更改，包括此会话之外的工作。",
   "2d6b4e67d9dec4b0": "没有可审查的差异",
   "7d35634b7d263808": "此会话没有就绪的轮次差异，工作树差异也为空。",
   "3431477a42a1792e": "此差异为空。",
@@ -10983,6 +10986,19 @@
   "ceaff808ba0d18b9": ["PR #", ["number"], " 审查"],
   "b0de4bd3441de464": "审查",
   "1dfec1c0298657df": "行",
+  "18b7490b049e394e": "附加后的提交",
+  "1bd7b1ed9b418fd2": "附加前的更改",
+  "9ac1793a6d2941fe": "上次快照",
+  "65bf38da0570ca0d": ["自 ", ["ref"], " 以来的提交"],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个提交"]
+      }
+    ]
+  ],
   "c48d0a86cc82958b": "文件预览超出大小限制。计数包含所有更改。",
   "71ad2e0105adec60": "无法显示文件预览。",
   "2c5bf0d0534bc852": "无法加载差异。请选择该文件以重试。",
@@ -13332,7 +13348,6 @@
     " 连接到电脑时，会向 Nostreka AI 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
   ],
   "995e0ac3e7b7edc9": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 Nostreka AI 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -13394,8 +13409,6 @@
   "02f197645a3b43fa": "Incomplete history",
   "a6ad4bd4a7fdbbef": "Locations",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",

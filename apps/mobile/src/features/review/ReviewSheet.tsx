@@ -3,7 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { LegendList } from "@legendapp/list/react-native";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { CommonActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { ReviewSectionItem } from "./reviewModel";
@@ -54,8 +54,8 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
-import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
-import { useReviewCacheForThread } from "./reviewState";
+import { setReviewSelectedSectionId, useReviewCacheForThread } from "./reviewState";
+import type { ReviewLocation } from "./reviewLocations";
 import {
   isNativeReviewDiffDrawEvent,
   type NativeReviewDiffViewHandle,
@@ -88,6 +88,8 @@ function ReviewHeader(
     readonly onSelectRepository: (key: string | null) => void;
     readonly fileFilter: ReturnType<typeof useHideTestFilesPreference>;
     readonly onSelectSection: (sectionId: string) => void;
+    readonly locations: ReadonlyArray<ReviewLocation>;
+    readonly onSelectLocation: (cwd: string) => void;
     readonly onReturnToThread: () => void;
   },
 ) {
@@ -161,6 +163,36 @@ function ReviewHeader(
                       },
                     ],
                   },
+                  ...(props.locations.length > 1
+                    ? [
+                        {
+                          id: "locations",
+                          title: gt({ context: "repository checkout" })`Location`,
+                          items: props.locations.map((location) => ({
+                            id: `location:${location.cwd}`,
+                            title: [location.name, location.branch].filter(Boolean).join(" · "),
+                            subtitle: location.cwd,
+                            selected: location.cwd === props.selectedThreadCwd,
+                            onPress: () => props.onSelectLocation(location.cwd),
+                          })),
+                        },
+                      ]
+                    : []),
+                  ...(props.sectionMenu.commits.length > 0
+                    ? [
+                        {
+                          id: "commits",
+                          title: gt`Commits`,
+                          items: props.sectionMenu.commits.map((section) => ({
+                            id: `section:${section.id}`,
+                            title: section.title,
+                            subtitle: section.subtitle ?? undefined,
+                            selected: section.id === props.selectedSection?.id,
+                            onPress: () => props.onSelectSection(section.id),
+                          })),
+                        },
+                      ]
+                    : []),
                   ...(props.sectionMenu.turns.length > 0
                     ? [
                         {
@@ -508,12 +540,14 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const isEnvironmentReady = environment.presentation?.connection.phase === "connected";
   const { draftMessage, draftContext } = useThreadDraftForThread({ environmentId, threadId });
   const reviewCache = useReviewCacheForThread({ environmentId, threadId });
-  const { selectedThreadCwd: defaultCwd } = useSelectedThreadWorktree();
-  const selectedThreadCwd = props.route.params.cwd ?? defaultCwd;
   const topContentInset = useContentTopInset();
   const bottomContentInset = useSheetContentBottomInset();
 
   const {
+    cwd: selectedThreadCwd,
+    location,
+    locations,
+    limits,
     error,
     reviewSections,
     selectedSection,
@@ -652,6 +686,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
     reportShowcaseSceneRendered({ scene: "review", themeId: nativeBridge.themeId });
   };
 
+  const handleSelectLocation = (cwd: string) => {
+    if (cwd === selectedThreadCwd || reviewCache.threadKey === null) return;
+    setReviewSelectedSectionId(reviewCache.threadKey, null);
+    navigation.dispatch(CommonActions.setParams({ cwd }));
+  };
   const handleSelectRepository = (key: string | null) => {
     commentSelection.clearSelection();
     setRepositorySelection(
@@ -751,6 +790,35 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const listHeader = (() => {
     const children: ReactElement[] = [];
 
+    if (location && selectedSection) {
+      const turn = selectedSection.kind === "turn";
+      const details = [
+        turn || selectedSection.kind === "commits" ? selectedSection.subtitle : null,
+        selectedSection.kind === "working-tree"
+          ? gt`Changes since the last commit, including work outside this thread.`
+          : null,
+        ...(selectedSection.kind === "commits"
+          ? [location.incomplete ? gt`Incomplete history` : null, ...limits]
+          : []),
+      ].filter(Boolean);
+      children.push(
+        <ContentBand key="review-scope">
+          {turn ? null : (
+            <Text selectable className="text-xs leading-normal text-foreground">
+              {[environment.presentation?.entry.target.label, location.branch, location.cwd]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          )}
+          {details.length > 0 ? (
+            <Text className="text-xs leading-normal text-foreground-muted">
+              {details.join(" · ")}
+            </Text>
+          ) : null}
+        </ContentBand>,
+      );
+    }
+
     if (error) {
       children.push(
         <ContentBand key="review-error">
@@ -841,6 +909,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
         fileFilter={fileFilter}
         onRefresh={handlePullToRefresh}
         onSelectSection={selectSection}
+        locations={locations}
+        onSelectLocation={handleSelectLocation}
         onReturnToThread={handleReturnToThread}
       />
 

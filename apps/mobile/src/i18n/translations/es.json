@@ -11989,11 +11989,14 @@
   "e8ca66826fa1869f": "Mostrar archivos modificados",
   "2801b4df3a4d8ab8": "Seleccionar diff",
   "7a5d1c9379d91c1d": "Último turno",
+  "fd60fc60a3065acd": "Ubicación",
+  "a85b47a3f605095c": "Commits",
   "7e1351b99dc87a64": "Turno",
   "5278f972c1aa05e9": "Repositorio",
   "fc09b2c29743bc12": "Borrar selección de líneas",
   "dcb66ca96253d444": "Citar selección en el cuadro de mensaje",
   "d1e9fedec3944e77": "Comentar la selección",
+  "d3cc9d703c9bc46d": "Cambios desde el último commit, incluido el trabajo ajeno a este hilo.",
   "2d6b4e67d9dec4b0": "No hay diffs de revisión",
   "7d35634b7d263808": "Este hilo no tiene diffs de turno listos y el diff del worktree está vacío.",
   "3431477a42a1792e": "Este diff está vacío.",
@@ -12013,6 +12016,20 @@
   "ceaff808ba0d18b9": ["Revisión de la PR #", ["number"]],
   "b0de4bd3441de464": "Revisión",
   "1dfec1c0298657df": "línea",
+  "18b7490b049e394e": "Commits desde que se adjuntó",
+  "1bd7b1ed9b418fd2": "Cambios anteriores a adjuntarlo",
+  "9ac1793a6d2941fe": "Última instantánea",
+  "65bf38da0570ca0d": ["Commits desde ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit"],
+        "other": [["count"], " commits"]
+      }
+    ]
+  ],
   "c48d0a86cc82958b": "La vista previa del archivo supera el límite de tamaño. Los recuentos incluyen todos los cambios.",
   "71ad2e0105adec60": "No se pudo mostrar la vista previa del archivo.",
   "2c5bf0d0534bc852": "No se pudo cargar el diff. Selecciona el archivo para reintentarlo.",
@@ -14488,7 +14505,6 @@
     ", envía al equipo de Nostreka AI cuánto tardó cada paso, el tipo de error, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
   ],
   "995e0ac3e7b7edc9": "Cuando la app falla o encuentra un error, envía al equipo de Nostreka AI el mensaje de error, la traza de la pila, la versión de la app y el modelo y la versión del sistema del dispositivo. Cada inicio también envía tiempos de arranque. Los informes llevan un ID aleatorio para esta instalación.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14550,8 +14566,6 @@
   "02f197645a3b43fa": "Incomplete history",
   "a6ad4bd4a7fdbbef": "Locations",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",

@@ -4,7 +4,6 @@ import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  type ConversationRangeDiffInput,
   type EnvironmentId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -72,80 +71,6 @@ function Action({
   );
 }
 
-function Changes({
-  environmentId,
-  threadId,
-}: {
-  environmentId: EnvironmentId;
-  threadId: ThreadId;
-}) {
-  const gt = useGT();
-  const colors = useLandscapeColors();
-  const [range, setRange] = useState<ConversationRangeDiffInput | null>(null);
-  const changes = useEnvironmentQuery(api.changes({ environmentId, input: { threadId } }));
-  const patch = useEnvironmentQuery(range ? api.rangeDiff({ environmentId, input: range }) : null);
-  if (range)
-    return (
-      <>
-        <Action label={gt`Back to changes`} onPress={() => setRange(null)} />
-        {patch.data?.truncated ? (
-          <Text style={{ color: colors.question }}>{gt`Partial diff`}</Text>
-        ) : null}
-        <Text selectable style={{ color: colors.text, fontSize: 13 }}>
-          {patch.error ??
-            patch.data?.diff ??
-            (patch.isSuccess ? gt`Diff unavailable` : gt`Loading…`)}
-        </Text>
-      </>
-    );
-  return (
-    <>
-      <Action label={gt`Refresh`} onPress={changes.refresh} />
-      {changes.error || !changes.data?.repositories.length ? (
-        <Text style={{ color: colors.muted }}>
-          {changes.error ?? (changes.isSuccess ? gt`No changes` : gt`Loading…`)}
-        </Text>
-      ) : null}
-      {changes.data?.limits.map((limit) => (
-        <Text key={limit} style={{ color: colors.question }}>
-          {limit}
-        </Text>
-      ))}
-      {changes.data?.repositories.map((repo) => (
-        <View key={repo.id} style={{ gap: 8 }}>
-          <Text style={{ fontWeight: "600", fontSize: 18, color: colors.text }}>{repo.name}</Text>
-          {repo.locations.map((location) => (
-            <View key={location.threadId + location.locationId}>
-              <Text selectable style={{ color: colors.muted }}>
-                {[location.branch, location.cwd, location.availability].filter(Boolean).join(" · ")}
-              </Text>
-              {location.coverage.hasCoverageGaps || location.coverage.error ? (
-                <Text style={{ color: colors.question }}>
-                  {location.coverage.error ?? gt`Incomplete history`}
-                </Text>
-              ) : null}
-              {location.ranges.map((item) => (
-                <Action
-                  key={item.id}
-                  label={item.title}
-                  onPress={() =>
-                    setRange({
-                      threadId,
-                      locationId: location.locationId,
-                      fromCommit: item.fromCommit,
-                      toCommit: item.toCommit,
-                    })
-                  }
-                />
-              ))}
-            </View>
-          ))}
-        </View>
-      ))}
-    </>
-  );
-}
-
 export function useProLocations(
   environmentId: EnvironmentId | null,
   threadId: string | null,
@@ -193,7 +118,7 @@ export function ProTools({
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
-  const [panel, setPanel] = useState<"locations" | "changes" | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const { locations, attachments, active, cwd, setSelected } = workspace;
   const retry = useAtomCommand(api.retry);
   const allowed = useAtomValue(api.retry.permissionAtom(environmentId));
@@ -214,28 +139,13 @@ export function ProTools({
         .join(" · "),
       onPress: () => {
         locations.refresh();
-        setPanel("locations");
+        setChoosing(true);
       },
     });
   }
-  const review = findAppBarMenuItem(items, "git-review");
-  if (review && !review.disabled) {
-    more.push(review);
-  } else {
-    more.push({
-      id: "git-review",
-      title: gt`Review`,
-      icon: "doc.text",
-      disabled: targeting || !read || !cwd,
-      onPress: () =>
-        navigation.navigate("ThreadReview", {
-          ...target,
-          ...(active ? { cwd: active.location.cwd } : {}),
-        }),
-    });
-  }
+  // The Changes button opens the same review.
   more.push(...items.filter((item) => item.id !== "git-review"));
-  const close = () => setPanel(null);
+  const close = () => setChoosing(false);
   const openTerminal = () => {
     if (!cwd) return;
     if (!active) {
@@ -269,14 +179,14 @@ export function ProTools({
             paddingHorizontal: 9,
           }}
         >
-          {locations.data ? (
-            <Action
-              icon="file.diff"
-              label={gt`Changes`}
-              disabled={!read}
-              onPress={() => setPanel("changes")}
-            />
-          ) : null}
+          <Action
+            icon="file.diff"
+            label={gt`Changes`}
+            disabled={targeting || !read || (!cwd && !locations.data)}
+            onPress={() =>
+              navigation.navigate("ThreadReview", { ...target, ...(cwd ? { cwd } : {}) })
+            }
+          />
           <Action
             icon="folder"
             label={gt`Files`}
@@ -324,7 +234,7 @@ export function ProTools({
           </View>
         </Menu>
       </View>
-      {panel ? (
+      {choosing ? (
         <Modal onRequestClose={close} animationType="none">
           <SafeAreaView style={{ flex: 1, paddingHorizontal: 16, backgroundColor: colors.paper }}>
             <View
@@ -335,71 +245,65 @@ export function ProTools({
               }}
             >
               <Text style={{ fontSize: 20, fontWeight: "600", color: colors.text }}>
-                {panel === "locations" ? gt`Locations` : gt`Changes`}
+                {gt`Locations`}
               </Text>
               <Action label={gt`Close`} onPress={close} />
             </View>
             <ScrollView contentContainerStyle={{ gap: 16, paddingVertical: 16 }}>
-              {panel === "changes" ? (
-                <Changes {...target} />
-              ) : (
-                <>
-                  <Action label={gt`Refresh`} onPress={locations.refresh} />
-                  {locations.error ? (
-                    <Text style={{ color: colors.question }}>{locations.error}</Text>
+              <Action label={gt`Refresh`} onPress={locations.refresh} />
+              {locations.error ? (
+                <Text style={{ color: colors.question }}>{locations.error}</Text>
+              ) : null}
+              {attachments.map((item) => (
+                <Pressable
+                  key={item.attachment.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: item === active }}
+                  onPress={() => {
+                    setSelected(item.location.id);
+                    close();
+                  }}
+                  style={{ gap: 6, paddingVertical: 8 }}
+                >
+                  <Text
+                    style={{
+                      color: item === active ? colors.accent : colors.text,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {[
+                      item.repository?.displayName ?? item.location.cwd.split("/").pop(),
+                      item.branch,
+                      item.attachment.role === "working"
+                        ? gt({ context: "editable repository location" })`Working`
+                        : gt`Reference`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
+                </Pressable>
+              ))}
+              {!attachments.length && !operations.length && !locations.error ? (
+                <Text style={{ color: colors.muted }}>{gt`No attached locations`}</Text>
+              ) : null}
+              {operations.map((item) => (
+                <View key={item.commandId}>
+                  <Text style={{ color: colors.text }}>{item.error ?? item.status}</Text>
+                  {item.status === "failed" ? (
+                    <Action
+                      label={gt`Retry`}
+                      disabled={!allowed}
+                      onPress={() =>
+                        void retry({
+                          environmentId,
+                          input: { threadId, commandId: item.commandId },
+                        })
+                      }
+                    />
                   ) : null}
-                  {attachments.map((item) => (
-                    <Pressable
-                      key={item.attachment.id}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: item === active }}
-                      onPress={() => {
-                        setSelected(item.location.id);
-                        close();
-                      }}
-                      style={{ gap: 6, paddingVertical: 8 }}
-                    >
-                      <Text
-                        style={{
-                          color: item === active ? colors.accent : colors.text,
-                          fontWeight: "600",
-                        }}
-                      >
-                        {[
-                          item.repository?.displayName ?? item.location.cwd.split("/").pop(),
-                          item.branch,
-                          item.attachment.role === "working"
-                            ? gt({ context: "editable repository location" })`Working`
-                            : gt`Reference`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
-                      <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
-                    </Pressable>
-                  ))}
-                  {!attachments.length && !operations.length && !locations.error ? (
-                    <Text style={{ color: colors.muted }}>{gt`No attached locations`}</Text>
-                  ) : null}
-                  {operations.map((item) => (
-                    <View key={item.commandId}>
-                      <Text style={{ color: colors.text }}>{item.error ?? item.status}</Text>
-                      {item.status === "failed" ? (
-                        <Action
-                          label={gt`Retry`}
-                          disabled={!allowed}
-                          onPress={() =>
-                            void retry({
-                              environmentId,
-                              input: { threadId, commandId: item.commandId },
-                            })
-                          }
-                        />
-                      ) : null}
-                    </View>
-                  ))}
-                </>
-              )}
+                </View>
+              ))}
             </ScrollView>
           </SafeAreaView>
         </Modal>

@@ -12013,11 +12013,14 @@
   "e8ca66826fa1869f": "Geänderte Dateien anzeigen",
   "2801b4df3a4d8ab8": "Diff auswählen",
   "7a5d1c9379d91c1d": "Letzte Runde",
+  "fd60fc60a3065acd": "Speicherort",
+  "a85b47a3f605095c": "Commits",
   "7e1351b99dc87a64": "Runde",
   "5278f972c1aa05e9": "Repository",
   "fc09b2c29743bc12": "Zeilenauswahl aufheben",
   "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
   "d1e9fedec3944e77": "Auswahl kommentieren",
+  "d3cc9d703c9bc46d": "Änderungen seit dem letzten Commit, auch solche von außerhalb dieses Threads.",
   "2d6b4e67d9dec4b0": "Keine Review-Diffs",
   "7d35634b7d263808": "Dieser Thread hat keine fertigen Diffs der Runden und der Worktree-Diff ist leer.",
   "3431477a42a1792e": "Dieser Diff ist leer.",
@@ -12037,6 +12040,20 @@
   "ceaff808ba0d18b9": ["Review von PR #", ["number"]],
   "b0de4bd3441de464": "Review",
   "1dfec1c0298657df": "Zeile",
+  "18b7490b049e394e": "Commits seit dem Anhängen",
+  "1bd7b1ed9b418fd2": "Änderungen vor dem Anhängen",
+  "9ac1793a6d2941fe": "Letzter Snapshot",
+  "65bf38da0570ca0d": ["Commits seit ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Commit"],
+        "other": [["count"], " Commits"]
+      }
+    ]
+  ],
   "c48d0a86cc82958b": "Die Dateivorschau überschreitet die Größenbegrenzung. Die Zahlen umfassen alle Änderungen.",
   "71ad2e0105adec60": "Die Dateivorschau konnte nicht angezeigt werden.",
   "2c5bf0d0534bc852": "Diff konnte nicht geladen werden. Wähle die Datei, um es erneut zu versuchen.",
@@ -14526,7 +14543,6 @@
     " eine Verbindung zu einem Computer herstellt, sendet sie dem Nostreka AI-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
   ],
   "995e0ac3e7b7edc9": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das T3-Code-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14588,8 +14604,6 @@
   "02f197645a3b43fa": "Incomplete history",
   "a6ad4bd4a7fdbbef": "Locations",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",

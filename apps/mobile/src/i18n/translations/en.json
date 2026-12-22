@@ -11797,11 +11797,14 @@
   "e8ca66826fa1869f": "Show changed files",
   "2801b4df3a4d8ab8": "Select diff",
   "7a5d1c9379d91c1d": "Latest turn",
+  "fd60fc60a3065acd": "Location",
+  "a85b47a3f605095c": "Commits",
   "7e1351b99dc87a64": "Turn",
   "5278f972c1aa05e9": "Repository",
   "fc09b2c29743bc12": "Clear line selection",
   "dcb66ca96253d444": "Quote selection in composer",
   "d1e9fedec3944e77": "Comment on selection",
+  "d3cc9d703c9bc46d": "Changes since the last commit, including work outside this thread.",
   "2d6b4e67d9dec4b0": "No review diffs",
   "7d35634b7d263808": "This thread has no ready turn diffs and the worktree diff is empty.",
   "3431477a42a1792e": "This diff is empty.",
@@ -11822,6 +11825,20 @@
   "ceaff808ba0d18b9": ["PR #", ["number"], " review"],
   "b0de4bd3441de464": "Review",
   "1dfec1c0298657df": "line",
+  "18b7490b049e394e": "Commits since attach",
+  "1bd7b1ed9b418fd2": "Changes before attach",
+  "9ac1793a6d2941fe": "Last snapshot",
+  "65bf38da0570ca0d": ["Commits since ", ["ref"]],
+  "c7a5ce82a5328a00": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit"],
+        "other": [["count"], " commits"]
+      }
+    ]
+  ],
   "c48d0a86cc82958b": "File preview exceeds the size limit. Counts include all changes.",
   "71ad2e0105adec60": "Could not display file preview.",
   "2c5bf0d0534bc852": "Could not load diff. Select the file to retry.",
@@ -14268,7 +14285,6 @@
     ", it sends the Nostreka team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
   ],
   "995e0ac3e7b7edc9": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the Nostreka team. Each launch also sends startup timings. Reports carry a random ID for this install.",
-  "80eea8bf570080ab": "Review",
   "cbc8c349c33c0b8b": "More",
   "6e35f9ef9bf19209": "Reference",
   "0b1aed47e0f18560": "No attached locations",
@@ -14330,8 +14346,6 @@
   "02f197645a3b43fa": "Incomplete history",
   "a6ad4bd4a7fdbbef": "Locations",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-  "7f99ddf764e1c1fd": "Back to changes",
-  "2d7d1b0c9cbc05bf": "Partial diff",
   "d3c19fd240e2519d": "Can operate",
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
