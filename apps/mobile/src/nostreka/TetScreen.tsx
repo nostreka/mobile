@@ -14,8 +14,8 @@ import { brandHeading } from "../components/brandAssets";
 import { ComposerAttachmentStrip } from "../components/ComposerAttachmentStrip";
 import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
-import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { ComposerAttachmentButton } from "../features/threads/ComposerAttachmentButton";
+import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
 import {
   pickComposerFiles,
   pickComposerMedia,
@@ -30,6 +30,7 @@ import { notificationRequestAtom } from "../state/threads";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { TetAvatar, workingTopic } from "./TetAvatar";
 import {
+  backgroundConsultations,
   conversationRows,
   isTetRejection,
   matterNeedsReply,
@@ -39,7 +40,7 @@ import {
   type TetThreadRef,
 } from "./tetClient";
 import { Action, QuestionFields, useQuestionDraft, styles } from "./TetControls";
-import { TetHelperReply } from "./TetHelperReply";
+import { TetConsultation, TetHelperReply } from "./TetHelperReply";
 import { TetHelpers } from "./TetHelpers";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import { TetMessage } from "./TetMessage";
@@ -197,11 +198,15 @@ export function TetScreen() {
   };
   const list = useRef<LegendListRef>(null);
   const activity = useActivityLabel(page?.activity);
-  const select = useSelectWorkspaceDetail();
-  const [helpers, setHelpers] = useState<{ target?: string; focused?: boolean } | null>(null);
-  const openThread = ({ environmentId, threadId }: TetThreadRef) => {
+  const openLinkedThread = useOpenLinkedThread();
+  const [helpers, setHelpers] = useState<{
+    target?: string;
+    focused?: boolean;
+    background?: ReadonlySet<string>;
+  } | null>(null);
+  const openThread = (thread: TetThreadRef) => {
     setHelpers(null);
-    select({ name: "Thread", params: { environmentId, threadId } });
+    openLinkedThread(thread);
   };
   const attach = async (
     pick: (options: { existingCount: number; resizeImages: boolean }) => Promise<{
@@ -260,9 +265,14 @@ export function TetScreen() {
       ? target.requestId
       : undefined;
   const rows = page ? conversationRows(page, contact.matters, catalog?.integrationActions) : [];
+  const background =
+    live && page && contact.workReady ? backgroundConsultations(page, contact.matters) : [];
+  const topic = (background.length === 1 && background[0]?.title) || String(background.length);
   const waiting = page ? contact.matters.filter(matterNeedsReply).length : 0;
   const working = page
-    ? contact.matters.filter((matter) => matter.state === "working" && !matter.stopping).length
+    ? contact.matters.filter(
+        (matter) => !matter.consultation && matter.state === "working" && !matter.stopping,
+      ).length
     : 0;
   const card =
     requestId && contact.workReady
@@ -301,19 +311,46 @@ export function TetScreen() {
           offline={linked && !denied && (grant === "offline" || contact.status === "offline")}
           size={34}
         />
-        <View style={{ flex: 1 }}>
-          <Text
-            style={[brandHeading, { color: colors.text, fontSize: 16.25, letterSpacing: -0.52 }]}
-          >
-            {name}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.night ? "#f3f6ff" : "#243d61", fontSize: 11.75, marginTop: 3 }}
-          >
-            {status}
-          </Text>
-        </View>
+        <Pressable
+          style={{ flex: 1, minHeight: 44, justifyContent: "center" }}
+          disabled={!background.length}
+          accessibilityRole={background.length ? "button" : "header"}
+          onPress={() =>
+            setHelpers(
+              background.length === 1
+                ? { target: background[0]!.id }
+                : { background: new Set(background.map((matter) => matter.id)) },
+            )
+          }
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text
+              style={[brandHeading, { color: colors.text, fontSize: 16.25, letterSpacing: -0.52 }]}
+            >
+              {name}
+            </Text>
+            {background.length && (page?.running || page?.readOnly || page?.archived) ? (
+              <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12, flexShrink: 1 }}>
+                {status}
+              </Text>
+            ) : null}
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                color: colors.night ? "#f3f6ff" : "#243d61",
+                fontSize: 11.75,
+                flexShrink: 1,
+              }}
+            >
+              {background.length ? gt`In the background · ${{ topic }}` : status}
+            </Text>
+            {background.length ? (
+              <SymbolView name="chevron.down" size={11} tintColor={colors.text} />
+            ) : null}
+          </View>
+        </Pressable>
         {linked ? (
           <Pressable
             style={styles.action}
@@ -361,7 +398,14 @@ export function TetScreen() {
           ) : undefined
         }
         renderItem={({ item }) =>
-          "reply" in item ? (
+          "consultation" in item ? (
+            <TetConsultation
+              matter={item.consultation}
+              disabled={!live}
+              openThread={() => item.consultation.thread && openThread(item.consultation.thread)}
+              showHelper={() => setHelpers({ target: item.consultation.id })}
+            />
+          ) : "reply" in item ? (
             <TetHelperReply
               row={item}
               disabled={!live}
@@ -389,7 +433,13 @@ export function TetScreen() {
       />
       {helpers && threadId ? (
         <TetHelpers
-          matters={contact.matters}
+          matters={
+            helpers.background
+              ? contact.matters.filter(
+                  (matter) => helpers.background?.has(matter.id) && matter.thread,
+                )
+              : contact.matters
+          }
           target={helpers.target}
           focused={helpers.focused === true}
           threadId={threadId}

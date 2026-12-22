@@ -245,6 +245,12 @@ export interface TetMatter {
   readonly spaceId: string;
   readonly state: string;
   readonly cardAt?: number;
+  /** Stable across status changes and follow-ups, unlike cardAt. */
+  readonly startedAt?: number;
+  readonly originMessageId?: string;
+  readonly consultation?: true;
+  readonly brief?: string;
+  readonly replyPending?: true;
   readonly canStop: boolean;
   readonly thread?: TetThreadRef;
   readonly title?: string;
@@ -307,19 +313,40 @@ export function matterDraftKey(threadId: string, matter: TetMatter) {
 export const matterNeedsReply = (matter: TetMatter) =>
   !matter.stopping && ["question", "approval", "takeover"].includes(matter.state);
 
+export function backgroundConsultations(page: TetContactPage, matters: readonly TetMatter[]) {
+  const questions = page.messages.filter((message) => message.role === "user" && !message.eventId);
+  const latest = questions.pop();
+  if (!latest) return [];
+  const previous = new Set(questions.map((message) => message.id));
+  return matters.filter(
+    (matter) =>
+      matter.thread &&
+      matter.consultation &&
+      !matter.added &&
+      matter.originMessageId &&
+      (previous.has(matter.originMessageId) ||
+        (page.hasOlder &&
+          matter.originMessageId !== latest.id &&
+          matter.startedAt !== undefined &&
+          matter.startedAt < Date.parse(latest.createdAt))) &&
+      (matter.replyPending || !["done", "cancelled", "failed"].includes(matter.state)),
+  );
+}
+
 export type TetConversationRow =
   | TetContactMessage
+  | { readonly id: string; readonly consultation: TetMatter }
   | {
       readonly id: string;
       readonly matter: TetMatter;
-      readonly reply: TetHelperAnswer;
+      readonly reply: TetHelperAnswer | undefined;
       readonly followUps: ReadonlyArray<TetHelperAnswer | TetOwnFollowUp>;
     }
   | { readonly id: string; readonly action: TetIntegrationAction };
 
 /**
- * Only what a helper delivered joins the conversation; its changing state belongs in Helpers.
- * The first answer anchors the exchange, so a follow-up never moves it past Tet's later messages.
+ * A consultation belongs to the question. Other jobs stay where they started,
+ * or at their first published answer for jobs predating startedAt.
  */
 export function conversationRows(
   page: Pick<TetContactPage, "messages" | "hasOlder">,
@@ -328,23 +355,35 @@ export function conversationRows(
 ): ReadonlyArray<TetConversationRow> {
   const start = page.hasOlder ? Date.parse(page.messages[0]?.createdAt ?? "") : -Infinity;
   const events: Array<{ at: number; row: TetConversationRow }> = [];
+  const consultations = new Map<string, TetMatter[]>();
   for (const action of actions) {
     const at = Date.parse(action.createdAt);
     if ("summary" in action && (at >= start || action.status === "pending"))
       events.push({ at, row: { id: `integration/${action.id}`, action } });
   }
   for (const matter of matters) {
+    if (!matter.thread) continue;
+    if (matter.consultation && !matter.added) {
+      if (matter.originMessageId) {
+        const group = consultations.get(matter.originMessageId) ?? [];
+        group.push(matter);
+        consultations.set(matter.originMessageId, group);
+      }
+      continue;
+    }
     const replies = matter.replies ?? [];
     const first = replies.findIndex((reply) => !reply.own);
     const reply = replies[first];
-    if (!matter.thread || !reply || reply.own || reply.at < start) continue;
+    const startedAt = matter.adopted ? undefined : matter.startedAt;
+    const at = startedAt ?? reply?.at;
+    if (at === undefined || at < start || reply?.own) continue;
     events.push({
-      at: reply.at,
+      at,
       row: {
-        id: reply.id,
+        id: startedAt === undefined && reply ? reply.id : `job/${matter.id}`,
         matter,
-        reply,
-        followUps: matter.added ? [] : replies.slice(first + 1),
+        reply: matter.added ? undefined : reply,
+        followUps: !reply || matter.added ? [] : replies.slice(first + 1),
       },
     });
   }
@@ -355,6 +394,11 @@ export function conversationRows(
     const at = Date.parse(message.createdAt);
     while (events[next] && events[next]!.at < at) rows.push(events[next++]!.row);
     rows.push(message);
+    if (message.role === "user" && !message.eventId) {
+      for (const consultation of consultations.get(message.id) ?? []) {
+        rows.push({ id: `job/${consultation.id}`, consultation });
+      }
+    }
   }
   return rows.concat(events.slice(next).map((event) => event.row));
 }
@@ -1060,7 +1104,7 @@ export class NostrekaTetClient {
       page: previous.spaceId === spaceId ? previous.page : null,
       loadingOlder: false,
     });
-    watch(undefined, false);
+    watch(this.#snapshot.contact.page?.messages[0]?.id, false);
     return {
       stop,
       older: () => {
