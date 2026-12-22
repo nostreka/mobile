@@ -302,6 +302,16 @@ export function TetScreen() {
             {status}
           </Text>
         </View>
+        {linked ? (
+          <Pressable
+            style={styles.action}
+            accessibilityLabel={gt`Reminders`}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("TetReminders")}
+          >
+            <SymbolView name="calendar.badge.clock" size={20} tintColor={colors.text} />
+          </Pressable>
+        ) : null}
       </Landscape>
       {!linked || denied ? (
         <View style={{ paddingTop: TRAVEL }}>

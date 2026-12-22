@@ -1,4 +1,6 @@
+import { useNavigation } from "@react-navigation/native";
 import { push } from "../../nostreka/notifications";
+import type { PushRegistration } from "../../nostreka/pushRegistration";
 import { NOSTREKA_CONNECT, NOSTREKA_NAME } from "../../components/brandAssets";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { getMessages, msg, useGT, useMessages } from "gt-react-native";
@@ -12,6 +14,7 @@ import {
 import { readEnvironmentScope } from "../../state/session";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAuth } from "@clerk/expo";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
@@ -194,7 +197,7 @@ function useNotificationsReady(): boolean {
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
-  if (push) return <ConnectNotificationsScreen />;
+  if (push) return <ConnectNotificationsScreen push={push} />;
   if (!hasCloudPublicConfig()) {
     return (
       <SettingsScreen title={gt`Notifications`}>
@@ -213,8 +216,39 @@ export function SettingsNotificationsRouteScreen() {
   return <ConfiguredSettingsNotificationsRouteScreen />;
 }
 
-function ConnectNotificationsScreen() {
+function PushRegistrationRow({ push }: { readonly push: PushRegistration }) {
   const gt = useGT();
+  const state = useSyncExternalStore(push.subscribe, push.getState);
+  const labels = {
+    disconnected: gt`Not connected to ${{ product: NOSTREKA_CONNECT }}`,
+    registering: gt`Setting up…`,
+    registered: gt`Ready`,
+    off: gt`Not set up`,
+    conflict: gt`This phone is still registered with another account. Remove it from that account first, then try again.`,
+    failed: gt`Could not set up notifications`,
+  };
+  const retry = state === "off" || state === "conflict" || state === "failed";
+  return (
+    <>
+      <ListRowLayout
+        icon={retry || state === "disconnected" ? "exclamationmark.triangle" : "iphone"}
+        label={gt`Notifications on this phone`}
+        description={labels[state]}
+      />
+      {retry ? (
+        <SettingsRow
+          icon="arrow.clockwise"
+          label={gt`Try again`}
+          onPress={() => void push.refresh()}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ConnectNotificationsScreen({ push }: { readonly push: PushRegistration }) {
+  const gt = useGT();
+  const navigation = useNavigation();
   const permission = useAtomValue(notificationStatusAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const save = useAtomCommand(saveMobilePreferences);
@@ -241,6 +275,7 @@ function ConnectNotificationsScreen() {
             disabled={permission === "checking"}
             onPress={() => void Linking.openSettings()}
           />
+          {permission === "enabled" ? <PushRegistrationRow push={push} /> : null}
           <SettingsSwitchRow
             icon="checkmark.circle"
             label={gt`Notify me when an agent finishes`}
@@ -250,6 +285,15 @@ function ConnectNotificationsScreen() {
               preferences.value.notificationsOnlyWhenNeeded !== true
             }
             onValueChange={(enabled) => void save({ notificationsOnlyWhenNeeded: !enabled })}
+          />
+        </SettingsSection>
+        <SettingsSection
+          footer={gt`Quiet hours cover Tet's messages. Notifications from agent threads still arrive.`}
+        >
+          <SettingsRow
+            icon="moon"
+            label={gt`Tet's quiet hours`}
+            onPress={() => navigation.navigate("TetReminders", { section: "quiet-hours" })}
           />
         </SettingsSection>
       </ScrollView>
