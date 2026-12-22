@@ -28,7 +28,7 @@ import { uuidv4 } from "../lib/uuid";
 import { appAtomRegistry } from "../state/atom-registry";
 import { notificationRequestAtom, tetHelperRequestAtom } from "../state/threads";
 import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
-import { TetAvatar } from "./TetAvatar";
+import { TetAvatar, workingTopic } from "./TetAvatar";
 import {
   conversationRows,
   isTetRejection,
@@ -321,7 +321,16 @@ export function TetScreen({
         >
           <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
-        <TetAvatar page={page} size={26} />
+        <TetAvatar
+          waiting={!!page?.requests.length}
+          running={page?.running}
+          topic={page?.presence?.topic}
+          job={page ? workingTopic(contact.matters) : undefined}
+          failed={!!page?.presence?.failed}
+          typing={text.trim().length > 0}
+          offline={linked && !denied && (grant === "offline" || contact.status === "offline")}
+          size={34}
+        />
         <View style={{ flex: 1 }}>
           <Text
             style={[brandHeading, { color: colors.text, fontSize: 16.25, letterSpacing: -0.52 }]}

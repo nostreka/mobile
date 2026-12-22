@@ -93,6 +93,12 @@ export interface TetCatalog {
   readonly contact?: TetSeszatRef | null;
   readonly contactLastMessageAt?: string;
   readonly contactWaiting?: boolean;
+  /** Tet's own turn, the emoji of its current tool, and the emoji of work a helper is doing. */
+  readonly contactPresence?: {
+    readonly running?: boolean;
+    readonly topic?: string;
+    readonly job?: string;
+  };
   readonly waitingJobs?: ReadonlyArray<
     TetThreadRef & { readonly spaceId: string; readonly title?: string }
   >;
@@ -168,6 +174,8 @@ export interface TetContactPage {
   readonly running: boolean;
   /** What Tet is doing: a known key such as `web_search`, or its own words. */
   readonly activity?: string;
+  /** What the avatar shows: one emoji for the current tool, and the last run if it failed. */
+  readonly presence?: { readonly topic?: string; readonly failed?: string };
   /** The running reply; `stopTet` takes it. */
   readonly steerRunId?: string;
   readonly readOnly: boolean;
@@ -266,6 +274,8 @@ export interface TetMatter {
   readonly canStop: boolean;
   readonly thread?: TetThreadRef;
   readonly title?: string;
+  /** Chosen by Tet for what the work is about. */
+  readonly emoji?: string;
   readonly runId?: string;
   readonly stopping?: boolean;
   readonly request?:

@@ -30,12 +30,11 @@ import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
-import { TET_CONTACT_KEY } from "./offlineWindow";
 import { TetAvatar } from "./TetAvatar";
 import { TetDecision } from "./TetDecision";
 import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
-import { useHiddenTetThreads, useOfflineWindow, useReading, useThreadSpaces } from "./useReading";
+import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
 import { ProjectLink } from "./TetProject";
 import { Menu } from "../components/ui/Menu";
@@ -49,13 +48,13 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const colors = useLandscapeColors();
   const name = "Tet";
-  const window = useOfflineWindow();
   const gt = useGT();
   const now = useNowMinuteMs(true);
   // Tasks and requests from private Spaces are not in the conversation this opens.
   const waiting = tetWaiting(snapshot, now).filter(
     (item) => item.kind !== "decision" && !(item.kind === "action" && item.masked),
   ).length;
+  const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
   return (
     <Pressable
       accessibilityRole="button"
@@ -64,13 +63,11 @@ function TetButton({ onPress }: { onPress: () => void }) {
       style={styles.button}
     >
       <TetAvatar
-        page={
-          snapshot.grant === "none" ||
-          snapshot.contact.status === "denied" ||
-          window.environments.get(TET_CONTACT_KEY)?.expired !== false
-            ? null
-            : snapshot.contact.page
-        }
+        waiting={waiting > 0}
+        running={presence?.running}
+        topic={presence?.topic}
+        job={presence?.job}
+        offline={snapshot.grant === "offline"}
       />
       <Text style={{ color: colors.text, fontWeight: "600" }}>{name}</Text>
       {waiting ? (
