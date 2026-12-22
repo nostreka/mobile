@@ -316,7 +316,7 @@ export function TetIntegrationScreen({ route }: StaticScreenProps<{ id: string }
       ) : null}
       {data && entry ? (
         <>
-          <Connection entry={entry} reload={reload} />
+          <Connection entry={entry} builtins={data.builtins} reload={reload} />
           {/* A new revision replaces the form, and with it anything typed into a secret field. */}
           <Settings key={entry.revision} entry={entry} list={data} reload={reload} />
         </>
@@ -325,7 +325,15 @@ export function TetIntegrationScreen({ route }: StaticScreenProps<{ id: string }
   );
 }
 
-function Connection({ entry, reload }: { entry: Integration; reload: () => void }) {
+function Connection({
+  entry,
+  builtins,
+  reload,
+}: {
+  entry: Integration;
+  builtins: IntegrationList["builtins"];
+  reload: () => void;
+}) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
@@ -336,6 +344,7 @@ function Connection({ entry, reload }: { entry: Integration; reload: () => void 
   const [clientSecret, setClientSecret] = useState("");
   const { id, name, kind, source, status, secrets, url, account, setup } = entry;
   const managed = entry.readOnly === true || source === "managed";
+  const canSignIn = !kind || builtins.some((item) => item.kind === kind && item.signIn === true);
   const needsClient = status.state === "needs_client";
   const signedIn = secrets.grant === "set" || secrets.token === "set";
 
@@ -438,7 +447,7 @@ function Connection({ entry, reload }: { entry: Integration; reload: () => void 
             { justifyContent: "flex-start", flexWrap: "wrap", marginLeft: -8 },
           ]}
         >
-          {kind ? null : (
+          {canSignIn ? (
             <Action
               label={signedIn ? gt`Sign in again` : gt({ context: "verb, integration" })`Connect`}
               disabled={busy || (needsClient && !clientId.trim())}
@@ -450,7 +459,7 @@ function Connection({ entry, reload }: { entry: Integration; reload: () => void 
                 )
               }
             />
-          )}
+          ) : null}
           {setup ? null : (
             <Action
               label={gt({ context: "verb, checks an integration" })`Test`}

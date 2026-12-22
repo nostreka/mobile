@@ -59,6 +59,7 @@ export interface IntegrationList {
   readonly builtins: ReadonlyArray<{
     readonly kind: string;
     readonly name: string;
+    readonly signIn?: boolean;
     readonly fields: ReadonlyArray<IntegrationField>;
   }>;
 }
