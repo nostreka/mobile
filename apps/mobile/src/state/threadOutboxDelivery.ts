@@ -1,3 +1,5 @@
+import { withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { nostrekaTetClient } from "../nostreka/tetClient";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { trimMessageText } from "@t3tools/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
@@ -989,6 +991,7 @@ export function createThreadOutboxDelivery(): {
     }
     if (preparedExit.value.status === "abandoned") return;
     const { prepared, persistedMessage, deliveryRevision } = preparedExit.value;
+    yield* Effect.promise(nostrekaTetClient.threadsLoaded);
     if (isEditingQueuedMessage(queuedMessage.messageId)) {
       yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
       return;
@@ -1063,10 +1066,13 @@ export function createThreadOutboxDelivery(): {
           role: "user",
           ...serializeComposerMessageForServer(
             queuedMessage.text,
-            uploadedComposerContext(
-              queuedMessage.context,
-              queuedMessage.attachments,
-              prepared.attachments,
+            withSpaceGuidance(
+              queuedMessage,
+              uploadedComposerContext(
+                queuedMessage.context,
+                queuedMessage.attachments,
+                prepared.attachments,
+              ),
             ),
           ),
           attachments: prepared.attachments,
@@ -1166,6 +1172,7 @@ export function createThreadOutboxDelivery(): {
     }
     if (preparedExit.value.status === "abandoned") return;
     const { prepared, persistedMessage, deliveryRevision } = preparedExit.value;
+    yield* Effect.promise(nostrekaTetClient.threadsLoaded);
     if (isEditingQueuedMessage(queuedMessage.messageId)) {
       yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
       return;
@@ -1257,10 +1264,13 @@ export function createThreadOutboxDelivery(): {
           titleText: queuedMessage.text,
           ...serializeComposerMessageForServer(
             trimMessageText(queuedMessage.text),
-            uploadedComposerContext(
-              queuedMessage.context,
-              queuedMessage.attachments,
-              prepared.attachments,
+            withSpaceGuidance(
+              queuedMessage,
+              uploadedComposerContext(
+                queuedMessage.context,
+                queuedMessage.attachments,
+                prepared.attachments,
+              ),
             ),
           ),
           uploadedAttachments: prepared.attachments,

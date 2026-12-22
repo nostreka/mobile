@@ -63,6 +63,8 @@ interface TetCall {
 /** Every host route of this router throws, so Tet can only use `tetCall`. */
 function makeTetOnlyRouter() {
   const calls = makeQueue<TetCall>();
+  // The change feed runs beside every other call, so tests answer it separately.
+  const changes = makeQueue<TetCall>();
   let count = 0;
   const tetCall = (
     method: string,
@@ -72,9 +74,9 @@ function makeTetOnlyRouter() {
     foreground = false,
   ) =>
     new Promise<{ readonly status: number; readonly data: unknown }>((resolve, reject) => {
-      count++;
+      if (method !== "changes") count++;
       signal?.addEventListener("abort", () => reject(new Error("Aborted.")), { once: true });
-      calls.push({
+      (method === "changes" ? changes : calls).push({
         foreground,
         method,
         spaceId,
@@ -97,6 +99,7 @@ function makeTetOnlyRouter() {
   return {
     router,
     next: calls.next,
+    nextChanges: changes.next,
     get count() {
       return count;
     },
@@ -448,6 +451,7 @@ describe("NostrekaTetClient", () => {
     });
 
     client.start();
+    (await tet.nextChanges()).answer(200, { revision: "r1" });
     const catalog = await tet.next();
     expect(catalog.foreground).toBe(false);
     expect([catalog.method, catalog.spaceId, catalog.params]).toEqual(["catalog", "personal", {}]);
@@ -466,6 +470,9 @@ describe("NostrekaTetClient", () => {
     expect(storage.value).toEqual({
       version: 1,
       threads: [{ environmentId: HOME, threadId: "tet-thread" }],
+      helpers: [],
+      private: [],
+      isolated: [],
     });
 
     const follow = client.followContact();
@@ -505,7 +512,7 @@ describe("NostrekaTetClient", () => {
     });
     await changed;
     const { page: live, matters } = client.getSnapshot().contact;
-    expect(conversationRows(live!, matters).map((row) => row.id)).toEqual(["m2", "m3", "matter/m"]);
+    expect(conversationRows(live!, matters).map((row) => row.id)).toEqual(["m2", "m3"]);
     unchanged.answer(200, { value: { version: "streaming" } });
     const refresh = await tet.next();
     expect(refresh.method).toBe("contactWork");
@@ -639,11 +646,18 @@ describe("NostrekaTetClient", () => {
     // Tet has no contact yet and answers before the saved copy loads.
     client.start();
     const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
+    (await tet.nextChanges()).answer(200, { revision: "r1" });
     (await tet.next()).answer(200, {
       value: { homeEnvironmentId: HOME, available: true, spaces: [], contact: null },
     });
     await learned;
-    expect(storage.value).toEqual({ version: 1, threads: [] });
+    expect(storage.value).toEqual({
+      version: 1,
+      threads: [],
+      helpers: [],
+      private: [],
+      isolated: [],
+    });
     releaseLoad();
 
     const sending = client.sendTet({
@@ -685,5 +699,165 @@ describe("NostrekaTetClient", () => {
     expect(client.isTetContactThread(HOME, "tet-thread")).toBe(false);
     expect(storage.value).toBeNull();
     expect(tet.count).toBe(0);
+  });
+
+  it("reads the catalog again after a change and hides only Tet's private helpers", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: TET_GRANT }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    const ref = (threadId: string) => ({ environmentId: "work", threadId });
+    const catalog = {
+      homeEnvironmentId: HOME,
+      available: true,
+      spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false, seesOthers: false }],
+      contact: CONTACT,
+    };
+    client.start();
+    (await tet.nextChanges()).answer(200, { revision: "r1" });
+    (await tet.next()).answer(200, {
+      value: {
+        ...catalog,
+        assignments: [
+          { ref: ref("own"), spaceId: "personal" },
+          { ref: ref("masked"), spaceId: "secret" },
+          { ref: ref("private"), spaceId: "personal", helper: { added: false } },
+          { ref: ref("added"), spaceId: "personal", helper: { added: true } },
+          { ref: ref("other-space"), spaceId: "personal", hiddenHelper: true },
+        ],
+      },
+    });
+    const feed = await tet.nextChanges();
+    expect(feed.params).toEqual({ after: "r1" });
+    expect(client.getSnapshot().helperThreads).toEqual([ref("private"), ref("other-space")]);
+    expect(client.getSnapshot()).toMatchObject({
+      privateThreads: [ref("masked")],
+      isolatedThreads: [ref("masked")],
+    });
+    // A list leaves the helper out, and its card can still open it.
+    expect(canOpenWorkThread(client.getSnapshot(), "work", "private")).toBe(true);
+
+    feed.answer(200, { revision: "r1" });
+    const changed = await tet.nextChanges();
+    changed.answer(200, { revision: "r2" });
+    (await tet.next()).answer(200, {
+      value: {
+        ...catalog,
+        assignments: [{ ref: ref("private"), spaceId: "personal", helper: { added: true } }],
+      },
+    });
+    await tet.nextChanges();
+    expect(client.getSnapshot().helperThreads).toEqual([]);
+
+    // Its first message can leave before the next catalog.
+    const reserved = client.reserveThread("work", "secret");
+    (await tet.next()).answer(200, { value: { source: "seszat", ...ref("fresh") } });
+    expect(await reserved).toBe("fresh");
+    expect(client.getSnapshot()).toMatchObject({
+      privateThreads: [ref("fresh")],
+      isolatedThreads: [ref("fresh")],
+    });
+  });
+
+  it("still reads the catalog of a home that refuses the change feed", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: TET_GRANT }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    client.start();
+    (await tet.nextChanges()).answer(400, { error: "Unknown home request." });
+    const catalog = await tet.next();
+    expect(catalog.method).toBe("catalog");
+    const learned = nextChange(client, () => client.getSnapshot().placementReady);
+    catalog.answer(200, { value: { homeEnvironmentId: HOME, available: true, spaces: [] } });
+    await learned;
+  });
+
+  it("keeps an attached file for the retry of a message whose delivery is unknown", async () => {
+    const tet = makeTetOnlyRouter();
+    const removed: string[] = [];
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: null }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+      files: {
+        read: async ({ name, mimeType }) => ({ name, mime: mimeType, base64: "YWJj" }),
+        remove: ({ id }) => void removed.push(id),
+      },
+    });
+    await openDrafts(client);
+    await client.addAttachments([
+      {
+        id: "scan",
+        type: "file",
+        name: "scan.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 3,
+        fileUri: "file:///scan.pdf",
+      },
+    ]);
+    const files = [{ name: "scan.pdf", mime: "application/pdf", base64: "YWJj" }];
+    const lost = client.sendDraft(false, () => "command");
+    const first = await tet.next();
+    expect(first.params).toEqual({ commandId: "command", text: "", files });
+    first.disconnect();
+    await expect(lost).rejects.toThrow();
+    client.removeAttachment("scan");
+    expect(removed).toEqual([]);
+
+    const retried = client.sendDraft(false, () => "another");
+    const second = await tet.next();
+    expect(second.params).toEqual({ commandId: "command", text: "", files });
+    second.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    await retried;
+    expect(removed).toEqual(["scan"]);
+  });
+
+  it("puts a helper's first answer and an integration's question where they arrived", () => {
+    const at = (minute: number) => Date.parse("2026-12-18T08:00:00.000Z") + minute * 60_000;
+    const { messages } = page("v1", ["before", "after"], false);
+    const conversation = {
+      hasOlder: false,
+      messages: messages.map((message, index) => ({
+        ...message,
+        createdAt: new Date(at(index * 10)).toISOString(),
+      })),
+    };
+    const matter = {
+      id: "m",
+      state: "done",
+      spaceId: "personal",
+      canStop: false,
+      thread: { environmentId: "work", threadId: "private" },
+      replies: [
+        { id: "matter/m/1", at: at(5), text: "First" },
+        { id: "reply/m/c", at: at(12), own: true as const, text: "And then?" },
+        { id: "matter/m/2", at: at(15), text: "Second" },
+      ],
+    };
+    const action = { id: "a", spaceId: "hidden", status: "pending" as const };
+    const deadline = {
+      createdAt: new Date(at(20)).toISOString(),
+      expiresAt: "2026-12-18T09:00:00Z",
+    };
+    const asked = {
+      ...action,
+      ...deadline,
+      id: "b",
+      integration: "mail",
+      tool: "send",
+      summary: "Mail · Send",
+      args: {},
+    };
+    const rows = conversationRows(conversation, [matter], [{ ...action, ...deadline }, asked]);
+    expect(rows.map(({ id }) => id)).toEqual(["before", "matter/m/1", "after", "integration/b"]);
+    expect(rows[1]).toMatchObject({ followUps: [{ id: "reply/m/c" }, { id: "matter/m/2" }] });
   });
 });

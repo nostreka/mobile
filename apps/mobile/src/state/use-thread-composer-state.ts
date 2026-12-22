@@ -1,3 +1,4 @@
+import { withSpaceGuidance } from "../nostreka/spaceGuidance";
 import { NOSTREKA_NAME } from "../components/brandAssets";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -601,6 +602,10 @@ export function useThreadComposerState(input: {
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
+    const context = withSpaceGuidance(
+      { environmentId: thread.environmentId, threadId: thread.id },
+      payload.context,
+    );
     const result = await editQueuedRun({
       environmentId: thread.environmentId,
       input: {
@@ -613,7 +618,7 @@ export function useThreadComposerState(input: {
         edit: {
           messageId: edit.messageId,
           attachments: payload.attachments,
-          ...(payload.context ? { context: payload.context } : {}),
+          ...(context ? { context } : {}),
         },
       },
     });
@@ -765,7 +770,10 @@ export function useThreadComposerState(input: {
                   sideChatCommand.prompt,
                   prepared.attachments.length > 0,
                 ),
-                uploadedComposerContext(draft.context, attachments, prepared.attachments),
+                withSpaceGuidance(
+                  { environmentId: thread.environmentId, threadId: thread.id },
+                  uploadedComposerContext(draft.context, attachments, prepared.attachments),
+                ),
               ),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed(

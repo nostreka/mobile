@@ -1,0 +1,157 @@
+import * as Schema from "effect/Schema";
+import { nostrekaTetClient as tet, TetCallError } from "./tetClient";
+
+export interface TetReminder {
+  readonly id: string;
+  readonly revision: number;
+  readonly status: "active" | "paused" | "cancelled";
+  readonly title: string;
+  /** What Tet does each time; a plain reminder has none. */
+  readonly task?: string;
+  readonly onlyNews?: boolean;
+  readonly at: string;
+  /** Weekdays run from Monday 1 to Sunday 7. */
+  readonly repeat?: {
+    readonly days: ReadonlyArray<number>;
+    readonly time: string;
+    readonly timeZone: string;
+  };
+  readonly duringQuietHours?: boolean;
+  readonly risk?: string | null;
+}
+
+/** Equal times mean no quiet hours. */
+export interface TetQuietHours {
+  readonly start: string;
+  readonly end: string;
+  readonly timeZone: string;
+}
+
+export type TetReminderEdit = Pick<
+  TetReminder,
+  "title" | "task" | "onlyNews" | "repeat" | "duringQuietHours"
+> & { readonly at?: string };
+
+interface RemindersState {
+  readonly status: "loading" | "ready" | "failed" | "denied";
+  readonly rows: ReadonlyArray<TetReminder> | null;
+  /** Null when the home predates the setting. */
+  readonly quiet: TetQuietHours | null;
+  readonly loadedAt: number | null;
+}
+
+const EMPTY: RemindersState = { status: "loading", rows: null, quiet: null, loadedAt: null };
+let state = EMPTY;
+const listeners = new Set<() => void>();
+// Bumped when Tet's grant goes away: an answer from before it must not restore the list.
+let generation = 0;
+let following = false;
+let loading = false;
+let stale = false;
+
+function setState(next: RemindersState) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+function followGrant() {
+  if (following) return;
+  following = true;
+  tet.subscribe(() => {
+    if (tet.getSnapshot().grant !== "none") return;
+    generation++;
+    if (state !== EMPTY) setState(EMPTY);
+  });
+}
+
+export const reminders = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  getSnapshot: () => state,
+};
+
+const isTetCallError = Schema.is(TetCallError);
+export const callStatus = (error: unknown) => (isTetCallError(error) ? error.status : undefined);
+
+async function readQuietHours() {
+  try {
+    const hours = await tet.call<TetQuietHours | null>("quietHours", "personal");
+    return hours?.start ? hours : null;
+  } catch (error) {
+    const status = callStatus(error);
+    if (status && status >= 400 && status < 500) return null;
+    throw error;
+  }
+}
+
+export async function loadReminders() {
+  followGrant();
+  stale = true;
+  if (loading) return;
+  loading = true;
+  while (stale) {
+    stale = false;
+    const started = generation;
+    if (state.status !== "ready") setState({ ...state, status: "loading" });
+    let next: RemindersState;
+    try {
+      const [rows, quiet] = await Promise.all([
+        tet.call<ReadonlyArray<TetReminder>>("reminders", "personal"),
+        readQuietHours(),
+      ]);
+      next = { status: "ready", rows, quiet, loadedAt: Date.now() };
+    } catch (error) {
+      next = [401, 403].includes(callStatus(error) ?? 0)
+        ? { ...EMPTY, status: "denied" }
+        : { ...state, status: "failed" };
+    }
+    if (started === generation && !stale) setState(next);
+  }
+  loading = false;
+}
+
+/** Loads now and after every change the home reports, until the returned stop. */
+export function followReminders() {
+  let { catalog } = tet.getSnapshot();
+  void loadReminders();
+  return tet.subscribe(() => {
+    const next = tet.getSnapshot().catalog;
+    if (next === catalog) return;
+    catalog = next;
+    if (next) void loadReminders();
+  });
+}
+
+export async function changeReminder(
+  { id, revision }: TetReminder,
+  action: "pause" | "resume" | "cancel" | "edit" | "run",
+  reminder?: TetReminderEdit,
+) {
+  const started = generation;
+  try {
+    const updated = await tet.call<TetReminder>("changeReminder", "personal", {
+      id,
+      action,
+      revision,
+      ...(reminder ? { reminder } : {}),
+    });
+    if (action === "run" || started !== generation || !state.rows) return;
+    const rows =
+      updated.status === "cancelled"
+        ? state.rows.filter((row) => row.id !== id)
+        : state.rows.map((row) => (row.id === id ? updated : row));
+    setState({ ...state, rows });
+  } finally {
+    void loadReminders();
+  }
+}
+
+export async function setQuietHours(hours: Pick<TetQuietHours, "start" | "end">) {
+  const started = generation;
+  const quiet = await tet.call<TetQuietHours>("quietHours", "personal", { ...hours });
+  if (started === generation) setState({ ...state, quiet });
+}

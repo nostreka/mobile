@@ -36,7 +36,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
-import { useProjects, useHostThreads } from "../../state/entities";
+import { useProjects, useTitledThreads } from "../../state/entities";
 import {
   searchThreadShellsAtom,
   steadyNavigationThreadShellsAtom,
@@ -211,7 +211,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = threadListActions;
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
   const pendingTasks = usePendingNewTasks();
-  const launchingThreads = useHostThreads(useLaunchingThreads(threads));
+  const launchingThreads = useTitledThreads(useLaunchingThreads(threads));
   const activeNewTask = useActiveNewTask();
   const queuedThreadKeys = useQueuedThreadKeys();
   const selectDetail = useSelectWorkspaceDetail();

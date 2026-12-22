@@ -98,7 +98,7 @@ export function QuestionFields({
         {request.prompt}
       </Text>
       {questions.map((q) => (
-        <View key={q.id} style={{ gap: 4 }}>
+        <View key={q.id} style={{ gap: 6 }}>
           {q.question && q.question !== request.prompt ? (
             <Text style={{ color: colors.text }}>{q.question}</Text>
           ) : null}
@@ -117,10 +117,16 @@ export function QuestionFields({
                     [q.id]: togglePendingUserInputOptionSelection(q, fields[q.id], value),
                   })
                 }
-                style={[
-                  styles.action,
-                  { borderRadius: 12, backgroundColor: selected ? colors.surface : undefined },
-                ]}
+                style={{
+                  minHeight: 44,
+                  justifyContent: "center",
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: selected ? colors.accent : colors.rim,
+                  backgroundColor: selected ? colors.surface : undefined,
+                }}
               >
                 <Text style={{ color: selected ? colors.accent : colors.text }}>
                   {option.label}

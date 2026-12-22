@@ -486,7 +486,9 @@ export async function createRemoteClient(
       const id = ++nextId;
       const callRecord = message.call as { readonly method?: string } | undefined;
       const isTetDownload =
-        callRecord?.method === "contactFile" || callRecord?.method === "openFile";
+        callRecord?.method === "contactFile" ||
+        callRecord?.method === "openFile" ||
+        callRecord?.method === "openSaved";
       const sending = binary && (uploadBytes || tetFiles) ? new AbortController() : null;
       const parts: Array<Uint8Array> = [];
       let bufferedHead: {
@@ -638,7 +640,7 @@ export async function createRemoteClient(
       async request<T = unknown>(call: TetCallRequest, signal?: AbortSignal) {
         const files =
           binary &&
-          (call.method === "sendTet" || call.method === "respondTet") &&
+          ["sendTet", "respondTet", "writeMatter"].includes(call.method) &&
           Array.isArray(call.params?.files)
             ? (call.params.files as ReadonlyArray<TetFileInput>)
             : null;

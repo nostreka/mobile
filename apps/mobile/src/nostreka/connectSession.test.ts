@@ -313,11 +313,11 @@ it("orders APNs rotation before sign-out and never reuses a key after both delet
   push.setFinished(true);
   await session.approveMobileProfile();
   await sent.promise;
-  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: true });
   push.setFinished(false);
   const rotated = push.refresh("rotated");
   await Promise.resolve();
-  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: false });
+  // Connect has not accepted the token yet, so no host may learn the key.
+  expect(publish).not.toHaveBeenCalledWith(expect.objectContaining({ publicKey: "public" }));
   const firstOwner = owner;
   expect(firstOwner).toBeTruthy();
   expect(firstOwner).toBe(store.current?.profile.pairingId);
@@ -379,6 +379,34 @@ it("orders APNs rotation before sign-out and never reuses a key after both delet
   await resumed.refresh();
   expect(removeKey).not.toHaveBeenCalled();
   expect(publish).toHaveBeenLastCalledWith({ publicKey: "fresh", finished: true });
+});
+
+it("reports a token held by another account and publishes the key only once Connect accepts it", async () => {
+  const publish = vi.fn();
+  let status = 409;
+  const push = new PushRegistration({
+    keyOwner: { load: async () => "pairing", save: async () => {}, delete: async () => {} },
+    bundleId: "com.nostreka.ai",
+    environment: "production",
+    publicKey: async () => "public",
+    removeKey: async () => {},
+    publish,
+    readToken: async () => "token",
+    fetch: async () => new Response(null, { status }),
+  });
+  push.setFinished(true);
+  push.connect({
+    credentials: { origin: "https://connect.example.org", access: "access" },
+    pairingId: "pairing",
+  });
+  await push.refresh();
+  expect(push.getState()).toBe("conflict");
+  expect(publish).toHaveBeenCalledExactlyOnceWith(null);
+
+  status = 204;
+  await push.refresh();
+  expect(push.getState()).toBe("registered");
+  expect(publish).toHaveBeenLastCalledWith({ publicKey: "public", finished: true });
 });
 
 describe("NostrekaConnectSession Keychain reinstall guard and revocation policy", () => {

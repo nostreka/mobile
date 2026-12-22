@@ -237,12 +237,16 @@ declare const module: { readonly hot?: FoundationHotModule } | undefined;
 function installForegroundReturns(): () => void {
   let backgrounded = AppState.currentState === "background";
   const subscription = AppState.addEventListener("change", (state) => {
-    if (state === "background") backgrounded = true;
+    if (state === "background") {
+      backgrounded = true;
+      nostrekaTetClient.setForeground(false);
+    }
     if (state !== "active") return;
     if (backgrounded) appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
     nostrekaOfflineWindow.refresh();
     if (!backgrounded) return;
     backgrounded = false;
+    nostrekaTetClient.setForeground(true);
     void nostrekaConnectSession.handleAppForeground().catch(() => {});
   });
   return () => subscription.remove();

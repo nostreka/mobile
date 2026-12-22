@@ -15,17 +15,44 @@ interface PushOptions {
   readonly publish: (key: { publicKey: string; finished: boolean } | null) => void;
 }
 
+/** `conflict`: Connect still holds this phone's APNs token for another account. */
+export type PushState =
+  | "disconnected"
+  | "registering"
+  | "registered"
+  | "off"
+  | "conflict"
+  | "failed";
+
 export class PushRegistration implements ConnectPush {
   #device: (Device & { pairingId: string }) | undefined;
   #keyOperations = Promise.resolve();
   #finished: boolean | undefined;
   #publicKey: string | undefined;
-  #writes = Promise.resolve();
+  #accepted = false;
+  #state: PushState = "disconnected";
+  readonly #listeners = new Set<() => void>();
+  #writes: Promise<unknown> = Promise.resolve();
   #revision = 0;
   readonly #options: PushOptions;
 
   constructor(options: PushOptions) {
     this.#options = options;
+  }
+
+  readonly subscribe = (listener: () => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+
+  readonly getState = () => this.#state;
+
+  #setState(state: PushState) {
+    if (state === this.#state) return;
+    this.#state = state;
+    for (const listener of this.#listeners) listener();
   }
 
   connect({
@@ -37,6 +64,8 @@ export class PushRegistration implements ConnectPush {
   }) {
     if (this.#device?.pairingId !== pairingId) {
       this.#publicKey = undefined;
+      this.#accepted = false;
+      this.#setState("registering");
       this.#options.publish(null);
     }
     this.#device = { origin, access, pairingId };
@@ -59,8 +88,9 @@ export class PushRegistration implements ConnectPush {
     return publicKey();
   }
 
+  // Hosts get the key only once Connect can deliver what they send.
   #publish() {
-    if (this.#publicKey && this.#finished !== undefined)
+    if (this.#accepted && this.#publicKey && this.#finished !== undefined)
       this.#options.publish({ publicKey: this.#publicKey, finished: this.#finished });
   }
 
@@ -68,6 +98,7 @@ export class PushRegistration implements ConnectPush {
     const device = this.#device;
     if (!device) return;
     const revision = ++this.#revision;
+    if (this.#state !== "registered") this.#setState("registering");
     if (!this.#publicKey) {
       this.#keyOperations = this.#keyOperations
         .then(async () => {
@@ -75,18 +106,31 @@ export class PushRegistration implements ConnectPush {
           const key = await this.#loadKey(device.pairingId);
           if (device !== this.#device) return;
           this.#publicKey = key;
-          this.#publish();
         })
         .catch(() => console.warn("Could not load the notification key."));
       await this.#keyOperations;
-      if (!this.#publicKey || revision !== this.#revision) return;
+      if (revision !== this.#revision) return;
+      if (!this.#publicKey) {
+        this.#setState("failed");
+        return;
+      }
     }
     try {
       const token = observedToken ?? (await this.#options.readToken());
       if (revision !== this.#revision) return;
-      await this.#write(device, token);
+      const result = await this.#write(device, token);
+      if (device !== this.#device) return;
+      if (result === "registered" && !this.#accepted) {
+        this.#accepted = true;
+        this.#publish();
+      } else if ((result === "off" || result === "conflict") && this.#accepted) {
+        this.#accepted = false;
+        this.#options.publish(null);
+      }
+      if (revision === this.#revision) this.#setState(result);
     } catch {
       console.warn("Could not read the APNs token.");
+      if (revision === this.#revision) this.#setState("failed");
     }
   }
 
@@ -96,6 +140,8 @@ export class PushRegistration implements ConnectPush {
     this.#revision++;
     this.#options.publish(null);
     this.#publicKey = undefined;
+    this.#accepted = false;
+    this.#setState("disconnected");
     const deletion = device ? this.#write(device, null) : undefined;
     this.#keyOperations = this.#keyOperations.then(async () => {
       await this.#options.keyOwner
@@ -109,9 +155,9 @@ export class PushRegistration implements ConnectPush {
   }
 
   // A slow PUT must never arrive after the DELETE for the same device.
-  #write({ origin, access }: Device, token: string | null) {
+  #write({ origin, access }: Device, token: string | null): Promise<PushState> {
     const { bundleId, environment, fetch } = this.#options;
-    this.#writes = this.#writes.then(async () => {
+    const write = this.#writes.then(async (): Promise<PushState> => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 8_000);
       try {
@@ -123,13 +169,17 @@ export class PushRegistration implements ConnectPush {
           headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
           ...(token ? { body: JSON.stringify({ token, environment, bundleId }) } : {}),
         });
+        if (token && result.status === 409) return "conflict";
         if (!result.ok) throw new Error("Push registration failed.");
+        return token ? "registered" : "off";
       } catch {
         console.warn("Could not update push registration on Connect.");
+        return "failed";
       } finally {
         clearTimeout(timer);
       }
     });
-    return this.#writes;
+    this.#writes = write;
+    return write;
   }
 }

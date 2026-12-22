@@ -76,10 +76,13 @@ function Fade({ height, color, start = 0 }: { height: number; color: string; sta
 export function TimelineLandscape({
   scroll,
   title,
+  action,
   children,
 }: {
   scroll: SharedValue<number>;
   title: ReactNode;
+  /** Sits beside the title and leaves with it. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
@@ -130,6 +133,11 @@ export function TimelineLandscape({
           {title}
         </Animated.View>
       </Animated.View>
+      {action ? (
+        <Animated.View style={[{ position: "absolute", top: top + 6, right: 13 }, collapse]}>
+          {action}
+        </Animated.View>
+      ) : null}
       <Animated.View style={[{ paddingTop: 2, paddingBottom: 7 }, slide]}>
         <Fade height={55} color={colors.paper} start={8} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper }, fade]} />
