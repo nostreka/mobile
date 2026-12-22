@@ -17,6 +17,8 @@ import { resolveOwnedComposerAttachmentFileUri } from "../lib/composerAttachment
 const CONTACT_TIMEOUT_MS = 35_000;
 const CALL_TIMEOUT_MS = 180_000;
 const CONTACT_RETRY_MS = 3_500;
+const PAGE_SAVE_DELAY_MS = 2_000;
+const SAVED_MESSAGES = 50;
 const CATALOG_RETRY_BASE_MS = 2_000;
 const CATALOG_RETRY_MAX_MS = 60_000;
 const DENIED_STATUSES = [401, 403, 404];
@@ -518,6 +520,10 @@ export const isTetCallError = Schema.is(TetCallError);
 const isAccessDenied = (error: unknown) =>
   isTetCallError(error) && DENIED_STATUSES.includes(error.status ?? 0);
 
+/** Tet could not be reached or was restarting, so the same call can succeed later. */
+export const isTetOutage = (error: unknown) =>
+  isTetCallError(error) && (error.status === null || error.status >= 500);
+
 /** The home refused because something changed since it was shown. */
 export const isTetConflict = (error: unknown) => isTetCallError(error) && error.status === 409;
 
@@ -560,6 +566,7 @@ export interface NostrekaTetClientOptions {
   readonly session?: Pick<NostrekaConnectSession, "getSnapshot" | "subscribe">;
   readonly storage?: SandboxJsonStore;
   readonly draftStorage?: SandboxJsonStore;
+  readonly pageStorage?: SandboxJsonStore;
   readonly files?: TetDraftFiles;
   /** Resolves after `ms`; rejects once `signal` aborts. */
   readonly wait?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -612,6 +619,15 @@ function storedThreads(value: unknown) {
   };
 }
 
+function storedPage(value: unknown) {
+  if (typeof value !== "object" || value === null) return null;
+  const { version, page, matters, eventFiles } = value as Partial<TetContactState> & {
+    readonly version?: unknown;
+  };
+  if (version !== 1 || !Array.isArray(page?.messages) || !Array.isArray(page.requests)) return null;
+  return { page, matters: matters ?? [], eventFiles: eventFiles ?? {} };
+}
+
 function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignments" | "spaces">) {
   const masked = new Set(spaces.flatMap((s) => (s.visibleToOthers === false ? [s.id] : [])));
   const shared = new Set(
@@ -659,8 +675,11 @@ const StoredDraft = Schema.Struct({
       attachments: Attachments,
       queue: Schema.optionalKey(Schema.Boolean),
       revision: Schema.Int,
+      /** Written without a connection, so its text already left the composer. */
+      offline: Schema.optionalKey(Schema.Literals(["waiting", "tried"])),
     }),
   ),
+  rejected: Schema.optionalKey(Schema.Boolean),
   pendingMatter: Schema.optional(PendingMatter),
   answers: Schema.Record(
     Schema.String,
@@ -676,9 +695,13 @@ const StoredDraft = Schema.Struct({
   ),
 });
 const isDrafts = Schema.is(Schema.Record(Schema.String, StoredDraft));
+type TetPending = NonNullable<(typeof StoredDraft.Type)["pending"]>;
 type TetDraft = Omit<typeof StoredDraft.Type, "answers"> & {
   readonly answers: ReadonlyMap<string, AnswerFields>;
 };
+/** False once the composer holds an edited version, which the person may want to send instead. */
+export const leavesByItself = ({ pending, revision }: Pick<TetDraft, "pending" | "revision">) =>
+  pending !== undefined && (pending.offline !== undefined || pending.revision === revision);
 const EMPTY_DRAFT: TetDraft = { text: "", revision: 0, answers: new Map() };
 
 export function canOpenWorkThread(
@@ -735,10 +758,15 @@ export class NostrekaTetClient {
   #liveContactThreads = false;
   readonly #draftStorage: SandboxJsonStore;
   readonly #files: TetDraftFiles;
+  readonly #pageStorage: SandboxJsonStore;
+  readonly #sending = new Set<string>();
+  #savedPage: TetContactPage | null = null;
+  #pageTimer: ReturnType<typeof setTimeout> | null = null;
   #draftsReady = false;
   #grantRemoved = false;
   #catalogRun: AbortController | null = null;
   #refreshWork: (() => void) | null = null;
+  #retryContact: (() => void) | null = null;
   #stopFollow: (() => void) | null = null;
 
   constructor(options: NostrekaTetClientOptions = {}) {
@@ -748,6 +776,8 @@ export class NostrekaTetClient {
     this.#storage = options.storage ?? createSandboxJsonStore("nostreka-tet-contacts.v1.json");
     this.#draftStorage =
       options.draftStorage ?? createSandboxJsonStore("nostreka-tet-drafts.v1.json");
+    this.#pageStorage =
+      options.pageStorage ?? createSandboxJsonStore("nostreka-tet-conversation.v1.json");
     this.#files = options.files ?? draftFiles;
     this.#wait = options.wait ?? waitFor;
   }
@@ -758,6 +788,7 @@ export class NostrekaTetClient {
     this.#started = true;
     void this.#loadContactThreads();
     void this.#loadDrafts();
+    void this.#loadPage();
     this.#observe(this.#session.getSnapshot());
     this.#session.subscribe((snapshot) => this.#observe(snapshot));
   }
@@ -815,6 +846,7 @@ export class NostrekaTetClient {
     } else {
       this.#catalogRun?.abort();
       this.#catalogRun = null;
+      if (this.#pageTimer) this.#savePage();
     }
   }
 
@@ -827,6 +859,7 @@ export class NostrekaTetClient {
   readonly getDraft = (spaceId = "personal") => this.#drafts.get(spaceId) ?? EMPTY_DRAFT;
 
   readonly draftsReady = () => this.#draftsReady;
+  readonly isSending = () => this.#sending.has("personal");
 
   async #loadDrafts() {
     const saved = await this.#draftStorage.load().catch(() => null);
@@ -839,6 +872,7 @@ export class NostrekaTetClient {
     }
     this.#draftsReady = true;
     for (const listener of this.#draftListeners) listener();
+    if (this.#snapshot.grant === "online") this.#deliverPending();
   }
 
   #saveDraft(spaceId: string, draft: TetDraft) {
@@ -862,7 +896,8 @@ export class NostrekaTetClient {
 
   setText(text: string, spaceId = "personal") {
     const draft = this.getDraft(spaceId);
-    void this.#saveDraft(spaceId, { ...draft, text, revision: draft.revision + 1 }).catch(
+    const { rejected: _rejected, ...rest } = draft;
+    void this.#saveDraft(spaceId, { ...rest, text, revision: draft.revision + 1 }).catch(
       () => undefined,
     );
   }
@@ -901,29 +936,67 @@ export class NostrekaTetClient {
     void this.#saveDraft(spaceId, { ...draft, answers }).catch(() => undefined);
   }
 
-  async sendDraft(queue: boolean, newId: () => string, spaceId = "personal") {
-    const draft = this.getDraft(spaceId);
+  #newPending(draft: TetDraft, queue: boolean, newId: () => string): TetPending | null {
     const text = draft.text.trim();
-    if (!draft.pending && !text && !draft.attachments?.length) return;
-    const pending = draft.pending ?? {
+    if (!text && !draft.attachments?.length) return null;
+    return {
       commandId: newId(),
       text,
       ...(draft.attachments?.length ? { attachments: draft.attachments } : {}),
       revision: draft.revision,
       ...(queue ? { queue: true } : {}),
     };
-    // Persist the exact retry before dispatch. Edits can advance the composer independently.
-    await this.#saveDraft(spaceId, { ...draft, pending });
-    if (this.getDraft(spaceId).pending !== pending) return;
-    const { revision: _revision, attachments, ...params } = pending;
-    try {
-      const files = await Promise.all((attachments ?? []).map((item) => this.#files.read(item)));
-      await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
-    } catch (error) {
-      if (isTetRejection(error)) await this.dismissPending(pending, spaceId);
-      throw error;
+  }
+
+  /** Takes a message written without a connection. It leaves once Tet answers again. */
+  async queueDraft(newId: () => string, spaceId = "personal") {
+    const { rejected: _rejected, ...draft } = this.getDraft(spaceId);
+    const pending = draft.pending ? null : this.#newPending(draft, false, newId);
+    if (!pending) return;
+    await this.#saveDraft(spaceId, {
+      ...draft,
+      text: "",
+      attachments: [],
+      revision: draft.revision + 1,
+      pending: { ...pending, offline: "waiting" },
+    });
+  }
+
+  // Every answer from Tet is a chance to deliver what a lost connection held back.
+  #deliverPending() {
+    for (const [spaceId, draft] of this.#drafts) {
+      const { pending } = draft;
+      if (pending && leavesByItself(draft))
+        void this.sendDraft(false, () => pending.commandId, spaceId).catch(() => undefined);
     }
-    await this.#confirmDelivery(pending, spaceId);
+  }
+
+  async sendDraft(queue: boolean, newId: () => string, spaceId = "personal") {
+    if (this.#sending.has(spaceId)) return;
+    const { rejected: _rejected, ...draft } = this.getDraft(spaceId);
+    const pending =
+      draft.pending?.offline === "waiting"
+        ? { ...draft.pending, offline: "tried" as const }
+        : (draft.pending ?? this.#newPending(draft, queue, newId));
+    if (!pending) return;
+    this.#sending.add(spaceId);
+    try {
+      // Persist the exact retry before dispatch. Edits can advance the composer independently.
+      await this.#saveDraft(spaceId, { ...draft, pending });
+      if (this.getDraft(spaceId).pending !== pending) return;
+      const { revision: _revision, offline: _offline, attachments, ...params } = pending;
+      try {
+        const files = await Promise.all((attachments ?? []).map((item) => this.#files.read(item)));
+        await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
+      } catch (error) {
+        if (isTetRejection(error)) await this.dismissPending(pending, spaceId, true);
+        throw error;
+      }
+      await this.#confirmDelivery(pending, spaceId);
+    } finally {
+      this.#sending.delete(spaceId);
+      for (const listener of this.#draftListeners) listener();
+    }
   }
 
   async checkDelivery(spaceId = "personal") {
@@ -938,7 +1011,7 @@ export class NostrekaTetClient {
     return this.#confirmDelivery(pending, spaceId);
   }
 
-  async #confirmDelivery(pending: NonNullable<TetDraft["pending"]>, spaceId: string) {
+  async #confirmDelivery(pending: TetPending, spaceId: string) {
     const current = this.getDraft(spaceId);
     if (current.pending !== pending) return false;
     const unchanged = current.revision === pending.revision;
@@ -953,10 +1026,20 @@ export class NostrekaTetClient {
     return true;
   }
 
-  async dismissPending(pending: NonNullable<TetDraft["pending"]>, spaceId = "personal") {
+  async dismissPending(pending: TetPending, spaceId = "personal", rejected = false) {
     const current = this.getDraft(spaceId);
-    if (current.pending !== pending) return;
-    await this.#saveDraft(spaceId, { ...current, pending: undefined });
+    // Its delivery is under way, so a copy in the composer could be sent twice.
+    if (current.pending !== pending || (this.#sending.has(spaceId) && !rejected)) return;
+    await this.#saveDraft(spaceId, {
+      ...current,
+      pending: undefined,
+      ...(rejected && { rejected }),
+      ...(pending.offline && {
+        text: [pending.text, current.text].filter((text) => text.trim()).join("\n\n"),
+        attachments: [...(pending.attachments ?? []), ...(current.attachments ?? [])],
+        revision: current.revision + 1,
+      }),
+    });
     this.#release(pending.attachments, spaceId);
   }
 
@@ -1078,6 +1161,7 @@ export class NostrekaTetClient {
             for (const file of work.files ?? []) (eventFiles[file.eventId] ??= []).push(file);
             const matters = work.matters ?? [];
             this.#updateContact({ ...contact, matters, eventFiles, workReady: true });
+            this.#savePageSoon();
           }
         } catch (error) {
           const contact = this.#snapshot.contact;
@@ -1115,6 +1199,7 @@ export class NostrekaTetClient {
             );
             if (current.signal.aborted) return;
             this.#onContactVerified?.();
+            this.#deliverPending();
             after = page.version;
             // A helper can finish without a new contact message.
             if (!("messages" in page)) {
@@ -1143,12 +1228,14 @@ export class NostrekaTetClient {
               eventFiles: same ? previous.eventFiles : {},
               workReady: same && previous.status === "live" && previous.workReady,
             });
+            this.#savePageSoon();
             if (contact) void refreshWork();
           } catch (error) {
             if (current.signal.aborted) return;
             if (isAccessDenied(error)) {
               current.abort();
               if (run === current) run = null;
+              this.#forgetPage();
               this.#updateContact({
                 ...IDLE_CONTACT,
                 status: "denied",
@@ -1173,6 +1260,7 @@ export class NostrekaTetClient {
       if (this.#stopFollow !== stop) return;
       this.#stopFollow = null;
       this.#refreshWork = null;
+      this.#retryContact = null;
       const { page, status } = this.#snapshot.contact;
       this.#updateContact(
         page && status !== "denied"
@@ -1197,7 +1285,15 @@ export class NostrekaTetClient {
       page: previous.spaceId === spaceId ? previous.page : null,
       loadingOlder: false,
     });
-    watch(throughMessageId ?? this.#snapshot.contact.page?.messages[0]?.id, false);
+    this.#retryContact = () => {
+      if (this.#snapshot.contact.status === "offline") watch(first ?? throughMessageId, false);
+    };
+    // Tet reads back to a given message, which can be far for a page saved before this launch.
+    const { page: shown } = this.#snapshot.contact;
+    watch(
+      throughMessageId ?? (shown === this.#savedPage ? undefined : shown?.messages[0]?.id),
+      false,
+    );
     return {
       stop,
       older: () => {
@@ -1407,11 +1503,13 @@ export class NostrekaTetClient {
       this.#grantRemoved = true;
       this.#stopFollow?.();
       this.#clearDrafts();
+      this.#forgetPage();
       this.#update({ contact: IDLE_CONTACT, catalog: null });
     }
     if (grant !== previous) this.#update({ grant });
     if (grant === "online" && previous !== "online") {
       if (!this.#background) this.#syncCatalog();
+      this.#retryContact?.();
       this.#refreshWork?.();
     }
     if (grant !== "online") {
@@ -1448,6 +1546,7 @@ export class NostrekaTetClient {
               return { revision: undefined };
             throw error;
           });
+          this.#deliverPending();
           if (revision === undefined || revision !== after) {
             await this.refreshCatalog(run.signal);
             this.#refreshWork?.();
@@ -1467,6 +1566,40 @@ export class NostrekaTetClient {
     })().finally(() => {
       if (this.#catalogRun === run) this.#catalogRun = null;
     });
+  }
+
+  async #loadPage() {
+    const generation = this.#generation;
+    const saved = storedPage(await this.#pageStorage.load().catch(() => null));
+    const { contact } = this.#snapshot;
+    if (!saved || generation !== this.#generation || this.#grantRemoved) return;
+    if (contact.page || contact.status === "denied") return;
+    this.#savedPage = saved.page;
+    this.#updateContact({ ...contact, spaceId: "personal", ...saved });
+  }
+
+  // A running reply changes the page many times a second.
+  #savePageSoon() {
+    this.#pageTimer ??= setTimeout(() => this.#savePage(), PAGE_SAVE_DELAY_MS);
+  }
+
+  #savePage() {
+    if (this.#pageTimer) clearTimeout(this.#pageTimer);
+    this.#pageTimer = null;
+    const { page, matters, eventFiles } = this.#snapshot.contact;
+    if (!page) return;
+    const messages = page.messages.slice(-SAVED_MESSAGES);
+    const hasOlder = page.hasOlder || messages.length < page.messages.length;
+    void this.#pageStorage
+      .save({ version: 1, page: { ...page, messages, hasOlder }, matters, eventFiles })
+      .catch(() => undefined);
+  }
+
+  #forgetPage() {
+    if (this.#pageTimer) clearTimeout(this.#pageTimer);
+    this.#pageTimer = null;
+    this.#savedPage = null;
+    void this.#pageStorage.delete().catch(() => undefined);
   }
 
   async #loadContactThreads(): Promise<void> {
@@ -1520,6 +1653,7 @@ export class NostrekaTetClient {
   #reset(): void {
     this.#generation++;
     this.#clearDrafts();
+    this.#forgetPage();
     this.#liveContactThreads = false;
     this.#catalogRun?.abort();
     this.#catalogRun = null;

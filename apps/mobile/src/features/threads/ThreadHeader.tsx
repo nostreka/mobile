@@ -106,7 +106,7 @@ export function ThreadHeader(props: {
       : (gitMenu ?? props.activityMenu);
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
-  const { verifiedAt } = useReading();
+  const { shownState, verifiedAt } = useReading();
   const cached = useCacheLabel(verifiedAt(environmentId));
   const host = serverConfig?.environment.label ?? props.subtitle;
   const permission = canOperate ? gt`Can operate` : gt`Read only`;
@@ -114,10 +114,10 @@ export function ThreadHeader(props: {
     <ConversationHeader
       title={props.title}
       subtitle={
-        !props.live
+        !props.live && shownState(environmentId) !== "live"
           ? cached
           : conversation.pro
-            ? [host, permission].filter(Boolean).join(" · ")
+            ? [host, props.live ? permission : null].filter(Boolean).join(" · ")
             : props.subtitleAccent
               ? props.subtitle
               : undefined

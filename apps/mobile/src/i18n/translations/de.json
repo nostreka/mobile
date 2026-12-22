@@ -14668,6 +14668,7 @@
   "7566f56ca0c89f26": "Cancel queued message",
   "dc726e325c4d21e3": ["Warten auf dich · ", ["count"]],
   "931f4e1421b18997": ["In Arbeit · ", ["count"]],
+  "96411ec835a228a5": ["Wartet auf Versand · ", ["message"]],
   "83905fcc2d3a9d62": "Message Tet",
   "d7d74ac6a9f96f6a": "Stop",
   "657b168f14379fa5": "Zu Threads hinzufügen",

@@ -90,7 +90,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+} from "../../state/session";
 import {
   useSelectedQuietThreadStructure,
   useSelectedThreadDetailError,
@@ -773,6 +777,10 @@ function ThreadRouteContent(
   useRememberThreadProject(selectedThreadProject);
   const { state } = useReading();
   const allowed = useEnvironmentScope(
+    selectedThread?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
+  const sendDenied = useEnvironmentScopeDenied(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
@@ -1688,6 +1696,7 @@ function ThreadRouteContent(
           )
         }
         canOperateThread={canOperateThread}
+        canSendMessage={!sendDenied && state(environmentId) !== "expired"}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
         sideChats={activity?.kind === "side-chats" ? sideChats : pendingSideChats}

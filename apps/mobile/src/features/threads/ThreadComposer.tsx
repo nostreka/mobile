@@ -169,6 +169,8 @@ const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
   readonly canOperateThread: boolean;
+  /** Unlike other actions, a message can wait on this device for its environment. */
+  readonly canSendMessage: boolean;
   readonly placeholder: string;
   readonly onScrollToEnd?: () => void;
   /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
@@ -668,7 +670,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     attachmentBlockReason;
   // Dictation adds the content and lifts its own lock before the queued send runs.
   const canSendAfterDictation =
-    props.canOperateThread &&
+    props.canSendMessage &&
     !contextImports[composerDraftKey] &&
     props.interactionLocked !== true &&
     queuedEdit?.saving !== true &&
@@ -724,7 +726,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onEditorFocusChange?.(false);
   };
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
-    if (!props.canOperateThread || isSubmissionLocked || sendBlockedReason !== null) return;
+    if (!props.canSendMessage || isSubmissionLocked || sendBlockedReason !== null) return;
     // Native can accept a paste before the render that disables Send.
     if (nativePasteSubmit.deferSend(followUp)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {

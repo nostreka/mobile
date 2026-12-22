@@ -2,6 +2,7 @@ import { installPermissionUpdateNotice } from "./features/connection/permissionU
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import * as Linking from "expo-linking";
+import * as Network from "expo-network";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
@@ -248,7 +249,23 @@ function installForegroundReturns(): () => void {
     if (!backgrounded) return;
     backgrounded = false;
     nostrekaTetClient.setForeground(true);
-    void nostrekaConnectSession.handleAppForeground().catch(() => {});
+    void nostrekaConnectSession.retryNow().catch(() => {});
+  });
+  return () => subscription.remove();
+}
+
+/** Tells Connect when the network returns or moves, for example from Wi-Fi to cellular. */
+function installNetworkChanges(): () => void {
+  let previous: Network.NetworkState | undefined;
+  void Network.getNetworkStateAsync().then(
+    (state) => (previous ??= state),
+    () => {},
+  );
+  const subscription = Network.addNetworkStateListener((state) => {
+    const changed =
+      previous && (previous.isConnected !== state.isConnected || previous.type !== state.type);
+    previous = state;
+    if (changed && state.isConnected) void nostrekaConnectSession.retryNow().catch(() => {});
   });
   return () => subscription.remove();
 }
@@ -263,6 +280,7 @@ void nostrekaConnectSession.initialize().catch(() => {
 const appServiceDisposers = [
   installUiRuntimeMemoryWarningGc(),
   installForegroundReturns(),
+  installNetworkChanges(),
   installHostVerifications(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,

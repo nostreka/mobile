@@ -14404,6 +14404,7 @@
   "7566f56ca0c89f26": "Cancel queued message",
   "dc726e325c4d21e3": ["Waiting for you · ", ["count"]],
   "931f4e1421b18997": ["In progress · ", ["count"]],
+  "96411ec835a228a5": ["Waiting to send · ", ["message"]],
   "83905fcc2d3a9d62": "Message Tet",
   "d7d74ac6a9f96f6a": "Stop",
   "657b168f14379fa5": "Add to Threads",

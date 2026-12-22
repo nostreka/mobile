@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -97,7 +98,37 @@ const hostConnections = Atom.make((get) => {
   });
 });
 
+/** Most lost connections return within seconds, so screens keep their look for this long. */
+export const OFFLINE_SHOW_DELAY_MS = 10_000;
+
+/** When each unreachable host was lost, and those lost long enough ago to say so. */
+const lostHosts = Atom.make((get) => {
+  type Lost = {
+    readonly since: ReadonlyMap<string, number>;
+    readonly shown: ReadonlySet<string>;
+  };
+  const before = Option.getOrUndefined(get.self<Lost>())?.since;
+  const now = Date.now();
+  const since = new Map(
+    get(hostConnections).flatMap(({ id, confirmed }) =>
+      confirmed ? [] : [[String(id), before?.get(id) ?? now] as const],
+    ),
+  );
+  const shown = new Set<string>();
+  let next = Number.POSITIVE_INFINITY;
+  for (const [id, at] of since) {
+    if (at + OFFLINE_SHOW_DELAY_MS <= now) shown.add(id);
+    else next = Math.min(next, at + OFFLINE_SHOW_DELAY_MS);
+  }
+  if (Number.isFinite(next)) {
+    const timer = setTimeout(() => get.refreshSelf(), next - now);
+    get.addFinalizer(() => clearTimeout(timer));
+  }
+  return { since, shown } satisfies Lost;
+}).pipe(Atom.keepAlive);
+
 export function installHostVerifications() {
+  appAtomRegistry.mount(lostHosts);
   return appAtomRegistry.subscribe(
     hostConnections,
     (hosts) => {
@@ -129,7 +160,16 @@ export function useReading() {
   const verifiedAt = (id: string) =>
     window.environments.get(connections.find((host) => host.id === id)?.key ?? id)
       ?.lastVerifiedAtMs;
-  return { window, hosts, state, verifiedAt };
+  const lost = useAtomValue(lostHosts).shown;
+  /** The state to show. Actions follow `state`, which changes at once. */
+  const shownState = (id: string) => {
+    const current = state(id);
+    const recent = states.has(id) && !lost.has(id);
+    // A computer paired a moment ago has nothing saved yet, which reads as expired.
+    const brief = current === "cached" || verifiedAt(id) === undefined;
+    return recent && brief ? "live" : current;
+  };
+  return { window, hosts, state, shownState, verifiedAt };
 }
 
 const NO_HOST = Atom.make(true);

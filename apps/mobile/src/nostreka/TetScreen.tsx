@@ -24,6 +24,7 @@ import {
 } from "../lib/composerImages";
 import { loadResizeImageAttachments } from "../state/preferences";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
+import { useDelayedStatus } from "../lib/useDelayedStatus";
 import { uuidv4 } from "../lib/uuid";
 import { appAtomRegistry } from "../state/atom-registry";
 import { notificationRequestAtom, tetHelperRequestAtom } from "../state/threads";
@@ -32,7 +33,9 @@ import { TetAvatar, workingTopic } from "./TetAvatar";
 import {
   backgroundConsultations,
   conversationRows,
+  isTetOutage,
   isTetRejection,
+  leavesByItself,
   matterNeedsReply,
   nostrekaTetClient as tet,
   type TetContactFollow,
@@ -46,7 +49,7 @@ import { TetHelpers } from "./TetHelpers";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import { TetMessage } from "./TetMessage";
 import { TET_CONTACT_KEY } from "./offlineWindow";
-import { useCacheLabel, useOfflineWindow } from "./useReading";
+import { OFFLINE_SHOW_DELAY_MS, useCacheLabel, useOfflineWindow } from "./useReading";
 import { useConnectSession } from "./useConnectSession";
 
 function TetQuestion({
@@ -186,11 +189,9 @@ export function TetScreen({
   const colors = useLandscapeColors();
   const { bottom, left, right } = useSafeAreaInsets();
   const scroll = useSharedValue(0);
-  const {
-    text,
-    attachments = [],
-    pending,
-  } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const draft = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const { text, attachments = [], pending, rejected } = draft;
+  const sending = useSyncExternalStore(tet.subscribeDrafts, tet.isSending);
   const draftsReady = useSyncExternalStore(tet.subscribeDrafts, tet.draftsReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +199,9 @@ export function TetScreen({
   const live = connected && grant === "online" && contact.status === "live";
   const expired = !verified || verified.expired;
   const page = linked && !denied && !expired ? contact.page : null;
-  const disabled = !live || busy || !page || page.readOnly || page.archived === true;
+  const lost = useDelayedStatus("tet", live ? null : true, OFFLINE_SHOW_DELAY_MS) === true && !live;
+  const closed = !page || page.readOnly || page.archived === true;
+  const disabled = !live || busy || closed;
   const run = async (operation: () => Promise<unknown>) => {
     if (disabled) return;
     setBusy(true);
@@ -254,13 +257,27 @@ export function TetScreen({
     });
   const send = () => {
     void list.current?.scrollToEnd({ animated: true });
-    return run(() => tet.sendDraft(page?.running === true, uuidv4));
+    if (!live) {
+      setError(null);
+      return tet.queueDraft(uuidv4).catch(() => setError(gt`Could not save the draft.`));
+    }
+    return run(() =>
+      tet.sendDraft(page?.running === true, uuidv4).catch((error) => {
+        // The message stays below the conversation and leaves by itself.
+        if (!isTetOutage(error)) throw error;
+      }),
+    );
+  };
+  const keepDraft = () => {
+    setError(null);
+    if (pending)
+      void tet.dismissPending(pending).catch(() => setError(gt`Could not save the draft.`));
   };
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
     : denied
       ? gt`Access denied`
-      : contact.status === "connecting" && grant === "online"
+      : !live && (!lost || (contact.status === "connecting" && grant === "online"))
         ? gt`Connecting…`
         : expired
           ? gt`Reconnect to refresh`
@@ -338,7 +355,7 @@ export function TetScreen({
           job={page ? workingTopic(contact.matters) : undefined}
           failed={!!page?.presence?.failed}
           typing={text.trim().length > 0}
-          offline={linked && !denied && (grant === "offline" || contact.status === "offline")}
+          offline={linked && !denied && lost}
           size={34}
         />
         <Pressable
@@ -560,38 +577,45 @@ export function TetScreen({
           })}
         </ScrollView>
       ) : null}
-      {error ? <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>{error}</Text> : null}
-      {linked && !denied && pending && !busy ? (
+      {error || rejected ? (
+        <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>
+          {error ?? gt`Tet rejected this request.`}
+        </Text>
+      ) : null}
+      {linked && !denied && pending && !busy && !sending ? (
         <View style={{ paddingHorizontal: 16 }}>
           <Text numberOfLines={2} style={{ color: colors.muted }}>
-            {gt`Delivery unconfirmed · ${{ message: pending.text }}`}
+            {live || !leavesByItself(draft)
+              ? gt`Delivery unconfirmed · ${{ message: pending.text }}`
+              : gt`Waiting to send · ${{ message: pending.text }}`}
           </Text>
           <View style={[styles.actions, { flexWrap: "wrap" }]}>
-            <Action
-              label={gt`Check delivery`}
-              disabled={disabled}
-              onPress={() =>
-                void run(async () => {
-                  if (!(await tet.checkDelivery())) setError(gt`No delivery confirmation yet.`);
-                })
-              }
-            />
-            <Action
-              label={gt`Keep draft`}
-              onPress={() =>
-                void Dialog.confirm({
-                  title: gt`Stop retrying this message?`,
-                  message: gt`Your current draft will stay here. Tet may already have received the message. Sending it again could create a duplicate.`,
-                  confirmText: gt`Keep draft`,
-                  onConfirm: () => {
-                    setError(null);
-                    void tet
-                      .dismissPending(pending)
-                      .catch(() => setError(gt`Could not save the draft.`));
-                  },
-                })
-              }
-            />
+            {live ? (
+              <Action
+                label={gt`Check delivery`}
+                disabled={disabled}
+                onPress={() =>
+                  void run(async () => {
+                    if (!(await tet.checkDelivery())) setError(gt`No delivery confirmation yet.`);
+                  })
+                }
+              />
+            ) : null}
+            {pending.offline === "waiting" ? (
+              <Action label={gt`Edit`} onPress={keepDraft} />
+            ) : (
+              <Action
+                label={gt`Keep draft`}
+                onPress={() =>
+                  void Dialog.confirm({
+                    title: gt`Stop retrying this message?`,
+                    message: gt`Your current draft will stay here. Tet may already have received the message. Sending it again could create a duplicate.`,
+                    confirmText: gt`Keep draft`,
+                    onConfirm: keepDraft,
+                  })
+                }
+              />
+            )}
           </View>
         </View>
       ) : null}
@@ -637,8 +661,16 @@ export function TetScreen({
             />
           ) : null}
           <Action
-            label={pending && !busy ? gt`Retry` : page?.running ? gt`Queue` : gt`Send`}
-            disabled={disabled || (!pending && !text.trim() && !attachments.length)}
+            label={
+              live && pending && !busy && !sending
+                ? gt`Retry`
+                : live && page?.running
+                  ? gt`Queue`
+                  : gt`Send`
+            }
+            disabled={
+              busy || sending || closed || (pending ? !live : !text.trim() && !attachments.length)
+            }
             onPress={() => void send()}
           />
         </View>

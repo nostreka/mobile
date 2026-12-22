@@ -34,6 +34,7 @@ import type {
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
 import { getConnectWebSocketConstructor } from "./connectWebSocket";
+import { renewConnectConnection } from "./connectRequest";
 import { installNostrekaWebCrypto } from "./crypto";
 import {
   hostHttpBaseUrl,
@@ -46,7 +47,16 @@ import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
 const MOBILE_PROFILE_KEYCHAIN_KEY = "nostreka.connect.mobile-profile.v1";
 const INSTALL_SENTINEL_FILENAME = "nostreka-connect-install-sentinel.v1";
 const RECONNECT_BASE_DELAY_MS = 1_500;
-const RECONNECT_MAX_DELAY_MS = 30_000;
+// Short, because every attempt that falls into a moment of signal counts.
+const RECONNECT_MAX_DELAY_MS = 5_000;
+const RECONNECT_AFTER_LOSS_MS = 250;
+/** A connection that lasted this long starts the retries over when it drops. */
+const STABLE_CONNECTION_MS = 30_000;
+const WAKE_PROBE_TIMEOUT_MS = 3_000;
+/** Longer in the middle of work, because an upload can fill a slow connection and delay the answer. */
+const USE_PROBE_TIMEOUT_MS = 10_000;
+/** The first limit for a retry's opening request. It doubles, so a slow network still gets through. */
+const RETRY_REQUEST_TIMEOUT_MS = 6_000;
 
 export type ConnectSessionPhase =
   | "idle"
@@ -200,6 +210,8 @@ function isExplicitRevocationClose(code?: number, reason?: string): boolean {
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+type DirectoryRoute = Pick<ConnectRouteRecord, "id" | "host" | "mode">;
 
 interface RegisteredRouteSlot {
   readonly route: ConnectRouteRecord;
@@ -374,6 +386,7 @@ export class NostrekaConnectSession {
   #directoryRefreshDirty = false;
   #reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   #reconnectAttempt = 0;
+  #connectedAt = 0;
   #generation = 0;
 
   readonly registrationsStream: Stream.Stream<ReadonlyArray<PlatformConnectionRegistration>>;
@@ -506,6 +519,17 @@ export class NostrekaConnectSession {
         this.#hostHints.set(hostId, hint);
       }
     }
+
+    // Saved threads open before Connect answers. Its directory then replaces this list.
+    this.#activeProfile = stored.profile;
+    const saved = (service: "host" | "tet"): Array<DirectoryRoute> =>
+      stored.profile.hosts
+        .filter((host) => host.services.includes(service))
+        .map(({ id }) => ({ id, host: id, mode: "offline" }));
+    this.#syncSnapshotAndRegistrations(
+      saved("host").filter(({ host }) => this.#hostHints.has(host)),
+      saved("tet")[0] ?? null,
+    );
 
     const resumed = await this.#resumeProfile(stored.profile, signal);
     return { resumed, wipedStaleKeychain: false, phase: this.#snapshot.phase };
@@ -725,6 +749,9 @@ export class NostrekaConnectSession {
       return false;
     }
     if (this.#snapshot.phase === "connected" && this.#control?.active === true) {
+      // The socket can have died while the app slept, without a close event.
+      this.#reconnectAttempt = 0;
+      this.#control.probe(WAKE_PROBE_TIMEOUT_MS);
       return true;
     }
     if (this.#snapshot.phase === "connecting" && this.#reconnectTimer === null) {
@@ -739,6 +766,16 @@ export class NostrekaConnectSession {
     this.#clearReconnectTimer();
     this.#reconnectAttempt = 0;
     return this.reconnect(signal);
+  }
+
+  /** For a return from the background or a changed network. */
+  async retryNow(): Promise<boolean> {
+    if (this.#snapshot.phase === "connecting" && this.#reconnectTimer === null) {
+      // The attempt in flight can wait on a connection that is already gone.
+      this.#reconnectAttempt = 0;
+      return this.reconnect();
+    }
+    return this.handleAppForeground();
   }
 
   async signOut(): Promise<void> {
@@ -781,10 +818,9 @@ export class NostrekaConnectSession {
 
     try {
       const client = await this.#connectFactory.restore(profile.credentials);
-      const status = await client.resumeMobile(profile.hosts, signal);
+      const status = await this.#resumeClient(client, profile, signal);
       if (generation !== this.#generation) return false;
       this.#activeClient = client;
-      this.#reconnectAttempt = 0;
       await this.#attachAndSync(client, status, generation, signal);
       return true;
     } catch (error) {
@@ -801,6 +837,27 @@ export class NostrekaConnectSession {
       });
       this.#scheduleReconnect(generation);
       return false;
+    }
+  }
+
+  async #resumeClient(
+    client: ConnectClientLike,
+    profile: PersistedMobileProfileRecord["profile"],
+    signal?: AbortSignal,
+  ) {
+    renewConnectConnection();
+    if (!this.#connectedAt) return client.resumeMobile(profile.hosts, signal);
+    const request = new AbortController();
+    const cancel = () => request.abort();
+    if (signal?.aborted) cancel();
+    signal?.addEventListener("abort", cancel, { once: true });
+    const retries = Math.min(2, Math.max(0, this.#reconnectAttempt - 1));
+    const deadline = setTimeout(cancel, RETRY_REQUEST_TIMEOUT_MS * 2 ** retries);
+    try {
+      return await client.resumeMobile(profile.hosts, request.signal);
+    } finally {
+      clearTimeout(deadline);
+      signal?.removeEventListener("abort", cancel);
     }
   }
 
@@ -823,6 +880,7 @@ export class NostrekaConnectSession {
       signal.addEventListener("abort", onCallerAbort, { once: true });
     }
 
+    this.#controlAbortController = controlAbort;
     const wsCtor = this.#webSocketConstructor ?? getConnectWebSocketConstructor();
     let control: ConnectControlLike;
     try {
@@ -852,12 +910,12 @@ export class NostrekaConnectSession {
     }
 
     this.#control = control;
-    this.#controlAbortController = controlAbort;
     this.#lastAppliedVersion = initialStatus.version ?? null;
     const routes = await client.routes(initialStatus);
     if (generation !== this.#generation) return;
 
     this.#connectPush();
+    this.#connectedAt = Date.now();
     this.#applyRoutes(routes, control, generation);
     this.#setSnapshot({
       ...this.#snapshot,
@@ -937,6 +995,7 @@ export class NostrekaConnectSession {
       tetGrant: this.#snapshot.tetGrant ? { ...this.#snapshot.tetGrant, online: false } : null,
       lastError: code !== undefined ? `Control channel disconnected (${String(code)}).` : null,
     });
+    if (Date.now() - this.#connectedAt >= STABLE_CONNECTION_MS) this.#reconnectAttempt = 0;
     this.#scheduleReconnect(generation);
   }
 
@@ -956,6 +1015,10 @@ export class NostrekaConnectSession {
         this.#hostTokens.delete(hostId);
       }
     }
+    // A host that lost its grant must not come back on a launch without a network.
+    const revoked = [...this.#hostHints.keys()].filter((hostId) => !nextHostIds.has(hostId));
+    for (const hostId of revoked) this.#hostHints.delete(hostId);
+    if (revoked.length) void this.#persistActiveProfile();
 
     const hostsToProbe: Array<string> = [];
     this.#activeRoutes.clear();
@@ -1035,6 +1098,7 @@ export class NostrekaConnectSession {
     this.#router.registerHost({
       hostId: route.host,
       openChannel,
+      onUse: () => control.probe(USE_PROBE_TIMEOUT_MS),
       onClientReady: (client) => {
         if (generation !== this.#generation) return;
         const previous = this.#hostHints.get(route.host);
@@ -1060,6 +1124,7 @@ export class NostrekaConnectSession {
   ): void {
     this.#router.registerTet({
       openChannel: (signal) => this.#openRouteChannel(route, control, generation, signal),
+      onUse: () => control.probe(USE_PROBE_TIMEOUT_MS),
       onClientReady: (client) => {
         if (generation !== this.#generation) return;
         if (this.#snapshot.tetGrant?.routeId === route.id) {
@@ -1169,6 +1234,8 @@ export class NostrekaConnectSession {
       this.#registeredHostSlots.delete(route.host);
       this.#router.unregisterHost(route.host);
       this.#hostTokens.delete(route.host);
+      this.#hostHints.delete(route.host);
+      void this.#persistActiveProfile();
     } else if (route.service === "tet") {
       this.#registeredTetSlot = null;
       this.#router.unregisterTet();
@@ -1195,8 +1262,8 @@ export class NostrekaConnectSession {
   }
 
   #syncSnapshotAndRegistrations(
-    hostRoutes: ReadonlyArray<ConnectRouteRecord>,
-    tetRoute: ConnectRouteRecord | null,
+    hostRoutes: ReadonlyArray<DirectoryRoute>,
+    tetRoute: DirectoryRoute | null,
   ): void {
     const pinsByHostId = new Map(
       (this.#activeProfile?.hosts ?? []).map((host) => [host.id, host] as const),
@@ -1308,10 +1375,11 @@ export class NostrekaConnectSession {
   #scheduleReconnect(generation: number): void {
     if (!this.#autoReconnect || this.#activeProfile === null) return;
     this.#clearReconnectTimer();
-    const delay = Math.min(
-      RECONNECT_MAX_DELAY_MS,
-      RECONNECT_BASE_DELAY_MS * 2 ** Math.min(this.#reconnectAttempt++, 5),
-    );
+    const attempt = this.#reconnectAttempt++;
+    const delay =
+      attempt === 0
+        ? RECONNECT_AFTER_LOSS_MS
+        : Math.min(RECONNECT_MAX_DELAY_MS, RECONNECT_BASE_DELAY_MS * 2 ** Math.min(attempt - 1, 5));
     this.#reconnectTimer = setTimeout(() => {
       this.#reconnectTimer = null;
       if (generation !== this.#generation || this.#activeProfile === null) return;

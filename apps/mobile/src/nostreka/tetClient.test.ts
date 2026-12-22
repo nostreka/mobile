@@ -822,6 +822,64 @@ describe("NostrekaTetClient", () => {
     expect(removed).toEqual(["scan"]);
   });
 
+  it("shows the saved conversation offline and sends what was written there once Tet answers", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: TET_GRANT });
+    const disk = makeMemoryStorage();
+    const drafts = makeMemoryStorage();
+    const options = {
+      session,
+      router: tet.router,
+      storage: makeMemoryStorage().store,
+      draftStorage: drafts.store,
+      pageStorage: disk.store,
+    };
+    const online = new NostrekaTetClient(options);
+    await openDrafts(online);
+    (await tet.nextChanges()).disconnect();
+    const live = nextChange(online, () => online.getSnapshot().contact.status === "live");
+    online.followContact();
+    (await tet.next()).answer(200, { value: page("v1", ["m1", "m2"], false) });
+    await live;
+    online.setForeground(false);
+    await Promise.resolve();
+
+    session.emit({ phase: "offline", tetGrant: { ...TET_GRANT, online: false } });
+    const client = new NostrekaTetClient(options);
+    const loaded = nextChange(client, () => client.getSnapshot().contact.page !== null);
+    await openDrafts(client);
+    await loaded;
+    expect(client.getSnapshot().contact.page?.messages.map(({ id }) => id)).toEqual(["m1", "m2"]);
+    client.setText("From the forest");
+    await client.queueDraft(() => "written-offline");
+    expect(client.getDraft()).toMatchObject({ text: "", pending: { text: "From the forest" } });
+    client.setText("Next thought");
+
+    const sent = new Promise<void>((resolve) => {
+      const stop = client.subscribeDrafts(() => {
+        if (client.getDraft().pending) return;
+        stop();
+        resolve();
+      });
+    });
+    session.emit({ phase: "connected", tetGrant: TET_GRANT });
+    let changes = await tet.nextChanges();
+    while (changes.signal?.aborted) changes = await tet.nextChanges();
+    changes.answer(200, { revision: "r1" });
+    let call = await tet.next();
+    while (call.method !== "sendTet") call = await tet.next();
+    expect(call.params).toEqual({ commandId: "written-offline", text: "From the forest" });
+    await client.dismissPending(client.getDraft().pending!);
+    expect(client.getDraft().text).toBe("Next thought");
+    call.answer(200, { value: { ref: CONTACT, messageId: "m3" } });
+    await sent;
+    expect(client.getDraft().text).toBe("Next thought");
+
+    session.emit({ phase: "signed-out", tetGrant: null });
+    expect(disk.value).toBeNull();
+    expect(drafts.value).toBeNull();
+  });
+
   it("moves a thread as previewed and hides its title before the move resolves", async () => {
     const tet = makeTetOnlyRouter();
     const client = new NostrekaTetClient({
