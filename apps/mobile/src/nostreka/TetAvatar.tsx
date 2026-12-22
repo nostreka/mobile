@@ -192,7 +192,7 @@ export function TetAvatar({ size = 28, ...status }: Status & { size?: number }) 
           2300,
           3200,
           () => {
-            for (let i = 1; i <= 5; i++) after(i * 280, () => look(-1.9 + i * 0.76));
+            for (const i of [1, 2, 3, 4, 5]) after(i * 280, () => look(-1.9 + i * 0.76));
             after(1750, () => look(-1.9));
           },
           1.12,
