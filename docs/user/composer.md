@@ -93,12 +93,16 @@ After a turn completes, the empty composer shows a predicted next message (tab c
 
 ## Edit an earlier prompt
 
-On web and desktop, select **Edit from here** under a sent message to rewind the conversation to before that message and return it to the composer:
+Select **Edit from here** under a sent message to rewind the conversation to before that message and return it to the composer. On mobile, clear the composer first; your files stay as they are unless you turn on **Also restore files on the computer**. On web and desktop you choose:
 
 - **Revert and keep changes**: Rewinds the conversation only.
 - **Revert files too**: Restores workspace files to the checkpoint before that message (including your own edits). Only available for worktree threads when no other thread or active session shares that directory.
 
 Rewinding removes later messages from the active thread and provider history (requires provider rewind support), but cannot undo external actions or separate provider memory.
+
+## Try the last turn again
+
+On mobile, select **Try again** under your last message once its turn has finished, failed or been stopped. It sends the same text and attachments with the model selected now, and leaves your draft alone.
 
 ## Prompt stash
 
@@ -159,7 +163,7 @@ Queued messages appear at the end of the thread (web/desktop) or above the compo
 
 - **Send now**: Injects it immediately into a running turn (or moves a slash command to the front of the queue).
 - **Edit**: Opens the message and its attachments in the composer without losing your existing draft.
-- **Remove**: Cancels the queued message.
+- **Remove**: Cancels the queued message. On mobile, **Undo** puts it back in an empty composer.
 
 If you stop the agent or the server restarts, queued messages pause in order. Click **Resume** in an empty composer (or send a new message) to continue. When the provider supports native continuation, **Resume** continues without sending a new prompt.
 
