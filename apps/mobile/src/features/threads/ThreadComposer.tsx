@@ -112,6 +112,7 @@ import {
 } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
+import { threadFileSearchAtom } from "../../nostreka/threadFileSearch";
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
@@ -488,6 +489,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       : NO_MACHINES,
     linkedEnvironments: useLinkedEnvironments(props.environmentId),
     currentThreadId: props.selectedThread.id,
+    // A thread outside a project works in a scratch folder.
+    searchThreadFiles:
+      props.serverConfig?.environment.capabilities.threadFileSearch === true &&
+      !props.isDraft &&
+      props.selectedThread.projectId !== null
+        ? (query) => threadFileSearchAtom(props.environmentId, props.selectedThread.id, query)
+        : undefined,
     projectCwd: props.projectCwd,
     pullRequestProjectId: props.serverConfig ? (project?.id ?? null) : null,
     pullRequestRepository: project?.repositoryIdentity?.displayName ?? null,
