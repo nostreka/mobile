@@ -4168,7 +4168,7 @@
   "80169c716c793021": "Rozpocznij wymianę od nowa tą wiadomością",
   "1c536540feb64924": "Zaktualizuj wiadomość w kolejce",
   "9ee59ea32d0005e8": "W toku",
-  "f138564b2bda6c10": "Czeka",
+  "f138564b2bda6c10": "Oczekuje",
   "63cba75f47f3e20a": "Bezczynny",
   "368847897cf93ad9": "Ukończono",
   "af202eef507795c9": "Nieudane",
@@ -8800,16 +8800,16 @@
   "d6e16bc660376879": ["Działa · ", ["label"]],
   "82aeb2358dc16045": ["Oczekiwanie na ", ["groups"]],
   "1bd9dfcadea4c554": ["Uruchomiono ", ["groups"]],
-  "5caab9cd43475707": ["Czeka na ciebie · ", ["kind"]],
+  "5caab9cd43475707": ["Czeka na Ciebie · ", ["kind"]],
   "ece450a743ee54dc": [
-    "Czeka na ciebie · ",
+    "Czeka na Ciebie · ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "3e1325a7c4923f84": "Czeka na ciebie",
-  "94d9357656f20c22": ["Czeka na ciebie · ", ["tasks"]],
+  "3e1325a7c4923f84": "Czeka na Ciebie",
+  "94d9357656f20c22": ["Czeka na Ciebie · ", ["tasks"]],
   "d0a56145cb89b208": "Oczekiwanie na subagenta",
   "b20c254fc4f4c948": "Wykonywanie subagenta",
   "70e182db5b885c48": "Oczekiwanie na polecenie",
