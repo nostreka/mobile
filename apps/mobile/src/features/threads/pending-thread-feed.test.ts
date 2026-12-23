@@ -4,6 +4,7 @@ import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import {
   appendAcceptedThreadMessages,
   appendPendingThreadMessages,
+  createPendingTurnAppender,
   createThreadFeedGrouping,
   selectPendingAcknowledgedMessages,
 } from "./pending-thread-feed";
@@ -101,6 +102,18 @@ describe("pending timeline messages", () => {
     );
     expect(entries.map((entry) => entry.id)).toEqual(["thinking", "first", "second"]);
     expect(entries[1]?.pendingMessage?.text).toBe("first");
+  });
+
+  it("does not say that a message is being sent while its delivery is unconfirmed", () => {
+    const append = createPendingTurnAppender();
+    const rows = (unconfirmed: boolean, dispatchingMessageId: MessageId | null) => {
+      const feed = appendPendingThreadMessages([], [], [{ ...pending("sent"), unconfirmed }]);
+      return append(feed, { zen: true, dispatchingMessageId }).map(({ type }) => type);
+    };
+    expect(rows(false, null)).toEqual(["message", "thinking"]);
+    expect(rows(true, null)).toEqual(["message"]);
+    // The next attempt goes out.
+    expect(rows(true, MessageId.make("sent"))).toEqual(["message", "thinking"]);
   });
 
   it("reuses the message id and suppresses the pending copy when delivery appears", () => {

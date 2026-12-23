@@ -58,6 +58,13 @@ export function useThreadOutboxMessages() {
   return useAtomValue(threadOutboxManager.queuedMessagesByThreadKeyAtom);
 }
 
+/** The queued message as it is now, or undefined once it left the queue. */
+export function currentOutboxMessage({ messageId }: { readonly messageId: MessageId }) {
+  return Object.values(appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom))
+    .flat()
+    .find((message) => message.messageId === messageId);
+}
+
 export const queuedThreadKeysAtom = Atom.make((get): ReadonlySet<string> => {
   const keys = new Set<string>();
   for (const [threadKey, queue] of Object.entries(

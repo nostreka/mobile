@@ -24,7 +24,6 @@ import {
   type ChatFileAttachment,
   type ChatImageAttachment,
   type EnvironmentId,
-  type PastedTextAttachmentSource,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -43,6 +42,12 @@ import { type MessageResolver, m as mNow } from "../i18n/messages.ts";
 import { randomUUID, t3Platform } from "../platform/native.ts";
 import { showAlert, showCameraError } from "../ui/uikit.ts";
 import { assetEnvironment } from "./assets.ts";
+import {
+  attachmentDraftsAtom,
+  setAttachmentDraft,
+  waitForComposerDraftsLoaded,
+} from "./composerDrafts.ts";
+import { discardAttachmentFiles, type DraftAttachment } from "./draftAttachment.ts";
 import { environmentPresentations } from "./environments.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
@@ -53,26 +58,16 @@ import {
   sessionHasScope,
 } from "./server.ts";
 
-/** A picked photo, video or file waiting in a composer, copied into the app's cache. */
-export type DraftAttachment = PickedAttachment & {
-  readonly id: string;
-  readonly kind: "image" | "video" | "file";
-  readonly source?: PastedTextAttachmentSource;
-};
+export { type DraftAttachment, discardAttachmentFiles };
 
-type Draft = {
-  readonly environmentId: EnvironmentId;
-  readonly attachments: ReadonlyArray<DraftAttachment>;
-};
 type UploadRequest = {
   readonly environmentId: EnvironmentId;
   readonly attachment: DraftAttachment;
 };
 
 const EMPTY: ReadonlyArray<DraftAttachment> = [];
-const draftsAtom = Atom.make<Readonly<Record<string, Draft>>>({}).pipe(Atom.keepAlive);
 const draftAttachmentsAtom = Atom.family((key: string) =>
-  Atom.map(draftsAtom, (drafts) => drafts[key]?.attachments ?? EMPTY),
+  Atom.map(attachmentDraftsAtom, (drafts) => drafts[key]?.attachments ?? EMPTY),
 );
 // A canceled edit and its replacement can use the same key while native copies are still running.
 const pendingImportsAtom = Atom.family((_key: string) => Atom.make<ReadonlyArray<symbol>>([]));
@@ -289,7 +284,7 @@ const uploadAttachment = Effect.fn("ComposerAttachments.upload")(function* (
 // Draft attachments upload as soon as their environment is connected and operable, like
 // apps/mobile's composer upload worker; a send joins the running upload.
 const uploadRequestsAtom = Atom.make((get) =>
-  Object.values(get(draftsAtom)).flatMap(({ environmentId, attachments }) => {
+  Object.values(get(attachmentDraftsAtom)).flatMap(({ environmentId, attachments }) => {
     // The session and prepared connection outlive a dropped socket (Android closes it while a
     // system picker covers the app), and an upload started before the reconnect fails to mint.
     const connected =
@@ -347,29 +342,17 @@ function setDraft(
   attachments: ReadonlyArray<DraftAttachment>,
 ) {
   uploads();
-  const { [key]: _previous, ...rest } = appAtomRegistry.get(draftsAtom);
-  appAtomRegistry.set(
-    draftsAtom,
-    attachments.length === 0 ? rest : { ...rest, [key]: { environmentId, attachments } },
-  );
+  setAttachmentDraft(key, { environmentId, attachments });
+}
+
+/** Uploads what the drafts held when the app last closed, once they are read. */
+export async function startDraftUploads(): Promise<void> {
+  await waitForComposerDraftsLoaded();
+  uploads();
 }
 
 export function readDraftAttachments(key: string): ReadonlyArray<DraftAttachment> {
-  return appAtomRegistry.get(draftsAtom)[key]?.attachments ?? EMPTY;
-}
-
-/** Deletes the attachments' cached copies. */
-export function discardAttachmentFiles(attachments: ReadonlyArray<PickedAttachment>): void {
-  for (const attachment of attachments) {
-    void t3Platform()
-      .removeCacheFiles(attachment.path)
-      .catch(() => undefined);
-    if (attachment.thumbnailPath !== "") {
-      void t3Platform()
-        .removeCacheFiles(attachment.thumbnailPath)
-        .catch(() => undefined);
-    }
-  }
+  return appAtomRegistry.get(attachmentDraftsAtom)[key]?.attachments ?? EMPTY;
 }
 
 export function removeDraftAttachment(key: string, environmentId: EnvironmentId, id: string): void {
