@@ -2,6 +2,8 @@ import { Conversation } from "../../nostreka/ConversationHeader";
 import { useProLocations } from "../../nostreka/ProTools";
 import { NewThread } from "../../nostreka/NewThread";
 import { useReading, useContactThreads } from "../../nostreka/useReading";
+import { timelineOfflineNotice } from "../../nostreka/shell";
+import { useConnectSession } from "../../nostreka/useConnectSession";
 import { isTetContactThreadIn } from "../../nostreka/tetClient";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
@@ -772,7 +774,8 @@ function ThreadRouteContent(
     selectedEnvironmentConnection,
   } = useThreadSelection();
   useRememberThreadProject(selectedThreadProject);
-  const { state } = useReading();
+  const { state, shownState } = useReading();
+  const phoneOnline = useConnectSession().phase === "connected";
   const allowed = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -1481,6 +1484,22 @@ function ThreadRouteContent(
             detailError: props.detailError === null ? null : threadErrorText(props.detailError, m),
             detailDeleted: props.detailStatus === "deleted",
             connectionState: routeConnectionState,
+            away:
+              environmentId &&
+              timelineOfflineNotice(
+                [
+                  {
+                    environmentId,
+                    environmentLabel: selectedEnvironmentConnection?.environmentLabel ?? "",
+                    displayUrl: "",
+                  },
+                ],
+                shownState,
+                phoneOnline,
+                () => null,
+                0,
+                m,
+              ),
             resolve: m,
           },
           m,

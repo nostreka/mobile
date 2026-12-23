@@ -11,6 +11,8 @@ export type ThreadContentPresentation =
       readonly kind: "unavailable";
       readonly title: string;
       readonly detail: string;
+      /** The conversation can load once its computer answers. */
+      readonly reconnect?: true;
     };
 
 // Shared so the thread screen's props keep their identity across renders.
@@ -23,6 +25,8 @@ export function projectThreadContentPresentation(
     readonly detailError: string | null;
     readonly detailDeleted: boolean;
     readonly connectionState: EnvironmentConnectionPhase;
+    /** Says who is away once the computer has been out of reach for a while. */
+    readonly away?: string | null;
     readonly resolve?: MessageResolver;
   },
   m: M = mSource,
@@ -45,6 +49,14 @@ export function projectThreadContentPresentation(
       detail: input.detailError,
     };
   }
+  if (input.away) {
+    return {
+      kind: "unavailable",
+      title: input.away,
+      detail: resolve(msg("The conversation appears here once the connection is back.")),
+      reconnect: true,
+    };
+  }
   if (
     input.connectionState === "connected" ||
     input.connectionState === "connecting" ||
@@ -56,6 +68,7 @@ export function projectThreadContentPresentation(
     kind: "unavailable",
     title: resolve(msg("Messages not cached")),
     detail: resolve(msg("Reconnect this computer to load the conversation.")),
+    reconnect: true,
   };
 }
 

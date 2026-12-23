@@ -1,3 +1,4 @@
+import { useReconnect } from "../../nostreka/useReconnect";
 import { use } from "react";
 import { ConversationContext, TRAVEL } from "../../nostreka/conversationContext";
 import { useAtomValue } from "@effect/atom-react";
@@ -3425,7 +3426,18 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   );
 }
 
+function ReconnectButton(props: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const { trying, reconnect } = useReconnect([props.environmentId]);
+  return (
+    <View className="mt-3">
+      <Button loading={trying} label={gt`Try to reconnect`} onPress={() => void reconnect()} />
+    </View>
+  );
+}
+
 function ThreadFeedPlaceholder(props: {
+  readonly reconnect?: EnvironmentId;
   readonly bottomInset: number;
   readonly detail: string;
   readonly horizontalPadding: number;
@@ -3449,6 +3461,7 @@ function ThreadFeedPlaceholder(props: {
         <Text className="text-center text-sm leading-normal text-foreground-secondary">
           {props.detail}
         </Text>
+        {props.reconnect ? <ReconnectButton environmentId={props.reconnect} /> : null}
       </View>
     </View>
   );
@@ -5378,6 +5391,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         <ThreadFeedPlaceholder
           title={props.contentPresentation.title}
           detail={props.contentPresentation.detail}
+          reconnect={props.contentPresentation.reconnect ? props.environmentId : undefined}
           topInset={topContentInset}
           bottomInset={bottomContentInset}
           horizontalPadding={horizontalPadding}

@@ -34,8 +34,6 @@ import { useMessageTimeFormatter } from "../features/threads/useMessageTimeForma
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import * as Dialog from "../components/ui/Dialog";
-import { environmentCatalog } from "../connection/catalog";
-import { useAtomCommand } from "../state/use-atom-command";
 import { useActiveNewTask } from "../state/active-new-task";
 import { useSidebarRowThreadKey } from "../features/threads/useSidebarRowThreadKey";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -61,7 +59,7 @@ import {
 } from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
 import { Action } from "./TetControls";
-import { nostrekaConnectSession } from "./connectSession";
+import { useReconnect } from "./useReconnect";
 import { useConnectSession } from "./useConnectSession";
 import { ThreadResults } from "./ThreadResults";
 import { ThreadRow, type ThreadRowContext } from "./ThreadRow";
@@ -140,24 +138,13 @@ function SpaceLink({
 function OfflineNotice({ text, offline }: { text: string; offline: readonly EnvironmentId[] }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const retry = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
-  const [trying, setTrying] = useState(false);
-  const retryNow = async () => {
-    setTrying(true);
-    await Promise.all([
-      nostrekaConnectSession.retryNow().catch(() => false),
-      ...offline.map((id) => retry(id)),
-      // A computer's own retry only starts here, so leave it time to answer.
-      new Promise((resolve) => setTimeout(resolve, 3_000)),
-    ]);
-    setTrying(false);
-  };
+  const { trying, reconnect } = useReconnect(offline);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ busy: trying, disabled: trying }}
       disabled={trying}
-      onPress={() => void retryNow()}
+      onPress={() => void reconnect()}
       style={({ pressed }) => [
         { minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
         pressed && { backgroundColor: colors.surface },
