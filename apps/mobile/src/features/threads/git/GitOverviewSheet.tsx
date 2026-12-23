@@ -1,3 +1,4 @@
+import { displayProjectTitle } from "../../../i18n/projectTitle";
 import * as Dialog from "../../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
 import {
@@ -148,7 +149,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       : trackedRepositoryCount > 0
         ? // A task folder's plain project folder has no branch; its repositories are on the thread's.
           ((taskFolder === null ? null : selectedThread?.branch) ??
-          selectedThreadProject?.title ??
+          displayProjectTitle(selectedThreadProject, gt) ??
           gt`Repositories`)
         : (gitStatus.data?.refName ?? selectedThread?.branch ?? gt`Detached HEAD`);
   const currentStatusSummary =

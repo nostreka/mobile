@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { isDraftThreadRoute } from "./thread-route-state";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, useGT, useMessages, plural, part } from "gt-react-native";
@@ -447,12 +448,12 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         draft: {
           environmentId: reservedDestinationProject.environmentId,
           projectId: reservedDestinationProject.id,
-          title: reservedDestinationProject.title,
+          title: resolveProjectTitle(reservedDestinationProject, m),
           incomingShareId: incomingShare.id,
         },
       },
     });
-  }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
+  }, [incomingShare, isFocused, m, reservedDestinationProject, selectDetail]);
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">

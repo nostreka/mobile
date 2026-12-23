@@ -1335,7 +1335,9 @@ function ThreadRouteContent(
           ...(creation.creation.projectId === null
             ? { projectless: true }
             : { projectId: String(creation.creation.projectId) }),
-          ...(selectedThreadProject ? { title: selectedThreadProject.title } : {}),
+          ...(selectedThreadProject
+            ? { title: displayProjectTitle(selectedThreadProject, gt) }
+            : {}),
         },
       }),
     );

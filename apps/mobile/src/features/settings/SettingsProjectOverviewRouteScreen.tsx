@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -201,7 +202,7 @@ function ProjectOverviewContent(props: {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            gt`Failed to update "${{ project: member.title }}"`,
+            gt`Failed to update "${{ project: resolveProjectTitle(member, m) }}"`,
             error instanceof Error
               ? (errorDisplayMessage(error, m) ?? error.message)
               : gt`An error occurred.`,
@@ -280,7 +281,7 @@ function ProjectOverviewContent(props: {
               if (!isAtomCommandInterrupted(result)) {
                 const error = squashAtomCommandFailure(result);
                 Dialog.alert(
-                  gt`Failed to remove "${{ project: member.title }}"`,
+                  gt`Failed to remove "${{ project: resolveProjectTitle(member, m) }}"`,
                   error instanceof Error
                     ? (errorDisplayMessage(error, m) ?? error.message)
                     : gt`An error occurred.`,
