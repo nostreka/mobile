@@ -15,7 +15,7 @@ import { nostrekaHostRouter } from "./hostRouter";
 import type { RemoteHostClient } from "./remoteClient";
 
 /** The computer refuses more than five minutes of 16 kHz mono 16-bit samples. */
-export const MAX_DICTATION_SECONDS = 5 * 60;
+const MAX_DICTATION_SECONDS = 5 * 60;
 const BYTES_PER_SECOND = 32_000;
 const MAX_BYTES = MAX_DICTATION_SECONDS * BYTES_PER_SECOND;
 const STATE_TIMEOUT_MS = 10_000;
@@ -73,7 +73,7 @@ function explain(problem: string | undefined, engine: string | null) {
 type Dictation = NonNullable<RemoteHostClient["dictation"]>;
 
 /** Reaches the computer's dictation over Connect, reopening a channel that closed. */
-export async function connectDictation(hostId: string, signal: AbortSignal): Promise<Dictation> {
+async function connectDictation(hostId: string, signal: AbortSignal): Promise<Dictation> {
   const online = nostrekaConnectSession
     .getSnapshot()
     .authorizedHosts.some((host) => host.hostId === hostId && host.online);
