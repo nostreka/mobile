@@ -342,13 +342,10 @@ function ThreadUnavailableScreen(props: {
   const { environment } = props;
   if (props.reason === "unknown-environment") {
     return (
-      <ThreadRouteMessage
-        title={gt`Environment not added`}
-        detail={gt`Add it to open this thread.`}
-      >
+      <ThreadRouteMessage title={gt`Computer not added`} detail={gt`Add it to open this thread.`}>
         <ThreadRouteButton
           tone="primary"
-          label={gt`Add environment`}
+          label={gt`Add computer`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>
@@ -1587,7 +1584,7 @@ function ThreadRouteContent(
   if (canShowSideChats) {
     activityItems.push({
       id: "thread-side-chats",
-      title: m(msg("Side chats")),
+      title: m(msg("Side threads")),
       icon: "bubble.left.and.bubble.right",
       selected: activity?.kind === "side-chats",
       onPress: () => toggleActivity("side-chats"),

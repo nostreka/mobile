@@ -26,7 +26,7 @@ export class CloudDraftArchiveError extends Schema.TaggedError<CloudDraftArchive
       msg`${plural(
         { count: this.environmentCount },
         {
-          other: part`Could not preserve local drafts for ${{ count: this.environmentCount }} cloud environments before sign-out.`,
+          other: part`Could not preserve local drafts for ${{ count: this.environmentCount }} cloud computers before sign-out.`,
         },
       )}`,
     ];

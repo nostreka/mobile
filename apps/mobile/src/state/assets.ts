@@ -230,7 +230,7 @@ const freshAssetUrlFamily = Atom.family((key: FreshAssetUrlKey) =>
             }))
           : Effect.fail(
               new AssetUrlUnavailableError({
-                ...translatableMessage(msg("Reconnect to this environment and try again.")),
+                ...translatableMessage(msg("Reconnect to this computer and try again.")),
               }),
             ),
       ),

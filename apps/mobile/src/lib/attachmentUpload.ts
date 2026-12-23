@@ -349,9 +349,7 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
       appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
     )
   ) {
-    return yield* attachmentUploadError(
-      translatableError(msg("The environment is not connected.")),
-    );
+    return yield* attachmentUploadError(translatableError(msg("The computer is not connected.")));
   }
   const checkHttpOrigin = () => {
     void runAtomCommand(appAtomRegistry, attachmentEnvironment.checkHttpOrigin, environmentId, {

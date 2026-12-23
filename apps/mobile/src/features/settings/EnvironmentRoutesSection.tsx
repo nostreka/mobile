@@ -296,7 +296,7 @@ function RouteRow(props: {
   const address = connectionRouteAddress(route);
   const refusedHint =
     props.refused && address !== null
-      ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
+      ? gt`The computer refused this device's sign-in. Pair this address again with Add route.`
       : null;
   const style = useAnimatedStyle(() => ({
     transform: [

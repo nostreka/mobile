@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -288,7 +289,7 @@ export function HistorySearch({
               >
                 <Text style={{ color: colors.muted, fontSize: 13 }}>
                   {[
-                    masked ? null : space?.name,
+                    masked ? null : displaySpaceName(space, gt),
                     createdAt ? new Date(createdAt).toLocaleDateString() : null,
                   ]
                     .filter(Boolean)

@@ -72,7 +72,7 @@ export async function pairEnvironment(
     return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
-  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
+  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the computer."));
   if (
     error !== null &&
     typeof error === "object" &&

@@ -159,7 +159,7 @@ function ConfiguredSettingsRouteScreen() {
                 onPress: openAccount,
               } as const,
             ]),
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
+        environmentsRow(gt`Computers`, Object.keys(savedConnectionsById).length),
         ...(connectOnly && !push
           ? []
           : [
@@ -178,7 +178,7 @@ function ConfiguredSettingsRouteScreen() {
 function LocalSettingsRouteScreen() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
-  const connections = [environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length)];
+  const connections = [environmentsRow(gt`Computers`, Object.keys(savedConnectionsById).length)];
   if (push)
     connections.push({
       id: "SettingsNotifications",
@@ -335,7 +335,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
         page("SettingsLanguage", "globe", gt`Language`),
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
         page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
-        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
+        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Threads`),
         page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
         page("SettingsVoice", "mic", gt`Voice`),
@@ -385,6 +385,16 @@ function useOverflowRows(): SettingsListRow[] {
   const tabs =
     Platform.OS === "android" && layout.usesSplitView ? [] : overflowNavigationTabs(order, hidden);
   const selectTab = useSelectWorkspaceTab();
+  if (!layout.usesSplitView) {
+    return [
+      {
+        id: "SettingsUsage",
+        target: "SettingsUsage",
+        icon: NAVIGATION_TAB_ICONS.usage,
+        label: m(WORKSPACE_TAB_LABELS.usage),
+      },
+    ];
+  }
   return tabs.map((tab) => ({
     id: tab,
     icon: NAVIGATION_TAB_ICONS[tab],

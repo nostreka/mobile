@@ -240,7 +240,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Computer`} hideBottomBorder onBack={() => navigation.goBack()} />
       <ScreenContent>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -263,7 +263,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
               {otherEnvironments.length > 0 ? (
                 <View className="gap-2">
                   <Text className="px-1 text-xs font-t3-bold uppercase text-foreground-muted">
-                    <T context="section heading for unpinned environments">Other environments</T>
+                    <T context="section heading for unpinned environments">Other computers</T>
                   </Text>
                   {renderRows(otherEnvironments)}
                 </View>

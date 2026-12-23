@@ -47,6 +47,7 @@ import {
   type TetThreadRef,
 } from "./tetClient";
 import { QuestionForm, useQuestionDraft } from "./QuestionForm";
+import { SettledRequestNotice } from "./SettledRequestNotice";
 import { sendAgain, withdrawQueued } from "./TetAttachment";
 import { TetComposer } from "./TetComposer";
 import { Action, styles } from "./TetControls";
@@ -720,6 +721,7 @@ export function TetScreen({
           ) : null}
         </Pressable>
       ) : null}
+      {page?.ref ? <SettledRequestNotice {...page.ref} /> : null}
       {draftsReady && threadId && page?.requests.length ? (
         <ScrollView
           ref={questions}

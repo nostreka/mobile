@@ -69,7 +69,7 @@ export function SettingsLabsRouteScreen() {
             <LabsWarningPoint
               icon="exclamationmark.triangle"
               title={gt`Things can break`}
-              body={gt`Some act on your threads and machines, so expect rough edges.`}
+              body={gt`Some act on your threads and computers, so expect rough edges.`}
             />
             <LabsWarningPoint
               icon="slider.horizontal.3"
@@ -279,7 +279,7 @@ export function AutoSettleSettingsRows(props: {
         ) : null}
       </SettingsSection>
       {!props.pending && mismatches.length > 0 ? (
-        <SettingsSection title={gt`Across environments`}>
+        <SettingsSection title={gt`Across computers`}>
           <View className="gap-3 p-4">
             <Text className="text-base text-foreground">
               <T>Auto-settle defaults differ</T>

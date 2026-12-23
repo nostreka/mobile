@@ -101,7 +101,12 @@ export function TetMemoryScreen() {
           {gt`Memory is off, so Tet doesn’t use these entries. Turn it on under Reminders.`}
         </Text>
       )}
-      {pages &&
+      {pages && !pages.claims.length && !removed.length ? (
+        <Text
+          style={{ color: colors.muted }}
+        >{gt`Tet will keep notes here about you and what you’re working on.`}</Text>
+      ) : (
+        pages &&
         (["about", "current"] as const).map((page) => {
           const rows = pages.claims.filter((c) => c.page === page);
           for (const { claim, position } of [...removed].reverse())
@@ -163,7 +168,7 @@ export function TetMemoryScreen() {
                         />
                         <Text
                           style={{ color: colors.muted }}
-                        >{gt`Tet will receive the correction in chat.`}</Text>
+                        >{gt`Tet will receive the correction in the thread.`}</Text>
                         <View style={[styles.actions, { flexWrap: "wrap" }]}>
                           <Action
                             disabled={busy}
@@ -229,7 +234,8 @@ export function TetMemoryScreen() {
               })}
             </View>
           );
-        })}
+        })
+      )}
     </TetPage>
   );
 }

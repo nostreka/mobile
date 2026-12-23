@@ -171,7 +171,7 @@ function useThreadMenu({
     const subagents = thread.pendingBackgroundTasks?.some((task) => task.kind === "subagent");
     items.push({
       id: "continue-elsewhere",
-      title: gt`Continue on another machine`,
+      title: gt`Continue on another computer`,
       icon: "desktopcomputer",
       disabled: working || subagents,
       subtitle: working

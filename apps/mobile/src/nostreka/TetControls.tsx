@@ -6,11 +6,13 @@ export function Action({
   accessibilityLabel,
   onPress,
   disabled,
+  destructive,
 }: {
   label: string;
   accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
+  destructive?: boolean;
 }) {
   const colors = useLandscapeColors();
   return (
@@ -23,7 +25,7 @@ export function Action({
     >
       <Text
         style={{
-          color: disabled ? colors.muted : colors.accent,
+          color: disabled ? colors.muted : destructive ? colors.danger : colors.accent,
           fontWeight: "600",
           opacity: disabled ? 0.6 : 1,
         }}

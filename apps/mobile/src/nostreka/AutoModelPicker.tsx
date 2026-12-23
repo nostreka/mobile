@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { useGT, useLocale } from "gt-react-native";
+import { effortName } from "../i18n/providerLabels";
+import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
@@ -33,6 +34,7 @@ export function AutoModelPicker(props: {
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const select = useSelectWorkspaceDetail();
@@ -195,7 +197,11 @@ export function AutoModelPicker(props: {
                     {entry?.name ?? formatModelSlugName(row.model)}
                   </Text>
                   <Text style={{ color: colors.muted, fontSize: 13 }}>
-                    {[row === winner ? gt`Auto` : null, effort, row.harness]
+                    {[
+                      row === winner ? gt`Auto` : null,
+                      effort && effortName(effort, m),
+                      row.harness,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </Text>

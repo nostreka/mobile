@@ -123,5 +123,5 @@ export function SettingsFollowUpRouteScreen() {
     </ScrollView>
   );
 
-  return <SettingsScreen title={gt`Chat`}>{content}</SettingsScreen>;
+  return <SettingsScreen title={gt`Threads`}>{content}</SettingsScreen>;
 }

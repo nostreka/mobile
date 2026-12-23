@@ -133,7 +133,7 @@ function saveDestination(id: EnvironmentId | null, m: M) {
       m(msg("Could not save transcription choice")),
       m(
         msg(
-          "Dictation on an environment is off for this session. Save again before closing the app, or your previous choice may return when it restarts.",
+          "Dictation on a computer is off for this session. Save again before closing the app, or your previous choice may return when it restarts.",
         ),
       ),
     );
@@ -165,7 +165,7 @@ function EnvironmentChoice({
           ? gt`Not connected`
           : !usable
             ? gt`Transcription unavailable`
-            : (environment.displayUrl ?? gt`Send finished recordings to this environment.`)
+            : (environment.displayUrl ?? gt`Send finished recordings to this computer.`)
       }
       separated
       onPress={() => {
@@ -174,7 +174,7 @@ function EnvironmentChoice({
         Dialog.confirm({
           title: gt`Send microphone audio to ${{ environment: environment.label }}?`,
           message: gt`Finished recordings will be sent to ${{ destination: environment.displayUrl ?? environment.label }} for transcription. You can switch back to This device at any time.`,
-          confirmText: gt`Use environment`,
+          confirmText: gt`Use computer`,
           onConfirm: () => saveDestination(environment.environmentId, m),
         });
       }}
@@ -318,7 +318,7 @@ export function SettingsVoiceRouteScreen() {
             ))}
           {isReady && grant && !grantEnvironment ? (
             <ListChoiceRow
-              label={gt`Previously selected environment`}
+              label={gt`Previously selected computer`}
               description={gt`No longer paired`}
               separated
               selected
@@ -451,7 +451,7 @@ export function SettingsVoiceAdvancedRouteScreen() {
           <EnvironmentMethodSections environment={grantEnvironment} grant={grant} />
         ) : environments.length > 0 ? (
           <Text className="px-2 text-sm text-foreground-muted">
-            {gt`Choose an environment under Transcribe on to manage its models and cloud provider.`}
+            {gt`Choose a computer under Transcribe on to manage its models and cloud provider.`}
           </Text>
         ) : null}
         <SettingsSection

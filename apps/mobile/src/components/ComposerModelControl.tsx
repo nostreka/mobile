@@ -1,7 +1,9 @@
 import type { ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
+import { effortName } from "../i18n/providerLabels";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
+  isReasoningSelect,
   getPromptControlledTraits,
 } from "@t3tools/client-runtime/model-traits";
 import type { ModelOption } from "../lib/modelOptions";
@@ -32,7 +34,17 @@ export function ComposerModelControl(props: {
   const summary = props.provider
     ? buildTraitsTriggerDisplay(
         {
-          descriptors,
+          descriptors: descriptors.map((descriptor) =>
+            isReasoningSelect(descriptor)
+              ? {
+                  ...descriptor,
+                  options: descriptor.options.map((option) => ({
+                    ...option,
+                    label: effortName(option.label, m),
+                  })),
+                }
+              : descriptor,
+          ),
           primarySelectDescriptorId: promptTraits.primarySelectDescriptor?.id ?? null,
           ultrathinkPromptControlled: promptTraits.ultrathinkPromptControlled,
           modelSelection: props.selection,

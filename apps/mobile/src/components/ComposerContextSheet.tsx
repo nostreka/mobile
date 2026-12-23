@@ -403,7 +403,7 @@ export function ComposerContextSheet(props: {
               </View>
             ) : null}
             {record.kind === "environment" ? (
-              <ContextField label={gt({ context: "computer" })`Machine`} value={record.label} />
+              <ContextField label={gt({ context: "computer" })`Computer`} value={record.label} />
             ) : null}
             {record.kind === "skill" ? (
               <View className="gap-3">

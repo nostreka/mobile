@@ -315,8 +315,8 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         {!hasConnectedSelection || reference === null ? (
           <Text className="px-2 text-base text-foreground-muted">
             {projectSelected
-              ? gt`Select a project with a checkout on a connected environment.`
-              : gt`Use the filter above to select a connected environment.`}
+              ? gt`Select a project with a checkout on a connected computer.`
+              : gt`Use the filter above to select a connected computer.`}
           </Text>
         ) : (
           <>
@@ -628,7 +628,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 ) : null}
                 {!projectSelected ? (
-                  <SettingsSection title={gt`Manage environments`}>
+                  <SettingsSection title={gt`Manage computers`}>
                     {selectedTargets.map((target) => (
                       <SettingsRow
                         key={target.environmentId}
@@ -651,7 +651,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     subtitle={managedSubtitle(
                       "enableProviderUpdateChecks",
                       projectSelected
-                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        ? gt`Computer-wide setting. Select All projects to change it.`
                         : gt`Check installed provider CLIs for newer versions and fetch model catalog updates. When off, new models may not appear.`,
                     )}
                     value={uniform("enableProviderUpdateChecks")}
@@ -678,7 +678,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       subtitle={managedSubtitle(
                         "keepAwakeWhileAgentsWork",
                         projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
+                          ? gt`Computer-wide setting. Select All projects to change it.`
                           : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
                       )}
                       value={uniform("keepAwakeWhileAgentsWork")}
@@ -703,7 +703,7 @@ function MixedValuesLabel(props: { readonly projectSelected: boolean }) {
       accessibilityLabel={
         props.projectSelected
           ? gt`Selected project checkouts use different values`
-          : gt`Selected environments use different values`
+          : gt`Selected computers use different values`
       }
       className="px-2 text-sm text-foreground-muted android:px-4"
     >

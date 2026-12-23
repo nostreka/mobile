@@ -1,3 +1,4 @@
+import { SettledRequestNotice } from "../../nostreka/SettledRequestNotice";
 import { LinkedTasks } from "../../nostreka/TetProject";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { feedVisibility } from "../../nostreka/shell";
@@ -2252,6 +2253,10 @@ function ThreadDetailBody(
                   </ComposerPanels>
                 </View>
 
+                <SettledRequestNotice
+                  environmentId={props.environmentId}
+                  threadId={props.selectedThread.id}
+                />
                 <View style={composerSlotHidden ? { display: "none" } : undefined}>
                   {isProviderSubagent ? (
                     <View

@@ -163,7 +163,7 @@ export function buildComposerSlashCommandItems(
   if (!input.atMessageStart) return items;
   if (input.offersSideChat) {
     for (const [command, description] of [
-      ["side", resolve(msg("Ask a side question in a new side chat"))],
+      ["side", resolve(msg("Ask a side question in a new side thread"))],
       ["btw", resolve(msg("Same as /side"))],
     ] as const) {
       if (!command.includes(query)) continue;

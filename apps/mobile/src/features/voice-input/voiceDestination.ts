@@ -99,7 +99,7 @@ export function decodeRecording(uri: string) {
   if (!native?.decodeRecording)
     throw new VoiceTranscriptionError({
       code: "unavailable",
-      ...translatableMessage(msg("Update Nostreka AI to transcribe on an environment.")),
+      ...translatableMessage(msg("Update Nostreka AI to transcribe on a computer.")),
     });
   return native.decodeRecording(uri);
 }
@@ -191,7 +191,7 @@ function environmentTranscriber(
           code: "unavailable",
           ...translatableMessage(
             msg(
-              "Install a transcription model for this environment in Settings → Voice, then try again.",
+              "Install a transcription model for this computer in Settings → Voice, then try again.",
             ),
           ),
         });

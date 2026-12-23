@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useCallback } from "react";
+import { View } from "react-native";
 
 import { Notice } from "../components/ui/Notice";
 import { appAtomRegistry } from "../state/atom-registry";
