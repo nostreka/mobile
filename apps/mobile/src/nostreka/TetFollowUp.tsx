@@ -1,9 +1,10 @@
 import { useGT } from "gt-react-native";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { COMPOSER_BOTTOM_GUTTER, useComposerBottomInset } from "../components/ComposerSurface";
+import { ComposerActionButton } from "../components/ComposerToolbar";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
-import { Action, styles } from "./TetControls";
+import { styles } from "./TetControls";
 import { matterDraftKey, nostrekaTetClient as tet, type TetMatter } from "./tetClient";
 import { useMatterActions } from "./useMatterActions";
 
@@ -24,7 +25,7 @@ export function TetFollowUp({
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { bottom } = useSafeAreaInsets();
+  const bottomInset = useComposerBottomInset();
   const { key, draft, sending, blocked, send, delivery } = useMatterActions({
     threadId,
     matter,
@@ -43,7 +44,7 @@ export function TetFollowUp({
   return (
     <View
       style={{
-        marginBottom: Math.max(bottom, 8),
+        marginBottom: bottomInset + COMPOSER_BOTTOM_GUTTER,
         marginHorizontal: 11,
         marginTop: 7,
         backgroundColor: colors.quiet,
@@ -87,7 +88,7 @@ export function TetFollowUp({
           {gt`The conversation changed. Reopen it before sending.`}
         </Text>
       ) : null}
-      <View style={[styles.actions, { paddingEnd: 10 }]}>
+      <View style={[styles.actions, { alignItems: "flex-end", paddingEnd: 2 }]}>
         <TextInput
           autoFocus
           multiline
@@ -99,8 +100,10 @@ export function TetFollowUp({
           onChangeText={(value) => tet.setText(value, key)}
           style={[styles.input, { flex: 1, color: colors.text }]}
         />
-        <Action
-          label={gt`Send`}
+        <ComposerActionButton
+          accessibilityLabel={gt`Send`}
+          icon="arrow.up"
+          variant="primary"
           disabled={blocked || stale || !draft.text.trim()}
           onPress={() => void send({ text: draft.text.trim() })}
         />

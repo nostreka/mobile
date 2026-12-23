@@ -1,17 +1,30 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { imageMimeType } from "@t3tools/shared/image";
 import { FilePreviewModal } from "../components/ui/FilePreviewModal";
 import {
   writeGeneratedAttachmentFile,
   type AttachmentPreviewFile,
 } from "../lib/attachmentDownload";
+import {
+  createComposerFileAttachment,
+  removePersistedComposerAttachmentFile,
+  type DraftComposerAttachment,
+} from "../lib/composerImages";
 import { base64ToBytes } from "./remoteClient";
 import { useLandscapeColors } from "./Landscape";
 import { SaveToSpace } from "./SaveToSpace";
 import type { SpaceSave } from "./spaceFiles";
-import { nostrekaTetClient as tet, type TetContactFile } from "./tetClient";
+import {
+  isTetConflict,
+  isTetOutage,
+  nostrekaTetClient as tet,
+  type TetContactFile,
+  type TetContactMessage,
+} from "./tetClient";
 
 const contactFileSave = (
   messageId: string,
@@ -26,6 +39,66 @@ const contactFileSave = (
     });
   },
 });
+
+async function draftCopy(
+  messageId: string,
+  { id, name, mime }: TetContactFile,
+): Promise<DraftComposerAttachment> {
+  const { base64 } = await tet.contactFile(messageId, id, new AbortController().signal);
+  const bytes = base64ToBytes(base64);
+  const cached = await writeGeneratedAttachmentFile({
+    attachment: { name, mimeType: mime },
+    bytes,
+  });
+  const copy = await createComposerFileAttachment({
+    uri: cached.uri,
+    name,
+    mimeType: mime,
+    sizeBytes: bytes.length,
+    maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  }).finally(cached.dispose);
+  const { source: _source, ...image } = copy;
+  return imageMimeType({ name, mimeType: mime }) === null
+    ? copy
+    : { ...image, type: "image", previewUri: copy.fileUri };
+}
+
+const discardCopies = (copies: ReadonlyArray<DraftComposerAttachment>) => {
+  for (const { fileUri } of copies)
+    if (fileUri) void removePersistedComposerAttachmentFile(fileUri);
+};
+
+/**
+ * Cancels a queued message and, to `edit` it, puts it back in the draft with its files. When Tet's
+ * answer is lost, the draft gets the text all the same, since the message may be gone.
+ */
+export async function withdrawQueued(
+  message: TetContactMessage,
+  runId: string,
+  edit: boolean,
+): Promise<"withdrawn" | "started" | "unconfirmed"> {
+  const attachments: DraftComposerAttachment[] = [];
+  let outcome: "withdrawn" | "unconfirmed" = "withdrawn";
+  try {
+    // Copied first, so that an unreadable file leaves the message in the queue.
+    if (edit) for (const file of message.files) attachments.push(await draftCopy(message.id, file));
+  } catch (error) {
+    discardCopies(attachments);
+    throw error;
+  }
+  try {
+    await tet.cancelQueuedTet(runId, message.id);
+  } catch (error) {
+    if (!isTetOutage(error)) {
+      discardCopies(attachments);
+      if (isTetConflict(error)) return "started";
+      throw error;
+    }
+    outcome = "unconfirmed";
+  }
+  if (edit) await tet.restoreDraft({ text: message.text, attachments });
+  return outcome;
+}
 
 export function TetAttachment({
   file,

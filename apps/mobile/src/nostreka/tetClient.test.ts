@@ -192,6 +192,19 @@ async function openDrafts(client: NostrekaTetClient) {
   });
 }
 
+/** Queues the composer's text and starts its delivery. */
+async function send(client: NostrekaTetClient, commandId: string) {
+  await client.queueDraft(() => commandId);
+  return { delivered: client.deliver() };
+}
+
+const outbox = (client: NostrekaTetClient) =>
+  client
+    .getDraft()
+    .outbox.map(({ commandId, tried, stopped }) =>
+      [commandId, tried && "tried", stopped].filter(Boolean).join(" "),
+    );
+
 describe("NostrekaTetClient", () => {
   it("blocks host prefetch until the disk exclusion is known and always blocks the contact pair", async () => {
     const load = Promise.withResolvers<unknown>();
@@ -231,85 +244,7 @@ describe("NostrekaTetClient", () => {
     expect(personal({ ...placed("personal"), grant: "none", catalog: null })).toBe(true);
   });
 
-  it("retains the queued payload and separate answers across navigation until delivery or revocation", async () => {
-    const tet = makeTetOnlyRouter();
-    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
-    const client = new NostrekaTetClient({
-      router: tet.router,
-      session,
-      storage: makeMemoryStorage().store,
-      draftStorage: makeMemoryStorage().store,
-    });
-    await openDrafts(client);
-    client.setText("Hello");
-    client.setAnswer("q1", { a: { customAnswer: "Yes" } });
-    const send = client.sendDraft(true, () => "first");
-    const first = await tet.next();
-    first.answer(503, {});
-    await expect(send).rejects.toMatchObject({ status: 503 });
-    expect(client.getDraft().text).toBe("Hello");
-    expect(client.getDraft().answers.get("q1")?.a?.customAnswer).toBe("Yes");
-    expect(client.getDraft("other").text).toBe("");
-    const retry = client.sendDraft(false, () => "second");
-    const next = await tet.next();
-    expect(next.params).toEqual({ commandId: "first", queue: true, text: "Hello" });
-    next.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
-    await retry;
-    expect(client.getDraft().pending).toBeUndefined();
-    expect(client.getDraft().text).toBe("");
-    client.setText("Private");
-    session.emit({ phase: "revoked", tetGrant: null });
-    expect(client.getDraft().text).toBe("");
-    expect(client.getDraft().answers.size).toBe(0);
-  });
-
-  it("releases a 409 across restart but reuses the edited send's ID after a lost acknowledgement", async () => {
-    const tet = makeTetOnlyRouter();
-    const options = {
-      router: tet.router,
-      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
-      storage: makeMemoryStorage().store,
-      draftStorage: makeMemoryStorage().store,
-    };
-    const client = new NostrekaTetClient(options);
-    await openDrafts(client);
-    client.setText("Rejected");
-    const rejected = client.sendDraft(false, () => "old");
-    (await tet.next()).answer(409, {});
-    await expect(rejected).rejects.toMatchObject({ status: 409 });
-    expect(client.getDraft().text).toBe("Rejected");
-    client.setText("Edited");
-
-    const restarted = new NostrekaTetClient(options);
-    await openDrafts(restarted);
-    const sent = restarted.sendDraft(false, () => "fresh");
-    const send = await tet.next();
-    expect(send.params).toEqual({ commandId: "fresh", text: "Edited" });
-    send.disconnect();
-    await expect(sent).rejects.toMatchObject({ status: null });
-    expect(restarted.getDraft().pending?.commandId).toBe("fresh");
-    const check = restarted.checkDelivery();
-    const lookup = await tet.next();
-    expect([lookup.method, lookup.params]).toEqual([
-      "postOutcome",
-      { kind: "tet", commandId: "fresh" },
-    ]);
-    lookup.answer(200, { value: null });
-    expect(await check).toBe(false);
-    const retry = restarted.sendDraft(true, () => "different");
-    const retried = await tet.next();
-    expect(retried.params).toEqual(send.params);
-    retried.answer(503, {});
-    await expect(retry).rejects.toMatchObject({ status: 503 });
-    const confirmed = restarted.checkDelivery();
-    restarted.setText("Later edit");
-    (await tet.next()).answer(200, { value: { ref: CONTACT, messageId: "m1" } });
-    expect(await confirmed).toBe(true);
-    expect(restarted.getDraft().pending).toBeUndefined();
-    expect(restarted.getDraft().text).toBe("Later edit");
-  });
-
-  it("keeps the original send and answers on a 401, then retries manually after restart without erasing a newer edit", async () => {
+  it("sends the queue in order, once each, across lost answers and a restart", async () => {
     const tet = makeTetOnlyRouter();
     const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
     const disk = makeMemoryStorage();
@@ -321,42 +256,117 @@ describe("NostrekaTetClient", () => {
     };
     const client = new NostrekaTetClient(options);
     await openDrafts(client);
-    client.setText("Original");
+    client.setText("First");
     client.setAnswer("question", { field: { customAnswer: "Yes" } });
-    const sending = client.sendDraft(true, () => "stable");
-    const send = await tet.next();
+    const { delivered } = await send(client, "one");
+    expect(client.getDraft().text).toBe("");
+    const lost = await tet.next();
+    expect(lost.params).toEqual({ commandId: "one", text: "First" });
     expect(disk.value).toMatchObject({
-      personal: { pending: { commandId: "stable", revision: 1, text: "Original", queue: true } },
+      personal: { outbox: [{ commandId: "one", text: "First", tried: true }] },
     });
-    send.answer(503, {});
-    await expect(sending).rejects.toMatchObject({ status: 503 });
-    const follow = client.followContact();
-    const denied = nextChange(client, () => client.getSnapshot().contact.status === "denied");
-    (await tet.next()).answer(401, {});
-    await denied;
-    expect(client.getDraft().text).toBe("Original");
-    expect(client.getDraft().answers.get("question")?.field?.customAnswer).toBe("Yes");
-    expect(client.getDraft().pending?.commandId).toBe("stable");
-    follow.stop();
+    // Written while the first is on its way.
+    client.setText("Second");
+    await client.queueDraft(() => "two");
+    client.setText("Third");
+    lost.disconnect();
+    await delivered;
+    expect(outbox(client)).toEqual(["one tried", "two"]);
+    expect(tet.count).toBe(1);
 
     const restarted = new NostrekaTetClient(options);
     await openDrafts(restarted);
     expect(restarted.getDraft()).toEqual(client.getDraft());
-    expect(tet.count).toBe(2);
-    restarted.setText("Next draft");
-    const retry = restarted.sendDraft(false, () => "other");
-    const next = await tet.next();
-    expect(next.params).toEqual({ commandId: "stable", queue: true, text: "Original" });
-    restarted.setText("Original");
-    next.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
-    await retry;
-    const confirmed = new NostrekaTetClient(options);
-    await openDrafts(confirmed);
-    expect(confirmed.getDraft().pending).toBeUndefined();
-    expect(confirmed.getDraft().text).toBe("Original");
-    session.emit({ phase: "connected", tetGrant: null });
+    expect(restarted.getDraft().answers.get("question")?.field?.customAnswer).toBe("Yes");
+    const retried = restarted.deliver();
+    const repeated = await tet.next();
+    expect(repeated.params).toEqual(lost.params);
+    // A second trigger, such as the next poll, must not start a second delivery.
+    await restarted.deliver();
+    repeated.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    const second = await tet.next();
+    expect(second.params).toEqual({ commandId: "two", text: "Second" });
+    second.answer(200, { value: { ref: CONTACT, messageId: "m2" } });
+    await retried;
+    expect(tet.count).toBe(3);
+    expect(restarted.getDraft()).toMatchObject({ text: "Third", outbox: [] });
+    session.emit({ phase: "revoked", tetGrant: null });
+    expect(restarted.getDraft()).toMatchObject({ text: "", outbox: [] });
+    expect(restarted.getDraft().answers.size).toBe(0);
     expect(disk.value).toBeNull();
-    expect(confirmed.getDraft().answers.size).toBe(0);
+  });
+
+  it("holds the queue at a rejected message until the person takes it back or removes it", async () => {
+    const tet = makeTetOnlyRouter();
+    const options = {
+      router: tet.router,
+      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    };
+    const client = new NostrekaTetClient(options);
+    await openDrafts(client);
+    client.setText("Too long");
+    await client.queueDraft(() => "bad");
+    client.setText("Behind");
+    const { delivered } = await send(client, "next");
+    (await tet.next()).answer(409, {});
+    await delivered;
+
+    const restarted = new NostrekaTetClient(options);
+    await openDrafts(restarted);
+    expect(outbox(restarted)).toEqual(["bad rejected", "next"]);
+    await restarted.deliver();
+    expect(tet.count).toBe(1);
+    restarted.setText("Newer draft");
+    await restarted.withdrawMessage("bad", true);
+    expect(restarted.getDraft().text).toBe("Too long\n\nNewer draft");
+    const rest = restarted.deliver();
+    const next = await tet.next();
+    expect(next.params).toEqual({ commandId: "next", text: "Behind" });
+    // Its delivery is under way, so neither a copy nor a removal may race it.
+    await restarted.withdrawMessage("next", true);
+    expect(outbox(restarted)).toEqual(["next tried"]);
+    next.disconnect();
+    await rest;
+    const check = restarted.checkDelivery("next");
+    const lookup = await tet.next();
+    expect([lookup.method, lookup.params]).toEqual([
+      "postOutcome",
+      { kind: "tet", commandId: "next" },
+    ]);
+    lookup.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    expect(await check).toBe(true);
+    expect(restarted.getDraft()).toMatchObject({ text: "Too long\n\nNewer draft", outbox: [] });
+  });
+
+  it("reads the one pending message of earlier versions without sending it twice", async () => {
+    const saved = (pending: object, text: string, revision: number) =>
+      makeMemoryStorage({
+        personal: { text, revision, answers: {}, pending: { commandId: "old", ...pending } },
+      }).store;
+    const open = async (draftStorage: SandboxJsonStore) => {
+      const client = new NostrekaTetClient({
+        router: makeTetOnlyRouter().router,
+        session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+        storage: makeMemoryStorage().store,
+        draftStorage,
+      });
+      await openDrafts(client);
+      return [client.getDraft().text, ...outbox(client)];
+    };
+    const sent = { text: "Sent", revision: 1 };
+    expect(await open(saved({ ...sent, offline: "waiting" }, "Next", 2))).toEqual(["Next", "old"]);
+    expect(await open(saved({ ...sent, offline: "tried" }, "Next", 2))).toEqual([
+      "Next",
+      "old tried",
+    ]);
+    // Sent online: the composer still held the same text, or an edited version of it.
+    expect(await open(saved({ ...sent, queue: true }, "Sent", 1))).toEqual(["", "old tried"]);
+    expect(await open(saved(sent, "Sent, edited", 2))).toEqual([
+      "Sent, edited",
+      "old tried failed",
+    ]);
   });
 
   it("cannot dispatch before the retry payload is durable, including a sign-out during the write", async () => {
@@ -371,11 +381,13 @@ describe("NostrekaTetClient", () => {
     });
     await openDrafts(client);
     client.setText("Message");
-    const send = client.sendDraft(false, () => "id");
+    const queued = client.queueDraft(() => "id");
+    const delivered = client.deliver();
+    await Promise.resolve();
     expect(tet.count).toBe(0);
     session.emit({ phase: "signed-out", tetGrant: null });
     write.resolve();
-    await send;
+    await Promise.all([queued, delivered]);
     expect(tet.count).toBe(0);
   });
 
@@ -829,15 +841,14 @@ describe("NostrekaTetClient", () => {
       },
     ]);
     const files = [{ name: "scan.pdf", mime: "application/pdf", base64: "YWJj" }];
-    const lost = client.sendDraft(false, () => "command");
+    const { delivered } = await send(client, "command");
     const first = await tet.next();
     expect(first.params).toEqual({ commandId: "command", text: "", files });
     first.disconnect();
-    await expect(lost).rejects.toThrow();
-    client.removeAttachment("scan");
+    await delivered;
     expect(removed).toEqual([]);
 
-    const retried = client.sendDraft(false, () => "another");
+    const retried = client.deliver();
     const second = await tet.next();
     expect(second.params).toEqual({ commandId: "command", text: "", files });
     second.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
@@ -875,12 +886,12 @@ describe("NostrekaTetClient", () => {
     expect(client.getSnapshot().contact.page?.messages.map(({ id }) => id)).toEqual(["m1", "m2"]);
     client.setText("From the forest");
     await client.queueDraft(() => "written-offline");
-    expect(client.getDraft()).toMatchObject({ text: "", pending: { text: "From the forest" } });
+    expect(client.getDraft()).toMatchObject({ text: "", outbox: [{ text: "From the forest" }] });
     client.setText("Next thought");
 
     const sent = new Promise<void>((resolve) => {
       const stop = client.subscribeDrafts(() => {
-        if (client.getDraft().pending) return;
+        if (client.getDraft().outbox.length) return;
         stop();
         resolve();
       });
@@ -892,8 +903,6 @@ describe("NostrekaTetClient", () => {
     let call = await tet.next();
     while (call.method !== "sendTet") call = await tet.next();
     expect(call.params).toEqual({ commandId: "written-offline", text: "From the forest" });
-    await client.dismissPending(client.getDraft().pending!);
-    expect(client.getDraft().text).toBe("Next thought");
     call.answer(200, { value: { ref: CONTACT, messageId: "m3" } });
     await sent;
     expect(client.getDraft().text).toBe("Next thought");
