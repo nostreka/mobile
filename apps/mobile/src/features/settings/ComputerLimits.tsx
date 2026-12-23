@@ -13,7 +13,8 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { ComputerManagement, ComputerSettings } from "../../nostreka/computerManagement";
-import { AccountLimits } from "../usage/UsageLimitsSection";
+import { AccountLimits, useQuotaLabel } from "../usage/UsageLimitsSection";
+import { usageWindowName } from "../../i18n/providerLabels";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { Field, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
@@ -30,6 +31,7 @@ export function ComputerLimits({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const quotaLabel = useQuotaLabel();
   const now = useNowMinuteMs(true);
   const query = useComputerRead(panel, async () => {
     const [limits, settings] = await Promise.all([
@@ -180,8 +182,8 @@ export function ComputerLimits({
               <ListRowLayout
                 key={account.id + window.id}
                 label={account.label}
-                description={window.label}
-                detail={Math.round(window.usedPercent) + "%"}
+                description={usageWindowName(window.label, messages)}
+                detail={quotaLabel(window)}
               />
             )),
           )}

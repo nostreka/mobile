@@ -30,6 +30,20 @@ type Props = {
 };
 export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
   const gt = useGT();
+  function providerStatus(row: ManagedProvider) {
+    if (row.driver === "claudeAgent" && row.availability === "unavailable")
+      return gt({ context: "provider status" })`Needs setup`;
+    if (!row.enabled || row.status === "disabled")
+      return gt({ context: "provider status" })`Disabled`;
+    if (!row.installed) return gt({ context: "provider status" })`Not installed`;
+    if (row.auth.status === "unauthenticated")
+      return gt({ context: "provider status" })`Sign in required`;
+    if (row.availability === "unavailable" || row.status === "error")
+      return gt({ context: "provider status" })`Unavailable`;
+    return row.status === "ready"
+      ? gt({ context: "provider status" })`Ready`
+      : gt({ context: "provider status" })`Needs attention`;
+  }
   const query = useComputerRead(panel, async () => {
     const [providers, settings] = await Promise.all([
       panel.request("listProviders", {}),
@@ -81,6 +95,10 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
       <SignIn
         panel={panel}
         row={login}
+        restart={() => {
+          setLogin(undefined);
+          auth(login);
+        }}
         close={() => {
           setLogin(undefined);
           query.reload();
@@ -144,18 +162,7 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
             <Action
               leading={<ProviderIcon provider={row.driver} size={22} />}
               label={row.displayName}
-              description={[
-                !row.enabled
-                  ? gt`Disabled`
-                  : !row.installed
-                    ? gt`Not installed`
-                    : row.auth.status === "authenticated"
-                      ? gt`Signed in`
-                      : row.auth.status === "unauthenticated"
-                        ? gt`Signed out`
-                        : row.status,
-                row.installedVersion ?? row.version,
-              ]
+              description={[providerStatus(row), row.installedVersion ?? row.version]
                 .filter(Boolean)
                 .join(" · ")}
               detail={provider === row ? gt`Close` : gt`Manage`}
@@ -386,16 +393,18 @@ function AddAccount({ panel, done }: { panel: ComputerManagement; done: () => vo
 function SignIn({
   panel,
   row,
+  restart,
   close,
 }: {
   panel: ComputerManagement;
   row: ManagedProvider;
+  restart: () => void;
   close: () => void;
 }) {
   const gt = useGT();
   const { instanceId } = row;
   const [state, set] = useState<ProviderAuthState>();
-  const [failed, fail] = useState(false);
+  const [failure, fail] = useState<"expired" | "failed">();
   const [started, setStarted] = useState(false);
   const { run, busy } = useComputerAction(panel, () => {});
   const receive = useEffectEvent((event: ProviderAuthState) => {
@@ -410,11 +419,11 @@ function SignIn({
       receive(event);
     });
     void panel.request("provider.auth.subscribe", { instanceId }).catch(() => {
-      if (active) fail(true);
+      if (active) fail("failed");
     });
     const timer = setTimeout(
       () => {
-        if (active) fail(true);
+        if (active) fail("expired");
       },
       Math.max(0, panel.criticalUntil - Date.now()),
     );
@@ -428,7 +437,7 @@ function SignIn({
   const interaction = state?.interaction;
   const ongoing = state && ["starting", "waiting", "verifying"].includes(state.phase);
   const cancel = () => {
-    if (started && ongoing && flowId && !failed)
+    if (started && ongoing && flowId && !failure)
       void run(async () => {
         await panel.request("provider.auth.cancel", { instanceId, flowId });
         close();
@@ -444,8 +453,16 @@ function SignIn({
     });
   return (
     <SettingsSection title={row.displayName}>
-      {failed ? (
-        <AppText className="p-4 text-foreground-muted">{gt`Sign in again`}</AppText>
+      {failure ? (
+        <Action
+          label={gt`Sign in again`}
+          description={
+            failure === "expired"
+              ? gt`The 30 minutes for sign-in have passed.`
+              : gt`Could not sign in`
+          }
+          onPress={restart}
+        />
       ) : !state ? (
         <AppActivityIndicator />
       ) : (

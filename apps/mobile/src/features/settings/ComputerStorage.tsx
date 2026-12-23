@@ -2,7 +2,7 @@ import { formatBytes } from "@t3tools/shared/formatBytes";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { ListActionRow as Action } from "../../components/ui/ListActionRow";
-import { ListRow } from "../../components/ui/ListRow";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import * as Dialog from "../../components/ui/Dialog";
 import type {
@@ -39,7 +39,7 @@ export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
         footer={gt`Existing threads keep their permissions.`}
       >
         {(["auto", "approval-required", "full-access"] as const).map((defaultRuntimeMode) => (
-          <ListRow
+          <ListChoiceRow
             key={defaultRuntimeMode}
             label={modes[defaultRuntimeMode]}
             selected={defaultRuntimeMode === settings.defaultRuntimeMode}
@@ -79,7 +79,7 @@ export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
             { id: "off", label: gt`Never` },
           ] as const
         ).map(({ id, label }) => (
-          <ListRow
+          <ListChoiceRow
             key={id}
             label={label}
             selected={id === settings.idleCompaction}
