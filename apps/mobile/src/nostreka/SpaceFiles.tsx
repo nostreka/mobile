@@ -1,4 +1,4 @@
-import { displaySpaceName } from "../i18n/spaceName";
+import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -439,7 +439,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     : null;
   return (
     <TetFrame
-      title={folders.at(-1) ?? spaceName}
+      title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}
       action={
         writable && !blocked ? (
           <IconMenu

@@ -1,4 +1,4 @@
-import { displaySpaceName } from "../i18n/spaceName";
+import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -185,7 +185,7 @@ export function TetProjectScreen({
         (link) => link.spaceId === spaceId && issues.includes(link.issue),
       ) ?? [];
     return (
-      <TetPage title={displaySpaceName(space, gt) ?? gt`Tasks`}>
+      <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Tasks`}>
         {grant !== "online" ? (
           <Text style={{ color: colors.muted }}>{gt`Offline`}</Text>
         ) : (
@@ -229,14 +229,14 @@ export function TetProjectScreen({
   ) : null;
   if (childProjects.length > 0 && !space?.kataProject) {
     return (
-      <TetPage title={displaySpaceName(space, gt) ?? gt`Projects`}>
+      <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Projects`}>
         {filesLink}
         {projectList}
       </TetPage>
     );
   }
   return (
-    <TetPage title={displaySpaceName(space, gt) ?? gt`Tasks and documents`}>
+    <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Tasks and documents`}>
       {filesLink}
       <ProjectTasks spaceId={spaceId} />
       <Documents spaceId={spaceId} />

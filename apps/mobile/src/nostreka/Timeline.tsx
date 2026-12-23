@@ -123,6 +123,7 @@ function SpaceLink({
   const colors = useLandscapeColors();
   return (
     <Pressable
+      accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
