@@ -99,7 +99,18 @@ let loading = false;
 let stale = false;
 
 function setState(next: RemindersState) {
-  state = next;
+  const rows = next.rows;
+  state =
+    rows && rows !== state.rows
+      ? {
+          ...next,
+          rows: [...rows].sort(
+            (a, b) =>
+              Number(a.status === "paused") - Number(b.status === "paused") ||
+              Date.parse(a.at) - Date.parse(b.at),
+          ),
+        }
+      : next;
   for (const listener of listeners) listener();
 }
 

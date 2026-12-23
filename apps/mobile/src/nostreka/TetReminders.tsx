@@ -37,6 +37,18 @@ import { clockTime, DateField, TetReminderEditor, Toggle, wallTime } from "./Tet
 import { useConnectSession } from "./useConnectSession";
 import { useCacheLabel, useOfflineWindow } from "./useReading";
 
+function reminderDate(at: string, locale: string) {
+  const date = new Date(at);
+  return date.toLocaleString(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function ReminderCard({
   row,
   disabled,
@@ -58,15 +70,18 @@ function ReminderCard({
   const days =
     repeat?.days.length === 7
       ? gt`Every day`
-      : repeat?.days.map((day) => weekdayShortLabel(day % 7, locale)).join(", ");
+      : repeat?.days.length === 5 && [1, 2, 3, 4, 5].every((day) => repeat.days.includes(day))
+        ? gt`Weekdays`
+        : repeat?.days.map((day) => weekdayShortLabel(day % 7, locale)).join(", ");
   const details = [
     paused ? gt({ context: "status of a reminder" })`Paused` : null,
     ...(repeat
       ? [
           days,
-          `${wallTime(repeat.time).toLocaleTimeString(locale, { timeStyle: "short" })} ${repeat.timeZone}`,
+          wallTime(repeat.time).toLocaleTimeString(locale, { timeStyle: "short" }),
+          repeat.timeZone === deviceTimeZone() ? null : repeat.timeZone,
         ]
-      : [new Date(row.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })]),
+      : [reminderDate(row.at, locale)]),
     onlyNews ? gt`only news` : null,
   ];
   const change = async (action: "pause" | "resume" | "cancel" | "run") => {
@@ -147,6 +162,7 @@ function ReminderCard({
         />
         <Action label={gt`Edit`} disabled={blocked} onPress={onEdit} />
         <Action
+          destructive
           label={remove}
           disabled={blocked}
           onPress={() =>
@@ -190,10 +206,7 @@ function WatchCard({ row, disabled }: { row: TetMonitor | TetReleaseWatch; disab
     return gt`${plural({ count }, { "=1": "every minute", one: part`every ${{ count }} minute`, other: part`every ${{ count }} minutes` })}`;
   };
   const end = (until: string) => {
-    const date = new Date(until).toLocaleString(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
+    const date = reminderDate(until, locale);
     return gt`until ${{ date }}`;
   };
   const details = release
@@ -258,6 +271,7 @@ function WatchCard({ row, disabled }: { row: TetMonitor | TetReleaseWatch; disab
           />
         )}
         <Action
+          destructive
           label={gt`Cancel watch`}
           disabled={blocked}
           onPress={() =>
