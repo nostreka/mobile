@@ -17,6 +17,7 @@ import {
 
 import { copyThreadReference } from "../../lib/copyThreadReference";
 
+import { useThreadCommands } from "../../nostreka/threadCommands";
 import {
   firstWorkspaceDetailOpen,
   workspaceHasColumns,
@@ -111,6 +112,7 @@ export function HardwareKeyboardCommandProvider({
     getHardwareKeyboardCommandRegistrationVersion,
     getHardwareKeyboardCommandRegistrationVersion,
   );
+  const threadCommands = useThreadCommands(activeThreadRef?.environmentId ?? null);
   const enabledCommands = useMemo(() => {
     const commands = new Set<HardwareKeyboardCommand>(getRegisteredHardwareKeyboardCommands());
     commands.add("newTask");
@@ -122,15 +124,12 @@ export function HardwareKeyboardCommandProvider({
     }
     if (pathname !== "/" || navigation.canGoBack()) commands.add("back");
     if (activeThreadRef !== null) {
-      commands.add("files");
-      commands.add("agents");
-      commands.add("terminal");
-      commands.add("review");
-      if (pathname.split("/")[4] !== "terminal") commands.add("copyThreadReference");
+      for (const command of threadCommands) commands.add(command);
+      if (pathname.split("/")[4] === "terminal") commands.delete("copyThreadReference");
     }
     return [...commands];
     // oxlint-disable-next-line react/memo-dependencies -- registrationVersion invalidates the snapshot of the external keyboard-command registry.
-  }, [activeThreadRef, pathname, registrationVersion, navigation]);
+  }, [activeThreadRef, pathname, registrationVersion, navigation, threadCommands]);
 
   const onCommand = useCallback(
     (command: HardwareKeyboardCommand) => {

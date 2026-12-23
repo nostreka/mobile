@@ -4,6 +4,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import * as MobilePreferences from "../persistence/mobile-preferences";
 import * as Runtime from "../lib/runtime";
+import { offeredPreferences } from "../nostreka/leftOut";
 import { appAtomRegistry } from "./atom-registry";
 
 interface OptimisticPreferences {
@@ -122,7 +123,9 @@ export function createMobilePreferencesState(
 const mobilePreferencesRuntime = Atom.runtime(Runtime.layer);
 const mobilePreferencesState = createMobilePreferencesState(mobilePreferencesRuntime);
 
-export const mobilePreferencesAtom = mobilePreferencesState.preferencesAtom;
+export const mobilePreferencesAtom = Atom.make((get) =>
+  AsyncResult.map(get(mobilePreferencesState.preferencesAtom), offeredPreferences),
+).pipe(Atom.keepAlive, Atom.withLabel("mobile:preferences:offered"));
 export const saveMobilePreferences = mobilePreferencesState.savePreferences;
 export const usageLimitsShowUsedAtom = Atom.make((get): boolean | null => {
   const preferences = get(mobilePreferencesAtom);

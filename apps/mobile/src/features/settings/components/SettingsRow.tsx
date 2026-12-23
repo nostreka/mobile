@@ -6,6 +6,7 @@ import { ListRow } from "../../../components/ui/ListRow";
 import { ListRowLayout } from "../../../components/ui/ListRowLayout";
 import { RowPressable } from "../../../components/ui/RowPressable";
 import { cn } from "../../../lib/cn";
+import { isLeftOut } from "../../../nostreka/leftOut";
 import type { SettingsLegalDocumentTarget, SettingsPageTarget } from "./settings-page-targets";
 import { SettingsSidebarContext } from "./SettingsSection";
 import { openSettings } from "../settings-navigation";
@@ -34,6 +35,7 @@ export function SettingsRow(props: {
     detail: valueBelow ? undefined : props.value,
     disabled: props.disabled,
   };
+  if (props.target && isLeftOut(props.target)) return null;
   const onPress = () => {
     if (props.target) {
       if (inList) openSettings(navigation, props.target);

@@ -8,6 +8,7 @@ import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime"
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useProjects, useThreadShell } from "../state/entities";
 import { tryOpenWebLink } from "../lib/openExternalUrl";
+import { isLeftOut } from "../nostreka/leftOut";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentServerConfigsAtom } from "../state/server";
 import { issueTrackerEnvironment } from "../state/issueTrackers";
@@ -41,6 +42,7 @@ export function useNavigateToPullRequest(options?: { readonly replace?: boolean 
     reportDefect: false,
   });
   return async (url: string, context: PullRequestContext | null) => {
+    if (isLeftOut("PullRequest")) return tryOpenWebLink(url, "pull-request");
     const isLatestPress = takeLatestPress();
     // Read at press time so a config push does not hand every link a new handler.
     const serverConfigs = appAtomRegistry.get(environmentServerConfigsAtom);

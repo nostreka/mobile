@@ -25,6 +25,7 @@ import { FullWindowOverlay } from "react-native-screens";
 import { Image } from "expo-image";
 import { nostrekaIcon } from "./components/brandAssets";
 import { prepareAssetCache } from "./nostreka/hostRouter";
+import { offeredScreens } from "./nostreka/leftOut";
 import { nostrekaTetClient } from "./nostreka/tetClient";
 import { ThreadListFilterContext } from "./state/entities";
 import { installSignInReturns } from "./nostreka/signInReturns";
@@ -146,12 +147,15 @@ void hydrateWorkspaceSelections();
 
 const linkingConfig = {
   initialRouteName: "Home",
-  screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
+  screens: offeredScreens(
+    createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
+  ),
 } as const;
 
-function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
+function getAppStateFromPath(path: string) {
   return pipe(
-    getStateFromPath(path, options),
+    // Not the paths React Navigation passes: it lists every screen, also those we leave out.
+    getStateFromPath(path, linkingConfig),
     (state) => restoreDraftLinkState(state, path),
     (state) => restoreSettingsLinkState(state, settingsLinkPage()),
     takeThreadPromptLink,
@@ -202,7 +206,7 @@ const appLinking = {
 };
 
 function appLinkAction(href: string): NavigationAction {
-  const state = getAppStateFromPath(href, linkingConfig);
+  const state = getAppStateFromPath(href);
   if (!state) throw new Error(`Failed to parse the href to a navigation state (${href}).`);
   return appLinking.getActionFromState(state, linkingConfig) ?? CommonActions.reset(state);
 }

@@ -229,6 +229,7 @@ import {
 } from "../../lib/attachmentDownload";
 import { useGuidanceCards } from "../../nostreka/GuidanceCards";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
+import { isLeftOut } from "../../nostreka/leftOut";
 import { noteName, type SpaceSave } from "../../nostreka/spaceFiles";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { splitMarkdownDetails } from "../../lib/markdownDetails";
@@ -3990,7 +3991,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       return;
     }
     const workflowRun = parseWorkflowRunHref(href);
-    if (workflowRun) {
+    if (workflowRun && !isLeftOut("WorkflowRun")) {
       navigation.navigate("WorkflowRun", workflowRun);
       return;
     }
