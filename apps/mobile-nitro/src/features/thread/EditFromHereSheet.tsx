@@ -38,6 +38,7 @@ import {
   threadDraftIsEmpty,
 } from "./restoreSentMessage.ts";
 import { discardAttachmentFiles } from "../../state/composerAttachments.ts";
+import { flushComposerDrafts } from "../../state/composerDrafts.ts";
 
 /** apps/mobile's EditFromHereSheet: says what going back takes away, then does it. */
 export function EditFromHereSheet() {
@@ -83,10 +84,12 @@ export function EditFromHereSheet() {
       return changed;
     }
     // Saved before the history goes, so the words exist in at least one place throughout.
-    const saved = await settlePromise(() => restoreIntoEmptyDraft(threadRef, copied.value));
-    if (saved._tag === "Failure")
+    if (!(await restoreIntoEmptyDraft(threadRef, copied.value))) {
+      discardAttachmentFiles(copied.value.attachments);
+      return occupied;
+    }
+    if ((await settlePromise(flushComposerDrafts))._tag === "Failure")
       return mNow(msg("Could not save the draft. The thread did not change."));
-    if (!saved.value) return occupied;
 
     const outcome = await rewindThread({
       registry: appAtomRegistry,

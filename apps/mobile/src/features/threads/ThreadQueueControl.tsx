@@ -11,7 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { isOwnMessage } from "@t3tools/client-runtime/state/own-messages";
+import { isOwnMessage, withdrawQueuedMessage } from "@t3tools/client-runtime/state/own-messages";
 import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
@@ -57,6 +57,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { copySentMessage, discardCopies } from "../../state/restore-sent-message";
 import { offerWithdrawnMessage } from "../../state/withdrawn-message";
 import {
   REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
@@ -209,7 +210,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
     if (hadQueuedRuns.current) navigation.goBack();
   }, [navigation, queuedRuns.length]);
 
-  const act = async (runId: RunId, action: QueueAction) => {
+  const act = async (runId: RunId, action: QueueAction, withoutUndo = false) => {
     if (!canOperate || busyRef.current) return;
     const index = queuedRuns.findIndex(({ run }) => run.id === runId);
     if (index < 0) return;
@@ -249,35 +250,54 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
     busyRef.current = true;
     setBusyRunId(runId);
     void Haptics.selectionAsync();
+    if (action === "remove") {
+      const { message, text, context, attachments } = queuedRuns[index]!;
+      // Someone else's words are not the person's to send.
+      const isOffered = !withoutUndo && message !== undefined && isOwnMessage(message);
+      const outcome = await withdrawQueuedMessage({
+        copy: isOffered
+          ? () => copySentMessage(target.environmentId, { text, context, attachments })
+          : null,
+        cancel: () => cancel(buildCancelQueuedRunCommand({ ...target, runId })),
+        offer: (copy) => offerWithdrawnMessage(threadKey, copy),
+        discard: (copy) => void discardCopies(copy.attachments),
+      });
+      busyRef.current = false;
+      setBusyRunId(null);
+      if (outcome._tag === "Unreadable") {
+        const reason =
+          errorDisplayMessage(outcome.error, m) ?? gt`A file of this message could not be read.`;
+        void Dialog.confirm({
+          title: gt`Remove without Undo?`,
+          message: `${reason}\n\n${gt`If you remove the message now, you can’t bring it back.`}`,
+          confirmText: gt({ context: "verb, menu action" })`Remove`,
+          destructive: true,
+          onConfirm: () => void act(runId, "remove", true),
+        });
+      }
+      return;
+    }
     const result =
       beforeRunId !== undefined
         ? await reorder({
             ...target,
             input: { threadId: target.threadId, runId, beforeRunId },
           })
-        : action === "remove"
-          ? await cancel(buildCancelQueuedRunCommand({ ...target, runId }))
-          : workflow?.canSendNow
-            ? await resume({ ...target, input: { threadId: target.threadId, runId } })
-            : workflow?.activeRun && workflow.canPromoteToSteer
-              ? await promote({
-                  ...target,
-                  input: {
-                    threadId: target.threadId,
-                    queuedRunId: runId,
-                    targetRunId: workflow.activeRun.id,
-                  },
-                })
-              : null;
+        : workflow?.canSendNow
+          ? await resume({ ...target, input: { threadId: target.threadId, runId } })
+          : workflow?.activeRun && workflow.canPromoteToSteer
+            ? await promote({
+                ...target,
+                input: {
+                  threadId: target.threadId,
+                  queuedRunId: runId,
+                  targetRunId: workflow.activeRun.id,
+                },
+              })
+            : null;
     busyRef.current = false;
     setBusyRunId(null);
-    if (action === "remove" && result?._tag === "Success") {
-      const { message, text, context, attachments } = queuedRuns[index]!;
-      // Someone else's words are not the person's to send.
-      if (message && isOwnMessage(message))
-        offerWithdrawnMessage(threadKey, { text, context, attachments });
-    }
-    if (action !== "remove" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
         beforeRunId !== undefined

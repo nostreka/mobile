@@ -3,7 +3,6 @@ import { messageForDraft } from "@t3tools/client-runtime/state/own-messages";
 import {
   type ChatAttachment,
   type ChatFileAttachment,
-  type ComposerContextRecord,
   type OrchestrationV2ConversationMessage,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ScopedThreadRef,
@@ -23,23 +22,17 @@ import {
   restoreDraftAttachments,
 } from "../../state/composerAttachments.ts";
 import {
-  flushComposerDrafts,
   readComposerDraft,
   restoreComposerDraft,
   waitForComposerDraftsLoaded,
 } from "../../state/composerDrafts.ts";
+import type { SentMessageCopy } from "../../state/withdrawnMessages.ts";
 import { queueComposerDraft } from "./Composer.tsx";
 
 export type SentMessage = Pick<
   OrchestrationV2ConversationMessage,
   "text" | "context" | "attachments"
 >;
-
-export interface SentMessageCopy {
-  readonly text: string;
-  readonly records: ReadonlyArray<ComposerContextRecord>;
-  readonly attachments: ReadonlyArray<DraftAttachment>;
-}
 
 const isFileAttachment = (attachment: ChatAttachment): attachment is ChatFileAttachment =>
   attachment.type === "file";
@@ -119,21 +112,20 @@ export async function copySentMessage(
   };
 }
 
-/** Saves the message as the thread's draft. False, changing nothing, once there is a newer one. */
+/**
+ * Makes the message the thread's draft, which then owns the copied files. False, changing nothing,
+ * once there is a newer one. `flushComposerDrafts` says whether it is saved.
+ */
 export async function restoreIntoEmptyDraft(
   ref: ScopedThreadRef,
   copy: SentMessageCopy,
 ): Promise<boolean> {
   await waitForComposerDraftsLoaded();
   const key = scopedThreadKey(ref);
-  if (!draftIsEmpty(key)) {
-    discardAttachmentFiles(copy.attachments);
-    return false;
-  }
+  if (!draftIsEmpty(key)) return false;
   restoreComposerDraft(key, copy.text, copy.records);
   restoreDraftAttachments(key, ref.environmentId, copy.attachments);
   // The open composer keeps its own text.
   queueComposerDraft(ref, readComposerDraft(key).text);
-  await flushComposerDrafts();
   return true;
 }

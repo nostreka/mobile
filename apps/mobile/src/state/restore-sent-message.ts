@@ -89,15 +89,15 @@ export async function discardCopies(copies: ReadonlyArray<DraftComposerAttachmen
     if (fileUri) await removePersistedComposerAttachmentFile(fileUri).catch(() => undefined);
 }
 
-/** Saves the message as the thread's draft. False, changing nothing, once there is a newer one. */
+/**
+ * Saves the message as the thread's draft, which then owns the copies, also when it throws because
+ * the draft could not be written. False, changing nothing, once there is a newer one.
+ */
 export async function restoreIntoEmptyDraft(
   draftKey: string,
   content: ComposerDraftContent,
 ): Promise<boolean> {
-  if (!(await threadDraftIsEmpty(draftKey)) || !draftIsEmpty(draftKey)) {
-    await discardCopies(content.attachments);
-    return false;
-  }
+  if (!(await threadDraftIsEmpty(draftKey)) || !draftIsEmpty(draftKey)) return false;
   await mergeComposerDraftContent(draftKey, content);
   return true;
 }

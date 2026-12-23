@@ -314,6 +314,53 @@ export function resolveRewindTargets(projection: Projection): ReadonlyMap<Messag
   return targets;
 }
 
+const UNDO_COPY_WAIT_MS = 30_000;
+
+export type WithdrawOutcome =
+  | { readonly _tag: "Removed" }
+  /** The queue still has the message, or it already runs. */
+  | { readonly _tag: "Kept" }
+  /** Nothing was removed, because Undo could not bring the message back. */
+  | { readonly _tag: "Unreadable"; readonly error: unknown };
+
+/** Takes a message out of the queue only once there is a copy of it to offer back. */
+export async function withdrawQueuedMessage<Copy>(input: {
+  /** Null when the message is not to be offered back. */
+  readonly copy: (() => Promise<Copy>) | null;
+  readonly cancel: () => Promise<AtomCommandResult<unknown, unknown>>;
+  readonly offer: (copy: Copy) => void;
+  readonly discard: (copy: Copy) => void;
+}): Promise<WithdrawOutcome> {
+  if (input.copy === null) {
+    return { _tag: (await input.cancel())._tag === "Success" ? "Removed" : "Kept" };
+  }
+  const copying = input.copy();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const copied = await Promise.race([
+    copying.then(
+      (copy) => ({ copy }),
+      (error: unknown) => ({ error }),
+    ),
+    // A file that never finishes loading must not hold the queue.
+    new Promise<null>((resolve) => {
+      // oxlint-disable-next-line effecttsgo/global-timers -- Both apps call this outside an Effect runtime.
+      timer = setTimeout(() => resolve(null), UNDO_COPY_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (copied === null) {
+    void copying.then(input.discard, () => undefined);
+    return { _tag: "Unreadable", error: null };
+  }
+  if ("error" in copied) return { _tag: "Unreadable", error: copied.error };
+  if ((await input.cancel())._tag === "Success") {
+    input.offer(copied.copy);
+    return { _tag: "Removed" };
+  }
+  input.discard(copied.copy);
+  return { _tag: "Kept" };
+}
+
 const isWorking = (thread: EnvironmentThreadShell) =>
   threadRuntimeIsActive(thread.runtime) ||
   UNFINISHED_RUN_STATUSES.has(thread.latestRun?.status ?? "") ||

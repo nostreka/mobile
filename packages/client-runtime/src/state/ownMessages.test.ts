@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { EnvironmentThreadShell, ThreadStructure } from "./models.ts";
 import {
@@ -16,6 +16,7 @@ import {
   retryTurn,
   rewindThread,
   sharesWorktree,
+  withdrawQueuedMessage,
 } from "./ownMessages.ts";
 import { v2MessageRow, v2Now, v2Projection } from "./orchestrationV2TestFixtures.ts";
 
@@ -209,6 +210,64 @@ describe("resolveRewindTargets", () => {
         checkpoints: projection.checkpoints.map((each) => ({ ...each, status: "missing" })),
       }),
     ).toBe(false);
+  });
+});
+
+describe("withdrawQueuedMessage", () => {
+  afterEach(() => void vi.useRealTimers());
+  const setup = (copy: (() => Promise<string>) | null, cancelled = true) => {
+    const calls: string[] = [];
+    const outcome = withdrawQueuedMessage<string>({
+      copy,
+      cancel: async () => {
+        calls.push("cancel");
+        return cancelled
+          ? AsyncResult.success(undefined)
+          : AsyncResult.failure(Cause.fail(new Error("already runs")));
+      },
+      offer: (value) => calls.push(`offer ${value}`),
+      discard: (value) => calls.push(`discard ${value}`),
+    });
+    return { calls, outcome };
+  };
+
+  it("removes a message once it has a copy, and offers that back", async () => {
+    const { calls, outcome } = setup(async () => "copy");
+    expect(await outcome).toEqual({ _tag: "Removed" });
+    expect(calls).toEqual(["cancel", "offer copy"]);
+  });
+
+  it("discards the copy of a message the queue did not let go of", async () => {
+    const { calls, outcome } = setup(async () => "copy", false);
+    expect(await outcome).toEqual({ _tag: "Kept" });
+    expect(calls).toEqual(["cancel", "discard copy"]);
+  });
+
+  it("leaves the queue alone when a file cannot be read, unless told to go without", async () => {
+    const error = new Error("gone");
+    const unreadable = setup(() => Promise.reject(error));
+    expect(await unreadable.outcome).toEqual({ _tag: "Unreadable", error });
+    expect(unreadable.calls).toEqual([]);
+
+    const without = setup(null);
+    expect(await without.outcome).toEqual({ _tag: "Removed" });
+    expect(without.calls).toEqual(["cancel"]);
+  });
+
+  it("does not wait for a stuck file, and discards what comes late", async () => {
+    vi.useFakeTimers();
+    let finish = (_copy: string) => {};
+    const { calls, outcome } = setup(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await vi.runAllTimersAsync();
+    expect(await outcome).toEqual({ _tag: "Unreadable", error: null });
+    finish("late");
+    await vi.runAllTimersAsync();
+    expect(calls).toEqual(["discard late"]);
   });
 });
 

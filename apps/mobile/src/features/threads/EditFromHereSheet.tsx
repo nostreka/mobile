@@ -107,7 +107,10 @@ export function EditFromHereSheet({
     // Saved before the history goes, so the words exist in at least one place throughout.
     const saved = await settlePromise(() => restoreIntoEmptyDraft(draftKey, copied.value));
     if (saved._tag === "Failure") return gt`Could not save the draft. The thread did not change.`;
-    if (!saved.value) return occupied;
+    if (!saved.value) {
+      await discardCopies(copied.value.attachments);
+      return occupied;
+    }
 
     clearThreadComposerError(draftKey);
     const outcome: RewindOutcome = threadHasQueuedMessages(draftKey)
