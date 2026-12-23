@@ -258,7 +258,7 @@
   ],
   "9779e0598b05a0ea": ["Remove folder \"", ["label"], "\"?"],
   "d4c2ae84e841347e": ["This removes ", ["count"], " grouped folder entries."],
-  "bebcd316dae945d9": "This changes only the list of folders. Files on disk are not touched.",
+  "bebcd316dae945d9": "Files on disk are not touched.",
   "35dbd4fa0d95b57e": "Other entries in this grouped folder are unaffected.",
   "c9e7bc311a041f09": "Folder",
   "c28f422543af48ca": "Always allow in this folder",

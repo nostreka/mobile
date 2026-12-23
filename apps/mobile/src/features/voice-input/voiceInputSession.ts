@@ -20,11 +20,13 @@ const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: n
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
 
 export type ComputerVoice = {
-  readonly hostId: string;
-  readonly name: string;
   readonly transcriber: VoiceTranscriber;
-  /** What the computer would transcribe with now, or null while it can't. */
-  readonly readEngine: (options: { readonly signal: AbortSignal }) => Promise<string | null>;
+  /** The computer that would transcribe now and with what, or null while none can. */
+  readonly choose: (options: { readonly signal: AbortSignal }) => Promise<{
+    readonly hostId: string;
+    readonly name: string;
+    readonly engine: string;
+  } | null>;
   readonly maxSeconds: number;
   readonly openSetup: () => void;
 };
@@ -241,16 +243,16 @@ export class VoiceInputSession {
       prepare: (options) => computer.transcriber.prepare(options),
       check: async (options) => {
         const { target } = this;
-        const answer = await computer.readEngine(options).then(
-          (engine) => ({ engine }),
+        const answer = await computer.choose(options).then(
+          (chosen) => ({ chosen }),
           (error: unknown) => ({ error }),
         );
         if (!target || this.target !== target || options.signal.aborted) return false;
-        if ("engine" in answer && answer.engine !== null) {
-          const { engine } = answer;
-          const key = `${computer.hostId}:${engine}`;
+        if ("chosen" in answer && answer.chosen) {
+          const { hostId, name, engine } = answer.chosen;
+          const key = `${hostId}:${engine}`;
           if (!this.dependencies.noticeSeen(key))
-            this.publish({ ...this.snapshot, notice: { key, computer: computer.name, engine } });
+            this.publish({ ...this.snapshot, notice: { key, computer: name, engine } });
           return true;
         }
         const phone = this.dependencies.canStart("phone")
