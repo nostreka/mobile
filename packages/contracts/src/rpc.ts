@@ -11,6 +11,7 @@ import {
   ModelRoutingPreviewRequest,
   ModelRoutingPreviewResult,
 } from "./modelRouting.ts";
+import { EnvironmentPeople } from "./people.ts";
 import {
   AgentMcpServers,
   AgentToolsList,
@@ -709,6 +710,7 @@ export const WS_METHODS = {
   serverGetProcessDiagnostics: "server.getProcessDiagnostics",
   serverGetHostResources: "server.getHostResources",
   serverPreviewModelRouting: "server.previewModelRouting",
+  peopleGet: "people.get",
   serverGetProcessResourceHistory: "server.getProcessResourceHistory",
   serverGetResourceTelemetryHistory: "server.getResourceTelemetryHistory",
   serverRetryResourceTelemetry: "server.retryResourceTelemetry",
@@ -1313,6 +1315,12 @@ const WsServerGetProcessDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetProcessDia
 const WsServerGetHostResourcesRpc = Rpc.make(WS_METHODS.serverGetHostResources, {
   payload: Schema.Struct({}),
   success: HostResourcesSnapshot,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsPeopleGetRpc = Rpc.make(WS_METHODS.peopleGet, {
+  payload: Schema.Struct({}),
+  success: EnvironmentPeople,
   error: EnvironmentAuthorizationError,
 });
 
@@ -2901,6 +2909,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
   WsServerPreviewModelRoutingRpc,
+  WsPeopleGetRpc,
   WsServerGetProcessResourceHistoryRpc,
   WsServerGetResourceTelemetryHistoryRpc,
   WsServerRetryResourceTelemetryRpc,
