@@ -3,7 +3,12 @@ import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
 
 import type { ThreadStructure } from "./models.ts";
-import { newMessagesSince, onFirstKnown, resolveIncomingMessages } from "./newMessages.ts";
+import {
+  absenceBefore,
+  newMessagesSince,
+  onFirstKnown,
+  resolveIncomingMessages,
+} from "./newMessages.ts";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 
 const minute = (n: number) => DateTime.makeUnsafe(n * 60_000);
@@ -89,7 +94,7 @@ it("keeps the absence through a first page that holds only steps", () => {
   const absence = { since: 0, until: 10 * 60_000 };
   const steps = [{ type: "command_execution", runId: "live" }];
   expect(newMessagesSince(resolveIncomingMessages(thread(steps)), absence, true)).toBeNull();
-  const loaded = resolveIncomingMessages(thread([said("answer", "done"), ...steps]));
+  const loaded = resolveIncomingMessages(thread([user("ask"), said("answer", "done"), ...steps]));
   expect(newMessagesSince(loaded, absence, false)?.id).toBe("answer");
 });
 
@@ -110,4 +115,17 @@ it("takes the visit from before a cold start's own visit", () => {
   onFirstKnown(registry, thread, ({ lastVisitedAt }) => seen.push(lastVisitedAt));
   registry.set(thread, { lastVisitedAt: "next" });
   expect(seen).toEqual(["yesterday", "later"]);
+});
+
+it("does not count what the person watched arrive in a thread that was never visited", () => {
+  const started = resolveIncomingMessages(thread([user("ask"), said("answer", "done")]));
+  const opened = (minutes: number) => absenceBefore(minutes * 60_000, { lastVisitedAt: null })!;
+  // The turn ended in minute 4.
+  expect(newMessagesSince(started, opened(1), false)).toBeNull();
+  expect(newMessagesSince(started, opened(5), false)?.id).toBe("answer");
+
+  const helper = user("helper", { createdBy: "agent", creationSource: "mcp" });
+  const byAgent = resolveIncomingMessages(thread([helper, said("answer", "done")]));
+  expect(newMessagesSince(byAgent, opened(5), false)).toBeNull();
+  expect(newMessagesSince(byAgent, opened(5), true)?.id).toBe("helper");
 });

@@ -534,6 +534,8 @@ export interface ThreadFeedProps {
   readonly contentSideInsets?: { readonly left: number; readonly right: number };
   readonly layoutVariant?: LayoutVariant;
   readonly usesAutomaticContentInsets?: boolean;
+  /** This device is still creating the thread. */
+  readonly isStarting?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
@@ -4470,7 +4472,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // still leave it hundreds of points short of the end; isAtEnd stays true through that.
   const settling = props.feed.length > 0 && landedListKey !== feedThreadKey;
   const headerSizeRef = useRef(usesNativeAutomaticInsets ? 0 : topContentInset);
-  const news = useNewSinceVisit(props.detailRef, props.historyControls?.hasMoreHistory ?? false);
+  const news = useNewSinceVisit(
+    props.detailRef,
+    props.historyControls?.hasMoreHistory ?? false,
+    props.isStarting ?? false,
+  );
   const newsRowId = news
     ? (props.feed.find((entry) => entry.type === "message" && entry.message.id === news.id)?.id ??
       null)

@@ -484,7 +484,7 @@ const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
  * their individual rows.
  */
 function ThreadTimelineFeed(
-  props: Omit<ComponentProps<typeof ThreadFeed>, "feed"> & {
+  props: Omit<ComponentProps<typeof ThreadFeed>, "feed" | "isStarting"> & {
     readonly pendingCreationMessage: QueuedThreadMessage | null;
   },
 ) {
@@ -530,7 +530,7 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  return <ThreadFeed {...feedProps} feed={feed} isStarting={pendingCreationMessage !== null} />;
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to

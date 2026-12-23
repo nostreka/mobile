@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  absenceUntilNow,
+  absenceBefore,
   type NewMessages,
   newMessagesLabel,
   newMessagesSince,
@@ -28,11 +28,15 @@ const MAX_RETURNS = 20;
 export function useNewSinceVisit(
   ref: ScopedThreadRef,
   hasMoreHistory: boolean,
+  isStarting: boolean,
 ): NewMessages | null {
+  const [openedAt] = useState(() => Date.now());
   // Undefined until the thread is known, which on a cold start is after this screen opens.
   const [opening, setOpening] = useState<ThreadAbsence | null | undefined>(() => {
+    // The person watches a thread they are starting; clocks that differ must not say otherwise.
+    if (isStarting) return null;
     const thread = appAtomRegistry.get(visitedThreadAtom(ref));
-    return thread ? absenceUntilNow(thread) : undefined;
+    return thread ? absenceBefore(openedAt, thread) : undefined;
   });
   const [returns, setReturns] = useState<ReadonlyArray<ThreadAbsence>>([]);
   const isOpeningKnown = opening !== undefined;
@@ -40,9 +44,9 @@ export function useNewSinceVisit(
   useEffect(() => {
     if (isOpeningKnown) return;
     return onFirstKnown(appAtomRegistry, visitedThreadAtom(ref), (thread) =>
-      setOpening(absenceUntilNow(thread)),
+      setOpening(absenceBefore(openedAt, thread)),
     );
-  }, [isOpeningKnown, ref]);
+  }, [isOpeningKnown, openedAt, ref]);
   const incoming = useAtomValue(environmentThreadDetails.incomingMessagesAtom(ref));
   useEffect(() => {
     let leftAt: number | null = null;

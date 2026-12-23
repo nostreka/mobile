@@ -16,6 +16,8 @@ export interface IncomingMessages {
   readonly messages: ReadonlyArray<IncomingMessage>;
   /** The oldest loaded entry, of any kind; earlier ones may still load. */
   readonly oldestAt: number | null;
+  /** That entry's message, when it is one. */
+  readonly oldestId: MessageId | null;
 }
 
 /** The time a person spent away from a thread, in epoch milliseconds. */
@@ -30,11 +32,11 @@ interface VisitedThread {
   readonly lastVisitedAt?: string | null | undefined;
 }
 
-export function absenceUntilNow(thread: VisitedThread): ThreadAbsence | null {
+/** Ends when the screen opened, though the thread itself can become known later. */
+export function absenceBefore(openedAt: number, thread: VisitedThread): ThreadAbsence | null {
   if (thread.lastVisitedAt === undefined) return null;
   const since = thread.lastVisitedAt === null ? 0 : Date.parse(thread.lastVisitedAt);
-  // oxlint-disable-next-line effecttsgo/global-date -- Both apps call this outside an Effect runtime.
-  return { since, until: Date.now() };
+  return { since, until: openedAt };
 }
 
 /**
@@ -73,7 +75,11 @@ export interface NewMessages {
   readonly more: boolean;
 }
 
-export const NO_INCOMING_MESSAGES: IncomingMessages = { messages: [], oldestAt: null };
+export const NO_INCOMING_MESSAGES: IncomingMessages = {
+  messages: [],
+  oldestAt: null,
+  oldestId: null,
+};
 
 const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
   "preparing",
@@ -139,9 +145,11 @@ export function resolveIncomingMessages(
     }
   }
   const oldest = items.find((item) => item.startedAt !== null)?.startedAt;
+  const first = items[0];
   return {
     messages: [...incoming.values()],
     oldestAt: oldest ? DateTime.toEpochMillis(oldest) : null,
+    oldestId: first && "messageId" in first ? first.messageId : null,
   };
 }
 
@@ -149,13 +157,15 @@ const isAnswerPhase = (phase: string | undefined) =>
   phase === "final_answer" || phase === "partial_answer";
 
 export function newMessagesSince(
-  { messages, oldestAt }: IncomingMessages,
+  { messages, oldestAt, oldestId }: IncomingMessages,
   { since, until }: ThreadAbsence,
   hasMoreHistory: boolean,
 ): NewMessages | null {
   const missed = messages.filter(({ at }) => at > since && at <= until);
   const first = missed[0];
   if (first === undefined) return null;
+  // A line above everything there is separates nothing.
+  if (!hasMoreHistory && first.id === oldestId) return null;
   return {
     id: first.id,
     count: missed.length,

@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  absenceUntilNow,
+  absenceBefore,
   NO_INCOMING_MESSAGES,
   newMessagesSince,
   onFirstKnown,
@@ -19,12 +19,19 @@ const NO_THREAD = Atom.make(NO_INCOMING_MESSAGES);
 const MAX_RETURNS = 20;
 
 /** What arrived while the person was away. It holds for the visit, also after a look elsewhere. */
-export function useNewSinceVisit(ref: ScopedThreadRef | null, hasMoreHistory: boolean) {
+export function useNewSinceVisit(
+  ref: ScopedThreadRef | null,
+  hasMoreHistory: boolean,
+  isStarting: boolean,
+) {
+  const [openedAt] = useState(() => Date.now());
   // Undefined until the thread is known, which on a cold start is after this screen opens. The
   // visit tracker needs the same thread before it can record anything.
   const [opening, setOpening] = useState<ThreadAbsence | null | undefined>(() => {
+    // The person watches a thread they are starting; clocks that differ must not say otherwise.
+    if (isStarting) return null;
     const thread = ref && appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
-    return thread ? absenceUntilNow(thread) : undefined;
+    return thread ? absenceBefore(openedAt, thread) : undefined;
   });
   const [returns, setReturns] = useState<ReadonlyArray<ThreadAbsence>>([]);
   const environmentId = ref?.environmentId;
@@ -36,9 +43,9 @@ export function useNewSinceVisit(ref: ScopedThreadRef | null, hasMoreHistory: bo
     return onFirstKnown(
       appAtomRegistry,
       environmentThreadShells.threadShellAtom({ environmentId, threadId }),
-      (thread) => setOpening(absenceUntilNow(thread)),
+      (thread) => setOpening(absenceBefore(openedAt, thread)),
     );
-  }, [environmentId, isOpeningKnown, threadId]);
+  }, [environmentId, isOpeningKnown, openedAt, threadId]);
   const incoming = useAtomValue(
     ref === null ? NO_THREAD : environmentThreadDetails.incomingMessagesAtom(ref),
   );

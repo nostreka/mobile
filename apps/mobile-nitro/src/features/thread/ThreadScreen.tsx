@@ -1542,7 +1542,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     loading: historyLoading,
     error: historyError,
   } = useAtomValue(environmentThreadDetails.historyAtom(threadRef));
-  const news = useNewSinceVisit(threadRef, hasMoreHistory);
+  const pendingMessage = useAtomValue(threadPendingMessageAtom(scopedThreadKey(threadRef)));
+  const news = useNewSinceVisit(threadRef, hasMoreHistory, pendingMessage !== null);
   const newsId = news?.id ?? null;
   const [reachedNews, setReachedNews] = useState<string | null>(null);
   const reachNews = useCallback(() => setReachedNews(newsId), [newsId]);
@@ -1605,7 +1606,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       }),
   );
 
-  const pendingMessage = useAtomValue(threadPendingMessageAtom(scopedThreadKey(threadRef)));
   const outboxEntry = useMemo(
     () => (pendingMessage === null ? null : pendingMessageEntry(pendingMessage)),
     [pendingMessage],
