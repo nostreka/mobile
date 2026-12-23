@@ -1,6 +1,9 @@
 import * as NodeModule from "node:module";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
+import { languageLabel } from "./languageLabel";
+import { SUPPORTED_LOCALES } from "./locales";
+
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 
 const native = {
@@ -48,6 +51,12 @@ describe("intl-polyfills", () => {
     expect((Intl.PluralRules as { polyfilled?: boolean }).polyfilled).toBe(true);
     expect(new Intl.DisplayNames(["en"], { type: "language" }).of("fr")).toBe("French");
     expect(new Intl.PluralRules("pl").select(2)).toBe("few");
+  });
+
+  it("names languages in every language of the app", () => {
+    expect(languageLabel("hu", "pl")).toBe("węgierski");
+    const names = SUPPORTED_LOCALES.map((locale) => [locale, languageLabel("hu", locale)] as const);
+    expect(names.filter(([, name]) => name === "Hungarian")).toEqual([["en", "Hungarian"]]);
   });
 
   it("follows a device time zone change", () => {
