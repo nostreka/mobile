@@ -5,9 +5,10 @@ import {
   type PendingUserInputDraftAnswer,
   type PendingUserInputQuestion,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import { useGT } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { TetMarkdown } from "./TetMarkdown";
 import { useLandscapeColors } from "./Landscape";
 import { nostrekaTetClient as tet, type TetContactQuestion } from "./tetClient";
 
@@ -41,7 +42,13 @@ export function Action({
   );
 }
 
-type Question = PendingUserInputQuestion & { question?: string; header?: string };
+type Question = Omit<PendingUserInputQuestion, "options"> & {
+  options: ReadonlyArray<
+    PendingUserInputQuestion["options"][number] & { description?: string; preview?: string }
+  >;
+  question?: string;
+  header?: string;
+};
 export function isQuestion(value: unknown): value is Question {
   return (
     typeof value === "object" &&
@@ -102,14 +109,19 @@ export function QuestionFields({
           {q.question && q.question !== request.prompt ? (
             <Text style={{ color: colors.text }}>{q.question}</Text>
           ) : null}
+          {q.multiSelect ? (
+            <Text style={{ color: colors.muted }}>
+              <T>Select all that apply</T>
+            </Text>
+          ) : null}
           {q.options.map((option) => {
             const value = option.value ?? option.label;
             const selected = fields[q.id]?.selectedOptionValues?.includes(value);
             return (
               <Pressable
                 key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
+                accessibilityRole={q.multiSelect ? "checkbox" : "radio"}
+                accessibilityState={{ checked: !!selected, disabled }}
                 disabled={disabled}
                 onPress={() =>
                   setFields({
@@ -131,6 +143,14 @@ export function QuestionFields({
                 <Text style={{ color: selected ? colors.accent : colors.text }}>
                   {option.label}
                 </Text>
+                {option.description && option.description !== option.label ? (
+                  <Text style={{ color: colors.muted, marginTop: 4 }}>{option.description}</Text>
+                ) : null}
+                {option.preview ? (
+                  <View pointerEvents="none" style={{ marginTop: 6 }}>
+                    <TetMarkdown text={option.preview} />
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}

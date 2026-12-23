@@ -83,6 +83,7 @@ type RedactedIntegrationAction = Pick<
 /** The `catalog` fields the phone uses; Tet sends more. */
 export interface TetCatalog {
   readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
+  readonly memoryRevisions?: Readonly<Record<string, number>>;
   readonly pageRevision?: string;
   readonly history?: readonly { ref: TetThreadRef & { source: string }; spaceId: string }[];
   readonly files?: readonly { id: string; spaceId: string }[];
@@ -146,6 +147,10 @@ export interface TetContactMessage {
   readonly ref: TetSeszatRef;
   readonly role: "user" | "assistant" | "system";
   readonly author: string;
+  readonly agent?: boolean;
+  readonly agentRef?: TetSeszatRef;
+  readonly failed?: boolean;
+  readonly guidance?: import("./guidance").GuidanceChange;
   readonly text: string;
   readonly createdAt: string;
   readonly files: ReadonlyArray<TetContactFile>;
@@ -343,8 +348,19 @@ export const matterNeedsReply = (matter: TetMatter) =>
   !matter.replyPending &&
   ["question", "approval", "takeover"].includes(matter.state);
 
+function fromPerson(message: TetContactMessage, ref?: TetSeszatRef | null) {
+  return (
+    message.role === "user" &&
+    !message.agent &&
+    !message.failed &&
+    !message.eventId &&
+    !message.queuedRunId &&
+    (!ref || ref.threadId === message.ref.threadId)
+  );
+}
+
 export function backgroundConsultations(page: TetContactPage, matters: readonly TetMatter[]) {
-  const questions = page.messages.filter((message) => message.role === "user" && !message.eventId);
+  const questions = page.messages.filter((message) => fromPerson(message, page.ref));
   const latest = questions.pop();
   if (!latest) return [];
   const previous = new Set(questions.map((message) => message.id));
@@ -379,7 +395,7 @@ export type TetConversationRow =
  * or at their first published answer for jobs predating startedAt.
  */
 export function conversationRows(
-  page: Pick<TetContactPage, "messages" | "hasOlder">,
+  page: Pick<TetContactPage, "messages" | "hasOlder" | "ref">,
   matters: readonly TetMatter[],
   actions: TetCatalog["integrationActions"] = [],
 ): ReadonlyArray<TetConversationRow> {
@@ -424,7 +440,7 @@ export function conversationRows(
     const at = Date.parse(message.createdAt);
     while (events[next] && events[next]!.at < at) rows.push(events[next++]!.row);
     rows.push(message);
-    if (message.role === "user" && !message.eventId) {
+    if (fromPerson(message, page.ref)) {
       for (const consultation of consultations.get(message.id) ?? []) {
         rows.push({ id: `job/${consultation.id}`, consultation });
       }

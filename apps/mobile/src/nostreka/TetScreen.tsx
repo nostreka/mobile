@@ -47,6 +47,7 @@ import { Action, QuestionFields, useQuestionDraft, styles } from "./TetControls"
 import { TetConsultation, TetHelperReply } from "./TetHelperReply";
 import { TetHelpers } from "./TetHelpers";
 import { TetIntegrationCard } from "./TetIntegrationCard";
+import { useGuidanceCards } from "./GuidanceCards";
 import { TetMessage } from "./TetMessage";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { OFFLINE_SHOW_DELAY_MS, useCacheLabel, useOfflineWindow } from "./useReading";
@@ -299,6 +300,7 @@ export function TetScreen({
     target.threadId === threadId
       ? target.requestId
       : undefined;
+  const guidance = useGuidanceCards({ page, live: live && !closed });
   const rows = page ? conversationRows(page, contact.matters, catalog?.integrationActions) : [];
   const background =
     live && page && contact.workReady ? backgroundConsultations(page, contact.matters) : [];
@@ -440,7 +442,8 @@ export function TetScreen({
         initialScrollIndex={jumping ? { index: jumpIndex, viewOffset: TRAVEL + 12 } : undefined}
         maintainScrollAtEnd
         maintainVisibleContentPosition
-        extraData={{ disabled, live, colors, eventFiles: contact.eventFiles }}
+        ListFooterComponent={guidance.proposals ? <>{guidance.proposals}</> : null}
+        extraData={{ disabled, live, colors, guidance, eventFiles: contact.eventFiles }}
         keyExtractor={(item) => item.id}
         data={rows}
         keyboardShouldPersistTaps="handled"
@@ -485,19 +488,25 @@ export function TetScreen({
                   : undefined
               }
             >
-              <TetMessage
-                message={item}
-                files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
-                live={live}
-              >
-                {item.queuedRunId ? (
-                  <Action
-                    label={gt`Cancel queued message`}
-                    disabled={disabled}
-                    onPress={() => void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))}
-                  />
-                ) : null}
-              </TetMessage>
+              {item.guidance ? null : (
+                <TetMessage
+                  openThread={openThread}
+                  message={item}
+                  files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
+                  live={live}
+                >
+                  {item.queuedRunId ? (
+                    <Action
+                      label={gt`Cancel queued message`}
+                      disabled={disabled}
+                      onPress={() =>
+                        void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))
+                      }
+                    />
+                  ) : null}
+                </TetMessage>
+              )}
+              {guidance.cards.get(item.id)}
             </View>
           )
         }
