@@ -13,13 +13,8 @@ import { Action, styles } from "./TetControls";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
 import { Heading, Row, TetPage, useTetRead } from "./TetPage";
-import {
-  nostrekaTetClient as tet,
-  isTetCallError,
-  owningSpaceId,
-  type TetSpace,
-} from "./tetClient";
-import { linkedTasks } from "./taskLinks";
+import { nostrekaTetClient as tet, isTetCallError, type TetSpace } from "./tetClient";
+import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
 import { bytesToBase64 } from "./remoteClient";
 
@@ -114,12 +109,16 @@ function ProjectRow({
     >
       <Pressable
         accessibilityRole="button"
-        onPress={onOpenTasks}
+        onPress={project.kataProject ? onOpenTasks : onOpenFiles}
         style={{ flex: 1, minHeight: 44, paddingVertical: 10, justifyContent: "center" }}
       >
         <Text style={{ fontWeight: "600", color: colors.accent, fontSize: 16 }}>{name}</Text>
       </Pressable>
-      <Action label={gt`Files`} onPress={onOpenFiles} />
+      <Action
+        label={gt`Files`}
+        accessibilityLabel={gt`Files in ${{ name }}`}
+        onPress={onOpenFiles}
+      />
     </View>
   );
 }
@@ -396,15 +395,11 @@ function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly strin
   const { findSpace, spaceOf } = useThreadSpaces();
   const project = findSpace(spaceId);
   // A task names threads from any Space; show only those its own Space may see.
-  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter((thread) => {
-    if (!project || project.archived || !ids.includes(thread.id)) return false;
-    const space = spaceOf(thread.environmentId, thread.lineage.rootThreadId);
-    return (
-      space?.id === owningSpaceId(project) ||
-      (project.seesOthers !== false &&
-        (space?.id === "personal" || space?.visibleToOthers === true))
-    );
-  });
+  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter(
+    (thread) =>
+      ids.includes(thread.id) &&
+      taskCanShowThread(project, spaceOf(thread.environmentId, thread.lineage.rootThreadId)),
+  );
   if (!ids.length) return null;
   return (
     <View>

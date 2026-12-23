@@ -1,4 +1,4 @@
-import type { TetSpace } from "./tetClient";
+import { owningSpaceId, type TetSpace } from "./tetClient";
 
 export interface TaskLink {
   spaceId: string;
@@ -25,4 +25,12 @@ export function linkedTasks(
     else groups.set(link.spaceId, [link]);
   }
   return groups;
+}
+
+export function taskCanShowThread(project: TetSpace | undefined, space: TetSpace | undefined) {
+  if (!project || project.archived || !space) return false;
+  return (
+    space.id === owningSpaceId(project) ||
+    (project.seesOthers !== false && space.visibleToOthers === true)
+  );
 }

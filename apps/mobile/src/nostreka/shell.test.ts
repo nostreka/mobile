@@ -1,4 +1,4 @@
-import { linkedTasks } from "./taskLinks";
+import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import {
   buildThreadFeed,
   deriveThreadFeedPresentation,
@@ -432,4 +432,19 @@ it("treats open Spaces like Personal and reaches a Space's own projects even whe
   expect([...linkedTasks(links, hidden, ["t1"], [hidden, project, other]).keys()]).toEqual([
     "game",
   ]);
+});
+
+it("hides threads from a hidden Personal under another Space's task", () => {
+  const hiddenPersonal = { id: "personal", visibleToOthers: false, seesOthers: false };
+  const visiblePersonal = { id: "personal", visibleToOthers: true, seesOthers: true };
+  const workProject = { id: "work-proj", parentId: "work", seesOthers: true };
+  const personalProject = {
+    id: "personal-proj",
+    parentId: "personal",
+    seesOthers: false,
+    visibleToOthers: false,
+  };
+  expect(taskCanShowThread(workProject, hiddenPersonal)).toBe(false);
+  expect(taskCanShowThread(workProject, visiblePersonal)).toBe(true);
+  expect(taskCanShowThread(personalProject, hiddenPersonal)).toBe(true);
 });
