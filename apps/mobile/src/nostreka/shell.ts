@@ -231,7 +231,12 @@ export function handoffAbandoned(
 }
 
 /** What keeps a thread from moving with its Space, or null. */
-export function handoffBlock(spaceId: string | null, hostReserves: boolean) {
+export function handoffBlock(
+  spaceId: string | null,
+  hostReserves: boolean,
+  isTetConversation: boolean,
+) {
+  if (isTetConversation) return "tet-conversation" as const;
   if (spaceId === null) return "tet-offline" as const;
   return spaceId === "personal" || hostReserves ? null : ("host-update" as const);
 }
