@@ -218,6 +218,16 @@ export function useComposerDraftsReady(): boolean {
   return useAtomValue(state, (value) => value.ready);
 }
 
+/** Whether the draft holds words or files, as far as it has been read. */
+export function useHasComposerDraft(key: string): boolean {
+  const hasText = useAtomValue(state, ({ drafts }) => (drafts[key]?.text.trim() ?? "") !== "");
+  const hasFiles = useAtomValue(
+    attachmentDraftsAtom,
+    (files) => (files[key]?.attachments.length ?? 0) > 0,
+  );
+  return hasText || hasFiles;
+}
+
 export function useUnconfirmedMessage(key: string): string | undefined {
   return useAtomValue(state, ({ drafts }) => drafts[key]?.unconfirmedMessageId);
 }

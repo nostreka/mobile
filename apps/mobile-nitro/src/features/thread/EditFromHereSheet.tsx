@@ -1,4 +1,5 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isSameRewind,
@@ -38,7 +39,7 @@ import {
   threadDraftIsEmpty,
 } from "./restoreSentMessage.ts";
 import { discardAttachmentFiles } from "../../state/composerAttachments.ts";
-import { flushComposerDrafts } from "../../state/composerDrafts.ts";
+import { flushComposerDrafts, useHasComposerDraft } from "../../state/composerDrafts.ts";
 
 /** apps/mobile's EditFromHereSheet: says what going back takes away, then does it. */
 export function EditFromHereSheet() {
@@ -64,14 +65,17 @@ export function EditFromHereSheet() {
   const [restoreFiles, setRestoreFiles] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const hasDraft = useHasComposerDraft(scopedThreadKey(threadRef));
+  // While it goes back, the draft is the message itself.
+  const occupied = !busy && hasDraft;
+  const clearDraftFirst = msg("Clear the current draft first.");
 
   /** What stops the edit before anything changed, or null once the thread was asked to go back. */
   const editFromHere = async (): Promise<string | null> => {
     const changed = mNow(msg("This thread changed. Close this and try again."));
-    const occupied = mNow(msg("Clear the current draft first."));
     if (!target || !isSameRewind(appAtomRegistry.get(targetsAtom).get(messageId), target))
       return changed;
-    if (!(await threadDraftIsEmpty(threadRef))) return occupied;
+    if (!(await threadDraftIsEmpty(threadRef))) return mNow(clearDraftFirst);
     const copied = await settlePromise(() => copySentMessage(threadRef, target.message));
     if (copied._tag === "Failure") {
       return (
@@ -86,7 +90,7 @@ export function EditFromHereSheet() {
     // Saved before the history goes, so the words exist in at least one place throughout.
     if (!(await restoreIntoEmptyDraft(threadRef, copied.value))) {
       discardAttachmentFiles(copied.value.attachments);
-      return occupied;
+      return mNow(clearDraftFirst);
     }
     if ((await settlePromise(flushComposerDrafts))._tag === "Failure")
       return mNow(msg("Could not save the draft. The thread did not change."));
@@ -139,9 +143,9 @@ export function EditFromHereSheet() {
     setBusy(true);
     setProblem(null);
     const stopped = await editFromHere();
+    if (stopped === null && navigation.isFocused()) return navigation.goBack();
     setBusy(false);
     setProblem(stopped);
-    if (stopped === null && navigation.isFocused()) navigation.goBack();
   };
 
   return (
@@ -177,9 +181,9 @@ export function EditFromHereSheet() {
           />
         </GroupedSection>
       ) : null}
-      {problem === null ? null : (
+      {problem === null && !occupied ? null : (
         <Text key="problem" fontSize={14} color={theme.danger} numberOfLines={0}>
-          {problem}
+          {problem ?? m(clearDraftFirst)}
         </Text>
       )}
       <Button
@@ -187,7 +191,7 @@ export function EditFromHereSheet() {
         label={busy ? m(msg("Working…")) : m(msg("Edit from here"))}
         tone="primary"
         fullWidth
-        disabled={busy || !canOperate}
+        disabled={busy || occupied || !canOperate}
         onPress={() => void confirm()}
       />
     </ScrollPage>

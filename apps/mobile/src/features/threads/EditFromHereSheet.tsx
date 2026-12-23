@@ -47,6 +47,7 @@ import {
   threadEnvironment,
 } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useComposerDraft } from "../../state/use-composer-drafts";
 import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 
 function readTarget(ref: ScopedThreadRef, messageId: MessageId): RewindTarget | undefined {
@@ -85,14 +86,17 @@ export function EditFromHereSheet({
   const [restoreFiles, setRestoreFiles] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const draft = useComposerDraft(scopedThreadKey(environmentId, threadId));
+  // While it goes back, the draft is the message itself.
+  const occupied = !busy && (draft.text.trim() !== "" || draft.attachments.length > 0);
+  const clearDraftFirst = gt`Clear the current draft first.`;
 
   /** What stops the edit before anything changed, or null once the thread was asked to go back. */
   const editFromHere = async (): Promise<string | null> => {
     const draftKey = scopedThreadKey(environmentId, threadId);
     const changed = gt`This thread changed. Close this and try again.`;
-    const occupied = gt`Clear the current draft first.`;
     if (!target || !isSameRewind(readTarget(threadRef, messageId), target)) return changed;
-    if (!(await threadDraftIsEmpty(draftKey))) return occupied;
+    if (!(await threadDraftIsEmpty(draftKey))) return clearDraftFirst;
     const copied = await settlePromise(() => copySentMessage(environmentId, target.message));
     if (copied._tag === "Failure") {
       return (
@@ -109,7 +113,7 @@ export function EditFromHereSheet({
     if (saved._tag === "Failure") return gt`Could not save the draft. The thread did not change.`;
     if (!saved.value) {
       await discardCopies(copied.value.attachments);
-      return occupied;
+      return clearDraftFirst;
     }
 
     clearThreadComposerError(draftKey);
@@ -157,9 +161,9 @@ export function EditFromHereSheet({
     setBusy(true);
     setProblem(null);
     const stopped = await editFromHere();
+    if (stopped === null && navigation.isFocused()) return navigation.goBack();
     setBusy(false);
     setProblem(stopped);
-    if (stopped === null && navigation.isFocused()) navigation.goBack();
   };
 
   return (
@@ -171,7 +175,7 @@ export function EditFromHereSheet({
           tone="danger"
           fullWidth
           loading={busy}
-          disabled={busy || !canOperate}
+          disabled={busy || occupied || !canOperate}
           onPress={() => void confirm()}
         />
       }
@@ -195,7 +199,11 @@ export function EditFromHereSheet({
           />
         </ListSection>
       ) : null}
-      {problem === null ? null : <Notice tone="danger" message={problem} />}
+      {problem !== null ? (
+        <Notice tone="danger" message={problem} />
+      ) : occupied ? (
+        <Notice message={clearDraftFirst} />
+      ) : null}
     </FitSheet>
   );
 }
