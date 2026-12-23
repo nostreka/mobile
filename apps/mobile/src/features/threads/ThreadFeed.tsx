@@ -410,6 +410,8 @@ import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
+import { nostrekaTetClient } from "../../nostreka/tetClient";
+import { NO_TET_ACCESS } from "../../nostreka/spaceGuidance";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   environmentThreadDetails,
@@ -629,6 +631,7 @@ function AssistantForkButton(props: {
     sourceItemId: props.projectedItem.sourceItemId,
   });
   const gt = useGT();
+  const m = useMessages();
   const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork from response");
   const selectDetail = useSelectWorkspaceDetail();
   const [busy, setBusy] = useState(false);
@@ -646,6 +649,17 @@ function AssistantForkButton(props: {
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
       onPress={() => {
+        const { sourceThreadId } = props.projectedItem;
+        const source = appAtomRegistry.get(
+          environmentThreadShells.threadShellAtom(
+            scopeThreadRef(props.environmentId, sourceThreadId),
+          ),
+        );
+        const rootThreadId = source?.lineage.rootThreadId ?? sourceThreadId;
+        if (nostrekaTetClient.refusesMessages(props.environmentId, rootThreadId)) {
+          Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ACCESS));
+          return;
+        }
         const targetThreadId = ThreadId.make(uuidv4());
         const stillOnSourcePage = watchShownPage();
         setBusy(true);

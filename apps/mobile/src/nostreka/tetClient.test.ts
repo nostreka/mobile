@@ -857,6 +857,83 @@ describe("NostrekaTetClient", () => {
     expect(client.spaceState("personal")).toBe("known");
   });
 
+  it("keeps threads of closed Spaces refused once access ends, whichever home had them", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: TET_GRANT });
+    const storage = makeMemoryStorage();
+    const start = () => {
+      const client = new NostrekaTetClient({
+        router: tet.router,
+        session,
+        storage: storage.store,
+        draftStorage: makeMemoryStorage().store,
+      });
+      client.start();
+      return client;
+    };
+    const client = start();
+    const answer = async (closed: ReadonlyArray<string>) => {
+      const read = client.refreshCatalog();
+      (await tet.next()).answer(200, {
+        value: {
+          homeEnvironmentId: HOME,
+          available: true,
+          spaces: [
+            { id: "closed", kind: "space", seesOthers: false },
+            { id: "open", kind: "space" },
+          ],
+          assignments: ["first", "second"].map((threadId) => ({
+            ref: { environmentId: "work", threadId },
+            spaceId: closed.includes(threadId) ? "closed" : "open",
+          })),
+        },
+      });
+      await read;
+    };
+    const refused = (from = client) =>
+      ["first", "second"].filter((id) => from.refusesMessages("work", id));
+    session.emit({ tetGrant: { ...TET_GRANT, online: false } });
+    await answer(["first"]);
+    expect(refused()).toEqual([]);
+
+    // Another home takes over and knows nothing about the first one's rules.
+    session.emit({ tetGrant: { ...TET_GRANT, hostId: "other", online: false } });
+    await answer(["second"]);
+    session.emit({ tetGrant: null });
+    expect(refused()).toEqual(["first", "second"]);
+
+    const restarted = start();
+    await restarted.threadsLoaded();
+    expect(refused(restarted)).toEqual(["first", "second"]);
+
+    // The first home is back with a new word about its thread.
+    session.emit({ tetGrant: { ...TET_GRANT, online: false } });
+    await answer([]);
+    session.emit({ tetGrant: null });
+    expect(refused()).toEqual(["second"]);
+
+    session.emit({ phase: "signed-out" });
+    expect(refused()).toEqual([]);
+  });
+
+  it("ignores a catalog that comes after access ended", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    client.start();
+    const read = client.refreshCatalog();
+    const call = await tet.next();
+    session.emit({ tetGrant: null });
+    call.answer(200, { value: { homeEnvironmentId: HOME, available: true, spaces: [] } });
+    await read;
+    expect(client.getSnapshot().catalog).toBeNull();
+  });
+
   it("still reads the catalog of a home that refuses the change feed", async () => {
     const tet = makeTetOnlyRouter();
     const client = new NostrekaTetClient({

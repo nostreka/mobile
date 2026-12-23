@@ -731,6 +731,12 @@ function storedThreads(value: unknown) {
   };
 }
 
+function storedClosedThreads(value: unknown) {
+  const { closed } = (value ?? {}) as { readonly closed?: unknown };
+  if (typeof closed !== "object" || closed === null) return {};
+  return Object.fromEntries(Object.entries(closed).map(([home, refs]) => [home, threadRefs(refs)]));
+}
+
 function storedPage(value: unknown) {
   if (typeof value !== "object" || value === null) return null;
   const { version, page, matters, eventFiles } = value as Partial<TetContactState> & {
@@ -945,6 +951,8 @@ export class NostrekaTetClient {
   #draftResets = 0;
   #draftSession = 0;
   #grantRemoved = false;
+  /** By home, the threads it last had in a closed Space. They stay closed when its access ends. */
+  #closedThreads: Readonly<Record<string, ReadonlyArray<TetThreadRef>>> = {};
   #catalogRun: AbortController | null = null;
   #refreshWork: (() => void) | null = null;
   #retryContact: (() => void) | null = null;
@@ -991,11 +999,27 @@ export class NostrekaTetClient {
   /** Whether a new thread meant for this Space may leave. It waits until the home has answered. */
   spaceState(spaceId: string): "known" | "waiting" | "gone" {
     if (spaceId === "personal") return "known";
-    const { catalog, grant } = this.getSnapshot();
+    const { catalog } = this.getSnapshot();
     if (catalog) return catalog.spaces.some(({ id }) => id === spaceId) ? "known" : "gone";
-    const { phase } = this.#session.getSnapshot();
-    const ended = grant === "none" && ["connected", "signed-out", "revoked"].includes(phase);
-    return ended ? "gone" : "waiting";
+    return this.#accessEnded() ? "gone" : "waiting";
+  }
+
+  /**
+   * Whether a thread takes no messages: a home had it in a closed Space, and none is left to say
+   * otherwise. While a home is only offline, its saved rules go along with the message instead.
+   */
+  refusesMessages(environmentId: string, threadId: string): boolean {
+    return (
+      this.#accessEnded() &&
+      [this.#snapshot.isolatedThreads, ...Object.values(this.#closedThreads)].some((threads) =>
+        isTetContactThreadIn(threads, environmentId, threadId),
+      )
+    );
+  }
+
+  #accessEnded() {
+    const { phase, tetGrant } = this.#session.getSnapshot();
+    return tetGrant === null && ["connected", "signed-out", "revoked"].includes(phase);
   }
 
   /** Gives a thread that is about to start its Space, and the ID it must use. */
@@ -1400,9 +1424,11 @@ export class NostrekaTetClient {
 
   async refreshCatalog(signal?: AbortSignal): Promise<TetCatalog> {
     const generation = this.#generation;
+    const home = this.#session.getSnapshot().tetGrant?.hostId;
     const { unplacedThreads: asked } = this.#snapshot;
     const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal, false);
     if (generation !== this.#generation) return catalog;
+    if (home !== this.#session.getSnapshot().tetGrant?.hostId) return catalog;
     const contact = threadRef(catalog.contact);
     // This answer may be older than a thread that got lost while it was on its way.
     const unplacedThreads = this.#snapshot.unplacedThreads.filter((ref) => !asked.includes(ref));
@@ -1775,6 +1801,7 @@ export class NostrekaTetClient {
   /** Keeps a thread out of the Space it has left, and reads where it is now. */
   #unplace(ref: TetThreadRef) {
     this.#update({ unplacedThreads: [...this.#snapshot.unplacedThreads, ref] });
+    this.#setThreads(this.#snapshot.contactThreads);
     void this.refreshCatalog().catch(() => undefined);
   }
 
@@ -1931,9 +1958,11 @@ export class NostrekaTetClient {
 
   async #loadContactThreads(): Promise<void> {
     const generation = this.#generation;
-    const stored = storedThreads(await this.#storage.load().catch(() => null));
-    if (generation !== this.#generation || this.#liveContactThreads) return;
-    this.#update({ ...stored, contactThreadsReady: true });
+    const saved = await this.#storage.load().catch(() => null);
+    if (generation !== this.#generation) return;
+    this.#closedThreads = { ...storedClosedThreads(saved), ...this.#closedThreads };
+    if (this.#liveContactThreads) return this.#saveThreads();
+    this.#update({ ...storedThreads(saved), contactThreadsReady: true });
   }
 
   #setThreads(
@@ -1963,18 +1992,29 @@ export class NostrekaTetClient {
         isolatedThreads,
         contactThreadsReady: true,
       });
+    const home = this.#session.getSnapshot().tetGrant?.hostId;
+    // Nobody can say yet that a thread without a place is in an open Space.
+    const closed = [...isolatedThreads, ...this.#snapshot.unplacedThreads];
+    const closedChanged =
+      home !== undefined && !sameThreads(closed, this.#closedThreads[home] ?? []);
+    if (closedChanged) this.#closedThreads = { ...this.#closedThreads, [home]: closed };
     // The first live answer also replaces a saved copy that has not finished loading.
-    if (changed || !wasLive) {
-      void this.#storage
-        .save({
-          version: 1,
-          threads: contactThreads,
-          helpers: helperThreads,
-          private: privateThreads,
-          isolated: isolatedThreads,
-        })
-        .catch(() => undefined);
-    }
+    if (changed || closedChanged || !wasLive) this.#saveThreads();
+  }
+
+  #saveThreads() {
+    const { contactThreads, helperThreads, privateThreads, isolatedThreads } = this.#snapshot;
+    const closed = Object.entries(this.#closedThreads).filter(([, threads]) => threads.length);
+    void this.#storage
+      .save({
+        version: 1,
+        threads: contactThreads,
+        helpers: helperThreads,
+        private: privateThreads,
+        isolated: isolatedThreads,
+        ...(closed.length ? { closed: Object.fromEntries(closed) } : {}),
+      })
+      .catch(() => undefined);
   }
 
   #reset(): void {
@@ -1982,6 +2022,7 @@ export class NostrekaTetClient {
     this.#clearDrafts();
     this.#forgetPage();
     this.#liveContactThreads = false;
+    this.#closedThreads = {};
     this.#catalogRun?.abort();
     this.#catalogRun = null;
     this.#stopFollow?.();

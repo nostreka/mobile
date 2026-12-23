@@ -27,7 +27,8 @@ import {
 } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { withSpaceGuidance } from "../../nostreka/spaceGuidance";
+import { NO_TET_ACCESS, withSpaceGuidance } from "../../nostreka/spaceGuidance";
+import { nostrekaTetClient } from "../../nostreka/tetClient";
 import { useThreadAccess } from "../../nostreka/useReading";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
@@ -118,6 +119,10 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
     const denial = managedRuntimeModeDenial(config?.managedPolicy, runtimeMode, m);
     if (denial !== undefined) {
       Dialog.alert(gt`Could not send the message again`, denial);
+      return;
+    }
+    if (nostrekaTetClient.refusesMessages(environmentId, thread.lineage.rootThreadId)) {
+      Dialog.alert(gt`Could not send the message again`, m(NO_TET_ACCESS));
       return;
     }
     setBusy(true);

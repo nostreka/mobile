@@ -1,4 +1,5 @@
-import { withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { NO_TET_ACCESS, withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { nostrekaTetClient } from "../nostreka/tetClient";
 import { NOSTREKA_NAME } from "../components/brandAssets";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -530,6 +531,10 @@ export function useThreadComposerState(input: {
     const edit = getQueuedRunEdit(threadKey);
     if (edit === null) return;
     const draftKey = queuedEditDraftKey(threadKey, edit.runId);
+    if (nostrekaTetClient.refusesMessages(thread.environmentId, thread.lineage.rootThreadId)) {
+      Dialog.alert(resolve(msg("Could not save the queued message")), resolve(NO_TET_ACCESS));
+      return;
+    }
     if (hasComposerDraftOperations(draftKey)) {
       Dialog.alert(
         resolve(msg("Could not save the queued message")),
@@ -735,6 +740,10 @@ export function useThreadComposerState(input: {
     if (sideChatCommand) {
       if (sideChatUnavailableReason !== null) {
         Dialog.alert(resolve(msg("Side thread not started")), sideChatUnavailableReason);
+      } else if (
+        nostrekaTetClient.refusesMessages(thread.environmentId, thread.lineage.rootThreadId)
+      ) {
+        Dialog.alert(resolve(msg("Side thread not started")), resolve(NO_TET_ACCESS));
       } else if (
         sideChatCommand.prompt.length === 0 &&
         attachments.length === 0 &&

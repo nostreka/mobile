@@ -1,4 +1,4 @@
-import { withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { NO_TET_ACCESS, withSpaceGuidance } from "../nostreka/spaceGuidance";
 import { nostrekaTetClient } from "../nostreka/tetClient";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { trimMessageText } from "@t3tools/shared/model";
@@ -1047,6 +1047,9 @@ export function createThreadOutboxDelivery(): {
       settings,
       currentConfig.providers,
     );
+    const refused = () =>
+      nostrekaTetClient.refusesMessages(queuedMessage.environmentId, thread.lineage.rootThreadId);
+    if (refused()) return yield* restoreQueuedMessage(persistedMessage, m(NO_TET_ACCESS));
     if (queuedMessage.compactBeforeSend === true) {
       if (!hasAccess()) return;
       // Queued, since steering a running turn with a compaction is rejected.
@@ -1085,6 +1088,7 @@ export function createThreadOutboxDelivery(): {
       if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision)) return;
     }
     if (!hasAccess()) return;
+    if (refused()) return yield* restoreQueuedMessage(persistedMessage, m(NO_TET_ACCESS));
     // Written before the message leaves, so it also holds when the app closes before the answer.
     const posted = yield* markMessageSent(persistedMessage, deliveryRevision);
     if (posted === null) return;

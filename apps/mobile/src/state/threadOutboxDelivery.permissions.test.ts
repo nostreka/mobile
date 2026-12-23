@@ -433,6 +433,18 @@ describe("queued task operation access", () => {
     });
   });
 
+  it("hands back a message to a closed Space once access to Tet has ended", async () => {
+    const refuses = vi.spyOn(nostrekaTetClient, "refusesMessages").mockReturnValue(true);
+    state.cleanups.push(() => refuses.mockRestore());
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message({ compactBeforeSend: true }));
+    await runDrain();
+    expect(refuses).toHaveBeenCalledWith("secondary", "thread");
+    expect(state.start).not.toHaveBeenCalled();
+    expect(state.draftText).toContain("Keep this queued");
+    expect(remaining()).toEqual([]);
+  });
+
   it("starts one delivery when mounting a thread family changes the rows mid-pass", async () => {
     setOperateGrant("secondary", true);
     state.config.shellThreadFamilies = true;
