@@ -96,6 +96,7 @@ export interface AuthorizedTetGrant {
 }
 
 export interface ManagedComputer {
+  readonly runsAgents: boolean;
   readonly hostId: string;
   readonly name: string;
   readonly routeId?: string;
@@ -149,6 +150,8 @@ export interface ConnectClientLike {
   readonly authorized: boolean;
   readonly managementProof: Connect["managementProof"];
   readonly confirmMobile: Connect["confirmMobile"];
+  readonly mobilePeer: Connect["mobilePeer"];
+  readonly changeMobilePeer: Connect["changeMobilePeer"];
   readonly allowFleet: Connect["allowFleet"];
   credentials(): ConnectCredentials;
   mobileProfile(): ConnectMobileProfile;
@@ -1010,6 +1013,7 @@ export class NostrekaConnectSession {
   async #handleControlLost(code: number | undefined, generation: number): Promise<void> {
     this.#clearManagement();
     this.#control = null;
+    this.#controlAbortController?.abort();
     this.#controlAbortController = null;
     if (code === 4003) {
       await this.#handleExplicitRevocation(msg("Access from this device was revoked."));
@@ -1401,9 +1405,10 @@ export class NostrekaConnectSession {
       authorizedHosts,
       computers: this.#activeProfile?.hosts
         .filter((h) => h.manage || h.services.includes("host") || h.services.includes("tet"))
-        .map(({ id, name, manage }) => {
+        .map(({ id, name, manage, services }) => {
           const route = this.#management.get(id)?.route;
           return {
+            runsAgents: services.includes("host"),
             hostId: id,
             name,
             routeId: route?.id,
@@ -1477,6 +1482,41 @@ export class NostrekaConnectSession {
   #clearManagement() {
     for (const slot of this.#management.values()) slot.abort.abort();
     this.#management.clear();
+  }
+
+  async mobilePeer(hostId: string, signal: AbortSignal) {
+    const client = this.#activeClient;
+    const control = this.#control;
+    if (!client || !control?.active) return;
+    const setting = await client.mobilePeer(hostId, signal);
+    if (control === this.#control && control.active && !signal.aborted) return setting;
+  }
+
+  async changeMobilePeer(
+    ...[hostId, passphrase, intent, review, signal]: Parameters<Connect["changeMobilePeer"]>
+  ) {
+    const client = this.#activeClient;
+    const lost = this.#controlAbortController?.signal;
+    if (!client || !this.#control?.active || !lost) throw new Error("Offline.");
+    const request = new AbortController();
+    const cancel = () => request.abort();
+    signal.throwIfAborted();
+    lost.throwIfAborted();
+    signal.addEventListener("abort", cancel, { once: true });
+    lost.addEventListener("abort", cancel, { once: true });
+    try {
+      await client.changeMobilePeer(hostId, passphrase, intent, review, request.signal);
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      lost.removeEventListener("abort", cancel);
+      if (client === this.#activeClient && this.#activeProfile && client.unlocked) {
+        this.#activeProfile = {
+          ...client.mobileProfile(),
+          pairingId: this.#activeProfile.pairingId,
+        };
+        await this.#persistActiveProfile();
+      }
+    }
   }
 
   async confirmManagement(passphrase: string, signal: AbortSignal) {

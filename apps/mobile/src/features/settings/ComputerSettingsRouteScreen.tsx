@@ -14,6 +14,7 @@ import { UsageScreen } from "../usage/UsageRouteScreen";
 import { ComputerPage, Field } from "./computerSettings";
 import { SettingsSection } from "./components/SettingsSection";
 import { ComputerDictation } from "./ComputerDictation";
+import { ComputerPeer } from "./ComputerPeer";
 import { ComputerProviders } from "./ComputerProviders";
 import { ComputerStorage } from "./ComputerStorage";
 import { ComputerTools } from "./ComputerTools";
@@ -45,6 +46,10 @@ export function ComputerSettingsRouteScreen({
     dictation: gt`Dictation`,
   };
   const title = page ? titles[page] : (computer?.name ?? gt`Computer settings`);
+  const peer =
+    !page && computer?.runsAgents ? (
+      <ComputerPeer key={hostId} computer={computer} connected={phase === "connected"} />
+    ) : null;
   const notice = interrupted ? (
     <AppText className="text-foreground-muted">{gt`Sign-in ended when the connection closed. Reconnect and choose Sign in again.`}</AppText>
   ) : null;
@@ -52,6 +57,7 @@ export function ComputerSettingsRouteScreen({
     return (
       <ComputerPage title={title} name={page ? computer?.name : undefined}>
         {notice}
+        {peer}
         {(computer?.status === "confirm" || computer?.status === "withdrawn") &&
         phase === "connected" ? (
           <>
@@ -84,6 +90,7 @@ export function ComputerSettingsRouteScreen({
   if (!page)
     return (
       <ComputerPage title={title}>
+        {peer}
         <SettingsSection>
           {(Object.keys(titles) as Page[]).map((key) => (
             <ListRow

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@8757258ea1b481d036929978bd5afcc51b7be6fe (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
+// Peer grants adapted from nostreka/nostreka@2f70efa4c24d53814c5f2433df6bab9e165d2ac0 for single-change mobile access.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced.
 // The same client runs in browser chrome and in the host owner's local tool.
 import { connectFetch } from "../connectRequest";
+import { raceWithAbort } from "../hostRouter";
 
 const { setTimeout, clearTimeout } =
   typeof ChromeUtils === "undefined"
@@ -298,7 +300,37 @@ export function fleetHosts(pins, roster) {
 function serves(services, service) {
   return service === "manage"
     ? services.some((s) => s === "host" || s === "tet")
-    : services.includes(service === "guidance" ? "tet" : service);
+    : services.includes(service === "guidance" ? "tet" : service === "peer" ? "host" : service);
+}
+
+function eligiblePeer(host, status, owner) {
+  return (
+    host.services.includes("host") &&
+    status.devices.some(
+      (d) =>
+        d.id === host.id &&
+        d.operator &&
+        !d.pending &&
+        !d.blocked &&
+        d.approvedBy === owner &&
+        d.services.includes("host"),
+    )
+  );
+}
+
+function cachePeers(pins, { hosts, previous }) {
+  const enabled = hosts.filter((h) => h.services.includes("host") && h.roles?.peer === true);
+  for (const pin of pins) {
+    const host = hosts.find((h) => h.id === pin.id && h.services.includes("host"));
+    if (!host || !pin.services.includes("host")) {
+      delete pin.peer;
+      continue;
+    }
+    const choice = host.roles?.peer ?? null;
+    const retry = pin.peer?.retry && pin.peer.choice === choice;
+    const alone = choice === true && enabled.length === 1;
+    pin.peer = { fingerprint: previous, choice, ...(alone && { alone }), ...(retry && { retry }) };
+  }
 }
 
 function guidanceScope(value, access) {
@@ -761,7 +793,7 @@ export class Connect {
       this.#vaultReader.#credentials.vaultRevision = this.#credentials.vaultRevision;
   }
 
-  async #writeVault(key, salt, hosts, devices, previous, check) {
+  async #writeVault(key, salt, hosts, devices, previous, check, signal) {
     // A computer that opens Fleet by itself reads only the names and hosts. A lost
     // one could rewrite that part, so the owner's part repeats them and each
     // computer gets a proof that only the owner can make.
@@ -798,12 +830,16 @@ export class Connect {
     const box = encode(bytes);
     requireValid(box.length <= 65536, 413);
     check?.();
-    await this.#request("vault", {
-      box,
-      previous,
-      generation: this.#directory?.browser?.generation,
-    });
-    requireValid((await this.#request("vault", {})).box === box, 409);
+    await this.#request(
+      "vault",
+      {
+        box,
+        previous,
+        generation: this.#directory?.browser?.generation,
+      },
+      signal,
+    );
+    requireValid((await this.#request("vault", {}, signal)).box === box, 409);
     this.#sealedVault();
     return fingerprint(box);
   }
@@ -851,6 +887,7 @@ export class Connect {
   }
 
   lock() {
+    this.#peerChange?.abort();
     this.#generation++;
     this.#authorize(null);
     this.#fleet = null;
@@ -904,7 +941,16 @@ export class Connect {
     }
     manager.#ownerKey = ownerKey;
     const devices = normalizeFleetDevices(value.devices, value.hosts, { allowUnknownKind: true });
-    return { manager, status, hosts: value.hosts, devices, key, salt, previous };
+    return {
+      manager,
+      status,
+      hosts: value.hosts,
+      devices,
+      rawDevices: value.devices,
+      key,
+      salt,
+      previous,
+    };
   }
 
   unlockFleet(passphrase, signal, { localOperators } = {}) {
@@ -1281,7 +1327,11 @@ export class Connect {
           };
         })
         .filter((h) => h.services.length || h.manage);
-      if (mobile) this.#credentials.mobile = true;
+      if (mobile) {
+        this.#credentials.mobile = true;
+        manager.#ownerKey = undefined;
+        cachePeers(scope, fleet);
+      }
       if (web) this.#credentials.web = true;
       this.#fleet = { owner: manager.id, hosts: scope, web, edits: web ? new Map() : undefined };
       if (!sessionManage) this.#authorize(null);
@@ -1326,12 +1376,197 @@ export class Connect {
       );
       check();
       this.#credentials = next.#credentials;
+      for (const pin of next.#fleet.hosts) {
+        const old = fleet.hosts.find((h) => h.id === pin.id)?.peer;
+        if (old?.retry && pin.peer?.choice === old.choice) pin.peer.retry = true;
+      }
       this.#fleet = next.#fleet;
       this.#authorize(next.#authority);
       return status;
     } finally {
       signal.removeEventListener("abort", cancel);
       next.lock();
+    }
+  }
+
+  async mobilePeer(id, signal) {
+    const fleet = this.#fleet;
+    const pin = fleet?.hosts.find((h) => h.id === id && h.services.includes("host"));
+    if (!this.#credentials.mobile || !pin?.peer) return;
+    const peer = pin.peer;
+    try {
+      const { box } = await this.#request("vault", {}, signal);
+      if (
+        (await fingerprint(box)) !== peer.fingerprint ||
+        fleet !== this.#fleet ||
+        pin.peer !== peer
+      )
+        return;
+      return { choice: peer.choice, retry: !!peer.retry, alone: !!peer.alone };
+    } catch {
+      return undefined;
+    }
+  }
+
+  #peerChange;
+
+  // This operation never installs the opened manager in #fleet or #authority.
+  async changeMobilePeer(id, passphrase, intent, review, caller) {
+    const fleet = this.#fleet;
+    const pin = fleet?.hosts.find((h) => h.id === id && h.services.includes("host"));
+    requireValid(this.#credentials.mobile && pin && !this.#peerChange && passphrase, 403);
+    caller.throwIfAborted();
+    const controller = new AbortController();
+    const { signal } = controller;
+    this.#peerChange = controller;
+    const cancel = () => controller.abort();
+    const until = Date.now() + 120_000;
+    const timer = globalThis.setTimeout(cancel, 120_000);
+    caller.addEventListener("abort", cancel, { once: true });
+    const check = () => {
+      if (Date.now() >= until || this.#fleet !== fleet) cancel();
+      signal.throwIfAborted();
+    };
+    try {
+      const opened = await this.#openVault(passphrase, signal);
+      const { manager, hosts, key, salt, rawDevices, previous } = opened;
+      const host = hosts.find((h) => h.id === id);
+      const verify = (status) => {
+        check();
+        const self = status.devices.find((d) => d.id === this.id);
+        if (!host || !eligiblePeer(host, status, manager.id)) {
+          delete pin.peer;
+          requireValid(false, 409);
+        }
+        requireValid(
+          status.manager &&
+            status.peer === 1 &&
+            self?.session &&
+            !self.pending &&
+            !self.blocked &&
+            !self.operator &&
+            !self.manager &&
+            !self.sidebar &&
+            !self.temporary &&
+            self.approvedBy === manager.id,
+          409,
+        );
+      };
+      cachePeers(fleet.hosts, opened);
+      verify(opened.status);
+      const choice = host.roles?.peer ?? null;
+      if (
+        choice === false &&
+        opened.status.routes.some(
+          (r) => r.service === "peer" && !r.pending && (r.host === id || r.device === id),
+        )
+      ) {
+        pin.peer.retry = true;
+      }
+      const enabled =
+        intent && intent.seen === choice
+          ? intent.enabled
+          : await raceWithAbort(review(choice, !!pin.peer.retry), signal);
+      check();
+      if (enabled === undefined) return;
+      requireValid(typeof enabled === "boolean");
+      verify(await manager.status(signal));
+      if (choice !== enabled) {
+        host.roles = { ...host.roles, peer: enabled };
+        opened.previous = await manager.#writeVault(
+          key,
+          salt,
+          hosts,
+          rawDevices,
+          previous,
+          check,
+          signal,
+        );
+        cachePeers(fleet.hosts, opened);
+      }
+      pin.peer.retry = true;
+      try {
+        const status = await manager.status(signal);
+        verify(status);
+        await manager.#applyMobilePeers(opened, status, id, enabled, check, signal);
+        check();
+      } catch (error) {
+        if (error.status === 409 || signal.aborted) throw error;
+        throw Object.assign(new Error("Computer links need a retry.", { cause: error }), {
+          code: "peer-retry",
+        });
+      }
+      delete pin.peer.retry;
+    } finally {
+      globalThis.clearTimeout(timer);
+      caller.removeEventListener("abort", cancel);
+      this.#peerChange = null;
+    }
+  }
+
+  async #applyMobilePeers({ hosts, previous, key }, status, id, enabled, check, signal) {
+    const routes = status.routes.filter((r) => r.service === "peer");
+    const changes = [];
+    if (enabled) {
+      for (const other of hosts) {
+        if (other.id === id || other.roles?.peer !== true || !eligiblePeer(other, status, this.id))
+          continue;
+        for (const [host, device] of [
+          [id, other.id],
+          [other.id, id],
+        ]) {
+          // A pending withdrawal owns the pair until its host retires it.
+          if (!routes.some((r) => r.host === host && r.device === device))
+            changes.push({ service: "peer", host, device });
+        }
+      }
+    } else {
+      for (const route of routes) {
+        if (!route.pending && (route.host === id || route.device === id))
+          changes.push({ revoke: route.id });
+      }
+    }
+    for (const change of changes) {
+      check();
+      const route = change.revoke ? null : await this.#route(status.devices, null, change);
+      const { box } = await this.#request("vault", {}, signal);
+      requireValid((await fingerprint(box)) === previous, 409);
+      check();
+      try {
+        if (route) await this.#request("grant", route, signal);
+        else await this.#request("revoke", { id: change.revoke }, signal);
+      } catch (error) {
+        if (!route && error.status === 404) continue;
+        if (!route || error.status !== 409) throw error;
+        const latest = await this.status(signal);
+        if (
+          !latest.routes.some(
+            (r) => r.service === "peer" && r.host === route.host && r.device === route.device,
+          )
+        )
+          throw error;
+        continue;
+      }
+      // Another manager can withdraw consent while a grant is in flight.
+      if (route) {
+        const current = await this.#request("vault", {}, signal);
+        if (current.box !== box) {
+          const context = this.#vaultContext();
+          const { sealed } = await open(key, context, decode(current.box).subarray(32));
+          const value = await open(this.#ownerKey, context + "/owner", sealed);
+          if (
+            ![route.host, route.device].every((peer) =>
+              value.hosts.some(
+                (h) => h.id === peer && h.services.includes("host") && h.roles?.peer === true,
+              ),
+            )
+          ) {
+            check();
+            await this.#request("revoke", { id: route.id }, signal);
+          }
+          requireValid(false, 409);
+        }
+      }
     }
   }
 
@@ -1839,11 +2074,13 @@ export class Connect {
     const peerServices =
       service === "tools"
         ? ["tet"]
-        : ["use", "sync", "import"].includes(guidance?.access)
-          ? ["tools"]
-          : service === "storage" && device
-            ? ["tet", "host", "tools"]
-            : null;
+        : service === "peer"
+          ? ["host"]
+          : ["use", "sync", "import"].includes(guidance?.access)
+            ? ["tools"]
+            : service === "storage" && device
+              ? ["tet", "host", "tools"]
+              : null;
     const target = peerServices
       ? devices.find(
           (d) =>
