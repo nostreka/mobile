@@ -216,7 +216,7 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
       {data &&
         ("text" in data && name.toLowerCase().endsWith(".md") ? (
           data.text ? (
-            <TetMarkdown text={data.text} />
+            <TetMarkdown text={data.text} spaceId={spaceId} document={name} />
           ) : (
             <Text style={{ color: colors.muted }}>{gt`Empty file`}</Text>
           )
@@ -259,7 +259,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
               reload={reload}
             />
           )}
-          {data.body ? <TetMarkdown text={data.body} /> : null}
+          {data.body ? <TetMarkdown text={data.body} spaceId={spaceId} /> : null}
           <RelatedThreads spaceId={spaceId} ids={data.threadIds ?? link?.threadIds ?? []} />
           <ProjectLink spaceId={spaceId} />
         </>

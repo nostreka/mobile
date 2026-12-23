@@ -7,6 +7,7 @@ import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetCard, TetMarkdown } from "./TetMessage";
+import { LeaveSheetContext } from "./useOpenTetLink";
 import { isTetConflict, nostrekaTetClient as tet, type TetTask } from "./tetClient";
 
 /** A task that waits for the person. When Tet proposed closing it, they keep or close it here. */
@@ -114,7 +115,11 @@ export function TetDecision({
                 {gt`Settle this one with Tet, or in the task on a computer.`}
               </Text>
             )}
-            {task.body ? <TetMarkdown text={task.body} /> : null}
+            {task.body ? (
+              <LeaveSheetContext value={onClose}>
+                <TetMarkdown text={task.body} spaceId={spaceId} />
+              </LeaveSheetContext>
+            ) : null}
           </>
         ) : failed ? (
           <View style={{ alignItems: "center" }}>
