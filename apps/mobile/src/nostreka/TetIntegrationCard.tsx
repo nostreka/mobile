@@ -98,14 +98,16 @@ export function TetIntegrationCard({
   const now = useNowMinuteMs(action.status === "pending");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { id, input, outcome } = action;
+  const { id, input, outcome, always, receipt } = action;
   const expires = new Date(action.expiresAt);
   const status =
     action.status === "pending" && expires.getTime() <= now ? "expired" : action.status;
   // The home appends the arguments to the title; they are listed in full below.
   const [first, ...parts] = action.summary.split(" · ");
   const name = first || action.integration;
-  const title = parts.join(" · ").split(" {")[0] || action.tool;
+  const title = receipt
+    ? gt`Sending without asking`
+    : parts.join(" · ").split(" {")[0] || action.tool;
   const labels = {
     pending: gt`Waiting for you`,
     running: gt`Running…`,
@@ -133,11 +135,21 @@ export function TetIntegrationCard({
         choice: value,
       }))
     : [{ key: "approve", label: yes, choice: undefined }];
-  const answer = async (approve: boolean, choice?: string | boolean) => {
+  const onlyRecipient =
+    [action.args.to, action.args.cc, action.args.bcc].flatMap((list) => list ?? []).length === 1;
+  const answer = async (
+    approve: boolean,
+    { choice, always }: { choice?: string | boolean | undefined; always?: string } = {},
+  ) => {
     if (disabled || sending) return;
     setSending(true);
     setError(null);
-    const decision = { id, approve, ...(choice === undefined ? {} : { choice }) };
+    const decision = {
+      id,
+      approve,
+      ...(choice === undefined ? {} : { choice }),
+      ...(always === undefined ? {} : { always }),
+    };
     try {
       await tet.resolveIntegrationAction(decision);
     } catch (cause) {
@@ -160,6 +172,30 @@ export function TetIntegrationCard({
           : status === "declined" || status === "expired"
             ? colors.muted
             : colors.accent;
+  const recipients = receipt?.recipients.join(", ");
+  const subject = receipt?.subject || gt`No subject`;
+  if (receipt && (status === "done" || status === "running")) {
+    return (
+      <View
+        style={{
+          gap: 2,
+          marginBottom: 14,
+          paddingStart: 12,
+          borderStartWidth: 2,
+          borderColor: colors.line,
+        }}
+      >
+        <Text selectable style={{ color: colors.muted, fontSize: 12, fontWeight: "500" }}>
+          {status === "done"
+            ? gt({ context: "receipt of an email Tet sent" })`Sent → ${{ recipients }}`
+            : gt({ context: "an email on its way" })`Sending… → ${{ recipients }}`}
+        </Text>
+        <Text selectable style={{ color: colors.text, lineHeight: 21 }}>
+          {subject}
+        </Text>
+      </View>
+    );
+  }
   return (
     <TetCard accent={status === "pending" ? colors.question : undefined}>
       <View style={[styles.actions, { gap: 8 }]}>
@@ -175,12 +211,15 @@ export function TetIntegrationCard({
           </Text>
           <View style={{ borderStartWidth: 2, borderColor: colors.rim, paddingStart: 10 }}>
             <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-              {[
-                `${action.integration} · ${action.tool}`,
-                ...Object.entries(action.args).map(
-                  ([key, value]) => `${key}: ${JSON.stringify(value)}`,
-                ),
-              ].join("\n")}
+              {(receipt
+                ? [`${gt`To`}: ${recipients}`, `${gt`Subject`}: ${subject}`]
+                : [
+                    `${action.integration} · ${action.tool}`,
+                    ...Object.entries(action.args).map(
+                      ([key, value]) => `${key}: ${JSON.stringify(value)}`,
+                    ),
+                  ]
+              ).join("\n")}
             </Text>
           </View>
         </>
@@ -212,9 +251,21 @@ export function TetIntegrationCard({
                 tone="primary"
                 label={label}
                 disabled={blocked}
-                onPress={() => void answer(true, choice)}
+                onPress={() => void answer(true, { choice })}
               />
             ))}
+            {always ? (
+              <Button
+                tone="outline"
+                label={
+                  onlyRecipient
+                    ? gt`Send and always to this person`
+                    : gt`Send and always to ${{ recipient: always }}`
+                }
+                disabled={blocked}
+                onPress={() => void answer(true, { always })}
+              />
+            ) : null}
             <Button
               tone="outline"
               label={input ? gt`Decline` : no}

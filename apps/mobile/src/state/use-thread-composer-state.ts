@@ -8,6 +8,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { readEnvironmentScope } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@t3tools/client-runtime/state/context-window";
+import { contextUsageOf } from "../nostreka/contextUsageOf";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import {
   runStopRequested,
@@ -1017,7 +1018,7 @@ export function useThreadComposerState(input: {
     return null;
   })();
 
-  /** Queues a standalone text command such as `/goal clear` and leaves the composer draft alone. */
+  /** Sends a standalone goal command such as `/goal clear` and leaves the composer draft alone. */
   const onSendCommand = async (text: string) => {
     if (
       input.workspaceMissing ||
@@ -1058,6 +1059,8 @@ export function useThreadComposerState(input: {
       modelSelection,
       runtimeMode: thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      // Without a delivery intent the server queues it behind the goal's own run, which may never end.
+      dispatchMode: "auto",
       createdAt: metadata.createdAt,
     });
     return messageId;
@@ -1111,6 +1114,9 @@ export function useThreadComposerState(input: {
     ),
     providerSubagentStatus,
     isCompacting,
+    contextUsage: selectedThreadProjection
+      ? contextUsageOf(selectedThreadProjection.projection, selectedThreadVisibleTurnItems)
+      : null,
     compactBeforeSend:
       compactTokens === null || selectedThreadKey === null
         ? null

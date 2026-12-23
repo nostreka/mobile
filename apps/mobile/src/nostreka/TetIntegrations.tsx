@@ -327,6 +327,7 @@ export function TetIntegrationScreen({ route }: StaticScreenProps<{ id: string }
             list={data}
             reload={reload}
           />
+          <Rules entry={entry} reload={reload} />
         </>
       ) : null}
     </TetPage>
@@ -628,6 +629,48 @@ function Settings({
           </View>
         </>
       )}
+    </>
+  );
+}
+
+/** Whom Tet may always write to. The person's own choice, so a managed integration has it too. */
+function Rules({ entry, reload }: { entry: Integration; reload: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { busy, error, run } = useRequest();
+  const { id, rules = [], asks } = entry;
+  if (!rules.length && !asks) return null;
+  return (
+    <>
+      <Heading>{gt`Always send without asking`}</Heading>
+      {rules.length === 0 ? (
+        <Hint>{gt`Nobody yet. Choose “Send and always to this person” on a card.`}</Hint>
+      ) : asks?.send_mail === "always" ? (
+        <Hint>{gt`Sending is set to always ask, so these don’t apply now.`}</Hint>
+      ) : null}
+      <View>
+        {rules.map(({ tool, recipient }) => (
+          <View
+            key={`${tool} ${recipient}`}
+            style={[styles.actions, { gap: 12, minHeight: 44, marginRight: -8 }]}
+          >
+            <Text selectable style={{ color: colors.text, fontSize: 16, flexShrink: 1 }}>
+              {recipient}
+            </Text>
+            <Action
+              label={gt({ context: "verb, removes a person from a list" })`Remove`}
+              accessibilityLabel={gt`Remove ${{ name: recipient }}`}
+              disabled={busy}
+              onPress={() =>
+                void run(() => callIntegrations({ op: "removeRule", id, tool, recipient })).then(
+                  reload,
+                )
+              }
+            />
+          </View>
+        ))}
+      </View>
+      <Problem text={error} />
     </>
   );
 }
