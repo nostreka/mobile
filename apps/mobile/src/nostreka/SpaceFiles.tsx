@@ -1,4 +1,4 @@
-import { displaySpaceName } from "../i18n/spaceName";
+import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -47,6 +47,7 @@ import { Action, styles } from "./TetControls";
 import { TetMarkdown } from "./TetMessage";
 import { TetFrame, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet } from "./tetClient";
+import { useThreadSpaces } from "./useReading";
 
 async function pickPhotos(): Promise<PickedFile[]> {
   const picker = await import("expo-image-picker");
@@ -152,7 +153,9 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { projectsOf } = useThreadSpaces();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
+  const childProjects = path ? [] : projectsOf(spaceId);
   const spaceName = displaySpaceName(space, gt) ?? gt`Files`;
   const read = useCallback(
     async (signal: AbortSignal) =>
@@ -436,7 +439,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     : null;
   return (
     <TetFrame
-      title={folders.at(-1) ?? spaceName}
+      title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}
       action={
         writable && !blocked ? (
           <IconMenu
@@ -503,6 +506,14 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
                     </View>
                   );
                 })}
+              </View>
+            ) : null}
+            {childProjects.length ? (
+              <View style={{ alignItems: "flex-start", marginStart: -8 }}>
+                <Action
+                  label={gt`Projects`}
+                  onPress={() => navigation.navigate("TetProject", { spaceId })}
+                />
               </View>
             ) : null}
             {data ? (

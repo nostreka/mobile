@@ -35,6 +35,22 @@ it("saves unasked only into the Space a thread is known to come from", () => {
   });
 });
 
+it("offers Spaces only when saving and prefers a project's owning Space", () => {
+  const personal = { id: "personal", name: "Personal" };
+  const work = { id: "work", name: "Work" };
+  const project = { id: "proj-a", parentId: "work", kataProject: "a", name: "Project A" };
+  const catalog = { spaces: [personal, work, project] };
+
+  expect(saveTargets(catalog, "proj-a")).toEqual({
+    spaces: [work, personal],
+    automatic: undefined,
+  });
+  expect(saveTargets({ spaces: [work, project] }, "proj-a")).toEqual({
+    spaces: [work],
+    automatic: work,
+  });
+});
+
 it("refuses to download a folder that took a file's place instead of sharing an empty file", async () => {
   const write = vi.fn();
   const files = makeFiles(() => ({ kind: "directory", path: "a", name: "a", revisionId: "d1" }));

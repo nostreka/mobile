@@ -35,7 +35,7 @@ import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import { Heading, Row, TetPage, useTetRead } from "./TetPage";
 import { Field, Toggle } from "./TetReminderEditor";
-import { isTetCallError, isTetConflict, nostrekaTetClient as tet } from "./tetClient";
+import { isSpace, isTetCallError, isTetConflict, nostrekaTetClient as tet } from "./tetClient";
 
 const readIntegrations = (signal: AbortSignal) =>
   callIntegrations<IntegrationList>({ op: "list" }, signal);
@@ -525,9 +525,9 @@ function Settings({
   const [conflict, setConflict] = useState(false);
   const catalogItem = list.catalog.find((item) => item.id === entry.catalogId);
   const takesToken = !managed && !kind && (source !== "catalog" || !!catalogItem?.auth?.token);
-  // An archived Space stays listed while it is chosen, so saving never drops it unseen.
+  // Archived Spaces and legacy project assignments stay listed while chosen, so they stay removable.
   const spaces = (tet.getSnapshot().catalog?.spaces ?? [])
-    .filter((space) => !space.archived || entry.spaces.includes(space.id))
+    .filter((space) => (isSpace(space) && !space.archived) || entry.spaces.includes(space.id))
     .sort((a, b) => Number(b.id === "personal") - Number(a.id === "personal"));
   const save = async () => {
     const update = {

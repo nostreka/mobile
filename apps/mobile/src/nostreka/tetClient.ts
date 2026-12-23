@@ -37,6 +37,7 @@ export interface TetSeszatRef extends TetThreadRef {
 
 export interface TetSpace {
   readonly kataProject?: string;
+  readonly parentId?: string;
   readonly id: string;
   readonly name?: string;
   readonly archived?: boolean;
@@ -45,6 +46,21 @@ export interface TetSpace {
   /** False for a Space kept apart, where the person's own rules stay out of new messages. */
   readonly seesOthers?: boolean;
 }
+
+/** True for a Space itself; false for a project that lives inside one. */
+export const isSpace = (entry: Pick<TetSpace, "parentId">) => !entry.parentId;
+
+/** The Space that holds a row: its parent for a project, or the row itself. */
+export const owningSpaceId = (entry: Pick<TetSpace, "id" | "parentId">) =>
+  entry.parentId ?? entry.id;
+
+/** True for Personal, or an unarchived Space with both switches on. */
+export const isOpenSpace = (
+  space: Pick<TetSpace, "id" | "archived" | "seesOthers" | "visibleToOthers"> | undefined,
+) =>
+  space !== undefined &&
+  !space.archived &&
+  (space.id === "personal" || (space.seesOthers === true && space.visibleToOthers === true));
 
 export interface TetIntegrationAction {
   readonly id: string;
@@ -534,11 +550,14 @@ export function tetWaiting(
   now: number,
 ): readonly TetWaitingItem[] {
   if (grant !== "online") return [];
+  const known = new Set(catalog?.spaces.map((space) => space.id));
   const hidden = new Set(
     catalog?.spaces.flatMap((space) => (space.visibleToOthers === false ? [space.id] : [])),
   );
+  const isHidden = (spaceId: string) =>
+    hidden.has(spaceId) || (spaceId !== "personal" && !known.has(spaceId));
   const content = (spaceId: string, title: string | undefined) =>
-    title === undefined || hidden.has(spaceId) ? { masked: true } : { masked: false, title };
+    title === undefined || isHidden(spaceId) ? { masked: true } : { masked: false, title };
   const items: TetWaitingItem[] = [];
 
   const asked = { kind: "question", spaceId: "personal", masked: false } as const;
@@ -557,7 +576,7 @@ export function tetWaiting(
   const helpers = contact.workReady
     ? [
         ...contact.matters.filter((matter) => matter.thread && matterNeedsReply(matter)),
-        ...jobs.filter(({ spaceId }) => hidden.has(spaceId)),
+        ...jobs.filter(({ spaceId }) => isHidden(spaceId)),
       ]
     : jobs;
   for (const { id, spaceId, title, thread } of helpers) {
@@ -574,7 +593,7 @@ export function tetWaiting(
     if (action.status !== "pending" || Date.parse(action.expiresAt) <= now) continue;
     const item = { kind: "action", id: `action/${action.id}`, spaceId: action.spaceId } as const;
     items.push(
-      "summary" in action && !hidden.has(action.spaceId)
+      "summary" in action && !isHidden(action.spaceId)
         ? { ...item, masked: false, action }
         : { ...item, masked: true },
     );
@@ -717,6 +736,7 @@ function storedPage(value: unknown) {
 }
 
 function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignments" | "spaces">) {
+  const known = new Set(spaces.map((s) => s.id));
   const masked = new Set(spaces.flatMap((s) => (s.visibleToOthers === false ? [s.id] : [])));
   const shared = new Set(
     spaces.flatMap((s) => (s.archived || s.seesOthers === false ? [] : [s.id])),
@@ -726,7 +746,8 @@ function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignm
   const isolatedThreads: TetThreadRef[] = [];
   for (const { ref, spaceId, helper, hiddenHelper } of assignments) {
     if (hiddenHelper || helper?.added === false) helperThreads.push(ref);
-    else if (masked.has(spaceId)) privateThreads.push(ref);
+    else if (masked.has(spaceId) || (spaceId !== "personal" && !known.has(spaceId)))
+      privateThreads.push(ref);
     if (spaceId !== "personal" && !shared.has(spaceId)) isolatedThreads.push(ref);
   }
   return { helperThreads, privateThreads, isolatedThreads };

@@ -160,9 +160,10 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
-  const { spaces } = useThreadSpaces();
+  const { spaces, owningSpaceOf } = useThreadSpaces();
   const [spaceId, setSpaceId] = useState("personal");
-  const space = spaces.find((item) => item.id === spaceId);
+  const space = spaces.find((item) => item.id === owningSpaceOf(spaceId));
+  const selectedSpaceId = space?.id ?? "personal";
   const spacePicker =
     spaces.length > 1 ? (
       <Menu
@@ -172,7 +173,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         actions={spaces.map((item) => ({
           id: item.id,
           title: item.name ?? item.id,
-          state: item.id === (space?.id ?? "personal") ? "on" : "off",
+          state: item.id === selectedSpaceId ? "on" : "off",
         }))}
         onPressAction={({ nativeEvent }) => {
           if (!sending) setSpaceId(nativeEvent.event);
@@ -290,9 +291,11 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     const routing = autoTier ? { routedComplexity: autoTier } : {};
     setSending(true);
     let threadId = draftThreadId;
-    if (spaceId !== "personal") {
+    if (selectedSpaceId !== "personal") {
       try {
-        threadId = ThreadId.make(await nostrekaTetClient.reserveThread(environmentId, spaceId));
+        threadId = ThreadId.make(
+          await nostrekaTetClient.reserveThread(environmentId, selectedSpaceId),
+        );
       } catch {
         setSending(false);
         Dialog.alert(

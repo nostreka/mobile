@@ -18,6 +18,7 @@ import {
 } from "./guidance";
 import {
   nostrekaTetClient as tet,
+  isOpenSpace,
   isTetCallError,
   isTetConflict,
   type TetContactPage,
@@ -166,28 +167,39 @@ export function useGuidanceCards(view: Conversation) {
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
   const [result, setResult] = useState<{ key: string; refresh: string; data: ContactMemory }>();
+  const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [version, reload] = useState(0);
   const targetThreadId = catalog?.contact?.threadId;
   const work = "feed" in view;
   const threadId = work ? view.threadId : view.page?.ref?.threadId;
   const environmentId = work ? view.environmentId : view.page?.ref?.environmentId;
+  const assignment = work
+    ? catalog?.assignments?.find(
+        ({ ref }) => ref.threadId === threadId && ref.environmentId === environmentId,
+      )
+    : undefined;
+  const assignedSpace = assignment
+    ? catalog?.spaces.find((space) => space.id === assignment.spaceId)
+    : undefined;
   const allowed =
     grant !== "none" &&
     threadId &&
     catalog &&
     (work
-      ? catalog.assignments?.some(
-          ({ ref, spaceId }) =>
-            spaceId === "personal" &&
-            ref.threadId === threadId &&
-            ref.environmentId === environmentId,
-        )
+      ? assignment !== undefined &&
+        (assignedSpace ? isOpenSpace(assignedSpace) : assignment.spaceId === "personal")
       : targetThreadId === threadId);
   const online = allowed && grant === "online" && catalog.available && (work || view.live);
   const key = allowed
     ? JSON.stringify([catalog.homeEnvironmentId, targetThreadId, environmentId, threadId, work])
     : null;
+  const nonPersonalKey =
+    work && key && assignment && assignment.spaceId !== "personal"
+      ? JSON.stringify([key, assignment.spaceId])
+      : null;
+  if (refused !== null && (!online || refused !== nonPersonalKey)) setRefused(null);
+  const blockedByHome = nonPersonalKey !== null && refused === nonPersonalKey;
   const data = key && result?.key === key ? result.data : undefined;
   const revision = catalog?.memoryRevisions?.personal;
   const running = work ? view.running : view.page?.running;
@@ -223,19 +235,23 @@ export function useGuidanceCards(view: Conversation) {
   const refresh = JSON.stringify([key, count, driver, revision, version]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh confirmed writes and proposals from the home as the conversation changes
   useEffect(() => {
-    if (!online || !focused || !key) return;
+    if (!online || !focused || !key || blockedByHome) return;
     const controller = new AbortController();
     const { signal } = controller;
     void tet.call<ContactMemory>("contactMemory", "personal", currentRequest(), signal, false).then(
       (data) => {
         if (!signal.aborted) setResult({ key, refresh, data });
       },
-      () => {
-        if (!signal.aborted) setResult(undefined);
+      (error: unknown) => {
+        if (!signal.aborted) {
+          setResult(undefined);
+          if (nonPersonalKey && isTetCallError(error) && error.status === 403)
+            setRefused(nonPersonalKey);
+        }
       },
     );
     return () => controller.abort();
-  }, [online, focused, key, refresh]);
+  }, [online, focused, key, refresh, blockedByHome, nonPersonalKey]);
   async function act(row: GuidanceChange | Proposal, approve = false) {
     if (!online || busy || tet.getSnapshot().grant !== "online") return;
     if ("status" in row && (!targetThreadId || !canUndo(data, row))) return;

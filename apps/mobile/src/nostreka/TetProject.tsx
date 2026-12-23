@@ -1,10 +1,11 @@
-import { displaySpaceName } from "../i18n/spaceName";
+import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Sheet } from "../components/ui/Sheet";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
@@ -12,8 +13,8 @@ import { Action, styles } from "./TetControls";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
 import { Heading, Row, TetPage, useTetRead } from "./TetPage";
-import { nostrekaTetClient as tet, isTetCallError } from "./tetClient";
-import { linkedTasks } from "./taskLinks";
+import { nostrekaTetClient as tet, isTetCallError, type TetSpace } from "./tetClient";
+import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
 import { bytesToBase64 } from "./remoteClient";
 
@@ -40,18 +41,20 @@ export function LinkedTasks({
   const children = useAtomValue(
     environmentThreadShells.descendantSubagentsAtom({ environmentId, threadId }),
   );
-  const { spaceOf, spaces } = useThreadSpaces();
+  const { spaceOf, findSpace } = useThreadSpaces();
   const space = spaceOf(environmentId, rootThreadId);
   if (!space || !catalog?.taskLinks || grant !== "online") return null;
-  const groups = linkedTasks(catalog.taskLinks, space, [
-    threadId,
-    ...children.map((child) => child.id),
-  ]);
+  const groups = linkedTasks(
+    catalog.taskLinks,
+    space,
+    [threadId, ...children.map((child) => child.id)],
+    catalog.spaces,
+  );
   return (
     <>
       {[...groups].map(([spaceId, tasks]) => {
-        const project = spaces.find((s) => s.id === spaceId);
-        if (!project?.kataProject) return null;
+        const project = findSpace(spaceId);
+        if (!project || project.archived || !project.kataProject) return null;
         const count = tasks.filter((t) => !t.closed).length;
         return (
           <Row
@@ -82,6 +85,89 @@ export function ProjectLink({ spaceId }: { spaceId: string }) {
   );
 }
 
+function ProjectRow({
+  project,
+  onOpenTasks,
+  onOpenFiles,
+}: {
+  project: TetSpace;
+  onOpenTasks: () => void;
+  onOpenFiles: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const name = displaySpaceName(project, gt) ?? project.id;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        borderBottomColor: colors.line,
+        borderBottomWidth: 1,
+        gap: 8,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        onPress={project.kataProject ? onOpenTasks : onOpenFiles}
+        style={{ flex: 1, minHeight: 44, paddingVertical: 10, justifyContent: "center" }}
+      >
+        <Text style={{ fontWeight: "600", color: colors.accent, fontSize: 16 }}>{name}</Text>
+      </Pressable>
+      <Action
+        label={gt`Files`}
+        accessibilityLabel={gt`Files in ${{ name }}`}
+        onPress={onOpenFiles}
+      />
+    </View>
+  );
+}
+
+/** Lists every Space's projects so tasks and files stay reachable when Space lists show Spaces only. */
+export function SpaceProjectsSheet({ onClose }: { onClose: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const navigation = useNavigation();
+  const { spaces, projectsOf } = useThreadSpaces();
+  const sections = spaces
+    .map((space) => {
+      const children = projectsOf(space.id);
+      return { space, items: children.length ? children : space.kataProject ? [space] : [] };
+    })
+    .filter((section) => section.items.length > 0);
+  const openTasks = (spaceId: string) => {
+    onClose();
+    navigation.navigate("TetProject", { spaceId });
+  };
+  const openFiles = (spaceId: string) => {
+    onClose();
+    navigation.navigate("SpaceFiles", { spaceId });
+  };
+  return (
+    <Sheet title={gt`Projects`} onClose={onClose}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ flex: 1, backgroundColor: colors.paper }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
+      >
+        {sections.map(({ space, items }) => (
+          <View key={space.id}>
+            <Heading>{displaySpaceName(space, gt) ?? space.id}</Heading>
+            {items.map((project) => (
+              <ProjectRow
+                key={project.id}
+                project={project}
+                onOpenTasks={() => openTasks(project.id)}
+                onOpenFiles={() => openFiles(project.id)}
+              />
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
 export function TetProjectScreen({
   route,
 }: StaticScreenProps<{ spaceId: string; issues?: string[] }>) {
@@ -90,14 +176,16 @@ export function TetProjectScreen({
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { projectsOf } = useThreadSpaces();
   const space = catalog?.spaces.find((s) => s.id === spaceId);
+  const childProjects = projectsOf(spaceId);
   if (issues) {
     const linked =
       catalog?.taskLinks?.filter(
         (link) => link.spaceId === spaceId && issues.includes(link.issue),
       ) ?? [];
     return (
-      <TetPage title={displaySpaceName(space, gt) ?? gt`Tasks`}>
+      <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Tasks`}>
         {grant !== "online" ? (
           <Text style={{ color: colors.muted }}>{gt`Offline`}</Text>
         ) : (
@@ -119,10 +207,40 @@ export function TetProjectScreen({
       </TetPage>
     );
   }
+  const filesLink = (
+    <View style={{ alignItems: "flex-start", marginStart: -8 }}>
+      <Action label={gt`Files`} onPress={() => navigation.navigate("SpaceFiles", { spaceId })} />
+    </View>
+  );
+  const projectList = childProjects.length ? (
+    <View>
+      <Heading>{gt`Projects`}</Heading>
+      {childProjects.map((project) => (
+        <ProjectRow
+          key={project.id}
+          project={project}
+          onOpenTasks={() =>
+            navigation.dispatch(StackActions.push("TetProject", { spaceId: project.id }))
+          }
+          onOpenFiles={() => navigation.navigate("SpaceFiles", { spaceId: project.id })}
+        />
+      ))}
+    </View>
+  ) : null;
+  if (childProjects.length > 0 && !space?.kataProject) {
+    return (
+      <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Projects`}>
+        {filesLink}
+        {projectList}
+      </TetPage>
+    );
+  }
   return (
-    <TetPage title={displaySpaceName(space, gt) ?? gt`Tasks and documents`}>
+    <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Tasks and documents`}>
+      {filesLink}
       <ProjectTasks spaceId={spaceId} />
       <Documents spaceId={spaceId} />
+      {projectList}
     </TetPage>
   );
 }
@@ -274,16 +392,14 @@ function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly strin
   const colors = useLandscapeColors();
   const select = useSelectWorkspaceDetail();
   const filter = useThreadListFilter();
-  const { spaces, spaceOf } = useThreadSpaces();
-  const project = spaces.find((space) => space.id === spaceId);
+  const { findSpace, spaceOf } = useThreadSpaces();
+  const project = findSpace(spaceId);
   // A task names threads from any Space; show only those its own Space may see.
-  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter((thread) => {
-    if (!project || !ids.includes(thread.id)) return false;
-    const space = spaceOf(thread.environmentId, thread.lineage.rootThreadId);
-    return (
-      space?.id === project.id || (project.seesOthers !== false && space?.visibleToOthers === true)
-    );
-  });
+  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter(
+    (thread) =>
+      ids.includes(thread.id) &&
+      taskCanShowThread(project, spaceOf(thread.environmentId, thread.lineage.rootThreadId)),
+  );
   if (!ids.length) return null;
   return (
     <View>

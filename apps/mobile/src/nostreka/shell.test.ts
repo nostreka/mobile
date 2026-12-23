@@ -1,4 +1,4 @@
-import { linkedTasks } from "./taskLinks";
+import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import {
   buildThreadFeed,
   deriveThreadFeedPresentation,
@@ -29,7 +29,7 @@ import {
   timeline,
   visibleHostThreads,
 } from "./shell";
-import { NostrekaTetClient, tetWaiting } from "./tetClient";
+import { isOpenSpace, NostrekaTetClient, tetWaiting } from "./tetClient";
 
 it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
   const a = EnvironmentId.make("a");
@@ -410,4 +410,41 @@ it("ends an abandoned reservation only on proof", () => {
 it("never moves Tet's own conversation", () => {
   expect(handoffBlock("personal", true, true)).toBe("tet-conversation");
   expect(handoffBlock("personal", true, false)).toBe(null);
+});
+
+it("treats open Spaces like Personal and reaches a Space's own projects even when hidden", () => {
+  expect(isOpenSpace({ id: "personal" })).toBe(true);
+  expect(isOpenSpace({ id: "work", seesOthers: true, visibleToOthers: true })).toBe(true);
+  expect(isOpenSpace({ id: "work", seesOthers: true, visibleToOthers: false })).toBe(false);
+  expect(isOpenSpace({ id: "work", seesOthers: false, visibleToOthers: true })).toBe(false);
+  expect(isOpenSpace({ id: "work", seesOthers: true, visibleToOthers: true, archived: true })).toBe(
+    false,
+  );
+  expect(isOpenSpace(undefined)).toBe(false);
+
+  const hidden = { id: "lessmore", seesOthers: false, visibleToOthers: false };
+  const project = { ...hidden, id: "game", parentId: "lessmore", kataProject: "game" };
+  const other = { id: "other", seesOthers: true, visibleToOthers: true };
+  const links = [
+    { spaceId: "game", issue: "a", threadIds: ["t1"] },
+    { spaceId: "other", issue: "b", threadIds: ["t1"], title: "Cross-space" },
+  ];
+  expect([...linkedTasks(links, hidden, ["t1"], [hidden, project, other]).keys()]).toEqual([
+    "game",
+  ]);
+});
+
+it("hides threads from a hidden Personal under another Space's task", () => {
+  const hiddenPersonal = { id: "personal", visibleToOthers: false, seesOthers: false };
+  const visiblePersonal = { id: "personal", visibleToOthers: true, seesOthers: true };
+  const workProject = { id: "work-proj", parentId: "work", seesOthers: true };
+  const personalProject = {
+    id: "personal-proj",
+    parentId: "personal",
+    seesOthers: false,
+    visibleToOthers: false,
+  };
+  expect(taskCanShowThread(workProject, hiddenPersonal)).toBe(false);
+  expect(taskCanShowThread(workProject, visiblePersonal)).toBe(true);
+  expect(taskCanShowThread(personalProject, hiddenPersonal)).toBe(true);
 });
