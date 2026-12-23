@@ -26,6 +26,8 @@ export interface PreviewStreamConfiguration {
     readonly emptyPage: string;
     readonly refused: string;
     readonly hidden: string;
+    /** Texts of the Firefox viewer, by the keys it asks for. */
+    readonly viewer: Readonly<Record<string, string>>;
   };
 }
 

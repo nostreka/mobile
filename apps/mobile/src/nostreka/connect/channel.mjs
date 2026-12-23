@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/channel.mjs).
+// Vendored from nostreka/nostreka@7ea127aac6a1e943fda114acd0e7252c8793b88f (shared/channel.mjs).
 import { directPath, encode, decode } from "./transport.mjs";
 
 const utf8 = new TextEncoder();
@@ -7,6 +7,9 @@ const text = new TextDecoder("utf-8", { fatal: true });
 const chunk = 12 * 1024;
 const maxMessage = 75 * 1024 * 1024;
 const windowSize = 8;
+// Browser viewers consume images in memory. Allow one typical full viewport
+// (up to 768 KiB) in flight without widening the window for files or input.
+const imageWindow = 64;
 const empty = new Uint8Array();
 const disconnected = () => new Error("Disconnected.");
 
@@ -96,6 +99,9 @@ export function encryptedChannel(
   link,
   { Peer = globalThis.RTCPeerConnection, onopen, onclose, onpath, brief },
 ) {
+  const viewer = route.service === "browser" && route.side === "device";
+  const pendingLimit = viewer ? 1024 * 1024 : 512 * 1024;
+  let binaryWindow = windowSize;
   const lanes = [0, 1].map(() => ({
     sent: 0,
     incoming: 0,
@@ -271,7 +277,7 @@ export function encryptedChannel(
 
   async function transmit(lane, type, bytes) {
     const state = lanes[lane];
-    while (state.window.size >= windowSize) {
+    while (state.window.size >= (lane ? binaryWindow : windowSize)) {
       await state.window.values().next().value.done.promise;
       check();
     }
@@ -394,7 +400,8 @@ export function encryptedChannel(
       state = lanes[lane];
     if (!state) throw disconnected();
     if (type === 3 && !lane && bytes.length === 1) return acceptAck(n, bytes[0]);
-    if ((lane ? type !== 4 : type !== 1 && type !== 2) || !n || n > state.incoming + windowSize)
+    const limit = lane && viewer ? imageWindow : windowSize;
+    if ((lane ? type !== 4 : type !== 1 && type !== 2) || !n || n > state.incoming + limit)
       throw disconnected();
     if (n <= state.incoming) return ack(lane);
     if (state.buffered.has(n)) return;
@@ -423,7 +430,7 @@ export function encryptedChannel(
     }
   }
   function receive(packet) {
-    if (!live() || pendingBytes + packet.length > 512 * 1024 || pendingFrames >= 128)
+    if (!live() || pendingBytes + packet.length > pendingLimit || pendingFrames >= 128)
       return link.stop();
     pendingBytes += packet.length;
     pendingFrames++;
@@ -441,7 +448,7 @@ export function encryptedChannel(
     signaling = signaling
       .then(async () => {
         [encrypt, decrypt] = await keys(route, link, nonce);
-        await signal({ hello: route.side });
+        await signal({ hello: route.side, ...(viewer && { imageWindow }) });
       })
       .catch(() => link.stop());
   };
@@ -454,6 +461,12 @@ export function encryptedChannel(
         const message = JSON.parse(text.decode(bytes));
         if (!ready) {
           if (message.hello !== (route.side === "device" ? "host" : "device")) throw disconnected();
+          if (
+            route.service === "browser" &&
+            route.side === "host" &&
+            message.imageWindow === imageWindow
+          )
+            binaryWindow = imageWindow;
           ready = true;
           link.useRelay(true);
           if (!brief) void rtc.start();
