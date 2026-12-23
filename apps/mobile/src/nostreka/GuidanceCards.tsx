@@ -2,7 +2,8 @@ import { useIsFocused } from "@react-navigation/native";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import * as Dialog from "../components/ui/Dialog";
 import { useLandscapeColors } from "./Landscape";
 import { Action } from "./TetControls";
 import { TetCard } from "./TetMessage";
@@ -253,13 +254,12 @@ export function useGuidanceCards(view: Conversation) {
             workPreview,
           });
     await action.catch((error: unknown) => {
-      Alert.alert(
+      Dialog.alert(
         isTetConflict(error) || (isTetCallError(error) && error.status === 404)
           ? gt`Entries changed. Review the current version.`
           : gt`Could not confirm the action. Try again.`,
       );
     });
-    setResult(undefined);
     reload((v) => v + 1);
     setBusy(false);
   }
