@@ -69,7 +69,7 @@ export function connectionFloatingStatus(
   },
   resolve: MessageResolver = mSource,
 ): FloatingWorkingStatus | null {
-  const environmentLabel = input.environmentLabel ?? resolve(msg("Environment"));
+  const environmentLabel = input.environmentLabel ?? resolve(msg("Computer"));
   const unavailable = (label: string): FloatingWorkingStatus => ({
     kind: "connection",
     label,

@@ -76,7 +76,7 @@ export function ComposerContextAttachment(props: {
         return;
       }
       const url = await refresh();
-      if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+      if (!url) throw new Error(gt`Reconnect to the computer and try again.`);
       await downloadAndShareAttachment({
         url,
         attachment: record,

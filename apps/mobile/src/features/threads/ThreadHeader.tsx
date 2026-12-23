@@ -160,7 +160,7 @@ export function ThreadHeader(props: {
       backInSplitView={
         props.onReturnToThread
           ? {
-              accessibilityLabel: gt`Return to chat`,
+              accessibilityLabel: gt`Return to thread`,
               icon: "chevron.left",
               onPress: props.onReturnToThread,
             }

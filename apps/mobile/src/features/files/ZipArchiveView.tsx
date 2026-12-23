@@ -112,7 +112,7 @@ const CANCELLED: ZipFailure = {
 };
 const NETWORK: ZipFailure = {
   title: msg("Couldn't download this ZIP"),
-  detail: msg("Check the connection to this environment and try again."),
+  detail: msg("Check the connection to this computer and try again."),
   retry: true,
 };
 
@@ -854,7 +854,7 @@ function ZipEntryView(props: {
         Dialog.alert(
           kind === "save"
             ? messages(msg("Could not save file"))
-            : messages(msg("Could not add file to chat")),
+            : messages(msg("Could not add file to thread")),
           errorMessage(cause, messages(msg("Please try again.")), messages),
         );
       },
@@ -920,7 +920,7 @@ function ZipEntryView(props: {
                 ? [
                     {
                       id: "add-to-chat",
-                      title: gt`Add to chat`,
+                      title: gt`Add to thread`,
                       icon: "plus.bubble",
                       disabled: busy !== null,
                       onPress: addToChat,
@@ -965,7 +965,9 @@ function ZipEntryView(props: {
         <View className="flex-1 items-center justify-center bg-sheet px-6">
           <EmptyState
             title={viewerError ? gt`No preview for this file` : entry.name}
-            detail={viewerError ?? gt`Open it in the file viewer, save it, or add it to chat.`}
+            detail={
+              viewerError ?? gt`Open it in the file viewer, save it, or add it to the thread.`
+            }
             actionLabel={gt`Open in file viewer`}
             onAction={openViewer}
           />

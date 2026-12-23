@@ -567,7 +567,7 @@ export function NewTaskDraftScreen(props: {
   const selectedEnvironmentLabel =
     flow.environments.find(
       (environment) => environment.environmentId === flow.selectedEnvironmentId,
-    )?.environmentLabel ?? gt`Environment`;
+    )?.environmentLabel ?? gt`Computer`;
   const availableCurrentBranchName =
     flow.availableBranches.find((branch) => branch.current)?.name ??
     flow.availableBranches.find((branch) => branch.isDefault)?.name ??
@@ -694,8 +694,8 @@ export function NewTaskDraftScreen(props: {
       Dialog.alert(
         gt`Attached thread unavailable`,
         owner === undefined
-          ? gt`"${{ title: strandedThread.title }}" is on another machine. Switch back to its machine or remove it from the draft.`
-          : gt`"${{ title: strandedThread.title }}" is on another machine. Switch back to ${{ owner }} or remove it from the draft.`,
+          ? gt`"${{ title: strandedThread.title }}" is on another computer. Switch back to its computer or remove it from the draft.`
+          : gt`"${{ title: strandedThread.title }}" is on another computer. Switch back to ${{ owner }} or remove it from the draft.`,
       );
       return null;
     }
@@ -907,8 +907,8 @@ export function NewTaskDraftScreen(props: {
         <ComposerInlineControl
           accessibilityLabel={
             connectionState === "connected"
-              ? gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Connected`
-              : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Offline`
+              ? gt`Choose computer, ${{ label: selectedEnvironmentLabel }}, Connected`
+              : gt`Choose computer, ${{ label: selectedEnvironmentLabel }}, Offline`
           }
           chevronDirection="right"
           disabled={isComposerInteractionLocked}
@@ -1047,7 +1047,7 @@ export function NewTaskDraftScreen(props: {
                 </T>
               ) : (
                 <T>
-                  Your draft is saved on this device. Connect to an environment to choose its first
+                  Your draft is saved on this device. Connect to a computer to choose its first
                   model.
                 </T>
               )}

@@ -1,3 +1,4 @@
+import { effortName } from "../../i18n/providerLabels";
 import {
   getPromptControlledTraits,
   getTraitSelectChange,
@@ -879,15 +880,18 @@ function ThreadSettingsOptionsItem(props: {
                   value={
                     controlled
                       ? "Ultrathink"
-                      : getProviderOptionCurrentLabel(
-                          descriptor,
-                          session.displayedModelSelection,
-                          session.reportedModelSelection,
+                      : effortName(
+                          getProviderOptionCurrentLabel(
+                            descriptor,
+                            session.displayedModelSelection,
+                            session.reportedModelSelection,
+                          ) ?? "",
+                          m,
                         )
                   }
                   choices={selectableChoices(descriptor).map((choice) => ({
                     id: choice.id,
-                    label: choice.label,
+                    label: effortName(choice.label, m),
                     description: choice.description,
                     selected: choice.id === selected,
                     onPress: () => {

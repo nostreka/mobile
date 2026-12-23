@@ -39,7 +39,7 @@ export function DatabaseStorageNotice({
   return (
     <SettingsSection
       title={gt`Reclaim database space`}
-      footer={gt`These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.`}
+      footer={gt`These databases still hold space freed by history cleanup. Run the command on each computer to reclaim it. It restarts the background service. Quit the desktop app first if it runs the server.`}
     >
       {visible.map(({ environmentId, status }) => (
         <SettingsActionRow

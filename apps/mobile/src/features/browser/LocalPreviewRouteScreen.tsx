@@ -49,7 +49,7 @@ export function LocalPreviewScreen(props: {
   const initialUrl = forDevice(props.url);
   const environmentLabel =
     useEnvironments().presentationById.get(environmentId)?.entry.target.label ??
-    gt({ context: "stands in for an environment name in a sentence" })`the environment`;
+    gt({ context: "stands in for an environment name in a sentence" })`the computer`;
   const { themeVariables } = useAppearancePreferences();
   const tunnelOff = useEnvironmentPreviewTunnelOff(environmentId);
   const webView = useRef<TunnelWebViewRef>(null);

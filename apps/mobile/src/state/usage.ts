@@ -93,7 +93,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
                 summary,
                 config: get(serverEnvironment.configValueAtom(environmentId)),
               }),
-        error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
+        error: result._tag === "Failure" ? msg("This computer could not report usage.") : null,
         summary,
       });
     }

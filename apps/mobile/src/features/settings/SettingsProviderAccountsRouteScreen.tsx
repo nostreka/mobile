@@ -57,7 +57,7 @@ export function SettingsProviderAccountsRouteScreen() {
       >
         {selectedTargets.length === 0 ? (
           <Text className="text-foreground-muted">
-            <T>Select a connected environment.</T>
+            <T>Select a connected computer.</T>
           </Text>
         ) : (
           selectedTargets.map((environment) => (

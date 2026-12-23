@@ -54,12 +54,12 @@ export function ConnectionsRouteScreen() {
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <AppBar
-        title={gt`Environments`}
+        title={gt`Computers`}
         onClose={() => navigation.goBack()}
-        closeAccessibilityLabel={gt`Close environments`}
+        closeAccessibilityLabel={gt`Close computers`}
         actions={[
           {
-            accessibilityLabel: gt`Add environment`,
+            accessibilityLabel: gt`Add computer`,
             icon: "plus",
             onPress: () => navigation.navigate("ConnectionsNew"),
           },
@@ -106,7 +106,7 @@ export function ConnectionsRouteScreen() {
               {pinnedEnvironments.length > 0 ? (
                 <View className="px-1">
                   <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                    <T context="section heading for unpinned environments">Other environments</T>
+                    <T context="section heading for unpinned environments">Other computers</T>
                   </Text>
                 </View>
               ) : null}

@@ -1270,7 +1270,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
               accessibilityHint={
                 isDraft
                   ? gt`Opens the draft in the new task composer. Swipe left to discard.`
-                  : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
+                  : gt`Sends when the computer reconnects. Opens the task for editing. Swipe left to delete.`
               }
               accessibilityLabel={pendingTask.title}
               accessibilityRole="button"
@@ -1819,7 +1819,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ? [
             {
               id: "continue-elsewhere",
-              title: gt`Continue on another machine`,
+              title: gt`Continue on another computer`,
               image: "arrow.up.right",
               // The server refuses a move while a turn runs.
               attributes: { disabled: !threadCanArchive(thread.runtime) },

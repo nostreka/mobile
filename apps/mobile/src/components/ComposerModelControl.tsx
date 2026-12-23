@@ -1,4 +1,5 @@
 import type { ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
+import { effortName } from "../i18n/providerLabels";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
@@ -29,18 +30,21 @@ export function ComposerModelControl(props: {
     selections: props.selection?.options,
   });
   const promptTraits = getPromptControlledTraits(descriptors, props.prompt);
-  const summary = props.provider
-    ? buildTraitsTriggerDisplay(
-        {
-          descriptors,
-          primarySelectDescriptorId: promptTraits.primarySelectDescriptor?.id ?? null,
-          ultrathinkPromptControlled: promptTraits.ultrathinkPromptControlled,
-          modelSelection: props.selection,
-          reportedModelSelection: props.reportedSelection,
-        },
-        m,
-      ).label
-    : "";
+  const summary = effortName(
+    props.provider
+      ? buildTraitsTriggerDisplay(
+          {
+            descriptors,
+            primarySelectDescriptorId: promptTraits.primarySelectDescriptor?.id ?? null,
+            ultrathinkPromptControlled: promptTraits.ultrathinkPromptControlled,
+            modelSelection: props.selection,
+            reportedModelSelection: props.reportedSelection,
+          },
+          m,
+        ).label
+      : "",
+    m,
+  );
   const badge = props.modelOption?.providerBadge;
   const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const providerNameLabel = badge

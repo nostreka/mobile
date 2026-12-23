@@ -42,11 +42,11 @@ export function useThreadHostPressureNote(
   return rankedBy === "memory"
     ? {
         title: gt`Low on memory`,
-        detail: gt`Using ${{ usage }} while this machine is low on memory. Stopping it helps the rest.`,
+        detail: gt`Using ${{ usage }} while this computer is low on memory. Stopping it helps the rest.`,
       }
     : {
-        title: gt`Machine overloaded`,
-        detail: gt`Using ${{ usage }} while this machine is overloaded. Stopping it helps the rest.`,
+        title: gt`Computer overloaded`,
+        detail: gt`Using ${{ usage }} while this computer is overloaded. Stopping it helps the rest.`,
       };
 }
 

@@ -64,8 +64,15 @@ export function useThreadSpaces() {
     nostrekaTetClient.subscribe,
     nostrekaTetClient.getSnapshot,
   );
-  const spaces = catalog?.spaces.filter((space) => !space.archived) ?? [];
-  const byId = new Map(catalog?.spaces.map((space) => [space.id, space]));
+  const gt = useGT();
+  const all =
+    catalog?.spaces.map((space) =>
+      space.id === "personal" && space.name === "Personal"
+        ? { ...space, name: gt`Personal` }
+        : space,
+    ) ?? [];
+  const spaces = all.filter((space) => !space.archived);
+  const byId = new Map(all.map((space) => [space.id, space]));
   const placement = new Map(
     catalog?.assignments?.map(({ ref, spaceId }) => [
       placementKey(ref.environmentId, ref.threadId),

@@ -56,7 +56,7 @@ const isUnproxiedMediaError = Schema.is(AssetSourceControlMediaUrlValidationErro
 function remotePreviewFailureMessage(error: unknown, m: M): string {
   if (!isAssetNotFoundError(error)) {
     return m(
-      msg("Reconnect to this environment and try again. The file may have been moved or deleted."),
+      msg("Reconnect to this computer and try again. The file may have been moved or deleted."),
     );
   }
   const path = error.checkedPath ?? ("path" in error.resource ? error.resource.path : undefined);
@@ -85,7 +85,7 @@ async function resolvePreviewUri(
   // Refresh expired URLs before handing them to Quick Look or ACTION_VIEW, which retain them.
   const url = await refreshAssetUrl(item.environmentId, item.resource, signal)
     .then((value) => {
-      if (!value) throw translatableError(msg("Reconnect to this environment and try again."));
+      if (!value) throw translatableError(msg("Reconnect to this computer and try again."));
       return value;
     })
     .catch((error: unknown) => {

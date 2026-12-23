@@ -93,7 +93,7 @@ export function ThreadMovedDivider(props: {
       >
         <View className="flex-row flex-wrap items-center justify-center gap-1.5">
           {from === undefined ? (
-            <Text className="text-xs text-foreground-muted">{gt`from another machine`}</Text>
+            <Text className="text-xs text-foreground-muted">{gt`from another computer`}</Text>
           ) : (
             endpoint(from)
           )}

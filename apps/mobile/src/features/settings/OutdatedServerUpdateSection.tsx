@@ -59,7 +59,7 @@ export function OutdatedServerUpdateSection({
     if (busy || !release || !targetVersion) return;
     Dialog.alert(
       gt`Update ${{ environment: label }}?`,
-      gt`Install ${{ product: NOSTREKA_NAME }} ${{ version: targetVersion }}. ${{ product: NOSTREKA_NAME }} restarts on that machine and reconnects. Running threads may be interrupted.`,
+      gt`Install ${{ product: NOSTREKA_NAME }} ${{ version: targetVersion }}. ${{ product: NOSTREKA_NAME }} restarts on that computer and reconnects. Running threads may be interrupted.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {
@@ -94,7 +94,7 @@ export function OutdatedServerUpdateSection({
               ? release.targetVersion
                 ? gt`Version ${{ version: release.targetVersion }} is available.`
                 : gt`No newer version is available yet.`
-              : gt`This app needs a newer version of ${{ product: NOSTREKA_NAME }} on this machine.`}
+              : gt`This app needs a newer version of ${{ product: NOSTREKA_NAME }} on this computer.`}
         </Text>
         {error || state.status === "failed" ? (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">

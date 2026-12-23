@@ -31,7 +31,7 @@ export function ToolCallsAppearanceSection() {
 
   return (
     <View className="gap-3">
-      <SettingsSection title={gt`Tool calls in chat`}>
+      <SettingsSection title={gt`Tool calls in threads`}>
         {TOOL_CALL_VISIBILITY_OPTIONS.map((option, index) => (
           <ListChoiceRow
             key={option.value}

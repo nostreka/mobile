@@ -14,6 +14,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "Issue",
   "WorkflowRun",
   "SettingsLabs",
+  "PullRequestRoutingSettings",
   // Two tabs are left beside Settings, so there is nothing to arrange.
   "SettingsNavigation",
   // Project grouping. Language has its own row.

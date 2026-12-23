@@ -883,7 +883,7 @@ function RegistryResult({
       <Text style={{ color: colors.question }}>{gt`Not reviewed by Nostreka`}</Text>
       {host === publisher ? null : (
         <Text style={{ color: colors.question }}>
-          {gt`The host differs from the publisher, ${{ publisher }}.`}
+          {gt`The computer differs from the publisher, ${{ publisher }}.`}
         </Text>
       )}
       <Text style={{ color: colors.text }}>{title}</Text>

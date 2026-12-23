@@ -37,7 +37,7 @@ export function useStartTriage() {
   const fail = (message: string) =>
     Dialog.alert(
       gt`Could not start triage`,
-      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in a terminal on that machine instead.`,
+      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in a terminal on that computer instead.`,
       [
         {
           text: gt`Copy command`,
@@ -73,7 +73,7 @@ export function useStartTriage() {
         pipe(
           squashAtomCommandFailure(scratch),
           (failure) =>
-            errorMessage(failure, gt`This machine cannot start threads without a project.`),
+            errorMessage(failure, gt`This computer cannot start threads without a project.`),
           fail,
         );
       }

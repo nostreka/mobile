@@ -163,7 +163,7 @@ export function TetMemoryScreen() {
                         />
                         <Text
                           style={{ color: colors.muted }}
-                        >{gt`Tet will receive the correction in chat.`}</Text>
+                        >{gt`Tet will receive the correction in the thread.`}</Text>
                         <View style={[styles.actions, { flexWrap: "wrap" }]}>
                           <Action
                             disabled={busy}

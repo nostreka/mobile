@@ -314,7 +314,7 @@ export function LocalModelChoice(props: {
         label={gt`Local model`}
         description={
           !voice.connection
-            ? gt`Not available on this environment`
+            ? gt`Not available on this computer`
             : status?.supported === false
               ? status.reason
               : gt`Checking…`
@@ -382,7 +382,7 @@ export function EnvironmentVoiceStatus(props: {
         label={gt`Local model`}
         description={
           !voice.connection
-            ? gt`Not available on this environment`
+            ? gt`Not available on this computer`
             : status?.supported === false
               ? status.reason
               : gt`Checking…`
