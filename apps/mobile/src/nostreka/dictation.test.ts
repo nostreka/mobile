@@ -142,7 +142,40 @@ it("sends what is said to Tet to the next computer when the first can't, and say
   expect(test.draft()).toBe("Hello Tet");
   expect(gone.transcribe).not.toHaveBeenCalled();
   expect(test.phoneTranscribe).not.toHaveBeenCalled();
-  expect(appAtomRegistry.get(lastTetHostAtom)).toBe("desk");
+});
+
+it("stays with the computer that took over for Tet when the first one returns, whatever threads use", async () => {
+  const computer = (id: string, online: boolean) => ({
+    hostId: id,
+    environmentId: id as EnvironmentId,
+    name: id,
+    online,
+    dictation: true,
+  });
+  const tetHosts = (studioOnline: boolean) =>
+    tetDictationHosts(
+      [computer("studio", studioOnline), computer("laptop", true)],
+      ["studio", "laptop"],
+      "home",
+      appAtomRegistry.get(lastTetHostAtom),
+    );
+  const speak = async (hosts: ReturnType<typeof tetHosts>, onChosen?: (id: string) => void) => {
+    const [first, ...others] = hosts;
+    const voice = createComputerVoice({
+      hosts: [first!, ...others],
+      connect: async () => host,
+      decode: async () => new Uint8Array(2),
+      openSetup: () => {},
+      onChosen,
+    });
+    return (await voice.choose({ signal: new AbortController().signal }))?.hostId;
+  };
+  const toTet = (id: string) => appAtomRegistry.set(lastTetHostAtom, id);
+
+  expect(await speak(tetHosts(true), toTet)).toBe("studio");
+  expect(await speak(tetHosts(false), toTet)).toBe("laptop");
+  expect(await speak([computer("studio", true)])).toBe("studio");
+  expect(await speak(tetHosts(true), toTet)).toBe("laptop");
 });
 
 it("offers Tet only the person's own online computers with dictation set up, and keeps the last one", () => {

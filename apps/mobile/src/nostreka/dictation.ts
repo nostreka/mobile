@@ -9,7 +9,6 @@ import { Atom } from "effect/reactivity";
 import { msg, type Msg } from "gt-react-native";
 
 import type { ComputerVoice } from "../features/voice-input/voiceInputSession";
-import { appAtomRegistry } from "../state/atom-registry";
 import { nostrekaConnectSession, type AuthorizedConnectHost } from "./connectSession";
 import { nostrekaHostRouter } from "./hostRouter";
 import type { RemoteHostClient } from "./remoteClient";
@@ -134,7 +133,7 @@ export function tetDictationHosts<Host extends DictationHost & { readonly dictat
     .sort((a, b) => rank(a) - rank(b));
 }
 
-/** The computer that last transcribed for Tet. */
+/** The computer that last transcribed for Tet. Only Tet's message box sets it. */
 export const lastTetHostAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
 
 /**
@@ -147,6 +146,8 @@ export function createComputerVoice(input: {
   readonly connect?: (hostId: string, signal: AbortSignal) => Promise<Dictation>;
   readonly decode: (uri: string) => Promise<Uint8Array>;
   readonly openSetup: (hostId: string) => void;
+  /** Hears which computer transcribes, also when it was the only one left. */
+  readonly onChosen?: ((hostId: string) => void) | undefined;
 }): ComputerVoice {
   const connect = input.connect ?? connectDictation;
   let [chosen] = input.hosts;
@@ -167,7 +168,7 @@ export function createComputerVoice(input: {
           if (state.ready && state.engine !== null) {
             chosen = host;
             engine = state.engine;
-            if (input.hosts.length > 1) appAtomRegistry.set(lastTetHostAtom, host.hostId);
+            input.onChosen?.(host.hostId);
             return { hostId: host.hostId, name: host.name, engine };
           }
           answered ??= host;

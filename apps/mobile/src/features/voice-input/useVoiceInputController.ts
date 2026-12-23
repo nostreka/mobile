@@ -42,6 +42,7 @@ export function useVoiceInputController(input: {
   readonly environmentId?: EnvironmentId | null | undefined;
   /** Computers that can transcribe in place of that one, best first. */
   readonly otherComputers?: ReturnType<typeof useTetDictationHosts>;
+  readonly onComputerChosen?: (hostId: string) => void;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly readResetGeneration?: () => number;
@@ -131,6 +132,7 @@ export function useVoiceInputController(input: {
           : createComputerVoice({
               hosts: [first, ...others],
               decode: decodeRecording,
+              onChosen: captured.onComputerChosen,
               openSetup: (hostId) =>
                 leaveSheet(() =>
                   rootNavigationRef.dispatch(
