@@ -1,10 +1,11 @@
+import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
 import { callStatus } from "./reminders";
-import { Heading, TetPage, useTetRead } from "./TetPage";
+import { Heading, Row, TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet } from "./tetClient";
 
 interface ModelChoice {
@@ -69,6 +70,7 @@ function ModelRow({
 export function TetModelScreen() {
   const gt = useGT();
   const colors = useLandscapeColors();
+  const navigation = useNavigation();
   const { data, error, status } = useTetRead(read);
   const [saved, setSaved] = useState<{ from: TetModelSettings; settings: TetModelSettings }>();
   const [busy, setBusy] = useState(false);
@@ -115,6 +117,7 @@ export function TetModelScreen() {
               {gt`Tet can’t answer on this model now. Choose another one or sign in to its provider.`}
             </Text>
           ) : null}
+          <Row title={gt`Token usage`} onPress={() => navigation.navigate("TetUsage")} />
           <View accessibilityRole="radiogroup">
             <ModelRow
               title={gt({ context: "model choice" })`Automatic`}
