@@ -269,7 +269,8 @@ export function Landscape({
       {panorama ? <DraftLandscape {...panorama} /> : null}
       <View
         style={{
-          height: 67,
+          minHeight: 67,
+          flexWrap: "wrap",
           paddingHorizontal: 8,
           flexDirection: "row",
           alignItems: "center",

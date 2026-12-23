@@ -115,7 +115,9 @@ export function ThreadHeader(props: {
       title={props.title}
       subtitle={
         !props.live && shownState(environmentId) !== "live"
-          ? cached
+          ? conversation.pro
+            ? [host, cached].filter(Boolean).join(" · ")
+            : cached
           : conversation.pro
             ? [host, props.live ? permission : null].filter(Boolean).join(" · ")
             : props.subtitleAccent
