@@ -8,6 +8,14 @@ export function projectlessDraftKey(id: string) {
   return newTaskDraftKey("projectless-" + id);
 }
 
+const SPACE_DRAFT_PREFIX = projectlessDraftKey("space:");
+
+/** The message typed on a Space's page. It starts a thread there wherever it is sent from. */
+export const spaceDraftKey = (spaceId: string) => SPACE_DRAFT_PREFIX + spaceId;
+
+export const draftSpaceId = (key: string) =>
+  key.startsWith(SPACE_DRAFT_PREFIX) ? key.slice(SPACE_DRAFT_PREFIX.length) : null;
+
 export function isProjectlessDraftKey(key: string) {
   return key.startsWith("new-task:projectless-") || key.startsWith("new-task:projectless:");
 }
