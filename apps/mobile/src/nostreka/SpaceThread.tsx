@@ -25,14 +25,14 @@ import { composerDraftsAtom, questionAttachmentDraftsAtom } from "../state/use-c
 import { collectAnsweredRequestDrafts } from "../state/use-selected-thread-requests";
 import { useLandscapeColors } from "./Landscape";
 import type { TimelineRow } from "./shell";
-import { agentLine, firstLine, firstQuestion, readyQuestion } from "./spaceActivity";
+import { activityLine, firstLine, firstQuestion, readyQuestion } from "./spaceActivity";
 import { computerName, ThreadRow, type ThreadRowContext } from "./ThreadRow";
 import { useThreadAccess } from "./useReading";
 
 // The list of threads carries no text, so these rows read their threads while they are on screen.
-const agentLineAtom = Atom.family((key: string) =>
+const activityLineAtom = Atom.family((key: string) =>
   Atom.make((get) =>
-    agentLine(get(environmentThreadDetails.visibleTurnItemsAtom(parseThreadKey(key)))),
+    activityLine(get(environmentThreadDetails.visibleTurnItemsAtom(parseThreadKey(key)))),
   ).pipe(Atom.setIdleTTL(0)),
 );
 const NO_LINE = Atom.make("");
@@ -47,12 +47,12 @@ interface SpaceThreadProps {
   readonly onOpen: (thread: EnvironmentThreadShell) => void;
 }
 
-/** A thread at work, with the agent's latest words. */
+/** A thread at work, with a line about what it is doing. */
 export function WorkingThread({ row, time, context, visible, onOpen }: SpaceThreadProps) {
   const { thread, masked, value } = row;
   const readable = !masked && value !== "pending" && context.live(thread.environmentId);
   const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-  const line = useAtomValueWhileVisible(readable ? agentLineAtom(key) : NO_LINE, visible);
+  const line = useAtomValueWhileVisible(readable ? activityLineAtom(key) : NO_LINE, visible);
   const background = thread.pendingBackgroundTasks.find((task) => task.description)?.description;
   return (
     <ThreadRow

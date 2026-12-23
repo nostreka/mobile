@@ -1,10 +1,22 @@
-import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  type OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import { expect, it } from "vite-plus/test";
 import { draftSpaceId, isProjectlessDraftKey, spaceDraftKey } from "../state/new-task-draft-key";
 import { makeThreadShellFixture } from "../test-fixtures";
 import { timeline } from "./shell";
-import { mixTasks, readyQuestion, spaceThreads, type SpaceProjectTasks } from "./spaceActivity";
+import {
+  activityLine,
+  mixTasks,
+  readyQuestion,
+  spaceThreads,
+  type SpaceProjectTasks,
+} from "./spaceActivity";
 
 const NOW = "2026-01-02T00:00:00Z";
 
@@ -39,8 +51,16 @@ it("puts each thread in one section and calls nothing finished that may still ru
       thread("read", { latestRun: run }),
       thread("unread", { latestRun: run, lastVisitedAt: "2026-01-01T09:00:00Z" }),
       thread("failed", { latestRun: failed, runtime: { ...running, status: "failed" } }),
-      thread("asks while running", { remoteWorking: true, hasPendingUserInput: true }),
-      thread("asks when settled", { settledOverride: "settled", hasPendingApprovals: true }),
+      thread("asks now", {
+        remoteWorking: true,
+        hasPendingUserInput: true,
+        latestUserMessageAt: "2026-01-01T12:00:00Z",
+      }),
+      thread("asked when settled", {
+        settledOverride: "settled",
+        hasPendingApprovals: true,
+        latestUserMessageAt: "2026-01-01T11:00:00Z",
+      }),
       thread("running", { runtime: running }),
       thread("asleep mid-run", { runtime: running }, "asleep"),
       thread("settled", { latestRun: run, settledOverride: "settled" }),
@@ -51,9 +71,25 @@ it("puts each thread in one section and calls nothing finished that may still ru
   ).rows;
   const sections = spaceThreads(rows, NOW);
   const ids = (key: keyof typeof sections) => sections[key].map((row) => String(row.thread.id));
-  expect(ids("asking").sort()).toEqual(["asks when settled", "asks while running"]);
+  expect(ids("asking")).toEqual(["asked when settled", "asks now"]);
   expect(ids("working").sort()).toEqual(["asleep mid-run", "running"]);
   expect(ids("finished")).toEqual(["failed", "unread", "read"]);
+});
+
+it("says what a thread does now, not how it answered the request before", () => {
+  const items = (...said: Array<readonly ["user" | "agent" | "assistant", string]>) =>
+    said.map(([by, text]) => ({
+      item:
+        by === "assistant"
+          ? { type: "assistant_message", text }
+          : { type: "user_message", createdBy: by, text },
+    })) as unknown as OrchestrationV2ThreadProjection["visibleTurnItems"];
+  const answered = [
+    ["user", "Which icon?"],
+    ["assistant", "## The **old** one\n\nIt reads better."],
+  ] as const;
+  expect(activityLine(items(...answered, ["agent", "<wake>"]))).toBe("The old one");
+  expect(activityLine(items(...answered, ["user", "Move the icons"]))).toBe("Move the icons");
 });
 
 it("offers answers on the page only when one tap answers the whole request", () => {

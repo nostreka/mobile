@@ -61,7 +61,8 @@ export function spaceThreads(rows: readonly TimelineRow[], now: string) {
     else if (value === "unread") unread.push(row);
     else done.push(row);
   }
-  return { asking, working, finished: [...failed, ...unread, ...done] };
+  // The oldest question first: a new one must not push its answers under a finger about to tap.
+  return { asking: asking.reverse(), working, finished: [...failed, ...unread, ...done] };
 }
 
 /** One tab of several projects. The projects take turns, so a large one does not hide the others. */
@@ -85,10 +86,20 @@ export function firstLine(markdown: string) {
     .trim();
 }
 
-/** The agent's latest words in the thread. */
-export function agentLine(items: OrchestrationV2ThreadProjection["visibleTurnItems"]) {
-  const last = items.findLast(({ item }) => item.type === "assistant_message")?.item;
-  return last?.type === "assistant_message" ? firstLine(last.text) : "";
+/**
+ * What a thread is about right now: the agent's latest words, or the person's request it has yet
+ * to say something about. An answer to an earlier request would mislead.
+ */
+export function activityLine(items: OrchestrationV2ThreadProjection["visibleTurnItems"]) {
+  for (let index = items.length - 1; index >= 0; index--) {
+    const { item } = items[index]!;
+    const said =
+      item.type === "assistant_message" ||
+      (item.type === "user_message" && item.createdBy === "user");
+    const line = said ? firstLine(item.text) : "";
+    if (line) return line;
+  }
+  return "";
 }
 
 /** The question that one tap answers, or null when the person needs the thread to answer. */
