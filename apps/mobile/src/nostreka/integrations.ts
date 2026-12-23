@@ -46,6 +46,10 @@ export interface Integration {
   readonly setup?: boolean;
   readonly status: { readonly state: IntegrationState; readonly detail?: string };
   readonly revision: string;
+  /** What the person always allows. Theirs also on a managed integration; an older home sends none. */
+  readonly rules?: ReadonlyArray<{ readonly tool: string; readonly recipient: string }>;
+  /** Whether sending mail asks first, or always, which leaves the rules without effect. */
+  readonly asks?: { readonly send_mail?: "first" | "always" };
   /** The part of `revision` that ignores permissions. An older home has only `revision`. */
   readonly connection?: string;
 }
