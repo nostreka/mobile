@@ -14836,6 +14836,50 @@
   "9de0d7b463c9da3d": "Iniciado. O resultado chegará na sua conversa com Tet.",
   "84b87d3f0e6be617": "Fazer agora",
   "a51e035ce74eef1f": "Manter",
+  "a0f4875917c0e4a5": "Pausado",
+  "1415483bdcb2868c": "Ativo",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "todos os dias",
+        "one": ["a cada ", ["count"], " dia"],
+        "other": ["a cada ", ["count"], " dias"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "a cada hora",
+        "one": ["a cada ", ["count"], " hora"],
+        "other": ["a cada ", ["count"], " horas"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "a cada minuto",
+        "one": ["a cada ", ["count"], " minuto"],
+        "other": ["a cada ", ["count"], " minutos"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["até ", ["date"]],
+  "04479cc2ac5ad970": "até a próxima versão estável",
+  "89651ed7908f2059": "até você cancelar",
+  "031994b0b8355442": "Esta fonte foi desconectada ou alterada. Peça ao Tet para configurar o acompanhamento de novo.",
+  "9788a55b21044926": "O trabalho em segundo plano está desativado, então o Tet não está verificando isso agora. Você pode ativá-lo abaixo.",
+  "679f4da77b109949": "A última verificação falhou. O Tet tentará de novo.",
+  "6de71462b10f7fdc": "Este acompanhamento mudou nesse meio-tempo. Confira a versão mais recente e tente de novo.",
+  "7d6b3dba77583c9e": "Cancelar acompanhamento",
+  "bdea01d9c56f9840": "Cancelar acompanhamento?",
   "613af07c8a76e2ec": "Horário de silêncio",
   "72894e656164ec2d": "Silêncio a partir de",
   "74b49bed2a2c8e5c": "Silêncio até",
@@ -14868,7 +14912,7 @@
   "07df0779037164d6": "Não foi possível atualizar os lembretes. Esta lista pode estar desatualizada.",
   "3a57223c77660ffd": "Não foi possível carregar os lembretes.",
   "5368f5f1ecae32af": "Os lembretes aparecerão aqui quando Tet voltar a ficar online.",
-  "c8edc23ef2989194": "Peça a Tet para lembrar você de algo ou fazer algo regularmente.",
+  "97162e122d46b252": "Peça ao Tet para lembrar você de algo, fazer algo regularmente ou ficar de olho em algo.",
   "e3150fb5208e561d": ["Fechar como duplicata de #", ["issue"], "?"],
   "e49d36f91b21c196": "Fechar como concluída?",
   "c49fd8bcb2fb07e7": "Fechar como obsoleta?",
