@@ -1,0 +1,440 @@
+{
+  "727ca118d2b4c130": "Choose folder",
+  "73ec94623d406aa9": "Continue without folder",
+  "498701a5b08b60f0": "Move thread to folder",
+  "a2b6a9bf7a33afb7": "Change folder",
+  "34cdfb23f52ff218": "Choose a folder first.",
+  "a2a632e48a4cb54c": "This folder is not loaded yet.",
+  "e5680bbaf9f83c44": "Folder",
+  "b80b9f86f2172c46": "All folders",
+  "474b1f525959ccda": "Choose another folder or create a new task.",
+  "37217296b2d03faf": "Move to folder…",
+  "be9c6f9e4e9bd781": "Add thread's folder",
+  "34a59f5a86403a52": "Could not add the thread's folder",
+  "ade9e61c4ba82bd0": "Folder",
+  "ae0851d12d2bdf5d": "Issues from your environments' folders appear here.",
+  "a98430e73239726f": "Add folder",
+  "6e8122bde65de7f1": "Search commands, folders, and threads…",
+  "d485924edc843cf7": "Could not start without a folder",
+  "e899c19bd86a5f78": "Could not create a place for threads without a folder.",
+  "985e9f1dac7c604e": "Search folders",
+  "6a34c0d17c259cc9": "No folder",
+  "b9a1a613925b45ad": "Start a task without a folder",
+  "784b49560c5d717d": "No folders yet",
+  "331454758e2521c6": "Add new folder",
+  "63c57b7d07576ea9": "Start without a folder",
+  "fb17f286078b53e1": "No matching folders",
+  "494dc2579df043ac": "Try a different folder name or path.",
+  "93d59b8f1587be26": "This folder tracks no repositories",
+  "7787148f1b8bc2dd": "Wait for the repository to finish cloning.",
+  "ff8f9123d05a95f9": "Still reading the folder's branches.",
+  "428b15e099f9b590": "Choose a folder to start a new thread.",
+  "10f33cd033e597a3": [["environment"], " has no folders yet."],
+  "ee5d3169444bf0f9": "Failed to remove folder",
+  "006696ad3b4cd3fd": "Remove folder",
+  "ea5758af01cd62b9": "Start or reconnect an environment before adding a folder.",
+  "feb51d2aa0bc4416": "New folder",
+  "5082405bb2a3d920": "This connection cannot add folders.",
+  "98c8a37e64c214c8": "This connection cannot clone repositories.",
+  "87bead743baad3be": [
+    "This connection cannot add folders right now. Any existing files remain at ",
+    ["path"],
+    "."
+  ],
+  "cb1112229fdd0e39": "Folder added",
+  "b32c7529737314e1": "Clone repository",
+  "146f0153eea600a0": "Folder name",
+  "47d6ff1f1ce9259b": "Create folder",
+  "773b27e0db18f18e": "Add existing folder",
+  "b7dc7d87177ab427": "The folder was added but has not reached this device yet. It will appear in the folder list once the connection catches up.",
+  "d3f64b38320167b5": "Folder already added",
+  "3a2e817f94fbcc10": "No connected environment offers threads without a folder.",
+  "d13800df043a1271": "Use without folder",
+  "5ca269bd41ae5dd4": "Folder",
+  "d8d33036a2394ac1": "Pull requests from the selected environments' folders appear here.",
+  "ce4805a94237702f": "Matching repositories appear as one folder.",
+  "d27dc4544061a91e": "Show every workspace as its own folder.",
+  "dc07aa37cbf0c321": "Folder grouping",
+  "8350874538c8d96b": "Used by Settings → Folders.",
+  "9b342b6e545956b2": "Use last folder",
+  "79f104850584367f": "Start new threads in the last folder you used on this device.",
+  "a149aff06bdfa175": [
+    "Agents in this folder stop working in ",
+    ["name"],
+    ". Files on disk are not touched."
+  ],
+  "8d666f2c01cecc2c": ["You can add up to ", ["max"], " folders here."],
+  "3993cda2f9c34815": "Repositories inside this folder are part of it as soon as they are there.",
+  "eda11f4487977750": "Connect an environment with folders to manage them.",
+  "4f9b59764f710907": "This folder is no longer on a connected environment.",
+  "8ba15fd303692673": "Save folder name",
+  "deb41defe99b5896": "Connect every machine with this folder to change this.",
+  "d2c450be66287f70": "Pinned folders come first in folder pickers.",
+  "d0d71d3cd006e0d1": "Archive folder",
+  "cae1a7e34f4bb4f7": "Hidden from folder pickers. Threads and files are kept.",
+  "1d682d16a7fd7437": "This folder is no longer available.",
+  "6b02d0bb48326582": "Add a name, prompt, folder, model, valid schedule, and checkout path if needed.",
+  "8291edd601f8134e": "Folder unavailable",
+  "064fe3bf831fc9ef": "Choose a folder in this environment.",
+  "614cb7779d6932a5": "No folders available",
+  "40c306c1398a9180": "Repository's main folder",
+  "1a4a8e845b1c3a17": "Select a folder with a checkout on a connected environment.",
+  "7baeba88b961ec4c": "Environment-wide setting. Select All folders to change it.",
+  "3a062e698b951ddc": "Unavailable folder",
+  "d0e7baa9c0533d59": [
+    "Clones go to ",
+    ["path"],
+    " under the default folder for new repositories, like ",
+    ["tool"],
+    "."
+  ],
+  "ecba5df38e97ffdd": "Folders",
+  "0aa4351f9b03a0f4": [
+    "Pick one or more ",
+    ["tracker"],
+    " ",
+    ["scope"],
+    "s for each folder. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "1dababaacd5f2de7": "Pull requests are unavailable for this folder.",
+  "0f07629ec19e8b16": "No folder is available on this machine.",
+  "ecda9fcf706022e0": "Add folder and move",
+  "9240bd2df689ab30": "Read folders and threads. Cannot start, message or change anything.",
+  "90b84919bd5cb1a2": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that environment's own threads, folders or settings.",
+  "d168aa43f84324d6": "Check folder and base branch",
+  "4c363d865e9f082e": "Choose a folder",
+  "6e01e12de3f3f856": "This machine cannot start threads without a folder.",
+  "ee9ff58cbf4e181d": "This folder's Claude settings turn auto mode off.",
+  "dd51c3de69b95eeb": [
+    ["organization"],
+    "'s policy does not allow a folder's own worktree layout commands."
+  ],
+  "926484cbb3c88023": "This issue is outside every folder's own scope, so it is read-only here.",
+  "59f4536684883ae6": [
+    "No folder in this environment can read ",
+    ["host"],
+    "/",
+    ["repository"],
+    "."
+  ],
+  "5bff70a6466d1937": [
+    "Paste a full URL; this folder's host has no known ",
+    ["changeRequest"],
+    " URL."
+  ],
+  "2a9e02e3cc09dd32": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " folder"],
+        "other": ["Read ", ["count"], " folders"]
+      }
+    ]
+  ],
+  "951e70898eeb43b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " folder"],
+        "other": ["Tried to read ", ["count"], " folders"]
+      }
+    ]
+  ],
+  "24d1642190d85f57": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Added ", ["count"], " folder"],
+        "other": ["Added ", ["count"], " folders"]
+      }
+    ]
+  ],
+  "d18b054508621cf8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to add ", ["count"], " folder"],
+        "other": ["Tried to add ", ["count"], " folders"]
+      }
+    ]
+  ],
+  "1f3a6f6c78a5fedc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated ", ["count"], " folder"],
+        "other": ["Updated ", ["count"], " folders"]
+      }
+    ]
+  ],
+  "003e9be486d493a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update ", ["count"], " folder"],
+        "other": ["Tried to update ", ["count"], " folders"]
+      }
+    ]
+  ],
+  "ff8e2084d7537432": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Removed ", ["count"], " folder from the list"],
+        "other": ["Removed ", ["count"], " folders from the list"]
+      }
+    ]
+  ],
+  "2b06b17fd9b66a11": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to remove ", ["count"], " folder from the list"],
+        "other": ["Tried to remove ", ["count"], " folders from the list"]
+      }
+    ]
+  ],
+  "7a33b77a76b6f518": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed folders ", ["count"], " time"],
+        "other": ["Listed folders ", ["count"], " times"]
+      }
+    ]
+  ],
+  "70adb681adb3ebd4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list folders ", ["count"], " time"],
+        "other": ["Tried to list folders ", ["count"], " times"]
+      }
+    ]
+  ],
+  "cfa883244b228f98": "Folder icon",
+  "34edf13e0fbde802": "Enter a folder path.",
+  "f1d1686e9329c118": "Relative paths require an active folder in this environment.",
+  "d1b3f4aa69283c36": [
+    "Connected as ",
+    ["account"],
+    " · no folders linked yet. Link one to a Linear team to list its issues."
+  ],
+  "020ad88a80ac8aa5": [
+    "Connected as ",
+    ["account"],
+    " · no folders linked yet. Link one to a Jira project to list its issues."
+  ],
+  "38eeb45ad3f80152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Connected as ", ["account"], " · ", ["count"], " folder linked"],
+        "other": ["Connected as ", ["account"], " · ", ["count"], " folders linked"]
+      }
+    ]
+  ],
+  "a4737907fab5726a": "The place for threads without a folder has not reached this device yet. Try again.",
+  "0227b7751f2891ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Remove folder \"", ["label"], "\" and delete its ", ["count"], " thread?"],
+        "other": ["Remove folder \"", ["label"], "\" and delete its ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "9779e0598b05a0ea": ["Remove folder \"", ["label"], "\"?"],
+  "d4c2ae84e841347e": ["This removes ", ["count"], " grouped folder entries."],
+  "bebcd316dae945d9": "This changes only the list of folders. Files on disk are not touched.",
+  "35dbd4fa0d95b57e": "Other entries in this grouped folder are unaffected.",
+  "c9e7bc311a041f09": "Folder",
+  "c28f422543af48ca": "Always allow in this folder",
+  "e5739bec88e46560": "Add an environment to load folders and start coding sessions.",
+  "552e6bb504844616": "Loading folders and threads from the saved environment.",
+  "78ae0b1006dcefe8": "No folders found",
+  "f5fc4bc69775b43d": "The connected environment did not report any folders.",
+  "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected folders.",
+  "18b653ce619754d2": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Launched a thread in a folder",
+        "declined": "Declined to launch a thread in a folder",
+        "failed": "Failed to launch a thread in a folder",
+        "inProgress": "Launching a thread in a folder",
+        "other": "Launching a thread in a folder",
+        "stopped": "Stopped launching a thread in a folder"
+      }
+    ]
+  ],
+  "2c09c26cd4fce4e5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listed folders",
+        "declined": "Declined to list folders",
+        "failed": "Failed to list folders",
+        "inProgress": "Listing folders",
+        "other": "Listing folders",
+        "stopped": "Stopped listing folders"
+      }
+    ]
+  ],
+  "d7ee9d804ff5f9dc": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Read a folder",
+        "declined": "Declined to read a folder",
+        "failed": "Failed to read a folder",
+        "inProgress": "Reading a folder",
+        "other": "Reading a folder",
+        "stopped": "Stopped reading a folder"
+      }
+    ]
+  ],
+  "7791742364cd45b9": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Added a folder",
+        "declined": "Declined to add a folder",
+        "failed": "Failed to add a folder",
+        "inProgress": "Adding a folder",
+        "other": "Adding a folder",
+        "stopped": "Stopped adding a folder"
+      }
+    ]
+  ],
+  "27ed0fe1082a5cd1": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Updated a folder",
+        "declined": "Declined to update a folder",
+        "failed": "Failed to update a folder",
+        "inProgress": "Updating a folder",
+        "other": "Updating a folder",
+        "stopped": "Stopped updating a folder"
+      }
+    ]
+  ],
+  "69e056c1f2bc31d0": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Removed a folder from the list",
+        "declined": "Declined to remove a folder from the list",
+        "failed": "Failed to remove a folder from the list",
+        "inProgress": "Removing a folder from the list",
+        "other": "Removing a folder from the list",
+        "stopped": "Stopped removing a folder from the list"
+      }
+    ]
+  ],
+  "3dddfb8a85fbfab9": [
+    "After you stop, ",
+    ["environment"],
+    " sends your recording and vocabulary hints, including folder names, to ",
+    ["provider"],
+    "."
+  ],
+  "5d0073f8f89c6872": "Launch a thread in a folder",
+  "4409a4deca3eda41": "List folders",
+  "f9e808763f69d497": "Read a folder",
+  "ad8c5f05f0abd6e4": "Add a folder",
+  "84ec642b2291157b": "Update a folder",
+  "c275e8272e382a4b": "Remove a folder from the list",
+  "06e3ce911dc8cc02": "Model turned off for this folder",
+  "9a111e9bff55841d": "This thread's folder is not there yet.",
+  "7fdaf303869712b2": "Several folders there have this repository. Choose one.",
+  "1200057ad295f430": "Adding a folder requires a full-access link.",
+  "9a9db5fc12d6f163": "Choose the destination folder for this thread.",
+  "52df2c66071357de": "Filter threads by folder",
+  "fc080539514cc277": "Search commands, folders, and threads",
+  "f5e7433b460e2114": "Folder not added",
+  "4e75e24839ff0af8": ["Remove ", ["name"], " from the folder"],
+  "528662092f59a7f0": "Choose a folder with the filter above to manage its name, checkouts and removal.",
+  "7e4852900c796281": "This folder has no checkout on the selected connected computers. Change the filter above.",
+  "29a061fbe49d10e2": "Failed to update folder",
+  "fef3136e5ce500e1": ["This connection cannot change folders in ", ["environment"], "."],
+  "631cdfb02e12bd33": "Unarchive folder",
+  "ae211d5b43d0bd29": "Hides the folder from folder pickers. Threads and files are kept.",
+  "728196a992e71c49": "Remove this folder everywhere",
+  "d179fae673996bf1": "Removes the folder from the list and deletes its threads. Files on disk are not touched.",
+  "a856c8aadc52ce1a": "No tasks in this folder.",
+  "5debd2174f396089": "The selected folder's checkouts use different values",
+  "d24ff457f6193230": "The shared content is already reserved for a draft in another folder.",
+  "e6c73e602ae27cbf": "Opens the folder picker",
+  "55c1f1fbda09abfe": ["Folder: ", ["project"]],
+  "ead55509946ea5e7": "Choose a folder for what you shared",
+  "993aae06fd910ae5": "Choose a folder for the image you shared",
+  "220234895929e582": "Choose a folder for the file you shared",
+  "2be7f1602b4bb46c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Choose a folder for the ", ["count"], " images you shared"]
+      }
+    ]
+  ],
+  "02fa63f2f6e7a6ab": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Choose a folder for the ", ["count"], " files you shared"]
+      }
+    ]
+  ],
+  "c8167d85aa7c6334": "Could not change folder",
+  "c197dcc48c60c3c4": "Your prompt was kept in the folder's draft.",
+  "36e611becc48c0fc": "No scripts",
+  "e4cc0c9d2dab4b7a": "This folder has no saved scripts yet",
+  "10521545b6e92148": "The selected folder is unavailable. Reconnect and try again.",
+  "d34728de093178e2": "The server did not report whether this folder is at the repository root, so this worktree cannot be reused safely. Update the server or choose another branch.",
+  "19884bc2089327b0": "This folder is a repository subdirectory. Choose another branch or add the repository root as a separate folder to reuse this worktree.",
+  "c73b6841a79e2e6d": ["Offer ", ["provider"], " when adding or publishing a folder"],
+  "91a95f78cd6ddb01": "The folder keeps tracking the repository",
+  "305873990baf4738": "Group sidebar threads by folder. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+  "ccc1e5c173b087a2": "Boring sidebar (group by folder)",
+  "1055bdbfa8f7525f": "Threads in a group list together, also across folders and machines.",
+  "675ace56292fd9f2": "Filter by folder",
+  "200b4b8a0e780bff": "That folder didn't load. Check that its environment is connected.",
+  "62fbb03140bb2a52": "T3 Code couldn't read the folder's branches. Try again.",
+  "2b90687e3d324024": "Computer-wide setting. Select All folders to change it.",
+  "5aaabaee0ea1ba9b": "Add a computer to load folders and start coding sessions.",
+  "83eb9547302a95ac": "Start or reconnect a computer before adding a folder.",
+  "42a76ba1bacb869b": "No connected computer offers threads without a folder.",
+  "2095cbc9ca29afe8": "This connection cannot change folders on this computer.",
+  "5fd75bd8c4a425f7": "Connect every computer with this folder to change this.",
+  "e89ccc323ff11c25": "Select a folder with a checkout on a connected computer.",
+  "c699a4bc6c70ab54": "No folder is available on this computer.",
+  "7e33bc7f825a154a": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that computer's own threads, folders or settings.",
+  "bfbe197c7bb7a8a4": "Loading folders from the saved computer.",
+  "d49e41cd1fdb1420": "The connected computer did not report any folders.",
+  "efa37f13a60efb95": "Threads in a group list together, also across folders and computers.",
+  "993daf5d20484f1f": "This computer cannot start threads without a folder.",
+  "8ae6e7186c4123bc": "Filter settings computers and folders",
+  "81237dab086bed84": "Use computer defaults for this folder"
+}
