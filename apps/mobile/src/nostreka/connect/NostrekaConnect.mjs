@@ -758,9 +758,16 @@ export class Connect {
   }
 
   async #writeVault(key, salt, hosts, devices, previous, check) {
-    // A computer that opens Fleet by itself reads only the names and hosts. The
-    // owner's part repeats them, because a lost computer could forge its own part.
+    // A computer that opens Fleet by itself reads only the names and hosts. A lost
+    // one could rewrite that part, so the owner's part repeats them and each
+    // computer gets a proof that only the owner can make.
     const vaultRevision = this.#nextVault;
+    const proof = await fingerprint(JSON.stringify([vaultRevision, hosts, devices]));
+    const proofs = {};
+    for (const device of this.#directory.devices) {
+      if (!device.operator && !device.session && !device.blocked)
+        proofs[device.id] = await this.#wrap(device, "vault", proof);
+    }
     const sealed = await seal(this.#ownerKey, this.#vaultContext() + "/owner", {
       credentials: { ...this.#credentials, owner: this.id, vaultRevision },
       hosts,
@@ -769,7 +776,17 @@ export class Connect {
     const body = await encrypt(
       key,
       this.#vaultContext(),
-      utf8.encode(JSON.stringify({ owner: this.id, vaultRevision, hosts, devices, sealed })),
+      utf8.encode(
+        JSON.stringify({
+          owner: this.id,
+          publicKey: this.#credentials.publicKey,
+          vaultRevision,
+          hosts,
+          devices,
+          proofs,
+          sealed,
+        }),
+      ),
     );
     const bytes = new Uint8Array(salt.length + body.length);
     bytes.set(salt);
