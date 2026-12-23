@@ -73,6 +73,10 @@ export interface TetIntegrationAction {
       readonly value: string | boolean;
     }>;
   } | null;
+  /** The one recipient this card can add a rule for: later mail to them needs no card. */
+  readonly always?: string;
+  /** Mail the home sent without a card, by a rule or the person's own clear request. */
+  readonly receipt?: { readonly recipients: ReadonlyArray<string>; readonly subject?: string };
 }
 
 /** A hidden Space's action arrives without its content; the owner decides there. */
@@ -1727,6 +1731,7 @@ export class NostrekaTetClient {
     readonly id: string;
     readonly approve: boolean;
     readonly choice?: string | boolean;
+    readonly always?: string;
   }) {
     const { id } = params;
     // The same request can be on screen twice, in the list and in Tet. One answer counts.
