@@ -16,7 +16,6 @@ const FOLDED_HEIGHT = 176;
 const isTallEnoughToFold = (height: number) => height >= FOLDED_HEIGHT * 2;
 
 export function CollapsibleUserMessageBody(props: {
-  readonly collapsible: boolean;
   readonly expanded: boolean;
   readonly onToggle: () => void;
   readonly bubbleColor: ColorValue;
@@ -30,8 +29,7 @@ export function CollapsibleUserMessageBody(props: {
     const height = contentRef.current?.getBoundingClientRect().height;
     if (height !== undefined) setTallEnough(isTallEnoughToFold(height));
   }, []);
-  const canCollapse = props.collapsible && tallEnough;
-  const collapsed = canCollapse && !props.expanded;
+  const collapsed = tallEnough && !props.expanded;
 
   return (
     <View>
@@ -59,7 +57,7 @@ export function CollapsibleUserMessageBody(props: {
           </View>
         ) : null}
       </View>
-      {canCollapse ? (
+      {tallEnough ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: props.expanded }}

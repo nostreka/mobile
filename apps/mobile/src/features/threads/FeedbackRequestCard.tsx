@@ -1,3 +1,4 @@
+import { RequestHeading } from "./RequestHeading";
 import { T, msg, useMessages, useGT } from "gt-react-native";
 import { pipe } from "effect/Function";
 import {
@@ -115,7 +116,8 @@ function PendingFeedbackRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+    <View className="mb-3 gap-3 rounded-[20px] border border-warning-border bg-card-alt p-4">
+      <RequestHeading icon="bubble.left" title={m(TITLE)} />
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
           <T>Send this report to the T3 team?</T>
@@ -152,19 +154,20 @@ function PendingFeedbackRequest(props: {
           <T>Only someone who can run agents on this machine can send or decline it.</T>
         </Text>
       ) : null}
-      <Button
-        label={gt`Send`}
-        tone="primary"
-        fullWidth
-        disabled={submitting || !canAnswer}
-        onPress={() => void send("send")}
-      />
-      <Button
-        label={gt`Don't send`}
-        tone="text"
-        disabled={submitting || !canAnswer}
-        onPress={() => void send("decline")}
-      />
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          label={gt`Send`}
+          tone="primary"
+          disabled={submitting || !canAnswer}
+          onPress={() => void send("send")}
+        />
+        <Button
+          label={gt`Don't send`}
+          tone="secondary"
+          disabled={submitting || !canAnswer}
+          onPress={() => void send("decline")}
+        />
+      </View>
     </View>
   );
 }

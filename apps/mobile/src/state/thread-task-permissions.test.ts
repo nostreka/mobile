@@ -675,7 +675,14 @@ describe("mobile task permissions", () => {
         );
       }
 
-      useSelectedThreadRequests().onSelectUserInputOption(requestId, state.question, "TypeScript");
+      const chosen = useSelectedThreadRequests().onSelectUserInputOption(
+        requestId,
+        state.question,
+        "TypeScript",
+      );
+      const draft = useSelectedThreadRequests().activePendingUserInputDrafts[state.question.id];
+      expect(draft?.selectedOptionValues).toBe(chosen);
+      expect(draft?.displaced).toBe(typed || undefined);
 
       expect(state.appendAttachments).toHaveBeenCalledWith(
         "secondary:thread",

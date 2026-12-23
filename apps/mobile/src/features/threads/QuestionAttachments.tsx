@@ -72,16 +72,20 @@ export function QuestionAttachments(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases keyboard ownership on unmount, since an unmounted native input never emits blur
   useEffect(() => () => releaseFocus(), []);
   // A controlled value makes Fabric rebuild the native text on every keystroke, which discards
-  // iOS's pending autocorrection. The input owns its text; the only outside write is an option
-  // selection clearing the draft.
+  // iOS's pending autocorrection. The input owns its text until an option replaces or restores it.
   const inputRef = useRef<TextInputInstance>(null);
-  const [initialText] = useState(props.value);
   const nativeText = useRef(props.value);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes an option selection's cleared draft into the uncontrolled native input
+  const [input, setInput] = useState({ text: props.value, version: 0, focus: false });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- replace the uncontrolled native input only for external edits
   useEffect(() => {
-    if (props.value !== "" || nativeText.current === "") return;
-    nativeText.current = "";
-    inputRef.current?.clear();
+    if (nativeText.current === props.value) return;
+    nativeText.current = props.value;
+    if (props.value === "") {
+      inputRef.current?.clear();
+      return;
+    }
+    const focus = focusedRef.current;
+    setInput((previous) => ({ text: props.value, version: previous.version + 1, focus }));
   }, [props.value]);
   const append = (
     key: string,
@@ -199,7 +203,9 @@ export function QuestionAttachments(props: {
       <TextInputWrapper onPaste={paste}>
         <TextInput
           ref={inputRef}
-          defaultValue={initialText}
+          key={input.version}
+          autoFocus={input.focus}
+          defaultValue={input.text}
           multiline={props.question.initialAnswer !== undefined}
           submitBehavior={props.question.initialAnswer !== undefined ? "newline" : undefined}
           editable={!props.disabled}
@@ -215,7 +221,7 @@ export function QuestionAttachments(props: {
             focusedRef.current = false;
             onInputFocusChange?.(false);
           }}
-          placeholder={gt`Or type a custom answer`}
+          placeholder={gt`Write your own answer…`}
           className="min-h-[54px] rounded-2xl border border-input-border bg-input px-3.5 py-3 font-sans text-base text-foreground"
         />
       </TextInputWrapper>

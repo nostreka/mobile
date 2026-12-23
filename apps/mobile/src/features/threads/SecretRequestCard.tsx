@@ -1,3 +1,4 @@
+import { RequestHeading } from "./RequestHeading";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -151,7 +152,8 @@ function PendingSecretRequestForm(props: {
   const link = secretRequestLink(item);
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+    <View className="mb-3 gap-3 rounded-[20px] border border-warning-border bg-card-alt p-4">
+      <RequestHeading icon="key" title={gt`Secret needed`} />
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground" numberOfLines={1}>
           {item.label}
@@ -167,7 +169,6 @@ function PendingSecretRequestForm(props: {
           <Button
             label={gt`Open ${{ host: link.host }}`}
             tone="secondary"
-            fullWidth
             onPress={() => void tryOpenExternalUrl(link.href, "secret-request")}
           />
           {/* A link found in the reason is already shown there. */}
@@ -268,13 +269,20 @@ function PendingSecretRequestForm(props: {
           {error}
         </Text>
       ) : null}
-      <Button
-        label={gt`Save securely`}
-        tone="primary"
-        fullWidth
-        disabled={submitting || !canSave}
-        onPress={() => save(values)}
-      />
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          label={gt`Save`}
+          tone="primary"
+          disabled={submitting || !canSave}
+          onPress={() => save(values)}
+        />
+        <Button
+          label={gt({ context: "verb, refuses the secret request" })`Decline`}
+          tone="secondary"
+          disabled={submitting}
+          onPress={() => void send({ type: "decline" })}
+        />
+      </View>
       <View className="flex-row items-center justify-between gap-2">
         <Pressable
           accessibilityRole="button"
@@ -291,12 +299,6 @@ function PendingSecretRequestForm(props: {
             {secretRequestPrivacyLabel(item, m)}
           </Text>
         </Pressable>
-        <Button
-          label={gt({ context: "verb, refuses the secret request" })`Decline`}
-          tone="text"
-          disabled={submitting}
-          onPress={() => void send({ type: "decline" })}
-        />
       </View>
     </View>
   );

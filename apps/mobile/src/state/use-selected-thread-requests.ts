@@ -64,15 +64,17 @@ import { readEnvironmentScope } from "./session";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
 
-const userInputDraftsByRequestKeyAtom = Atom.make<
-  Record<string, Record<string, PendingUserInputDraftAnswer>>
->({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
+export type QuestionDraft = PendingUserInputDraftAnswer & { readonly displaced?: string };
+
+const userInputDraftsByRequestKeyAtom = Atom.make<Record<string, Record<string, QuestionDraft>>>(
+  {},
+).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
 
 // Writes start from the suggested answer the user was looking at.
 function seededDraft(
-  drafts: Record<string, PendingUserInputDraftAnswer> | undefined,
+  drafts: Record<string, QuestionDraft> | undefined,
   question: ThreadUserInputQuestion,
-): PendingUserInputDraftAnswer | undefined {
+): QuestionDraft | undefined {
   return seedUserInputDraftAnswers([question], drafts ?? {})[question.id];
 }
 
@@ -80,19 +82,22 @@ function setUserInputDraftOption(
   requestKey: string,
   question: ThreadUserInputQuestion,
   value: string,
-): void {
+) {
   const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
+  const draft = seededDraft(current[requestKey], question);
+  const next = togglePendingUserInputOptionSelection(question, draft, value);
+  if (next === draft) return;
+  const displaced = draft?.customAnswer || draft?.displaced;
+  const answer = displaced
+    ? next.selectedOptionValues
+      ? { ...next, displaced }
+      : { customAnswer: displaced }
+    : next;
   appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
     ...current,
-    [requestKey]: {
-      ...current[requestKey],
-      [question.id]: togglePendingUserInputOptionSelection(
-        question,
-        seededDraft(current[requestKey], question),
-        value,
-      ),
-    },
+    [requestKey]: { ...current[requestKey], [question.id]: answer },
   });
+  return next.selectedOptionValues;
 }
 
 function setUserInputDraftCustomAnswer(
@@ -283,7 +288,7 @@ export function useSelectedThreadRequests() {
           ] ?? {},
         )
       : {};
-  const activePendingUserInputDrafts =
+  const activePendingUserInputDrafts: Record<string, QuestionDraft> =
     activePendingUserInput && selectedThreadShell
       ? Object.fromEntries(
           activePendingUserInput.questions.map((question) => {
@@ -363,7 +368,7 @@ export function useSelectedThreadRequests() {
         return;
       }
     }
-    setUserInputDraftOption(requestKey, question, value);
+    return setUserInputDraftOption(requestKey, question, value);
   };
 
   const onChangeUserInputCustomAnswer = (
