@@ -14738,9 +14738,9 @@
   "f19371e233ca636e": ["Ausgabe: ", ["output"]],
   "65b18ad3bdc702fc": ["Nicht gezählt: ", ["runs"]],
   "a0e99fcb73a5e9cb": ["Tet, wartet auf dich: ", ["count"]],
-  "cc61c0e08d01bcfe": "All",
-  "cf89c8609f7d9be1": "Questions",
-  "8e87a705b94895b2": "Running",
+  "cc61c0e08d01bcfe": "Alle",
+  "cf89c8609f7d9be1": "Fragen",
+  "8e87a705b94895b2": "Aktiv",
   "5b9154fee8724f8e": ["Nach Space filtern, ausgewählt: ", ["count"]],
   "7d29db2efa6a312f": "Nach Space filtern",
   "b13d4eab309d1053": "Alle Spaces",
@@ -14751,7 +14751,7 @@
   "53a8473c6782e4a9": "No threads",
   "a400c4040bb2a105": "Approval",
   "cd510d9826cff631": "Frage",
-  "33db9717f03232b4": "Unread",
+  "33db9717f03232b4": "Ungelesen",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
   "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
@@ -14847,12 +14847,6 @@
     " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei Nostreka Connect ab und wieder an."
   ],
   "a616cfead89d0c53": "Wird entfernt, wenn du dich von Nostreka Connect abmeldest oder das Konto wechselst.",
-  "31e84ab7d3cfd6d3": "Alle Computer sind offline. Verbinde dich erneut, um die gespeicherten Threads zu aktualisieren.",
-  "27d1046c3f9b5881": [
-    "Offline · ",
-    ["computers"],
-    "\nVerbinde dich erneut, um die gespeicherten Threads zu aktualisieren."
-  ],
   "d8072d71df885321": "Anmeldung konnte nicht abgeschlossen werden",
   "1392046079c7eb11": "Starte sie unter „Integrationen“ erneut.",
   "08262e0f065292dc": "Anfrage an Tet konnte nicht gesendet werden",
@@ -15104,5 +15098,17 @@
   "1c4d1a7ae7db0cec": "Zurück zu Tet",
   "c7278fe7aa192001": "Die Unterhaltung hat sich geändert. Öffne sie vor dem Senden erneut.",
   "fe84ec9b0299a2e9": "An Agent senden",
-  "4bffb36b35a74d00": "An Helfer senden"
+  "4bffb36b35a74d00": "An Helfer senden",
+  "36c258eec7481a28": "Computer schläft",
+  "98a7d6cc921ac549": ["gespeichert vor ", ["time"]],
+  "b019cd43ab26c8be": ["Nichts gefunden in ", ["space"]],
+  "319986eaba54af67": "Erneut verbinden",
+  "28d8001318e60084": "Einige Threads sind gespeicherte Kopien.",
+  "c5e2d8faee2641e3": "Neu",
+  "433b150a6fee4977": "Entwurf löschen?",
+  "380e51464fa1ef66": ["In ", ["space"], " suchen"],
+  "f308027f3cb66bcf": "Nichts Neues",
+  "827c122075400c43": "Alle Spaces durchsuchen",
+  "f772da37265065b9": "Alle Computer sind offline.",
+  "f494fe53a343f100": ["Offline · ", ["computers"]]
 }

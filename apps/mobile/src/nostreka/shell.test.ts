@@ -59,11 +59,11 @@ it("orders work across hosts, excludes only Tet's matching pair and counts live 
     [{ environmentId: b, threadId: ask.id }],
     state,
   );
-  const all = timeline(threads, "all", "", state);
+  const all = timeline(threads, "all", state);
   expect([all.questions, all.running]).toEqual([1, 1]);
-  expect(all.rows.map((row) => row.value)).toEqual(["running", "questions", "offline"]);
-  expect(timeline(threads, "questions", "", state).rows.map((row) => row.thread)).toEqual([ask]);
-  expect(timeline(threads, "running", "", state).rows.map((row) => row.thread)).toEqual([run]);
+  expect(all.rows.map((row) => row.value)).toEqual(["running", "questions", null]);
+  expect(timeline(threads, "questions", state).rows.map((row) => row.thread)).toEqual([ask]);
+  expect(timeline(threads, "running", state).rows.map((row) => row.thread)).toEqual([run]);
 });
 
 it("counts a running question in both filters while searching only live computers", () => {
@@ -76,11 +76,61 @@ it("counts a running question in both filters while searching only live computer
     hasPendingUserInput: true,
   });
   for (const filter of ["questions", "running"] as const) {
-    const list = timeline([thread], filter, "", state);
+    const list = timeline([thread], filter, state);
     expect([list.questions, list.running, list.rows.length]).toEqual([1, 1, 1]);
   }
   expect(liveSearchHosts(["sleeping", "awake"], state)).toEqual(["awake"]);
   expect(visibleHostThreads([thread], null, state)).toEqual([]);
+});
+
+it("lists unseen results as new, drops a failure once seen and names a usage limit", () => {
+  const thread = (id: string, over: Partial<Parameters<typeof makeThreadShellFixture>[0]>) =>
+    makeThreadShellFixture({
+      id: ThreadId.make(id),
+      environmentId: EnvironmentId.make("a"),
+      ...over,
+    });
+  const at = "2026-01-01T10:00:00Z";
+  const run = (status: "failed" | "completed") => ({
+    ...makeThreadShellFixture().latestRun!,
+    status,
+    requestedAt: at,
+    startedAt: at,
+    completedAt: at,
+  });
+  const failed = (lastErrorClass?: "usage_limit") => ({
+    ...makeThreadShellFixture().runtime!,
+    status: "failed" as const,
+    ...(lastErrorClass ? { lastErrorClass } : {}),
+  });
+  const before = "2026-01-01T09:00:00Z";
+  const after = "2026-01-01T11:00:00Z";
+  const threads = [
+    thread("done", { latestRun: run("completed"), lastVisitedAt: before }),
+    thread("failed", { latestRun: run("failed"), runtime: failed(), lastVisitedAt: before }),
+    thread("seen", { latestRun: run("failed"), runtime: failed(), lastVisitedAt: after }),
+    thread("limit", {
+      latestRun: run("failed"),
+      runtime: failed("usage_limit"),
+      lastVisitedAt: after,
+    }),
+  ];
+  const all = timeline(threads, "all", () => "live");
+  const value = Object.fromEntries(all.rows.map((row) => [row.thread.id, row.value]));
+  expect(value).toEqual({ done: "unread", failed: "failed", seen: null, limit: "limited" });
+  expect(all.new).toBe(2);
+});
+
+it("keeps a cached question under Questions while its computer is away", () => {
+  const thread = makeThreadShellFixture({
+    environmentId: EnvironmentId.make("asleep"),
+    connectionPhase: "offline",
+    hasPendingUserInput: true,
+    remoteWorking: true,
+  });
+  const list = timeline([thread], "questions", () => "cached");
+  expect([list.questions, list.running]).toEqual([1, 0]);
+  expect(list.rows).toMatchObject([{ value: "questions", offline: true }]);
 });
 
 it("names only the affected computer in a partial timeline and distinguishes all offline", () => {
@@ -89,11 +139,9 @@ it("names only the affected computer in a partial timeline and distinguishes all
     { environmentId: "b", environmentLabel: "Home", displayUrl: "host:13773" },
   ];
   expect(timelineOfflineNotice(hosts, (id) => (id === "a" ? "live" : "expired"))).toBe(
-    "Offline · Home\nReconnect to refresh cached threads.",
+    "Offline · Home",
   );
-  expect(timelineOfflineNotice(hosts, () => "cached")).toBe(
-    "All computers are offline. Reconnect to refresh cached threads.",
-  );
+  expect(timelineOfflineNotice(hosts, () => "cached")).toBe("All computers are offline.");
   expect(timelineOfflineNotice(hosts, () => "live")).toBeNull();
   const sameName = hosts.map((host) => ({ ...host, environmentLabel: "hephaistos" }));
   expect(timelineOfflineNotice(sameName, (id) => (id === "a" ? "live" : "cached"))).toContain(
@@ -274,7 +322,7 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
     },
     Date.parse("2026-01-01T00:30:00Z"),
   );
-  const list = timeline([added], "questions", "", () => "live", undefined, items);
+  const list = timeline([added], "questions", () => "live", undefined, items);
   expect(list.questions).toBe(list.rows.length + list.waiting.length);
   expect(
     list.waiting.map(({ kind, spaceId, masked, title }) => [kind, spaceId, masked, title]),
@@ -284,10 +332,8 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
     ["action", "secret", true, undefined],
     ["decision", "secret", true, undefined],
   ]);
-  // An offline host cannot show its question, so Tet still does.
-  expect(timeline([added], "questions", "", () => "cached", undefined, items).waiting).toHaveLength(
-    5,
-  );
+  // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
+  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(4);
 });
 
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {

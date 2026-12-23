@@ -14686,9 +14686,9 @@
   "f19371e233ca636e": ["Saída: ", ["output"]],
   "65b18ad3bdc702fc": ["Sem medição: ", ["runs"]],
   "a0e99fcb73a5e9cb": ["Tet, aguardando você: ", ["count"]],
-  "cc61c0e08d01bcfe": "All",
-  "cf89c8609f7d9be1": "Questions",
-  "8e87a705b94895b2": "Running",
+  "cc61c0e08d01bcfe": "Todas",
+  "cf89c8609f7d9be1": "Perguntas",
+  "8e87a705b94895b2": "Em curso",
   "5b9154fee8724f8e": ["Filtrar por Space, selecionados: ", ["count"]],
   "7d29db2efa6a312f": "Filtrar por Space",
   "b13d4eab309d1053": "Todos os Spaces",
@@ -14699,7 +14699,7 @@
   "53a8473c6782e4a9": "No threads",
   "a400c4040bb2a105": "Approval",
   "cd510d9826cff631": "Pergunta",
-  "33db9717f03232b4": "Unread",
+  "33db9717f03232b4": "Não lida",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
   "449d7c48b8113f6a": "Hoje",
   "481c4287ed5320ed": "Ontem",
@@ -14787,12 +14787,6 @@
     " não aceitou o login deste dispositivo. Tente novamente ou saia do Nostreka Connect e faça login novamente."
   ],
   "a616cfead89d0c53": "Removido quando você sai do Nostreka Connect ou troca de conta.",
-  "31e84ab7d3cfd6d3": "Todos os computadores estão offline. Reconecte-se para atualizar as conversas salvas.",
-  "27d1046c3f9b5881": [
-    "Offline · ",
-    ["computers"],
-    "\nReconecte-se para atualizar as conversas salvas."
-  ],
   "d8072d71df885321": "Não foi possível concluir o login",
   "1392046079c7eb11": "Comece de novo em Integrações.",
   "08262e0f065292dc": "Não foi possível enviar a solicitação ao Tet",
@@ -15044,5 +15038,17 @@
   "1c4d1a7ae7db0cec": "Voltar para Tet",
   "c7278fe7aa192001": "A conversa mudou. Abra-a novamente antes de enviar.",
   "fe84ec9b0299a2e9": "Enviar ao agente",
-  "4bffb36b35a74d00": "Enviar ao assistente"
+  "4bffb36b35a74d00": "Enviar ao assistente",
+  "36c258eec7481a28": "Computador em repouso",
+  "98a7d6cc921ac549": ["salvo há ", ["time"]],
+  "b019cd43ab26c8be": ["Nada encontrado em ", ["space"]],
+  "319986eaba54af67": "Tentar reconectar",
+  "28d8001318e60084": "Algumas conversas são cópias salvas.",
+  "c5e2d8faee2641e3": "Novo",
+  "433b150a6fee4977": "Excluir rascunho?",
+  "380e51464fa1ef66": ["Buscar em ", ["space"]],
+  "f308027f3cb66bcf": "Nada de novo",
+  "827c122075400c43": "Buscar em todos os Spaces",
+  "f772da37265065b9": "Todos os computadores estão offline.",
+  "f494fe53a343f100": ["Offline · ", ["computers"]]
 }

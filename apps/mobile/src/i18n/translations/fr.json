@@ -14749,9 +14749,9 @@
   "f19371e233ca636e": ["Sortie : ", ["output"]],
   "65b18ad3bdc702fc": ["Non mesurées : ", ["runs"]],
   "a0e99fcb73a5e9cb": ["Tet, en attente de vous : ", ["count"]],
-  "cc61c0e08d01bcfe": "All",
+  "cc61c0e08d01bcfe": "Tous",
   "cf89c8609f7d9be1": "Questions",
-  "8e87a705b94895b2": "Running",
+  "8e87a705b94895b2": "En cours",
   "5b9154fee8724f8e": ["Filtrer par Space, sélection : ", ["count"]],
   "7d29db2efa6a312f": "Filtrer par Space",
   "b13d4eab309d1053": "Tous les Spaces",
@@ -14762,7 +14762,7 @@
   "53a8473c6782e4a9": "No threads",
   "a400c4040bb2a105": "Approval",
   "cd510d9826cff631": "Question",
-  "33db9717f03232b4": "Unread",
+  "33db9717f03232b4": "Non lu",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
   "449d7c48b8113f6a": "Aujourd’hui",
   "481c4287ed5320ed": "Hier",
@@ -14846,12 +14846,6 @@
     " n’a pas accepté la connexion de cet appareil. Réessayez, ou déconnectez-vous de Nostreka Connect puis reconnectez-vous."
   ],
   "a616cfead89d0c53": "Supprimé lorsque vous vous déconnectez de Nostreka Connect ou changez de compte.",
-  "31e84ab7d3cfd6d3": "Tous les ordinateurs sont hors ligne. Reconnectez-vous pour actualiser les fils enregistrés.",
-  "27d1046c3f9b5881": [
-    "Hors ligne · ",
-    ["computers"],
-    "\nReconnectez-vous pour actualiser les fils enregistrés."
-  ],
   "d8072d71df885321": "Impossible de terminer la connexion",
   "1392046079c7eb11": "Recommencez depuis Intégrations.",
   "08262e0f065292dc": "Impossible d’envoyer la demande à Tet",
@@ -15103,5 +15097,17 @@
   "1c4d1a7ae7db0cec": "Revenir à Tet",
   "c7278fe7aa192001": "La conversation a changé. Rouvrez-la avant d’envoyer.",
   "fe84ec9b0299a2e9": "Envoyer à l’agent",
-  "4bffb36b35a74d00": "Envoyer à l’assistant"
+  "4bffb36b35a74d00": "Envoyer à l’assistant",
+  "36c258eec7481a28": "Ordinateur en veille",
+  "98a7d6cc921ac549": ["enregistré il y a ", ["time"]],
+  "b019cd43ab26c8be": ["Rien trouvé dans ", ["space"]],
+  "319986eaba54af67": "Essayer de se reconnecter",
+  "28d8001318e60084": "Certains fils sont des copies enregistrées.",
+  "c5e2d8faee2641e3": "Nouveau",
+  "433b150a6fee4977": "Supprimer le brouillon ?",
+  "380e51464fa1ef66": ["Rechercher dans ", ["space"]],
+  "f308027f3cb66bcf": "Rien de nouveau",
+  "827c122075400c43": "Rechercher dans tous les Spaces",
+  "f772da37265065b9": "Tous les ordinateurs sont hors ligne.",
+  "f494fe53a343f100": ["Offline · ", ["computers"]]
 }

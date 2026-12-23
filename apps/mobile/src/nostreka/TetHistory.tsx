@@ -160,7 +160,18 @@ async function dateHits(hits: Hit[], signal: AbortSignal, update: (hits: Hit[]) 
   }
 }
 
-export function HistorySearch({ scope, query }: { scope: "tet" | "history"; query: string }) {
+export function HistorySearch({
+  scope,
+  query,
+  spaceIds,
+  onSearchAll,
+}: {
+  scope: "tet" | "history";
+  query: string;
+  /** Limits history to these Spaces; empty means all. Tet's conversation belongs to none. */
+  spaceIds: readonly string[];
+  onSearchAll: () => void;
+}) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const open = useOpenPassage();
@@ -205,6 +216,22 @@ export function HistorySearch({ scope, query }: { scope: "tet" | "history"; quer
       );
     return () => controller.abort();
   }, [scope, grant, sent, query, key]);
+  const spaceOfHit = (ref: PassageRef) => {
+    if (ref.source === "seszat" && scope !== "tet") return spaceOf(ref.environmentId, ref.threadId);
+    const id =
+      scope === "tet"
+        ? "personal"
+        : ref.source === "library"
+          ? catalog?.files?.find((f) => f.id === ref.threadId)?.spaceId
+          : catalog?.history?.find(
+              (row) => row.ref.source === ref.source && sameThread(row.ref, ref),
+            )?.spaceId;
+    return catalog?.spaces.find((space) => space.id === id);
+  };
+  const filtered = scope === "history" && spaceIds.length > 0;
+  const hits = (result?.hits ?? []).filter(
+    ({ ref }) => !filtered || spaceIds.includes(spaceOfHit(ref)?.id ?? ""),
+  );
   const message =
     grant !== "online"
       ? grant === "none"
@@ -216,7 +243,7 @@ export function HistorySearch({ scope, query }: { scope: "tet" | "history"; quer
           ? gt`Searching…`
           : result === null
             ? gt`Could not load data.`
-            : !result.hits.length
+            : !hits.length
               ? gt`No results`
               : null;
   return (
@@ -227,6 +254,9 @@ export function HistorySearch({ scope, query }: { scope: "tet" | "history"; quer
     >
       {message && <Text style={{ color: colors.muted }}>{message}</Text>}
       {result === null && <Action label={gt`Try again`} onPress={() => retry(version + 1)} />}
+      {grant === "online" && result && filtered && !hits.length ? (
+        <Action label={gt`Search all Spaces`} onPress={onSearchAll} />
+      ) : null}
       {grant === "online" && result && (
         <>
           {result.partial && (
@@ -237,19 +267,8 @@ export function HistorySearch({ scope, query }: { scope: "tet" | "history"; quer
               {gap}
             </Text>
           ))}
-          {result.hits.map(({ ref, title, text, createdAt }) => {
-            const id =
-              scope === "tet"
-                ? "personal"
-                : ref.source === "library"
-                  ? catalog?.files?.find((f) => f.id === ref.threadId)?.spaceId
-                  : catalog?.history?.find(
-                      (row) => row.ref.source === ref.source && sameThread(row.ref, ref),
-                    )?.spaceId;
-            const space =
-              ref.source === "seszat" && scope !== "tet"
-                ? spaceOf(ref.environmentId, ref.threadId)
-                : catalog?.spaces.find((s) => s.id === id);
+          {hits.map(({ ref, title, text, createdAt }) => {
+            const space = spaceOfHit(ref);
             const masked =
               !space ||
               space.visibleToOthers === false ||

@@ -32,7 +32,9 @@ import {
 export function ThreadUndoNotice(props: {
   readonly visible: boolean;
   readonly onOpenThread: OpenThread;
-  readonly onClearanceChange: (clearance: number) => void;
+  readonly onClearanceChange?: (clearance: number) => void;
+  /** Distance from the bottom of a list that already ends above the bars. */
+  readonly bottom?: number;
   /** Shown in place of the load pill and undo toast while selecting threads. */
   readonly selectionBar?: ReactNode;
 }) {
@@ -71,7 +73,7 @@ export function ThreadUndoNotice(props: {
     rootMetrics?.hasHinge &&
     rootMetrics.horizontalSizeClass === "compact" &&
     threadsTab?.searchMode === "resting";
-  const bottom =
+  const barsBottom =
     Platform.OS === "ios"
       ? foldedResting
         ? // Sit level with the rail's tab pill, which floats inside the bottom safe area.
@@ -96,9 +98,10 @@ export function ThreadUndoNotice(props: {
       : floatingTabsEnabled && keyboardHeight === 0
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
+  const bottom = props.bottom ?? barsBottom;
   const reportClearance = (measuredHeight?: number) => {
     const height = measuredHeight ?? pillHeight.current;
-    props.onClearanceChange(height === null ? 0 : bottom + height + 8);
+    props.onClearanceChange?.(height === null ? 0 : bottom + height + 8);
   };
   const noticeCount = notice?.count ?? 1;
   const undoMessage =

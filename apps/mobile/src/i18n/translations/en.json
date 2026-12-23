@@ -14567,8 +14567,6 @@
     " did not accept this device's sign-in. Retry, or sign out of Nostreka Connect and sign in again."
   ],
   "a616cfead89d0c53": "Removed when you sign out of Nostreka Connect or switch accounts.",
-  "31e84ab7d3cfd6d3": "All computers are offline. Reconnect to refresh cached threads.",
-  "27d1046c3f9b5881": ["Offline · ", ["computers"], "\nReconnect to refresh cached threads."],
   "d8072d71df885321": "Could not finish the sign-in",
   "1392046079c7eb11": "Start it again from Integrations.",
   "08262e0f065292dc": "Could not send the request to Tet",
@@ -14820,5 +14818,17 @@
   "1c4d1a7ae7db0cec": "Back to Tet",
   "c7278fe7aa192001": "The conversation changed. Reopen it before sending.",
   "fe84ec9b0299a2e9": "Send to agent",
-  "4bffb36b35a74d00": "Send to helper"
+  "4bffb36b35a74d00": "Send to helper",
+  "36c258eec7481a28": "Computer asleep",
+  "98a7d6cc921ac549": ["saved ", ["time"], " ago"],
+  "b019cd43ab26c8be": ["Nothing found in ", ["space"]],
+  "319986eaba54af67": "Try to reconnect",
+  "28d8001318e60084": "Some threads are saved copies.",
+  "c5e2d8faee2641e3": "New",
+  "433b150a6fee4977": "Delete draft?",
+  "380e51464fa1ef66": ["Search in ", ["space"]],
+  "f308027f3cb66bcf": "Nothing new",
+  "827c122075400c43": "Search all Spaces",
+  "f772da37265065b9": "All computers are offline.",
+  "f494fe53a343f100": ["Offline · ", ["computers"]]
 }

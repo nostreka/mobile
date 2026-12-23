@@ -3,10 +3,12 @@ import { useLandscapeColors } from "./Landscape";
 
 export function Action({
   label,
+  accessibilityLabel,
   onPress,
   disabled,
 }: {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
 }) {
@@ -14,6 +16,7 @@ export function Action({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
       style={styles.action}

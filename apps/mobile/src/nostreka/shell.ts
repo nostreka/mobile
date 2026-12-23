@@ -2,10 +2,12 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import {
   hasUnseenCompletion,
-  resolveThreadListStatus,
+  resolveThreadListRowStatus,
+  resolveThreadRequest,
 } from "@t3tools/client-runtime/state/thread-status";
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
@@ -94,8 +96,7 @@ export function timelineOfflineNotice(
 ) {
   const offline = hosts.filter((host) => state(host.environmentId) !== "live");
   if (!offline.length) return null;
-  if (offline.length === hosts.length)
-    return resolve(msg("All computers are offline. Reconnect to refresh cached threads."));
+  if (offline.length === hosts.length) return resolve(msg("All computers are offline."));
   const computers = offline
     .map((host) => {
       const label = host.environmentLabel;
@@ -106,57 +107,69 @@ export function timelineOfflineNotice(
         : label;
     })
     .join(", ");
-  return resolve(msg`Offline · ${{ computers }}\nReconnect to refresh cached threads.`);
+  return resolve(msg`Offline · ${{ computers }}`);
 }
 
-export type TimelineFilter = "all" | "questions" | "running";
-export function timeline(
-  threads: readonly (EnvironmentThreadShell & { readonly pendingSend?: boolean })[],
-  filter: TimelineFilter,
-  query: string,
+type TimelineThread = EnvironmentThreadShell & { readonly pendingSend?: boolean };
+
+/** What a thread's row says, in the list and in search. */
+export function timelineRow(
+  thread: TimelineThread,
   state: (id: string) => ReadingState,
   isPrivate: (environmentId: string, threadId: string) => boolean = () => false,
+) {
+  // The row names a lost connection on its own, so it must not hide the thread's state.
+  const status = resolveThreadListRowStatus({ ...thread, connectionPhase: "connected" });
+  const date = resolveThreadActivityTimestamp(thread) ?? thread.updatedAt;
+  const pending = thread.pendingSend === true;
+  const live = state(thread.environmentId) === "live";
+  const questions = !pending && resolveThreadRequest(thread) !== null;
+  // Nobody can tell whether an unreachable computer still works on it.
+  const running =
+    !pending &&
+    live &&
+    (thread.remoteWorking || threadRuntimeIsActive(thread.runtime) || status === "waiting");
+  const fresh =
+    !pending &&
+    !questions &&
+    !running &&
+    (hasUnseenCompletion(thread) || hasUnseenRunFailure(thread));
+  const value = pending
+    ? "pending"
+    : questions
+      ? "questions"
+      : running
+        ? "running"
+        : status === "failed" || status === "limited"
+          ? status
+          : fresh
+            ? "unread"
+            : null;
+  return {
+    thread,
+    date,
+    time: Date.parse(date),
+    value,
+    questions,
+    running,
+    new: fresh,
+    offline: !pending && !live,
+    masked: isPrivate(thread.environmentId, thread.id),
+  } as const;
+}
+export type TimelineRow = ReturnType<typeof timelineRow>;
+
+export type TimelineFilter = "all" | "new" | "running" | "questions";
+export function timeline(
+  threads: readonly TimelineThread[],
+  filter: TimelineFilter,
+  state: (id: string) => ReadingState,
+  isPrivate?: (environmentId: string, threadId: string) => boolean,
   tetItems: readonly TetWaitingItem[] = [],
 ) {
-  const search = query.trim().toLocaleLowerCase();
   const rows = threads
-    .filter(
-      (thread) =>
-        !thread.archivedAt &&
-        (!search ||
-          (thread.title.toLocaleLowerCase().includes(search) &&
-            !isPrivate(thread.environmentId, thread.id))),
-    )
-    .map((thread) => {
-      const status = resolveThreadListStatus(thread);
-      const date = resolveThreadActivityTimestamp(thread) ?? thread.updatedAt;
-      const live = state(thread.environmentId) === "live";
-      const questions =
-        live &&
-        (status === "input" ||
-          status === "approval" ||
-          status === "action" ||
-          status === "request");
-      const running =
-        !thread.pendingSend &&
-        live &&
-        (thread.remoteWorking || threadRuntimeIsActive(thread.runtime) || status === "waiting");
-      const value = thread.pendingSend
-        ? "pending"
-        : !live
-          ? "offline"
-          : questions
-            ? "questions"
-            : running
-              ? "running"
-              : status === "failed" || status === "limited"
-                ? "failed"
-                : hasUnseenCompletion(thread)
-                  ? "unread"
-                  : null;
-      const masked = isPrivate(thread.environmentId, thread.id);
-      return { thread, date, time: Date.parse(date), value, questions, running, masked } as const;
-    });
+    .filter((thread) => !thread.archivedAt)
+    .map((thread) => timelineRow(thread, state, isPrivate));
   const asking = rows.filter((row) => row.questions);
   // A helper the person added to Threads asks from its own row.
   const waiting = tetItems.filter(
@@ -171,6 +184,7 @@ export function timeline(
     waiting,
     questions: asking.length + waiting.length,
     running: rows.filter((row) => row.running).length,
+    new: rows.filter((row) => row.new).length,
     rows: rows.filter((row) => filter === "all" || row[filter]).sort((a, b) => b.time - a.time),
   };
 }

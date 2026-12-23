@@ -126,14 +126,6 @@ function IconMenu({
   );
 }
 
-export function FilesLink({ spaceId }: { spaceId: string }) {
-  const navigation = useNavigation();
-  const gt = useGT();
-  return (
-    <Action label={gt`Files`} onPress={() => navigation.navigate("SpaceFiles", { spaceId })} />
-  );
-}
-
 interface Notice {
   readonly text: string;
   readonly problem?: boolean;

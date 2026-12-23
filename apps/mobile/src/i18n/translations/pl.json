@@ -15836,7 +15836,7 @@
   "a400c4040bb2a105": "Do zatwierdzenia",
   "cd510d9826cff631": "Pytanie",
   "33db9717f03232b4": "Nieprzeczytane",
-  "ca2dbffc58db3479": ["Offline · zapisano ", ["time"]],
+  "ca2dbffc58db3479": ["Offline · zapisano ", ["time"], " temu"],
   "449d7c48b8113f6a": "Dzisiaj",
   "481c4287ed5320ed": "Wczoraj",
   "4ad878e8511ebf78": "Prywatny wątek",
@@ -15927,12 +15927,6 @@
     " nie zaakceptowała logowania z tego urządzenia. Spróbuj ponownie albo wyloguj się z Nostreka Connect i zaloguj się ponownie."
   ],
   "a616cfead89d0c53": "Po wylogowaniu z Nostreka Connect lub zmianie konta ta trasa zostanie usunięta.",
-  "31e84ab7d3cfd6d3": "Wszystkie komputery są offline. Połącz się ponownie, żeby odświeżyć zapisane wątki.",
-  "27d1046c3f9b5881": [
-    "Offline · ",
-    ["computers"],
-    "\nPołącz się ponownie, żeby odświeżyć zapisane wątki."
-  ],
   "d8072d71df885321": "Nie udało się dokończyć logowania",
   "1392046079c7eb11": "Zacznij je od nowa w Integracjach.",
   "08262e0f065292dc": "Nie udało się wysłać prośby do Teta",
@@ -16196,5 +16190,17 @@
   "1c4d1a7ae7db0cec": "Wróć do Teta",
   "c7278fe7aa192001": "Rozmowa się zmieniła. Sprawdź ją przed wysłaniem.",
   "fe84ec9b0299a2e9": "Wyślij do agenta",
-  "4bffb36b35a74d00": "Wyślij do pomocnika"
+  "4bffb36b35a74d00": "Wyślij do pomocnika",
+  "36c258eec7481a28": "Komputer śpi",
+  "98a7d6cc921ac549": ["zapisano ", ["time"], " temu"],
+  "b019cd43ab26c8be": ["Nic nie znaleziono w: ", ["space"]],
+  "319986eaba54af67": "Połącz ponownie",
+  "28d8001318e60084": "Część wątków to zapisane kopie.",
+  "c5e2d8faee2641e3": "Nowe",
+  "433b150a6fee4977": "Usunąć szkic?",
+  "380e51464fa1ef66": ["Szukaj w: ", ["space"]],
+  "f308027f3cb66bcf": "Nic nowego",
+  "827c122075400c43": "Szukaj we wszystkich Spaces",
+  "f772da37265065b9": "Wszystkie komputery są offline.",
+  "f494fe53a343f100": ["Offline · ", ["computers"]]
 }

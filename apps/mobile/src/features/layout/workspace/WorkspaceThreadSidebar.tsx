@@ -1,21 +1,8 @@
-import { Timeline } from "../../../nostreka/Timeline";
-import type {
-  EnvironmentProject,
-  EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+import { useNavigationState } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useNavigation, useNavigationState } from "@react-navigation/native";
-import { use } from "react";
 
 import { scopedThreadKey } from "../../../lib/scopedEntities";
-import { uuidv4 } from "../../../lib/uuid";
-import { NativeWorkspaceTabActivityContext } from "../../../native/v5-workspace-context";
-import { usePendingTaskListActions } from "../../home/usePendingTaskListActions";
-import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../adaptive-workspace-context";
-import { openSettings } from "../../settings/settings-navigation";
-import { ThreadNavigationSidebar } from "../../threads/ThreadNavigationSidebar";
-import { useOpenThreadPullRequests } from "../../threads/use-open-thread-pull-requests";
-import { useSelectWorkspaceDetail } from "./useSelectWorkspaceDetail";
+import { Timeline } from "../../../nostreka/Timeline";
 
 type Route = { readonly name: string; readonly params?: object };
 
@@ -44,64 +31,5 @@ function selectedThreadKey(state: { readonly index: number; readonly routes: rea
 
 /** The thread list in the workspace's sidebar column. */
 export function WorkspaceThreadSidebar() {
-  return (
-    <Timeline
-      sidebar
-      renderSearch={(query, onChange) => <SidebarSearch query={query} onChange={onChange} />}
-    />
-  );
-}
-
-function SidebarSearch({ query, onChange }: { query: string; onChange: (value: string) => void }) {
-  const navigation = useNavigation();
-  const { layout, revealPrimarySidebar, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
-  const { panes } = useWorkspacePaneState();
-  const selectDetail = useSelectWorkspaceDetail();
-  const openThreadPullRequests = useOpenThreadPullRequests();
-  const selectedThread = useNavigationState(selectedThreadKey);
-  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) =>
-    selectDetail({ name: "Thread", params });
-  const { openPendingTask } = usePendingTaskListActions(selectThreadRoute);
-  // A retained Android tab pane keeps this list mounted while another tab is shown.
-  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
-  return (
-    <ThreadNavigationSidebar
-      width={layout.listPaneWidth ?? 0}
-      visible={panes.primarySidebarVisible && tabActive}
-      onRequestVisibility={revealPrimarySidebar}
-      selectedThreadKey={selectedThread}
-      onOpenSettings={() => openWorkspaceTab("settings")}
-      onOpenEnvironmentSettings={() => openSettings(navigation, "SettingsEnvironments")}
-      onNewThreadInProject={(project: EnvironmentProject) =>
-        selectThreadRoute({
-          draft: {
-            requestId: uuidv4(),
-            environmentId: String(project.environmentId),
-            projectless: true,
-          },
-        })
-      }
-      onNewThreadOnBranch={(thread: EnvironmentThreadShell) =>
-        selectThreadRoute({
-          draft: {
-            requestId: uuidv4(),
-            environmentId: String(thread.environmentId),
-            projectless: true,
-          },
-        })
-      }
-      onOpenPendingTask={openPendingTask}
-      onSelectThread={(thread) =>
-        selectThreadRoute({
-          environmentId: String(thread.environmentId),
-          threadId: String(thread.id),
-        })
-      }
-      onOpenThread={selectThreadRoute}
-      onOpenThreadPullRequests={openThreadPullRequests}
-      inlineSearch
-      onSearchQueryChange={onChange}
-      searchQuery={query}
-    />
-  );
+  return <Timeline sidebar selectedThreadKey={useNavigationState(selectedThreadKey)} />;
 }
