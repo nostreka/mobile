@@ -53,7 +53,7 @@ export function DraftPermissions(props: {
       }}
     >
       <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
-        <SymbolView name="exclamationmark.shield" size={17} tintColor={colors.muted} />
+        <SymbolView name="shield" size={17} tintColor={colors.muted} />
         <Text
           numberOfLines={1}
           style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
