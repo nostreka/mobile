@@ -1,0 +1,136 @@
+import { isThreadMoveMessage, type MessageId, type RunId } from "@t3tools/contracts";
+import { msg, part, plural } from "gt-i18n";
+import * as DateTime from "effect/DateTime";
+
+import { resolveUserMessagePresentation } from "../userMessage.ts";
+import type { ThreadStructure } from "./models.ts";
+
+export interface IncomingMessage {
+  readonly id: MessageId;
+  /** When it reached the thread, in epoch milliseconds. */
+  readonly at: number;
+}
+
+export interface IncomingMessages {
+  readonly messages: ReadonlyArray<IncomingMessage>;
+  /** The oldest loaded entry, of any kind; earlier ones may still load. */
+  readonly oldestAt: number | null;
+}
+
+/** The time a person spent away from a thread, in epoch milliseconds. */
+export interface ThreadAbsence {
+  readonly since: number;
+  /** Their return. What arrives later they watch arrive. */
+  readonly until: number;
+}
+
+export interface NewMessages {
+  readonly id: MessageId;
+  readonly count: number;
+  /** Earlier history that has not loaded can hold more of them. */
+  readonly more: boolean;
+}
+
+export const NO_INCOMING_MESSAGES: IncomingMessages = { messages: [], oldestAt: null };
+
+const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+]);
+
+/**
+ * What others said in the thread: finished answers, and messages from agents and other people.
+ * Not the person's own words, scheduled prompts, steps, or remarks an agent makes while it works.
+ */
+export function resolveIncomingMessages(
+  projection: Pick<ThreadStructure, "thread" | "runs" | "messages" | "visibleTurnItems">,
+): IncomingMessages {
+  const runs = new Map(projection.runs.map((run) => [run.id, run]));
+  const messages = new Map(projection.messages.map((message) => [message.id, message]));
+  const waiting = new Set(
+    projection.runs
+      .filter((run) => run.status === "queued" || (run.status === "cancelled" && !run.startedAt))
+      .map((run) => run.userMessageId),
+  );
+  const items = projection.visibleTurnItems
+    .filter((row) => row.sourceThreadId === projection.thread.id)
+    .map((row) => row.item);
+  const answers = new Map<RunId, MessageId>();
+  for (const item of items) {
+    if (item.type === "assistant_message" && item.runId !== null)
+      answers.set(item.runId, item.messageId);
+  }
+  const incoming = new Map<MessageId, IncomingMessage>();
+  for (const item of items) {
+    if (item.type === "assistant_message") {
+      if (item.streaming) continue;
+      const run = item.runId === null ? undefined : runs.get(item.runId);
+      const ended = run !== undefined && !ACTIVE_RUN_STATUSES.has(run.status);
+      const isAnswer = ended && answers.get(run.id) === item.messageId;
+      // While the turn runs, only a marked answer is known not to become part of its work.
+      const isMarked = item.delivery === "async" || (!ended && isAnswerPhase(item.phase));
+      if (run !== undefined && !isAnswer && !isMarked) continue;
+      // The host counts an answer as unread from the end of its turn.
+      const at = (isAnswer && run?.completedAt) || item.completedAt || item.startedAt;
+      if (at) incoming.set(item.messageId, { id: item.messageId, at: DateTime.toEpochMillis(at) });
+    } else if (
+      item.type === "user_message" &&
+      !waiting.has(item.messageId) &&
+      !isThreadMoveMessage({ id: item.messageId, linkedSender: item.linkedSender })
+    ) {
+      const message = messages.get(item.messageId);
+      const { attribution } = resolveUserMessagePresentation({
+        ...item,
+        id: item.messageId,
+        role: "user",
+      });
+      const fromOthers =
+        attribution === "guest" ||
+        attribution === "agent" ||
+        (attribution === null && message?.senderSubject !== undefined);
+      const at = message?.createdAt ?? item.startedAt;
+      if (fromOthers && at)
+        incoming.set(item.messageId, { id: item.messageId, at: DateTime.toEpochMillis(at) });
+    }
+  }
+  const oldest = items.find((item) => item.startedAt !== null)?.startedAt;
+  return {
+    messages: [...incoming.values()],
+    oldestAt: oldest ? DateTime.toEpochMillis(oldest) : null,
+  };
+}
+
+const isAnswerPhase = (phase: string | undefined) =>
+  phase === "final_answer" || phase === "partial_answer";
+
+export function newMessagesSince(
+  { messages, oldestAt }: IncomingMessages,
+  { since, until }: ThreadAbsence,
+  hasMoreHistory: boolean,
+): NewMessages | null {
+  const missed = messages.filter(({ at }) => at > since && at <= until);
+  const first = missed[0];
+  if (first === undefined) return null;
+  return {
+    id: first.id,
+    count: missed.length,
+    more: hasMoreHistory && oldestAt !== null && oldestAt > since,
+  };
+}
+
+export const newMessagesLabel = ({ count, more }: NewMessages) =>
+  more
+    ? msg`${plural(
+        { count },
+        {
+          one: part`More than ${{ count }} new message`,
+          other: part`More than ${{ count }} new messages`,
+        },
+      )}`
+    : msg`${plural(
+        { count },
+        { one: part`${{ count }} new message`, other: part`${{ count }} new messages` },
+      )}`;

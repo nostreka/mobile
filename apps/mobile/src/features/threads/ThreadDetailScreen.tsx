@@ -1860,6 +1860,7 @@ function ThreadDetailBody(
     freeze,
     anchorMessageId,
     openAtLastUserMessage: openAtLastUserMessage && jumpMessageId === null,
+    openAtLatest: fromNotification,
     waitingForAnswer,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),

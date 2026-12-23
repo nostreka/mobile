@@ -3616,6 +3616,7 @@
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Earlier steps are not shown.",
   "31534e5a9b2104e4": "No transcript yet.",
+  "9ff0955d45371838": "Jump to new",
   "026905c00cbe2ae4": "Could not send the message again",
   "ab71c12adf2439cc": "Try again",
   "80495e728ff94d05": [["statusLabel"], ". It runs on its own and cannot take messages."],
@@ -7684,6 +7685,26 @@
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
+  "41aa75a4db0ffb46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["More than ", ["count"], " new message"],
+        "other": ["More than ", ["count"], " new messages"]
+      }
+    ]
+  ],
+  "e777d2ead82c76d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " new message"],
+        "other": [["count"], " new messages"]
+      }
+    ]
+  ],
   "16fdda75ed209332": "The environment has no session.",
   "73697a9ce78c8797": "The source environment is not connected.",
   "a4737907fab5726a": "The folder for threads without a project has not reached this device yet. Try again.",

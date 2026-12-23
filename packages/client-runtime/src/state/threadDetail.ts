@@ -15,6 +15,7 @@ import {
   runStopRequested,
   type ThreadQueueWorkflowState,
 } from "./threadWorkflows.ts";
+import { NO_INCOMING_MESSAGES, resolveIncomingMessages } from "./newMessages.ts";
 import { resolveRetryTarget, resolveRewindTargets, type RewindTarget } from "./ownMessages.ts";
 import { deriveThreadTurnSubagents, type ThreadTurnSubagents } from "./threadSubagents.ts";
 import {
@@ -848,6 +849,21 @@ export function createEnvironmentThreadDetailAtoms<E>(
     () => (projection) =>
       projection === null ? NO_REWIND_TARGETS : resolveRewindTargets(projection),
   );
+  const incomingMessagesAtomFamily = structureFamily("environment-thread-incoming", () => {
+    let previous = NO_INCOMING_MESSAGES;
+    return (projection) => {
+      const next = projection === null ? NO_INCOMING_MESSAGES : resolveIncomingMessages(projection);
+      const same =
+        next.oldestAt === previous.oldestAt &&
+        next.messages.length === previous.messages.length &&
+        next.messages.every(
+          ({ id, at }, index) =>
+            id === previous.messages[index]!.id && at === previous.messages[index]!.at,
+        );
+      if (!same) previous = next;
+      return previous;
+    };
+  });
   const runStopAtomFamily = structureFamily("environment-thread-run-stop", makeRunStopSelector);
   const queuedCountAtomFamily = stateFamily(
     "environment-thread-queue-count",
@@ -944,6 +960,8 @@ export function createEnvironmentThreadDetailAtoms<E>(
     retryMessageIdAtom: (ref: ScopedThreadRef) => retryMessageIdAtomFamily(threadKey(ref)),
     /** The person's messages the thread can go back to. */
     rewindTargetsAtom: (ref: ScopedThreadRef) => rewindTargetsAtomFamily(threadKey(ref)),
+    /** What others said in the thread, for telling what is new after a visit. */
+    incomingMessagesAtom: (ref: ScopedThreadRef) => incomingMessagesAtomFamily(threadKey(ref)),
     runStopAtom: (ref: ScopedThreadRef) => runStopAtomFamily(threadKey(ref)),
     subagentsSourceAtom: (ref: ScopedThreadRef) => subagentsSourceAtomFamily(threadKey(ref)),
     turnSubagentsAtom: (ref: ScopedThreadRef) => turnSubagentsAtomFamily(threadKey(ref)),

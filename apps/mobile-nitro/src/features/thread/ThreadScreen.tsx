@@ -150,6 +150,7 @@ import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
 import { threadLinkStep } from "./messageLinks.ts";
+import { JumpToNewButton, NewMessagesReachedContext, useNewSinceVisit } from "./NewMessages.tsx";
 import { ProviderSubagentBar } from "./ProviderSubagentBar.tsx";
 import { PendingApprovalCard } from "./RequestCards.tsx";
 import {
@@ -261,6 +262,8 @@ const sameEntryRow = (
   left.data.worktreeSetupFold?.snapshot === right.data.worktreeSetupFold?.snapshot &&
   left.data.worktreeSetupFold?.turnStarted === right.data.worktreeSetupFold?.turnStarted &&
   left.data.dimmed === right.data.dimmed &&
+  left.data.news?.count === right.data.news?.count &&
+  left.data.news?.more === right.data.news?.more &&
   sameIds(left.data.expandedRowIds, right.data.expandedRowIds);
 
 const sameHistoryRow = (
@@ -305,6 +308,9 @@ const renderers = {
 
 const MAX_RETAINED_FEED_CACHES = 8;
 const threadFeedCaches = new Map<string, ThreadFeedCache>();
+
+// Clears the resting composer, which floats over the end of the list.
+const JUMP_TO_NEW_BOTTOM = 148;
 
 /** Reuses a thread's feed cache across reopens, so a recently viewed thread rebuilds incrementally. */
 function acquireThreadFeedCache(threadRef: ScopedThreadRef): ThreadFeedCache {
@@ -1530,6 +1536,14 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     loading: historyLoading,
     error: historyError,
   } = useAtomValue(environmentThreadDetails.historyAtom(threadRef));
+  const news = useNewSinceVisit(threadRef, hasMoreHistory);
+  const newsId = news?.id ?? null;
+  const [reachedNews, setReachedNews] = useState<string | null>(null);
+  const reachNews = useCallback(() => setReachedNews(newsId), [newsId]);
+  const [newsAnchor, setNewsAnchor] = useState<{
+    readonly type: EntryCellType;
+    readonly key: string;
+  } | null>(null);
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
   const openAtLastUserMessage = useAtomValue(
     preferencesAtom,
@@ -1739,6 +1753,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           compactionActive,
           foldLoadFailed: isRunFoldLoadFailed(entry, failedAnchorsByRun),
           dimmed: syncingMessages,
+          ...(news !== null && message?.id === news.id ? { news } : {}),
           ...(entry.id === setupFoldRowId ? { worktreeSetupFold: worktreeSetupProps } : {}),
         },
       };
@@ -1811,6 +1826,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     ) {
       // A message sent after opening takes the anchor, so its turn comes into view.
       setOpenAnchorKey(lastUserMessage.key);
+      setNewsAnchor(null);
     }
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
@@ -1948,6 +1964,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     syncingMessages,
     theme,
     threadId,
+    news,
     toolCallVisibility,
     windowsDrivePaths,
     windowsHost,
@@ -2018,7 +2035,11 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={140}
-        {...(openAnchorKey ? { anchorItem: { type: "user-message", key: openAnchorKey } } : {})}
+        {...(newsAnchor
+          ? { anchorItem: newsAnchor }
+          : openAnchorKey
+            ? { anchorItem: { type: "user-message", key: openAnchorKey } }
+            : {})}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
@@ -2029,8 +2050,17 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         layout={{ flex: 1 }}
       />
     ),
-    [rows, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [rows, newsAnchor, openAnchorKey, contentSidesLeft, contentSidesRight],
   );
+
+  const jumpToNews = () => {
+    for (let index = 0; index < rows.itemCount; index += 1) {
+      const row = rows.getItem(index);
+      if (!("news" in row.data) || row.data.news === undefined) continue;
+      setNewsAnchor({ type: row.type as EntryCellType, key: row.key });
+      return;
+    }
+  };
 
   const showEmptyPlaceholder =
     items.length === 0 &&
@@ -2044,7 +2074,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
 
   return (
     <TimelineContext.Provider value={actions}>
-      {timeline}
+      <NewMessagesReachedContext.Provider value={reachNews}>
+        {timeline}
+      </NewMessagesReachedContext.Provider>
+      {newsId !== null && reachedNews !== newsId ? (
+        <JumpToNewButton key={newsId} bottom={JUMP_TO_NEW_BOTTOM} onPress={jumpToNews} />
+      ) : null}
       {showEmptyPlaceholder ? (
         <EmptyThreadPlaceholder left={contentSidesLeft} right={contentSidesRight} />
       ) : null}

@@ -580,6 +580,10 @@
       "types": "./src/state/threadRequests.ts",
       "default": "./src/state/threadRequests.ts"
     },
+    "./state/new-messages": {
+      "types": "./src/state/newMessages.ts",
+      "default": "./src/state/newMessages.ts"
+    },
     "./state/own-messages": {
       "types": "./src/state/ownMessages.ts",
       "default": "./src/state/ownMessages.ts"

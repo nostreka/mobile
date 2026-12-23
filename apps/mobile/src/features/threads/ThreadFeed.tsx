@@ -58,6 +58,9 @@ import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
 import { ThreadGuestPendingMessage, useThreadGuestShare } from "./ThreadGuestShareBar";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { OwnMessageActions } from "./OwnMessageActions";
+import { JumpToNewButton, NewMessagesLine } from "./NewMessages";
+import { rememberThreadPlace, threadLeftPlace } from "./threadLeftPlaces";
+import { useNewSinceVisit } from "./useNewSinceVisit";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
@@ -72,7 +75,7 @@ import {
 } from "./worktree-setup-card";
 import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
-import { KeyboardController } from "react-native-keyboard-controller";
+import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
@@ -84,6 +87,7 @@ import {
   splitUserMessageFileQuotes,
   withoutVoiceReferences,
 } from "@t3tools/client-runtime/user-message";
+import type { NewMessages } from "@t3tools/client-runtime/state/new-messages";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
@@ -518,6 +522,8 @@ export interface ThreadFeedProps {
   /** Open at the last user message instead of the end. */
   readonly waitingForAnswer?: boolean;
   readonly openAtLastUserMessage?: boolean;
+  /** Open at the end even when the person had stopped somewhere else, as from a notification. */
+  readonly openAtLatest?: boolean;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
   readonly sendingWithKeyboard?: boolean;
@@ -4460,6 +4466,26 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // LegendList reports ready, and shows its rows, while rows measured during its initial scroll can
   // still leave it hundreds of points short of the end; isAtEnd stays true through that.
   const settling = props.feed.length > 0 && landedListKey !== feedThreadKey;
+  const headerSizeRef = useRef(usesNativeAutomaticInsets ? 0 : topContentInset);
+  const news = useNewSinceVisit(props.detailRef, props.historyControls?.hasMoreHistory ?? false);
+  const newsRowId = news
+    ? (props.feed.find((entry) => entry.type === "message" && entry.message.id === news.id)?.id ??
+      null)
+    : null;
+  // The line counts as reached for the rest of the visit once it was on screen or above it.
+  const [reachedNews, setReachedNews] = useState<string | null>(null);
+  const [newsBelow, setNewsBelow] = useState(false);
+  const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
+  const reportNewsPosition = () => {
+    if (newsRowId === null || settling || reachedNews === newsRowId) return;
+    const state = listRef.current?.getState();
+    const position = state?.positionByKey(newsRowId);
+    if (!state || position === undefined || !Number.isFinite(position)) return;
+    const bottom = state.scroll + state.scrollLength - props.contentInsetEndAdjustment.get();
+    const below = headerSizeRef.current + position > bottom;
+    if (!below) setReachedNews(newsRowId);
+    setNewsBelow(below);
+  };
   const landingFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportMetrics = (ready: boolean) => {
     const state = listRef.current?.getState();
@@ -4476,6 +4502,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
     // user leaving the end; only a scroll away stops end following.
     onIsAtEndChange?.(settling || state.isAtEnd || state.isFollowingEnd);
+    reportNewsPosition();
   };
   const handleMetricsChange = () => reportMetrics(loadedListKey === feedThreadKey);
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
@@ -4487,7 +4514,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const keyboardDismissDragOriginRef = useRef<number | null>(null);
   const reflowScrollPendingRef = useRef(false);
   const reflowSettleFrameRef = useRef<number | null>(null);
-  const headerSizeRef = useRef(usesNativeAutomaticInsets ? 0 : topContentInset);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the landing fallback timer when the feed unmounts
   useEffect(
     () => () => {
@@ -4512,8 +4538,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // the jump unfolds a run hiding the message and stops following the end, so
   // the committed list holds the target row with end maintenance off.
   // Opening at the last user message rides the same path once, from the first rows the feed shows.
+
+  // Someone who stopped in the middle continues there, before any other opening position.
+  const [openPlace, setOpenPlace] = useState(() =>
+    props.waitingForAnswer || props.openAtLatest ? null : threadLeftPlace(feedThreadKey),
+  );
   const [openAnchorMessageId, setOpenAnchorMessageId] = useState<MessageId | null | undefined>();
-  if (openAnchorMessageId === undefined && props.feed.length > 0) {
+  if (openAnchorMessageId === undefined && props.feed.length > 0 && !openPlace) {
     const lastUserMessage =
       props.openAtLastUserMessage && !props.jumpToMessageId
         ? props.feed.findLast((entry) => entry.type === "message" && entry.message.role === "user")
@@ -4522,8 +4553,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   }
   // An explicit jump owns the opening; the feed must not return to the anchor after it lands.
   if (props.jumpToMessageId && openAnchorMessageId) setOpenAnchorMessageId(null);
+  if (props.jumpToMessageId && openPlace) setOpenPlace(null);
   const jumpToMessageId = props.jumpToMessageId ?? openAnchorMessageId ?? null;
-  const jumpsToOpenAnchor = !props.jumpToMessageId && jumpToMessageId !== null;
+  const jumpsToOpenAnchor =
+    !props.jumpToMessageId && (jumpToMessageId !== null || openPlace !== null);
   const jumpReady = !!jumpToMessageId && loadedListKey === feedThreadKey;
   if (jumpReady && revealedMessageId !== jumpToMessageId) {
     setInteractionState((current) => ({ ...current, revealedMessageId: jumpToMessageId }));
@@ -4598,12 +4631,16 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     feed: props.feed,
     running: unsettledTurnId !== null,
   });
-  const feedWithCards = guidance.cards.size
-    ? groupedFeed.map((row) => {
-        const cards = row.type === "message" && guidance.cards.get(row.message.id);
-        return cards ? { ...row, cards } : row;
-      })
-    : groupedFeed;
+  const feedWithCards =
+    guidance.cards.size || newsRowId !== null
+      ? groupedFeed.map((row) => {
+          const cards = row.type === "message" && guidance.cards.get(row.message.id);
+          const isNew = news !== null && row.id === newsRowId;
+          return cards || isNew
+            ? { ...row, ...(cards ? { cards } : {}), ...(isNew ? { news } : {}) }
+            : row;
+        })
+      : groupedFeed;
   const gapSeamsByRow = historyGapSeamsByRow(
     props.historyControls?.gaps,
     groupedFeed,
@@ -4639,9 +4676,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const bottom = contentInsetEndAdjustment.get();
     if (list && bottom > 0) list.reportContentInset({ bottom });
   };
-  const jumpIndex = jumpReady
-    ? presentedFeed.findIndex((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-    : null;
+  const placeReady = openPlace !== null && loadedListKey === feedThreadKey;
+  const jumpIndex = placeReady
+    ? presentedFeed.findIndex((entry) => entry.id === openPlace.rowId)
+    : jumpReady
+      ? presentedFeed.findIndex((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
+      : null;
   const landJump = useEffectEvent((index: number) => {
     const list = listRef.current;
     if (!list) return;
@@ -4649,20 +4689,32 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const positioning =
       index === -1
         ? undefined
-        : list.scrollToIndex(
-            jumpsToOpenAnchor
-              ? {
-                  index,
-                  viewPosition: 0,
-                  // A native content inset already clears the bars.
-                  viewOffset:
-                    (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
-                  animated: false,
-                }
-              : { index, viewPosition: 0.2, animated: false },
-          );
+        : openPlace
+          ? list.scrollToIndex({ index, viewPosition: 0, animated: false }).then(() => {
+              // The row has its real height now, so the way into it can be measured.
+              const position = list.getState().positionByKey(openPlace.rowId);
+              if (cancelled || position === undefined) return;
+              return list.scrollToOffset({ offset: position + openPlace.offset, animated: false });
+            })
+          : list.scrollToIndex(
+              jumpsToOpenAnchor
+                ? {
+                    index,
+                    viewPosition: 0,
+                    // A native content inset already clears the bars.
+                    viewOffset:
+                      (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
+                    animated: false,
+                  }
+                : { index, viewPosition: 0.2, animated: false },
+            );
     void Promise.resolve(positioning).then(() => {
       if (cancelled || listRef.current !== list) return;
+      if (openPlace) {
+        setOpenPlace(null);
+        // The row is gone or folded away; the thread opens as it would without a place.
+        if (index === -1) return;
+      }
       if (jumpsToOpenAnchor) {
         setOpenAnchorMessageId(null);
         setLandedListKey(feedThreadKey);
@@ -4678,6 +4730,27 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (jumpIndex !== null) return landJump(jumpIndex);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Jumping to a different message whose row index is unchanged must still land the jump.
   }, [jumpToMessageId, jumpIndex]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the native list's position as the thread closes, while the list still exists
+  useLayoutEffect(() => {
+    if (settling) return;
+    return () => {
+      if (listRef.current) rememberThreadPlace(feedThreadKey, listRef.current);
+    };
+  }, [feedThreadKey, listRef, settling]);
+
+  const jumpToNew = () => {
+    const index = presentedFeed.findIndex((entry) => entry.id === newsRowId);
+    if (index === -1) return;
+    void Haptics.selectionAsync();
+    setReachedNews(newsRowId);
+    void listRef.current?.scrollToIndex({
+      index,
+      viewPosition: 0,
+      viewOffset: (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
+      animated: !reduceMotion,
+    });
+  };
 
   const viewportRef = useRef<ViewInstance>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view
@@ -4720,6 +4793,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     settling ||
     loadedListKey !== feedThreadKey ||
     jumpToMessageId !== null ||
+    openPlace !== null ||
     anchoredEndSpace !== undefined;
   const dispatchHistoryAutoLoad = (
     type: "scroll" | "intent-up" | "sync" | "layout-settled",
@@ -5276,7 +5350,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   ]);
 
   const renderItem = (info: {
-    item: GroupedThreadFeedRow & { cards?: ReactNode[] };
+    item: GroupedThreadFeedRow & { cards?: ReactNode[]; news?: NewMessages };
     index: number;
   }) => (
     <DisclosureRow
@@ -5300,6 +5374,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       >
         <ThreadMediaVisibility rowId={info.item.id} setRetainedRowId={setRetainedMediaRowId}>
           {gapControls(info.item.id)}
+          {info.item.news ? <NewMessagesLine news={info.item.news} /> : null}
           {info.item.type === "message" &&
           info.item.message.projectedItem?.item.type === "user_message" &&
           info.item.message.projectedItem.item.freshContext ? (
@@ -5440,7 +5515,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             // A send with the keyboard open scrolls to the end once the keyboard has closed; following
             // the new row while it closes jumps the feed against the keyboard.
             maintainScrollAtEnd={
-              jumpReady || props.sendingWithKeyboard ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
+              jumpReady || placeReady || props.sendingWithKeyboard
+                ? false
+                : THREAD_FEED_MAINTAIN_SCROLL_AT_END
             }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
             maintainVisibleContentPosition
@@ -5584,6 +5661,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               horizontalPadding={horizontalPadding}
             />
           </View>
+        ) : null}
+        {newsBelow && newsRowId !== null && reachedNews !== newsRowId && !keyboardVisible ? (
+          <JumpToNewButton bottomInset={props.contentInsetEndAdjustment} onPress={jumpToNew} />
         ) : null}
         <VideoPreviewModal
           source={expandedVideo}

@@ -3808,6 +3808,7 @@
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Wcześniejsze kroki nie są wyświetlane.",
   "31534e5a9b2104e4": "Brak transkrypcji.",
+  "9ff0955d45371838": "Przejdź do nowych",
   "026905c00cbe2ae4": "Nie udało się ponowić wiadomości",
   "ab71c12adf2439cc": "Ponów",
   "80495e728ff94d05": [["statusLabel"], ". Działa samodzielnie i nie może odbierać wiadomości."],
@@ -8577,6 +8578,30 @@
   "a338ec1b5745c745": [["count"], "s"],
   "416268289fa2ef0f": [["count"], "m"],
   "87bf9917a9349f91": [["hours"], " godz. ", ["minutes"], " min"],
+  "41aa75a4db0ffb46": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Ponad ", ["count"], " nowe wiadomości"],
+        "many": ["Ponad ", ["count"], " nowych wiadomości"],
+        "one": ["Ponad ", ["count"], " nowa wiadomość"],
+        "other": ["Ponad ", ["count"], " nowych wiadomości"]
+      }
+    ]
+  ],
+  "e777d2ead82c76d0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " nowe wiadomości"],
+        "many": [["count"], " nowych wiadomości"],
+        "one": [["count"], " nowa wiadomość"],
+        "other": [["count"], " nowych wiadomości"]
+      }
+    ]
+  ],
   "16fdda75ed209332": "Komputer nie ma sesji.",
   "73697a9ce78c8797": "Komputer źródłowy nie jest połączony.",
   "a4737907fab5726a": "Folder dla wątków bez projektu nie dotarł jeszcze na to urządzenie. Spróbuj ponownie.",
