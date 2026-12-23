@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@c77df1bf018c9fd7397aee5493701a66c7dda539 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
+// Vendored from nostreka/nostreka@b8efdd196a5fb17a084aeef8684f374e769a1d9b (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced.
 // The same client runs in browser chrome and in the host owner's local tool.
@@ -369,6 +369,15 @@ async function vaultKey(passphrase, salt, extractable = false) {
   );
 }
 
+// The second key opens the owner's own credentials. A computer that unlocks Fleet
+// by itself saves only the first one, which cannot be turned into the second.
+async function vaultKeys(passphrase, salt) {
+  const owner = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new Uint8Array([...utf8.encode("owner"), ...salt])),
+  );
+  return Promise.all([vaultKey(passphrase, salt), vaultKey(passphrase, owner)]);
+}
+
 export const fleetWarning =
   "Use a long, unique passphrase. We cannot retrieve or reset it or recover your encrypted data if you lose it.";
 
@@ -380,6 +389,7 @@ export class Connect {
   #key;
   #epoch = 0;
   #directory;
+  #ownerKey;
   #pages = new Map();
 
   static async restore(credentials, { originalOwner = false, checkSidebar } = {}) {
@@ -723,8 +733,13 @@ export class Connect {
       initial[this.id] = { name: this.name.trim().slice(0, 60), kind: "browser" };
     }
     const salt = crypto.getRandomValues(new Uint8Array(32));
-    const key = await vaultKey(passphrase, salt);
-    await this.#writeVault(key, salt, pins, initial);
+    const [key, ownerKey] = await vaultKeys(passphrase, salt);
+    this.#ownerKey = ownerKey;
+    try {
+      await this.#writeVault(key, salt, pins, initial);
+    } finally {
+      this.#ownerKey = undefined;
+    }
     this.#credentials.owner = this.id;
     this.#credentials.sealed = true;
   }
@@ -743,18 +758,33 @@ export class Connect {
   }
 
   async #writeVault(key, salt, hosts, devices, previous, check) {
+    // A computer that opens Fleet by itself reads only the names and hosts. A lost
+    // one could rewrite that part, so the owner's part repeats them and each
+    // computer gets a proof that only the owner can make.
+    const vaultRevision = this.#nextVault;
+    const proof = await fingerprint(JSON.stringify([vaultRevision, hosts, devices]));
+    const proofs = {};
+    for (const device of this.#directory.devices) {
+      if (!device.operator && !device.session && !device.blocked)
+        proofs[device.id] = await this.#wrap(device, "vault", proof);
+    }
+    const sealed = await seal(this.#ownerKey, this.#vaultContext() + "/owner", {
+      credentials: { ...this.#credentials, owner: this.id, vaultRevision },
+      hosts,
+      devices,
+    });
     const body = await encrypt(
       key,
       this.#vaultContext(),
       utf8.encode(
         JSON.stringify({
-          credentials: {
-            ...this.#credentials,
-            owner: this.id,
-            vaultRevision: this.#nextVault,
-          },
+          owner: this.id,
+          publicKey: this.#credentials.publicKey,
+          vaultRevision,
           hosts,
           devices,
+          proofs,
+          sealed,
         }),
       ),
     );
@@ -810,34 +840,23 @@ export class Connect {
     }
   }
 
-  async #openVault(passphrase, signal, { remembered, remember } = {}) {
+  // The phone always opens Fleet with a typed passphrase and saves neither key.
+  async #openVault(passphrase, signal) {
     requireValid(!this.#credentials.mobile, 403);
     const { box } = await this.#request("vault", {}, signal);
     requireValid(typeof box === "string" && box.length <= 65536, 403);
     const bytes = decode(box);
     requireValid(bytes.length > 60 && encode(bytes) === box, 403);
-    const salt = bytes.slice(0, 32);
-    if (remembered) {
-      requireValid(
-        this.#credentials.sealed &&
-          validId(remembered.owner) &&
-          remembered.owner === this.#credentials.owner &&
-          remembered.recipient === this.id &&
-          remembered.context === this.#vaultContext() &&
-          remembered.salt === encode(salt) &&
-          validId(remembered.key),
-        403,
-      );
-    }
-    const key = remembered
-      ? await aes(remembered.key)
-      : await vaultKey(passphrase, salt, !!remember);
-    const value = await open(key, this.#vaultContext(), bytes.subarray(32)).catch(() =>
-      requireValid(false, 403),
-    );
+    const context = this.#vaultContext();
+    const wrong = () => requireValid(false, 403);
+    let salt = bytes.slice(0, 32);
+    let [key, ownerKey] = await vaultKeys(passphrase, salt);
+    let value = await open(key, context, bytes.subarray(32)).catch(wrong);
+    const legacy = !value.sealed;
+    if (!legacy) value = await open(ownerKey, context + "/owner", value.sealed).catch(wrong);
     const manager = await Connect.restore(value.credentials, { checkSidebar: this.#checkSidebar });
     requireValid(
-      manager.#vaultContext() === this.#vaultContext() &&
+      manager.#vaultContext() === context &&
         manager.#credentials.owner === manager.id &&
         (!this.#credentials.owner || this.#credentials.owner === manager.id),
       403,
@@ -856,30 +875,21 @@ export class Connect {
     const previous = await fingerprint(box);
     signal?.throwIfAborted();
     requireValid(status.status === "connected" && status.manager, 403);
-    if (remembered) {
-      // Check both the recipient's live membership and the owner's view of it.
-      for (const directory of [this.#directory, status]) {
-        const device = directory?.devices?.find((d) => d.id === this.id);
-        requireValid(
-          directory?.status === "connected" &&
-            device &&
-            !device.pending &&
-            !device.blocked &&
-            !device.operator &&
-            device.publicKey === this.#credentials.publicKey &&
-            (this.id === manager.id ? device.manager : device.approvedBy === manager.id),
-          403,
-        );
-      }
+    if (legacy) {
+      // Pairing writes the vault. A key saved for the old one must not open the new one.
+      salt = crypto.getRandomValues(new Uint8Array(32));
+      [key, ownerKey] = await vaultKeys(passphrase, salt);
+      signal?.throwIfAborted();
     }
+    manager.#ownerKey = ownerKey;
     const devices = normalizeFleetDevices(value.devices, value.hosts, { allowUnknownKind: true });
     return { manager, status, hosts: value.hosts, devices, key, salt, previous };
   }
 
-  async unlockFleet(passphrase, signal, { remembered, remember, localOperators } = {}) {
+  async unlockFleet(passphrase, signal, { localOperators } = {}) {
     this.lock();
     const generation = this.#generation;
-    const opened = await this.#openVault(passphrase, signal, { remembered, remember });
+    const opened = await this.#openVault(passphrase, signal);
     const check = () => {
       signal?.throwIfAborted();
       requireValid(generation === this.#generation, 403);
@@ -889,19 +899,7 @@ export class Connect {
       await this.#recordComputer(opened, localOperators, check).catch(() => {});
     }
     const { manager, status, hosts, devices, key, salt, previous } = opened;
-    const secret = remember && new Uint8Array(await crypto.subtle.exportKey("raw", key));
     check();
-    // Keep the unlock key out of credentials (which also go into the vault) and UI state.
-    if (remember) {
-      remember({
-        owner: manager.id,
-        recipient: this.id,
-        context: this.#vaultContext(),
-        salt: encode(salt),
-        key: encode(secret),
-      });
-      secret.fill(0);
-    }
     this.#credentials.owner = manager.id;
     this.#credentials.sealed = true;
     // A pre-Fleet sidebar reader has no saved issuer pin. Trust the issuer
