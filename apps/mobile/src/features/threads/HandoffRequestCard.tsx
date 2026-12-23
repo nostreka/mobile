@@ -299,10 +299,7 @@ function PendingHandoffRequest(props: {
       ) : null}
       <View className="flex-row flex-wrap gap-2">
         <Button
-          label={gt`Move`}
-          accessibilityHint={
-            project.clone ? gt`Add project and move` : toLink ? gt`Link and move` : undefined
-          }
+          label={project.clone ? gt`Add project and move` : toLink ? gt`Link and move` : gt`Move`}
           tone="primary"
           loading={busy === "move"}
           disabled={

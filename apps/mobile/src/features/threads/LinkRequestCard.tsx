@@ -170,7 +170,7 @@ function PendingLinkRequest(props: {
       {canAnswer ? (
         <View className="flex-row flex-wrap gap-2">
           <Button
-            label={gt`Link`}
+            label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
             disabled={declining}
             onPress={() => setOpen(true)}
             tone="primary"
