@@ -2,6 +2,7 @@
 // The app draws its own address bar and states, so this only passes them across the frame.
 import "../../nostreka/remote-tabs/main.js";
 
+import { label, setLabels } from "../../nostreka/remote-tabs/labels.js";
 import type { GeckoFrameCommand, GeckoFrameState } from "./gecko-pane.browser";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -39,6 +40,8 @@ function report() {
             ? "loading"
             : "empty",
     refused: element("status").classList.contains("warn"),
+    // The viewer's other messages are not in the app's language.
+    ...(element("status").textContent === label("private") ? { detail: label("private") } : {}),
   };
   const next = JSON.stringify(state);
   if (next === reported) return;
@@ -52,18 +55,29 @@ new MutationObserver(report).observe(document.body, {
 });
 report();
 
-// Firefox lays the page out at 1280 px. In portrait the page fills the height and scrolls
-// sideways, because fitting its width would make text and links too small to use. Only a turn of
-// the phone changes the size: the keyboard must not zoom the field it opened for.
-let width = 0;
+// Under this phone's control the page takes the size of the screen. Otherwise it keeps the size
+// that somebody else gave it, often 1280 px. In portrait such a page fills the height and scrolls
+// sideways, because fitting its width would make text and links too small to use. The keyboard
+// takes much more height than the app's own bars, and it must not zoom the field it opened for.
+let screen = { width: 0, height: 0 };
 const fit = () => {
-  if (window.innerWidth === width) return;
-  width = window.innerWidth;
-  const full = window.innerHeight * 1.6;
-  const page = width < window.innerHeight ? Math.max(width, full) : Math.min(width, full);
-  document.documentElement.style.setProperty("--page-width", `${page}px`);
+  if (window.innerWidth !== screen.width || window.innerHeight > 0.75 * screen.height) {
+    screen = { width: window.innerWidth, height: window.innerHeight };
+  }
+  const { width, height } = screen;
+  const { style } = document.documentElement;
+  const full = height * (Number(style.getPropertyValue("--ratio")) || 1.6);
+  const page = width < height ? Math.max(width, full) : Math.min(width, full);
+  const fits = Math.abs(Number.parseFloat(style.getPropertyValue("--w")) - width) < 1;
+  // Rounding in Firefox leaves a page of this very screen a fraction off.
+  const value = `${fits || Math.abs(page - width) < 4 ? width : page}px`;
+  if (style.getPropertyValue("--page-width") !== value) style.setProperty("--page-width", value);
 };
 fit();
+new MutationObserver(fit).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ["style"],
+});
 window.addEventListener("resize", () => {
   fit();
   const field = document.getElementById("edit")?.getBoundingClientRect();
@@ -77,7 +91,10 @@ window.addEventListener("message", (event: MessageEvent<GeckoFrameCommand>) => {
   if (event.data?.type === "remote-tabs-labels") {
     element("view").setAttribute("aria-label", event.data.page);
     element("projection").setAttribute("aria-label", event.data.page);
-    document.body.dataset.fieldLabel = event.data.field;
+    element("upload").setAttribute("aria-label", event.data.page);
+    document.documentElement.lang = event.data.texts.language ?? "";
+    setLabels(event.data.texts);
+    element("answer").setAttribute("aria-label", event.data.texts.answer ?? "");
     return;
   }
   if (event.data?.type !== "remote-tabs-command") return;

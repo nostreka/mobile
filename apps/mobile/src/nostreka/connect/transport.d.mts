@@ -21,7 +21,7 @@ export interface ConnectRouteRecord {
   readonly id: string;
   readonly host: string;
   readonly device: string;
-  readonly service: "host" | "tet" | "tools" | "guidance" | "manage" | "storage";
+  readonly service: "host" | "tet" | "tools" | "guidance" | "manage" | "storage" | "browser";
   readonly side: "host" | "device";
   readonly mode: "control" | "offline";
   readonly origin: string;
@@ -34,6 +34,12 @@ export interface ConnectRouteRecord {
   readonly sessionManage?: 1;
   readonly backupWriter?: boolean;
   readonly fleetUnlocked?: boolean;
+  /** The sealed assignment of a Browser route. */
+  readonly browser?: {
+    readonly scope: "owner" | "executor";
+    readonly session?: "web" | "mobile";
+    readonly generation: number;
+  };
 }
 
 export interface ConnectControlLike {

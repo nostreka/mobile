@@ -22,6 +22,8 @@ export interface PreviewStreamControl {
   readonly canOperate: boolean;
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
   readonly generation: number;
+  /** Only a tab in the owner's Browser says whether it is hidden from agents. */
+  readonly private?: boolean;
   readonly dialog: null | {
     readonly dialogId?: string;
     readonly type: string;
@@ -61,7 +63,7 @@ const isPreviewStreamDialog = (value: unknown): value is PreviewStreamControl["d
 
 /** Coordinates are page CSS px. */
 export type PreviewStreamInput =
-  | { readonly type: "takeControl" }
+  | { readonly type: "takeControl"; readonly private?: boolean }
   | { readonly type: "releaseControl" }
   | {
       readonly type: "dialog";
@@ -346,6 +348,7 @@ export function createPreviewStreamClient(
         canOperate,
         controller,
         generation,
+        private: hidden,
         dialog,
         text,
         id,
@@ -444,6 +447,7 @@ export function createPreviewStreamClient(
           canOperate,
           controller,
           generation,
+          ...(typeof hidden === "boolean" ? { private: hidden } : {}),
           dialog,
         };
         control = nextControl;

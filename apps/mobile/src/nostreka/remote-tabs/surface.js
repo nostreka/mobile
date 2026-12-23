@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@f3917bba3d252d2afb08b5100c44594d37554cc9 (remote_tabs/static/surface.js).
+// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/surface.js).
 // The native scroller owns motion. A verified viewport, document strips and
 // sticky surfaces all use the same CSS coordinate system, including half pixels.
-import { decode, fastLink, simulatedRTT } from "./transport.js";
+import { decode, fastLink, setShape, simulatedRTT } from "./transport.js";
 
 export const $ = (id) => document.getElementById(id);
 export const view = $("view");
-export const W = 1280,
+// The size of the remote page in CSS pixels and its density.
+export let W = 1280,
   H = 800,
   D = 2;
 const paper = $("paper"),
@@ -44,6 +45,8 @@ function canReplay(parts, screens) {
 
 export class Surface {
   constructor() {
+    this.shape = undefined;
+    this.pinned = false;
     this.scale = 1;
     this.strips = new Map();
     this.pins = new Map();
@@ -65,6 +68,9 @@ export class Surface {
     this.frame = 0;
     this.rev = 0;
     this.scene = null;
+    this.ranges = [];
+    this.range = null;
+    paper.classList.remove("holding");
     this.correction = null;
     this.destination = null;
     this.height = H;
@@ -79,9 +85,35 @@ export class Surface {
     this.resize(H, false);
     this.jump(0);
   }
+  // The space this window has for a page, whatever the page's own size is.
+  get room() {
+    const stage = $("stage");
+    const bars = stage.parentElement.offsetHeight - stage.offsetHeight;
+    const width = Math.floor(window.innerWidth),
+      height = Math.floor(window.innerHeight - bars);
+    // A view that is still opening or folded away asks for no change.
+    if (width < 120 || height < 120) return { width: W, height: H, density: D };
+    return { width, height, density: window.devicePixelRatio };
+  }
+  reshape({ size, shape, pinned }) {
+    [W, H, D] = size;
+    this.shape = shape;
+    this.pinned = pinned === true;
+    setShape(shape);
+    live.width = W * D;
+    live.height = H * D;
+    for (const [name, value] of [
+      ["--w", css(W)],
+      ["--h", css(H)],
+      ["--ratio", W / H],
+    ])
+      document.documentElement.style.setProperty(name, value);
+  }
   fit() {
     const y = this.y;
-    this.scale = $("stage").getBoundingClientRect().width / W || 1;
+    const scale = $("stage").getBoundingClientRect().width / W || 1;
+    // Rounding in the layout must not blur a page that fits exactly.
+    this.scale = Math.abs(scale - 1) * W < 1 ? 1 : scale;
     paper.style.zoom = this.scale;
     this.jump(y);
   }
@@ -96,6 +128,42 @@ export class Surface {
   jump(y) {
     view.scrollTop = y * this.scale;
     this.expected = this.last = this.y;
+    this.present(this.last);
+  }
+  // The live frame can bridge two strips, or sit far from a prefetched
+  // destination. Never count an incomplete bottom strip as a whole screen.
+  coverage() {
+    if (!this.scene) return;
+    const spans = [[this.scene.y, this.scene.y + H]];
+    for (const [top, strip] of this.strips) {
+      spans.push([top, Math.min(this.height, top + strip.canvas.height / D)]);
+    }
+    const ranges = [];
+    for (const [top, end] of spans.sort((a, b) => a[0] - b[0])) {
+      const prev = ranges.at(-1);
+      if (prev && top <= prev[1]) prev[1] = Math.max(prev[1], end);
+      else ranges.push([top, end]);
+    }
+    this.ranges = ranges.filter(([top, end]) => end - top >= H);
+    this.present(this.y);
+  }
+  get holding() {
+    if (!this.range) return false;
+    const y = this.y;
+    return y < this.range[0] - 0.5 || y + H > this.range[1] + 0.5;
+  }
+  present(y) {
+    if (!this.scene) return;
+    const distance = ([top, end]) => Math.max(top - y, y + H - end, 0);
+    const nearest = this.ranges.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
+    if (this.range !== nearest) {
+      this.range = nearest;
+      paper.style.setProperty("--first", css(nearest[0]));
+      paper.style.setProperty("--last", css(nearest[1] - H));
+    }
+    paper.classList.toggle("holding", distance(nearest) > 0.5);
+    const shown = clamp(y, nearest[0], nearest[1] - H);
+    live.style.clipPath = Math.abs(shown - this.scene.y) > 0.5 ? this.movingClip : "none";
   }
   location(e) {
     const r = view.getBoundingClientRect();
@@ -116,7 +184,7 @@ export class Surface {
     const auto = y === this.expected;
     this.expected = null;
     if (this.scene) {
-      live.style.clipPath = Math.abs(y - this.scene.y) > 0.5 ? this.movingClip : "none";
+      this.present(y);
       if (this.height > H && !this.scene.locked) {
         const bar = $("scrollbar");
         const h = Math.max(24, (H * H) / this.height);
@@ -186,6 +254,7 @@ export class Surface {
       dispose(strip.canvas);
       this.strips.delete(top);
     }
+    this.coverage();
   }
   // Keep the last few compressed strips even after releasing their Retina canvases.
   // A direction change can then reuse pixels without another round trip.
@@ -285,6 +354,7 @@ export class Surface {
       dispose(this.strips.get(far).canvas);
       this.strips.delete(far);
     }
+    this.coverage();
   }
   backdrop(r, images) {
     this.under.forEach(dispose);
@@ -308,20 +378,15 @@ export class Surface {
       return true;
     }
     if (!r.frame || (r.frame <= this.frame && !r.reset)) return true;
-    if (r.reset) this.clear();
-    if (r.base === "frame" && this.frame !== q.frame) return false;
+    if (r.reset) {
+      if (r.size && r.shape !== this.shape) this.reshape(r);
+      this.clear();
+      this.fit();
+    }
+    if (r.base === "frame" && this.frame !== (r.on ?? q.frame)) return false;
     if (r.under) {
       this.backdrop(r, images);
       images = images.slice(0, r.patches.length);
-    }
-    // A cold start carries two independent strips. Rebase the second
-    // one's patches so it can also be decoded from the archive later.
-    if (r.ahead) {
-      const i = parts.findIndex((p) => p.y >= H * D);
-      const next = parts.slice(i).map((p) => ({ ...p, y: p.y - H * D }));
-      this.remember(H, r.ahead.id, images.slice(i), r.ahead.boxes, next);
-      parts = parts.slice(0, i);
-      images = images.slice(0, i);
     }
     if (Array.isArray(r.base)) {
       const tiles = r.base.map((id) => [...this.strips].find(([, tile]) => tile.id === id));
@@ -356,7 +421,7 @@ export class Surface {
       this.correction = { bases: [r.strip], parts: [] };
     }
     this.updatePins(r, images);
-    live.style.clipPath = Math.abs(this.y - r.y) > 0.5 ? this.movingClip : "none";
+    this.coverage();
     return true;
   }
   updatePins(r, images) {
@@ -416,7 +481,7 @@ export class Surface {
       }
     this.pins = current;
     this.movingClip = clips.length
-      ? 'path(evenodd,"M0 0H1280V800H0Z ' + clips.join(" ") + '")'
+      ? 'path(evenodd,"M0 0H' + W + "V" + H + "H0Z " + clips.join(" ") + '")'
       : "none";
   }
   pinAt(panel, y) {
@@ -450,6 +515,8 @@ export class Surface {
           h,
           field: !!flag,
           multi: flag === 2,
+          rich: !!this.scene.editors?.includes(id),
+          login: flag === 3 ? "password" : flag === 4 ? "otp" : null,
           pinned: !!panel,
           top: flag,
           max: entry[6],

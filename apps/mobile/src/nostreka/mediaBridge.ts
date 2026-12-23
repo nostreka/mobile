@@ -1,7 +1,9 @@
+import type { EnvironmentId, RemoteBrowserDescriptor } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import { nostrekaBrowserTabs } from "./browserTabs";
 import type { nostrekaHostRouter } from "./hostRouter";
-import type { MediaStream } from "./mediaChannel";
+import type { MediaEvents, MediaStream } from "./mediaChannel";
 import { bytesToBase64 } from "./remoteClient";
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0));
@@ -36,30 +38,35 @@ export function createMediaBridge(
   baseUrl: string,
   tab: { readonly threadId: string; readonly tabId: string; readonly interactive: boolean },
   emit: (id: number, event: MediaSocketEvent) => void,
+  /** Set for a tab in the owner's Browser, which the phone reaches without the host. */
+  browser?: {
+    readonly remote: RemoteBrowserDescriptor;
+    readonly environmentId: EnvironmentId;
+    readonly onFollow: (tabId: string) => void;
+  },
 ) {
   const streams = new Map<number, MediaStream>();
   let stopped = false;
 
   const open = (id: number, maxWidth: number, maxHeight: number) => {
     streams.get(id)?.close();
-    const stream = router.openMedia(
-      baseUrl,
-      { ...tab, maxWidth, maxHeight, render: "gecko-v1" },
-      {
-        open: () => emit(id, { type: "open" }),
-        message: (data) =>
-          emit(
-            id,
-            typeof data === "string"
-              ? { type: "text", data }
-              : { type: "binary", base64: bytesToBase64(data) },
-          ),
-        close: (code, reason) => {
-          streams.delete(id);
-          emit(id, { type: "close", code, reason });
-        },
+    const events: MediaEvents = {
+      open: () => emit(id, { type: "open" }),
+      message: (data) =>
+        emit(
+          id,
+          typeof data === "string"
+            ? { type: "text", data }
+            : { type: "binary", base64: bytesToBase64(data) },
+        ),
+      close: (code, reason) => {
+        streams.delete(id);
+        emit(id, { type: "close", code, reason });
       },
-    );
+    };
+    const stream = browser
+      ? nostrekaBrowserTabs.open(browser.remote, browser.environmentId, events, browser.onFollow)
+      : router.openMedia(baseUrl, { ...tab, maxWidth, maxHeight, render: "gecko-v1" }, events);
     streams.set(id, stream);
   };
 

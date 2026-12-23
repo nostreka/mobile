@@ -13,7 +13,11 @@ import {
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  PreviewStreamHostSetup,
+  RemoteBrowserDescriptor,
+} from "@t3tools/contracts";
 import {
   useEffectEvent,
   useImperativeHandle,
@@ -22,7 +26,7 @@ import {
   useState,
   type Ref,
 } from "react";
-import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
+import { type M, getMessages, msg, useGT, useLocale, useMessages } from "gt-react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
@@ -38,7 +42,7 @@ import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { createMediaBridge } from "../../nostreka/mediaBridge";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
-import { usePreviewStreamAccess } from "../../state/preview";
+import { BROWSER_STREAM_ACCESS, usePreviewStreamAccess } from "../../state/preview";
 import { uuidv4 } from "../../lib/uuid";
 import { previewPromptText } from "./previewPromptText";
 
@@ -77,6 +81,11 @@ type NativeStreamBridge = {
   readonly onStreamingChange?: (streaming: boolean) => void;
   readonly compact?: boolean;
   readonly pdfUri?: string | null;
+  readonly environmentId: EnvironmentId;
+  /** Set for a tab in the owner's Browser. */
+  readonly remoteBrowser?: RemoteBrowserDescriptor | undefined;
+  /** The page opened a window, or closed itself: the tab to show next. */
+  readonly onFollow?: (tabId: string) => void;
 };
 
 async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean) {
@@ -140,14 +149,16 @@ const MAX_REFUSALS = 3;
 export function PreviewStreamWebView(
   props: Omit<PreviewStreamConfiguration, "access" | "connect" | "labels"> &
     Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
-      readonly environmentId: EnvironmentId;
       readonly paused?: boolean;
     },
 ) {
-  const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
+  const host = usePreviewStreamAccess(props.environmentId);
+  const { error, refresh, retryAfter } = host;
+  const access = props.remoteBrowser ? BROWSER_STREAM_ACCESS : host.access;
   const relayLimit = useRelayLimit(props.environmentId);
   const gt = useGT();
-  if (relayLimit) return <RelayLimitNotice {...relayLimit} compact={props.compact} />;
+  if (relayLimit && !props.remoteBrowser)
+    return <RelayLimitNotice {...relayLimit} compact={props.compact} />;
   if (access && !props.paused) {
     return (
       <AuthorizedPreviewStream
@@ -193,6 +204,7 @@ function AuthorizedPreviewStream({
   ...props
 }: Omit<PreviewStreamConfiguration, "connect" | "labels"> & NativeStreamBridge) {
   const gt = useGT();
+  const locale = useLocale();
   const [attempt, setAttempt] = useState(0);
   const [previousAccess, setPreviousAccess] = useState(props.access);
   // Wait for refreshed access, including cookie credentials with unchanged JSON.
@@ -217,7 +229,26 @@ function AuthorizedPreviewStream({
       pictureInPictureUnavailable: gt`Picture in picture is unavailable.`,
       emptyPage: gt`No page is open. Enter an address above.`,
       refused: gt`The page did not accept that. Check it and try again.`,
-      hidden: gt`This page is hidden for now, for example during a private sign-in. It returns when control changes.`,
+      hidden: props.remoteBrowser
+        ? gt`This page is private. Take control to see it.`
+        : gt`This page is hidden for now, for example during a private sign-in. It returns when control changes.`,
+      viewer: {
+        language: locale,
+        page: gt`Browser page`,
+        password: gt`Password`,
+        code: gt`One-time code`,
+        private: gt`Choose Private sign-in to type a password, a code or card details.`,
+        list: gt`Choose an option`,
+        answer: gt`Dialog response`,
+        waits: gt`Take control to respond.`,
+        leaveQuestion: gt`Leave this page?`,
+        leaveHint: gt`Unsaved changes may be lost.`,
+        stay: gt({ context: "stays on a web page" })`Stay`,
+        leave: gt`Leave page`,
+        ok: gt`OK`,
+        cancel: gt`Cancel`,
+        files: gt`The page asks for a file. You can’t send files from the phone yet.`,
+      },
     },
   } satisfies PreviewStreamConfiguration);
   return (
@@ -264,6 +295,7 @@ function PreviewStreamDocumentView({
   pdfUri,
   onUnauthorized,
   onGone,
+  onFollow,
   onViewport,
   onScrollDirection,
   onControl,
@@ -272,6 +304,8 @@ function PreviewStreamDocumentView({
   onRetry,
   onStreaming,
   onRecoverProcess,
+  environmentId,
+  remoteBrowser,
 }: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
   /** Set when the stream has to cross the host's Connect channel. */
@@ -291,6 +325,10 @@ function PreviewStreamDocumentView({
   const gt = useGT();
   const messages = useMessages();
   const active = useRef(false);
+  // A list update brings an equal descriptor in a new object. The stream must not restart for it.
+  const openedBrowser = useRef(
+    remoteBrowser ? { remote: remoteBrowser, environmentId } : undefined,
+  );
   const failed = useRef(false);
   const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"connecting" | "streaming" | "error">("connecting");
@@ -362,6 +400,7 @@ function PreviewStreamDocumentView({
     onStreamingChange?.(false);
     onControl?.(null);
   });
+  const followTab = useEffectEvent((next: string) => onFollow?.(next));
   // The stream lives exactly as long as this view.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
   useLayoutEffect(() => {
@@ -376,6 +415,10 @@ function PreviewStreamDocumentView({
           view?.injectJavaScript(
             `window.T3PreviewStream?.deliverSocketEvent(${id}, ${JSON.stringify(event)}); true;`,
           ),
+        openedBrowser.current && {
+          ...openedBrowser.current,
+          onFollow: (next) => followTab(next),
+        },
       );
     }
     bootstrapTimer.current = setTimeout(bootstrapTimedOut, 15_000);
@@ -414,8 +457,10 @@ function PreviewStreamDocumentView({
   };
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
-      {/* With control, the bar's menu offers releasing it, so the row would only take space. */}
-      {!compact && control?.controller !== "you" ? (
+      {remoteBrowser ? (
+        <BrowserControlBar control={control} command={command} />
+      ) : /* With control, the bar's menu offers releasing it, so the row would only take space. */
+      !compact && control?.controller !== "you" ? (
         <View className="flex-row items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
           <AppText className="text-xs text-foreground-muted">
             {previewStreamControlLabel(control, messages)}
@@ -732,6 +777,68 @@ function PreviewStreamDocumentView({
             </View>
           ) : null}
         </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Who controls a tab of the owner's Browser. Private control also hides it from agents. */
+function BrowserControlBar({
+  control,
+  command,
+}: {
+  readonly control: PreviewTabControl | null;
+  readonly command: (input: PreviewStreamInput) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const mine = control?.controller === "you";
+  const hidden = mine && control.private === true;
+  const release = () => command({ type: "releaseControl" });
+  const share = () =>
+    Dialog.alert(
+      gt`Share again?`,
+      gt`Agents and your other devices will see this page again, including anything still on screen.`,
+      [
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Share again`, onPress: release },
+      ],
+    );
+  return (
+    <View className="gap-1 border-b border-secondary-border px-3 py-2">
+      <View className="flex-row flex-wrap items-center justify-end gap-2">
+        {/* Room for a whole word, or the buttons move to their own line together. */}
+        <AppText
+          accessibilityLiveRegion="polite"
+          className="min-w-20 flex-1 text-xs text-foreground-muted"
+        >
+          {hidden ? gt`Private sign-in` : previewStreamControlLabel(control, messages)}
+        </AppText>
+        {control ? (
+          <View className="max-w-full flex-row flex-wrap justify-end gap-2">
+            {hidden ? (
+              <Button label={gt`Share again`} tone="secondary" onPress={share} />
+            ) : (
+              <>
+                <Button
+                  label={gt`Private sign-in`}
+                  tone="secondary"
+                  onPress={() => command({ type: "takeControl", private: true })}
+                />
+                <Button
+                  label={mine ? gt`Release control` : gt`Take control`}
+                  tone="secondary"
+                  onPress={mine ? release : () => command({ type: "takeControl" })}
+                />
+              </>
+            )}
+          </View>
+        ) : null}
+      </View>
+      {hidden ? (
+        <AppText className="text-xs text-foreground-muted">
+          {gt`Hidden from agents and your other devices until you share it again.`}
+        </AppText>
       ) : null}
     </View>
   );

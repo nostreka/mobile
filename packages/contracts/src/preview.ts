@@ -173,7 +173,7 @@ export const PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE = 4503;
 /** The server's browser cannot start (not installed, still installing, unsupported). Preceded by an `unavailable` message with its reason. */
 export const PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE = 4500;
 
-/** A tab in the owner's shared Browser. Only the desktop app holds access to it. */
+/** A tab in the owner's shared Browser. A client opens it there, over its own access to that Browser. */
 export const RemoteBrowserDescriptor = Schema.Struct({
   browser: TrimmedNonEmptyString,
   worker: TrimmedNonEmptyString,
@@ -198,6 +198,8 @@ export const PreviewSessionSnapshot = Schema.Struct({
   /** The server runs this tab in headless Chromium, so the desktop streams it like other clients. */
   headless: Schema.optional(Schema.Boolean),
   remoteBrowser: Schema.optional(RemoteBrowserDescriptor),
+  /** "expired" once that Browser lost the page. */
+  remoteBrowserState: Schema.optional(Schema.String),
   automationOwner: Schema.optional(Schema.String),
   reveal: Schema.optional(Schema.Boolean),
   revealRequest: Schema.optional(Schema.Struct({ id: Schema.String, force: Schema.Boolean })),
