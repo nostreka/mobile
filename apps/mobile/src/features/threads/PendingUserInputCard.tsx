@@ -159,22 +159,16 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const hasAttachments = Object.values(props.drafts).some(
     (field) => field.attachmentCount || field.attachmentsBlocked,
   );
-  const autoAdvance = useEffectEvent(advance);
-  if (
-    chosen &&
-    (submitDisabled ||
-      props.collapsed ||
-      confirm ||
-      hasAttachments ||
-      draft?.selectedOptionValues !== chosen)
-  )
-    setChosen(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the timer only while the tapped selection is current
+  // The draft store can render after the tap, so compare the two only when the timer fires.
+  const autoAdvance = useEffectEvent((selection: ReadonlyArray<string>) => {
+    if (draft?.selectedOptionValues === selection && !hasAttachments) advance();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- each tap restarts the timer, and unmounting stops it
   useLayoutEffect(() => {
     if (!chosen) return;
     const timer = setTimeout(() => {
       setChosen(undefined);
-      autoAdvance();
+      autoAdvance(chosen);
     }, 200);
     return () => clearTimeout(timer);
   }, [chosen]);
@@ -404,19 +398,23 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                             onPress={() => choose(optionValue)}
                           >
                             <View
+                              accessibilityElementsHidden
+                              importantForAccessibility="no-hide-descendants"
                               className={cn(
                                 "size-5 items-center justify-center border",
                                 question.multiSelect ? "rounded-md" : "rounded-full",
                                 selected ? "border-primary bg-primary" : "border-foreground-muted",
                               )}
                             >
-                              {selected ? (
+                              {!selected ? null : question.multiSelect ? (
                                 <SymbolView
-                                  name={question.multiSelect ? "checkmark" : "circle.fill"}
-                                  size={question.multiSelect ? 14 : 9}
+                                  name="checkmark"
+                                  size={14}
                                   tintColorClassName="accent-primary-foreground"
                                 />
-                              ) : null}
+                              ) : (
+                                <View className="size-2 rounded-full bg-primary-foreground" />
+                              )}
                             </View>
                             <View className="min-w-0 flex-1 gap-0.5">
                               <Text

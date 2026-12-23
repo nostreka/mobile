@@ -3026,7 +3026,7 @@ function renderFeedEntry(
                 </Text>
               </View>
             ) : null}
-            {intentBadge ? (
+            {intentBadge && !peer ? (
               <Text
                 accessible={false}
                 accessibilityElementsHidden
