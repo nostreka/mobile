@@ -17,6 +17,7 @@ import { makeThreadShellFixture } from "../test-fixtures";
 import {
   handoffAbandoned,
   handoffArrived,
+  handoffBlock,
   draftDestination,
   liveSearchHosts,
   timelineOfflineNotice,
@@ -346,4 +347,10 @@ it("ends an abandoned reservation only on proof", () => {
   expect(abandoned({}, false, 100)).toBe(undefined);
   expect(abandoned(undefined, true, 100, false)).toBe(undefined);
   expect(abandoned(waiting, true, 100, false)).toBe(undefined);
+});
+
+// Tet's conversation counts as Personal, so an iPad's command palette could send it away.
+it("never moves Tet's own conversation", () => {
+  expect(handoffBlock("personal", true, true)).toBe("tet-conversation");
+  expect(handoffBlock("personal", true, false)).toBe(null);
 });
