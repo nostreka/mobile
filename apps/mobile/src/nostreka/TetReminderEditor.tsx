@@ -41,6 +41,7 @@ export function Toggle({
         accessibilityLabel={label}
         value={value}
         disabled={disabled}
+        style={{ alignSelf: "center" }}
         onValueChange={onChange}
       />
     </View>
