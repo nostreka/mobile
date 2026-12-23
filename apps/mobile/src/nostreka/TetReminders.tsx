@@ -304,7 +304,7 @@ function BackgroundWork({
         onChange={(work) => void save({ work })}
       />
       <Text style={detail}>
-        {gt`Memory, ideas and the checks you ask for run on a small model, also when you’re away. This uses some of your model limit. Reminders and recurring tasks always work.`}
+        {gt`Memory, ideas and the checks you ask for run on Tet’s model, also when you’re away. This uses some of your model limit. Reminders and recurring tasks always work.`}
       </Text>
       <Toggle
         label={gt`Memory`}

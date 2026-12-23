@@ -219,6 +219,12 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
     ? [
         ...props.connections,
         {
+          id: "TetModel",
+          icon: "slider.horizontal.3",
+          label: gt`Tet’s model`,
+          onPress: () => navigation.navigate("TetModel"),
+        },
+        {
           id: "TetIntegrations",
           icon: "link",
           label: gt`Integrations`,
