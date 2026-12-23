@@ -1,6 +1,9 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
+  threadRuntimeIsActive,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
@@ -143,6 +146,32 @@ function liveThread(thread: EnvironmentThreadShell): EnvironmentThreadShell {
       .get(environmentThreadShells.threadShellsAtom)
       .find((row) => row.id === thread.id && row.environmentId === thread.environmentId) ?? thread
   );
+}
+
+/** Withdraws the Undo of a settled thread that is active again, so it cannot reopen it later. */
+function endUndoWhenActive(
+  { environmentId, id: threadId }: EnvironmentThreadShell,
+  claim: ReturnType<typeof ThreadUndo.begin>,
+) {
+  if (!claim.isCurrent()) return;
+  let settled = false;
+  const stopWatching = appAtomRegistry.subscribe(
+    environmentThreadShells.threadShellsAtom,
+    (shells) => {
+      const shell = shells.find(
+        (row) => row.id === threadId && row.environmentId === environmentId,
+      );
+      const rests = shell?.settledOverride === "settled" && !threadRuntimeIsActive(shell.runtime);
+      if (settled && !rests) claim.finish();
+      settled ||= rests;
+    },
+    { immediate: true },
+  );
+  const stopListening = ThreadUndo.subscribe(() => {
+    if (claim.isCurrent()) return;
+    stopWatching();
+    stopListening();
+  });
 }
 
 function useThreadActionExecutor(
@@ -490,8 +519,10 @@ export function useThreadListActions(): {
       claim = ThreadUndo.begin("settle", key);
     });
     if (claim) {
-      if (succeeded) offerUndo(thread, "Settled", claim, plan, sequence);
-      else claim.finish();
+      if (succeeded) {
+        offerUndo(thread, "Settled", claim, plan, sequence);
+        endUndoWhenActive(thread, claim);
+      } else claim.finish();
     }
     return succeeded;
   };
