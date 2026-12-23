@@ -38,6 +38,7 @@ export type ManagedProvider = Pick<
   | "driver"
   | "instanceId"
   | "installed"
+  | "availability"
   | "enabled"
   | "applicationOnly"
   | "status"

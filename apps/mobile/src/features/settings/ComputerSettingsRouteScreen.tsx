@@ -1,4 +1,4 @@
-import { Modal } from "react-native";
+import { Modal, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
@@ -52,8 +52,14 @@ export function ComputerSettingsRouteScreen({
     return (
       <ComputerPage title={title} name={page ? computer?.name : undefined}>
         {notice}
-        {computer?.status === "confirm" && phase === "connected" ? (
-          <Confirmation />
+        {(computer?.status === "confirm" || computer?.status === "withdrawn") &&
+        phase === "connected" ? (
+          <>
+            {computer.status === "withdrawn" ? (
+              <AppText className="text-foreground-muted">{gt`Access ended. Refresh Fleet access to reconnect.`}</AppText>
+            ) : null}
+            <Confirmation />
+          </>
         ) : (
           <AppText className="text-foreground-muted">
             {phase === "offline" || phase === "connecting" || computer?.status === "offline"
@@ -105,11 +111,21 @@ export function ComputerSettingsRouteScreen({
 }
 
 export function FleetConfirmation(props: { onSuccess: () => void; onCancel: () => void }) {
+  const gt = useGT();
   return (
     <Modal visible presentationStyle="pageSheet" onRequestClose={props.onCancel}>
-      <SafeAreaView className="flex-1 gap-4 bg-sheet px-5 pt-4">
-        <Confirmation {...props} />
-      </SafeAreaView>
+      <View className="flex-1 bg-sheet">
+        <SafeAreaView>
+          <View className="gap-4 px-5 pt-6">
+            <AppText
+              accessibilityRole="header"
+              textRole="headline"
+              className="text-center font-t3-semibold"
+            >{gt`Refresh Fleet access`}</AppText>
+            <Confirmation {...props} />
+          </View>
+        </SafeAreaView>
+      </View>
     </Modal>
   );
 }

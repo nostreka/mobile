@@ -245,7 +245,9 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
       id: hostId,
       label: name,
       icon: "desktopcomputer",
-      value: status === "offline" ? gt`Offline` : gt`Providers, usage, MCP, storage and dictation`,
+      value: [status === "offline" && gt`Offline`, gt`Providers, usage, MCP, storage and dictation`]
+        .filter(Boolean)
+        .join(" · "),
       valuePosition: "below",
       onPress: () => openSettings(navigation, "SettingsComputer", { hostId }),
     });
