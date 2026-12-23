@@ -334,7 +334,10 @@ import {
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import {
+  hasThreadFeedLanded,
+  resolveNewsPosition,
   resolveThreadFeedReflowAnchor,
+  type ThreadFeedLanding,
   type ThreadFeedReflowAnchor,
   type ThreadWorkGroupScrollPosition,
 } from "./thread-feed-scroll-position";
@@ -4496,16 +4499,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // The line counts as reached for the rest of the visit once it was on screen or above it.
   const [reachedNews, setReachedNews] = useState<string | null>(null);
   const [newsBelow, setNewsBelow] = useState(false);
+  // Where the last jump sent the list, until the list reports that it is there.
+  const landingRef = useRef<ThreadFeedLanding | null>(null);
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const reportNewsPosition = () => {
     if (newsRowId === null || settling || jumpsToOpenAnchor || reachedNews === newsRowId) return;
     const state = listRef.current?.getState();
-    const position = state?.positionByKey(newsRowId);
-    if (!state || position === undefined || !Number.isFinite(position)) return;
-    const bottom = state.scroll + state.scrollLength - props.contentInsetEndAdjustment.get();
-    const below = headerSizeRef.current + position > bottom;
-    if (!below) setReachedNews(newsRowId);
-    setNewsBelow(below);
+    if (!state || (landingRef.current && !hasThreadFeedLanded(state, landingRef.current))) return;
+    landingRef.current = null;
+    const position = resolveNewsPosition(state, {
+      rowId: newsRowId,
+      headerSize: headerSizeRef.current,
+      bottomInset: props.contentInsetEndAdjustment.get(),
+    });
+    if (position === null) return;
+    if (position === "reached") setReachedNews(newsRowId);
+    setNewsBelow(position === "below");
   };
   const landingFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportMetrics = (ready: boolean) => {
@@ -4733,6 +4742,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const list = listRef.current;
     if (!list) return;
     let cancelled = false;
+    const row = presentedFeed[index];
+    if (row) {
+      landingRef.current = {
+        rowId: row.id,
+        offset: openPlace ? openPlace.offset : headerSizeRef.current,
+      };
+    }
     const positioning =
       index === -1
         ? undefined
@@ -5639,6 +5655,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
+              landingRef.current = null;
               keyboardDismissDragOriginRef.current =
                 Platform.OS === "ios" && KeyboardController.isVisible()
                   ? event.nativeEvent.contentOffset.y
