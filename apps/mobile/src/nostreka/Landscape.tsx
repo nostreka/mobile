@@ -28,6 +28,7 @@ export function useLandscapeColors() {
     selected: night ? "#364568" : "#ffffff",
     bubble: night ? "#2b3e68" : "#e1ebfd",
     quiet: night ? "#1c294a" : "#ffffff",
+    success: night ? "#69d7ae" : "#087558",
     danger: night ? "#ffa59a" : "#b02a3f",
   };
 }

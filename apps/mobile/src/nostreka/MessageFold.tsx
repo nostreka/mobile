@@ -27,10 +27,6 @@ export function MessageFold({
   const [long, setLong] = useState(false);
   const folded = long && !expanded;
   const count = text.match(/\S+/gu)?.length ?? 0;
-  const words = plural(
-    { count },
-    { one: part`${{ count }} word`, other: part`${{ count }} words` },
-  );
   return (
     <>
       <View
@@ -67,8 +63,8 @@ export function MessageFold({
                   ? gt`Show less`
                   : gt`Collapse answer`
                 : peer
-                  ? gt`Show full message · ${words}`
-                  : gt`Read more · ${words}`
+                  ? gt`Show full message · ${plural({ count }, { one: part`${{ count }} word`, other: part`${{ count }} words` })}`
+                  : gt`Read more · ${plural({ count }, { one: part`${{ count }} word`, other: part`${{ count }} words` })}`
             }
             onPress={onToggle}
           />

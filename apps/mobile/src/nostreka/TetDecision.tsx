@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
+import { Button } from "../components/ui/Button";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
@@ -93,16 +94,17 @@ export function TetDecision({
                       : gt`Couldn’t save your decision. Check the task.`}
                   </Text>
                 ) : null}
-                <View style={[styles.actions, { justifyContent: "flex-end", flexWrap: "wrap" }]}>
-                  <Action
-                    label={gt`Keep open`}
-                    disabled={blocked}
-                    onPress={() => void resolve(proposal.id, "keep")}
-                  />
-                  <Action
+                <View style={styles.buttons}>
+                  <Button
+                    tone="primary"
                     label={gt`Close task`}
                     disabled={blocked}
                     onPress={() => void resolve(proposal.id, "close")}
+                  />
+                  <Button
+                    label={gt`Keep open`}
+                    disabled={blocked}
+                    onPress={() => void resolve(proposal.id, "keep")}
                   />
                 </View>
               </TetCard>

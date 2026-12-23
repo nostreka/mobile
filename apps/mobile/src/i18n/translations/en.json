@@ -12318,7 +12318,6 @@
   "12f0890f800baa7a": "Page unavailable",
   "be1da3273ffdb5bd": "Try again",
   "e0f996b587701ecd": "Link a computer",
-  "83e7fe6401f0176f": "Link",
   "481373fbd4042755": "Only a session that manages access here can answer this.",
   "a5df4321e1820773": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
   "9cab5bd6475291cf": "Check this address",
@@ -12647,7 +12646,6 @@
   "f65f3bee24798a3c": "Not responding to Stop",
   "5274e0fdc6fa45c5": "Stopping…",
   "27164853a02e45f0": "Approval required",
-  "3c982bc7864f91da": "Waiting for an answer",
   "a069b8e067b76254": "Waiting for you",
   "c7833cf9956f8ca1": "Running…",
   "3deb7eb50660818d": "Expired",
@@ -14384,7 +14382,6 @@
   "c36047d0c93c087a": "Something changed here, or the name is taken. Check the folder and try again.",
   "87ed048bff089b0f": "This name can’t be used.",
   "96d8f9fffa133370": "Show question",
-  "2809aeaf6482b9b8": "Your answer",
   "4f3cfe97c06e9e31": "How I checked",
   "408f4d6163ed4752": "Follow up",
   "86f668135d02304a": "View current status",
@@ -14393,7 +14390,6 @@
   "adb51f596c450a88": "Helpers",
   "a46ed82de2080f0e": "No helpers yet",
   "fd519610d7264524": "Could not send your answer.",
-  "293778836801c92a": "Skip question",
   "0f2498ac1eb38d19": "Queued…",
   "cea19a1a20b54e79": "Preparing…",
   "65bd68c8873aca2b": "Sending to Tet…",
@@ -14403,7 +14399,6 @@
   "37b69763e3a5e2ba": "Starting a job…",
   "8654be2ea857e6fc": "Checking details…",
   "79c76abeed1d8415": "Waiting…",
-  "0c74d1bfbb308dbd": "Answer",
   "658c1f27d6120ed9": "Could not confirm the action. Try again.",
   "c9b52596d9e065c0": "Skip",
   "6295866f8b0eadd0": "Collapse answer",
@@ -14688,5 +14683,45 @@
   "146520b52fc8d0d7": "No reading",
   "48f9e43d3a1bdfdf": "Checking load…",
   "565531ce25577f90": ["CPU ", ["cpu"]],
-  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"],
+  "ad1101ff2838ca6b": "Done",
+  "45e61e2cc322b5b3": "Failed",
+  "355b2611771f9364": "Write a message…",
+  "3a4b1de7aeeac77b": [
+    "Show full message · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " word"],
+        "other": [["count"], " words"]
+      }
+    ]
+  ],
+  "97efc0fa53df8da7": [
+    "Read more · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " word"],
+        "other": [["count"], " words"]
+      }
+    ]
+  ],
+  "6141727c7c761a4b": "Back",
+  "cf303a1123a66bf1": "Dismiss",
+  "0840abff7046d44d": "Checking with a helper",
+  "b81daff902d87761": "Previous question",
+  "4161fe13aae15e9a": ["Minimum selections · ", ["count"]],
+  "8c28b4993c3b6fbc": "Select several options or write your own answer.",
+  "9ad2772c8889d96f": "Select one or more options.",
+  "5ca92b106f07b22b": "Next",
+  "bca6a2af138a537f": "Tet is preparing a reply",
+  "57a22d22bafcb893": "No answer",
+  "5011ce52eaa80614": "Interrupted",
+  "1c4d1a7ae7db0cec": "Back to Tet",
+  "c7278fe7aa192001": "The conversation changed. Reopen it before sending.",
+  "fe84ec9b0299a2e9": "Send to agent",
+  "4bffb36b35a74d00": "Send to helper"
 }

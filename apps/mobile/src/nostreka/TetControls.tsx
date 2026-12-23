@@ -1,16 +1,5 @@
-import {
-  buildPendingUserInputAnswers,
-  setPendingUserInputCustomAnswer,
-  togglePendingUserInputOptionSelection,
-  type PendingUserInputDraftAnswer,
-  type PendingUserInputQuestion,
-} from "@t3tools/client-runtime/state/pending-user-input";
-import { T, useGT } from "gt-react-native";
-import { useSyncExternalStore } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { TetMarkdown } from "./TetMarkdown";
+import { AccessibilityInfo, Pressable, StyleSheet, Text } from "react-native";
 import { useLandscapeColors } from "./Landscape";
-import { nostrekaTetClient as tet, type TetContactQuestion } from "./tetClient";
 
 export function Action({
   label,
@@ -42,38 +31,6 @@ export function Action({
   );
 }
 
-type Question = Omit<PendingUserInputQuestion, "options"> & {
-  options: ReadonlyArray<
-    PendingUserInputQuestion["options"][number] & { description?: string; preview?: string }
-  >;
-  question?: string;
-  header?: string;
-};
-export function isQuestion(value: unknown): value is Question {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "string" &&
-    "options" in value &&
-    Array.isArray(value.options)
-  );
-}
-
-export function useQuestionDraft(request: TetContactQuestion, key = "personal") {
-  const questions = request.questions.filter(isQuestion);
-  const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(key));
-  const fields: Record<string, PendingUserInputDraftAnswer> =
-    draft.answers.get(request.id) ??
-    Object.fromEntries(questions.map((q) => [q.id, { customAnswer: q.initialAnswer ?? "" }]));
-  const setFields = (next: typeof fields) => tet.setAnswer(request.id, next, key);
-  const answers =
-    questions.length && questions.length === request.questions.length
-      ? buildPendingUserInputAnswers(questions, fields)
-      : null;
-  return { fields, setFields, answers, questions };
-}
-
 export function focusNotificationHeading(heading: React.ComponentRef<typeof Text> | null) {
   if (!heading) return;
   const frame = requestAnimationFrame(() =>
@@ -82,104 +39,10 @@ export function focusNotificationHeading(heading: React.ComponentRef<typeof Text
   return () => cancelAnimationFrame(frame);
 }
 
-export function QuestionFields({
-  request,
-  focused,
-  fields,
-  setFields,
-  disabled,
-}: {
-  request: TetContactQuestion;
-  focused?: boolean;
-  disabled: boolean;
-} & Pick<ReturnType<typeof useQuestionDraft>, "fields" | "setFields">) {
-  const colors = useLandscapeColors();
-  const gt = useGT();
-  const questions = request.questions.filter(isQuestion);
-  return (
-    <>
-      <Text
-        ref={focused ? focusNotificationHeading : undefined}
-        style={{ color: colors.text, fontWeight: "600" }}
-      >
-        {request.prompt}
-      </Text>
-      {questions.map((q) => (
-        <View key={q.id} style={{ gap: 6 }}>
-          {q.question && q.question !== request.prompt ? (
-            <Text style={{ color: colors.text }}>{q.question}</Text>
-          ) : null}
-          {q.multiSelect ? (
-            <Text style={{ color: colors.muted }}>
-              <T>Select all that apply</T>
-            </Text>
-          ) : null}
-          {q.options.map((option) => {
-            const value = option.value ?? option.label;
-            const selected = fields[q.id]?.selectedOptionValues?.includes(value);
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole={q.multiSelect ? "checkbox" : "radio"}
-                accessibilityState={{ checked: !!selected, disabled }}
-                disabled={disabled}
-                onPress={() =>
-                  setFields({
-                    ...fields,
-                    [q.id]: togglePendingUserInputOptionSelection(q, fields[q.id], value),
-                  })
-                }
-                style={{
-                  minHeight: 44,
-                  justifyContent: "center",
-                  paddingVertical: 10,
-                  paddingHorizontal: 14,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: selected ? colors.accent : colors.rim,
-                  backgroundColor: selected ? colors.surface : undefined,
-                }}
-              >
-                <Text style={{ color: selected ? colors.accent : colors.text }}>
-                  {option.label}
-                </Text>
-                {option.description && option.description !== option.label ? (
-                  <Text style={{ color: colors.muted, marginTop: 4 }}>{option.description}</Text>
-                ) : null}
-                {option.preview ? (
-                  <View pointerEvents="none" style={{ marginTop: 6 }}>
-                    <TetMarkdown text={option.preview} />
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-          {q.allowCustomAnswer === false ? null : (
-            <TextInput
-              multiline
-              accessibilityLabel={q.question || q.header || request.prompt}
-              editable={!disabled}
-              value={fields[q.id]?.customAnswer}
-              placeholder={gt`Your answer`}
-              placeholderTextColor={colors.muted}
-              style={[styles.input, { backgroundColor: colors.paper, color: colors.text }]}
-              onChangeText={(value) =>
-                setFields({
-                  ...fields,
-                  [q.id]: setPendingUserInputCustomAnswer(q, fields[q.id], value),
-                })
-              }
-            />
-          )}
-        </View>
-      ))}
-    </>
-  );
-}
-
 export const styles = StyleSheet.create({
   message: { gap: 5, marginBottom: 10 },
   actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  buttons: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   action: {
     minWidth: 44,
     minHeight: 44,

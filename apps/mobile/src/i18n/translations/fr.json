@@ -12572,7 +12572,6 @@
   "12f0890f800baa7a": "Page indisponible",
   "be1da3273ffdb5bd": "Réessayer",
   "e0f996b587701ecd": "Associer un ordinateur",
-  "83e7fe6401f0176f": "Associer",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "a5df4321e1820773": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
   "9cab5bd6475291cf": "Vérifier cette adresse",
@@ -12903,7 +12902,6 @@
   "f65f3bee24798a3c": "Ne répond pas à Arrêter",
   "5274e0fdc6fa45c5": "Arrêt…",
   "27164853a02e45f0": "Approbation requise",
-  "3c982bc7864f91da": "En attente d’une réponse",
   "a069b8e067b76254": "En attente de votre intervention",
   "c7833cf9956f8ca1": "En cours…",
   "3deb7eb50660818d": "Expirée",
@@ -14659,7 +14657,6 @@
   "c36047d0c93c087a": "Quelque chose a changé ici ou le nom est déjà pris. Vérifiez le dossier et réessayez.",
   "87ed048bff089b0f": "Ce nom ne peut pas être utilisé.",
   "96d8f9fffa133370": "Show question",
-  "2809aeaf6482b9b8": "Your answer",
   "4f3cfe97c06e9e31": "Comment j’ai vérifié",
   "408f4d6163ed4752": "Poser une autre question",
   "86f668135d02304a": "Voir l’état actuel",
@@ -14668,7 +14665,6 @@
   "adb51f596c450a88": "Assistants",
   "a46ed82de2080f0e": "Aucun assistant pour l’instant",
   "fd519610d7264524": "Could not send your answer.",
-  "293778836801c92a": "Ignorer la question",
   "0f2498ac1eb38d19": "En file d’attente…",
   "cea19a1a20b54e79": "Préparation…",
   "65bd68c8873aca2b": "Envoi à Tet…",
@@ -14678,7 +14674,6 @@
   "37b69763e3a5e2ba": "Démarrage d’une tâche…",
   "8654be2ea857e6fc": "Vérification des détails…",
   "79c76abeed1d8415": "En attente…",
-  "0c74d1bfbb308dbd": "Answer",
   "658c1f27d6120ed9": "Impossible de confirmer l’action. Réessayez.",
   "c9b52596d9e065c0": "Ignorer",
   "6295866f8b0eadd0": "Réduire la réponse",
@@ -14971,5 +14966,45 @@
   "146520b52fc8d0d7": "Aucune mesure",
   "48f9e43d3a1bdfdf": "Vérification de la charge…",
   "565531ce25577f90": ["CPU ", ["cpu"]],
-  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " Go)"]
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " Go)"],
+  "ad1101ff2838ca6b": "Terminé",
+  "45e61e2cc322b5b3": "Échec",
+  "355b2611771f9364": "Écrire un message…",
+  "3a4b1de7aeeac77b": [
+    "Afficher le message complet · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mot"],
+        "other": [["count"], " mots"]
+      }
+    ]
+  ],
+  "97efc0fa53df8da7": [
+    "Lire la suite · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mot"],
+        "other": [["count"], " mots"]
+      }
+    ]
+  ],
+  "6141727c7c761a4b": "Retour",
+  "cf303a1123a66bf1": "Ignorer",
+  "0840abff7046d44d": "Vérification avec un assistant",
+  "b81daff902d87761": "Question précédente",
+  "4161fe13aae15e9a": ["Nombre minimal de choix · ", ["count"]],
+  "8c28b4993c3b6fbc": "Sélectionnez plusieurs options ou écrivez votre propre réponse.",
+  "9ad2772c8889d96f": "Sélectionnez une ou plusieurs options.",
+  "5ca92b106f07b22b": "Suivant",
+  "bca6a2af138a537f": "Tet prépare une réponse",
+  "57a22d22bafcb893": "Pas de réponse",
+  "5011ce52eaa80614": "Interrompu",
+  "1c4d1a7ae7db0cec": "Revenir à Tet",
+  "c7278fe7aa192001": "La conversation a changé. Rouvrez-la avant d’envoyer.",
+  "fe84ec9b0299a2e9": "Envoyer à l’agent",
+  "4bffb36b35a74d00": "Envoyer à l’assistant"
 }

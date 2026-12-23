@@ -12526,7 +12526,6 @@
   "12f0890f800baa7a": "Página no disponible",
   "be1da3273ffdb5bd": "Volver a intentar",
   "e0f996b587701ecd": "Vincular un ordenador",
-  "83e7fe6401f0176f": "Vincular",
   "481373fbd4042755": "Solo una sesión que gestione el acceso aquí puede responder a esto.",
   "a5df4321e1820773": "Así los agentes de aquí podrán iniciar hilos allí, enviarles mensajes y esperarlos. Aparece en Clientes autorizados, en Compartir y acceso de esa máquina, donde se puede revocar.",
   "9cab5bd6475291cf": "Comprobar esta dirección",
@@ -12856,7 +12855,6 @@
   "f65f3bee24798a3c": "No responde a Detener",
   "5274e0fdc6fa45c5": "Deteniendo…",
   "27164853a02e45f0": "Se necesita aprobación",
-  "3c982bc7864f91da": "Esperando una respuesta",
   "a069b8e067b76254": "Esperando tu intervención",
   "c7833cf9956f8ca1": "En curso…",
   "3deb7eb50660818d": "Caducada",
@@ -14610,7 +14608,6 @@
   "c36047d0c93c087a": "Algo ha cambiado aquí o el nombre ya está en uso. Revisa la carpeta e inténtalo de nuevo.",
   "87ed048bff089b0f": "No se puede usar este nombre.",
   "96d8f9fffa133370": "Show question",
-  "2809aeaf6482b9b8": "Your answer",
   "4f3cfe97c06e9e31": "Cómo lo comprobé",
   "408f4d6163ed4752": "Seguir preguntando",
   "86f668135d02304a": "Ver el estado actual",
@@ -14619,7 +14616,6 @@
   "adb51f596c450a88": "Ayudantes",
   "a46ed82de2080f0e": "Aún no hay ayudantes",
   "fd519610d7264524": "Could not send your answer.",
-  "293778836801c92a": "Omitir pregunta",
   "0f2498ac1eb38d19": "En cola…",
   "cea19a1a20b54e79": "Preparando…",
   "65bd68c8873aca2b": "Enviando a Tet…",
@@ -14629,7 +14625,6 @@
   "37b69763e3a5e2ba": "Iniciando una tarea…",
   "8654be2ea857e6fc": "Comprobando los detalles…",
   "79c76abeed1d8415": "Esperando…",
-  "0c74d1bfbb308dbd": "Answer",
   "658c1f27d6120ed9": "No se pudo confirmar la acción. Inténtalo de nuevo.",
   "c9b52596d9e065c0": "Omitir",
   "6295866f8b0eadd0": "Contraer respuesta",
@@ -14934,5 +14929,45 @@
   "146520b52fc8d0d7": "Sin lectura",
   "48f9e43d3a1bdfdf": "Comprobando la carga…",
   "565531ce25577f90": ["CPU ", ["cpu"]],
-  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"],
+  "ad1101ff2838ca6b": "Listo",
+  "45e61e2cc322b5b3": "Error",
+  "355b2611771f9364": "Escribe un mensaje…",
+  "3a4b1de7aeeac77b": [
+    "Mostrar mensaje completo · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " palabra"],
+        "other": [["count"], " palabras"]
+      }
+    ]
+  ],
+  "97efc0fa53df8da7": [
+    "Leer más · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " palabra"],
+        "other": [["count"], " palabras"]
+      }
+    ]
+  ],
+  "6141727c7c761a4b": "Volver",
+  "cf303a1123a66bf1": "Descartar",
+  "0840abff7046d44d": "Comprobándolo con un ayudante",
+  "b81daff902d87761": "Pregunta anterior",
+  "4161fe13aae15e9a": ["Selecciones mínimas · ", ["count"]],
+  "8c28b4993c3b6fbc": "Selecciona varias opciones o escribe tu propia respuesta.",
+  "9ad2772c8889d96f": "Selecciona una o varias opciones.",
+  "5ca92b106f07b22b": "Siguiente",
+  "bca6a2af138a537f": "Tet está preparando una respuesta",
+  "57a22d22bafcb893": "Sin respuesta",
+  "5011ce52eaa80614": "Interrumpido",
+  "1c4d1a7ae7db0cec": "Volver a Tet",
+  "c7278fe7aa192001": "La conversación ha cambiado. Vuelve a abrirla antes de enviar.",
+  "fe84ec9b0299a2e9": "Enviar al agente",
+  "4bffb36b35a74d00": "Enviar al ayudante"
 }
