@@ -729,13 +729,30 @@ export class Connect {
     this.#credentials.sealed = true;
   }
 
+  // Connect can replay an older vault, which would restore access the owner has
+  // withdrawn. Older clients rewrite the sealed credentials as they are, so the
+  // revision there survives their writes, which only leave it unchanged.
+  #vaultReader;
+  get #nextVault() {
+    return (this.#credentials.vaultRevision ?? 0) + 1;
+  }
+  #sealedVault() {
+    this.#credentials.vaultRevision = this.#nextVault;
+    if (this.#vaultReader)
+      this.#vaultReader.#credentials.vaultRevision = this.#credentials.vaultRevision;
+  }
+
   async #writeVault(key, salt, hosts, devices, previous, check) {
     const body = await encrypt(
       key,
       this.#vaultContext(),
       utf8.encode(
         JSON.stringify({
-          credentials: { ...this.#credentials, owner: this.id },
+          credentials: {
+            ...this.#credentials,
+            owner: this.id,
+            vaultRevision: this.#nextVault,
+          },
           hosts,
           devices,
         }),
@@ -753,6 +770,7 @@ export class Connect {
       generation: this.#directory?.browser?.generation,
     });
     requireValid((await this.#request("vault", {})).box === box, 409);
+    this.#sealedVault();
     return fingerprint(box);
   }
 
@@ -824,6 +842,16 @@ export class Connect {
         (!this.#credentials.owner || this.#credentials.owner === manager.id),
       403,
     );
+    const { vaultRevision = 0 } = value.credentials;
+    requireValid(Number.isSafeInteger(vaultRevision) && vaultRevision >= 0, 403);
+    if (vaultRevision < (this.#credentials.vaultRevision ?? 0)) {
+      throw Object.assign(new Error("Connect returned an older Fleet."), {
+        status: 409,
+        code: "stale-fleet",
+      });
+    }
+    this.#credentials.vaultRevision = vaultRevision;
+    manager.#vaultReader = this;
     const status = await manager.status(signal);
     const previous = await fingerprint(box);
     signal?.throwIfAborted();
