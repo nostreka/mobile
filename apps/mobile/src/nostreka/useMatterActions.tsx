@@ -42,9 +42,11 @@ export function useMatterActions({
           ? gt`Stop`
           : "addToChats" in action
             ? gt`Add to Threads`
-            : action.decision === "accept"
-              ? gt`Yes`
-              : gt`No`;
+            : "dismiss" in action
+              ? gt`Dismiss question`
+              : action.decision === "accept"
+                ? gt`Yes`
+                : gt`No`;
   const send = async (action: MatterAction) => {
     if (disabled || sending) return;
     setError(null);

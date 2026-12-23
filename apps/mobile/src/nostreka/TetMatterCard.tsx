@@ -266,6 +266,13 @@ export function TetMatterCard({
           ) : null}
           <View style={[styles.actions, { flexWrap: "wrap" }]}>
             <Action label={gt`Full conversation`} onPress={() => openThread(thread)} />
+            {matter.canDismiss ? (
+              <Action
+                label={gt`Dismiss question`}
+                disabled={blocked}
+                onPress={() => void send({ dismiss: true })}
+              />
+            ) : null}
             {adopted || matter.added ? null : (
               <Action
                 label={gt`Add to Threads`}
