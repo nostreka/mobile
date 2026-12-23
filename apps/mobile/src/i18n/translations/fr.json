@@ -3612,6 +3612,7 @@
   "3b9e74970ae903b3": ["Associer ", ["target"], " à cet environnement"],
   "6f9afd26b0a99540": "Choisir une machine…",
   "426f839dd0edd25a": "Vérifier l’association…",
+  "c500748e2313a487": "Pour créer cette liaison, répondez depuis votre ordinateur.",
   "5dd5998c57655c2e": "Refuser",
   "ffc390b5a7237de4": "Seule une session qui gère les accès ici peut répondre.",
   "d6ea3e6e3cae3dbb": "Associer une machine",
@@ -12290,7 +12291,6 @@
   "f6073c3a3b8a7b7a": "Un seul fil, nouvelle session",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
   "3fd00c81db91d7e3": ["Supprimer le filtre ", ["number"]],
-  "88811154ed734369": "Aucun environnement ne correspond à ces filtres. Modifiez le filtre ci-dessus.",
   "a4a6198c6841fb28": "Enregistrement de la tâche",
   "2b79cc41a1d0bc6a": "Attendez la fin de l’enregistrement de la tâche avant de quitter.",
   "1019f7f4e0084b01": "Abandonner les modifications ?",
@@ -12299,15 +12299,22 @@
   "a96c8598ac960564": "Abandonner les modifications",
   "ca125bcb6f054c11": "Connectez un environnement pour créer une tâche planifiée.",
   "6736b8861264ef69": "Aucun environnement ne correspond aux filtres actuels. Modifiez les filtres pour créer une tâche.",
+  "88c147cddc66dd46": "Automatique",
   "88371b74f569f3ce": ["Heure, ", ["time"], " ", ["zone"]],
   "a274f39c481a4760": ["Heure, ", ["time"]],
   "350a8c37a8518226": "Répétition",
   "cc181225a24c3e9a": ["Date, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Tâche activée",
-  "240d74d5b3cc8755": "Copier l’URL du webhook",
-  "79d270b92d8840c2": "Copie l’URL dans le presse-papiers",
+  "38f008afa171d43f": [["computer"], " est hors ligne."],
+  "e569bd28a25067a5": [["computer"], " : impossible de charger les tâches."],
+  "fa8f5a979cbf5831": "Connectez un ordinateur pour voir ses tâches planifiées.",
   "a856c8aadc52ce1a": "Aucune tâche dans ce projet.",
+  "3bf36e192bed732b": "Aucune tâche planifiée. Pour en ajouter une, demandez à un agent, par exemple : « Vérifie le build chaque jour ouvré à 9 h 00 ».",
   "381a989d1c911bf6": ["Modifier ", ["title"]],
+  "d3b7dea439e48596": "Désactivée",
+  "e0ba31a8b02bd1a8": "Activer",
+  "36b31f08cef700d2": ["Supprimer « ", ["title"], " » ?"],
+  "6e9bee0f33e636f0": "Elle ne s’exécutera plus. Ses fils sont conservés.",
   "8dcb8bfee463ca18": [
     "Filtre ",
     {
@@ -12324,16 +12331,7 @@
   "0e2233fb297f7c07": "Les intervalles doivent être d’au moins 1 minute. Modifiez cet intervalle avant d’enregistrer.",
   "5910fee0e62286fd": "Cette tâche s’exécutait auparavant plus d’une fois par minute. L’enregistrement nécessite un intervalle d’au moins 1 minute.",
   "831c6136a8c83755": "L’heure suit le fuseau horaire de l’environnement, qui peut différer de celui de votre téléphone.",
-  "377aa4ea24aa0c3b": "Enregistrez la tâche pour obtenir son URL de webhook.",
   "b10990191d5d5b76": "Vérification de signature configurée sur bureau/web.",
-  "adae883fd7189da7": "Chargement des tâches…",
-  "3c2bc9e956ca3e16": [
-    "La dernière exécution a échoué : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Utilisez le filtre ci-dessus pour sélectionner un environnement connecté.",
   "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
@@ -12573,6 +12571,7 @@
   "12f0890f800baa7a": "Page indisponible",
   "be1da3273ffdb5bd": "Réessayer",
   "e0f996b587701ecd": "Associer un ordinateur",
+  "d22ab0e34d8fba38": "Pour créer cette liaison, répondez depuis votre ordinateur.",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "a5df4321e1820773": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
   "9cab5bd6475291cf": "Vérifier cette adresse",
@@ -12804,6 +12803,7 @@
   "bcffa503302c676f": "Motif du refus (facultatif)",
   "a8175464e9a87042": "Autres options d’approbation",
   "a5060e6a344b5097": "Le processus du fournisseur pour cette demande n’est plus disponible. Interrompez ou redémarrez l’exécution pour continuer.",
+  "c605bce648d5fbae": "L’ordinateur est hors ligne. Vous pourrez répondre dès qu’il se reconnectera.",
   "72eea7fa7943b0d7": "Cette connexion ne peut pas répondre aux approbations.",
   "87b0fa38f9b4a6f9": "Arrêter",
   "21030a83e247d9e9": "Ignorer toutes les questions ?",
@@ -14605,6 +14605,8 @@
   ],
   "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
   "a8085dafb74a001e": "Connect a computer to send",
+  "ea30f28ce93e6875": "Cet ordinateur est hors ligne. Choisissez-en un autre pour envoyer le message.",
+  "9f3e471a74d1d963": "Tous les ordinateurs sont hors ligne. Vous pourrez envoyer le message dès que l’un d’eux se reconnectera.",
   "524eb5c3904fdee3": "Space pour ce fil",
   "bb3d45845cb2f870": "Personnel",
   "bc6d7c6f8a892c2c": "Ordinateur",
@@ -14895,6 +14897,50 @@
   "9de0d7b463c9da3d": "Démarré. Le résultat arrivera dans votre conversation avec Tet.",
   "84b87d3f0e6be617": "Faire maintenant",
   "a51e035ce74eef1f": "Conserver",
+  "a0f4875917c0e4a5": "En pause",
+  "1415483bdcb2868c": "Actif",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "chaque jour",
+        "one": ["tous les ", ["count"], " jour"],
+        "other": ["tous les ", ["count"], " jours"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "chaque heure",
+        "one": ["toutes les ", ["count"], " heure"],
+        "other": ["toutes les ", ["count"], " heures"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "chaque minute",
+        "one": ["toutes les ", ["count"], " minute"],
+        "other": ["toutes les ", ["count"], " minutes"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["jusqu’au ", ["date"]],
+  "04479cc2ac5ad970": "jusqu’à la prochaine version stable",
+  "89651ed7908f2059": "jusqu’à ce que vous l’annuliez",
+  "031994b0b8355442": "Cette source est déconnectée ou a changé. Demandez à Tet de reconfigurer la surveillance.",
+  "9788a55b21044926": "Le travail en arrière-plan est désactivé, Tet ne vérifie donc pas cela pour le moment. Vous pouvez l’activer ci-dessous.",
+  "679f4da77b109949": "La dernière vérification a échoué. Tet va réessayer.",
+  "6de71462b10f7fdc": "Cette surveillance a changé entre-temps. Consultez la dernière version et réessayez.",
+  "7d6b3dba77583c9e": "Arrêter la surveillance",
+  "bdea01d9c56f9840": "Arrêter la surveillance ?",
   "613af07c8a76e2ec": "Heures calmes",
   "72894e656164ec2d": "Calme à partir de",
   "74b49bed2a2c8e5c": "Calme jusqu’à",
@@ -14927,7 +14973,7 @@
   "07df0779037164d6": "Impossible d’actualiser les rappels. Cette liste n’est peut-être plus à jour.",
   "3a57223c77660ffd": "Impossible de charger les rappels.",
   "5368f5f1ecae32af": "Les rappels apparaîtront ici quand Tet sera de nouveau en ligne.",
-  "c8edc23ef2989194": "Demandez à Tet de vous rappeler quelque chose ou de faire quelque chose régulièrement.",
+  "97162e122d46b252": "Demandez à Tet de vous rappeler quelque chose, de faire quelque chose régulièrement ou de garder un œil sur quelque chose.",
   "e3150fb5208e561d": ["Fermer comme doublon de #", ["issue"], " ?"],
   "e49d36f91b21c196": "Fermer comme terminée ?",
   "c49fd8bcb2fb07e7": "Fermer comme obsolète ?",
@@ -14990,6 +15036,11 @@
   "d95195a20528499e": "Corriger",
   "323a1513e37d3556": "Cet appareil a été bloqué.",
   "2a7e5f2f2050bbbc": "L’accès depuis cet appareil a été révoqué.",
+  "67d2a63f7e9cb961": "En cours d’exécution",
+  "c51632ecd6bb3923": "En attente de son fil",
+  "0564703736dd0c4e": "Jamais exécutée",
+  "219facabbd835412": ["Échec de la dernière exécution · ", ["date"]],
+  "d60afe014a15f00c": ["Dernière exécution réussie · ", ["date"]],
   "beed55f0aeddeb10": "Limite du relais atteinte",
   "254fdf284fcc98e3": ["Limite du relais atteinte jusqu’à ", ["time"]],
   "c5cb73cf301cea74": "Directe",

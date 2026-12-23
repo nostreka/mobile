@@ -3593,6 +3593,7 @@
   "3b9e74970ae903b3": ["Vincular ", ["target"], " a este ambiente"],
   "6f9afd26b0a99540": "Escolher máquina…",
   "426f839dd0edd25a": "Revisar vínculo…",
+  "c500748e2313a487": "Para criar esta conexão, responda no seu computador.",
   "5dd5998c57655c2e": "Recusar",
   "ffc390b5a7237de4": "Só uma sessão que gerencia o acesso aqui pode responder a isto.",
   "d6ea3e6e3cae3dbb": "Vincular uma máquina",
@@ -12217,7 +12218,6 @@
   "f6073c3a3b8a7b7a": "Uma thread, sessão nova",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
   "3fd00c81db91d7e3": ["Remover filtro ", ["number"]],
-  "88811154ed734369": "Nenhum ambiente corresponde a estes filtros. Altere o filtro acima.",
   "a4a6198c6841fb28": "Salvando tarefa",
   "2b79cc41a1d0bc6a": "Aguarde a tarefa terminar de salvar antes de sair.",
   "1019f7f4e0084b01": "Descartar alterações?",
@@ -12226,15 +12226,22 @@
   "a96c8598ac960564": "Descartar alterações",
   "ca125bcb6f054c11": "Conecte um ambiente para criar uma tarefa agendada.",
   "6736b8861264ef69": "Nenhum ambiente corresponde aos filtros atuais. Altere os filtros para criar uma tarefa.",
+  "88c147cddc66dd46": "Automático",
   "88371b74f569f3ce": ["Horário, ", ["time"], " ", ["zone"]],
   "a274f39c481a4760": ["Horário, ", ["time"]],
   "350a8c37a8518226": "Repetição",
   "cc181225a24c3e9a": ["Data, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Tarefa ativada",
-  "240d74d5b3cc8755": "Copiar URL do webhook",
-  "79d270b92d8840c2": "Copia a URL para a área de transferência",
+  "38f008afa171d43f": [["computer"], " está offline."],
+  "e569bd28a25067a5": [["computer"], ": não foi possível carregar as tarefas."],
+  "fa8f5a979cbf5831": "Conecte um computador para ver as tarefas agendadas dele.",
   "a856c8aadc52ce1a": "Nenhuma tarefa neste projeto.",
+  "3bf36e192bed732b": "Nenhuma tarefa agendada. Para adicionar uma, peça a um agente, por exemplo: “Verifique o build todo dia útil às 9:00”.",
   "381a989d1c911bf6": ["Editar ", ["title"]],
+  "d3b7dea439e48596": "Desativada",
+  "e0ba31a8b02bd1a8": "Ativar",
+  "36b31f08cef700d2": ["Excluir “", ["title"], "”?"],
+  "6e9bee0f33e636f0": "Ela não será mais executada. As threads dela permanecem.",
   "8dcb8bfee463ca18": [
     "Filtro ",
     {
@@ -12251,16 +12258,7 @@
   "0e2233fb297f7c07": "Os intervalos devem ser de pelo menos 1 minuto. Atualize este intervalo antes de salvar.",
   "5910fee0e62286fd": "Esta tarefa já foi executada mais de uma vez por minuto. Para salvar, é necessário um intervalo de pelo menos 1 minuto.",
   "831c6136a8c83755": "O horário usa o fuso horário do ambiente, que pode ser diferente do seu celular.",
-  "377aa4ea24aa0c3b": "Salve a tarefa para obter a URL do webhook.",
   "b10990191d5d5b76": "Verificação de assinatura configurada no desktop/web.",
-  "adae883fd7189da7": "Carregando tarefas…",
-  "3c2bc9e956ca3e16": [
-    "A última execução falhou: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
@@ -12504,6 +12502,7 @@
   "12f0890f800baa7a": "Página indisponível",
   "be1da3273ffdb5bd": "Tentar novamente",
   "e0f996b587701ecd": "Vincular um computador",
+  "d22ab0e34d8fba38": "Para criar esta conexão, responda no seu computador.",
   "481373fbd4042755": "Só uma sessão que gerencia o acesso aqui pode responder a isto.",
   "a5df4321e1820773": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquela máquina, onde pode ser revogado.",
   "9cab5bd6475291cf": "Verifique este endereço",
@@ -12735,6 +12734,7 @@
   "bcffa503302c676f": "Motivo da recusa (opcional)",
   "a8175464e9a87042": "Mais opções de aprovação",
   "a5060e6a344b5097": "O processo do provedor desta solicitação não está mais disponível. Interrompa ou reinicie a execução para continuar.",
+  "c605bce648d5fbae": "O computador está offline. Você pode responder quando ele se reconectar.",
   "72eea7fa7943b0d7": "Esta conexão não pode responder a aprovações.",
   "87b0fa38f9b4a6f9": "Parar",
   "21030a83e247d9e9": "Dispensar todas as perguntas?",
@@ -14542,6 +14542,8 @@
   ],
   "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
   "a8085dafb74a001e": "Connect a computer to send",
+  "ea30f28ce93e6875": "Este computador está offline. Escolha outro para enviar a mensagem.",
+  "9f3e471a74d1d963": "Todos os computadores estão offline. Você pode enviar a mensagem quando um deles se reconectar.",
   "524eb5c3904fdee3": "Space para esta conversa",
   "bb3d45845cb2f870": "Pessoal",
   "bc6d7c6f8a892c2c": "Computador",
@@ -14836,6 +14838,50 @@
   "9de0d7b463c9da3d": "Iniciado. O resultado chegará na sua conversa com Tet.",
   "84b87d3f0e6be617": "Fazer agora",
   "a51e035ce74eef1f": "Manter",
+  "a0f4875917c0e4a5": "Pausado",
+  "1415483bdcb2868c": "Ativo",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "todos os dias",
+        "one": ["a cada ", ["count"], " dia"],
+        "other": ["a cada ", ["count"], " dias"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "a cada hora",
+        "one": ["a cada ", ["count"], " hora"],
+        "other": ["a cada ", ["count"], " horas"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "a cada minuto",
+        "one": ["a cada ", ["count"], " minuto"],
+        "other": ["a cada ", ["count"], " minutos"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["até ", ["date"]],
+  "04479cc2ac5ad970": "até a próxima versão estável",
+  "89651ed7908f2059": "até você cancelar",
+  "031994b0b8355442": "Esta fonte foi desconectada ou alterada. Peça ao Tet para configurar o acompanhamento de novo.",
+  "9788a55b21044926": "O trabalho em segundo plano está desativado, então o Tet não está verificando isso agora. Você pode ativá-lo abaixo.",
+  "679f4da77b109949": "A última verificação falhou. O Tet tentará de novo.",
+  "6de71462b10f7fdc": "Este acompanhamento mudou nesse meio-tempo. Confira a versão mais recente e tente de novo.",
+  "7d6b3dba77583c9e": "Cancelar acompanhamento",
+  "bdea01d9c56f9840": "Cancelar acompanhamento?",
   "613af07c8a76e2ec": "Horário de silêncio",
   "72894e656164ec2d": "Silêncio a partir de",
   "74b49bed2a2c8e5c": "Silêncio até",
@@ -14868,7 +14914,7 @@
   "07df0779037164d6": "Não foi possível atualizar os lembretes. Esta lista pode estar desatualizada.",
   "3a57223c77660ffd": "Não foi possível carregar os lembretes.",
   "5368f5f1ecae32af": "Os lembretes aparecerão aqui quando Tet voltar a ficar online.",
-  "c8edc23ef2989194": "Peça a Tet para lembrar você de algo ou fazer algo regularmente.",
+  "97162e122d46b252": "Peça ao Tet para lembrar você de algo, fazer algo regularmente ou ficar de olho em algo.",
   "e3150fb5208e561d": ["Fechar como duplicata de #", ["issue"], "?"],
   "e49d36f91b21c196": "Fechar como concluída?",
   "c49fd8bcb2fb07e7": "Fechar como obsoleta?",
@@ -14931,6 +14977,11 @@
   "d95195a20528499e": "Corrigir",
   "323a1513e37d3556": "Este dispositivo foi bloqueado.",
   "2a7e5f2f2050bbbc": "O acesso a partir deste dispositivo foi revogado.",
+  "67d2a63f7e9cb961": "Em execução",
+  "c51632ecd6bb3923": "Aguardando a thread",
+  "0564703736dd0c4e": "Ainda não foi executada",
+  "219facabbd835412": ["A última execução falhou · ", ["date"]],
+  "d60afe014a15f00c": ["A última execução foi concluída · ", ["date"]],
   "beed55f0aeddeb10": "Limite do relay atingido",
   "254fdf284fcc98e3": ["Limite do relay atingido até ", ["time"]],
   "c5cb73cf301cea74": "Direta",

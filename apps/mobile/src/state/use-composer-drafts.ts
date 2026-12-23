@@ -504,7 +504,17 @@ export class ComposerDraftPersistenceError extends Schema.TaggedError<ComposerDr
 
 const isComposerDraftPersistenceError = Schema.is(ComposerDraftPersistenceError);
 
+const QuestionAnswers = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    customAnswer: Schema.optional(Schema.String),
+    selectedOptionValues: Schema.optional(Schema.Array(Schema.String)),
+    displaced: Schema.optional(Schema.String),
+  }),
+);
+
 export interface ComposerDraft {
+  readonly questionAnswers?: typeof QuestionAnswers.Type;
   readonly text: string;
   readonly context?: OrchestrationMessageContext;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
@@ -585,6 +595,7 @@ const PersistedComposerContextSchema = Schema.Struct({
 });
 
 const ComposerDraftSchema = Schema.Struct({
+  questionAnswers: Schema.optional(QuestionAnswers),
   text: Schema.String,
   context: Schema.optional(PersistedComposerContextSchema),
   attachments: Schema.Array(DraftComposerAttachmentSchema),
@@ -776,6 +787,7 @@ export function isComposerDraftEmpty(draft: ComposerDraft): boolean {
 
 function isEmptyDraft(draft: ComposerDraft): boolean {
   return (
+    draft.questionAnswers === undefined &&
     draft.text.length === 0 &&
     draft.attachments.length === 0 &&
     draft.modelSelection === undefined &&
@@ -1471,6 +1483,12 @@ function updateComposerDrafts(
 export function setStickyComposerModelSelection(modelSelection: ModelSelection): void {
   appAtomRegistry.set(stickyComposerModelSelectionAtom, modelSelection);
   schedulePersistComposerState();
+}
+
+export function setQuestionAnswers(draftKey: string, questionAnswers: typeof QuestionAnswers.Type) {
+  updateComposerDrafts((current) =>
+    withComposerDraft(current, draftKey, { ...normalizeDraft(current[draftKey]), questionAnswers }),
+  );
 }
 
 export function setComposerDraftText(draftKey: string, value: string): void {

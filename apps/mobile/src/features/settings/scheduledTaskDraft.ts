@@ -203,7 +203,7 @@ export type ScheduledTaskDraft = {
   readonly prompt: string;
   readonly projectId: ProjectId | null;
   readonly threadId: ThreadId | null;
-  readonly modelSelection: ModelSelection | null;
+  readonly modelSelection: ScheduledTask["modelSelection"] | null;
   readonly modelSelectionIsExplicit: boolean;
   readonly schedule: ScheduleDraft;
   readonly threadMode: ScheduledTaskThreadMode;
@@ -225,6 +225,9 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.threadId,
     draft.modelSelection?.instanceId,
     draft.modelSelection?.model,
+    draft.modelSelection && "complexity" in draft.modelSelection
+      ? draft.modelSelection.complexity
+      : null,
     [...(draft.modelSelection?.options ?? [])]
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((option) => [option.id, option.value]),

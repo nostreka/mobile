@@ -20,6 +20,36 @@ export interface TetReminder {
   readonly risk?: string | null;
 }
 
+/** A source Tet checks for an agreed change. */
+export interface TetMonitor {
+  readonly id: string;
+  readonly revision: number;
+  readonly status: "active" | "paused" | "cancelled";
+  readonly title: string;
+  /** The integration's name; missing when an older watch lost its source. */
+  readonly source?: string;
+  readonly everyMinutes: number;
+  /** Missing when the watch runs until the person cancels it. */
+  readonly until?: string;
+  readonly problem?: "source" | "background" | "check" | null;
+}
+
+/** A wait for a project's next stable release. */
+export interface TetReleaseWatch {
+  readonly id: string;
+  readonly status: "active" | "paused" | "delivered" | "cancelled";
+  readonly source?: string;
+  readonly feedId: string;
+  readonly agreement: string;
+  readonly timing: string;
+  readonly risk?: string | null;
+}
+
+interface TetWatches {
+  readonly monitors: ReadonlyArray<TetMonitor>;
+  readonly releases: ReadonlyArray<TetReleaseWatch>;
+}
+
 /** Equal times mean no quiet hours. */
 export interface TetQuietHours {
   readonly start: string;
@@ -43,6 +73,8 @@ export type TetReminderEdit = Pick<
 interface RemindersState {
   readonly status: "loading" | "ready" | "failed" | "denied";
   readonly rows: ReadonlyArray<TetReminder> | null;
+  /** Null when the home predates them. */
+  readonly watches: TetWatches | null;
   /** Null when the home predates the setting. */
   readonly quiet: TetQuietHours | null;
   /** Null when the home predates the setting. */
@@ -53,6 +85,7 @@ interface RemindersState {
 const EMPTY: RemindersState = {
   status: "loading",
   rows: null,
+  watches: null,
   quiet: null,
   background: null,
   loadedAt: null,
@@ -93,7 +126,10 @@ export const reminders = {
 const isTetCallError = Schema.is(TetCallError);
 export const callStatus = (error: unknown) => (isTetCallError(error) ? error.status : undefined);
 
-async function readSetting<T>(method: "quietHours" | "backgroundSettings", field: keyof T) {
+async function readSetting<T>(
+  method: "quietHours" | "backgroundSettings" | "watches",
+  field: keyof T,
+) {
   try {
     const value = await tet.call<T | null>(method, "personal");
     return value?.[field] === undefined ? null : value;
@@ -115,12 +151,13 @@ export async function loadReminders() {
     if (state.status !== "ready") setState({ ...state, status: "loading" });
     let next: RemindersState;
     try {
-      const [rows, quiet, background] = await Promise.all([
+      const [rows, watches, quiet, background] = await Promise.all([
         tet.call<ReadonlyArray<TetReminder>>("reminders", "personal"),
+        readSetting<TetWatches>("watches", "monitors"),
         readSetting<TetQuietHours>("quietHours", "start"),
         readSetting<TetBackgroundSettings>("backgroundSettings", "work"),
       ]);
-      next = { status: "ready", rows, quiet, background, loadedAt: Date.now() };
+      next = { status: "ready", rows, watches, quiet, background, loadedAt: Date.now() };
     } catch (error) {
       next = [401, 403].includes(callStatus(error) ?? 0)
         ? { ...EMPTY, status: "denied" }
@@ -162,6 +199,38 @@ export async function changeReminder(
         ? state.rows.filter((row) => row.id !== id)
         : state.rows.map((row) => (row.id === id ? updated : row));
     setState({ ...state, rows });
+  } finally {
+    void loadReminders();
+  }
+}
+
+export async function changeWatch(
+  watch: TetMonitor | TetReleaseWatch,
+  action: "pause" | "resume" | "cancel",
+) {
+  const { id } = watch;
+  const started = generation;
+  const replace = <T extends TetMonitor | TetReleaseWatch>(rows: ReadonlyArray<T>, updated: T) =>
+    updated.status === "active" || updated.status === "paused"
+      ? rows.map((row) => (row.id === id ? { ...row, ...updated } : row))
+      : rows.filter((row) => row.id !== id);
+  try {
+    if ("feedId" in watch) {
+      const updated = await tet.call<TetReleaseWatch>(action, "personal", { id });
+      if (started !== generation || !state.watches) return;
+      const releases = replace(state.watches.releases, updated);
+      setState({ ...state, watches: { ...state.watches, releases } });
+    } else {
+      const { revision } = watch;
+      const updated = await tet.call<TetMonitor>("changeReminder", "personal", {
+        id,
+        action,
+        revision,
+      });
+      if (started !== generation || !state.watches) return;
+      const monitors = replace(state.watches.monitors, updated);
+      setState({ ...state, watches: { ...state.watches, monitors } });
+    }
   } finally {
     void loadReminders();
   }

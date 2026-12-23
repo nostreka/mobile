@@ -49,6 +49,7 @@ export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly workspaceRoot: string | null;
+  readonly offline?: boolean;
   readonly canOperateThread: boolean;
   readonly pendingUserInput: PendingUserInput;
   readonly maxHeight: DerivedValue<number>;
@@ -223,25 +224,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   }));
   const overlayHeightStyle = useAnimatedStyle(() => ({ height: maxHeight.value }));
 
-  const stopButton = (compact: boolean) =>
-    props.onStopThread ? (
-      <ControlPill
-        accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
-        icon="stop.fill"
-        iconNode={
-          compact ? (
-            <SymbolView name="stop.fill" size={13} tintColorClassName="accent-danger-foreground" />
-          ) : undefined
-        }
-        variant="danger"
-        className={compact ? "bg-transparent" : undefined}
-        disabled={!props.canOperateThread}
-        onPress={() => {
-          cancelAdvance();
-          props.onStopThread?.();
-        }}
-      />
-    ) : null;
   const bar = (
     <View
       onLayout={handleBarLayout}
@@ -269,7 +251,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           trailingIcon="chevron.up"
         />
       </Pressable>
-      {stopButton(true)}
     </View>
   );
   const card = (
@@ -313,7 +294,18 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             props.onToggleCollapsed();
           }}
         />
-        {stopButton(false)}
+        {props.onStopThread ? (
+          <ControlPill
+            accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
+            icon="stop.fill"
+            variant="danger"
+            disabled={!props.canOperateThread}
+            onPress={() => {
+              cancelAdvance();
+              props.onStopThread?.();
+            }}
+          />
+        ) : null}
       </View>
       {confirm ? (
         <>
@@ -514,7 +506,11 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       )}
       {!props.canOperateThread ? (
         <Text className="font-sans text-xs text-foreground-tertiary">
-          <T>This connection cannot submit answers.</T>
+          {props.offline ? (
+            <T>The computer is offline. You can reply when it reconnects.</T>
+          ) : (
+            <T>This connection cannot submit answers.</T>
+          )}
         </Text>
       ) : null}
     </Animated.View>

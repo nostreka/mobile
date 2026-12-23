@@ -514,6 +514,7 @@ export interface ThreadFeedProps {
   readonly jumpToMessageId?: MessageId | null;
   readonly onJumpedToMessage?: () => void;
   /** Open at the last user message instead of the end. */
+  readonly waitingForAnswer?: boolean;
   readonly openAtLastUserMessage?: boolean;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
@@ -4514,7 +4515,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     revealedMessageId,
   );
   const presentedFeed = appendGuestPendingMessages(
-    appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
+    props.waitingForAnswer
+      ? basePresentedFeed.filter((entry) => entry.type !== "thinking")
+      : appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
     guestShare,
     m,
   );

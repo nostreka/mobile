@@ -7,19 +7,13 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   clampManagedRuntimeMode,
+  reportedScheduledRunStatus,
   resolveProjectProviderInstanceEnabled,
   resolveReportedProviderEnabled,
 } from "@t3tools/contracts";
 import { readEnvironmentScope } from "../../state/session";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScheduledTask,
-  ScheduledTaskThreadMode,
-  ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ScheduledTask, ScheduledTaskThreadMode } from "@t3tools/contracts";
 import {
-  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
   resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
@@ -37,7 +31,6 @@ import { resolvePastedPath } from "@t3tools/shared/path";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
-  parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
   removeWebhookFilterDraft,
   WEBHOOK_FILTER_OPS,
@@ -68,16 +61,20 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
-import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import {
   SCHEDULED_TASK_SEND_MODE_COPY,
   SCHEDULED_TASK_SEND_MODES,
 } from "@t3tools/client-runtime/scheduled-task-send-mode";
-import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { usePreparedConnection } from "../../state/session";
 import { buildModelOptions } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";
+import { useEnvironments } from "../../state/environments";
+import {
+  describeLastRun,
+  keepUnshownFields,
+  sortScheduledTasks,
+  useScheduledTasksOn,
+} from "../../nostreka/scheduledTasks";
 import { useEnvironmentQuery } from "../../state/query";
 import { usePaginatedBranches } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
@@ -458,8 +455,16 @@ export function SettingsScheduledTasksRouteScreen() {
       subscription.remove();
     };
   });
-  const { availableTargets, selectedTargets, selectedProjectKey, projectGroups } =
+  const { selectedTargets, selectedIds, selectedProjectKey, projectGroups } =
     useSettingsEnvironmentFilter();
+  const { environments } = useEnvironments();
+  const offline = environments.filter(
+    ({ environmentId, connection }) =>
+      (connection.phase === "offline" ||
+        connection.phase === "reconnecting" ||
+        connection.phase === "error") &&
+      (selectedIds === null || selectedIds.has(environmentId)),
+  );
   const selectedGroup = projectGroups.find((group) => group.key === selectedProjectKey);
   const visibleEnvironments = settingsTargetsForProject(
     selectedTargets,
@@ -497,38 +502,26 @@ export function SettingsScheduledTasksRouteScreen() {
         contentContainerClassName="gap-5 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {visibleEnvironments.length > 0 ? (
-          visibleEnvironments.map((environment) => (
-            <EnvironmentTasks
-              key={environment.environmentId}
-              environment={environment}
-              now={now}
-              projectIds={
-                selectedProjectKey === null
-                  ? null
-                  : (selectedGroup?.members
-                      .filter(
-                        (member) => member.project.environmentId === environment.environmentId,
-                      )
-                      .map((member) => member.project.id) ?? [])
-              }
-              onEdit={(task) => {
-                startEditor({
-                  environmentId: environment.environmentId,
-                  environmentLabel: environment.label,
-                  draft: editDraft(task),
-                });
-                navigation.navigate("SettingsScheduledTaskEdit");
-              }}
-            />
-          ))
-        ) : (
-          <Text className="px-2 text-base text-foreground-muted">
-            {availableTargets.length === 0
-              ? gt`Connect an environment to view and create scheduled tasks.`
-              : gt`No environments match these filters. Change the filter above.`}
-          </Text>
-        )}
+        <TaskList
+          environments={visibleEnvironments}
+          offline={selectedProjectKey === null ? offline : []}
+          now={now}
+          projectIds={
+            selectedProjectKey === null
+              ? null
+              : (selectedGroup?.members.map(
+                  (member) => `${member.project.environmentId}:${member.project.id}`,
+                ) ?? [])
+          }
+          onEdit={(environment, task) => {
+            startEditor({
+              environmentId: environment.environmentId,
+              environmentLabel: environment.label,
+              draft: editDraft(task),
+            });
+            navigation.navigate("SettingsScheduledTaskEdit");
+          }}
+        />
       </ScrollView>
     </SettingsScreen>
   );
@@ -825,6 +818,8 @@ function TaskForm({
       automaticBaseRefLoading
     )
       return;
+    // Agents also schedule work that belongs to no project.
+    const projectless = draft.projectId === null && draft.task?.projectId === null;
     const liveTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
     // Preserve signatures edited on other clients by sending the task's current value.
     const schedule = scheduleFromDraft(
@@ -833,16 +828,6 @@ function TaskForm({
         : draft.schedule,
       cannotInheritWebhookSettings(draft.task?.schedule.type, liveTask?.schedule.type),
     );
-    if (
-      draft.schedule.mode === "webhook" &&
-      parseMaxDeliveryAge(draft.schedule.maxDeliveryAgeMinutes) === undefined
-    ) {
-      Dialog.alert(
-        gt`Invalid age limit`,
-        gt`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`,
-      );
-      return;
-    }
     if (draft.schedule.mode === "once" && !offersOnce) {
       Dialog.alert(
         gt`Once is not available here`,
@@ -865,7 +850,7 @@ function TaskForm({
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
-      !draft.projectId ||
+      (!draft.projectId && !projectless) ||
       !draft.modelSelection ||
       !schedule ||
       (draft.workspace === "existing_worktree" && !draft.checkoutPath.trim())
@@ -876,39 +861,48 @@ function TaskForm({
       );
       return;
     }
-    if (!projects.some((project) => project.id === draft.projectId)) {
+    if (!projectless && !projects.some((project) => project.id === draft.projectId)) {
       Dialog.alert(gt`Project unavailable`, gt`Choose a project in this environment.`);
       return;
     }
-    const input: ScheduledTaskUpsertInput = {
-      ...(draft.task ? { id: draft.task.id, requireExisting: true } : {}),
-      title: draft.title.trim(),
-      prompt: draft.prompt.trim(),
-      projectId: draft.projectId,
-      modelSelection: withImplicitFastModeSelection(draft.modelSelection, config?.providers ?? []),
-      schedule,
-      enabled: draft.enabled,
-      threadId: draft.threadId,
-      ...(draft.threadId === null && draft.task?.threadId != null ? { unbindThread: true } : {}),
-      ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
-      ...(draft.sendMode === (draft.task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
-      workspaceStrategy:
-        draft.workspace === "root"
-          ? { type: "root" }
-          : draft.workspace === "existing_worktree"
-            ? { type: "existing_worktree", worktreePath: draft.checkoutPath.trim() }
-            : {
-                type: "worktree",
-                baseRef: worktreeBaseRef,
-                startFromOrigin: draft.startFromOrigin,
-              },
-      // Tasks have no mode picker; a mode above the administrator's ceiling is refused.
-      runtimeMode:
-        clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
-      interactionMode: draft.task?.interactionMode ?? "default",
-      ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
-      creationSource: draft.task?.creationSource ?? "mobile",
-    };
+    const input = keepUnshownFields(
+      {
+        ...(draft.task ? { id: draft.task.id, requireExisting: true } : {}),
+        title: draft.title.trim(),
+        prompt: draft.prompt.trim(),
+        projectId: draft.projectId,
+        modelSelection: withImplicitFastModeSelection(
+          draft.modelSelection,
+          config?.providers ?? [],
+        ),
+        schedule,
+        enabled: draft.enabled,
+        threadId: draft.threadId,
+        ...(draft.threadId === null && draft.task?.threadId != null ? { unbindThread: true } : {}),
+        ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
+        ...(draft.sendMode === (draft.task?.sendMode ?? "queue")
+          ? {}
+          : { sendMode: draft.sendMode }),
+        workspaceStrategy:
+          draft.workspace === "root"
+            ? { type: "root" }
+            : draft.workspace === "existing_worktree"
+              ? { type: "existing_worktree", worktreePath: draft.checkoutPath.trim() }
+              : {
+                  type: "worktree",
+                  baseRef: worktreeBaseRef,
+                  startFromOrigin: draft.startFromOrigin,
+                },
+        // Tasks have no mode picker; a mode above the administrator's ceiling is refused.
+        runtimeMode:
+          clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
+        interactionMode: draft.task?.interactionMode ?? "default",
+        ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
+        creationSource: draft.task?.creationSource ?? "mobile",
+      },
+      draft,
+      draft.task && editDraft(draft.task),
+    );
     submissionPending.current = true;
     setSaving(true);
     const result = await upsert({ environmentId, input });
@@ -986,7 +980,11 @@ function TaskForm({
             label={gt`Project`}
             value={
               projects.find((project) => project.id === draft.projectId)?.title ??
-              (projects.length ? gt`Choose project` : gt`No projects available`)
+              (draft.projectId === null && draft.task?.projectId === null
+                ? gt`No project`
+                : projects.length
+                  ? gt`Choose project`
+                  : gt`No projects available`)
             }
             actions={projects.map((project) => ({
               id: project.id,
@@ -1029,13 +1027,15 @@ function TaskForm({
             label={gt`Model`}
             borderTop
             value={
-              modelOptions.find(
-                (option) =>
-                  option.selection.instanceId === shownSelection?.instanceId &&
-                  option.selection.model === shownSelection?.model,
-              )?.label ??
-              shownSelection?.model ??
-              (modelOptions.length ? gt`Choose model` : gt`No models available`)
+              shownSelection && "complexity" in shownSelection
+                ? gt({ context: "model chosen automatically" })`Auto`
+                : (modelOptions.find(
+                    (option) =>
+                      option.selection.instanceId === shownSelection?.instanceId &&
+                      option.selection.model === shownSelection?.model,
+                  )?.label ??
+                  shownSelection?.model ??
+                  (modelOptions.length ? gt`Choose model` : gt`No models available`))
             }
             onPress={() => navigation.navigate("SettingsScheduledTaskModel")}
             // The saved selection only seeds new threads; bound runs ignore it.
@@ -1204,7 +1204,8 @@ function TaskForm({
                     ]
                   : []),
                 { value: "interval", label: gt`Interval` },
-                ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
+                // Nobody sees a webhook's address here, so a new one is made by asking an agent.
+                ...(draft.schedule.mode === "webhook" || draft.task?.schedule.type === "webhook"
                   ? [{ value: "webhook" as const, label: gt`On webhook` }]
                   : []),
               ]}
@@ -1373,31 +1374,16 @@ function TaskForm({
             })
           ) : draft.schedule.mode === "webhook" ? (
             <>
-              <WebhookScheduleDetails
-                environmentId={environmentId}
-                // Use the live row for rotated URLs; hide the URL once a loaded list no longer contains the task.
-                task={
-                  tasks.data
-                    ? (tasks.data.tasks.find((task) => task.id === draft.task?.id) ?? null)
-                    : draft.task
-                }
-                signatureConfigured={draft.schedule.signature !== null}
-                disabled={!canOperate || saving || environmentUnavailable}
-              />
-              <FormField
-                label={gt`Skip requests older than (minutes)`}
-                value={draft.schedule.maxDeliveryAgeMinutes}
-                placeholder={gt`Run every request`}
-                keyboardType="number-pad"
-                disabled={saving}
-                borderTop
-                onChange={(maxDeliveryAgeMinutes) =>
-                  setDraft((current) => ({
-                    ...current,
-                    schedule: { ...current.schedule, maxDeliveryAgeMinutes },
-                  }))
-                }
-              />
+              <View className="gap-2 border-t border-border-subtle px-4 py-3">
+                <Text className="text-sm text-foreground-muted">
+                  {gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
+                </Text>
+                {draft.schedule.signature !== null ? (
+                  <Text className="text-sm text-foreground-muted">
+                    <T>Signature check configured on desktop/web.</T>
+                  </Text>
+                ) : null}
+              </View>
               <WebhookFilterRows
                 filters={draft.schedule.filters}
                 disabled={saving}
@@ -1541,118 +1527,113 @@ function TaskForm({
   );
 }
 
-function WebhookScheduleDetails({
-  environmentId,
-  task,
-  signatureConfigured,
-  disabled,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly task: ScheduledTask | null;
-  readonly signatureConfigured: boolean;
-  readonly disabled: boolean;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const [rotating, setRotating] = useState(false);
-  const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
-    label: "scheduled task rotate webhook token",
-    reportFailure: false,
-  });
-  const preparedConnection = usePreparedConnection(environmentId);
-  const httpBaseUrl =
-    preparedConnection._tag === "Some" ? preparedConnection.value.httpBaseUrl : null;
-  const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
-  const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
-  return (
-    <View className="gap-2 border-t border-border-subtle px-4 py-3">
-      <Text className="text-sm text-foreground-muted">
-        {gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
-      </Text>
-      {task === null || resolved === null ? (
-        <Text className="text-sm text-foreground-muted">
-          <T>Save the task to get its webhook URL.</T>
-        </Text>
-      ) : (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Copy webhook URL`}
-            accessibilityHint={gt`Copies the URL to the clipboard`}
-            disabled={!resolved.copyable}
-            onPress={() => void tryCopyTextWithHaptic(resolved.address)}
-            className="gap-1 active:opacity-70"
-          >
-            <Text textRole="body" className="text-foreground">
-              {resolved.copyable ? gt`Webhook URL` : gt`Webhook path`}
-            </Text>
-            <Text className="text-sm text-foreground-muted" numberOfLines={2} selectable>
-              {resolved.address}
-            </Text>
-          </Pressable>
-          {resolved.note !== null ? (
-            <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
-          ) : null}
-          <Button
-            label={rotating ? gt`Rotating…` : gt`Rotate URL`}
-            tone="danger"
-            disabled={disabled || rotating}
-            onPress={() =>
-              Dialog.alert(gt`Rotate URL?`, gt`The current URL stops working immediately.`, [
-                { text: gt`Cancel`, style: "cancel" },
-                {
-                  text: gt({ context: "verb, replace the webhook URL" })`Rotate`,
-                  style: "destructive",
-                  onPress: () => {
-                    setRotating(true);
-                    void rotate({ environmentId, input: { id: task.id } }).then((result) => {
-                      setRotating(false);
-                      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-                        Dialog.alert(
-                          gt`Could not rotate URL`,
-                          String(squashAtomCommandFailure(result)),
-                        );
-                      }
-                    });
-                  },
-                },
-              ])
-            }
-            loading={rotating}
-          />
-        </>
-      )}
-      {signatureConfigured ? (
-        <Text className="text-sm text-foreground-muted">
-          <T>Signature check configured on desktop/web.</T>
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-function EnvironmentTasks({
-  environment,
+function TaskList({
+  environments,
+  offline,
   now,
   projectIds,
   onEdit,
 }: {
-  readonly environment: SettingsTarget;
+  readonly environments: readonly SettingsTarget[];
+  readonly offline: readonly { readonly environmentId: EnvironmentId; readonly label: string }[];
   readonly now: number;
-  readonly projectIds: readonly ProjectId[] | null;
-  readonly onEdit: (task: ScheduledTask) => void;
+  /** `environment:project` keys, or null for every project. */
+  readonly projectIds: readonly string[] | null;
+  readonly onEdit: (environment: SettingsTarget, task: ScheduledTask) => void;
+}) {
+  const gt = useGT();
+  const hosts = useScheduledTasksOn(environments.map(({ environmentId }) => environmentId));
+  const labels = new Map(
+    environments.map((environment) => [environment.environmentId, environment]),
+  );
+  const tasks = sortScheduledTasks(
+    hosts.flatMap(({ environmentId, data }) =>
+      (data?.tasks ?? [])
+        .filter(
+          (task) =>
+            projectIds === null || projectIds.includes(`${environmentId}:${task.projectId}`),
+        )
+        .map((task) => ({ environmentId, task, timeZone: data?.timeZone })),
+    ),
+  );
+  const notes = [
+    ...offline.map(({ environmentId, label }) => ({
+      environmentId,
+      text: gt`${{ computer: label }} is offline.`,
+    })),
+    ...hosts
+      .filter(({ failed }) => failed)
+      .map(({ environmentId }) => ({
+        environmentId,
+        text: gt`${{ computer: labels.get(environmentId)?.label ?? "" }}: couldn’t load tasks.`,
+      })),
+  ];
+  return (
+    <>
+      {notes.length > 0 ? (
+        <View className="gap-1 px-2">
+          {notes.map(({ environmentId, text }) => (
+            <Text key={environmentId} className="text-sm text-foreground-muted">
+              {text}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {tasks.length > 0 ? (
+        <SettingsSection>
+          {tasks.map(({ environmentId, task, timeZone }, index) => {
+            const environment = labels.get(environmentId);
+            return environment ? (
+              <TaskRow
+                key={`${environmentId}:${task.id}`}
+                environment={environment}
+                several={environments.length + offline.length > 1}
+                task={task}
+                timeZone={timeZone}
+                now={now}
+                first={index === 0}
+                onEdit={() => onEdit(environment, task)}
+              />
+            ) : null;
+          })}
+        </SettingsSection>
+      ) : (
+        <Text className="px-2 text-base text-foreground-muted">
+          {hosts.some(({ data, failed }) => data === null && !failed)
+            ? gt`Loading tasks…`
+            : hosts.every(({ failed }) => failed)
+              ? gt`Connect a computer to see its scheduled tasks.`
+              : projectIds !== null
+                ? gt`No tasks in this project.`
+                : gt`No scheduled tasks. To add one, ask an agent, for example: “Check the build every weekday at 9:00”.`}
+        </Text>
+      )}
+    </>
+  );
+}
+
+function TaskRow({
+  environment,
+  several,
+  task,
+  timeZone,
+  now,
+  first,
+  onEdit,
+}: {
+  readonly environment: SettingsTarget;
+  readonly several: boolean;
+  readonly task: ScheduledTask;
+  readonly timeZone: string | undefined;
+  readonly now: number;
+  readonly first: boolean;
+  readonly onEdit: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const environmentId = environment.environmentId;
-  const tasks = useEnvironmentQuery(
-    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
-  );
-  const visibleTasks = tasks.data?.tasks.filter(
-    (task) =>
-      projectIds === null || (task.projectId !== null && projectIds.includes(task.projectId)),
-  );
+  const { environmentId } = environment;
+  const failed = reportedScheduledRunStatus(task) === "failed";
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -1694,131 +1675,119 @@ function EnvironmentTasks({
   };
 
   return (
-    <SettingsSection
-      title={environment.label}
-      titleIcon={
-        <EnvironmentMachineSymbol
-          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-          size={16}
-          tintColorClassName={
-            Platform.OS === "android" ? "accent-primary" : "accent-foreground-muted"
-          }
-        />
+    <View
+      className={
+        first
+          ? "flex-row items-start gap-1 px-4 py-3"
+          : "flex-row items-start gap-1 border-t border-border-subtle px-4 py-3"
       }
     >
-      {tasks.error ? (
-        <Text className="p-4 text-base text-danger-foreground">{tasks.error}</Text>
-      ) : !tasks.data ? (
-        <Text className="p-4 text-base text-foreground-muted">
-          <T>Loading tasks…</T>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Edit ${{ title: task.title }}`}
+        onPress={() => {
+          onEdit();
+        }}
+        className="min-w-0 flex-1 gap-1 active:opacity-70"
+      >
+        <Text textRole="body" className="text-foreground" numberOfLines={1}>
+          {task.title}
         </Text>
-      ) : visibleTasks?.length === 0 ? (
-        <Text className="p-4 text-base text-foreground-muted">
-          {projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
+        <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+          {task.prompt}
         </Text>
-      ) : (
-        visibleTasks?.map((task, index) => (
-          <View
-            key={task.id}
-            className={
-              index === 0
-                ? "flex-row items-start gap-1 px-4 py-3"
-                : "flex-row items-start gap-1 border-t border-border-subtle px-4 py-3"
-            }
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Edit ${{ title: task.title }}`}
-              onPress={() => {
-                onEdit(task);
-              }}
-              className="min-w-0 flex-1 gap-1 active:opacity-70"
-            >
-              <Text textRole="body" className="text-foreground" numberOfLines={1}>
-                {task.title}
-              </Text>
-              <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-                {!task.enabled
-                  ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
-                  : task.nextRunAt
-                    ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                    : describeSchedule(task, tasks.data?.timeZone, m, locale)}
-              </Text>
-              {task.blockedByPolicy ? (
-                <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-                  {task.blockedByPolicy}
-                </Text>
-              ) : null}
-              {task.lastRunError ? (
-                <Text className="text-sm text-danger-foreground" numberOfLines={2}>
-                  <T>
-                    Last run failed: <Var>{task.lastRunError}</Var>
-                  </T>
-                </Text>
-              ) : null}
-            </Pressable>
-            <Menu
-              actions={[
-                { id: "edit", title: gt`Edit` },
-                ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                  ? [{ id: "thread", title: gt`Open thread` }]
-                  : []),
+        <Text className="text-sm text-foreground-muted" numberOfLines={3}>
+          {[
+            several ? environment.label : null,
+            describeSchedule(task, timeZone, m, locale),
+            !task.enabled
+              ? gt({ context: "scheduled task state" })`Off`
+              : task.nextRunAt && task.schedule.type !== "once"
+                ? formatNextScheduledTaskRun(task.nextRunAt, now, m)
+                : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+        <Text
+          className={failed ? "text-sm text-danger-foreground" : "text-sm text-foreground-muted"}
+        >
+          {describeLastRun(task, locale, m)}
+        </Text>
+        {task.blockedByPolicy ? (
+          <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+            {task.blockedByPolicy}
+          </Text>
+        ) : null}
+        {failed && task.lastRunError ? (
+          <Text className="text-sm text-danger-foreground" numberOfLines={3}>
+            {task.lastRunError}
+          </Text>
+        ) : null}
+      </Pressable>
+      <Menu
+        actions={[
+          { id: "edit", title: gt`Edit` },
+          ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
+            ? [{ id: "thread", title: gt`Open thread` }]
+            : []),
+          {
+            id: "toggle",
+            title: task.enabled ? gt`Turn off` : gt`Turn on`,
+            attributes: { disabled: !canOperate },
+          },
+          ...(task.schedule.type === "webhook"
+            ? []
+            : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
+          {
+            id: "delete",
+            title: gt`Delete`,
+            attributes: { destructive: true, disabled: !canOperate },
+          },
+        ]}
+        onPressAction={({ nativeEvent }) => {
+          const action = nativeEvent.event;
+          if (action === "edit") {
+            onEdit();
+          } else if (action === "thread" && task.threadId !== null) {
+            selectDetail({
+              name: "Thread",
+              params: {
+                environmentId: String(environmentId),
+                threadId: String(task.threadId),
+              },
+            });
+          } else if (action === "delete") {
+            Dialog.alert(
+              gt`Delete “${{ title: task.title }}”?`,
+              gt`It won’t run again. Its threads stay.`,
+              [
+                { text: gt`Cancel`, style: "cancel" },
                 {
-                  id: "toggle",
-                  title: task.enabled ? gt`Pause` : gt`Resume`,
-                  attributes: { disabled: !canOperate },
+                  text: gt`Delete`,
+                  style: "destructive",
+                  onPress: () => void act(task, "delete"),
                 },
-                ...(task.schedule.type === "webhook"
-                  ? []
-                  : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
-                {
-                  id: "delete",
-                  title: gt`Delete`,
-                  attributes: { destructive: true, disabled: !canOperate },
-                },
-              ]}
-              onPressAction={({ nativeEvent }) => {
-                const action = nativeEvent.event;
-                if (action === "edit") {
-                  onEdit(task);
-                } else if (action === "thread" && task.threadId !== null) {
-                  selectDetail({
-                    name: "Thread",
-                    params: {
-                      environmentId: String(environmentId),
-                      threadId: String(task.threadId),
-                    },
-                  });
-                } else if (action === "delete") {
-                  Dialog.alert(gt`Delete task?`, task.title, [
-                    { text: gt`Cancel`, style: "cancel" },
-                    {
-                      text: gt`Delete`,
-                      style: "destructive",
-                      onPress: () => void act(task, "delete"),
-                    },
-                  ]);
-                } else if (action === "toggle" || action === "run") {
-                  void act(task, action);
-                }
-              }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
-                className="h-11 w-11 items-center justify-center"
-              >
-                <SymbolView
-                  name="ellipsis"
-                  size={18}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
-              </Pressable>
-            </Menu>
-          </View>
-        ))
-      )}
-    </SettingsSection>
+              ],
+            );
+          } else if (action === "toggle" || action === "run") {
+            void act(task, action);
+          }
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
+          className="h-11 w-11 items-center justify-center"
+        >
+          <SymbolView
+            name="ellipsis"
+            size={18}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        </Pressable>
+      </Menu>
+    </View>
   );
 }

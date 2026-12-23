@@ -38,6 +38,7 @@ const optionLabels = new Map<string, string>([
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
+  readonly offline?: boolean;
   readonly canOperateThread: boolean;
   readonly approval: PendingApproval;
   readonly respondingApprovalId: RuntimeRequestId | null;
@@ -192,7 +193,11 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       {more ? <View className="flex-row flex-wrap gap-2">{extras.map(action)}</View> : null}
       {!props.canOperateThread ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>This connection cannot respond to approvals.</T>
+          {props.offline ? (
+            <T>The computer is offline. You can reply when it reconnects.</T>
+          ) : (
+            <T>This connection cannot respond to approvals.</T>
+          )}
         </Text>
       ) : null}
     </View>

@@ -85,7 +85,12 @@ export function ScheduledTaskModelPickerRouteScreen() {
                 ...current,
                 draft: {
                   ...current.draft,
-                  modelSelection: { ...current.draft.modelSelection, options },
+                  // Built anew, so an automatic choice does not survive a chosen option.
+                  modelSelection: {
+                    instanceId: current.draft.modelSelection.instanceId,
+                    model: current.draft.modelSelection.model,
+                    options,
+                  },
                   modelSelectionIsExplicit: true,
                 },
               }

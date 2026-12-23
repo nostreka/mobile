@@ -1642,6 +1642,10 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverPreviewModelRouting,
       staleTimeMs: 10_000,
     }),
+    people: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:people",
+      tag: WS_METHODS.peopleGet,
+    }),
     hostResources: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:server:host-resources",
       idleTtlMs: 0,

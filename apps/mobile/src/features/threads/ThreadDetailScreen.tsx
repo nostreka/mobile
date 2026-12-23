@@ -188,6 +188,7 @@ import {
 import {
   environmentThreadDetails,
   environmentThreadShells,
+  notificationRequestAtom,
   threadEnvironment,
 } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -280,6 +281,7 @@ export interface ThreadDetailScreenProps {
     readonly interactionLocked: boolean;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
+  readonly offline?: boolean;
   readonly canOperateThread: boolean;
   /** Also true offline, where a message waits for its environment. */
   readonly canSendMessage?: boolean;
@@ -658,9 +660,32 @@ function ThreadDetailBody(
     : AsyncResult.isSuccess(preferences)
       ? (preferences.value.toolCallVisibility ?? "showAll")
       : "showAll";
-  const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
-    ? preferences.value.openThreadsAtLastUserMessage === true
-    : false;
+  const notification = useAtomValue(notificationRequestAtom);
+  const fromNotification =
+    notification !== null &&
+    !notification.kind.startsWith("tet-") &&
+    notification.environmentId === props.environmentId &&
+    notification.threadId === props.selectedThread.id;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the notification target when leaving its thread
+  useEffect(() => {
+    if (!fromNotification) return;
+    return () => {
+      if (appAtomRegistry.get(notificationRequestAtom) === notification) {
+        appAtomRegistry.set(notificationRequestAtom, null);
+      }
+    };
+  }, [fromNotification, notification]);
+  const waitingForAnswer =
+    props.activePendingUserInput !== null ||
+    props.activePendingApproval !== null ||
+    props.selectedThread.hasPendingUserInput ||
+    props.selectedThread.hasPendingApprovals;
+  const openAtLastUserMessage =
+    !fromNotification &&
+    !props.activeThreadBusy &&
+    !waitingForAnswer &&
+    AsyncResult.isSuccess(preferences) &&
+    preferences.value.openThreadsAtLastUserMessage !== false;
   const queuedCount = useThreadQueuedCount(
     props.canOperateThread ? props.selectedThreadDetailRef : null,
   );
@@ -1190,9 +1215,13 @@ function ThreadDetailBody(
     readonly collapsed: boolean;
   } | null>(null);
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
-  const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
+  const userInputToggled =
+    userInputToggle !== null && userInputToggle.requestId === activeUserInputRequestId;
+  const userInputCollapsed = userInputToggled && userInputToggle.collapsed;
+  const questionExpanded = activeUserInputRequestId !== null && !userInputCollapsed;
+  const questionInFlow = Platform.OS === "android" && questionExpanded;
   const composerSlotHidden =
-    activeUserInputRequestId !== null ||
+    questionExpanded ||
     props.creationState?.kind === "failed" ||
     threadHandoffClosesComposer(props.selectedThread.handoff);
   const pendingMessageEditBlocked =
@@ -1242,9 +1271,6 @@ function ThreadDetailBody(
     setUsageLimitsPanel((current) =>
       current !== null && current.threadKey === threadKey ? null : current,
     );
-  const userInputToggled =
-    userInputToggle !== null && userInputToggle.requestId === activeUserInputRequestId;
-  const userInputCollapsed = userInputToggled && userInputToggle.collapsed;
   // A height React sets from keyboard state lags the sticky translation by a Yoga pass and
   // flashes over the nav header on the way up, so the usage panel reserves the keyboard instead.
   const [lastKnownKeyboardHeight, setLastKnownKeyboardHeight] = useState(0);
@@ -1325,7 +1351,7 @@ function ThreadDetailBody(
     }),
   );
   // A question pads itself clear of the bottom inset, below the card's own height limit.
-  const questionBottomInset = activeUserInputRequestId !== null ? composerBottomInset : 0;
+  const questionBottomInset = questionExpanded ? composerBottomInset : 0;
   const composerPanelsHeightStyle = useAnimatedStyle(() => ({
     maxHeight: pendingUserInputMaxHeight.value + questionBottomInset,
     flexGrow: 0,
@@ -1456,12 +1482,8 @@ function ThreadDetailBody(
     if (activeUserInputRequestId === null) {
       return;
     }
-    if (userInputCollapsed) {
-      setUserInputToggle({ requestId: activeUserInputRequestId, collapsed: false });
-    } else {
-      Keyboard.dismiss();
-      setUserInputToggle({ requestId: activeUserInputRequestId, collapsed: true });
-    }
+    Keyboard.dismiss();
+    setUserInputToggle({ requestId: activeUserInputRequestId, collapsed: !userInputCollapsed });
   };
   const showContent = props.showContent ?? true;
   // Showing the thread counts as viewing it, before its live shell arrives too.
@@ -1832,7 +1854,8 @@ function ThreadDetailBody(
     listRef,
     freeze,
     anchorMessageId,
-    openAtLastUserMessage,
+    openAtLastUserMessage: openAtLastUserMessage && jumpMessageId === null,
+    waitingForAnswer,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
@@ -2167,9 +2190,7 @@ function ThreadDetailBody(
                       <Animated.View
                         className="shrink-0 gap-3 px-4 pb-3"
                         style={
-                          activeUserInputRequestId !== null
-                            ? { paddingBottom: composerBottomInset }
-                            : undefined
+                          questionExpanded ? { paddingBottom: composerBottomInset } : undefined
                         }
                         onLayout={
                           Platform.OS === "ios"
@@ -2187,6 +2208,7 @@ function ThreadDetailBody(
                             nestedScrollEnabled
                           >
                             <PendingApprovalCard
+                              offline={props.offline}
                               environmentId={props.environmentId}
                               canOperateThread={props.canOperateThread}
                               approval={props.activePendingApproval}
@@ -2197,6 +2219,7 @@ function ThreadDetailBody(
                         ) : null}
                         {props.activePendingUserInput ? (
                           <PendingUserInputCard
+                            offline={props.offline}
                             key={props.activePendingUserInput.requestId}
                             environmentId={props.environmentId}
                             threadId={props.selectedThread.id}

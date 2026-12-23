@@ -3565,6 +3565,7 @@
   "3b9e74970ae903b3": ["Länka ", ["target"], " till den här miljön"],
   "6f9afd26b0a99540": "Välj dator…",
   "426f839dd0edd25a": "Granska länk…",
+  "c500748e2313a487": "Svara på din dator för att skapa länken.",
   "5dd5998c57655c2e": "Avböj",
   "ffc390b5a7237de4": "Bara en session som hanterar åtkomst här kan svara på det här.",
   "d6ea3e6e3cae3dbb": "Länka en dator",
@@ -12127,7 +12128,6 @@
   "f6073c3a3b8a7b7a": "En tråd, ny session",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
   "3fd00c81db91d7e3": ["Ta bort filter ", ["number"]],
-  "88811154ed734369": "Inga miljöer matchar de här filtren. Ändra filtret ovan.",
   "a4a6198c6841fb28": "Sparar uppgiften",
   "2b79cc41a1d0bc6a": "Vänta tills uppgiften har sparats innan du lämnar.",
   "1019f7f4e0084b01": "Kasta ändringarna?",
@@ -12136,15 +12136,22 @@
   "a96c8598ac960564": "Kasta ändringar",
   "ca125bcb6f054c11": "Anslut en miljö för att skapa en schemalagd uppgift.",
   "6736b8861264ef69": "Inga miljöer matchar de aktuella filtren. Ändra filtren för att skapa en uppgift.",
+  "88c147cddc66dd46": "Automatiskt",
   "88371b74f569f3ce": ["Tid, ", ["time"], " ", ["zone"]],
   "a274f39c481a4760": ["Tid, ", ["time"]],
   "350a8c37a8518226": "Upprepa",
   "cc181225a24c3e9a": ["Datum, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Uppgiften är aktiverad",
-  "240d74d5b3cc8755": "Kopiera webhook-URL",
-  "79d270b92d8840c2": "Kopierar URL:en till urklipp",
+  "38f008afa171d43f": [["computer"], " är offline."],
+  "e569bd28a25067a5": [["computer"], ": det gick inte att läsa in uppgifterna."],
+  "fa8f5a979cbf5831": "Anslut en dator för att se dess schemalagda uppgifter.",
   "a856c8aadc52ce1a": "Inga uppgifter i det här projektet.",
+  "3bf36e192bed732b": "Inga schemalagda uppgifter. Be en agent lägga till en, till exempel: ”Kontrollera bygget varje vardag kl. 9.00”.",
   "381a989d1c911bf6": ["Redigera ", ["title"]],
+  "d3b7dea439e48596": "Av",
+  "e0ba31a8b02bd1a8": "Slå på",
+  "36b31f08cef700d2": ["Ta bort ”", ["title"], "”?"],
+  "6e9bee0f33e636f0": "Den körs inte igen. Dess trådar finns kvar.",
   "8dcb8bfee463ca18": [
     "Filter ",
     {
@@ -12161,16 +12168,7 @@
   "0e2233fb297f7c07": "Intervall måste vara minst 1 minut. Uppdatera intervallet innan du sparar.",
   "5910fee0e62286fd": "Uppgiften kördes tidigare mer än en gång per minut. För att spara krävs ett intervall på minst 1 minut.",
   "831c6136a8c83755": "Tiden använder miljöns tidszon, som kan skilja sig från telefonens.",
-  "377aa4ea24aa0c3b": "Spara uppgiften för att få dess webhook-URL.",
   "b10990191d5d5b76": "Signaturkontroll konfigurerad på skrivbordet/webben.",
-  "adae883fd7189da7": "Läser in uppgifter…",
-  "3c2bc9e956ca3e16": [
-    "Senaste körningen misslyckades: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
@@ -12410,6 +12408,7 @@
   "12f0890f800baa7a": "Sidan är inte tillgänglig",
   "be1da3273ffdb5bd": "Försök igen",
   "e0f996b587701ecd": "Länka en dator",
+  "d22ab0e34d8fba38": "Svara på din dator för att skapa länken.",
   "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",
   "a5df4321e1820773": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i datorns Delning och åtkomst, där den kan återkallas.",
   "9cab5bd6475291cf": "Kontrollera den här adressen",
@@ -12641,6 +12640,7 @@
   "bcffa503302c676f": "Orsak om du nekar (valfritt)",
   "a8175464e9a87042": "Fler godkännandealternativ",
   "a5060e6a344b5097": "Leverantörsprocessen för den här begäran är inte längre tillgänglig. Avbryt eller starta om körningen för att fortsätta.",
+  "c605bce648d5fbae": "Datorn är offline. Du kan svara när den är online igen.",
   "72eea7fa7943b0d7": "Den här anslutningen kan inte svara på godkännanden.",
   "87b0fa38f9b4a6f9": "Stoppa",
   "21030a83e247d9e9": "Avvisa alla frågor?",
@@ -14410,6 +14410,8 @@
   ],
   "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
   "a8085dafb74a001e": "Connect a computer to send",
+  "ea30f28ce93e6875": "Den här datorn är offline. Välj en annan för att skicka meddelandet.",
+  "9f3e471a74d1d963": "Alla datorer är offline. Du kan skicka meddelandet när någon av dem är online igen.",
   "524eb5c3904fdee3": "Space för den här tråden",
   "bb3d45845cb2f870": "Personligt",
   "bc6d7c6f8a892c2c": "Dator",
@@ -14700,6 +14702,50 @@
   "9de0d7b463c9da3d": "Startat. Resultatet kommer i din konversation med Tet.",
   "84b87d3f0e6be617": "Gör det nu",
   "a51e035ce74eef1f": "Behåll",
+  "a0f4875917c0e4a5": "Pausad",
+  "1415483bdcb2868c": "Aktiv",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "varje dag",
+        "one": ["var ", ["count"], " dag"],
+        "other": ["var ", ["count"], " dagar"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "varje timme",
+        "one": ["var ", ["count"], " timme"],
+        "other": ["var ", ["count"], " timmar"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "varje minut",
+        "one": ["var ", ["count"], " minut"],
+        "other": ["var ", ["count"], " minuter"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["till ", ["date"]],
+  "04479cc2ac5ad970": "till nästa stabila version",
+  "89651ed7908f2059": "tills du avbryter den",
+  "031994b0b8355442": "Källan är frånkopplad eller har ändrats. Be Tet ställa in bevakningen igen.",
+  "9788a55b21044926": "Bakgrundsarbete är avstängt, så Tet kontrollerar inte detta nu. Du kan slå på det nedan.",
+  "679f4da77b109949": "Den senaste kontrollen misslyckades. Tet försöker igen.",
+  "6de71462b10f7fdc": "Bevakningen har ändrats under tiden. Kontrollera den senaste versionen och försök igen.",
+  "7d6b3dba77583c9e": "Avbryt bevakning",
+  "bdea01d9c56f9840": "Avbryta bevakningen?",
   "613af07c8a76e2ec": "Tysta timmar",
   "72894e656164ec2d": "Tyst från",
   "74b49bed2a2c8e5c": "Tyst till",
@@ -14732,7 +14778,7 @@
   "07df0779037164d6": "Det gick inte att uppdatera påminnelserna. Listan kan vara inaktuell.",
   "3a57223c77660ffd": "Det gick inte att läsa in påminnelserna.",
   "5368f5f1ecae32af": "Påminnelserna visas här när Tet är online igen.",
-  "c8edc23ef2989194": "Be Tet påminna dig om något eller göra något regelbundet.",
+  "97162e122d46b252": "Be Tet påminna dig, göra något regelbundet eller hålla ett öga på något.",
   "e3150fb5208e561d": ["Stäng som dubblett av #", ["issue"], "?"],
   "e49d36f91b21c196": "Stäng som slutförd?",
   "c49fd8bcb2fb07e7": "Stäng som inaktuell?",
@@ -14795,6 +14841,11 @@
   "d95195a20528499e": "Rätta",
   "323a1513e37d3556": "Den här enheten har blockerats.",
   "2a7e5f2f2050bbbc": "Åtkomsten från den här enheten har återkallats.",
+  "67d2a63f7e9cb961": "Körs nu",
+  "c51632ecd6bb3923": "Väntar på sin tråd",
+  "0564703736dd0c4e": "Har inte körts ännu",
+  "219facabbd835412": ["Senaste körningen misslyckades · ", ["date"]],
+  "d60afe014a15f00c": ["Senaste körningen lyckades · ", ["date"]],
   "beed55f0aeddeb10": "Relägränsen är nådd",
   "254fdf284fcc98e3": ["Relägränsen är nådd till ", ["time"]],
   "c5cb73cf301cea74": "Direkt",

@@ -11,7 +11,8 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { ModelSelection } from "./modelSelection.ts";
+import { TaskComplexity } from "./modelRouting.ts";
+import { ModelSelection, ModelSelectionWire } from "./modelSelection.ts";
 import {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
@@ -262,6 +263,12 @@ export function scheduledTaskEffectiveSendMode(
   return scheduledTaskThreadMode(task) === "continue" ? task.sendMode : "queue";
 }
 
+/** A complexity asks for a fresh model choice on every run; the concrete model is only its last. */
+const ScheduledTaskModel = Schema.Union([
+  Schema.Struct({ ...ModelSelectionWire.fields, complexity: TaskComplexity }),
+  ModelSelection,
+]);
+
 export const ScheduledTask = Schema.Struct({
   id: ScheduledTaskId,
   title: TrimmedNonEmptyString,
@@ -276,11 +283,13 @@ export const ScheduledTask = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("queue" as const)),
   ),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  modelSelection: ModelSelection,
+  modelSelection: ScheduledTaskModel,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   createdBy: OrchestrationV2Actor,
   creationSource: OrchestrationV2CreationSource,
+  /** Whom the runs act for; null or absent is the environment owner. The server records it. */
+  ownerSubject: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   nextRunAt: Schema.NullOr(IsoDateTime),
@@ -342,7 +351,7 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   sendMode: Schema.optional(ScheduledTaskSendMode),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  modelSelection: ModelSelection,
+  modelSelection: ScheduledTaskModel,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   /** Omitted: keep the stored command, or none for a new task. Null clears it. */

@@ -58,11 +58,9 @@ import {
   nativeInspectorColumnWidth,
 } from "../../lib/layout";
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
-import { appAtomRegistry } from "../../state/atom-registry";
 
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
 import { mobilePreferencesAtom } from "../../state/preferences";
-import { workspaceConnections } from "../../state/workspace";
 import {
   DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
   resolveMobileProjectGroupingSettings,
@@ -601,13 +599,10 @@ function AdaptiveWorkspaceLayoutContent(
   const compactAndroidSettings =
     Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
   const handleStartNewTask = () => {
-    const hosts = appAtomRegistry.get(workspaceConnections.environmentsAtom);
-    const host = hosts.find((item) => item.connectionState === "connected") ?? hosts[0];
     handleSelectThreadRoute({
       draft: {
         projectless: true,
         requestId: uuidv4(),
-        environmentId: host?.environmentId,
       },
     });
   };

@@ -149,11 +149,14 @@ function PendingLinkRequest(props: {
   const { item } = props;
   const [declining, setDeclining] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canAnswer = useAtomValue(
+  const canLink = useAtomValue(
     peerLinkEnvironment.answerRequest.permissionAtom(props.environmentId),
   );
+  const input = linkRequestAnswerInput(item, { type: "decline" });
+  const canDecline = useAtomValue(
+    peerLinkEnvironment.answerRequest.permissionAtom(props.environmentId, input),
+  );
   const decline = async () => {
-    const input = linkRequestAnswerInput(item, { type: "decline" });
     if (input === null) return;
     setDeclining(true);
     setError(null);
@@ -179,15 +182,19 @@ function PendingLinkRequest(props: {
         detail={item.reason}
       />
       <RequestError message={error} />
-      {canAnswer ? (
+      {canDecline ? (
         <>
-          <Button
-            label={picksMachine(item) ? m(msg("Choose machine…")) : m(msg("Review link…"))}
-            tone="primary"
-            fullWidth
-            disabled={declining}
-            onPress={() => openLinkRequestSheet({ environmentId: props.environmentId, item })}
-          />
+          {canLink ? (
+            <Button
+              label={picksMachine(item) ? m(msg("Choose machine…")) : m(msg("Review link…"))}
+              tone="primary"
+              fullWidth
+              disabled={declining}
+              onPress={() => openLinkRequestSheet({ environmentId: props.environmentId, item })}
+            />
+          ) : (
+            <RequestNote>{m(msg("To make this link, answer on your computer."))}</RequestNote>
+          )}
           <View layout={{ flexDirection: "row", justifyContent: "flex-end" }}>
             <Pressable
               onPress={() => {

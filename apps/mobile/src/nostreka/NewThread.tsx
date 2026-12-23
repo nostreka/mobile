@@ -9,6 +9,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { trimMessageText } from "@t3tools/shared/model";
+import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
@@ -35,6 +36,8 @@ import { ThreadScreenBinding, ThreadScreenFallback } from "../features/threads/T
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
 import { abortComposerDraftOperations } from "../state/composerDraftOperations";
 import { useEnvironmentServerConfig } from "../state/entities";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
+import { useAtomCommand } from "../state/use-atom-command";
 import { projectlessDraftKey } from "../state/new-task-draft-key";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { enqueueThreadOutboxMessage } from "../state/thread-outbox";
@@ -63,7 +66,6 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
   const draft = useComposerDraft(draftKey);
   const gt = useGT();
   const colors = useLandscapeColors();
-  const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
   const { height, progress } = useReanimatedKeyboardAnimation();
   const room = use(ConversationContext)?.panorama?.room;
@@ -84,13 +86,8 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
         }}
       >
         {hostPicker}
-        <Pressable
-          style={{ minHeight: 44, justifyContent: "center" }}
-          onPress={() => navigation.navigate("ConnectOnboarding")}
-        >
-          <Text style={{ color: colors.accent }}>{gt`Connect a computer to send`}</Text>
-        </Pressable>
         <TextInput
+          autoFocus
           multiline
           placeholder={gt`Ask anything`}
           placeholderTextColor={colors.muted}
@@ -122,8 +119,14 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const { hosts, state } = useReading();
   const loaded = useAtomValue(composerDraftsLoadedAtom);
   const conversation = use(ConversationContext);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const save = useAtomCommand(saveMobilePreferences);
+  const lastComputer = AsyncResult.isSuccess(preferences)
+    ? preferences.value.lastThreadComputer
+    : undefined;
   const [target, setTarget] = useState(first(draft.environmentId));
-  const { id, choices } = draftDestination(hosts, state, target, !!conversation?.pro);
+  const { id, choices } = draftDestination(hosts, state, target, lastComputer);
+  if (target === undefined && id) setTarget(id);
   const environmentId = id ? EnvironmentId.make(id) : null;
   const host = hosts.find((item) => item.environmentId === environmentId);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persist the destination even when the first edit is an attachment
@@ -147,7 +150,16 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     serverConfig: config,
     locked: sending || !loaded,
   });
-  const header = <ConversationHeader subtitle={live ? undefined : gt`Offline`} />;
+  const header = <ConversationHeader />;
+  const ready = Boolean(loaded && environmentId && host && config && model && mode);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus once the draft editor has mounted in the shared screen outlet
+  useEffect(() => {
+    if (!ready) return;
+    const frame = requestAnimationFrame(() => {
+      if (navigation.isFocused()) editorRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [navigation, ready]);
   const { spaces } = useThreadSpaces();
   const [spaceId, setSpaceId] = useState("personal");
   const space = spaces.find((item) => item.id === spaceId);
@@ -184,48 +196,66 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     retargetNewTaskDraft(draftKey, { environmentId: next, projectId: null });
     setTarget(next);
   };
-  const computerPicker = choices.length ? (
-    <View style={{ flexShrink: 1 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`Computer`}
-        accessibilityValue={host ? { text: host.environmentLabel } : undefined}
-        onPress={() => {
-          Keyboard.dismiss();
-          setChoosing(true);
-        }}
-      >
-        <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
-          <SymbolView name="desktopcomputer" size={17} tintColor={colors.muted} />
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
-          >
-            {host?.environmentLabel ?? gt`Computer`}
-          </Text>
-          <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
-        </View>
-      </Pressable>
-      {choosing ? (
-        <ComputerPicker
-          choices={choices}
-          selected={environmentId}
-          onClose={() => setChoosing(false)}
-          onPick={(next) => {
-            setChoosing(false);
-            void pickComputer(next);
+  const computerPicker =
+    choices.length && (hosts.length > 1 || !host || conversation?.pro) ? (
+      <View style={{ flexShrink: 1 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Computer`}
+          accessibilityValue={host ? { text: host.environmentLabel } : undefined}
+          onPress={() => {
+            Keyboard.dismiss();
+            setChoosing(true);
           }}
-        />
-      ) : null}
-    </View>
-  ) : null;
-  const pickers =
-    spacePicker || computerPicker ? (
-      <View style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
+        >
+          <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
+            <SymbolView name="desktopcomputer" size={17} tintColor={colors.muted} />
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
+            >
+              {host?.environmentLabel ?? gt`Computer`}
+            </Text>
+            <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
+          </View>
+        </Pressable>
+        {choosing ? (
+          <ComputerPicker
+            choices={choices}
+            selected={environmentId}
+            onClose={() => setChoosing(false)}
+            onPick={(next) => {
+              setChoosing(false);
+              void pickComputer(next);
+            }}
+          />
+        ) : null}
+      </View>
+    ) : host ? (
+      <Text style={{ color: colors.text, flexShrink: 1 }}>{host.environmentLabel}</Text>
+    ) : null;
+  const pickers = (
+    <View style={{ gap: 8, marginBottom: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         {computerPicker}
         {spacePicker}
       </View>
-    ) : null;
+      {!hosts.length ? (
+        <Pressable
+          style={{ minHeight: 44, justifyContent: "center" }}
+          onPress={() => navigation.navigate("ConnectOnboarding")}
+        >
+          <Text style={{ color: colors.accent }}>{gt`Connect a computer to send`}</Text>
+        </Pressable>
+      ) : !live ? (
+        <Text style={{ color: colors.text }}>
+          {choices.length
+            ? gt`This computer is offline. Choose another to send.`
+            : gt`No computers are online. You can send when one reconnects.`}
+        </Text>
+      ) : null}
+    </View>
+  );
   if (!loaded || !environmentId || !host || !config || !model || !mode)
     return (
       <ThreadScreenFallback header={header}>
@@ -298,6 +328,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       Dialog.alert(gt`Could not queue task`, gt`The task could not be saved to the outbox.`);
       return null;
     }
+    void save({ lastThreadComputer: environmentId });
     editorRef.current?.blur();
     conversation?.settleDraft();
     navigation.dispatch(CommonActions.setParams(submittedThreadParams(environmentId, threadId)));

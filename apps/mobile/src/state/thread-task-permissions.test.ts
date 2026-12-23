@@ -218,8 +218,13 @@ vi.mock("./use-composer-drafts", async () => {
   const { Atom } = await import("effect/reactivity");
   return {
     composerDraftsAtom: Atom.make({}),
+    composerDraftsLoadedAtom: Atom.make(true),
     composerContextImportsAtom: Atom.make({}),
-    getComposerDraftSnapshot: () => state.draft,
+    getComposerDraftSnapshot: (key: string) => state.questionDrafts[key] ?? state.draft,
+    setQuestionAnswers: (key: string, questionAnswers: unknown) => {
+      const draft = { text: "", attachments: [], questionAnswers };
+      state.questionDrafts[key] = draft;
+    },
     isFreshSessionPending: () => state.freshPending,
     setFreshSessionPending: state.setFreshPending,
     clearComposerDraftContent: state.clearDraft,
@@ -790,6 +795,9 @@ describe("mobile task permissions", () => {
         ...state.mergeDraft.mock.calls,
       ].filter((write) => JSON.stringify(write).includes(typed));
       expect(threadDraftWrites).not.toEqual([]);
+      expect(state.clearDraft).toHaveBeenCalledWith(
+        questionAttachmentDraftKey(environmentId, threadId, requestId, ""),
+      );
     },
   );
 
