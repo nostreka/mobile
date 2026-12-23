@@ -71,12 +71,16 @@ export function draftDestination<T extends { environmentId: string }>(
   hosts: readonly T[],
   state: (id: string) => ReadingState,
   target: string | undefined,
-  pro: boolean,
+  lastComputer?: string,
 ) {
   const connected = hosts.filter((host) => state(host.environmentId) === "live");
   return {
-    id: target ?? connected[0]?.environmentId ?? hosts[0]?.environmentId,
-    choices: pro ? connected : [],
+    id:
+      target ??
+      connected.find((item) => item.environmentId === lastComputer)?.environmentId ??
+      connected[0]?.environmentId ??
+      hosts[0]?.environmentId,
+    choices: connected,
   };
 }
 
