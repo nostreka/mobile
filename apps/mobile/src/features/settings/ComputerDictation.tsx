@@ -13,13 +13,13 @@ import type {
   ComputerDictationSettings,
   ComputerManagement,
 } from "../../nostreka/computerManagement";
+import { languageLabel } from "../../i18n/languageLabel";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { dictatesOnPhoneAtom, localVoiceTranscriberAtom } from "../voice-input/VoiceInputProvider";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { Field, LinkRow, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
-import { languageLabel } from "./VoiceModelSection";
 
 const KEY_PAGES: Record<CloudSpeechProvider, string> = {
   openai: "https://platform.openai.com/api-keys",
