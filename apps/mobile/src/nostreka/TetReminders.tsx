@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
@@ -18,13 +18,16 @@ import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import {
   callStatus,
   changeReminder,
+  changeWatch,
   followReminders,
   loadReminders,
   reminders,
   setBackgroundSettings,
   setQuietHours,
   type TetBackgroundSettings,
+  type TetMonitor,
   type TetQuietHours,
+  type TetReleaseWatch,
   type TetReminder,
 } from "./reminders";
 import { Action, styles } from "./TetControls";
@@ -151,6 +154,117 @@ function ReminderCard({
               title: `${remove}?`,
               message: title,
               confirmText: remove,
+              cancelText: gt`Keep`,
+              destructive: true,
+              onConfirm: () => void change("cancel"),
+            })
+          }
+        />
+      </View>
+    </TetCard>
+  );
+}
+
+function WatchCard({ row, disabled }: { row: TetMonitor | TetReleaseWatch; disabled: boolean }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const locale = useFormattingLocale();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const release = "feedId" in row;
+  const title = release ? row.agreement : row.title;
+  const paused = row.status === "paused";
+  const status = paused
+    ? gt({ context: "status of a watch" })`Paused`
+    : gt({ context: "status of a watch" })`Active`;
+  const interval = (minutes: number) => {
+    if (minutes % 1440 === 0) {
+      const count = minutes / 1440;
+      return gt`${plural({ count }, { "=1": "every day", one: part`every ${{ count }} day`, other: part`every ${{ count }} days` })}`;
+    }
+    if (minutes % 60 === 0) {
+      const count = minutes / 60;
+      return gt`${plural({ count }, { "=1": "every hour", one: part`every ${{ count }} hour`, other: part`every ${{ count }} hours` })}`;
+    }
+    const count = minutes;
+    return gt`${plural({ count }, { "=1": "every minute", one: part`every ${{ count }} minute`, other: part`every ${{ count }} minutes` })}`;
+  };
+  const end = (until: string) => {
+    const date = new Date(until).toLocaleString(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    return gt`until ${{ date }}`;
+  };
+  const details = release
+    ? [status, row.source ?? row.feedId, gt`until the next stable release`]
+    : [
+        status,
+        row.source,
+        interval(row.everyMinutes),
+        row.until ? end(row.until) : gt`until you cancel it`,
+      ];
+  const disconnected = !release && row.problem === "source";
+  const warning = release
+    ? row.risk
+    : disconnected
+      ? gt`This source is disconnected or was changed. Ask Tet to set up the watch again.`
+      : row.problem === "background"
+        ? gt`Background work is off, so Tet is not checking this now. You can turn it on below.`
+        : row.problem === "check"
+          ? gt`The last check failed. Tet will try again.`
+          : null;
+  const change = async (action: "pause" | "resume" | "cancel") => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await changeWatch(row, action);
+    } catch (cause) {
+      const code = callStatus(cause);
+      setError(
+        code === 409 || code === 404
+          ? gt`This watch changed in the meantime. Check the latest version and try again.`
+          : isTetRejection(cause)
+            ? gt`Tet rejected this request.`
+            : gt`Could not confirm the action. Try again.`,
+      );
+    }
+    setBusy(false);
+  };
+  const blocked = disabled || busy;
+  return (
+    <TetCard>
+      <Text selectable style={{ color: colors.text, fontSize: 16, fontWeight: "600" }}>
+        {title}
+      </Text>
+      <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+        {details.filter(Boolean).join(" · ")}
+      </Text>
+      {warning ? <Text style={{ color: colors.question }}>{warning}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {error}
+        </Text>
+      ) : null}
+      <View
+        style={[styles.actions, { justifyContent: "flex-start", flexWrap: "wrap", marginLeft: -8 }]}
+      >
+        {paused && disconnected ? null : (
+          <Action
+            label={paused ? gt`Resume` : gt`Pause`}
+            disabled={blocked}
+            onPress={() => void change(paused ? "resume" : "pause")}
+          />
+        )}
+        <Action
+          label={gt`Cancel watch`}
+          disabled={blocked}
+          onPress={() =>
+            void Dialog.confirm({
+              title: gt`Cancel watch?`,
+              message: title,
+              confirmText: gt`Cancel watch`,
               cancelText: gt`Keep`,
               destructive: true,
               onConfirm: () => void change("cancel"),
@@ -371,6 +485,9 @@ export function TetRemindersScreen({
   const denied = state.status === "denied";
   const readable = linked && !denied && (live || !expired);
   const rows = readable ? state.rows : null;
+  const watches = rows
+    ? [...(state.watches?.monitors ?? []), ...(state.watches?.releases ?? [])]
+    : [];
   const disabled = !live;
   const title = gt`Reminders`;
   const status = !linked
@@ -442,13 +559,16 @@ export function TetRemindersScreen({
             {live ? gt`Loading…` : gt`Reminders will appear here when Tet is back online.`}
           </Text>
         ) : null}
-        {rows?.length === 0 ? (
+        {rows?.length === 0 && !watches.length ? (
           <Text style={{ color: colors.muted, textAlign: "center", padding: 24 }}>
-            {gt`Ask Tet to remind you or to do something regularly.`}
+            {gt`Ask Tet to remind you, do something regularly or keep an eye on something.`}
           </Text>
         ) : null}
         {rows?.map((row) => (
           <ReminderCard key={row.id} row={row} disabled={disabled} onEdit={() => setEditing(row)} />
+        ))}
+        {watches.map((row) => (
+          <WatchCard key={row.id} row={row} disabled={disabled} />
         ))}
         {rows && state.quiet ? (
           <View

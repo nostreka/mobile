@@ -15976,6 +15976,56 @@
   "9de0d7b463c9da3d": "Rozpoczęte. Wynik przyjdzie w rozmowie z Tetem.",
   "84b87d3f0e6be617": "Zrób teraz",
   "a51e035ce74eef1f": "Zostaw",
+  "a0f4875917c0e4a5": "Wstrzymane",
+  "1415483bdcb2868c": "Aktywne",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "codziennie",
+        "one": ["co ", ["count"], " dzień"],
+        "few": ["co ", ["count"], " dni"],
+        "many": ["co ", ["count"], " dni"],
+        "other": ["co ", ["count"], " dnia"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "co godzinę",
+        "one": ["co ", ["count"], " godzinę"],
+        "few": ["co ", ["count"], " godziny"],
+        "many": ["co ", ["count"], " godzin"],
+        "other": ["co ", ["count"], " godziny"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "co minutę",
+        "one": ["co ", ["count"], " minutę"],
+        "few": ["co ", ["count"], " minuty"],
+        "many": ["co ", ["count"], " minut"],
+        "other": ["co ", ["count"], " minuty"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["do ", ["date"]],
+  "04479cc2ac5ad970": "do następnego stabilnego wydania",
+  "89651ed7908f2059": "do odwołania",
+  "031994b0b8355442": "To źródło zostało odłączone albo zmienione. Poproś Teta o ustawienie obserwowania od nowa.",
+  "9788a55b21044926": "Praca w tle jest wyłączona, więc Tet teraz tego nie sprawdza. Możesz ją włączyć poniżej.",
+  "679f4da77b109949": "Ostatnie sprawdzenie się nie udało. Tet spróbuje ponownie.",
+  "6de71462b10f7fdc": "To się w międzyczasie zmieniło. Sprawdź aktualną wersję i spróbuj ponownie.",
+  "7d6b3dba77583c9e": "Przestań obserwować",
+  "bdea01d9c56f9840": "Przestać obserwować?",
   "613af07c8a76e2ec": "Godziny ciszy",
   "72894e656164ec2d": "Cisza od",
   "74b49bed2a2c8e5c": "Cisza do",
@@ -16008,7 +16058,7 @@
   "07df0779037164d6": "Nie udało się odświeżyć przypomnień. Ta lista może być nieaktualna.",
   "3a57223c77660ffd": "Nie udało się wczytać przypomnień.",
   "5368f5f1ecae32af": "Przypomnienia pojawią się tutaj, gdy Tet znów będzie online.",
-  "c8edc23ef2989194": "Poproś Teta o przypomnienie albo o coś, co ma robić regularnie.",
+  "97162e122d46b252": "Poproś Teta o przypomnienie, o coś, co ma robić regularnie, albo żeby czegoś pilnował.",
   "e3150fb5208e561d": ["Zamknąć jako duplikat #", ["issue"], "?"],
   "e49d36f91b21c196": "Zamknąć jako wykonane?",
   "c49fd8bcb2fb07e7": "Zamknąć jako nieaktualne?",

@@ -14896,6 +14896,50 @@
   "9de0d7b463c9da3d": "Gestartet. Das Ergebnis kommt in deiner Unterhaltung mit Tet an.",
   "84b87d3f0e6be617": "Jetzt ausführen",
   "a51e035ce74eef1f": "Behalten",
+  "a0f4875917c0e4a5": "Pausiert",
+  "1415483bdcb2868c": "Aktiv",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "täglich",
+        "one": ["alle ", ["count"], " Tag"],
+        "other": ["alle ", ["count"], " Tage"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "stündlich",
+        "one": ["alle ", ["count"], " Stunde"],
+        "other": ["alle ", ["count"], " Stunden"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "jede Minute",
+        "one": ["alle ", ["count"], " Minute"],
+        "other": ["alle ", ["count"], " Minuten"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["bis ", ["date"]],
+  "04479cc2ac5ad970": "bis zur nächsten stabilen Version",
+  "89651ed7908f2059": "bis du sie beendest",
+  "031994b0b8355442": "Diese Quelle wurde getrennt oder geändert. Bitte Tet, die Beobachtung neu einzurichten.",
+  "9788a55b21044926": "Hintergrundarbeit ist aus, daher prüft Tet das gerade nicht. Du kannst sie unten einschalten.",
+  "679f4da77b109949": "Die letzte Prüfung ist fehlgeschlagen. Tet versucht es erneut.",
+  "6de71462b10f7fdc": "Diese Beobachtung wurde inzwischen geändert. Prüfe die aktuelle Version und versuche es erneut.",
+  "7d6b3dba77583c9e": "Beobachtung beenden",
+  "bdea01d9c56f9840": "Beobachtung beenden?",
   "613af07c8a76e2ec": "Ruhezeiten",
   "72894e656164ec2d": "Ruhe ab",
   "74b49bed2a2c8e5c": "Ruhe bis",
@@ -14928,7 +14972,7 @@
   "07df0779037164d6": "Die Erinnerungen konnten nicht aktualisiert werden. Diese Liste ist möglicherweise veraltet.",
   "3a57223c77660ffd": "Die Erinnerungen konnten nicht geladen werden.",
   "5368f5f1ecae32af": "Erinnerungen erscheinen hier, sobald Tet wieder online ist.",
-  "c8edc23ef2989194": "Bitte Tet, dich an etwas zu erinnern oder etwas regelmäßig zu erledigen.",
+  "97162e122d46b252": "Bitte Tet, dich zu erinnern, etwas regelmäßig zu tun oder etwas im Auge zu behalten.",
   "e3150fb5208e561d": ["Als Duplikat von #", ["issue"], " schließen?"],
   "e49d36f91b21c196": "Als erledigt schließen?",
   "c49fd8bcb2fb07e7": "Als veraltet schließen?",

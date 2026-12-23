@@ -14858,6 +14858,50 @@
   "9de0d7b463c9da3d": "Iniciado. El resultado llegará a tu conversación con Tet.",
   "84b87d3f0e6be617": "Hacer ahora",
   "a51e035ce74eef1f": "Conservar",
+  "a0f4875917c0e4a5": "En pausa",
+  "1415483bdcb2868c": "Activo",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "cada día",
+        "one": ["cada ", ["count"], " día"],
+        "other": ["cada ", ["count"], " días"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "cada hora",
+        "one": ["cada ", ["count"], " hora"],
+        "other": ["cada ", ["count"], " horas"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "cada minuto",
+        "one": ["cada ", ["count"], " minuto"],
+        "other": ["cada ", ["count"], " minutos"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["hasta ", ["date"]],
+  "04479cc2ac5ad970": "hasta la próxima versión estable",
+  "89651ed7908f2059": "hasta que lo canceles",
+  "031994b0b8355442": "Esta fuente está desconectada o ha cambiado. Pide a Tet que vuelva a configurar el seguimiento.",
+  "9788a55b21044926": "El trabajo en segundo plano está desactivado, así que Tet no lo comprueba ahora. Puedes activarlo abajo.",
+  "679f4da77b109949": "La última comprobación falló. Tet volverá a intentarlo.",
+  "6de71462b10f7fdc": "Este seguimiento ha cambiado entretanto. Revisa la última versión e inténtalo de nuevo.",
+  "7d6b3dba77583c9e": "Cancelar seguimiento",
+  "bdea01d9c56f9840": "¿Cancelar seguimiento?",
   "613af07c8a76e2ec": "Horas de silencio",
   "72894e656164ec2d": "Silencio desde",
   "74b49bed2a2c8e5c": "Silencio hasta",
@@ -14890,7 +14934,7 @@
   "07df0779037164d6": "No se pudieron actualizar los recordatorios. Es posible que esta lista esté desactualizada.",
   "3a57223c77660ffd": "No se pudieron cargar los recordatorios.",
   "5368f5f1ecae32af": "Los recordatorios aparecerán aquí cuando Tet vuelva a estar en línea.",
-  "c8edc23ef2989194": "Pídele a Tet que te recuerde algo o que haga algo con regularidad.",
+  "97162e122d46b252": "Pide a Tet que te recuerde algo, que haga algo con regularidad o que esté pendiente de algo.",
   "e3150fb5208e561d": ["¿Cerrar como duplicado de #", ["issue"], "?"],
   "e49d36f91b21c196": "¿Cerrar como completada?",
   "c49fd8bcb2fb07e7": "¿Cerrar por obsoleta?",
