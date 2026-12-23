@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
 import { useGT, useMessages } from "gt-react-native";
@@ -93,13 +94,13 @@ export function ThreadRow({
         : colors.accent;
   const status =
     value === "questions"
-      ? thread.hasPendingApprovals
+      ? resolveThreadRequest(thread) === "approval"
         ? gt`Approval`
         : gt`Question`
       : value === "pending"
-        ? gt`Waiting to send`
+        ? gt({ context: "thread row state" })`Queued`
         : value === "running"
-          ? gt`Running`
+          ? gt({ context: "thread row state" })`Working`
           : value === "failed"
             ? gt`Failed`
             : value === "limited"

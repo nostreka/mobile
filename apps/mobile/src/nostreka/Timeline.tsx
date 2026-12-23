@@ -261,7 +261,7 @@ export function Timeline({
   const labels = {
     all: gt`All`,
     new: gt({ context: "filter: threads with an unread result" })`New`,
-    running: gt`Running`,
+    running: gt({ context: "thread row state" })`Working`,
     questions: gt`Questions`,
   };
   const filterScale = Math.min(useWindowDimensions().fontScale, FILTER_MAX_SCALE);
@@ -719,7 +719,7 @@ export function Timeline({
                     {section === "questions"
                       ? gt`No questions`
                       : section === "running"
-                        ? gt`No running threads`
+                        ? gt`No threads working`
                         : section === "new"
                           ? gt`Nothing new`
                           : gt`No threads`}
