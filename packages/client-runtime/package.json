@@ -584,6 +584,10 @@
       "types": "./src/state/newMessages.ts",
       "default": "./src/state/newMessages.ts"
     },
+    "./state/thread-opening": {
+      "types": "./src/state/threadOpening.ts",
+      "default": "./src/state/threadOpening.ts"
+    },
     "./state/own-messages": {
       "types": "./src/state/ownMessages.ts",
       "default": "./src/state/ownMessages.ts"

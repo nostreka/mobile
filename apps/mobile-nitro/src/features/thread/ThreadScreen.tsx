@@ -12,6 +12,13 @@ import {
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { onFirstKnown } from "@t3tools/client-runtime/state/new-messages";
+import {
+  createThreadCurrentAtom,
+  nextThreadOpening,
+  openingMessageId,
+  type ThreadOpening,
+} from "@t3tools/client-runtime/state/thread-opening";
+import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -1496,6 +1503,16 @@ interface ThreadTimelinePaneProps {
   readonly contentSidesRight: number;
 }
 
+const threadCurrentAtom = createThreadCurrentAtom({
+  ...environmentThreadDetails,
+  threadShellAtom: environmentThreadShells.threadShellAtom,
+});
+
+interface ListAnchor {
+  readonly type: EntryCellType;
+  readonly key: string;
+}
+
 /**
  * Isolated timeline sibling so tool updates and fold/row toggles never re-render
  * ThreadScreen's NavigationBar, inspector pane closures, or Composer. Streamed assistant
@@ -1547,10 +1564,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const newsId = news?.id ?? null;
   const [reachedNews, setReachedNews] = useState<string | null>(null);
   const reachNews = useCallback(() => setReachedNews(newsId), [newsId]);
-  const [newsAnchor, setNewsAnchor] = useState<{
-    readonly type: EntryCellType;
-    readonly key: string;
-  } | null>(null);
+  const [newsAnchor, setNewsAnchor] = useState<ListAnchor | null>(null);
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
   const openAtLastUserMessage = useAtomValue(
     preferencesAtom,
@@ -1587,10 +1601,15 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const { expandedRuns, failedAnchorsByRun } = foldExpansionState;
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
-  // Latched from the first rows: the user message the thread opens at, or null for its end.
-  const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
-    openAtLastUserMessage ? undefined : null,
-  );
+  const isLive = useAtomValue(threadCurrentAtom(threadRef));
+  // Placed by the first rows and once more by the first live ones; without an anchor it is the end.
+  const [opening, setOpening] = useState<ThreadOpening | null>(null);
+  const [openAnchor, setOpenAnchor] = useState<ListAnchor | null>(null);
+  const [positionTaken, setPositionTaken] = useState(false);
+  // The list also reports where it was placed; only the person's own scroll counts as active.
+  const noticeOwnScroll = useCallback(() => {
+    if (isListScrolling()) setPositionTaken(true);
+  }, []);
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -1673,6 +1692,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     syncWorktreeSetupDetails(worktreeSetupProps);
   }, [worktreeSetupProps]);
 
+  // The person's last message, undefined until the live rows are here: only a later one is a send.
+  const followedOwnKey = useRef<string | null | undefined>(undefined);
   const prewarmedEntriesRef = useRef<{
     readonly environmentId: string;
     readonly threadId: string;
@@ -1817,22 +1838,51 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       });
     }
 
-    const lastUserMessage = listed.findLast((item) => item.type === "user-message");
+    const lastOwnMessage = listed.findLast(
+      ({ data }) =>
+        "entry" in data &&
+        data.entry.type === "message" &&
+        data.entry.message.role === "user" &&
+        resolveUserMessagePresentation(data.entry.message).attribution === null,
+    );
     // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
-    if (openAnchorKey === undefined && presented.length > 0) {
-      const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
-      setOpenAnchorKey(anchor?.key ?? null);
-      // The anchor reaches the list before its first rows, so it never paints the end first.
-      if (anchor) return;
-    } else if (
-      typeof openAnchorKey === "string" &&
-      lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
-    ) {
+    const nextOpening =
+      presented.length === 0
+        ? null
+        : nextThreadOpening(opening, {
+            messageId: openAtLastUserMessage
+              ? openingMessageId(
+                  feed.flatMap((entry) => (entry.type === "message" ? [entry.message] : [])),
+                  newsId,
+                )
+              : null,
+            isLive,
+            isTakenOver: positionTaken || newsAnchor !== null,
+          });
+    const ownKey = lastOwnMessage?.key ?? null;
+    if (nextOpening !== null) {
+      if (nextOpening.isFinal) followedOwnKey.current = ownKey;
+      const row = listed.find(
+        ({ data }) =>
+          "entry" in data &&
+          data.entry.type === "message" &&
+          data.entry.message.id === nextOpening.messageId,
+      );
+      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows and its first live rows decide where it opens.
+      setOpening(nextOpening);
+      // The anchor reaches the list before the rows, so it never paints the end first.
+      if (row && row.key !== openAnchor?.key) {
+        setOpenAnchor({ type: row.type as EntryCellType, key: row.key });
+        return;
+      }
+    } else if (opening?.isFinal || isLive) {
       // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
-      setNewsAnchor(null);
+      const isSent = followedOwnKey.current !== undefined && followedOwnKey.current !== ownKey;
+      followedOwnKey.current = ownKey;
+      if (isSent && ownKey !== null && openAnchor !== null) {
+        setOpenAnchor({ type: "user-message", key: ownKey });
+        setNewsAnchor(null);
+      }
     }
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
@@ -1955,7 +2005,12 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     historyError,
     historyLoading,
     items,
-    openAnchorKey,
+    newsAnchor,
+    newsId,
+    isLive,
+    openAnchor,
+    opening,
+    positionTaken,
     openAtLastUserMessage,
     latestRun,
     locale,
@@ -2043,9 +2098,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         estimatedItemSize={140}
         {...(newsAnchor
           ? { anchorItem: newsAnchor }
-          : openAnchorKey
-            ? { anchorItem: { type: "user-message", key: openAnchorKey } }
+          : openAnchor
+            ? { anchorItem: openAnchor }
             : {})}
+        {...(positionTaken || opening?.isFinal ? {} : { onScroll: noticeOwnScroll })}
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
@@ -2056,7 +2112,16 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         layout={{ flex: 1 }}
       />
     ),
-    [rows, newsAnchor, openAnchorKey, contentSidesLeft, contentSidesRight],
+    [
+      rows,
+      newsAnchor,
+      openAnchor,
+      opening?.isFinal,
+      positionTaken,
+      noticeOwnScroll,
+      contentSidesLeft,
+      contentSidesRight,
+    ],
   );
 
   const jumpToNews = () => {
