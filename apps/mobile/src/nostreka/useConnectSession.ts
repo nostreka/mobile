@@ -1,5 +1,6 @@
+import type { ComputerManagement } from "./computerManagement";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { useSavedRemoteConnection } from "../state/use-remote-environment-registry";
 import { nostrekaConnectSession } from "./connectSession";
 import { isNostrekaRemoteUrl } from "./hostRouter";
@@ -15,4 +16,43 @@ export function useConnectSession() {
 export function useIsConnectHost(environmentId: EnvironmentId): boolean {
   const connection = useSavedRemoteConnection(environmentId);
   return connection !== null && isNostrekaRemoteUrl(connection.httpBaseUrl);
+}
+
+export function useComputerRead<T>(
+  panel: ComputerManagement | undefined,
+  load: () => Promise<T>,
+  key = "",
+) {
+  const [revision, reload] = useState(0);
+  const [result, set] = useState<{
+    panel: ComputerManagement;
+    key: string;
+    revision: number;
+    data?: T;
+    failed?: boolean;
+  }>();
+  const read = useEffectEvent(load);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to the selected computer and discard responses from previous requests
+  useEffect(() => {
+    if (!panel) return;
+    let active = true;
+    void read().then(
+      (data) => {
+        if (active) set({ panel, key, revision, data });
+      },
+      () => {
+        if (active) set({ panel, key, revision, failed: true });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [panel, key, revision]);
+  const current = result?.panel === panel && result?.key === key ? result : undefined;
+  return {
+    refreshing: current?.revision !== revision,
+    data: current?.data,
+    failed: current?.failed,
+    reload: () => reload((v) => v + 1),
+  };
 }

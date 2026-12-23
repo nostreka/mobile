@@ -12,6 +12,7 @@ export interface FleetHostPin {
 }
 
 export interface MobileHostPin {
+  readonly manage?: string;
   readonly id: string;
   readonly name: string;
   readonly services: Array<"host" | "tet" | "storage">;
@@ -58,6 +59,7 @@ export interface ConnectDeviceEntry {
 }
 
 export interface ConnectStatusResponse {
+  readonly sessionManage?: 1;
   readonly status: "sign-in" | "first" | "pending" | "connected";
   readonly fleet: number;
   readonly wire: number;
@@ -106,6 +108,9 @@ export class Connect {
   readonly name: string;
   readonly signIn: ConnectSignInInfo;
   readonly unlocked: boolean;
+  readonly authorized: boolean;
+  managementProof(route: ConnectRouteRecord, challenge: string): Promise<string>;
+  confirmMobile(passphrase: string, signal: AbortSignal): Promise<ConnectStatusResponse>;
 
   static restore(
     credentials: ConnectCredentials,

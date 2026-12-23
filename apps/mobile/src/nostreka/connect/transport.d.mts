@@ -31,6 +31,7 @@ export interface ConnectRouteRecord {
   readonly expires?: number;
   readonly web?: boolean;
   readonly session?: boolean;
+  readonly sessionManage?: 1;
   readonly backupWriter?: boolean;
   readonly fleetUnlocked?: boolean;
 }

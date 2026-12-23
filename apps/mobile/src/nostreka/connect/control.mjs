@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/control.mjs).
+// Vendored from nostreka/nostreka@8757258ea1b481d036929978bd5afcc51b7be6fe (shared/control.mjs).
 // Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor;
 // probe() finds a socket that died without closing.
 import { encryptedChannel } from "./channel.mjs";
@@ -24,6 +24,7 @@ export async function attachControl(
   {
     services = [],
     web = false,
+    sessionManage,
     signal,
     onchange,
     onoffer,
@@ -449,7 +450,13 @@ export async function attachControl(
     }
   };
   socket.onopen = () =>
-    send({ ticket: info.ticket, wire: 2, services, ...(web === true && { web: true }) });
+    send({
+      ticket: info.ticket,
+      wire: 2,
+      services,
+      sessionManage,
+      ...(web === true && { web: true }),
+    });
   socket.onclose = (event) => close(event.code);
   socket.onerror = () => close(4000);
   return ready.promise;

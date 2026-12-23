@@ -26,6 +26,7 @@ export interface ConnectAttachInfo {
 export interface AttachControlOptions {
   readonly services?: ReadonlyArray<string>;
   readonly web?: boolean;
+  readonly sessionManage?: 1;
   readonly signal?: AbortSignal;
   readonly onchange?: (control: ConnectControlLike) => void;
   readonly onoffer?: (
