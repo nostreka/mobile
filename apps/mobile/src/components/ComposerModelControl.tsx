@@ -3,6 +3,7 @@ import { effortName } from "../i18n/providerLabels";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
+  isReasoningSelect,
   getPromptControlledTraits,
 } from "@t3tools/client-runtime/model-traits";
 import type { ModelOption } from "../lib/modelOptions";
@@ -30,21 +31,28 @@ export function ComposerModelControl(props: {
     selections: props.selection?.options,
   });
   const promptTraits = getPromptControlledTraits(descriptors, props.prompt);
-  const summary = effortName(
-    props.provider
-      ? buildTraitsTriggerDisplay(
-          {
-            descriptors,
-            primarySelectDescriptorId: promptTraits.primarySelectDescriptor?.id ?? null,
-            ultrathinkPromptControlled: promptTraits.ultrathinkPromptControlled,
-            modelSelection: props.selection,
-            reportedModelSelection: props.reportedSelection,
-          },
-          m,
-        ).label
-      : "",
-    m,
-  );
+  const summary = props.provider
+    ? buildTraitsTriggerDisplay(
+        {
+          descriptors: descriptors.map((descriptor) =>
+            isReasoningSelect(descriptor)
+              ? {
+                  ...descriptor,
+                  options: descriptor.options.map((option) => ({
+                    ...option,
+                    label: effortName(option.label, m),
+                  })),
+                }
+              : descriptor,
+          ),
+          primarySelectDescriptorId: promptTraits.primarySelectDescriptor?.id ?? null,
+          ultrathinkPromptControlled: promptTraits.ultrathinkPromptControlled,
+          modelSelection: props.selection,
+          reportedModelSelection: props.reportedSelection,
+        },
+        m,
+      ).label
+    : "";
   const badge = props.modelOption?.providerBadge;
   const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const providerNameLabel = badge

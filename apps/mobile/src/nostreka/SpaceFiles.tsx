@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -160,7 +161,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const space = catalog?.spaces.find((row) => row.id === spaceId);
-  const spaceName = space?.name ?? gt`Files`;
+  const spaceName = displaySpaceName(space, gt) ?? gt`Files`;
   const read = useCallback(
     async (signal: AbortSignal) =>
       (await openSpaceFiles(spaceId, signal)).call<SpaceListing>("list", { path }, signal),

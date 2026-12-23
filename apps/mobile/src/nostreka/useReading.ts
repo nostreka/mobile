@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import { useSyncExternalStore } from "react";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
@@ -67,9 +68,7 @@ export function useThreadSpaces() {
   const gt = useGT();
   const all =
     catalog?.spaces.map((space) =>
-      space.id === "personal" && space.name === "Personal"
-        ? { ...space, name: gt`Personal` }
-        : space,
+      space.id === "personal" ? { ...space, name: displaySpaceName(space, gt) ?? space.id } : space,
     ) ?? [];
   const spaces = all.filter((space) => !space.archived);
   const byId = new Map(all.map((space) => [space.id, space]));

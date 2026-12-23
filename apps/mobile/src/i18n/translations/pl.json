@@ -38,8 +38,8 @@
   "727ca118d2b4c130": "Wybierz projekt",
   "276c164b589875ce": "Komputer",
   "0b03bc2c5d351a8e": "Zmienione pliki",
-  "a979130bd6707a45": ["#", ["number"], " changes"],
-  "6ed5a11175fd54c4": ["Stop ", ["position"]],
+  "a979130bd6707a45": ["Zmiany w #", ["number"]],
+  "6ed5a11175fd54c4": ["Zatrzymaj ", ["position"]],
   "ebabfd5ade14ab44": "Komentarz przeglądu",
   "befbccd4c77e201f": "Wyślij przegląd",
   "07a774f89818bc8f": "Dodaj komentarz",
@@ -253,7 +253,7 @@
     ]
   ],
   "4254e3d054697333": ["Następny reset ", ["time"]],
-  "d476966d0432c477": ["Reset ", ["time"]],
+  "d476966d0432c477": ["Odnowienie ", ["time"]],
   "d4111b58decfa721": "Czas resetu niedostępny",
   "7f259835c8818a22": "Wpisz adres URL",
   "f2c28d57ce1b0bae": "Obraz w obrazie jest niedostępny",
@@ -266,7 +266,7 @@
   "a603eec21fd47433": "Dopasuj do ekranu",
   "fd7eb789f771b34b": ["Telefon (", ["device"], ")"],
   "f6c5e2ca220012a7": ["Tablet (", ["device"], ")"],
-  "1ca703499cf01b7f": ["Desktop (", ["device"], ")"],
+  "1ca703499cf01b7f": ["Komputer (", ["device"], ")"],
   "fde4e843d123ffe2": "Zamknij kartę",
   "8c3395dd66ff7d44": "Otwórz na tym urządzeniu",
   "6e5333e2ae0c75fd": "Wygląd",
@@ -728,7 +728,7 @@
   "83a3930d77ed6c30": "Wysyłam zadanie.",
   "170a65c89426fe11": "Nie udało się uruchomić wątku",
   "ee0820e62d23424b": "Wyślę po odzyskaniu połączenia z komputerem.",
-  "0664e8245ff87941": ["Sends when ", ["environment"], " reconnects."],
+  "0664e8245ff87941": ["Wyślę, gdy ", ["environment"], " odzyska połączenie."],
   "70989c70aca57392": "Niewysłane",
   "52bae2226f9ab016": "Usuń",
   "f2c2d92538d121a6": "Nieudane",
@@ -917,8 +917,8 @@
   "49e9fd60a80f16b4": ["Stan zgłoszenia, ", ["state"]],
   "10970e64555d9978": "Stan zgłoszenia",
   "dba9c00ab2c89e1a": "Nieznany autor",
-  "1f2a1a01291a134d": ["Closed ", ["time"], " ago"],
-  "e6b4b5bdcd6e1fdd": ["Opened ", ["time"], " ago"],
+  "1f2a1a01291a134d": ["Zamknięto ", ["time"], " temu"],
+  "e6b4b5bdcd6e1fdd": ["Otwarto ", ["time"], " temu"],
   "da726a0e478a93bd": "Edytuj",
   "c250e7baa84197cf": "Dodaj etykiety",
   "f44329dc97a47c84": "brak",
@@ -1108,7 +1108,7 @@
   "265adff271fa10c4": "Aby rozpocząć wątek, połącz komputer w Ustawieniach.",
   "428b15e099f9b590": "Wybierz projekt, aby rozpocząć nowy wątek.",
   "3d7a303d3e2151e2": "Uruchamianie…",
-  "10f33cd033e597a3": [["environment"], " has no projects yet."],
+  "10f33cd033e597a3": ["Na komputerze ", ["environment"], " nie ma jeszcze projektów."],
   "a74eb96e6aa6c0f0": "Nad czym mamy pracować?",
   "c36c23be384f23a0": "Zapytaj o cokolwiek",
   "4f6f8b15315d1da7": "Wystąpił błąd.",
@@ -1130,8 +1130,8 @@
   "8731715f1dd2fde8": "Detached HEAD",
   "4c90a3a03d1720a2": "To działanie jest niedostępne.",
   "40676cb9dd979252": "Więcej",
-  "8d24ceefd60e376d": [["url"], " failed: ", ["detail"]],
-  "8644905e6409f91f": [["url"], " failed"],
+  "8d24ceefd60e376d": ["Błąd połączenia z ", ["url"], " — ", ["detail"]],
+  "8644905e6409f91f": ["Błąd połączenia z ", ["url"]],
   "8312a274eac915b3": ["Komputer zwrócił HTTP ", ["status"], "."],
   "fa96493137f6517a": "Nie udało się zaktualizować preferencji Live Activity komputera.",
   "1f20368626cd44e0": [
@@ -1272,7 +1272,7 @@
     "."
   ],
   "4858b862265a5ccc": "Tytuł",
-  "81613732d5f1ca7a": ["Renamed from ", ["path"]],
+  "81613732d5f1ca7a": ["Poprzednia nazwa: ", ["path"]],
   "83af7104b683b346": "Katalog główny repozytorium",
   "376c1a919cb09310": "Wczytaj więcej plików",
   "49360e90b2c3fd8e": "Wczytywanie zmienionych plików",
@@ -1391,7 +1391,7 @@
     ", który odwróci te zmiany?"
   ],
   "f1a92226021b1db2": "Prywatne",
-  "635cf59a04929016": ["Updated ", ["time"], " ago"],
+  "635cf59a04929016": ["Zaktualizowano ", ["time"], " temu"],
   "d87f14c8d9a1e099": "Przegląd",
   "1fbb9b3b758e0d32": "Przewodnik",
   "abe99a26b344810d": "Zatwierdź workflowy",
@@ -1618,12 +1618,12 @@
   "17f5121169a348db": "Ponów wyszukiwanie stosu",
   "33bc2aeaf6694cf8": "Stos",
   "2d73953823ca7484": [["position"], " z ", ["total"]],
-  "aef142f9fb3c59c7": [["position"], " of ", ["total"], " · saved"],
+  "aef142f9fb3c59c7": [["position"], " z ", ["total"], " · zapisano"],
   "2966a0d97a92dcbe": "Bieżący",
   "0c3d9c3a59106e4d": [
-    "Base: ",
+    "Baza: ",
     ["base"],
-    ". Open a layer to review it or merge the stack through that layer."
+    ". Otwórz warstwę, aby ją przejrzeć lub scalić stos do tej warstwy włącznie."
   ],
   "aab252b6f21fd9e3": "Edytuj",
   "a23adc330fb9a3a3": "Pokaż mniej",
@@ -1937,8 +1937,8 @@
   ],
   "479890264f91101c": "Usuń trochę kontekstu ze szkicu tego wątku, a następnie spróbuj ponownie.",
   "f2eb3f208fea4be1": "Zacznij nowy wątek",
-  "52ac6b901825e792": [["title"], " · Archived"],
-  "bf71c45f4bc0373f": [["title"], " · Settled"],
+  "52ac6b901825e792": [["title"], " · W archiwum"],
+  "bf71c45f4bc0373f": [["title"], " · Zakończono"],
   "c14ef1651db95d7f": "Otwórz wątek",
   "a79c4de5be78c27b": ["Stary wiersz ", ["line"]],
   "85f11a02707e14fa": ["Wiersz ", ["line"]],
@@ -2209,8 +2209,10 @@
       "count",
       "plural",
       {
-        "one": [["count"], " more line"],
-        "other": [["count"], " more lines"]
+        "one": [["count"], " kolejny wiersz"],
+        "few": [["count"], " kolejne wiersze"],
+        "many": [["count"], " kolejnych wierszy"],
+        "other": [["count"], " kolejnych wierszy"]
       }
     ]
   ],
@@ -2268,9 +2270,9 @@
   "2db0c95613f59c24": "Aplikacja",
   "8e6c40ede6a0d64d": [
     ["product"],
-    " for Android, built on NitroUI. It shares ",
+    " na Androida działa na NitroUI. Współdzieli ",
     ["package"],
-    " with the other clients."
+    " z pozostałymi klientami."
   ],
   "32aa10fee0fdcaeb": [
     ["product"],
@@ -2290,14 +2292,17 @@
   "cb3de01825167957": "Nie udało się wyczyścić pamięci podręcznej.",
   "bb9c3e90a29d5145": "Aplikacja zapisuje na tym urządzeniu listy wątków, otwarte wątki i konfigurację serwera każdego komputera, żeby pokazać wątki przed zakończeniem wczytywania. Wyczyszczenie pamięci podręcznej zachowa komputery, logowanie i ustawienia. Dane wrócą przy korzystaniu z aplikacji. Android może je też usunąć, gdy zabraknie miejsca.",
   "fc4c03fcf791c13d": [
-    "This device caches each environment's thread list, opened threads and server config under ",
+    "Aplikacja zapisuje listy wątków, otwarte wątki i konfigurację każdego komputera w ",
     ["path"],
-    " so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. iOS may also clear it when storage runs low."
+    ", aby pokazać wątki przed zakończeniem wczytywania. Wyczyszczenie pamięci podręcznej zachowa komputery, logowanie i ustawienia. Dane wrócą przy korzystaniu z aplikacji. iOS może je też usunąć, gdy zabraknie miejsca."
   ],
   "d08ab04f7b784240": "Komputery w pamięci podręcznej",
   "544ce45e6b104f54": "W pamięci podręcznej nie ma komputerów.",
-  "1ad69e8ba2851141": ["Clear ", ["environment"]],
-  "1f49d2286f0424fb": ["Tap again to clear ", ["environment"], "'s cache"],
+  "1ad69e8ba2851141": ["Wyczyść ", ["environment"]],
+  "1f49d2286f0424fb": [
+    "Stuknij ponownie, aby wyczyścić pamięć podręczną komputera ",
+    ["environment"]
+  ],
   "4b2bd36b3e5f58d9": "Wyczyść całą pamięć podręczną",
   "811c1bfb99017709": "Stuknij ponownie, aby wyczyścić pamięć podręczną wszystkich komputerów",
   "e6a12b29a5c2e085": "Szukaj pakietów",
@@ -2311,9 +2316,9 @@
   "0b069aa27d11360d": "Spróbuj ponownie",
   "ca49803f0ea85df9": "Diagnostyka połączeń",
   "529a904149d3529b": [
-    "When the app connects to a computer through ",
+    "Podczas łączenia z komputerem przez ",
     ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+    " aplikacja zapisuje czas trwania poszczególnych kroków, typ ewentualnego błędu, identyfikator sesji aplikacji i jej wersję. Nie zapisuje wątków, poleceń ani kodu."
   ],
   "ae81653f020635c8": "Wysyłaj ślady połączeń",
   "16f7045d6e848fd9": "Awarie przy uruchamianiu",
@@ -2567,9 +2572,9 @@
     ", aby relay mógł dostarczać aktualizacje na to urządzenie."
   ],
   "1524b16882194d73": [
-    "Notifications require ",
+    "Powiadomienia wymagają ",
     ["product"],
-    " so the relay can deliver them to this device."
+    ", aby przekaźnik mógł je dostarczyć na to urządzenie."
   ],
   "3b3b00b87a721ef5": "Powiadomienia wyłączone",
   "dfe4a75c3fdd310a": "Powiadomienia zostały odrzucone dla tej aplikacji. Otwórz Ustawienia, aby je włączyć.",
@@ -2629,7 +2634,11 @@
     ["product"],
     ", a następnie włącz Live Updates w Powiadomieniach."
   ],
-  "cd3f4759866a714c": ["Sign in to ", ["product"], " to receive notifications on this device."],
+  "cd3f4759866a714c": [
+    "Zaloguj się do ",
+    ["product"],
+    ", aby otrzymywać powiadomienia na tym urządzeniu."
+  ],
   "6ed1f6ebea9e3f63": "Wyślij wiadomość",
   "8470a9e904d9ecd6": [
     ["returnKey"],
@@ -2730,7 +2739,7 @@
   ],
   "505a2a9deaa8fa0e": "Wyloguj się",
   "06d3ece653f15dc6": "Dokumentacja",
-  "df46d80683a60ebe": ["Enter code ", ["code"], " on the sign-in page."],
+  "df46d80683a60ebe": ["Wpisz kod ", ["code"], " na stronie logowania."],
   "667cfc8bcb7590ba": "Otwórz stronę logowania",
   "f40361cc4c7c3dbf": "Zezwól i pokaż link do logowania",
   "19c9f7874920b6af": "Odpowiedź terminala",
@@ -2738,8 +2747,8 @@
   "54696ff0d5fe1b8e": "Połącz",
   "5124470f73c12ee5": "Końcowy adres URL localhost",
   "d65c9ce2327b587d": ["Anuluj logowanie ", ["provider"]],
-  "64bc23ced3f6e6dc": ["Change account: ", ["method"]],
-  "51a4f2af5676c203": ["Sign in with ", ["method"]],
+  "64bc23ced3f6e6dc": ["Zmień konto: ", ["method"]],
+  "51a4f2af5676c203": ["Zaloguj się przez ", ["method"]],
   "dee7577532a78229": "Zmień konto",
   "d2c60c72dce56502": "Zaloguj się",
   "e0aa6fd386bfdbbc": "Nowy wątek przy każdym uruchomieniu",
@@ -2762,7 +2771,7 @@
   "0e7073cce8b153c8": "Nie udało się uruchomić zadania",
   "a38658ac69f74ec8": "Nie udało się zaktualizować zadania",
   "6ae5ca29f022cd56": "Nie udało się usunąć zadania",
-  "b1da843da12c2933": ["Last run failed: ", ["error"]],
+  "b1da843da12c2933": ["Ostatnie uruchomienie nie powiodło się: ", ["error"]],
   "8e922e5211799412": ["Akcje dla ", ["title"]],
   "201d23b39a70d0df": "Wznów",
   "ee3624f690dee81b": "Uruchom teraz",
@@ -2856,7 +2865,7 @@
   "393269ea7643556e": "Zmienianie…",
   "0959611c48dfe55f": "Zmień adres URL",
   "fa2ebbaac659e780": "Sprawdzanie podpisu skonfigurowane na desktopie/webie.",
-  "2240f79634b4ef97": ["Filter ", ["number"]],
+  "2240f79634b4ef97": ["Filtr ", ["number"]],
   "b44a17a397f721fb": "Ścieżka",
   "10f5f1cd2604f6b7": "Test",
   "0b1a5063ffd91314": "Wartości, oddzielone przecinkami",
@@ -2925,14 +2934,14 @@
   "fcfd9931dae568c4": "Połącz komputer, aby zmienić jego ustawienia.",
   "7baeba88b961ec4c": "Ustawienie dla całego komputera. Wybierz Wszystkie projekty, aby je zmienić.",
   "5f4e3704eb9ccb53": [
-    "This connection can view ",
+    "To połączenie pozwala tylko przeglądać ustawienia komputera ",
     ["environment"],
-    "'s settings but can't change them."
+    "."
   ],
   "139f2f9796aca470": [
-    "Some settings are managed by ",
+    "Częścią ustawień zarządza ",
     ["organizations"],
-    " and cannot be changed here."
+    ". Nie można ich tutaj zmienić."
   ],
   "3a062e698b951ddc": "Niedostępny projekt",
   "7f82a2bdd249e4f9": "Użyj domyślnych",
@@ -3239,7 +3248,7 @@
   "a5a2854d7f3271de": "Losuj",
   "14860e8cd952d1ca": "Przenieś w lewo",
   "fd3cae74f96bbb15": "Przenieś w prawo",
-  "5494c0c76b288c83": ["Move to ", ["line"]],
+  "5494c0c76b288c83": ["Przenieś do ", ["line"]],
   "a5c5e9a93731c110": "Usuń odstęp",
   "6f46d1e4a4a928c3": "Ukryj",
   "a13bc493a12e15a3": "Podgląd",
@@ -3411,11 +3420,11 @@
     ]
   ],
   "b04636a77e7686a9": "Zalecane",
-  "3c6e3d936701c4ca": [["model"], " (in use)"],
+  "3c6e3d936701c4ca": [["model"], " (w użyciu)"],
   "703685bb1916cc7e": "Weryfikowanie…",
   "ec53e7669c2028c5": ["Pobieranie ", ["percent"], "%"],
   "fe5ad1d5661bd858": "Pobierz",
-  "fafccd7fbcb05edd": ["Download ", ["size"], " and use it for transcription?"],
+  "fafccd7fbcb05edd": ["Pobrać ", ["size"], " i używać do transkrypcji?"],
   "44efb3045fac788d": "Anuluj pobieranie",
   "ebaeeffa8f5c215f": "Użyj tego modelu",
   "bb69bfede12c1c8b": "Usuń",
@@ -3449,11 +3458,11 @@
   "5b811fe10c8da6b8": "Jeszcze niedostępne",
   "fc230b458d2e6847": ["Nie znaleziono wydania ", ["channel"], "."],
   "eef2e73fa6620cea": "wersja ustalona przez fork Markdown",
-  "5da8957fc626070a": ["vendored in ", ["module"]],
+  "5da8957fc626070a": ["dołączone do ", ["module"]],
   "eb98e651a49c646d": "dołączona biblioteka natywna",
   "ef54905141390481": "dołączone na Androidzie",
   "6ab64ac5ef3524e8": "Zeskanowany kod QR nie zawierał adresu URL parowania.",
-  "7437bb452487e077": [["branch"], " · from origin"],
+  "7437bb452487e077": [["branch"], " · z origin"],
   "dacb40d170b2af7d": "Codziennie",
   "d1a4bc08377537c4": "Dni robocze",
   "3ee11581d8862b41": "Wybierz dni",
@@ -3728,21 +3737,21 @@
   "3aea27773d2ebc38": "Inny adres…",
   "299defa04a3b0fa0": "Połącz komputer, którego ta aplikacja nie zna, podając jego adres https lub Tailscale.",
   "4c2148a633c800a8": [
-    "This app has no address for ",
+    "Aplikacja nie zna adresu ",
     ["label"],
-    " that another machine can reach. Enter its https or Tailscale address."
+    " dostępnego z innego komputera. Podaj adres HTTPS lub Tailscale."
   ],
   "5b69862947bbd20a": [
-    "This environment is already linked to ",
+    "Ten komputer jest już połączony z ",
     ["targetName"],
-    ". The agent can use that link as it is; change its access in Settings → Environments."
+    ". Agent może korzystać z tego połączenia. Dostęp zmienisz w Ustawieniach → Komputery."
   ],
   "d2a1bf41151c3ed6": "Wklej kod",
   "3fe4e2693d596ef8": "Utwórz połączenie na komputerze: Ustawienia → Udostępnianie i dostęp → Autoryzowani klienci → Utwórz połączenie, a następnie wklej tutaj jego kod.",
   "5ae70b7170d030dc": [
-    "Create a link on ",
+    "Na komputerze ",
     ["targetName"],
-    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
+    " wybierz Ustawienia → Udostępnianie i dostęp → Autoryzowani klienci → Utwórz połączenie, a następnie wklej tutaj kod."
   ],
   "90b84919bd5cb1a2": "Agent tutaj nie uzyska tam nigdy więcej, niż wynika z jego własnego trybu tutaj. Wątki, które tam uruchomi, nie mogą zmieniać wątków, projektów ani ustawień samego komputera.",
   "39b198b273068df8": "Łączenie…",
@@ -3766,18 +3775,18 @@
   "da213f610a6cea88": "Wyślij",
   "2d10c9b81f008e9c": ["Zapisać plik z ", ["server"], "?"],
   "727ac32a020068ba": "Zapisz",
-  "057fab7da6954f84": ["The ", ["server"], " app is open full screen"],
-  "ef8901e73886377b": ["The ", ["server"], " app was closed"],
+  "057fab7da6954f84": ["Aplikacja ", ["server"], " jest otwarta na pełnym ekranie"],
+  "ef8901e73886377b": ["Aplikacja ", ["server"], " została zamknięta"],
   "5ff767d17c6249dc": "Pokaż aplikację",
   "f6cbbfc7066dc435": [
-    "The ",
+    "Aplikacja ",
     ["server"],
-    " app needs a newer ",
+    " wymaga nowszego serwera ",
     ["product"],
-    " server on this environment. Update the server to use it."
+    " na tym komputerze. Zaktualizuj serwer, aby z niej korzystać."
   ],
-  "b2411fafaa51b406": ["The ", ["server"], " app left its page and was stopped"],
-  "6daa393b3e71011c": ["Unable to load the ", ["server"], " app"],
+  "b2411fafaa51b406": ["Aplikacja ", ["server"], " opuściła stronę i została zatrzymana"],
+  "6daa393b3e71011c": ["Nie udało się wczytać aplikacji ", ["server"]],
   "a50f9d3f970dd4f7": "Tej aplikacji nie można wyświetlić.",
   "247271111f0b1553": ["Zaloguj się do ", ["server"]],
   "73d44d409110de05": "Nie udało się kontynuować logowania. Spróbuj ponownie.",
@@ -3802,7 +3811,7 @@
   "43d4ed1d0f0b2b36": "Otwórz nadrzędny",
   "79439ef13d052933": "Kolejka wstrzymana",
   "9df6e76c54408bf3": "Wznów kolejkę",
-  "5ac735f4140f3a07": ["Could not send queued message. ", ["reason"]],
+  "5ac735f4140f3a07": ["Nie udało się wysłać wiadomości z kolejki. ", ["reason"]],
   "6d49600afc9dede2": "Brak wiadomości czekających w tej kolejce.",
   "509a461bc24d0107": "Załączniki",
   "7ac271fd763812bc": "Wiadomość w kolejce",
@@ -3846,8 +3855,10 @@
       "count",
       "plural",
       {
-        "one": [["count"], " question"],
-        "other": [["count"], " questions"]
+        "one": [["count"], " pytanie"],
+        "few": [["count"], " pytania"],
+        "many": [["count"], " pytań"],
+        "other": [["count"], " pytań"]
       }
     ]
   ],
@@ -3956,9 +3967,9 @@
       "term",
       "select",
       {
-        "cr": "Link change request (URL or #123)",
-        "mr": "Link merge request (URL or #123)",
-        "other": "Link pull request (URL or #123)"
+        "cr": "Powiąż change request (URL lub #123)",
+        "mr": "Powiąż merge request (URL lub #123)",
+        "other": "Powiąż pull request (URL lub #123)"
       }
     ]
   ],
@@ -4020,7 +4031,7 @@
       "count",
       "plural",
       {
-        "other": [["count"], " linked"]
+        "other": ["Powiązano: ", ["count"]]
       }
     ]
   ],
@@ -4208,8 +4219,8 @@
   "b7a969be583e9bde": "To połączenie nie może zarządzać kontami dostawców.",
   "f4371ee0a9c00c07": "To konto nie zgłasza już limitów na wybranych komputerach.",
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
-  "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
-  "2de85d59e0eebe92": ["Restores ", ["percent"], "% of the pool"],
+  "5b31351313f09d8a": ["Przy równym tempie zostałoby teraz ", ["evenPace"], "%"],
+  "2de85d59e0eebe92": ["Przywraca ", ["percent"], "% puli"],
   "fb2fe827fc0ce688": "Zalogowano",
   "689e6589f69aad05": "Źródło",
   "70fa821e7d835c51": "Kredyty resetu",
@@ -4219,8 +4230,12 @@
   "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wybierz komputer, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca na wybranych komputerach nie zgłasza limitów subskrypcji.",
-  "0feee62454e0bc13": [["labels"], " could not refresh limits. Showing the last known values."],
-  "0ffc40a6b1b0d648": ["Manage usage at ", ["host"]],
+  "0feee62454e0bc13": [
+    "Nie udało się odświeżyć limitów dla ",
+    ["labels"],
+    ". Widać ostatnie znane wartości."
+  ],
+  "0ffc40a6b1b0d648": ["Zarządzaj użyciem w ", ["host"]],
   "b8e877bba55ea3a9": "Koszt",
   "dab15818ceaf3daa": "Tokeny",
   "61d53d6d3bf8a11b": "Limity",
@@ -4237,7 +4252,7 @@
   "9f69134e21a5865e": "Wybierz komputer, aby zobaczyć użycie.",
   "85cec19205032d9a": "Użycie",
   "2a9c310dfe03acff": "Udostępnione użycie ChatGPT",
-  "3ef8f53ea80006dd": [["accounts"], ". Open ChatGPT with the account you connected."],
+  "3ef8f53ea80006dd": [["accounts"], ". Otwórz ChatGPT na połączonym koncie."],
   "1970dd579f8318a4": "Przetworzone tokeny",
   "4564e9e5b4079c9a": "Brak aktywności w tym oknie.",
   "09babaefe414c995": [["tokens"], " na aktywną godzinę"],
@@ -4289,9 +4304,9 @@
   "71c5c59d780cc21a": "Transkrypcja głosowa nie powiodła się.",
   "d5c3087874b4aaba": "Nie udało się wysłać odpowiedzi",
   "a39bd5adbd093b60": "Potrzebuje Ciebie",
-  "d468c34ed4d4c170": ["asked ", ["time"]],
+  "d468c34ed4d4c170": ["pytanie z ", ["time"]],
   "b309ef79a47395cb": "Dlaczego, w jednym zdaniu. Towarzyszy dowolnej odpowiedzi, którą wybierzesz.",
-  "2aba4111ef8b63ea": [["choice"], " needs a reason."],
+  "2aba4111ef8b63ea": ["Wybór „", ["choice"], "” wymaga uzasadnienia."],
   "c1b3a8d67bf48697": "Najpierw zapytaj agenta",
   "8b8b16ff9df2b054": "To połączenie może odczytywać uruchomienia, ale nie może na nie odpowiadać.",
   "c28f63d5f6bd956f": "Nie udało się wznowić uruchomienia",
@@ -4305,7 +4320,7 @@
   "c5b5baa12282ba8b": "Nie może kontynuować, dopóki jego wersja workflow nie zostanie ponownie zarejestrowana.",
   "3c1a42111c032ddc": "Czeka, aż je wznowisz.",
   "a5c7dbc7c3a4452d": "Próbuje ponownie samodzielnie, albo wznowić je teraz.",
-  "9c37dfce9fdbb448": [["workflow"], " · started ", ["time"]],
+  "9c37dfce9fdbb448": [["workflow"], " · uruchomiono ", ["time"]],
   "cc1e7cb932c643db": "Ładowanie kroków uruchomienia…",
   "2f5a7fc2b59e90be": "Ładowanie uruchomienia…",
   "1560ba9b106abab6": "Nie udało się załadować uruchomienia",
@@ -4318,8 +4333,8 @@
   "6f9212ed860d178f": "Gotowe",
   "8594db67359d5fac": ["Odpowiedziano ", ["choice"]],
   "65ce18ed9e68a629": ["Odpowiedziano ", ["choice"], ": ", ["reason"]],
-  "366e81c3514df129": ["by you, ", ["time"]],
-  "71c95a5976a3f601": ["answered ", ["time"]],
+  "366e81c3514df129": ["przez Ciebie, ", ["time"]],
+  "71c95a5976a3f601": ["odpowiedziano ", ["time"]],
   "2f09590a7f4f03e3": ["by ", ["who"], ", ", ["time"]],
   "cd29db2808e23bcb": ["Wycofane przez ", ["by"], "."],
   "f6f26af74f5e9ec3": ["Wycofane przez ", ["by"], ": ", ["reason"]],
@@ -4372,7 +4387,7 @@
   "3abbdc3094b1008f": "Przewodnik przeglądu",
   "05b8028688fb47d5": "Połącz się ponownie lub poproś kogoś z dostępem do zapisu o ponowienie.",
   "3fecff5649026a6e": "Napisanie przewodnika wymaga połączenia i dostępu do zapisu.",
-  "11fa54fea9d81885": ["Started ", ["time"]],
+  "11fa54fea9d81885": ["Uruchomiono ", ["time"]],
   "842ced6f4ffb6e4f": [
     [
       "count",
@@ -4445,10 +4460,11 @@
   "dd905a924a0fe461": "Opisz swoje zmiany…",
   "5052096fe0241a14": "Zostaw puste, aby wygenerować treść automatycznie.",
   "4ccecb030c5ec9d5": [
+    "Wybrano ",
     ["selected"],
-    " of ",
+    " z ",
     ["total"],
-    " selected · +",
+    " · +",
     ["insertions"],
     " −",
     ["deletions"]
@@ -12068,11 +12084,11 @@
   "91c28dc4dd6da87c": "Nie udało się sprawdzić logowania. Sprawdź połączenie i spróbuj ponownie.",
   "849d0ef8f5a1090f": "Nie ma jeszcze komputera do połączenia",
   "f37676b24368eb36": "Nie udało się rozpocząć parowania. Sprawdź adres serwera Connect.",
-  "1f7d9b56a64da4d2": "Nie udało się odblokować Floty. Sprawdź hasło i połączenie.",
+  "1f7d9b56a64da4d2": "Nie udało się odblokować Fleet. Sprawdź hasło i połączenie.",
   "d1f45192c3314783": "Nie udało się zatwierdzić urządzenia. Spróbuj ponownie.",
   "6cd65e32b3f5d6c2": "Sparuj to urządzenie",
   "530b2edfce5e4e1c": "Zweryfikuj urządzenie",
-  "420ce4901326219c": "Odblokuj Flotę",
+  "420ce4901326219c": "Odblokuj Fleet",
   "53780f875ba7ddac": "Zatwierdź dostęp",
   "5aa16c3b381fe518": "Zaloguj się do Nostreki",
   "8edf3e1e6c873430": "Zatwierdź to urządzenie",
@@ -12080,7 +12096,7 @@
   "5f67a89909e33eee": "Inny serwer",
   "d8ce4e449b5ca83a": "Nazwa urządzenia",
   "9f8b2aa5f7c357b3": "Zanim przejdziesz dalej, upewnij się, że na stronie logowania widzisz tę samą frazę.",
-  "57ab226eb61221f6": "Hasło Floty",
+  "57ab226eb61221f6": "Hasło Fleet",
   "9afea5ad89c3b036": "Fleet ma osobne hasło ustawione na komputerze.",
   "5be39377a79bf924": "Nadal czekamy na zalogowanie.",
   "923433741e1c10a2": "Połączono",
@@ -15685,7 +15701,7 @@
   "1392046079c7eb11": "Zacznij je od nowa w Integracjach.",
   "08262e0f065292dc": "Nie udało się wysłać prośby do Teta",
   "d1d1a52cef61e4ec": "Standardowy",
-  "88cafa68ab0ac340": "Złożone",
+  "88cafa68ab0ac340": "Złożony",
   "798704356f7ca7c8": "Pełna moc",
   "05a38bc90abbaa20": "Wybieram model…",
   "cb79ab2a00ade229": "Wszystkie modele na tym poziomie są chwilowo niedostępne.",

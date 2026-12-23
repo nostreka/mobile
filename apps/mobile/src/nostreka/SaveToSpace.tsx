@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -38,7 +39,7 @@ export function SaveToSpace({
   if (!available && !saved) return null;
   const title = gt`Save to a Space`;
   const save = async (item: SpaceSave, space: TetSpace) => {
-    const name = space.name ?? space.id;
+    const name = displaySpaceName(space, gt) ?? space.id;
     setBusy(true);
     try {
       const file = await saveToSpace(space.id, item, new AbortController().signal);
@@ -75,7 +76,7 @@ export function SaveToSpace({
       void Dialog.choose(
         title,
         spaces.map((space) => ({
-          text: space.name ?? space.id,
+          text: displaySpaceName(space, gt) ?? space.id,
           onPress: () => void save(item, space),
         })),
       );

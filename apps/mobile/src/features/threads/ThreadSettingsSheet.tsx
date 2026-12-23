@@ -1,6 +1,7 @@
 import { effortName } from "../../i18n/providerLabels";
 import {
   getPromptControlledTraits,
+  isReasoningSelect,
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
 import { Menu } from "../../components/ui/Menu";
@@ -857,6 +858,8 @@ function ThreadSettingsOptionsItem(props: {
       >
         {session.displayedDescriptors.map((descriptor) => {
           if (descriptor.type === "select") {
+            const localize = (label: string) =>
+              isReasoningSelect(descriptor) ? effortName(label, m) : label;
             const primary = descriptor.id === session.promptTraits.primarySelectDescriptor?.id;
             const controlled = primary && session.promptTraits.ultrathinkPromptControlled;
             const selected = controlled
@@ -880,18 +883,17 @@ function ThreadSettingsOptionsItem(props: {
                   value={
                     controlled
                       ? "Ultrathink"
-                      : effortName(
+                      : localize(
                           getProviderOptionCurrentLabel(
                             descriptor,
                             session.displayedModelSelection,
                             session.reportedModelSelection,
                           ) ?? "",
-                          m,
                         )
                   }
                   choices={selectableChoices(descriptor).map((choice) => ({
                     id: choice.id,
-                    label: effortName(choice.label, m),
+                    label: localize(choice.label),
                     description: choice.description,
                     selected: choice.id === selected,
                     onPress: () => {

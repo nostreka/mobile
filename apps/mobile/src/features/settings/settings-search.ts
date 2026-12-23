@@ -18,7 +18,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Account"),
     msg("Computer"),
     msg({ context: "settings search keyword" })`sign out`,
-    "Connect",
+    "Nostreka Connect",
     msg({ context: "settings search keyword" })`servers`,
     msg({ context: "settings search keyword" })`connections`,
     msg({ context: "settings search keyword" })`pair`,
