@@ -1,3 +1,4 @@
+import { useNowMinuteMs } from "../lib/clock";
 import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -45,6 +46,7 @@ import {
   type TetMatter,
   type TetOutgoing,
   type TetThreadRef,
+  tetWaiting,
 } from "./tetClient";
 import { QuestionForm, useQuestionDraft } from "./QuestionForm";
 import { SettledRequestNotice } from "./SettledRequestNotice";
@@ -377,7 +379,11 @@ export function TetScreen({
       if (outcome === "unconfirmed")
         setError(gt`Withdrawal not confirmed. Check the conversation before sending again.`);
     });
-  const waitsForPerson = !!page?.requests.length || page?.presence?.waiting === true;
+  const now = useNowMinuteMs(true);
+  const waitsForPerson =
+    !!page?.requests.length ||
+    page?.presence?.waiting === true ||
+    tetWaiting({ grant, catalog, contact }, now).some(({ kind }) => kind === "action");
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
     : denied
