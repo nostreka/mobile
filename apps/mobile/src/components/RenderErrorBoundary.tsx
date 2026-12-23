@@ -1,4 +1,3 @@
-import { Observe } from "expo-observe";
 import { T, useGT } from "gt-react-native";
 import { Component, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
@@ -6,6 +5,7 @@ import { ScrollView, View } from "react-native";
 import { AppText as Text } from "./ui/AppText";
 import { Button } from "./ui/Button";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
+import { Observe } from "../nostreka/noObserve";
 import { errorDetailsPreview } from "./RenderErrorBoundary.logic";
 
 interface RenderErrorBoundaryProps {

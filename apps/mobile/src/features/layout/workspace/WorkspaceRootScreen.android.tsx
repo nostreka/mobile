@@ -127,7 +127,8 @@ function WorkspaceRoot() {
             {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
           </SafeAreaInsetsContext>
         ) : (
-          <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
+          // The thread list draws its own header.
+          <WorkspaceAppBarScope enabled={!layout.usesSplitView && tab !== "threads"}>
             <SafeAreaInsetsContext value={tab === "threads" ? insets : paneInsets}>
               <WorkspaceTabPanes
                 tabs={TABS}
