@@ -281,6 +281,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
   };
 
   return {
+    canWriteSourceControl,
     currentBranchLabel,
     isRepo,
     linkedPullRequests,
@@ -389,7 +390,9 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
             },
           ]
         : []),
-      ...(!repositoriesOnly && !linkedPrPlan.quickActionDuplicatesLinkedPr
+      ...(!repositoriesOnly &&
+      !linkedPrPlan.quickActionDuplicatesLinkedPr &&
+      (model.canWriteSourceControl || model.quickAction.kind === "open_pr")
         ? [
             {
               id: "git-quick-action",
@@ -427,21 +430,25 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
             },
           ]
         : []),
-      {
-        id: "git-more",
-        title: gt({ context: "menu item that opens more git actions" })`More`,
-        icon: "ellipsis",
-        disabled: props.hasThread === false,
-        subtitle:
-          props.hasThread === false
-            ? gt`Available after the first message`
-            : repositoriesOnly
-              ? gt`Repositories`
-              : props.tracksRepositories === true
-                ? gt`Commit, branches, repositories`
-                : gt`Commit, files, branches`,
-        onPress: model.openGitInspector,
-      },
+      ...(model.canWriteSourceControl
+        ? [
+            {
+              id: "git-more",
+              title: gt({ context: "menu item that opens more git actions" })`More`,
+              icon: "ellipsis",
+              disabled: props.hasThread === false,
+              subtitle:
+                props.hasThread === false
+                  ? gt`Available after the first message`
+                  : repositoriesOnly
+                    ? gt`Repositories`
+                    : props.tracksRepositories === true
+                      ? gt`Commit, branches, repositories`
+                      : gt`Commit, files, branches`,
+              onPress: model.openGitInspector,
+            },
+          ]
+        : []),
     ],
   };
 }

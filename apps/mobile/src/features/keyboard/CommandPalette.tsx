@@ -59,6 +59,8 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
+import { isLeftOut } from "../../nostreka/leftOut";
+import { useThreadCommands } from "../../nostreka/threadCommands";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -317,6 +319,7 @@ export function CommandPalette(props: {
     useAtomValue(serverEnvironment.prepareTriage.permissionAtom(triageEnvironmentId)) &&
     triageEnvironmentId !== null &&
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
+  const threadCommands = useThreadCommands(activeThreadRef?.environmentId ?? null);
   const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
   const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
@@ -465,13 +468,15 @@ export function CommandPalette(props: {
         ["copyThreadReference", gt`Copy PR link or thread`, ["reference", "clipboard"]],
       ] as const;
       actions.push(
-        ...threadActions.map(([command, title, searchTerms]) => ({
-          key: command,
-          kind: "action" as const,
-          title,
-          searchTerms,
-          run: () => runCommand(command),
-        })),
+        ...threadActions
+          .filter(([command]) => threadCommands.has(command))
+          .map(([command, title, searchTerms]) => ({
+            key: command,
+            kind: "action" as const,
+            title,
+            searchTerms,
+            run: () => runCommand(command),
+          })),
       );
       if (canShareWithGuest) {
         actions.push({
@@ -573,7 +578,7 @@ export function CommandPalette(props: {
         (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     );
-    return [...actions, ...projectItems, ...threadItems];
+    return [...actions.filter((action) => !isLeftOut(action.key)), ...projectItems, ...threadItems];
   }, [
     selectTab,
     activeThread,
@@ -592,6 +597,7 @@ export function CommandPalette(props: {
     savedConnectionsById,
     selectDetail,
     startTriage,
+    threadCommands,
     threads,
     triageEnvironmentId,
     gt,

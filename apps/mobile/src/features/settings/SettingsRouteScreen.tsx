@@ -29,6 +29,7 @@ import {
 } from "@t3tools/contracts";
 
 import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
+import { isLeftOut } from "../../nostreka/leftOut";
 import { push } from "../../nostreka/notifications";
 import { nostrekaTetClient as tet } from "../../nostreka/tetClient";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -233,7 +234,14 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
       ]
     : [...props.connections];
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: connections }, ...indexSections],
+    [
+      { rows: overflowRows },
+      { title: gt`Connections`, rows: connections },
+      ...indexSections.map((section) => ({
+        ...section,
+        rows: section.rows.filter((row) => !isLeftOut(row.id)),
+      })),
+    ],
     query,
     m,
   );
@@ -324,6 +332,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
+        page("SettingsLanguage", "globe", gt`Language`),
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
         page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),

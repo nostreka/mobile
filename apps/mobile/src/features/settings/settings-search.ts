@@ -139,6 +139,11 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`last project`,
   ],
+  SettingsLanguage: [
+    msg({ context: "settings search keyword" })`locale`,
+    msg({ context: "settings search keyword" })`translation`,
+    msg({ context: "settings search keyword" })`english`,
+  ],
   SettingsThreads: [
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`default workspace`,

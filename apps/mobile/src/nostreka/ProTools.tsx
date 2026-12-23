@@ -195,17 +195,18 @@ export function ProTools({
               if (cwd) navigation.navigate("ThreadFiles", { ...target, cwd });
             }}
           />
-          <Action
-            icon="terminal"
-            label={gt`Terminal`}
-            disabled={
-              targeting ||
-              !terminalRead ||
-              !cwd ||
-              (!!active && (!terminalOperate || active.attachment.role === "reference"))
-            }
-            onPress={openTerminal}
-          />
+          {terminalRead ? (
+            <Action
+              icon="terminal"
+              label={gt`Terminal`}
+              disabled={
+                targeting ||
+                !cwd ||
+                (!!active && (!terminalOperate || active.attachment.role === "reference"))
+              }
+              onPress={openTerminal}
+            />
+          ) : null}
         </View>
         <Menu
           accessible

@@ -3,6 +3,8 @@ import { relayClerkTokenOptions } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 
+import { isLeftOut } from "../../nostreka/leftOut";
+
 export class CloudPublicConfigMissingError extends Schema.TaggedError<CloudPublicConfigMissingError>()(
   "CloudPublicConfigMissingError",
   {
@@ -74,6 +76,7 @@ export function resolveCloudPublicConfig(extra: ExpoExtra = Constants.expoConfig
 }
 
 export function hasCloudPublicConfig(): boolean {
+  if (isLeftOut("SettingsAuth")) return false;
   const config = resolveCloudPublicConfig();
   return Boolean(config.clerk.publishableKey && config.clerk.jwtTemplate && config.relay.url);
 }

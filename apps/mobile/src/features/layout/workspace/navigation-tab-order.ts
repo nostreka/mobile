@@ -1,6 +1,10 @@
 import { msg, type Msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
+import { isLeftOut } from "../../../nostreka/leftOut";
+
+export const NAVIGATION_TAB_ORDER = (
+  ["threads", "pullRequests", "issues", "usage"] as const
+).filter((tab) => !isLeftOut(tab));
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;

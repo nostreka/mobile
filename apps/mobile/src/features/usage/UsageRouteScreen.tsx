@@ -145,7 +145,6 @@ function UsageScreen(props: {
       view: props.tabParam === "usage" ? "cost" : "limits",
     });
   }
-  const { view } = selection;
   const setView = (view: UsageView) => setSelection({ params: props.tabParam, view });
   const [measuredWidth, setWidth] = useState(0);
   // A workspace pane knows its width in the render that resizes it; measuring lags a frame.
@@ -168,6 +167,9 @@ function UsageScreen(props: {
     hiddenProviders,
     !headerOnly,
   );
+  // Cost and tokens need diagnostics access, which a computer reached through Connect does not grant.
+  const history = environments.some((environment) => environment.canReadDiagnostics);
+  const view = history ? selection.view : "limits";
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
@@ -314,7 +316,7 @@ function UsageScreen(props: {
           }
         >
           <View className="w-full gap-4 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-            {wide ? (
+            {!history ? null : wide ? (
               <View className="flex-row items-center gap-3">
                 {showingLimits ? (
                   <View className="flex-1" />

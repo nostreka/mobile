@@ -19,6 +19,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { isLeftOut } from "../../nostreka/leftOut";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import type { ThreadMoveDestination } from "./threadOrder";
 import type {
@@ -1489,7 +1490,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const liveHostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
   const hostPressure = props.preview ? null : liveHostPressure;
   const firstIssue = thread.issues?.[0];
-  const issueCount = thread.issues?.length ?? 0;
+  const issueCount = isLeftOut("Issue") ? 0 : (thread.issues?.length ?? 0);
   const issueBadgeLabel =
     issueCount === 1 && firstIssue
       ? gt`Open issue ${{ key: firstIssue.displayKey }}`
