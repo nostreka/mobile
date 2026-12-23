@@ -3651,6 +3651,8 @@
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Frühere Schritte werden nicht angezeigt.",
   "31534e5a9b2104e4": "Noch kein Transkript.",
+  "026905c00cbe2ae4": "Die Nachricht konnte nicht erneut gesendet werden",
+  "ab71c12adf2439cc": "Erneut versuchen",
   "80495e728ff94d05": [
     ["statusLabel"],
     ". Er läuft eigenständig und kann keine Nachrichten empfangen."

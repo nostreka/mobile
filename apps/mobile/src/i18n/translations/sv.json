@@ -3646,6 +3646,8 @@
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Tidigare steg visas inte.",
   "31534e5a9b2104e4": "Ingen transkription än.",
+  "026905c00cbe2ae4": "Kunde inte skicka meddelandet igen",
+  "ab71c12adf2439cc": "Försök igen",
   "80495e728ff94d05": [
     ["statusLabel"],
     ". Den körs på egen hand och kan inte ta emot meddelanden."

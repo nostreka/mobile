@@ -14,6 +14,7 @@ import {
   runStopRequested,
   type ThreadQueueWorkflowState,
 } from "./threadWorkflows.ts";
+import { resolveRetryTarget } from "./ownMessages.ts";
 import { deriveThreadTurnSubagents, type ThreadTurnSubagents } from "./threadSubagents.ts";
 import {
   deriveUsageLimitNoticeRows,
@@ -835,6 +836,11 @@ export function createEnvironmentThreadDetailAtoms<E>(
         Atom.withLabel(`${label}:${key}`),
       );
     });
+  const retryMessageIdAtomFamily = structureFamily(
+    "environment-thread-retry-message",
+    () => (projection) =>
+      projection === null ? null : (resolveRetryTarget(projection)?.message.id ?? null),
+  );
   const runStopAtomFamily = structureFamily("environment-thread-run-stop", makeRunStopSelector);
   const queuedCountAtomFamily = stateFamily(
     "environment-thread-queue-count",
@@ -927,6 +933,8 @@ export function createEnvironmentThreadDetailAtoms<E>(
     pendingRequestsAtom: (ref: ScopedThreadRef) => pendingRequestsAtomFamily(threadKey(ref)),
     queueWorkflowAtom: (ref: ScopedThreadRef) => queueWorkflowAtomFamily(threadKey(ref)),
     queuedCountAtom: (ref: ScopedThreadRef) => queuedCountAtomFamily(threadKey(ref)),
+    /** The person's last message while it can be sent again. */
+    retryMessageIdAtom: (ref: ScopedThreadRef) => retryMessageIdAtomFamily(threadKey(ref)),
     runStopAtom: (ref: ScopedThreadRef) => runStopAtomFamily(threadKey(ref)),
     subagentsSourceAtom: (ref: ScopedThreadRef) => subagentsSourceAtomFamily(threadKey(ref)),
     turnSubagentsAtom: (ref: ScopedThreadRef) => turnSubagentsAtomFamily(threadKey(ref)),

@@ -57,6 +57,7 @@ import {
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
 import { ThreadGuestPendingMessage, useThreadGuestShare } from "./ThreadGuestShareBar";
 import { LinkRequestCard } from "./LinkRequestCard";
+import { OwnMessageActions } from "./OwnMessageActions";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
@@ -3081,6 +3082,13 @@ function renderFeedEntry(
                         })
                     : undefined
                 }
+                tintColor={iconSubtleColor}
+              />
+            ) : null}
+            {props.detailRef && !entry.pendingMessage ? (
+              <OwnMessageActions
+                threadRef={props.detailRef}
+                messageId={message.id}
                 tintColor={iconSubtleColor}
               />
             ) : null}

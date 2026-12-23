@@ -102,6 +102,7 @@ import {
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
 import { ForkButton } from "./ForkButton.tsx";
+import { OwnMessageActions } from "./OwnMessageActions.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
@@ -864,6 +865,9 @@ const UserMessage = memo(function UserMessage(props: {
             {formatMessageTime(message.createdAt)}
           </Text>
           {text.length > 0 ? <CopyButton text={shown} /> : null}
+          {message.projectedItem ? (
+            <OwnMessageActions threadRef={threadRef} messageId={message.id} />
+          ) : null}
         </View>
       </View>
     </View>
