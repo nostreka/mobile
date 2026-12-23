@@ -1,4 +1,4 @@
-import { initializeGT } from "gt-react-native";
+import { getLocale, initializeGT, setLocale } from "gt-react-native";
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 
@@ -21,8 +21,13 @@ const CATALOGS: Readonly<Record<string, () => unknown>> = {
 
 // GT never looks up its source language, so the source is `en-US` and `en`, the English people
 // choose, is a translation that rewords a few messages. GT sees one dialect and leaves `<T>` alone.
+const SOURCE_LOCALE = "en-US";
 initializeGT({
-  defaultLocale: "en-US",
+  defaultLocale: SOURCE_LOCALE,
   locales: [...SUPPORTED_LOCALES],
   loadTranslations: async (locale: string) => CATALOGS[locale]?.() ?? {},
 });
+
+// A US device, or one in a language without a catalog, starts in the source. Leave it now, so text
+// read before I18nProvider applies the saved language is reworded too.
+if (getLocale() === SOURCE_LOCALE) void setLocale(DEFAULT_LOCALE);
