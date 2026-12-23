@@ -88,16 +88,16 @@ function deriveProjectEmptyState(
 } {
   if (catalogState.isLoadingConnections) {
     return {
-      title: resolve(msg("Loading environments")),
-      detail: resolve(msg("Checking saved environments on this device.")),
+      title: resolve(msg("Loading computers")),
+      detail: resolve(msg("Checking saved computers on this device.")),
       loading: true,
     };
   }
 
   if (!catalogState.hasConnections) {
     return {
-      title: resolve(msg("No environments connected")),
-      detail: resolve(msg("Add an environment before creating a task.")),
+      title: resolve(msg("No computers connected")),
+      detail: resolve(msg("Add a computer before creating a task.")),
       loading: false,
     };
   }
@@ -113,13 +113,11 @@ function deriveProjectEmptyState(
       title:
         catalogState.connectionState === "unsupported"
           ? resolve(msg("Client not supported"))
-          : resolve(msg("Environment unavailable")),
+          : resolve(msg("Computer unavailable")),
       detail:
         runtimeConnectionErrorText(catalogState, resolve) ??
         resolve(
-          msg(
-            "The saved environment is offline. Check the URL or start the environment, then retry.",
-          ),
+          msg("The saved computer is offline. Check the URL or start the computer, then retry."),
         ),
       loading: false,
     };
@@ -131,15 +129,15 @@ function deriveProjectEmptyState(
     catalogState.connectionError === null
   ) {
     return {
-      title: resolve(msg("Connecting to environment")),
-      detail: resolve(msg("Loading projects from the saved environment.")),
+      title: resolve(msg("Connecting to computer")),
+      detail: resolve(msg("Loading projects from the saved computer.")),
       loading: true,
     };
   }
 
   return {
     title: resolve(msg("No projects found")),
-    detail: resolve(msg("The connected environment did not report any projects.")),
+    detail: resolve(msg("The connected computer did not report any projects.")),
     loading: false,
   };
 }
@@ -345,7 +343,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     if (!canStartScratch || !scratchOption || pendingScratchRef.current) return;
     if (!needsDraft && !hostId && hosts.length > 1) {
       void Dialog.choose(
-        gt`Choose environment`,
+        gt`Choose computer`,
         hosts.map((host) => ({
           text: host.environmentLabel,
           onPress: () => void startScratch(host.environmentId),
@@ -562,7 +560,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   <View>
                     <Button
                       label={
-                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add environment`
+                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add computer`
                       }
                       tone="primary"
                       onPress={() =>
@@ -585,7 +583,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               ) : !catalogState.hasReadyEnvironment ? (
                 <View className="mt-1">
                   <Button
-                    label={gt`Add environment`}
+                    label={gt`Add computer`}
                     tone="primary"
                     onPress={() => navigation.navigate("ConnectionsNew")}
                   />

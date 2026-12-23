@@ -2,6 +2,8 @@ import { Conversation } from "../../nostreka/ConversationHeader";
 import { useProLocations } from "../../nostreka/ProTools";
 import { NewThread } from "../../nostreka/NewThread";
 import { useReading, useContactThreads } from "../../nostreka/useReading";
+import { timelineOfflineNotice } from "../../nostreka/shell";
+import { useConnectSession } from "../../nostreka/useConnectSession";
 import { isTetContactThreadIn } from "../../nostreka/tetClient";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
@@ -342,13 +344,10 @@ function ThreadUnavailableScreen(props: {
   const { environment } = props;
   if (props.reason === "unknown-environment") {
     return (
-      <ThreadRouteMessage
-        title={gt`Environment not added`}
-        detail={gt`Add it to open this thread.`}
-      >
+      <ThreadRouteMessage title={gt`Computer not added`} detail={gt`Add it to open this thread.`}>
         <ThreadRouteButton
           tone="primary"
-          label={gt`Add environment`}
+          label={gt`Add computer`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>
@@ -775,7 +774,8 @@ function ThreadRouteContent(
     selectedEnvironmentConnection,
   } = useThreadSelection();
   useRememberThreadProject(selectedThreadProject);
-  const { state } = useReading();
+  const { state, shownState } = useReading();
+  const phoneOnline = useConnectSession().phase === "connected";
   const allowed = useEnvironmentScope(
     selectedThread?.environmentId ?? null,
     AuthOrchestrationOperateScope,
@@ -1140,24 +1140,16 @@ function ThreadRouteContent(
   const handleOpenConnectionEditor = () => {
     void navigation.navigate("Connections");
   };
-  const confirmedStopTargetsRef = useRef(new Set<string>());
-  const handleStopThread = useStableCallback((threadKey: string, confirmedRunId: RunId | null) => {
+  const handleStopThread = useStableCallback((threadKey: string, requestedRunId: RunId | null) => {
     if (
       !selectedThread ||
       scopedThreadKey(selectedThread.environmentId, selectedThread.id) !== threadKey ||
       !readEnvironmentScope(selectedThread.environmentId, AuthOrchestrationOperateScope) ||
       composer.interruptibleRunId === null ||
-      (confirmedRunId !== null && confirmedRunId !== composer.interruptibleRunId)
+      (requestedRunId !== null && requestedRunId !== composer.interruptibleRunId)
     ) {
       return;
     }
-    confirmedStopTargetsRef.current.add(
-      JSON.stringify([
-        selectedThread.environmentId,
-        selectedThread.id,
-        composer.interruptibleRunId,
-      ]),
-    );
     return interruptThreadTurn({
       environmentId: selectedThread.environmentId,
       input: {
@@ -1398,17 +1390,9 @@ function ThreadRouteContent(
       input: { threadId: selectedThread.id },
     });
   };
-  const stopTarget =
-    selectedThread && (awaitingBootstrapTurn || composer.interruptibleRunId !== null)
-      ? JSON.stringify([
-          selectedThread.environmentId,
-          selectedThread.id,
-          composer.interruptibleRunId ?? worktreeSetup?.startedAt,
-        ])
-      : null;
-  const stopConfirmedRun = useStableCallback(async (target: string) => {
-    if (!selectedThread || target !== stopTarget) return;
-    confirmedStopTargetsRef.current.add(target);
+  const canStop = awaitingBootstrapTurn || composer.interruptibleRunId !== null;
+  const handleRequestStopThread = async () => {
+    if (!selectedThread || !canStop) return;
     if (awaitingBootstrapTurn) {
       const result = await handleCancelWorktreeSetup();
       if (result?._tag !== "Success" || result.value.cancelled) return;
@@ -1417,20 +1401,6 @@ function ThreadRouteContent(
       scopedThreadKey(selectedThread.environmentId, selectedThread.id),
       composer.interruptibleRunId,
     );
-  });
-  const handleRequestStopThread = () => {
-    if (!selectedThread || stopTarget === null) return;
-    if (confirmedStopTargetsRef.current.has(stopTarget)) {
-      void stopConfirmedRun(stopTarget);
-      return;
-    }
-    Dialog.confirm({
-      title: gt`Stop agent?`,
-      message: gt`Stop ${{ label: selectedThread.title }}?`,
-      confirmText: gt({ context: "verb, confirm button" })`Stop`,
-      destructive: true,
-      onConfirm: () => void stopConfirmedRun(stopTarget),
-    });
   };
   const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "work locally");
   const localResendBusy = useRef(false);
@@ -1514,6 +1484,22 @@ function ThreadRouteContent(
             detailError: props.detailError === null ? null : threadErrorText(props.detailError, m),
             detailDeleted: props.detailStatus === "deleted",
             connectionState: routeConnectionState,
+            away:
+              environmentId &&
+              timelineOfflineNotice(
+                [
+                  {
+                    environmentId,
+                    environmentLabel: selectedEnvironmentConnection?.environmentLabel ?? "",
+                    displayUrl: "",
+                  },
+                ],
+                shownState,
+                phoneOnline,
+                () => null,
+                0,
+                m,
+              ),
             resolve: m,
           },
           m,
@@ -1617,7 +1603,7 @@ function ThreadRouteContent(
   if (canShowSideChats) {
     activityItems.push({
       id: "thread-side-chats",
-      title: m(msg("Side chats")),
+      title: m(msg("Side threads")),
       icon: "bubble.left.and.bubble.right",
       selected: activity?.kind === "side-chats",
       onPress: () => toggleActivity("side-chats"),
@@ -1695,6 +1681,7 @@ function ThreadRouteContent(
             />
           )
         }
+        offline={!live}
         canOperateThread={canOperateThread}
         canSendMessage={!sendDenied && state(environmentId) !== "expired"}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
@@ -1749,7 +1736,7 @@ function ThreadRouteContent(
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
-        canStopThread={canOperateThread && stopTarget !== null}
+        canStopThread={canOperateThread && canStop}
         queuedRunEdit={composer.queuedRunEdit}
         composerDraftKey={composer.composerDraftKey}
         followUpBehavior={composer.followUpBehavior}

@@ -1,3 +1,4 @@
+import { useNowMinuteMs } from "../lib/clock";
 import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -6,18 +7,19 @@ import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-na
 import { useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 import { brandHeading } from "../components/brandAssets";
-import { ComposerAttachmentStrip } from "../components/ComposerAttachmentStrip";
+import type { ComposerEditorHandle } from "../components/ComposerEditor";
+import { useComposerBottomInset } from "../components/ComposerSurface";
 import { Button } from "../components/ui/Button";
 import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
-import { ComposerAttachmentButton } from "../features/threads/ComposerAttachmentButton";
 import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
 import {
+  convertPastedImagesToAttachments,
   pickComposerFiles,
   pickComposerMedia,
   type ComposerMediaSource,
@@ -34,17 +36,23 @@ import { TetAvatar, workingTopic } from "./TetAvatar";
 import {
   backgroundConsultations,
   conversationRows,
-  isTetOutage,
   isTetRejection,
-  leavesByItself,
   matterNeedsReply,
   nostrekaTetClient as tet,
   type TetContactFollow,
+  type TetContactMessage,
+  type TetContactPage,
   type TetContactQuestion,
   type TetMatter,
+  type TetOutgoing,
   type TetThreadRef,
+  tetWaiting,
 } from "./tetClient";
 import { QuestionForm, useQuestionDraft } from "./QuestionForm";
+import { SettledRequestNotice } from "./SettledRequestNotice";
+import { TetWaitingRow } from "./TetWaiting";
+import { sendAgain, withdrawQueued } from "./TetAttachment";
+import { TetComposer } from "./TetComposer";
 import { Action, styles } from "./TetControls";
 import { TetFollowUp } from "./TetFollowUp";
 import { TetConsultation, TetHelperReply } from "./TetHelperReply";
@@ -52,6 +60,7 @@ import { TetHelpers } from "./TetHelpers";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import { useGuidanceCards } from "./GuidanceCards";
 import { TetMessage } from "./TetMessage";
+import { TetOutboxMessage } from "./TetOutbox";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { OFFLINE_SHOW_DELAY_MS, useCacheLabel, useOfflineWindow } from "./useReading";
 import { useConnectSession } from "./useConnectSession";
@@ -173,6 +182,47 @@ const matterOf = (matters: readonly TetMatter[], { environmentId, threadId }: Te
     ({ thread }) => thread?.environmentId === environmentId && thread.threadId === threadId,
   );
 
+/** A conversation without messages. An example only fills the draft. */
+function TetGreeting({ examples, onPick }: { examples: boolean; onPick: (text: string) => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const suggestions = [
+    gt`What is waiting for me today?`,
+    gt`Remind me tomorrow at 9 to call the dentist`,
+    gt`Find a restaurant for four on Saturday`,
+  ];
+  return (
+    <View style={{ gap: 14, paddingVertical: 12 }}>
+      <Text style={{ color: colors.text, fontSize: 17, lineHeight: 24 }}>
+        {gt`Hi, I’m Tet. What can I help you with?`}
+      </Text>
+      {examples
+        ? suggestions.map((suggestion) => (
+            <Pressable
+              key={suggestion}
+              accessibilityRole="button"
+              accessibilityHint={gt`Puts this text in your message`}
+              onPress={() => onPick(suggestion)}
+              style={{
+                alignSelf: "flex-start",
+                minHeight: 44,
+                justifyContent: "center",
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: 22,
+                borderWidth: 1,
+                borderColor: colors.rim,
+                backgroundColor: colors.quiet,
+              }}
+            >
+              <Text style={{ color: colors.accent, fontSize: 15 }}>{suggestion}</Text>
+            </Pressable>
+          ))
+        : null}
+    </View>
+  );
+}
+
 export function TetScreen({
   route,
 }: StaticScreenProps<{ messageId: string; request: string } | undefined>) {
@@ -210,21 +260,27 @@ export function TetScreen({
   );
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { bottom, left, right } = useSafeAreaInsets();
+  const { left, right } = useSafeAreaInsets();
+  const bottomInset = useComposerBottomInset();
   const scroll = useSharedValue(0);
-  const draft = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
-  const { text, attachments = [], pending, rejected } = draft;
+  const {
+    text,
+    attachments = [],
+    outbox,
+  } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
   const sending = useSyncExternalStore(tet.subscribeDrafts, tet.isSending);
   const draftsReady = useSyncExternalStore(tet.subscribeDrafts, tet.draftsReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Offers Try again once: the next page from the home says whether it still makes sense.
+  const [retriedOn, setRetriedOn] = useState<TetContactPage | null>(null);
   const denied = contact.status === "denied";
   const live = connected && grant === "online" && contact.status === "live";
   const expired = !verified || verified.expired;
   const page = linked && !denied && !expired ? contact.page : null;
   const lost = useDelayedStatus("tet", live ? null : true, OFFLINE_SHOW_DELAY_MS) === true && !live;
-  const closed = !page || page.readOnly || page.archived === true;
-  const disabled = !live || busy || closed;
+  const closed = contact.page?.readOnly === true || contact.page?.archived === true;
+  const disabled = !live || busy || !page || closed;
   const run = async (operation: () => Promise<unknown>) => {
     if (disabled) return;
     setBusy(true);
@@ -241,6 +297,7 @@ export function TetScreen({
     setBusy(false);
   };
   const list = useRef<LegendListRef>(null);
+  const editor = useRef<ComposerEditorHandle>(null);
   const activity = useActivityLabel(page?.activity);
   const openLinkedThread = useOpenLinkedThread();
   const [helpers, setHelpers] = useState<{
@@ -259,11 +316,12 @@ export function TetScreen({
       error: string | null;
     }>,
   ) => {
+    const session = tet.draftSession();
     const resizeImages = await loadResizeImageAttachments();
     const existingCount = tet.getDraft().attachments?.length ?? 0;
     const { attachments: added, error } = await pick({ existingCount, resizeImages });
     if (added.length) {
-      await tet.addAttachments(added).catch(() => setError(gt`Could not save the draft.`));
+      await tet.addAttachments(added, session).catch(() => setError(gt`Could not save the draft.`));
     }
     if (error) Dialog.alert(gt`Could not attach file`, error);
   };
@@ -279,25 +337,53 @@ export function TetScreen({
       });
       return { attachments: files, error };
     });
-  const send = () => {
-    void list.current?.scrollToEnd({ animated: true });
-    if (!live) {
-      setError(null);
-      return tet.queueDraft(uuidv4).catch(() => setError(gt`Could not save the draft.`));
-    }
-    return run(() =>
-      tet.sendDraft(page?.running === true, uuidv4).catch((error) => {
-        // The message stays below the conversation and leaves by itself.
-        if (!isTetOutage(error)) throw error;
-      }),
-    );
-  };
-  const keepDraft = () => {
+  const pasteImages = (uris: ReadonlyArray<string>) =>
+    attach((options) => convertPastedImagesToAttachments({ ...options, uris }));
+  const saving = (saved: Promise<void>) => {
     setError(null);
-    setFollowUp(null);
-    if (pending)
-      void tet.dismissPending(pending).catch(() => setError(gt`Could not save the draft.`));
+    return saved.catch(() => setError(gt`Could not save the draft.`));
   };
+  const send = () => {
+    void saving(tet.queueDraft(uuidv4));
+    requestAnimationFrame(() => void list.current?.scrollToEnd({ animated: true }));
+  };
+  const editDraft = () => {
+    setFollowUp(null);
+    editor.current?.focus();
+  };
+  const withdraw = async ({ commandId, tried }: TetOutgoing, edit: boolean) => {
+    const take = () => {
+      if (edit) editDraft();
+      setRetriedOn(null);
+      return saving(tet.withdrawMessage(commandId, edit));
+    };
+    if (!tried) return take();
+    if (live && (await tet.checkDelivery(commandId).catch(() => false))) return;
+    void Dialog.confirm({
+      title: gt`Stop sending this message?`,
+      message: gt`Tet may already have it. If you send it again, Tet could get it twice.`,
+      confirmText: edit ? gt`Edit` : gt`Remove`,
+      onConfirm: () => void take(),
+    });
+  };
+  const retry = (message: TetContactMessage) =>
+    run(async () => {
+      await sendAgain(message);
+      setRetriedOn(page);
+    });
+  const withdrawFromTet = (message: TetContactMessage, runId: string, edit: boolean) =>
+    run(async () => {
+      const outcome = await withdrawQueued(message, runId, edit);
+      if (outcome === "started") return setError(gt`Tet has already started on this message.`);
+      if (edit) editDraft();
+      if (outcome === "unconfirmed")
+        setError(gt`Withdrawal not confirmed. Check the conversation before sending again.`);
+    });
+  const now = useNowMinuteMs(true);
+  const waitsForPerson =
+    !!page?.requests.length ||
+    page?.presence?.waiting === true ||
+    tetWaiting({ grant, catalog, contact }, now).some(({ kind }) => kind === "action");
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
     : denied
@@ -310,9 +396,11 @@ export function TetScreen({
             ? cacheLabel
             : page?.readOnly || page?.archived
               ? gt`Read only`
-              : page?.running
-                ? activity
-                : gt`Live`;
+              : waitsForPerson
+                ? gt`Waiting for your answer`
+                : page?.running
+                  ? activity
+                  : gt`Live`;
   const name = "Tet";
   const targetRun = page?.running ? page.steerRunId : null;
   const threadId = page?.ref?.threadId;
@@ -327,7 +415,17 @@ export function TetScreen({
       ? target.requestId
       : undefined;
   const guidance = useGuidanceCards({ page, live: live && !closed });
-  const rows = page ? conversationRows(page, contact.matters, catalog?.integrationActions) : [];
+  const stoppedAt = outbox.findIndex((message) => message.stopped);
+  const retryable = (item: TetContactMessage) =>
+    closed || outbox.length || page === retriedOn
+      ? undefined
+      : page?.messages.find(({ id }) => id === item.error?.retryMessageId);
+  const rows = [
+    ...(page ? conversationRows(page, contact.matters, catalog?.integrationActions) : []),
+    ...(linked && !denied
+      ? outbox.map((outgoing, index) => ({ id: outgoing.commandId, outgoing, index }))
+      : []),
+  ];
   const background =
     live && page && contact.workReady ? backgroundConsultations(page, contact.matters) : [];
   const topic = (background.length === 1 && background[0]?.title) || String(background.length);
@@ -352,6 +450,22 @@ export function TetScreen({
       setHelpers({ target: card, focused: true });
     }, [card, target]),
   );
+  const approval = catalog?.integrationActions?.find(({ id }) => id === requestId);
+  const approvalRow =
+    approval && !target?.settled
+      ? rows.find((row) => row.id === `integration/${approval.id}`)?.id
+      : undefined;
+  // The list opens again at the card of a tapped approval and then stays where the person takes it.
+  const [place, setPlace] = useState<{ key: string; row: string; jump: typeof jump } | null>(null);
+  const placed = place?.jump === jump ? place : null;
+  const dragged = useRef<typeof target>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!approvalRow || !target || opened.current === target) return;
+      opened.current = target;
+      if (dragged.current !== target) setPlace({ key: uuidv4(), row: approvalRow, jump });
+    }, [approvalRow, target, jump]),
+  );
   const helperRequest = useAtomValue(tetHelperRequestAtom);
   const { workReady, matters } = contact;
   useFocusEffect(
@@ -365,6 +479,8 @@ export function TetScreen({
   return (
     <KeyboardAvoidingView
       behavior="padding"
+      // The composer already keeps this distance from the bottom of the screen.
+      keyboardVerticalOffset={-bottomInset}
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
     >
       <Landscape scroll={scroll}>
@@ -377,7 +493,7 @@ export function TetScreen({
           <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
         <TetAvatar
-          waiting={!!page?.requests.length}
+          waiting={waitsForPerson}
           running={page?.running}
           topic={page?.presence?.topic}
           job={page ? workingTopic(contact.matters) : undefined}
@@ -404,7 +520,8 @@ export function TetScreen({
             >
               {name}
             </Text>
-            {background.length && (page?.running || page?.readOnly || page?.archived) ? (
+            {background.length &&
+            (waitsForPerson || page?.running || page?.readOnly || page?.archived) ? (
               <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12, flexShrink: 1 }}>
                 {status}
               </Text>
@@ -462,10 +579,25 @@ export function TetScreen({
       ) : null}
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
-        key={jumping ? jump.request : page ? "contact" : "connecting"}
+        key={placed?.key ?? (jumping ? jump.request : page ? "contact" : "connecting")}
         ref={list}
-        initialScrollAtEnd={!jumping}
-        initialScrollIndex={jumping ? { index: jumpIndex, viewOffset: TRAVEL + 12 } : undefined}
+        initialScrollAtEnd={!placed && !jumping}
+        initialScrollIndex={
+          placed || jumping
+            ? {
+                index: placed
+                  ? Math.max(
+                      0,
+                      rows.findIndex((row) => row.id === placed.row),
+                    )
+                  : jumpIndex,
+                viewOffset: TRAVEL + 12,
+              }
+            : undefined
+        }
+        onScrollBeginDrag={() => {
+          dragged.current = target;
+        }}
         maintainScrollAtEnd
         maintainVisibleContentPosition
         ListFooterComponent={guidance.proposals ? <>{guidance.proposals}</> : null}
@@ -473,6 +605,9 @@ export function TetScreen({
           disabled,
           helpersDisabled,
           live,
+          sending,
+          stoppedAt,
+          retriedOn,
           colors,
           guidance,
           eventFiles: contact.eventFiles,
@@ -494,17 +629,46 @@ export function TetScreen({
               disabled={!live || contact.loadingOlder}
               onPress={() => follow.current?.older()}
             />
+          ) : !page && lost && linked && !denied ? (
+            <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 21, marginBottom: 14 }}>
+              {gt`This conversation is not available on the phone right now. You can still write. Your messages will leave once Tet can be reached.`}
+            </Text>
           ) : undefined
         }
-        renderItem={({ item }) =>
-          "consultation" in item ? (
+        ListEmptyComponent={
+          page && !closed && !page.hasOlder ? (
+            <TetGreeting
+              examples={!text.trim() && !attachments.length}
+              onPick={(example) => {
+                tet.setText(example);
+                editDraft();
+              }}
+            />
+          ) : undefined
+        }
+        renderItem={({ item }) => {
+          const failed = "error" in item ? retryable(item) : undefined;
+          return "outgoing" in item ? (
+            <TetOutboxMessage
+              message={item.outgoing}
+              sending={
+                item.index === 0 &&
+                !item.outgoing.stopped &&
+                (sending || (live && !item.outgoing.tried))
+              }
+              held={stoppedAt >= 0 && item.index > stoppedAt}
+              live={live}
+              onRetry={() => void saving(tet.retryMessage(item.outgoing.commandId))}
+              onWithdraw={(edit) => void withdraw(item.outgoing, edit)}
+            />
+          ) : "consultation" in item ? (
             <TetConsultation
               matter={item.consultation}
               disabled={!live}
               openThread={() => item.consultation.thread && openThread(item.consultation.thread)}
               showHelper={() => setHelpers({ target: item.consultation.id })}
             />
-          ) : "reply" in item ? (
+          ) : "matter" in item ? (
             <TetHelperReply
               row={item}
               threadId={threadId ?? ""}
@@ -530,22 +694,31 @@ export function TetScreen({
                   message={item}
                   files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
                   live={live}
+                  onRetry={failed ? () => void retry(failed) : null}
                 >
                   {item.queuedRunId ? (
-                    <Action
-                      label={gt`Cancel queued message`}
-                      disabled={disabled}
-                      onPress={() =>
-                        void run(() => tet.cancelQueuedTet(item.queuedRunId!, item.id))
-                      }
-                    />
+                    <View style={[styles.buttons, { marginEnd: -8 }]}>
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>{gt`Queued`}</Text>
+                      {item.reply || item.quote ? null : (
+                        <Action
+                          label={gt`Withdraw and edit`}
+                          disabled={disabled}
+                          onPress={() => void withdrawFromTet(item, item.queuedRunId!, true)}
+                        />
+                      )}
+                      <Action
+                        label={gt`Withdraw`}
+                        disabled={disabled}
+                        onPress={() => void withdrawFromTet(item, item.queuedRunId!, false)}
+                      />
+                    </View>
                   ) : null}
                 </TetMessage>
               )}
               {guidance.cards.get(item.id)}
             </View>
-          )
-        }
+          );
+        }}
       />
       {helpers && threadId ? (
         <TetHelpers
@@ -587,6 +760,14 @@ export function TetScreen({
           ) : null}
         </Pressable>
       ) : null}
+      {page?.ref ? <SettledRequestNotice {...page.ref} /> : null}
+      {approval?.status === "pending" && !("summary" in approval) ? (
+        <TetWaitingRow
+          item={{ kind: "action", id: approval.id, spaceId: approval.spaceId, masked: true }}
+          space={undefined}
+          onOpen={() => {}}
+        />
+      ) : null}
       {draftsReady && threadId && page?.requests.length ? (
         <ScrollView
           ref={questions}
@@ -622,55 +803,10 @@ export function TetScreen({
           })}
         </ScrollView>
       ) : null}
-      {error || rejected ? (
-        <Text style={{ color: colors.danger, paddingHorizontal: 16 }}>
-          {error ?? gt`Tet rejected this request.`}
+      {error ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger, paddingHorizontal: 16 }}>
+          {error}
         </Text>
-      ) : null}
-      {linked && !denied && pending && !busy && !sending ? (
-        <View style={{ paddingHorizontal: 16 }}>
-          <Text numberOfLines={2} style={{ color: colors.muted }}>
-            {live || !leavesByItself(draft)
-              ? gt`Delivery unconfirmed · ${{ message: pending.text }}`
-              : gt`Waiting to send · ${{ message: pending.text }}`}
-          </Text>
-          <View style={[styles.actions, { flexWrap: "wrap" }]}>
-            {live ? (
-              <Action
-                label={gt`Check delivery`}
-                disabled={disabled}
-                onPress={() =>
-                  void run(async () => {
-                    if (!(await tet.checkDelivery())) setError(gt`No delivery confirmation yet.`);
-                  })
-                }
-              />
-            ) : null}
-            {pending.offline === "waiting" ? (
-              <Action label={gt`Edit`} onPress={keepDraft} />
-            ) : (
-              <Action
-                label={gt`Keep draft`}
-                onPress={() =>
-                  void Dialog.confirm({
-                    title: gt`Stop retrying this message?`,
-                    message: gt`Your current draft will stay here. Tet may already have received the message. Sending it again could create a duplicate.`,
-                    confirmText: gt`Keep draft`,
-                    onConfirm: keepDraft,
-                  })
-                }
-              />
-            )}
-          </View>
-        </View>
-      ) : null}
-      {draftsReady && linked && !denied && !answering && attachments.length ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
-          <ComposerAttachmentStrip
-            attachments={attachments}
-            onRemove={(id) => tet.removeAttachment(id)}
-          />
-        </View>
       ) : null}
       {draftsReady && linked && !denied && answering ? (
         <TetFollowUp
@@ -683,52 +819,17 @@ export function TetScreen({
           onClose={() => setFollowUp((open) => (open === answering.matter ? null : open))}
         />
       ) : draftsReady && linked && !denied ? (
-        <View
-          style={[
-            styles.actions,
-            {
-              marginBottom: Math.max(bottom, 8),
-              marginHorizontal: 11,
-              marginTop: 7,
-              backgroundColor: colors.quiet,
-              borderWidth: 1,
-              borderRadius: 24,
-              borderColor: colors.rim,
-              paddingRight: 10,
-              boxShadow: "0 3px 15px #1b30520c",
-            },
-          ]}
-        >
-          <ComposerAttachmentButton supportsFiles onPickMedia={pickMedia} onPickFiles={pickFiles} />
-          <TextInput
-            multiline
-            placeholder={gt`Message Tet`}
-            placeholderTextColor={colors.muted}
-            value={text}
-            onChangeText={(value) => tet.setText(value)}
-            style={[styles.input, { flex: 1, color: colors.text }]}
-          />
-          {targetRun ? (
-            <Action
-              label={gt`Stop`}
-              disabled={disabled}
-              onPress={() => void run(() => tet.stopTet(targetRun))}
-            />
-          ) : null}
-          <Action
-            label={
-              live && pending && !busy && !sending
-                ? gt`Retry`
-                : live && page?.running
-                  ? gt`Queue`
-                  : gt`Send`
-            }
-            disabled={
-              busy || sending || closed || (pending ? !live : !text.trim() && !attachments.length)
-            }
-            onPress={() => void send()}
-          />
-        </View>
+        <TetComposer
+          editorRef={editor}
+          running={page?.running === true}
+          waits={!live || stoppedAt >= 0}
+          closed={closed}
+          onSend={send}
+          onStop={targetRun && live ? () => void run(() => tet.stopTet(targetRun)) : null}
+          onPickMedia={pickMedia}
+          onPickFiles={pickFiles}
+          onPasteImages={(uris) => void pasteImages(uris)}
+        />
       ) : null}
     </KeyboardAvoidingView>
   );

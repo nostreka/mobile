@@ -194,6 +194,13 @@ const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
  * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
  * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
  */
+/** A Git project to add there. Without a remote the move carries the whole repository. */
+export const ThreadHandoffNewProject = Schema.Struct({
+  title: TrimmedNonEmptyString,
+  repository: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type ThreadHandoffNewProject = typeof ThreadHandoffNewProject.Type;
+
 export const OrchestrationV2ThreadHandoff = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("pending"),
@@ -4471,6 +4478,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getNativeChildWork: "orchestration.getNativeChildWork",
   stopWorkflow: "orchestration.stopWorkflow",
   forceStopThread: "orchestration.forceStopThread",
+  backgroundCommand: "orchestration.backgroundCommand",
   getTurnItem: "orchestration.getTurnItem",
   launchThread: "orchestration.launchThread",
   subscribeShell: "orchestration.subscribeShell",
@@ -5290,6 +5298,20 @@ export class OrchestrationV2SearchThreadError extends Schema.TaggedError<Orchest
   }
 }
 
+export const BackgroundCommandInput = Schema.Struct({
+  threadId: ThreadId,
+  runId: RunId,
+  taskId: TrimmedNonEmptyString,
+  action: Schema.Literals(["inspect", "stop"]),
+});
+export type BackgroundCommandInput = typeof BackgroundCommandInput.Type;
+
+export const BackgroundCommandResult = Schema.Struct({
+  status: Schema.Literals(["running", "stopped", "finished", "unsupported", "failed"]),
+  ports: Schema.optional(Schema.Array(PositiveInt)),
+});
+export type BackgroundCommandResult = typeof BackgroundCommandResult.Type;
+
 export const OrchestrationV2RpcSchemas = {
   searchThread: {
     input: OrchestrationV2SearchThreadInput,
@@ -5339,6 +5361,7 @@ export const OrchestrationV2RpcSchemas = {
     input: OrchestrationV2StopWorkflowInput,
     output: Schema.Void,
   },
+  backgroundCommand: { input: BackgroundCommandInput, output: BackgroundCommandResult },
   forceStopThread: {
     input: OrchestrationV2ForceStopThreadInput,
     output: OrchestrationV2ForceStopThreadResult,

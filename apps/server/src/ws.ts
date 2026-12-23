@@ -3633,6 +3633,9 @@ const layerWsRpc = (
           [WS_METHODS.issueTrackersBindProject]: (input) => issueTrackers.bindProject(input),
           [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: (input) =>
             threadManagement.stopWorkflow(input),
+          // This server advertises no `backgroundCommand`.
+          [ORCHESTRATION_V2_WS_METHODS.backgroundCommand]: (_input) =>
+            Effect.succeed({ status: "unsupported" as const }),
           [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: (input) =>
             threadManagement.forceStopThread(input),
           [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: (input) =>
@@ -4363,6 +4366,9 @@ const layerWsRpc = (
             }),
           [WS_METHODS.serverGetProcessDiagnostics]: (_input) => processDiagnostics.read,
           [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
+          // This server has no account login, so it belongs to one person.
+          [WS_METHODS.peopleGet]: (_input) =>
+            Effect.succeed({ environmentOwnerSubject: null, selfSubject: null }),
           [WS_METHODS.serverPreviewModelRouting]: (_input) =>
             new ModelRoutingPreviewError({
               message: "Model routing is unavailable on this server.",

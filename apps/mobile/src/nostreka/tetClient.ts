@@ -1,6 +1,7 @@
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { nostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
 import * as Schema from "effect/Schema";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
 
 import {
   nostrekaConnectSession,
@@ -84,8 +85,22 @@ type RedactedIntegrationAction = Pick<
   "id" | "spaceId" | "status" | "createdAt" | "expiresAt"
 >;
 
+/** A place kept in a Space for a thread that moves to another computer. */
+export interface TetHandoff extends TetThreadRef {
+  readonly handoffId: string;
+  readonly handoffFrom: TetThreadRef;
+}
+
+/** A reservation as the catalog lists it. */
+export interface TetOpenHandoff extends TetHandoff {
+  /** Epoch milliseconds. A move can still arrive later, so this alone ends nothing. */
+  readonly expires: number;
+}
+
 /** The `catalog` fields the phone uses; Tet sends more. */
 export interface TetCatalog {
+  /** Moves whose end Tet does not know yet. */
+  readonly handoffs?: ReadonlyArray<TetOpenHandoff>;
   readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
   readonly memoryRevisions?: Readonly<Record<string, number>>;
   readonly pageRevision?: string;
@@ -117,6 +132,12 @@ export interface TetCatalog {
     readonly title?: string;
   }>;
   readonly decisionsPartial?: boolean;
+  /** Integrations that lost their sign-in; one used only in hidden Spaces has no name. */
+  readonly integrationSignIns?: ReadonlyArray<{
+    readonly id: string;
+    readonly spaceId: string;
+    readonly name?: string;
+  }>;
   readonly assignments?: ReadonlyArray<{
     readonly ref: TetThreadRef;
     readonly spaceId: string;
@@ -137,6 +158,8 @@ export interface TetTask {
   };
 }
 
+const MessageReply = Schema.Struct({ messageId: Schema.String, text: Schema.String });
+
 export interface TetContactFile {
   readonly id: string;
   readonly fileId?: string;
@@ -144,6 +167,24 @@ export interface TetContactFile {
   readonly mime: string;
   readonly version?: string;
   readonly ref: TetSeszatRef;
+}
+
+/** Why a turn failed. A newer home can name a cause this version does not know. */
+export interface TetTurnError {
+  readonly runId: string;
+  readonly cause: string;
+  readonly code?: string;
+  /** ISO time when a usage limit renews. */
+  readonly resetAt?: string;
+  /** The person's message to send again, on this page. Missing when that would not help. */
+  readonly retryMessageId?: string;
+}
+
+export interface TetAnswer {
+  readonly question: string;
+  /** Empty when the person only attached files or chose nothing. */
+  readonly answer: string;
+  readonly fileIds?: ReadonlyArray<string>;
 }
 
 export interface TetContactMessage {
@@ -165,6 +206,13 @@ export interface TetContactMessage {
   readonly queuedRunId?: string;
   readonly reminder?: { readonly late: boolean };
   readonly update?: { readonly build: number | null; readonly state: string | null };
+  readonly reply?: typeof MessageReply.Type;
+  readonly quote?: string;
+  readonly quoteSource?: string;
+  /** Set on a failed turn, whose `text` is the engine's own. Older homes send only the text. */
+  readonly error?: TetTurnError;
+  /** Set on the person's answer to a question, which `text` repeats. Older homes send only that. */
+  readonly answers?: ReadonlyArray<TetAnswer>;
 }
 
 export interface TetContactQuestion {
@@ -186,7 +234,11 @@ export interface TetContactPage {
   /** What Tet is doing: a known key such as `web_search`, or its own words. */
   readonly activity?: string;
   /** What the avatar shows: one emoji for the current tool, and the last run if it failed. */
-  readonly presence?: { readonly topic?: string; readonly failed?: string };
+  readonly presence?: {
+    readonly topic?: string;
+    readonly failed?: string;
+    readonly waiting?: boolean;
+  };
   /** The running reply; `stopTet` takes it. */
   readonly steerRunId?: string;
   readonly readOnly: boolean;
@@ -244,8 +296,9 @@ export interface TetSendParams {
   readonly commandId: string;
   readonly text: string;
   readonly files?: ReadonlyArray<TetFileInput>;
-  readonly queue?: boolean;
-  readonly targetRunId?: string;
+  readonly reply?: typeof MessageReply.Type;
+  readonly quote?: string;
+  readonly source?: string;
 }
 
 export interface TetRespondParams {
@@ -466,6 +519,7 @@ export type TetWaitingItem = {
   | { readonly kind: "question" }
   | { readonly kind: "helper"; readonly thread?: TetThreadRef }
   | { readonly kind: "decision"; readonly issue: string }
+  | { readonly kind: "signIn"; readonly integration: string }
   | {
       readonly kind: "action";
       readonly masked: false;
@@ -529,6 +583,17 @@ export function tetWaiting(
   for (const { spaceId, issue, title } of catalog?.decisions ?? []) {
     const id = `decision/${JSON.stringify([spaceId, issue])}`;
     items.push({ kind: "decision", id, spaceId, issue, ...content(spaceId, title) });
+  }
+
+  for (const { id, spaceId, name } of catalog?.integrationSignIns ?? []) {
+    items.push({
+      kind: "signIn",
+      id: `sign-in/${id}`,
+      spaceId,
+      integration: id,
+      // Named also when `spaceId` is hidden, if a visible Space uses the integration too.
+      ...(name === undefined ? { masked: true } : { masked: false, title: name }),
+    });
   }
   return items;
 }
@@ -688,22 +753,37 @@ export function isTetContactThreadIn(
 /** `displaced` is the typed answer that a chosen option replaced. */
 export type AnswerFields = Record<string, PendingUserInputDraftAnswer & { displaced?: string }>;
 const Attachments = Schema.optional(Schema.Array(DraftComposerAttachmentSchema));
+const Outgoing = Schema.Struct({
+  /** Tet knows a repeated message by it, so it never changes. */
+  commandId: Schema.String,
+  text: Schema.String,
+  attachments: Attachments,
+  /** What a message sent again pointed at. The phone's composer cannot hold these. */
+  reply: Schema.optionalKey(MessageReply),
+  quote: Schema.optionalKey(Schema.String),
+  source: Schema.optionalKey(Schema.String),
+  /** Sent at least once without an answer, so Tet may already have it. */
+  tried: Schema.optionalKey(Schema.Boolean),
+  /** Waits for the person, and holds back the messages after it. */
+  stopped: Schema.optionalKey(Schema.Literals(["rejected", "failed"])),
+});
+/** A message that left the composer and that Tet has not confirmed yet. */
+export type TetOutgoing = typeof Outgoing.Type;
 const StoredDraft = Schema.Struct({
   text: Schema.String,
   attachments: Attachments,
-  revision: Schema.Int,
+  outbox: Schema.optionalKey(Schema.Array(Outgoing)),
+  /** Written by versions that kept one message, together with `revision`. */
   pending: Schema.optional(
     Schema.Struct({
       commandId: Schema.String,
       text: Schema.String,
       attachments: Attachments,
-      queue: Schema.optionalKey(Schema.Boolean),
       revision: Schema.Int,
-      /** Written without a connection, so its text already left the composer. */
       offline: Schema.optionalKey(Schema.Literals(["waiting", "tried"])),
     }),
   ),
-  rejected: Schema.optionalKey(Schema.Boolean),
+  revision: Schema.optionalKey(Schema.Int),
   pendingMatter: Schema.optional(PendingMatter),
   answers: Schema.Record(
     Schema.String,
@@ -720,14 +800,43 @@ const StoredDraft = Schema.Struct({
   ),
 });
 const isDrafts = Schema.is(Schema.Record(Schema.String, StoredDraft));
-type TetPending = NonNullable<(typeof StoredDraft.Type)["pending"]>;
-type TetDraft = Omit<typeof StoredDraft.Type, "answers"> & {
+type TetDraft = Pick<typeof StoredDraft.Type, "text" | "attachments" | "pendingMatter"> & {
+  readonly outbox: ReadonlyArray<TetOutgoing>;
   readonly answers: ReadonlyMap<string, AnswerFields>;
 };
-/** False once the composer holds an edited version, which the person may want to send instead. */
-export const leavesByItself = ({ pending, revision }: Pick<TetDraft, "pending" | "revision">) =>
-  pending !== undefined && (pending.offline !== undefined || pending.revision === revision);
-const EMPTY_DRAFT: TetDraft = { text: "", revision: 0, answers: new Map() };
+const EMPTY_DRAFT: TetDraft = { text: "", outbox: [], answers: new Map() };
+
+function storedDraft(saved: typeof StoredDraft.Type): TetDraft {
+  const { text, attachments, pendingMatter, pending, revision } = saved;
+  const draft = {
+    text,
+    attachments,
+    pendingMatter,
+    outbox: saved.outbox ?? [],
+    answers: new Map(Object.entries(saved.answers)),
+  };
+  if (!pending) return draft;
+  const { commandId, offline } = pending;
+  const message = { commandId, text: pending.text, attachments: pending.attachments };
+  if (offline === "waiting") return { ...draft, outbox: [message] };
+  const tried = { ...message, tried: true };
+  if (offline === "tried") return { ...draft, outbox: [tried] };
+  // Sent online, so the composer kept its text. An edited one may be meant to replace it.
+  if (pending.revision !== revision)
+    return { ...draft, outbox: [{ ...tried, stopped: "failed" as const }] };
+  return { ...draft, text: "", attachments: [], outbox: [tried] };
+}
+
+function joinAttachments(...lists: ReadonlyArray<ReadonlyArray<TetDraftAttachment> | undefined>) {
+  const files = lists.flatMap((list) => list ?? []);
+  return [...new Map(files.map((file) => [file.id, file])).values()];
+}
+
+type TetDraftContent = Pick<TetOutgoing, "text" | "attachments">;
+const joinContent = (first: TetDraftContent, second: TetDraftContent) => ({
+  text: [first.text, second.text].filter((text) => text.trim()).join("\n\n"),
+  attachments: joinAttachments(first.attachments, second.attachments),
+});
 
 export function canOpenWorkThread(
   snapshot: NostrekaTetSnapshot,
@@ -741,26 +850,21 @@ export function canOpenWorkThread(
 }
 
 /**
- * Whether a thread certainly belongs to Personal. A moved thread starts its next turn at once and
- * as Personal, so moving one from another Space, or one whose Space is unknown, is not offered.
+ * The Space a thread belongs to, or null when that is unknown. A moved thread starts its next turn
+ * at once, so an unknown Space must never pass for Personal.
  */
-export function isPersonalThread(
-  snapshot: Pick<
-    NostrekaTetSnapshot,
-    "grant" | "catalog" | "placementReady" | "contactThreads" | "contactThreadsReady"
-  >,
+export function threadSpaceId(
+  snapshot: Pick<NostrekaTetSnapshot, "grant" | "catalog" | "placementReady">,
   environmentId: string,
   threadId: string,
-): boolean {
-  const { grant, catalog, placementReady, contactThreads, contactThreadsReady } = snapshot;
-  if (!contactThreadsReady || isTetContactThreadIn(contactThreads, environmentId, threadId))
-    return false;
-  if (grant === "none") return true;
-  if (grant !== "online" || !placementReady || !catalog?.assignments) return false;
+): string | null {
+  const { grant, catalog, placementReady } = snapshot;
+  if (grant === "none") return "personal";
+  if (grant !== "online" || !placementReady || !catalog?.assignments) return null;
   const placed = catalog.assignments.find(
     ({ ref }) => ref.environmentId === environmentId && ref.threadId === threadId,
   );
-  return placed === undefined || placed.spaceId === "personal";
+  return placed?.spaceId ?? "personal";
 }
 
 const IDLE_CONTACT: TetContactState = {
@@ -811,6 +915,8 @@ export class NostrekaTetClient {
   #savedPage: TetContactPage | null = null;
   #pageTimer: ReturnType<typeof setTimeout> | null = null;
   #draftsReady = false;
+  #draftResets = 0;
+  #draftSession = 0;
   #grantRemoved = false;
   #catalogRun: AbortController | null = null;
   #refreshWork: (() => void) | null = null;
@@ -859,20 +965,39 @@ export class NostrekaTetClient {
   async reserveThread(environmentId: string, spaceId: string) {
     const generation = this.#generation;
     const { threadId } = await this.call<TetSeszatRef>("reserve", spaceId, { environmentId });
-    if (generation !== this.#generation) return threadId;
+    if (generation === this.#generation) this.#place({ environmentId, threadId }, spaceId);
+    return threadId;
+  }
+
+  /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */
+  async reserveHandoff(spaceId: string, environmentId: string, handoffFrom: TetThreadRef) {
+    const generation = this.#generation;
+    const { threadId, handoffId, excludePersonalGuidance } = await this.call<
+      TetSeszatRef & { readonly handoffId?: string; readonly excludePersonalGuidance?: true }
+    >("reserve", spaceId, { environmentId, handoffFrom });
+    if (!handoffId) return null;
+    if (generation === this.#generation) this.#place({ environmentId, threadId }, spaceId);
+    return { environmentId, threadId, handoffId, handoffFrom, excludePersonalGuidance };
+  }
+
+  finishHandoff({ environmentId, threadId, handoffId, handoffFrom }: TetHandoff, arrived: boolean) {
+    const params = { environmentId, threadId, handoffId, handoffFrom, arrived };
+    return this.call("finishHandoff", "personal", params);
+  }
+
+  #place(ref: TetThreadRef, spaceId: string) {
     // The first message can leave before the home's catalog names this thread.
     const { catalog, contactThreads, helperThreads, privateThreads, isolatedThreads } =
       this.#snapshot;
     const placed = threadPlacement({
       spaces: catalog?.spaces ?? [],
-      assignments: [{ ref: { environmentId, threadId }, spaceId }],
+      assignments: [{ ref, spaceId }],
     });
     this.#setThreads(contactThreads, {
       helperThreads,
       privateThreads: [...privateThreads, ...placed.privateThreads],
       isolatedThreads: [...isolatedThreads, ...placed.isolatedThreads],
     });
-    return threadId;
   }
 
   /** Resolves once the saved exclusions are read, so nothing leaves before they apply. */
@@ -907,6 +1032,19 @@ export class NostrekaTetClient {
   readonly getDraft = (spaceId = "personal") => this.#drafts.get(spaceId) ?? EMPTY_DRAFT;
 
   readonly draftsReady = () => this.#draftsReady;
+  /** Grows when the composer is emptied, so that late keystrokes and dictation stay out of it. */
+  readonly draftResets = () => this.#draftResets;
+  /**
+   * Take it before preparing files for the draft or the queue. A sign-out ends it, and what was
+   * prepared must not reach the next account.
+   */
+  readonly draftSession = () => this.#draftSession;
+
+  #accepts(session: number, prepared: ReadonlyArray<TetDraftAttachment> | undefined) {
+    if (session === this.#draftSession) return true;
+    for (const attachment of prepared ?? []) this.#files.remove(attachment);
+    return false;
+  }
   readonly isSending = (spaceId = "personal") => this.#sending.has(spaceId);
 
   async #loadDrafts() {
@@ -914,13 +1052,13 @@ export class NostrekaTetClient {
     if (isDrafts(saved)) {
       for (const [space, draft] of Object.entries(saved)) {
         // Signed out while this was loading: only the files are left to remove.
-        if (this.#draftsReady) this.#removeFiles(draft);
-        else this.#drafts.set(space, { ...draft, answers: new Map(Object.entries(draft.answers)) });
+        if (this.#draftsReady) this.#removeFiles(storedDraft(draft));
+        else this.#drafts.set(space, storedDraft(draft));
       }
     }
     this.#draftsReady = true;
     for (const listener of this.#draftListeners) listener();
-    if (this.#snapshot.grant === "online") this.#deliverPending();
+    if (this.#snapshot.grant === "online") this.#deliverWaiting();
   }
 
   #saveDraft(spaceId: string, draft: TetDraft) {
@@ -943,17 +1081,18 @@ export class NostrekaTetClient {
   }
 
   setText(text: string, spaceId = "personal") {
-    const draft = this.getDraft(spaceId);
-    const { rejected: _rejected, ...rest } = draft;
-    void this.#saveDraft(spaceId, { ...rest, text, revision: draft.revision + 1 }).catch(
-      () => undefined,
-    );
+    void this.#saveDraft(spaceId, { ...this.getDraft(spaceId), text }).catch(() => undefined);
   }
 
-  addAttachments(added: ReadonlyArray<TetDraftAttachment>, spaceId = "personal") {
+  async addAttachments(
+    added: ReadonlyArray<TetDraftAttachment>,
+    session: number,
+    spaceId = "personal",
+  ) {
+    if (!this.#accepts(session, added)) return;
     const draft = this.getDraft(spaceId);
     const attachments = [...(draft.attachments ?? []), ...added];
-    return this.#saveDraft(spaceId, { ...draft, attachments, revision: draft.revision + 1 });
+    await this.#saveDraft(spaceId, { ...draft, attachments });
   }
 
   removeAttachment(id: string, spaceId = "personal") {
@@ -961,18 +1100,49 @@ export class NostrekaTetClient {
     const removed = draft.attachments?.find((attachment) => attachment.id === id);
     if (!removed) return;
     const attachments = draft.attachments?.filter((attachment) => attachment !== removed);
-    void this.#saveDraft(spaceId, { ...draft, attachments, revision: draft.revision + 1 }).catch(
-      () => undefined,
-    );
+    void this.#saveDraft(spaceId, { ...draft, attachments }).catch(() => undefined);
     this.#release([removed], spaceId);
+  }
+
+  /** Puts a withdrawn message in front of what the person has written since. */
+  async restoreDraft(content: TetDraftContent, session: number, spaceId = "personal") {
+    if (!this.#accepts(session, content.attachments)) return;
+    const draft = this.getDraft(spaceId);
+    await this.#saveDraft(spaceId, { ...draft, ...joinContent(content, draft) });
+  }
+
+  /**
+   * Adds shared content after the draft and returns the files that did not fit. A share that is
+   * read again after a crash adds nothing. Null, with nothing added, once the person signed out.
+   */
+  async shareIntoDraft(content: TetDraftContent, spaceId = "personal") {
+    const session = this.#draftSession;
+    await new Promise<void>((resolve) => {
+      if (this.#draftsReady) return resolve();
+      const stop = this.subscribeDrafts(() => {
+        if (!this.#draftsReady) return;
+        stop();
+        resolve();
+      });
+    });
+    if (session !== this.#draftSession || this.#snapshot.grant === "none") return null;
+    const draft = this.getDraft(spaceId);
+    const drafted = new Set(draft.attachments?.map(({ id }) => id));
+    const added = (content.attachments ?? []).filter(({ id }) => !drafted.has(id));
+    const room = Math.max(0, PROVIDER_SEND_TURN_MAX_ATTACHMENTS - drafted.size);
+    const repeated = draft.text === content.text || draft.text.endsWith(`\n\n${content.text}`);
+    const shared = { text: repeated ? "" : content.text, attachments: added.slice(0, room) };
+    await this.#saveDraft(spaceId, { ...draft, ...joinContent(draft, shared) });
+    return added.slice(room);
   }
 
   // A message waiting for confirmation may still need the file for its retry.
   #release(attachments: ReadonlyArray<TetDraftAttachment> | undefined, spaceId: string) {
-    const { attachments: drafted = [], pending } = this.getDraft(spaceId);
-    const used = new Set([...drafted, ...(pending?.attachments ?? [])].map(({ id }) => id));
+    const { attachments: drafted, outbox } = this.getDraft(spaceId);
+    const used = joinAttachments(drafted, ...outbox.map((message) => message.attachments));
+    const ids = new Set(used.map(({ id }) => id));
     for (const attachment of attachments ?? []) {
-      if (!used.has(attachment.id)) this.#files.remove(attachment);
+      if (!ids.has(attachment.id)) this.#files.remove(attachment);
     }
   }
 
@@ -984,121 +1154,150 @@ export class NostrekaTetClient {
     void this.#saveDraft(spaceId, { ...draft, answers }).catch(() => undefined);
   }
 
-  #newPending(draft: TetDraft, queue: boolean, newId: () => string): TetPending | null {
+  /** Moves the composer's message to the end of the queue, which leaves whenever Tet answers. */
+  async queueDraft(newId: () => string, spaceId = "personal") {
+    const draft = this.getDraft(spaceId);
     const text = draft.text.trim();
-    if (!text && !draft.attachments?.length) return null;
-    return {
+    const { attachments } = draft;
+    if (!text && !attachments?.length) return;
+    const message = {
       commandId: newId(),
       text,
-      ...(draft.attachments?.length ? { attachments: draft.attachments } : {}),
-      revision: draft.revision,
-      ...(queue ? { queue: true } : {}),
+      ...(attachments?.length ? { attachments } : {}),
     };
-  }
-
-  /** Takes a message written without a connection. It leaves once Tet answers again. */
-  async queueDraft(newId: () => string, spaceId = "personal") {
-    const { rejected: _rejected, ...draft } = this.getDraft(spaceId);
-    const pending = draft.pending ? null : this.#newPending(draft, false, newId);
-    if (!pending) return;
+    this.#draftResets++;
     await this.#saveDraft(spaceId, {
       ...draft,
       text: "",
       attachments: [],
-      revision: draft.revision + 1,
-      pending: { ...pending, offline: "waiting" },
+      outbox: [...draft.outbox, message],
     });
+    this.#deliverIfLive(spaceId);
+  }
+
+  /** Queues a message without touching the draft, as for a turn that failed. */
+  async queueMessage(message: TetOutgoing, session: number, spaceId = "personal") {
+    if (!this.#accepts(session, message.attachments)) return;
+    const draft = this.getDraft(spaceId);
+    await this.#saveDraft(spaceId, { ...draft, outbox: [...draft.outbox, message] });
+    this.#deliverIfLive(spaceId);
+  }
+
+  #deliverIfLive(spaceId: string) {
+    if (this.#snapshot.grant === "online" && this.#snapshot.contact.status === "live")
+      void this.deliver(spaceId).catch(() => undefined);
   }
 
   // Every answer from Tet is a chance to deliver what a lost connection held back.
-  #deliverPending() {
-    for (const [spaceId, draft] of this.#drafts) {
-      const { pending } = draft;
-      if (pending && leavesByItself(draft))
-        void this.sendDraft(false, () => pending.commandId, spaceId).catch(() => undefined);
-    }
+  #deliverWaiting() {
+    for (const spaceId of this.#drafts.keys()) void this.deliver(spaceId).catch(() => undefined);
   }
 
-  async sendDraft(queue: boolean, newId: () => string, spaceId = "personal") {
-    if (this.#sending.has(spaceId)) return;
-    const { rejected: _rejected, ...draft } = this.getDraft(spaceId);
-    const pending =
-      draft.pending?.offline === "waiting"
-        ? { ...draft.pending, offline: "tried" as const }
-        : (draft.pending ?? this.#newPending(draft, queue, newId));
-    if (!pending) return;
+  /** Sends the queue in order, up to the first message that Tet does not confirm. */
+  async deliver(spaceId = "personal") {
+    if (this.#sending.has(spaceId) || !this.getDraft(spaceId).outbox.length) return;
     this.#sending.add(spaceId);
+    for (const listener of this.#draftListeners) listener();
     try {
-      // Persist the exact retry before dispatch. Edits can advance the composer independently.
-      await this.#saveDraft(spaceId, { ...draft, pending });
-      if (this.getDraft(spaceId).pending !== pending) return;
-      const { revision: _revision, offline: _offline, attachments, ...params } = pending;
-      try {
-        const files = await Promise.all((attachments ?? []).map((item) => this.#files.read(item)));
-        await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
-      } catch (error) {
-        if (isTetRejection(error)) await this.dismissPending(pending, spaceId, true);
-        throw error;
+      for (;;) {
+        const [message] = this.getDraft(spaceId).outbox;
+        if (!message || message.stopped || !(await this.#deliverMessage(message, spaceId))) return;
       }
-      await this.#confirmDelivery(pending, spaceId);
     } finally {
       this.#sending.delete(spaceId);
       for (const listener of this.#draftListeners) listener();
     }
   }
 
-  async checkDelivery(spaceId = "personal") {
-    const { pending } = this.getDraft(spaceId);
-    if (!pending) return false;
-    const receipt = await this.call<{ ref: TetSeszatRef; messageId: string } | null>(
-      "postOutcome",
-      spaceId,
-      { kind: "tet", commandId: pending.commandId },
-    );
-    if (!receipt?.messageId || !threadRef(receipt.ref)) return false;
-    return this.#confirmDelivery(pending, spaceId);
-  }
-
-  async #confirmDelivery(pending: TetPending, spaceId: string) {
-    const current = this.getDraft(spaceId);
-    if (current.pending !== pending) return false;
-    const unchanged = current.revision === pending.revision;
-    const sent = new Set(pending.attachments?.map(({ id }) => id));
-    await this.#saveDraft(spaceId, {
-      ...current,
-      pending: undefined,
-      text: unchanged ? "" : current.text,
-      attachments: current.attachments?.filter(({ id }) => !sent.has(id)),
-    });
-    this.#release(pending.attachments, spaceId);
+  async #deliverMessage(message: TetOutgoing, spaceId: string) {
+    const { attachments = [], tried: _tried, stopped: _stopped, ...params } = message;
+    const { commandId } = params;
+    let files: ReadonlyArray<TetFileInput>;
+    try {
+      files = await Promise.all(attachments.map((item) => this.#files.read(item)));
+    } catch {
+      await this.#updateMessage(commandId, { ...message, stopped: "failed" }, spaceId);
+      return false;
+    }
+    // Persist the exact retry before dispatch. The person can sign out during the write.
+    await this.#updateMessage(commandId, { ...message, tried: true }, spaceId);
+    if (!this.#message(commandId, spaceId)) return false;
+    try {
+      await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
+    } catch (error) {
+      // Only an earlier attempt can still have reached Tet, so `tried` goes back to what it was.
+      if (isTetRejection(error))
+        await this.#updateMessage(commandId, { ...message, stopped: "rejected" }, spaceId);
+      return false;
+    }
+    await this.#updateMessage(commandId, null, spaceId);
     return true;
   }
 
-  async dismissPending(pending: TetPending, spaceId = "personal", rejected = false) {
-    const current = this.getDraft(spaceId);
-    // Its delivery is under way, so a copy in the composer could be sent twice.
-    if (current.pending !== pending || (this.#sending.has(spaceId) && !rejected)) return;
-    await this.#saveDraft(spaceId, {
-      ...current,
-      pending: undefined,
-      ...(rejected && { rejected }),
-      ...(pending.offline && {
-        text: [pending.text, current.text].filter((text) => text.trim()).join("\n\n"),
-        attachments: [...(pending.attachments ?? []), ...(current.attachments ?? [])],
-        revision: current.revision + 1,
-      }),
-    });
-    this.#release(pending.attachments, spaceId);
+  #message(commandId: string, spaceId: string) {
+    return this.getDraft(spaceId).outbox.find((message) => message.commandId === commandId);
   }
 
-  #removeFiles({ attachments = [], pending }: Pick<TetDraft, "attachments" | "pending">) {
-    const files = [...attachments, ...(pending?.attachments ?? [])];
-    for (const file of new Map(files.map((item) => [item.id, item])).values())
+  /** `null` takes the message off the queue. */
+  async #updateMessage(commandId: string, next: TetOutgoing | null, spaceId: string) {
+    const current = this.#message(commandId, spaceId);
+    if (!current) return;
+    const draft = this.getDraft(spaceId);
+    const outbox = draft.outbox.flatMap((message) =>
+      message !== current ? [message] : next ? [next] : [],
+    );
+    await this.#saveDraft(spaceId, { ...draft, outbox });
+    if (!next) this.#release(current.attachments, spaceId);
+  }
+
+  /** Sends a message again under its own ID, also one that could not be sent before. */
+  async retryMessage(commandId: string, spaceId = "personal") {
+    const message = this.#message(commandId, spaceId);
+    if (message?.stopped === "failed") {
+      const { stopped: _stopped, ...waiting } = message;
+      await this.#updateMessage(commandId, waiting, spaceId);
+    }
+    this.#deliverIfLive(spaceId);
+  }
+
+  /** Takes a message off the queue if Tet turns out to have it. */
+  async checkDelivery(commandId: string, spaceId = "personal") {
+    const receipt = await this.call<{ ref: TetSeszatRef; messageId: string } | null>(
+      "postOutcome",
+      spaceId,
+      { kind: "tet", commandId },
+    );
+    if (!receipt?.messageId || !threadRef(receipt.ref)) return false;
+    await this.#updateMessage(commandId, null, spaceId);
+    this.#deliverIfLive(spaceId);
+    return true;
+  }
+
+  /** Takes a message off the queue; `edit` puts it back in front of the current draft. */
+  async withdrawMessage(commandId: string, edit: boolean, spaceId = "personal") {
+    const message = this.#message(commandId, spaceId);
+    const draft = this.getDraft(spaceId);
+    // Its delivery is under way, so a copy in the composer could be sent twice.
+    if (!message || (this.#sending.has(spaceId) && draft.outbox[0] === message)) return;
+    const outbox = draft.outbox.filter((item) => item !== message);
+    await this.#saveDraft(spaceId, {
+      ...draft,
+      outbox,
+      ...(edit && joinContent(message, draft)),
+    });
+    this.#release(message.attachments, spaceId);
+    this.#deliverIfLive(spaceId);
+  }
+
+  #removeFiles({ attachments, outbox }: Pick<TetDraft, "attachments" | "outbox">) {
+    for (const file of joinAttachments(attachments, ...outbox.map((item) => item.attachments)))
       this.#files.remove(file);
   }
 
   #clearDrafts() {
     this.#draftsReady = true;
+    this.#draftResets++;
+    this.#draftSession++;
     for (const draft of this.#drafts.values()) this.#removeFiles(draft);
     this.#drafts.clear();
     this.#matterCleanup.clear();
@@ -1247,7 +1446,7 @@ export class NostrekaTetClient {
             );
             if (current.signal.aborted) return;
             this.#onContactVerified?.();
-            this.#deliverPending();
+            this.#deliverWaiting();
             after = page.version;
             // A helper can finish without a new contact message.
             if (!("messages" in page)) {
@@ -1614,7 +1813,7 @@ export class NostrekaTetClient {
               return { revision: undefined };
             throw error;
           });
-          this.#deliverPending();
+          this.#deliverWaiting();
           if (revision === undefined || revision !== after) {
             await this.refreshCatalog(run.signal);
             this.#refreshWork?.();

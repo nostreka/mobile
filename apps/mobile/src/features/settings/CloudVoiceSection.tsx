@@ -223,7 +223,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
       setSaving(false);
       Dialog.alert(
         gt`Could not update the API key`,
-        gt`Check the environment connection and your settings permissions.`,
+        gt`Check the computer connection and your settings permissions.`,
       );
       return;
     }
@@ -240,7 +240,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
           <ListActionRow
             label={
               !connection
-                ? gt`Environment not connected`
+                ? gt`Computer not connected`
                 : keys._tag === "Failure"
                   ? gt`Could not load keys · Retry`
                   : gt`Checking API keys…`
@@ -274,14 +274,14 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
                   disabled={key === undefined || (!key && !canManage) || saving}
                   description={
                     key === undefined
-                      ? gt`Update the environment to use this provider`
+                      ? gt`Update the computer to use this provider`
                       : isActive && key && canManage
                         ? gt`Tap to manage key`
                         : key
                           ? gt`API key saved`
                           : canManage
                             ? gt`Add an API key to use this provider`
-                            : gt`Ask an environment administrator to add an API key`
+                            : gt`Ask a computer administrator to add an API key`
                   }
                   onPress={() => {
                     if (!key) return edit(provider, true);
@@ -365,7 +365,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
         ? (source?.invalidReferenceMessage ?? gt`Enter a valid API key.`)
         : routed
           ? key && !credential
-            ? gt`Uses the API key saved on this environment. The model choice applies only to this device.`
+            ? gt`Uses the API key saved on this computer. The model choice applies only to this device.`
             : undefined
           : editing.enable
             ? undefined
@@ -470,7 +470,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
               <Separated>
                 <ListActionRow
                   tone="danger"
-                  label={gt`Remove key from environment`}
+                  label={gt`Remove key from computer`}
                   disabled={saving}
                   onPress={() =>
                     Dialog.confirm({

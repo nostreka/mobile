@@ -38,6 +38,8 @@ import { mintPairingCodeOn } from "../../state/peerPairingCode";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { threadHandoffEnvironment, useCanMoveThreads } from "../../state/threadHandoff";
+import { AddedProject } from "../../nostreka/AddedProject";
+import { useHandoffBlocked, useHandoffReason, useStartHandoff } from "../../nostreka/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadHasQueuedMessages, useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { useHandoffProject } from "./useHandoffProject";
@@ -85,7 +87,9 @@ function PendingHandoffRequest(props: {
       input: { threadId: item.threadId },
     }),
   );
-  const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
+  const start = useStartHandoff();
+  const reasonFor = useHandoffReason();
+  const blocked = useHandoffBlocked(props.environmentId, item.threadId);
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const link = useAtomCommand(peerLinkEnvironment.link, {
     // The failure cause holds the request, and with it the code; keep it out of the logs.
@@ -132,6 +136,10 @@ function PendingHandoffRequest(props: {
     chosen?.projectChoices,
     item.id,
   );
+  // A host that adds the project itself needs no clone from here.
+  const addProject =
+    needsProject && project.projectId === undefined ? chosen?.addProject : undefined;
+  const clone = addProject === undefined ? project.clone : undefined;
   const move = (environmentId: EnvironmentId, projectId?: ProjectId) =>
     start({
       environmentId: props.environmentId,
@@ -140,6 +148,7 @@ function PendingHandoffRequest(props: {
         environmentId,
         turnItemId: item.id,
         ...(projectId === undefined ? {} : { projectId }),
+        ...(addProject === undefined ? {} : { addProject }),
       },
     });
 
@@ -197,7 +206,7 @@ function PendingHandoffRequest(props: {
     // Linking took a while; a message queued here meanwhile would be stranded by the move.
     if (threadHasQueuedMessages(scopedThreadKey(props.environmentId, item.threadId))) return;
     targets.refresh();
-    if (project.clone) project.clone();
+    if (clone) clone();
     else
       await answer("move", () =>
         move(machine.environmentId, project.projectId ?? suggestedProject),
@@ -212,15 +221,15 @@ function PendingHandoffRequest(props: {
       />
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
-          <T>Move this thread to another machine?</T>
+          <T>Move this thread to another computer?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
           {outboxWaiting
             ? gt`A message is still waiting to send from this device. Send or discard it first.`
             : targets.data === null
-              ? (targets.error ?? gt`Asking linked machines…`)
+              ? (targets.error ?? gt`Asking linked computers…`)
               : options.length === 0 && linkable.length === 0
-                ? gt`This machine has no linked machines.`
+                ? gt`This computer has no linked computers.`
                 : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
         </Text>
       </View>
@@ -228,18 +237,20 @@ function PendingHandoffRequest(props: {
         <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
           {error}
         </Text>
+      ) : blocked !== null ? (
+        <Text className="font-sans text-xs text-foreground-muted">{blocked}</Text>
       ) : !canMove ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can move it or decline.</T>
+          <T>Only someone who can run agents on this computer can move it or decline.</T>
         </Text>
       ) : null}
       {options.length > 0 || linkable.length > 0 ? (
-        <SettingsSection title={gt`Machine`}>
+        <SettingsSection title={gt`Computer`}>
           {options.map((option, index) => (
             <ListChoiceRow
               key={option.environmentId}
               label={option.label}
-              {...(option.reason === null ? {} : { description: option.reason })}
+              description={reasonFor(option) ?? undefined}
               selected={chosen?.environmentId === option.environmentId}
               separated={index > 0}
               disabled={
@@ -271,7 +282,7 @@ function PendingHandoffRequest(props: {
       {toLink !== undefined ? (
         <>
           <Text className="font-sans text-xs text-foreground-muted">
-            {gt`This machine is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
+            {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
           </Text>
           <SettingsSection title={gt`What agents here may do there`}>
             {/* A thread cannot be moved over a read-only link. */}
@@ -292,26 +303,32 @@ function PendingHandoffRequest(props: {
         </>
       ) : null}
       {project.picker}
-      {needsProject && project.picker === null && project.clone === undefined ? (
+      {addProject !== undefined && chosen !== undefined ? (
+        <AddedProject project={addProject} machine={chosen.label} />
+      ) : null}
+      {needsProject && project.picker === null && !clone && !addProject ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          {chosen?.reason ?? gt`No project is available on this machine.`}
+          {(chosen && reasonFor(chosen)) ?? gt`No project is available on this computer.`}
         </Text>
       ) : null}
       <View className="flex-row flex-wrap gap-2">
         <Button
-          label={project.clone ? gt`Add project and move` : toLink ? gt`Link and move` : gt`Move`}
+          label={
+            clone || addProject ? gt`Add project and move` : toLink ? gt`Link and move` : gt`Move`
+          }
           tone="primary"
           loading={busy === "move"}
           disabled={
             busy !== null ||
             outboxWaiting ||
+            blocked !== null ||
             !canMove ||
             target === undefined ||
-            (needsProject && !project.projectId && !project.clone)
+            (needsProject && !project.projectId && !clone && !addProject)
           }
           onPress={() => {
             if (toLink !== undefined) void linkAndMove(toLink);
-            else if (project.clone) project.clone();
+            else if (clone) clone();
             else if (chosen !== undefined)
               void answer("move", () =>
                 move(chosen.environmentId, project.projectId ?? suggestedProject),

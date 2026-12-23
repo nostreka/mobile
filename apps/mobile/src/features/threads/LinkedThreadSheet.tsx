@@ -276,7 +276,7 @@ export function LinkedThreadView(props: {
   const via =
     useEnvironments().environments.find(
       (environment) => environment.environmentId === target.viaEnvironmentId,
-    )?.label ?? gt`this environment`;
+    )?.label ?? gt`this computer`;
   // The stream runs only while this screen is the one being looked at.
   const focused = useIsFocused();
   const appActive = useSyncExternalStore(subscribeAppState, appIsActive);

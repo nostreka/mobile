@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import {
   StackActions,
   useFocusEffect,
@@ -566,8 +567,8 @@ function Settings({
             key={space.id}
             label={
               space.archived
-                ? gt`${{ space: space.name ?? space.id }} · Archived`
-                : (space.name ?? space.id)
+                ? gt`${{ space: displaySpaceName(space, gt) ?? space.id }} · Archived`
+                : (displaySpaceName(space, gt) ?? space.id)
             }
             value={chosen.includes(space.id)}
             disabled={managed || busy}
@@ -926,7 +927,7 @@ function RegistryResult({
       <Text style={{ color: colors.question }}>{gt`Not reviewed by Nostreka`}</Text>
       {host === publisher ? null : (
         <Text style={{ color: colors.question }}>
-          {gt`The host differs from the publisher, ${{ publisher }}.`}
+          {gt`The computer differs from the publisher, ${{ publisher }}.`}
         </Text>
       )}
       <Text style={{ color: colors.text }}>{title}</Text>

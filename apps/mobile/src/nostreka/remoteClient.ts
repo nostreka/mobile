@@ -269,6 +269,11 @@ export interface RemoteHostClient extends NotificationSource {
   ) => Promise<Uint8Array<ArrayBuffer>>;
   /** Null when the host has no reading. */
   readonly hostLoad: (signal?: AbortSignal) => Promise<HostLoad | null>;
+  /** Reads one thread's files. Absent when the host does not offer it to this device. */
+  readonly readThreadResource?: (
+    input: { readonly threadId: string; readonly kind: "search"; readonly query: string },
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
   readonly close: () => void;
 }
 
@@ -333,6 +338,7 @@ interface WireMessage {
   readonly close?: { readonly code?: number; readonly reason?: string };
   readonly data?: Record<string, unknown>;
   readonly sample?: HostLoad | null;
+  readonly value?: unknown;
 }
 
 interface ExchangeHandler {
@@ -906,6 +912,12 @@ export async function createRemoteClient(
     openMedia: (input, events) => openMediaStream(mediaLink(), input, events),
     deviceScreenshot: (device, signal) => requestScreenshot(mediaLink(), device, signal),
     hostLoad: async (signal) => (await exchange({ hostLoad: true }, signal)).sample ?? null,
+    ...(hello.host.threadRead === true
+      ? {
+          readThreadResource: async (input, signal) =>
+            (await exchange({ readThreadResource: input }, signal)).value,
+        }
+      : {}),
     close: () => channel.close(),
   };
 

@@ -558,7 +558,7 @@ export function useThreadComposerState(input: {
       Dialog.alert(
         resolve(msg("Queued message not updated")),
         resolve(
-          msg`A queued message can't move to a side chat. Remove ${{ side: "/side" }} or ${{ btw: "/btw" }} to save it.`,
+          msg`A queued message can't move to a side thread. Remove ${{ side: "/side" }} or ${{ btw: "/btw" }} to save it.`,
         ),
       );
       return;
@@ -731,7 +731,7 @@ export function useThreadComposerState(input: {
     const sideChatCommand = beforeDispatch === undefined ? parseSideChatCommand(text) : null;
     if (sideChatCommand) {
       if (sideChatUnavailableReason !== null) {
-        Dialog.alert(resolve(msg("Side chat not started")), sideChatUnavailableReason);
+        Dialog.alert(resolve(msg("Side thread not started")), sideChatUnavailableReason);
       } else if (
         sideChatCommand.prompt.length === 0 &&
         attachments.length === 0 &&
@@ -805,8 +805,8 @@ export function useThreadComposerState(input: {
             const error = squashAtomCommandFailure(started);
             const m = await getMessages();
             Dialog.alert(
-              m(msg("Side chat not started")),
-              errorDisplayMessage(error, m) ?? m(msg("Could not start a side chat.")),
+              m(msg("Side thread not started")),
+              errorDisplayMessage(error, m) ?? m(msg("Could not start a side thread.")),
             );
           }
         }
@@ -987,24 +987,24 @@ export function useThreadComposerState(input: {
   const sideChatUnavailableReason = (() => {
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
     if (selectedThreadShell?.lineage.sideChat === true)
-      return resolve(msg("Side chats cannot start side chats."));
+      return resolve(msg("Side threads cannot start side threads."));
     if (selectedThreadShell?.lineage.relationshipToParent === "subagent") {
-      return resolve(msg("Subagent threads cannot start side chats."));
+      return resolve(msg("Subagent threads cannot start side threads."));
     }
     if (
       !selectedThreadShell ||
       !serverConfig ||
       selectedEnvironmentRuntime.connectionState !== "connected"
     ) {
-      return resolve(msg("Side chats are not ready yet. Try again in a moment."));
+      return resolve(msg("Side threads are not ready yet. Try again in a moment."));
     }
     if (serverConfig.environment.capabilities.sideChats !== true) {
       return resolve(
-        msg`Update this environment's ${{ product: NOSTREKA_NAME }} server to use side chats.`,
+        msg`Update this computer's ${{ product: NOSTREKA_NAME }} server to use side threads.`,
       );
     }
     if (selectedThreadCreation !== null) {
-      return resolve(msg("Side chats start after the first message."));
+      return resolve(msg("Side threads start after the first message."));
     }
     if (
       orchestrationV2WorktreePending(

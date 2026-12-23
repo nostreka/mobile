@@ -244,12 +244,12 @@ function PairingForm({
 
   return (
     <SettingsScreen
-      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add environment`}
+      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add computer`}
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Add environment`,
+            : gt`Add computer`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,
@@ -322,7 +322,7 @@ function PairingForm({
               {pairingConnectionError ??
                 (linked
                   ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
-                  : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
+                  : gt`For computers on your local network or tailnet. The computer keeps its own provider credentials.`)}
             </Text>
           </View>
 

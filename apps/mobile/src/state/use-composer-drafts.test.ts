@@ -197,6 +197,7 @@ import {
   createComposerDraftContextHistory,
   findLocalComposerClipboardAttachment,
   setComposerDraftContext,
+  setQuestionAnswers,
   decodePersistedComposerState,
   ensureComposerDraftsLoaded,
   type ComposerDraft,
@@ -1050,6 +1051,20 @@ describe("mobile composer drafts", () => {
     appAtomRegistry.set(threadOutboxManager.queuedMessagesByThreadKeyAtom, {});
     await releaseUnusedComposerAttachmentFiles([image]);
     expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledExactlyOnceWith(image.fileUri);
+  });
+
+  it("restores answers even when the request draft has no message text or attachments", async () => {
+    const key = "environment-1:question-thread-request";
+    const answers = {
+      first: { customAnswer: "Still typing" },
+      second: { selectedOptionValues: ["yes"] },
+    };
+    setQuestionAnswers(key, answers);
+    await flushComposerDrafts();
+    appAtomRegistry.set(composerDraftsAtom, {});
+    resetComposerDraftsLoadState();
+    await waitForComposerDraftsLoaded();
+    expect(getComposerDraftSnapshot(key).questionAnswers).toEqual(answers);
   });
 
   it("retains offline image bytes and newer edits when an early upload finishes", async () => {

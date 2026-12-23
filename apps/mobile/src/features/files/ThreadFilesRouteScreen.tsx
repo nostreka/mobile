@@ -151,7 +151,7 @@ function FileHeader(props: {
       backInSplitView={
         props.fileInspectorSupported
           ? {
-              accessibilityLabel: gt`Return to chat`,
+              accessibilityLabel: gt`Return to thread`,
               icon: "chevron.left",
               onPress: props.onReturnToThread,
             }

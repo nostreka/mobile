@@ -184,7 +184,7 @@ function useThreadActionExecutor(
           actionFailureTitle(m, action),
           m(
             msg(
-              "This environment's server does not support settling yet. Update the server to use Settle.",
+              "This computer's server does not support settling yet. Update the server to use Settle.",
             ),
           ),
         );
@@ -510,7 +510,7 @@ export function useThreadListActions(): {
           m(msg("Could not snooze thread")),
           m(
             msg(
-              "This environment's server does not support snoozing yet. Update the server to use Snooze.",
+              "This computer's server does not support snoozing yet. Update the server to use Snooze.",
             ),
           ),
         );
@@ -581,7 +581,7 @@ export function useThreadListActions(): {
           m(msg("Could not wake thread")),
           m(
             msg(
-              "This environment's server does not support snoozing yet. Update the server to wake this thread.",
+              "This computer's server does not support snoozing yet. Update the server to wake this thread.",
             ),
           ),
         );
@@ -626,9 +626,7 @@ export function useThreadListActions(): {
       Dialog.alert(
         m(msg("Could not pin thread")),
         m(
-          msg(
-            "This environment's server does not support pinning yet. Update the server to use Pin.",
-          ),
+          msg("This computer's server does not support pinning yet. Update the server to use Pin."),
         ),
       );
       return false;
@@ -675,9 +673,7 @@ export function useThreadListActions(): {
       Dialog.alert(
         m(msg("Could not unpin thread")),
         m(
-          msg(
-            "This environment's server does not support pinning yet. Update the server to use Pin.",
-          ),
+          msg("This computer's server does not support pinning yet. Update the server to use Pin."),
         ),
       );
       return false;
@@ -715,7 +711,7 @@ export function useThreadListActions(): {
         m(msg("Could not update auto-settle")),
         m(
           msg(
-            "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+            "This computer's server does not support turning auto-settle off per thread yet. Update the server to use it.",
           ),
         ),
       );
@@ -750,7 +746,7 @@ export function useThreadListActions(): {
         m(msg("Could not regenerate title")),
         m(
           msg(
-            "This environment's server does not support title regeneration yet. Update the server to regenerate thread titles.",
+            "This computer's server does not support title regeneration yet. Update the server to regenerate thread titles.",
           ),
         ),
       );
@@ -877,7 +873,7 @@ export function useThreadListActions(): {
         m(msg("Could not move thread")),
         m(
           msg(
-            "This environment's server does not support reordering these threads. Update the server to arrange them.",
+            "This computer's server does not support reordering these threads. Update the server to arrange them.",
           ),
         ),
       );
@@ -1003,7 +999,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support settling yet. Update the server to use Settle.",
+              "This computer's server does not support settling yet. Update the server to use Settle.",
             ),
           ),
         );
@@ -1072,7 +1068,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support settling yet. Update the server to use Settle.",
+              "This computer's server does not support settling yet. Update the server to use Settle.",
             ),
           ),
         );
@@ -1137,7 +1133,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support snoozing yet. Update the server to use Snooze.",
+              "This computer's server does not support snoozing yet. Update the server to use Snooze.",
             ),
           ),
         );
@@ -1227,7 +1223,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support snoozing yet. Update the server to wake this thread.",
+              "This computer's server does not support snoozing yet. Update the server to wake this thread.",
             ),
           ),
         );
@@ -1293,7 +1289,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support pinning yet. Update the server to use Pin.",
+              "This computer's server does not support pinning yet. Update the server to use Pin.",
             ),
           ),
         );
@@ -1371,7 +1367,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support pinning yet. Update the server to use Pin.",
+              "This computer's server does not support pinning yet. Update the server to use Pin.",
             ),
           ),
         );
@@ -1447,7 +1443,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support title regeneration yet. Update the server to regenerate thread titles.",
+              "This computer's server does not support title regeneration yet. Update the server to regenerate thread titles.",
             ),
           ),
         );

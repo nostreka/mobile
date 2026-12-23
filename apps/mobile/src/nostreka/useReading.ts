@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import { useSyncExternalStore } from "react";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
@@ -17,7 +18,7 @@ import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
 import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
-import { isPersonalThread, nostrekaTetClient, type TetThreadRef } from "./tetClient";
+import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
 export function useOfflineWindow() {
@@ -64,8 +65,13 @@ export function useThreadSpaces() {
     nostrekaTetClient.subscribe,
     nostrekaTetClient.getSnapshot,
   );
-  const spaces = catalog?.spaces.filter((space) => !space.archived) ?? [];
-  const byId = new Map(catalog?.spaces.map((space) => [space.id, space]));
+  const gt = useGT();
+  const all =
+    catalog?.spaces.map((space) =>
+      space.id === "personal" ? { ...space, name: displaySpaceName(space, gt) ?? space.id } : space,
+    ) ?? [];
+  const spaces = all.filter((space) => !space.archived);
+  const byId = new Map(all.map((space) => [space.id, space]));
   const placement = new Map(
     catalog?.assignments?.map(({ ref, spaceId }) => [
       placementKey(ref.environmentId, ref.threadId),
@@ -82,16 +88,6 @@ export function useThreadSpaces() {
     isPrivate: (environmentId: string, threadId: string) =>
       masked.has(placementKey(environmentId, threadId)),
   };
-}
-
-export function useIsPersonalThread(environmentId: string | null, threadId: string | null) {
-  return useSyncExternalStore(
-    nostrekaTetClient.subscribe,
-    () =>
-      environmentId !== null &&
-      threadId !== null &&
-      isPersonalThread(nostrekaTetClient.getSnapshot(), environmentId, threadId),
-  );
 }
 
 const hostConnections = Atom.make((get) => {

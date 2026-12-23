@@ -1,3 +1,4 @@
+import { useReconnect } from "../../nostreka/useReconnect";
 import { use } from "react";
 import { ConversationContext, TRAVEL } from "../../nostreka/conversationContext";
 import { useAtomValue } from "@effect/atom-react";
@@ -514,6 +515,7 @@ export interface ThreadFeedProps {
   readonly jumpToMessageId?: MessageId | null;
   readonly onJumpedToMessage?: () => void;
   /** Open at the last user message instead of the end. */
+  readonly waitingForAnswer?: boolean;
   readonly openAtLastUserMessage?: boolean;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
@@ -3424,7 +3426,18 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   );
 }
 
+function ReconnectButton(props: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const { trying, reconnect } = useReconnect([props.environmentId]);
+  return (
+    <View className="mt-3">
+      <Button loading={trying} label={gt`Try to reconnect`} onPress={() => void reconnect()} />
+    </View>
+  );
+}
+
 function ThreadFeedPlaceholder(props: {
+  readonly reconnect?: EnvironmentId;
   readonly bottomInset: number;
   readonly detail: string;
   readonly horizontalPadding: number;
@@ -3448,6 +3461,7 @@ function ThreadFeedPlaceholder(props: {
         <Text className="text-center text-sm leading-normal text-foreground-secondary">
           {props.detail}
         </Text>
+        {props.reconnect ? <ReconnectButton environmentId={props.reconnect} /> : null}
       </View>
     </View>
   );
@@ -4514,7 +4528,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     revealedMessageId,
   );
   const presentedFeed = appendGuestPendingMessages(
-    appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
+    props.waitingForAnswer
+      ? basePresentedFeed.filter((entry) => entry.type !== "thinking")
+      : appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
     guestShare,
     m,
   );
@@ -5375,6 +5391,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         <ThreadFeedPlaceholder
           title={props.contentPresentation.title}
           detail={props.contentPresentation.detail}
+          reconnect={props.contentPresentation.reconnect ? props.environmentId : undefined}
           topInset={topContentInset}
           bottomInset={bottomContentInset}
           horizontalPadding={horizontalPadding}

@@ -25,7 +25,21 @@ describe("thread content presentation", () => {
     ).toEqual({
       kind: "unavailable",
       title: "Messages not cached",
-      detail: "Reconnect this environment to load the conversation.",
+      detail: "Reconnect this computer to load the conversation.",
+      reconnect: true,
     });
+  });
+
+  // A sleeping computer stays in "reconnecting", which used to leave the screen blank.
+  it("says who is away instead of loading while a sleeping computer reconnects", () => {
+    expect(
+      projectThreadContentPresentation({
+        hasDetail: false,
+        detailError: null,
+        detailDeleted: false,
+        connectionState: "reconnecting",
+        away: "Laptop is asleep",
+      }),
+    ).toMatchObject({ kind: "unavailable", title: "Laptop is asleep", reconnect: true });
   });
 });

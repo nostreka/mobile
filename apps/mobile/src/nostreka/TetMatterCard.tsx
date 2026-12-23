@@ -161,7 +161,9 @@ export function TetMatterCard({
       </Pressable>
       {thread && open ? (
         <>
-          {matter.consultation && matter.brief ? <TetMarkdown text={matter.brief} /> : null}
+          {matter.consultation && matter.brief ? (
+            <TetMarkdown text={matter.brief} spaceId={matter.spaceId} />
+          ) : null}
           {matter.log?.map((line, index) => (
             <View
               // oxlint-disable-next-line react/no-array-index-key -- the log is append-only and identical corrections can repeat
@@ -183,7 +185,7 @@ export function TetMatterCard({
           {matter.missingReport ? (
             <Text style={{ color: colors.danger }}>{gt`The helper didn’t send a report.`}</Text>
           ) : null}
-          {report?.summary ? <TetMarkdown text={report.summary} /> : null}
+          {report?.summary ? <TetMarkdown text={report.summary} spaceId={matter.spaceId} /> : null}
           {result
             ? matter.files?.map((file) => (
                 <TetAttachment

@@ -1,9 +1,20 @@
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
-import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { type ComponentRef, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading } from "../components/brandAssets";
@@ -20,7 +31,11 @@ import { useNowMinuteMs } from "../lib/clock";
 import { useDelayedStatus } from "../lib/useDelayedStatus";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
-import { relativeTime } from "../lib/time";
+import type { AppBarMenuItem } from "../components/ui/AppBar.types";
+import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
+import * as Dialog from "../components/ui/Dialog";
+import { useActiveNewTask } from "../state/active-new-task";
+import { useSidebarRowThreadKey } from "../features/threads/useSidebarRowThreadKey";
 import { appAtomRegistry } from "../state/atom-registry";
 import {
   steadyNavigationThreadShellsAtom,
@@ -28,7 +43,7 @@ import {
   useThreadListOnScreen,
 } from "../state/threads";
 import { isProjectlessDraftKey } from "../state/new-task-draft-key";
-import { newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
+import { clearComposerDraft, newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
@@ -43,14 +58,17 @@ import {
   useThreadSpaces,
 } from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
-import { FilesLink } from "./SpaceFiles";
-import { ProjectLink } from "./TetProject";
+import { Action } from "./TetControls";
+import { useReconnect } from "./useReconnect";
+import { useConnectSession } from "./useConnectSession";
+import { ThreadResults } from "./ThreadResults";
+import { ThreadRow, type ThreadRowContext } from "./ThreadRow";
+import { ThreadSwipeList } from "./ThreadSwipe";
+import { useDraftedThreads } from "./threadDrafts";
 import { Menu } from "../components/ui/Menu";
 import { useNavigation } from "@react-navigation/native";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { useThreadListActions } from "../features/home/useThreadListActions";
 import { openSettings } from "../features/settings/settings-navigation";
-import { ThreadMenu } from "./ThreadMenu";
 
 function TetButton({ onPress }: { onPress: () => void }) {
   const snapshot = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
@@ -58,9 +76,12 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const name = "Tet";
   const gt = useGT();
   const now = useNowMinuteMs(true);
-  // Tasks and requests from private Spaces are not in the conversation this opens.
+  // Tasks, sign-ins and requests from private Spaces are not in the conversation this opens.
   const waiting = tetWaiting(snapshot, now).filter(
-    (item) => item.kind !== "decision" && !(item.kind === "action" && item.masked),
+    (item) =>
+      item.kind !== "decision" &&
+      item.kind !== "signIn" &&
+      !(item.kind === "action" && item.masked),
   ).length;
   const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
   const down = snapshot.grant === "offline";
@@ -87,12 +108,66 @@ function TetButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+const FILTER_MAX_SCALE = 1.25;
+
+function SpaceLink({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: "folder" | "doc.text";
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.spaceLink,
+        { borderColor: colors.line, backgroundColor: pressed ? colors.surface : colors.quiet },
+      ]}
+    >
+      <SymbolView name={icon} size={16} tintColor={colors.accent} />
+      <Text style={{ color: colors.text, fontWeight: "500", flexShrink: 1 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function OfflineNotice({ text, offline }: { text: string; offline: readonly EnvironmentId[] }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { trying, reconnect } = useReconnect(offline);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy: trying, disabled: trying }}
+      disabled={trying}
+      onPress={() => void reconnect()}
+      style={({ pressed }) => [
+        { minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, gap: 2 },
+        pressed && { backgroundColor: colors.surface },
+      ]}
+    >
+      <Text style={{ color: colors.muted }}>{text}</Text>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{ color: trying ? colors.muted : colors.accent, fontWeight: "600" }}
+      >
+        {trying ? gt`Connecting…` : gt`Try to reconnect`}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function Timeline({
   sidebar = false,
-  renderSearch,
+  selectedThreadKey,
 }: {
   sidebar?: boolean;
-  renderSearch: (query: string, onChange: (query: string) => void) => ReactNode;
+  /** The thread shown beside the list, if there is room for one. */
+  selectedThreadKey: string | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -104,66 +179,110 @@ export function Timeline({
   const homeVisible = useHomeRouteVisible();
   const visible = sidebar || homeVisible;
   const [search, setSearch] = useState<string | null>(null);
-  useThreadListOnScreen(visible && !search);
+  const query = search?.trim() ?? "";
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const results = useRef<LegendListRef>(null);
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    void results.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+  useThreadListOnScreen(visible && !query);
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
-  const { hosts, state, shownState, window, verifiedAt } = useReading();
+  const { hosts, state, shownState, verifiedAt } = useReading();
+  const session = useConnectSession();
+  const connected =
+    session.phase === "connected" || hosts.some((host) => state(host.environmentId) === "live");
+  const now = useNowMinuteMs(visible);
   const hidden = useHiddenTetThreads();
   const available = visibleHostThreads(threads, hidden, state);
   const offlineNotice =
-    timelineOfflineNotice(hosts, shownState, m) ??
+    timelineOfflineNotice(hosts, shownState, connected, verifiedAt, now, m) ??
     (threads.some((thread) => shownState(thread.environmentId) !== "live")
-      ? gt`Reconnect to refresh cached threads.`
+      ? gt`Some threads are saved copies.`
       : null);
   const banner = offlineNotice ? (
-    <Text style={{ color: colors.muted, padding: 16 }}>{offlineNotice}</Text>
+    <OfflineNotice
+      text={offlineNotice}
+      offline={hosts.map((host) => host.environmentId).filter((id) => shownState(id) !== "live")}
+    />
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const [scope, setScope] = useState<SearchScope>("threads");
-  const fullSearch =
-    search?.trim() && hosts.some((host) => state(host.environmentId) === "live") && hidden !== null;
   const { spaces, spaceOf, isPrivate } = useThreadSpaces();
   const [chosen, setChosen] = useState<readonly string[]>([]);
+  // Widens one search; the list keeps its filter.
+  const [everywhere, setEverywhere] = useState(false);
   // A Space that was archived or removed since stops filtering.
   const spaceIds = chosen.filter((id) => spaces.some((space) => space.id === id));
+  const searchSpaces = everywhere ? [] : spaceIds;
+  const spaceNames = (ids: readonly string[]) =>
+    ids.map((id) => spaces.find((space) => space.id === id)?.name ?? id).join(", ");
   const onlySpace =
     spaces.length === 1
       ? spaces[0]
       : spaceIds.length === 1
         ? spaces.find((space) => space.id === spaceIds[0])
         : undefined;
-  const inSpaces = spaceIds.length
+  const listSpaces = search === null ? spaceIds : searchSpaces;
+  const inSpaces = listSpaces.length
     ? available.filter((thread) =>
-        spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
+        listSpaces.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
       )
     : available;
   const tet = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
-  const now = useNowMinuteMs(visible);
   const list = timeline(
     inSpaces,
     search === null ? filter : "all",
-    search ?? "",
     shownState,
     isPrivate,
     tetWaiting(tet, now).filter((item) => !spaceIds.length || spaceIds.includes(item.spaceId)),
   );
+  const navigation = useNavigation();
   const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
   const openWaiting = (item: TetWaitingItem) => {
     if (item.kind === "decision") {
       setDecision(item);
       return;
     }
+    if (item.kind === "signIn") {
+      navigation.navigate("TetIntegration", { id: item.integration });
+      return;
+    }
     if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
     select({ name: "Tet", params: undefined });
   };
-  const navigation = useNavigation();
   const actions = useThreadListActions();
-  const labels = { all: gt`All`, questions: gt`Questions`, running: gt`Running` };
-  const marks = {
-    pinned: gt({ context: "thread state" })`Pinned`,
-    snoozed: gt({ context: "thread state" })`Snoozed`,
-    settled: gt({ context: "thread state" })`Settled`,
+  const labels = {
+    all: gt`All`,
+    new: gt({ context: "filter: threads with an unread result" })`New`,
+    running: gt({ context: "thread row state" })`Working`,
+    questions: gt`Questions`,
+  };
+  const filterScale = Math.min(useWindowDimensions().fontScale, FILTER_MAX_SCALE);
+  const drafted = useDraftedThreads();
+  const newTask = useActiveNewTask();
+  const rowKey = useSidebarRowThreadKey(selectedThreadKey);
+  const rowContext: ThreadRowContext = {
+    hosts,
+    live: (id) => state(id) === "live",
+    shownState,
+    connected,
+    spaces,
+    spaceOf,
+    actions,
+    drafted,
+    selectedKey: newTask ? null : rowKey,
+    now,
+  };
+  const openThread = (thread: EnvironmentThreadShell) => {
+    // Otherwise the keyboard comes back with the list.
+    Keyboard.dismiss();
+    select({
+      name: "Thread",
+      params: { environmentId: thread.environmentId, threadId: thread.id },
+    });
   };
   const formatTime = useMessageTimeFormatter();
   const locale = useFormattingLocale();
@@ -172,7 +291,7 @@ export function Timeline({
   const yesterday = new Date(now);
   yesterday.setDate(today.getDate() - 1);
   const scroll = useSharedValue(0);
-  const positions = useRef({ all: 0, questions: 0, running: 0, search: 0 });
+  const positions = useRef({ all: 0, new: 0, questions: 0, running: 0, search: 0 });
   const section = search === null ? filter : "search";
   const [start, setStart] = useState(0);
   const switchSection = (next: typeof section) => {
@@ -187,8 +306,108 @@ export function Timeline({
     ([key, draft]) =>
       (draft.project?.projectId === null || isProjectlessDraftKey(key)) &&
       (draft.text.trim() || draft.attachments.length) &&
-      draft.text.toLocaleLowerCase().includes(search?.toLocaleLowerCase() ?? ""),
+      draft.text.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );
+  const deleteDraft = (key: string, title: string) =>
+    void Dialog.confirm({
+      title: gt`Delete draft?`,
+      message: gt`“${{ title }}” will be removed.`,
+      confirmText: gt`Delete`,
+      destructive: true,
+      onConfirm: () => clearComposerDraft(key),
+    });
+  const draftRows = saved.map(([key, draft]) => {
+    const title = draft.text.trim() || draft.attachments[0]?.name || gt`Draft`;
+    return (
+      <Menu
+        key={key}
+        shouldOpenOnLongPress
+        actions={[
+          { id: "delete", title: gt`Delete`, image: "trash", attributes: { destructive: true } },
+        ]}
+        onPressAction={() => deleteDraft(key, title.slice(0, 60))}
+      >
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [{ padding: 14 }, pressed && { backgroundColor: colors.surface }]}
+          onPress={() =>
+            select({
+              name: "Thread",
+              params: {
+                draft: {
+                  projectless: true,
+                  draftId: key,
+                  environmentId: draft.project?.environmentId,
+                },
+              },
+            })
+          }
+        >
+          <Text style={{ color: colors.accent }}>{gt`Draft`}</Text>
+          <Text numberOfLines={2} style={{ color: colors.text }}>
+            {title}
+          </Text>
+        </Pressable>
+      </Menu>
+    );
+  });
+  const openFiles = (spaceId: string) => navigation.navigate("SpaceFiles", { spaceId });
+  const openProject = (spaceId: string) => navigation.navigate("TetProject", { spaceId });
+  const withProject = spaces.filter((space) => space.kataProject);
+  const spaceMenu: AppBarMenuItem[] = [
+    {
+      id: "all",
+      title: gt`All Spaces`,
+      selected: !spaceIds.length,
+      onPress: () => setChosen([]),
+    },
+    ...spaces.map((space) => ({
+      id: `filter:${space.id}`,
+      title: space.name ?? space.id,
+      selected: spaceIds.includes(space.id),
+      onPress: () =>
+        setChosen(
+          spaceIds.includes(space.id)
+            ? spaceIds.filter((id) => id !== space.id)
+            : [...spaceIds, space.id],
+        ),
+    })),
+    {
+      id: "files",
+      title: gt`Files`,
+      icon: "folder",
+      items: spaces.map((space) => ({
+        id: `files:${space.id}`,
+        title: space.name ?? space.id,
+        onPress: () => openFiles(space.id),
+      })),
+    },
+    ...(withProject.length
+      ? [
+          {
+            id: "project",
+            title: gt`Tasks and documents`,
+            icon: "doc.text",
+            items: withProject.map((space) => ({
+              id: `project:${space.id}`,
+              title: space.name ?? space.id,
+              onPress: () => openProject(space.id),
+            })),
+          },
+        ]
+      : []),
+  ];
+  const closeSearch = () => {
+    setSearch(null);
+    setEverywhere(false);
+    switchSection(filter);
+  };
+  const searchPlaceholder =
+    searchSpaces.length && scope !== "tet"
+      ? gt`Search in ${{ space: spaceNames(searchSpaces) }}`
+      : scope === "threads"
+        ? gt`Search threads`
+        : gt`Search history`;
   return (
     <View
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
@@ -220,26 +439,9 @@ export function Timeline({
                       ? gt`Filter by Space, ${{ count: spaceIds.length }} selected`
                       : gt`Filter by Space`
                   }
-                  actions={[
-                    {
-                      id: "",
-                      title: gt`All Spaces`,
-                      state: spaceIds.length ? ("off" as const) : ("on" as const),
-                    },
-                    ...spaces.map((space) => ({
-                      id: space.id,
-                      title: space.name ?? space.id,
-                      state: spaceIds.includes(space.id) ? ("on" as const) : ("off" as const),
-                    })),
-                  ]}
+                  actions={menuActionsFromAppBarItems(spaceMenu)}
                   onPressAction={({ nativeEvent: { event } }) =>
-                    setChosen(
-                      !event
-                        ? []
-                        : spaceIds.includes(event)
-                          ? spaceIds.filter((id) => id !== event)
-                          : [...spaceIds, event],
-                    )
+                    findAppBarMenuItem(spaceMenu, event)?.onPress()
                   }
                 >
                   <View
@@ -298,7 +500,7 @@ export function Timeline({
               },
             ]}
           >
-            {(["all", "running", "questions"] as const).map((key) => (
+            {(["all", "new", "running", "questions"] as const).map((key) => (
               <Pressable
                 key={key}
                 accessibilityRole="tab"
@@ -316,6 +518,8 @@ export function Timeline({
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
+                  minimumFontScale={12 / (13 * filterScale)}
+                  maxFontSizeMultiplier={FILTER_MAX_SCALE}
                   style={{
                     color:
                       filter === key
@@ -335,6 +539,7 @@ export function Timeline({
                 </Text>
                 {key !== "all" && list[key] > 0 ? (
                   <Text
+                    maxFontSizeMultiplier={FILTER_MAX_SCALE}
                     style={{
                       fontWeight: "600",
                       fontSize: 13,
@@ -356,306 +561,211 @@ export function Timeline({
           </View>
         </TimelineLandscape>
       ) : (
-        <View style={{ paddingTop: top, paddingHorizontal: 15, paddingBottom: 6 }}>
-          <TextInput
-            autoFocus
-            accessibilityLabel={scope === "threads" ? gt`Search threads` : gt`Search history`}
-            placeholder={scope === "threads" ? gt`Search threads` : gt`Search history`}
-            placeholderTextColor={colors.muted}
-            value={search}
-            onChangeText={setSearch}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingTop: top,
+            paddingLeft: 15,
+            paddingRight: 7,
+            paddingBottom: 6,
+          }}
+        >
+          <View
             style={{
-              height: 46,
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              minHeight: 46,
               borderRadius: 23,
-              paddingHorizontal: 15,
               borderWidth: 1,
               borderColor: colors.rim,
-              color: colors.text,
-              fontSize: 17,
             }}
-          />
+          >
+            <TextInput
+              ref={field}
+              autoFocus
+              accessibilityLabel={searchPlaceholder}
+              placeholder={searchPlaceholder}
+              placeholderTextColor={colors.muted}
+              returnKeyType="search"
+              value={search}
+              onChangeText={changeSearch}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                paddingLeft: 15,
+                color: colors.text,
+                fontSize: 17,
+              }}
+            />
+            {search ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Clear search`}
+                style={styles.icon}
+                onPress={() => {
+                  changeSearch("");
+                  field.current?.focus();
+                }}
+              >
+                <SymbolView name="xmark.circle.fill" size={18} tintColor={colors.muted} />
+              </Pressable>
+            ) : null}
+          </View>
+          <Action label={gt`Cancel`} accessibilityLabel={gt`Close search`} onPress={closeSearch} />
         </View>
       )}
       {search !== null && <SearchTabs scope={scope} onChange={setScope} />}
       {search !== null && scope !== "threads" ? (
-        <HistorySearch scope={scope} query={search.trim()} />
-      ) : fullSearch && search ? (
-        <View style={{ flex: 1 }}>
-          {banner}
-          {renderSearch(search, setSearch)}
-        </View>
-      ) : (
-        <AnimatedLegendList
-          renderScrollComponent={NativeScrollView}
-          key={section}
-          initialScrollOffset={start}
-          extraData={{ colors, now, hosts, window, spaceOf }}
-          data={list.rows}
-          keyExtractor={({ thread }) => JSON.stringify([thread.environmentId, thread.id])}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={{ paddingTop: search === null ? TRAVEL : 0, paddingBottom: 10 }}
-          sharedValues={{ scrollOffset: scroll }}
-          ListHeaderComponent={
+        <HistorySearch
+          scope={scope}
+          query={query}
+          spaceIds={searchSpaces}
+          onSearchAll={() => setEverywhere(true)}
+        />
+      ) : query ? (
+        <ThreadResults
+          list={results}
+          query={query}
+          spaceIds={searchSpaces}
+          spaceNames={spaceNames(searchSpaces)}
+          onSearchAll={() => setEverywhere(true)}
+          visible={visible}
+          rowContext={rowContext}
+          header={
             <>
               {banner}
-              {onlySpace && search === null ? (
-                <View style={{ flexDirection: "row", justifyContent: "center", gap: 16 }}>
-                  {onlySpace.kataProject ? <ProjectLink spaceId={onlySpace.id} /> : null}
-                  <FilesLink spaceId={onlySpace.id} />
-                </View>
-              ) : null}
-              {filter === "all"
-                ? saved.map(([key, draft]) => (
-                    <Pressable
-                      key={key}
-                      style={{ padding: 14 }}
-                      onPress={() =>
-                        select({
-                          name: "Thread",
-                          params: {
-                            draft: {
-                              projectless: true,
-                              draftId: key,
-                              environmentId: draft.project?.environmentId,
-                            },
-                          },
-                        })
-                      }
-                    >
-                      <Text style={{ color: colors.accent }}>{gt`Draft`}</Text>
-                      <Text numberOfLines={2} style={{ color: colors.text }}>
-                        {draft.text || draft.attachments[0]?.name}
-                      </Text>
-                    </Pressable>
-                  ))
-                : null}
-              {section === "questions" ? (
-                <>
-                  {list.waiting.map((item) => (
-                    <TetWaitingRow
-                      key={item.id}
-                      item={item}
-                      space={
-                        item.spaceId === "personal"
-                          ? undefined
-                          : spaces.find((space) => space.id === item.spaceId)?.name
-                      }
-                      onOpen={() => openWaiting(item)}
-                    />
-                  ))}
-                  {tet.grant === "online" && tet.catalog?.decisionsPartial ? (
-                    <Text style={{ color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 }}>
-                      {gt`Some tasks may be missing.`}
-                    </Text>
-                  ) : null}
-                </>
-              ) : null}
+              {draftRows}
             </>
           }
-          ListEmptyComponent={
-            hidden === null ||
-            offlineNotice ||
-            (filter === "all" && saved.length) ||
-            (section === "questions" && list.waiting.length) ? undefined : (
-              <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
-                {filter === "questions"
-                  ? gt`No questions`
-                  : filter === "running"
-                    ? gt`No running threads`
-                    : gt`No threads`}
-              </Text>
-            )
-          }
-          renderItem={({ item: { thread, date, time, value, masked }, index }) => {
-            const space = spaceOf(thread.environmentId, thread.id);
-            const day = new Date(time);
-            const dateKey = day.toDateString();
-            const first =
-              index === 0 || new Date(list.rows[index - 1]!.time).toDateString() !== dateKey;
-            const last =
-              index === list.rows.length - 1 ||
-              new Date(list.rows[index + 1]!.time).toDateString() !== dateKey;
-            const active = value === "questions" || value === "running";
-            const dot =
-              value === "questions"
-                ? colors.night
-                  ? colors.question
-                  : "#cd6417"
-                : value === "running"
-                  ? colors.accent
-                  : null;
-            const host = hosts.find((host) => host.environmentId === thread.environmentId);
-            const verified = verifiedAt(thread.environmentId);
-            const color =
-              value === "questions"
-                ? colors.question
-                : value === "failed"
-                  ? colors.danger
-                  : value === "offline"
-                    ? colors.muted
-                    : colors.accent;
-            const status =
-              value === "questions"
-                ? thread.hasPendingApprovals
-                  ? gt`Approval`
-                  : gt`Question`
-                : value === "pending"
-                  ? gt`Waiting to send`
-                  : value === "running"
-                    ? labels.running
-                    : value === "failed"
-                      ? gt`Failed`
-                      : value === "unread"
-                        ? gt`Unread`
-                        : value === "offline" && verified
-                          ? gt`Offline · saved ${{ time: relativeTime(new Date(verified).toISOString(), now, m) }}`
-                          : value === "offline"
-                            ? gt`Offline`
-                            : null;
-            const row = (
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.row,
-                  pressed && { backgroundColor: colors.surface },
-                ]}
-                onPress={() =>
-                  select({
-                    name: "Thread",
-                    params: { environmentId: thread.environmentId, threadId: thread.id },
-                  })
-                }
-              >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[styles.time, { color: colors.night ? "#c0cde8" : colors.muted }]}
-                >
-                  {formatTime(date, time)}
-                </Text>
-                <View style={styles.rail}>
-                  {!last ? (
-                    <View
-                      style={{
-                        position: "absolute",
-                        top: 18,
-                        bottom: -18,
-                        width: 1,
-                        backgroundColor: colors.night ? "#39496c" : "#c3d0ea",
-                      }}
-                    />
-                  ) : null}
-                  <View
-                    style={[
-                      styles.dot,
-                      {
-                        backgroundColor:
-                          dot ?? (value ? color : colors.night ? "#697c9f" : "#8da2c9"),
-                        borderColor: !active
-                          ? colors.paper
-                          : value === "questions"
-                            ? colors.night
-                              ? "#533b42"
-                              : "#ffe4c5"
-                            : colors.night
-                              ? "#283e68"
-                              : "#dce8ff",
-                      },
-                      active && { width: 15, height: 15, marginTop: 11 },
-                    ]}
-                  />
-                </View>
-                <View style={styles.body}>
-                  <Text
-                    numberOfLines={2}
-                    style={{
-                      color: colors.text,
-                      fontSize: 15,
-                      lineHeight: 20,
-                      fontWeight: value === "questions" ? "600" : "500",
-                      letterSpacing: -0.3,
-                    }}
-                  >
-                    {masked ? gt`Private thread` : thread.title}
-                  </Text>
-                  <View style={styles.meta}>
-                    <Text
-                      numberOfLines={1}
-                      style={{ color: colors.muted, fontSize: 12, lineHeight: 15, flexShrink: 1 }}
-                    >
-                      {[
-                        ...(thread.pinnedAt ? [marks.pinned] : []),
-                        ...(effectiveSnoozed(thread, { now: new Date(now).toISOString() })
-                          ? [marks.snoozed]
-                          : thread.settledOverride === "settled"
-                            ? [marks.settled]
-                            : []),
-                        host?.environmentLabel ?? thread.environmentId,
-                        ...(space && space.id !== "personal" && !masked ? [space.name] : []),
-                      ].join(" · ")}
-                    </Text>
-                    {status ? (
-                      <>
-                        <Text style={{ color: colors.muted }}>·</Text>
-                        <Text
-                          style={{
-                            color,
-                            fontSize: 12,
-                            lineHeight: 15,
-                            fontWeight: "500",
-                            flexShrink: 1,
-                          }}
-                        >
-                          {status}
-                        </Text>
-                      </>
-                    ) : null}
-                  </View>
-                </View>
-              </Pressable>
-            );
-            return (
-              <View>
-                {first && Number.isFinite(time) ? (
-                  <View style={[styles.day, index > 0 && { paddingTop: 13 }]}>
-                    <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "500" }}>
-                      {dateKey === today.toDateString()
-                        ? gt`Today`
-                        : dateKey === yesterday.toDateString()
-                          ? gt`Yesterday`
-                          : day.getFullYear() === today.getFullYear()
-                            ? dateFormat.format(time)
-                            : day.toLocaleDateString(locale)}
-                    </Text>
-                    <View
-                      style={{
-                        height: StyleSheet.hairlineWidth,
-                        backgroundColor: colors.line,
-                        flex: 1,
-                      }}
-                    />
-                  </View>
-                ) : null}
-                {thread.pendingSend ? (
-                  row
-                ) : (
-                  <ThreadMenu
-                    thread={thread}
-                    live={state(thread.environmentId) === "live"}
-                    actions={actions}
-                    spaces={spaces}
-                    spaceId={space?.id}
-                    masked={masked}
-                  >
-                    {row}
-                  </ThreadMenu>
-                )}
-              </View>
-            );
-          }}
+          hasDrafts={saved.length > 0}
+          onOpen={openThread}
         />
+      ) : (
+        <ThreadSwipeList key={section} visible={visible}>
+          {(scrollHandlers) => (
+            <AnimatedLegendList
+              {...scrollHandlers}
+              renderScrollComponent={NativeScrollView}
+              initialScrollOffset={start}
+              extraData={rowContext}
+              data={list.rows}
+              keyExtractor={({ thread }) => JSON.stringify([thread.environmentId, thread.id])}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentInsetAdjustmentBehavior="never"
+              contentContainerStyle={{
+                paddingTop: search === null ? TRAVEL : 0,
+                paddingBottom: 10,
+              }}
+              sharedValues={{ scrollOffset: scroll }}
+              ListHeaderComponent={
+                <>
+                  {banner}
+                  {onlySpace && search === null ? (
+                    <View style={styles.spaceLinks}>
+                      <SpaceLink
+                        icon="folder"
+                        label={gt`Files`}
+                        onPress={() => openFiles(onlySpace.id)}
+                      />
+                      {onlySpace.kataProject ? (
+                        <SpaceLink
+                          icon="doc.text"
+                          label={gt`Tasks and documents`}
+                          onPress={() => openProject(onlySpace.id)}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {section === "all" || section === "search" ? draftRows : null}
+                  {section === "questions" ? (
+                    <>
+                      {list.waiting.map((item) => (
+                        <TetWaitingRow
+                          key={item.id}
+                          item={item}
+                          space={
+                            item.spaceId === "personal"
+                              ? undefined
+                              : spaces.find((space) => space.id === item.spaceId)?.name
+                          }
+                          onOpen={() => openWaiting(item)}
+                        />
+                      ))}
+                      {tet.grant === "online" && tet.catalog?.decisionsPartial ? (
+                        <Text
+                          style={{ color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 }}
+                        >
+                          {gt`Some tasks may be missing.`}
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
+              }
+              ListEmptyComponent={
+                hidden === null ||
+                offlineNotice ||
+                ((section === "all" || section === "search") && saved.length) ||
+                (section === "questions" && list.waiting.length) ? undefined : (
+                  <Text style={{ textAlign: "center", padding: 24, color: colors.muted }}>
+                    {section === "questions"
+                      ? gt`No questions`
+                      : section === "running"
+                        ? gt`No threads working`
+                        : section === "new"
+                          ? gt`Nothing new`
+                          : gt`No threads`}
+                  </Text>
+                )
+              }
+              renderItem={({ item, index }) => {
+                const { time } = item;
+                const day = new Date(time);
+                const dateKey = day.toDateString();
+                const first =
+                  index === 0 || new Date(list.rows[index - 1]!.time).toDateString() !== dateKey;
+                const last =
+                  index === list.rows.length - 1 ||
+                  new Date(list.rows[index + 1]!.time).toDateString() !== dateKey;
+                return (
+                  <View>
+                    {first && Number.isFinite(time) ? (
+                      <View style={[styles.day, index > 0 && { paddingTop: 13 }]}>
+                        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "500" }}>
+                          {dateKey === today.toDateString()
+                            ? gt`Today`
+                            : dateKey === yesterday.toDateString()
+                              ? gt`Yesterday`
+                              : day.getFullYear() === today.getFullYear()
+                                ? dateFormat.format(time)
+                                : day.toLocaleDateString(locale)}
+                        </Text>
+                        <View
+                          style={{
+                            height: StyleSheet.hairlineWidth,
+                            backgroundColor: colors.line,
+                            flex: 1,
+                          }}
+                        />
+                      </View>
+                    ) : null}
+                    <ThreadRow
+                      {...rowContext}
+                      row={item}
+                      time={formatTime(item.date, time)}
+                      first={first}
+                      last={last}
+                      onPress={() => openThread(item.thread)}
+                    />
+                  </View>
+                );
+              }}
+            />
+          )}
+        </ThreadSwipeList>
       )}
       <View
         style={[
@@ -674,16 +784,20 @@ export function Timeline({
         <Pressable
           style={styles.icon}
           accessibilityRole="button"
-          accessibilityLabel={search === null ? gt`Search threads` : gt`Close search`}
+          accessibilityLabel={gt`Search threads`}
           onPress={() => {
-            switchSection(search === null ? "search" : filter);
-            setSearch(search === null ? "" : null);
+            if (search !== null) {
+              field.current?.focus();
+              return;
+            }
+            switchSection("search");
+            setSearch("");
           }}
         >
           <SymbolView
-            name={search === null ? "magnifyingglass" : "xmark"}
+            name="magnifyingglass"
             size={20}
-            tintColor={colors.text}
+            tintColor={search === null ? colors.text : colors.accent}
           />
         </Pressable>
         <Pressable
@@ -737,13 +851,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 22,
   },
+  // Each takes the room its words need, so four fit a narrow phone.
   filter: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    paddingHorizontal: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 36,
-    gap: 5,
+    minHeight: 36,
+    gap: 4,
     borderRadius: 21,
   },
   day: {
@@ -754,19 +872,16 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 5,
   },
-  row: { flexDirection: "row", paddingLeft: 12, paddingRight: 14 },
-  time: {
-    width: 36,
-    textAlign: "right",
-    fontVariant: ["tabular-nums"],
-    fontSize: 11.5,
-    lineHeight: 20,
-    paddingTop: 8,
+  spaceLinks: { flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 14, paddingTop: 8 },
+  spaceLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
   },
-  rail: { width: 24, alignItems: "center" },
-  dot: { width: 12, height: 12, borderRadius: 8, borderWidth: 3, marginTop: 12 },
-  body: { flex: 1, paddingTop: 8, paddingBottom: 9, gap: 4 },
-  meta: { flexDirection: "row", alignItems: "center", gap: 6 },
   dock: {
     flexDirection: "row",
     alignItems: "center",

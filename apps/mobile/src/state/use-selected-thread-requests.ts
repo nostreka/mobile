@@ -16,9 +16,12 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import {
   clearComposerDraft,
   composerDraftsAtom,
+  composerDraftsLoadedAtom,
+  waitForComposerDraftsLoaded,
   getComposerDraftSnapshot,
   questionAttachmentDraftsAtom,
   setComposerDraftText,
+  setQuestionAnswers,
 } from "./use-composer-drafts";
 import {
   composerAttachmentUploadsAtom,
@@ -39,15 +42,11 @@ import {
   type ThreadUserInputQuestion,
   appendUnsentAnswers,
   onThreadRequestsResolved,
-  pruneResolvedUserInputDrafts,
   questionAnswerModel,
   resolvedQuestionDraftKeys,
   seedUserInputDraftAnswers,
-  unsentCustomAnswers,
-  userInputDraftKey,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
 
 import { environmentThreadDetails, notificationRequestAtom, threadEnvironment } from "./threads";
 import {
@@ -66,9 +65,14 @@ const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInput
 
 export type QuestionDraft = PendingUserInputDraftAnswer & { readonly displaced?: string };
 
-const userInputDraftsByRequestKeyAtom = Atom.make<Record<string, Record<string, QuestionDraft>>>(
-  {},
-).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
+// The request owns its answers alongside the per-question attachment drafts.
+function answerDraftKey(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  requestId: RuntimeRequestId,
+) {
+  return questionAttachmentDraftKey(environmentId, threadId, requestId, "");
+}
 
 // Writes start from the suggested answer the user was looking at.
 function seededDraft(
@@ -83,8 +87,8 @@ function setUserInputDraftOption(
   question: ThreadUserInputQuestion,
   value: string,
 ) {
-  const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
-  const draft = seededDraft(current[requestKey], question);
+  const current = getComposerDraftSnapshot(requestKey).questionAnswers;
+  const draft = seededDraft(current, question);
   const next = togglePendingUserInputOptionSelection(question, draft, value);
   if (next === draft) return;
   const displaced = draft?.customAnswer || draft?.displaced;
@@ -93,10 +97,7 @@ function setUserInputDraftOption(
       ? { ...next, displaced }
       : { customAnswer: displaced }
     : next;
-  appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
-    ...current,
-    [requestKey]: { ...current[requestKey], [question.id]: answer },
-  });
+  setQuestionAnswers(requestKey, { ...current, [question.id]: answer });
   return next.selectedOptionValues;
 }
 
@@ -105,17 +106,14 @@ function setUserInputDraftCustomAnswer(
   question: ThreadUserInputQuestion,
   customAnswer: string,
 ): void {
-  const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
-  appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
+  const current = getComposerDraftSnapshot(requestKey).questionAnswers;
+  setQuestionAnswers(requestKey, {
     ...current,
-    [requestKey]: {
-      ...current[requestKey],
-      [question.id]: setPendingUserInputCustomAnswer(
-        question,
-        seededDraft(current[requestKey], question),
-        customAnswer,
-      ),
-    },
+    [question.id]: setPendingUserInputCustomAnswer(
+      question,
+      seededDraft(current, question),
+      customAnswer,
+    ),
   });
 }
 
@@ -126,15 +124,6 @@ function pruneResolvedRequestDrafts(
   pendingRequestIds: ReadonlyArray<RuntimeRequestId>,
   unansweredRequestIds: ReadonlyArray<RuntimeRequestId> = [],
 ): void {
-  const drafts = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
-  const prunedDrafts = pruneResolvedUserInputDrafts(
-    drafts,
-    environmentId,
-    threadId,
-    pendingRequestIds,
-  );
-  if (prunedDrafts !== drafts) appAtomRegistry.set(userInputDraftsByRequestKeyAtom, prunedDrafts);
-
   const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
   const attachmentDrafts = appAtomRegistry.get(questionAttachmentDraftsAtom(prefix));
   const counts = { ...appAtomRegistry.get(questionAttachmentPreparationAtom) };
@@ -168,11 +157,12 @@ function returnUnsentAnswersToThreadDraft(
 ): void {
   if (unansweredRequestIds.length === 0) return;
   const threadKey = scopedThreadKey(environmentId, threadId);
-  const unsentAnswers = unsentCustomAnswers(
-    appAtomRegistry.get(userInputDraftsByRequestKeyAtom),
-    environmentId,
-    threadId,
-    unansweredRequestIds,
+  const unsentAnswers = unansweredRequestIds.flatMap((id) =>
+    Object.values(
+      getComposerDraftSnapshot(answerDraftKey(environmentId, threadId, id)).questionAnswers ?? {},
+    )
+      .map((answer) => answer.customAnswer?.trim() ?? "")
+      .filter(Boolean),
   );
   if (unsentAnswers.length > 0) {
     setComposerDraftText(
@@ -195,8 +185,12 @@ function returnUnsentAnswersToThreadDraft(
 // Resolution can come from anywhere: another device, an interrupt, the turn
 // ending, or a reload over drafts for requests that resolved meanwhile.
 onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
-  returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
-  pruneResolvedRequestDrafts(environmentId, threadId, pendingRequestIds, unansweredRequestIds);
+  const collect = () => {
+    returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
+    pruneResolvedRequestDrafts(environmentId, threadId, pendingRequestIds, unansweredRequestIds);
+  };
+  if (appAtomRegistry.get(composerDraftsLoadedAtom)) collect();
+  else void waitForComposerDraftsLoaded().then(collect, () => undefined);
 });
 
 /**
@@ -238,7 +232,6 @@ export function useSelectedThreadRequests() {
   );
   const { selectedThread: selectedThreadShell } = useThreadSelection();
   const pendingRequests = useSelectedThreadPendingRequests();
-  const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
   const userInputResponsesInFlight = useRef(new Set<string>());
   const [respondingApprovalId, setRespondingApprovalId] = useState<RuntimeRequestId | null>(null);
   const [respondingUserInputId, setRespondingUserInputId] = useState<RuntimeRequestId | null>(null);
@@ -279,13 +272,13 @@ export function useSelectedThreadRequests() {
     activePendingUserInput && selectedThreadShell
       ? seedUserInputDraftAnswers(
           activePendingUserInput.questions,
-          userInputDraftsByRequestKey[
-            userInputDraftKey(
+          attachmentDrafts[
+            answerDraftKey(
               selectedThreadShell.environmentId,
               selectedThreadShell.id,
               activePendingUserInput.requestId,
             )
-          ] ?? {},
+          ]?.questionAnswers ?? {},
         )
       : {};
   const activePendingUserInputDrafts: Record<string, QuestionDraft> =
@@ -339,7 +332,7 @@ export function useSelectedThreadRequests() {
       return;
     }
 
-    const requestKey = userInputDraftKey(
+    const requestKey = answerDraftKey(
       selectedThreadShell.environmentId,
       selectedThreadShell.id,
       requestId,
@@ -383,7 +376,7 @@ export function useSelectedThreadRequests() {
       return;
     }
 
-    const requestKey = userInputDraftKey(
+    const requestKey = answerDraftKey(
       selectedThreadShell.environmentId,
       selectedThreadShell.id,
       requestId,
@@ -434,11 +427,10 @@ export function useSelectedThreadRequests() {
       return;
     }
 
-    const responseKey = questionAttachmentDraftKey(
+    const responseKey = answerDraftKey(
       selectedThreadShell.environmentId,
       selectedThreadShell.id,
       activePendingUserInput.requestId,
-      "",
     );
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<

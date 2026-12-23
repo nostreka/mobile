@@ -123,7 +123,7 @@ function PendingFeedbackRequest(props: {
           <T>Send this report to the T3 team?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>This is everything that leaves your machine. Nothing is sent unless you tap Send.</T>
+          <T>This is everything that leaves your computer. Nothing is sent unless you tap Send.</T>
         </Text>
       </View>
       {props.item.conversationTrace !== undefined ? (
@@ -151,7 +151,7 @@ function PendingFeedbackRequest(props: {
         </Text>
       ) : !canAnswer ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can send or decline it.</T>
+          <T>Only someone who can run agents on this computer can send or decline it.</T>
         </Text>
       ) : null}
       <View className="flex-row flex-wrap gap-2">

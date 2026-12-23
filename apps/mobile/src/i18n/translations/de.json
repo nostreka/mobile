@@ -3570,6 +3570,7 @@
   "3b9e74970ae903b3": [["target"], " mit dieser Umgebung verknüpfen"],
   "6f9afd26b0a99540": "Rechner wählen…",
   "426f839dd0edd25a": "Verknüpfung prüfen…",
+  "c500748e2313a487": "Um diese Verbindung herzustellen, antworte auf deinem Computer.",
   "5dd5998c57655c2e": "Ablehnen",
   "ffc390b5a7237de4": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "d6ea3e6e3cae3dbb": "Rechner verknüpfen",
@@ -10430,7 +10431,6 @@
   "39adbae8d6cc5a6e": ["in ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Archiv",
-  "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-Komponenten",
@@ -10442,7 +10442,6 @@
   "cf063d4a1ffd5c6e": "Durch diesen Kommentar wird die Nachricht zu lang zum Senden. Kürze ihn, um zu speichern und zu schließen.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Vorschau",
-  "72204cfcf2944f48": "Mobile Steuerung für deine laufenden Coding-Umgebungen",
   "aa4f6eaad0458d4d": [["product"], " · Threads"],
   "fef8fba3d31d6e90": ["Hochladen von ", ["name"], " wiederholen"],
   "c487d01b5d9e8bf4": [["name"], " wird hochgeladen, ", ["percent"], " %"],
@@ -10450,7 +10449,6 @@
   "ca2186d929e928bc": [["name"], " entfernen"],
   "1fd8b2ad12d0b7a6": "Eingefügtes Bild wird vorbereitet",
   "6a8a218eb3d45efb": "Die lokale Datei ist nicht verfügbar. Hänge sie erneut an.",
-  "6201064c845571c1": "Verbinde dich erneut mit der Umgebung und versuche es noch einmal.",
   "7612080b5f5f187c": "Anhang konnte nicht geöffnet werden",
   "01b498bc46bc79d1": ["Vorschau von ", ["name"]],
   "ff6670e91c97a037": "Anhang wird geöffnet…",
@@ -10468,7 +10466,6 @@
   "b75ae5933cbf7748": "Stile",
   "2b4bba10fa47d233": "Pfad",
   "f9c26ab7f31b864b": "Thread",
-  "9387a8d2fa579d7d": "Rechner",
   "4430660a0919afca": "Skill",
   "0b63f56d3b1ca80b": "Für diesen Skill ist keine Beschreibung verfügbar.",
   "d42a2b9261acefcf": "Anweisungen anzeigen",
@@ -10501,17 +10498,6 @@
   "e5033e74847fcc0b": "Dieser Kontexttyp wird von dieser App-Version nicht unterstützt. Sein Inhalt bleibt beim Senden erhalten.",
   "a3ecf9b201227aaa": "Kontext konnte nicht eingefügt werden",
   "6456979deb338e10": "Entferne einige Anhänge oder Kontextelemente aus dem Entwurf und füge dann erneut ein.",
-  "e801fd29a6a00ce7": "Einige Anhänge konnten nicht kopiert werden. Verbinde dich erneut mit der Quellumgebung und kopiere sie noch einmal.",
-  "55480969afea52ac": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["titles"], " ist auf einem anderen Rechner."],
-        "other": [["titles"], " sind auf einem anderen Rechner."]
-      }
-    ]
-  ],
   "afbfe24dc5a37287": "Ein Teil des Kontexts ist nicht verfügbar",
   "61b785d1b7ee5ad1": "Diese Referenzen sind als nicht verfügbar markiert.",
   "3d544795d27b02ee": "Versuch erneut zu kopieren.",
@@ -10545,8 +10531,6 @@
   "aa068f21963581f9": ["Der lokale Verbindungskatalog konnte nicht gelöscht werden: ", ["cause"]],
   "8bac05ba4a2e72e0": ["Der lokale Verbindungskatalog konnte nicht migriert werden: ", ["cause"]],
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
-  "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
-  "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
   "5cc512fd5cc02f57": "Die lokale Datei ist nicht verfügbar.",
   "42c2b330d1501e1d": "Der Anhang ist nicht verfügbar.",
   "155b5572ac312150": "Datei konnte nicht geteilt werden",
@@ -10566,7 +10550,6 @@
   "b62a86a779ee0f28": "Diese Kontextauswahl ist zu groß zum Kopieren. Wähle weniger Elemente aus.",
   "9fbedce24b1cdb36": "Entferne einige Kontextelemente aus dem Entwurf, bevor du weitere einfügst.",
   "33daf35a0a576a16": "Anhanglimit erreicht",
-  "35bb7e9c0725e9c4": "Erneut mit der Quellumgebung verbinden",
   "f2377bd6fc122a43": "Anhang-URL nicht verfügbar",
   "6bf12b3580787d49": "Die Zwischenablage ist leer.",
   "422734bb99eac85f": ["Du kannst bis zu ", ["max"], " Dateien pro Nachricht anhängen."],
@@ -10669,7 +10652,6 @@
   "aa738d5fa6a52e05": "Diese Verbindung kann keine Anhänge ändern.",
   "887ada5ce3e05577": "Entferne Anhänge aus dem Eingabefeld, bevor du diese Nachricht bearbeitest.",
   "47405be6479f2642": "Thread",
-  "3326a14ee3ac5341": "Zum Chat hinzufügen",
   "3751256d2cd6d469": "Vollständigen Pfad kopieren",
   "a8d56811af708de0": "Relativen Pfad kopieren",
   "e3c66e03f487e479": "URL kopieren",
@@ -11009,7 +10991,6 @@
   "b46a3ef705cfc770": "Unlesbare Einträge und Anhangsdateien bleiben gespeichert. Andere Nachrichten können weiterhin gesendet werden.",
   "a2727c6c78833ec4": "Eingereihte Nachrichten konnten nicht beibehalten werden.",
   "c10c63f28bc019af": "Eingereihte Nachrichten konnten nicht wiederhergestellt werden.",
-  "25ea9413fd563724": "Kopplung mit der Umgebung fehlgeschlagen.",
   "ba2b444c4aebc6ec": "Diese Verbindung kann den Branch des Threads nicht aktualisieren.",
   "9ca21d8f7622f31a": "Anhänge sind nicht bereit",
   "e8e508394f9ae7ab": "Warte, bis die Uploads abgeschlossen sind, oder wiederhole fehlgeschlagene Uploads.",
@@ -11038,16 +11019,8 @@
   "452f59906fb9d03b": "Nachricht hinzufügen",
   "42e35a6d1296e101": "Zu viele Anhänge",
   "84c79b5ed7054100": "Nachricht in der Warteschlange nicht aktualisiert",
-  "d73ffe0a484114e2": [
-    "Eine eingereihte Nachricht kann nicht in einen Nebenchat verschoben werden. Entferne ",
-    ["side"],
-    " oder ",
-    ["btw"],
-    ", um sie zu speichern."
-  ],
   "bec1ad1f8e0c8823": "Deine Bearbeitung ist noch im Eingabefeld.",
   "6523120a122f473a": "Zu viel Kontext",
-  "13e193600720c760": "Nebenchat nicht gestartet",
   "41eefa9664feb838": "Eine Nebenfrage stellen",
   "a2d531704cf91055": ["Gib die Frage nach ", ["command"], " ein und sende sie dann."],
   "52149553c01146a9": ["Starte zuerst einen ", ["provider"], "-Thread"],
@@ -11068,11 +11041,8 @@
   "29da24ca262f08fb": "Vorschau",
   "0a58171324dc365f": "Vorschau konnte nicht geöffnet werden",
   "7a3a623d99a79a3f": "Die Datei konnte nicht geladen werden. Bitte versuch es erneut.",
-  "4f032015bc741cc7": "Verbinde dich erneut mit dieser Umgebung und versuch es noch einmal. Die Datei wurde möglicherweise verschoben oder gelöscht.",
   "13cfc0f405e9b0cf": ["Die Datei wurde unter ", ["path"], " nicht gefunden."],
   "57a3351e8b33d2a4": "Hänge die Datei erneut an und versuch es noch einmal.",
-  "adb036f0d403a9a7": [["label"], " für ausgewählte Umgebungen ausschalten"],
-  "263ba5964fbd81ec": [["label"], " für ausgewählte Umgebungen einschalten"],
   "53207498f814efe0": "Gemischt · Ausschalten",
   "fd569def3acc6750": "Gemischt · Einschalten",
   "8068c7a69e78a089": "Nachricht schließen",
@@ -11087,7 +11057,6 @@
   "186ef432c5937f1f": "Video speichern oder teilen",
   "ac097d282bf06fab": "Teilen-Menü wird geöffnet...",
   "694bf6d358938305": "Video wird geladen...",
-  "4b79928cebde1360": "Verbinde dich erneut mit dieser Umgebung und öffne das Video noch einmal.",
   "a1a79b14515e8dba": "Dieses Video konnte nicht geladen werden. Prüfe die Verbindung und versuch es erneut.",
   "df9802dc2391f80d": "Video konnte nicht geöffnet werden",
   "1f38fd1449f594cc": "Dieses Video konnte nicht geladen oder abgespielt werden. Prüfe die Verbindung oder halte das Video gedrückt, um das Original zu speichern oder zu teilen.",
@@ -11154,13 +11123,11 @@
   "530b2edfce5e4e1c": "Gerät überprüfen",
   "420ce4901326219c": "Fleet entsperren",
   "53780f875ba7ddac": "Zugriff genehmigen",
-  "ac949c6a63a35724": "Mit Clerk anmelden",
   "8edf3e1e6c873430": "Dieses Gerät genehmigen",
   "4b70e458bebf179a": "URL des Connect-Servers",
   "d8ce4e449b5ca83a": "Gerätename",
   "9f8b2aa5f7c357b3": "Prüfe vor dem Fortfahren, ob die Wortfolge auf der Anmeldeseite mit dieser übereinstimmt.",
   "57ab226eb61221f6": "Fleet-Passphrase",
-  "8b064edc51338ffd": "Deine Passphrase bleibt auf diesem Gerät und wird nie gespeichert.",
   "5be39377a79bf924": "Warten auf Anmeldung.",
   "923433741e1c10a2": "Verbunden",
   "b1ad82bd01e94b58": "Tools verfügbar",
@@ -11198,26 +11165,7 @@
   "b700919b0b439148": "Online",
   "fb50f77a0aa37deb": ["Tet auf ", ["host"]],
   "303f9e0e53a6ce33": ["Aktionen für ", ["environment"]],
-  "380ac33a4ff9f22e": "Umgebungen werden geladen",
   "5db99c0d6e154509": "Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
-  "b5875c7ea9458719": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Lokale Entwürfe für ",
-          ["count"],
-          " Cloud-Umgebung konnten vor dem Abmelden nicht gesichert werden."
-        ],
-        "other": [
-          "Lokale Entwürfe für ",
-          ["count"],
-          " Cloud-Umgebungen konnten vor dem Abmelden nicht gesichert werden."
-        ]
-      }
-    ]
-  ],
   "8895876176426e1e": "DPoP-Schlüsselkoordinate besteht nicht aus 32 kanonischen Bytes.",
   "f45d8b49e274c62e": "Der generierte öffentliche DPoP-Schlüssel ist kein unkomprimierter P-256-Punkt.",
   "ca1fe70966326619": "Das DPoP-Schlüsselpaar konnte nicht generiert werden.",
@@ -11235,8 +11183,6 @@
   "35d3aee0a3844ea9": [["environment"], " von diesem Gerät entfernen"],
   "6e83fbbb615c4c51": "Lange drücken, um von diesem Gerät zu entfernen",
   "607d719bf7cd6933": [["environment"], " aktivieren"],
-  "a35685d9ad9de747": "Verknüpfte Cloud-Umgebungen werden geladen.",
-  "91ca3ba7b2f9d6b6": "Keine weiteren verknüpften Cloud-Umgebungen.",
   "9d3745a1ee266488": [
     ["device"],
     " hat sich über ",
@@ -11278,8 +11224,6 @@
   "30da3cd3e5597bc9": "Was du versuchen kannst",
   "561f8e3097bf9636": ["Details für ", ["environment"], " einklappen"],
   "e3bd74271920fc48": ["Details für ", ["environment"], " ausklappen"],
-  "e5d7d7bfda837f88": "Umgebung erneut verbinden",
-  "c799e4f42463451c": "Umgebung entfernen",
   "9eb2dbf6073def42": "Speichern",
   "2b9745f9017f252d": "Lange drücken, um die Trace-ID zu kopieren",
   "ce40c21be0818962": "Kopiert die Trace-ID",
@@ -11293,47 +11237,22 @@
   "7faad0b047fe4aa9": "QR-Code scannen",
   "5aecefdf7630f733": "Zum Scannen tippen",
   "230a7de3117292db": "Oder das verwaltete Relay verwenden",
-  "5883004554464d02": "Umgebungen schließen",
-  "83a931e05f64c696": ["Mehrere Rechner mit ", ["environment"], " verknüpfen…"],
-  "613383a88d730855": "Mehrere Umgebungen verknüpfen",
-  "9a39c49efb0558f8": [
-    "Es konnte nicht geprüft werden, welche Rechner bereits verknüpft sind, daher kann keiner ausgewählt werden: ",
-    ["error"]
-  ],
-  "ca4c9a2f87404e30": "Rechner",
   "84612fadbee54841": "Verknüpft",
-  "dbc792cc6573e39b": [
-    [
-      "linked",
-      "plural",
-      {
-        "one": [0, " Rechner verknüpft."],
-        "other": [0, " Rechner verknüpft."]
-      }
-    ]
-  ],
   "63f700e941af192e": [
     ["linked"],
     " von ",
     ["total"],
     " verknüpft. Die fehlgeschlagenen bleiben ausgewählt, damit du es erneut versuchen kannst."
   ],
-  "d0b7b6ce548dcd16": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [0, " Rechner verknüpfen"],
-        "other": [0, " Rechner verknüpfen"]
-      }
-    ]
-  ],
-  "b550d04490078bda": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
-  "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
-  "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "78258a630e2c20fe": ["Verknüpft von ", ["environment"]],
   "795a90347cecb382": "Abgelaufen. Verknüpfe es erneut mit einem neuen Kopplungscode.",
   "5b60debdda719afc": "Antwortet gerade nicht.",
+  "afe1882dbca7e073": "Diese Verknüpfung ist schreibgeschützt, daher kann darüber nichts verschoben werden.",
+  "9ea26cfa7184f46d": "Der Ordner dieses Threads ist kein Git-Repository mit einem Commit, daher kann er nicht umziehen.",
+  "9a111e9bff55841d": "Das Projekt dieses Threads gibt es dort noch nicht.",
+  "7fdaf303869712b2": "Mehrere Projekte dort haben dieses Repository. Wähle eines aus.",
+  "1200057ad295f430": "Zum Hinzufügen des Projekts ist eine Verknüpfung mit vollem Zugriff nötig.",
+  "9a9db5fc12d6f163": "Wähle das Zielprojekt für diesen Thread.",
   "03620c7b7897054d": [
     [
       "count",
@@ -11345,7 +11264,6 @@
     ]
   ],
   "b76bd86598f18228": "Erreichbar",
-  "4c6b2d924da2c94d": "Noch keine Umgebungen verbunden.",
   "28494052dfb4647a": [
     "Tippe auf ",
     {
@@ -11356,16 +11274,12 @@
     ", um eine hinzuzufügen."
   ],
   "b745d481a18e6108": "Aus",
-  "c0c0088eed04bdaa": "Versionskontrollanfragen in dieser Umgebung behalten.",
   "66767f7dc1521327": "PRs lesen",
-  "ee277fa06d5b661e": "PR-Daten mit anderen aktivierten Umgebungen teilen.",
   "37db37a785bc7fb1": "Lesen und handeln",
-  "50b9cb99643f1b8c": "Aktionen können weitergehende Versionskontrollberechtigungen nutzen als die ursprüngliche Umgebung.",
   "0598695e3535662b": "Pull-Request-Routing",
   "e91d7f236678f00d": ["Pull-Request-Routing für ", ["environment"]],
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
-  "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
   "98ea6718b81be04d": ["Die Berechtigungen für ", ["environment"], " haben sich geändert"],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "c3aeaa45820bf6e8": "Verstanden",
@@ -11435,7 +11349,6 @@
   "f6709876b351298a": "Dateisuche schließen",
   "8b04579c5177e4c7": "Dateisuche leeren",
   "17b6d4a362afabc4": "Dateien aktualisieren",
-  "a9da278d73fa80ae": "Zurück zum Chat",
   "e9ad5923798dfaa4": "Datei-Navigator ausblenden",
   "73d50a16866a58a6": "Datei-Navigator anzeigen",
   "9888330e39630ded": "Dateien werden geöffnet...",
@@ -11446,15 +11359,12 @@
   "e2428d6c91729176": ["Vollbildvorschau von ", ["name"], " öffnen"],
   "b9743b02c1cb496d": "Das Bild konnte nicht dargestellt werden.",
   "d7b9e42894b5f221": "Bildvorschau wird vorbereitet...",
-  "1ab7e046a358fe79": "Umgebung",
   "8ee720af9d54a762": "Vorschau nicht verfügbar",
-  "39b2599ab56ad7c3": "Diese Datei fehlt möglicherweise, wird nicht unterstützt oder ist in dieser Umgebung nicht verfügbar.",
   "0db4c2630cd8e7d9": "Vorschau wird vorbereitet...",
   "4999654db9f660b2": "Zurück zum Dokument",
   "5957c075ecbc3906": "Vorschau fehlgeschlagen",
   "8f9f08d81a3c0185": "Diese Nachricht hat bereits so viele Anhänge, wie sie aufnehmen kann.",
   "844e7289a3f27db4": "Datei konnte nicht gespeichert werden",
-  "a92fc6af7fae6578": "Datei konnte nicht zum Chat hinzugefügt werden",
   "d2415954f2e65c7a": ["Ordner ", ["path"]],
   "79e71935e7270c07": "Downloadfortschritt der ZIP-Datei",
   "ef8f35e57f70b21c": [
@@ -11480,7 +11390,6 @@
   "875b2caa1031dd9a": "Datei speichern",
   "6df2107ecf71b549": "Zu groß für eine Vorschau",
   "c2907381c6545c71": "Diese Datei konnte nicht gelesen werden",
-  "1bc76534865951ed": "Öffne sie im Datei-Viewer, speichere sie oder füge sie zum Chat hinzu.",
   "98bea7379e80dfb1": [
     {
       "i": 1,
@@ -11505,10 +11414,8 @@
     ["free"],
     " frei, wo Nostreka AI seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
-  "c4664e872a13bbbb": "Threads nach Umgebung filtern",
   "52df2c66071357de": "Threads nach Projekt filtern",
   "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
-  "f046283284b14165": "Öffnet die Umgebungseinstellungen",
   "c9490daa2b447b64": "Entwurf verwerfen?",
   "002002033d8524aa": ["„", ["title"], "“ wird entfernt."],
   "1abf6226cbbaa6cb": "Verwerfen",
@@ -12049,7 +11956,6 @@
   "c7d81854deaeea8d": "Keine Auswahl",
   "d0f53e556b50a470": "Wähle zuerst eine Diff-Zeile oder einen Bereich.",
   "98ba6c0ffc74249f": "Kommentar",
-  "f685b6f885e3b148": "Zurück zum Chat",
   "0bfb32fa43486ac7": "Geänderte Dateien ausblenden",
   "e8ca66826fa1869f": "Geänderte Dateien anzeigen",
   "2801b4df3a4d8ab8": "Diff auswählen",
@@ -12096,21 +12002,12 @@
   "d1df54e97a50d299": [["scope"], ": Erlaubt"],
   "25f9f18dceae075d": [["scope"], ": Nicht gewährt"],
   "b7839c9072cf0aa7": "Route hinzufügen",
-  "9baafd679777cbfd": "Der Host hat die Anmeldung dieses Geräts abgelehnt. Kopple diese Adresse erneut über „Route hinzufügen“.",
   "7b7075fbefa09a51": ["Route ", ["route"], " entfernen"],
   "8b2c656056276495": "Automatisch gefunden",
   "3d4be11b053efa4a": ["Route ", ["position"], " von ", ["count"]],
   "ebecc712208e02ad": [["address"], " · automatisch gefunden"],
   "369d06ab8037283f": "Gilt für die als „In Verwendung“ markierte Route. Andere Routen können andere Berechtigungen haben und wurden nicht geprüft.",
   "27466aeeff56956a": [["environment"], " aktualisieren?"],
-  "c3e3275eb18a9258": [
-    ["product"],
-    " ",
-    ["version"],
-    " installieren. ",
-    ["product"],
-    " startet auf diesem Rechner neu und verbindet sich wieder. Laufende Threads können unterbrochen werden."
-  ],
   "97dc8d17b7903d75": "Aktualisieren",
   "29ae57a173db626e": "Noch keine neuere Version verfügbar.",
   "4e75e24839ff0af8": [["name"], " aus dem Projekt entfernen"],
@@ -12124,12 +12021,9 @@
   "4f1901f7adefdb79": "Inoffizieller Fork von T3 Code. Keine Verbindung zu T3 Tools, Inc.",
   "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
-  "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
   "8c213eeb0e2cd68e": "Cache leeren",
   "2c12a2c23d8a9c52": "Alle Client-Caches leeren?",
-  "e1a3b3c72fc2b1b5": "Dadurch werden Offline-Daten aller Umgebungen entfernt. Verbindungen, Anmeldedaten, Kontodaten und App-Einstellungen bleiben erhalten.",
   "8edd95f4b3296668": "Alle Caches leeren",
-  "e71312b4146fa272": "Umgebungs-Caches",
   "07c08d8848b6b769": [["size"], " leeren"],
   "3a006fac1ccf309d": "Caches leeren",
   "990fbcf67ee6866e": [["size"], " zwischengespeicherte Daten leeren"],
@@ -12137,10 +12031,7 @@
   "ee234513269da311": "Starte die App neu und versuch es erneut.",
   "5b5ace0d962333ba": "Zwischengespeicherte Daten werden untersucht…",
   "256409632e6de6bb": "Keine zwischengespeicherten Daten",
-  "e29224da859cdcd9": "Offline-Cache-Einträge erscheinen hier, sobald Umgebungen genutzt werden.",
-  "0f8f21eb6c71c604": "Das Leeren von Caches entfernt nie Umgebungsverbindungen, Anmeldedaten, Kontodaten oder Darstellungseinstellungen.",
   "66c6b478f21bc67a": "Der Client-Speicher ist vorübergehend nicht verfügbar. Versuch es nach einem Neustart der App erneut.",
-  "d1ea933de69c01dd": "Umgebung aktualisieren?",
   "c83f1bb3e7755ff6": [
     ["product"],
     " ",
@@ -12153,11 +12044,7 @@
     ["version"],
     " installieren. Der Server startet neu und verbindet sich wieder. Laufende Threads können unterbrochen werden."
   ],
-  "cc6d88f9820517a8": "Aktualisiere die Desktop-App auf diesem Rechner.",
-  "41b67c1c5549c994": [["product"], " auf diesem Rechner aktualisieren und neu starten."],
   "3ca016f9b59fd6a9": "Anbieterstatus aktualisiert.",
-  "765b349b61bb515d": "Diese Umgebung ist auf diesem Gerät nicht mehr gespeichert.",
-  "7489306a36fff015": "Verbinde diese Umgebung, um sie zu verwalten.",
   "3acb3ded546dd009": [
     "Version ",
     {
@@ -12172,7 +12059,6 @@
       "v": "v"
     }
   ],
-  "d3284a7eb4a66f1b": "Aktualisiere diesen Anbieter auf dem Rechner der Umgebung.",
   "c44d11fba59128ae": [
     "Drücke lange auf die Senden-Schaltfläche, um für eine einzelne Nachricht die andere Option zu verwenden. Mit einer Hardware-Tastatur halte beim Senden ",
     {
@@ -12205,35 +12091,14 @@
   "968bcc4426330d6d": "Diese Verbindung kann es nicht mehr ändern.",
   "0a024541e6199e37": ["„", ["project"], "“ konnte nicht aktualisiert werden"],
   "fef3136e5ce500e1": ["Diese Verbindung kann keine Projekte in ", ["environment"], " ändern."],
-  "df6cb24194da05fb": "Diese Verbindung kann in dieser Umgebung keine Projekte ändern.",
   "ece74a6a5db59887": ["„", ["project"], "“ konnte nicht entfernt werden"],
   "631cdfb02e12bd33": "Projekt wiederherstellen",
   "ae211d5b43d0bd29": "Blendet das Projekt in der Projektauswahl aus. Threads und Dateien bleiben erhalten.",
   "fbc4eeaff3065c7c": "Gefahrenzone",
   "728196a992e71c49": "Dieses Projekt überall entfernen",
-  "d58cd2a76b084587": "Löscht die Checkout-Einträge des ausgewählten Rechners und ihre Threads. Andere Rechner und Dateien auf der Festplatte bleiben unberührt.",
-  "d99a4e78be52f928": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Löscht ",
-          ["count"],
-          " Checkout-Eintrag und seine Threads auf jedem Rechner. Dateien auf der Festplatte bleiben unberührt."
-        ],
-        "other": [
-          "Löscht alle ",
-          ["count"],
-          " Checkout-Einträge und ihre Threads auf jedem Rechner. Dateien auf der Festplatte bleiben unberührt."
-        ]
-      }
-    ]
-  ],
   "d179fae673996bf1": "Löscht den Projekteintrag und seine Threads. Dateien auf der Festplatte bleiben unberührt.",
   "f6847180c0cc3391": ["Checkout ", ["path"], " entfernen"],
   "82c158f932fbb0db": "Wähle mit dem Filter oben ein Projekt, um Name, Checkouts und Entfernen zu verwalten.",
-  "fa38c677c3af4f00": "Dieses Projekt hat keinen Checkout in den ausgewählten verbundenen Umgebungen. Ändere den Filter oben.",
   "4614a422f1430cd7": "Name",
   "89c5ab924f851b78": "Checkout entfernen",
   "e127a4080352792f": "Verbinden, um Modelle zu laden",
@@ -12245,7 +12110,6 @@
   "ee2a86b9e8fc959c": ["Mit ", ["provider"], " verbinden"],
   "f40cc9d7837350f8": "Blendet die Konto-E-Mail aus",
   "0adc7b8dee7ac46e": "Zeigt die Konto-E-Mail an",
-  "16bc6f6dc21e6167": "Wähle eine verbundene Umgebung.",
   "229961ee1c32a532": "Eingeschränkte Berechtigungen",
   "7cc151a4ae532ee7": "Konfiguriere einen Anbieter mit In-App-Anmeldung in den Einstellungen im Web oder auf dem Desktop.",
   "4072ed310308636f": [
@@ -12261,7 +12125,6 @@
   "f6073c3a3b8a7b7a": "Ein Thread, neue Sitzung",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
   "3fd00c81db91d7e3": ["Filter ", ["number"], " entfernen"],
-  "88811154ed734369": "Keine Umgebungen entsprechen diesen Filtern. Ändere den Filter oben.",
   "a4a6198c6841fb28": "Aufgabe wird gespeichert",
   "2b79cc41a1d0bc6a": "Warte, bis die Aufgabe gespeichert ist, bevor du die Ansicht verlässt.",
   "1019f7f4e0084b01": "Änderungen verwerfen?",
@@ -12270,15 +12133,22 @@
   "a96c8598ac960564": "Änderungen verwerfen",
   "ca125bcb6f054c11": "Verbinde eine Umgebung, um eine geplante Aufgabe zu erstellen.",
   "6736b8861264ef69": "Keine Umgebungen entsprechen den aktuellen Filtern. Ändere die Filter, um eine Aufgabe zu erstellen.",
+  "88c147cddc66dd46": "Automatisch",
   "88371b74f569f3ce": ["Uhrzeit, ", ["time"], " ", ["zone"]],
   "a274f39c481a4760": ["Uhrzeit, ", ["time"]],
   "350a8c37a8518226": "Wiederholung",
   "cc181225a24c3e9a": ["Datum, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Aufgabe aktiviert",
-  "240d74d5b3cc8755": "Webhook-URL kopieren",
-  "79d270b92d8840c2": "Kopiert die URL in die Zwischenablage",
+  "38f008afa171d43f": [["computer"], " ist offline."],
+  "e569bd28a25067a5": [["computer"], ": Aufgaben konnten nicht geladen werden."],
+  "fa8f5a979cbf5831": "Verbinde einen Computer, um seine geplanten Aufgaben zu sehen.",
   "a856c8aadc52ce1a": "Keine Aufgaben in diesem Projekt.",
+  "3bf36e192bed732b": "Keine geplanten Aufgaben. Bitte einen Agenten, eine hinzuzufügen, zum Beispiel: „Prüfe den Build werktags um 9:00 Uhr“.",
   "381a989d1c911bf6": [["title"], " bearbeiten"],
+  "d3b7dea439e48596": "Aus",
+  "e0ba31a8b02bd1a8": "Einschalten",
+  "36b31f08cef700d2": ["„", ["title"], "“ löschen?"],
+  "6e9bee0f33e636f0": "Sie wird nicht mehr ausgeführt. Ihre Threads bleiben erhalten.",
   "8dcb8bfee463ca18": [
     "Filter ",
     {
@@ -12295,20 +12165,9 @@
   "0e2233fb297f7c07": "Intervalle müssen mindestens 1 Minute betragen. Passe dieses Intervall vor dem Speichern an.",
   "5910fee0e62286fd": "Diese Aufgabe lief bisher mehr als einmal pro Minute. Zum Speichern ist ein Intervall von mindestens 1 Minute nötig.",
   "831c6136a8c83755": "Die Uhrzeit verwendet die Zeitzone der Umgebung, die von der deines Smartphones abweichen kann.",
-  "377aa4ea24aa0c3b": "Speichere die Aufgabe, um ihre Webhook-URL zu erhalten.",
   "b10990191d5d5b76": "Signaturprüfung auf Desktop/Web konfiguriert.",
-  "adae883fd7189da7": "Aufgaben werden geladen…",
-  "3c2bc9e956ca3e16": [
-    "Letzte Ausführung fehlgeschlagen: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
-  "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
   "3c65f5fcf5915911": "Gemischt",
   "373a91e6afc23b7b": [
     "Einige Einstellungen werden von ",
@@ -12318,7 +12177,6 @@
     },
     " verwaltet und können hier nicht geändert werden."
   ],
-  "ce2136b36f87b655": "Verbinde diese Umgebung, um ihre Einstellungen zu ändern.",
   "982f001ae8ae0e6c": "Dynamische Workflows zur mobilen App hinzufügen",
   "1b3952af39e1aec8": "Anordnung",
   "68e78f511158f38e": "Halte ein Element gedrückt, um es in eine andere Zeile oder zu „Ausgeblendet“ zu ziehen. Tippe auf den Titel, Branch oder Umgebung, um die Darstellung zu ändern. Der Status eines Threads, etwa „Arbeitet“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
@@ -12327,7 +12185,6 @@
   "c47dc3908b63dd1e": "Auf zwei Zeilen umbrechen",
   "e829707b333ba513": [["item"], " anzeigen als"],
   "7eb7d22f232d5a47": [["item"], " ausblenden"],
-  "51193c00b6c7443c": "Diese Umgebung",
   "8fad9df87dfc16db": "Modelle oder Sprachen suchen",
   "840f960ceb691cbb": "Transkriptionsmodelle schließen",
   "0a70d902051d79b2": "Modellsuche leeren",
@@ -12447,6 +12304,8 @@
   "356b52cd742988fa": "komprimierung im hintergrund",
   "e35396ecf826c594": "Geteilte Inhalte konnten nicht importiert werden",
   "e081de9587c0d7b0": "Die geteilten Inhalte konnten nicht gespeichert werden.",
+  "5f75e74f8b563085": "Wohin damit?",
+  "700d65acb68ba356": "Nachricht an Tet",
   "d7bbfa130e6339e5": "Import abbrechen",
   "839d8b8e4f0ac4ab": "Import konnte nicht abgebrochen werden",
   "801f4cb6cb615722": "Die geteilten Inhalte konnten nicht sicher wiederhergestellt werden.",
@@ -12523,8 +12382,6 @@
   "66f7a4348b77956c": "Dauer",
   "409315b93a11c682": "Einheit der Dauer",
   "5b5b588ee3da3387": "Benutzerdefiniertes Zurückstellen abbrechen",
-  "0ced932c4cb4e668": ["Umgebung wählen, ", ["label"], ", Offline"],
-  "bfb9a8421ee70d25": ["Umgebung wählen, ", ["label"], ", Verbunden"],
   "df5fdc7a4d8c2be3": [
     "auf ",
     {
@@ -12535,40 +12392,18 @@
   "cd33167e7c49cac0": "Diese Aktion braucht einen gespeicherten Thread.",
   "bd011a70a5d3a000": "Pullen fehlgeschlagen",
   "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
-  "bddfc683c21e1362": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
-  "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
   "47d48991411b7be7": "Aktuelle Sitzung behalten",
   "c3b53d05717c10dd": "Versionskontrolle",
   "fc0ae8fa202a4695": "Diesen Thread verschieben",
-  "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
-  "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
   "8ecb601325fea12b": [["title"], " öffnen"],
   "d9209e3f3cade31a": [["title"], " neu laden"],
   "12f0890f800baa7a": "Seite nicht verfügbar",
   "be1da3273ffdb5bd": "Erneut versuchen",
   "e0f996b587701ecd": "Computer verknüpfen",
+  "d22ab0e34d8fba38": "Um diese Verbindung herzustellen, antworte auf deinem Computer.",
   "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
-  "a5df4321e1820773": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
   "9cab5bd6475291cf": "Diese Adresse prüfen",
-  "03ce9bea5f88ddbd": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
-  "890d9af4a3637219": [
-    "Diese App hat keine Adresse für ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", die ein anderer Rechner erreichen kann. Gib die https- oder Tailscale-Adresse ein."
-  ],
-  "b45e9badadee2740": [
-    "Diese Umgebung ist bereits mit ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Umgebungen."
-  ],
-  "e8235ebb43ad7228": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge dann seinen Code hier ein.",
   "328711cef53afae8": [
     "Erstelle einen Link auf ",
     {
@@ -12577,7 +12412,6 @@
     },
     ": Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge den Code dann hier ein."
   ],
-  "f4df93b2da86737f": "Ein Agent von hier bekommt dort ebenfalls nie mehr als seinen eigenen Modus hier. Threads, die er dort startet, können die eigenen Threads, Projekte oder Einstellungen dieser Umgebung nicht ändern.",
   "b82fac2740308147": [
     [
       "term",
@@ -12654,20 +12488,6 @@
     },
     " wurde geschlossen"
   ],
-  "098d1cbd5d4e4e15": "MCP-Apps benötigen eine direkte Verbindung zu dieser Umgebung.",
-  "7989f0baf0758d24": [
-    "Die App ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " benötigt einen neueren ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    "-Server in dieser Umgebung. Aktualisiere den Server, um sie zu nutzen."
-  ],
   "d71d9f0421ae5254": [
     "Die App ",
     {
@@ -12704,18 +12524,6 @@
   ],
   "bfa67bf6b0dd1bdf": "Branch wird gewechselt...",
   "2bc2042ad0d9099f": "Angehängter Thread nicht verfügbar",
-  "e0739762afd0b0ff": [
-    "„",
-    ["title"],
-    "“ ist auf einem anderen Rechner. Wechsle zurück zu seinem Rechner oder entferne ihn aus dem Entwurf."
-  ],
-  "53224e9bbdc3dd86": [
-    "„",
-    ["title"],
-    "“ ist auf einem anderen Rechner. Wechsle zurück zu ",
-    ["owner"],
-    " oder entferne ihn aus dem Entwurf."
-  ],
   "355c1fda8a1cc178": "Aufgabe konnte nicht eingereiht werden",
   "5ed58f4bd714f5b2": "Die Aufgabe konnte nicht im Postausgang gespeichert werden.",
   "e5a6480346fec1d3": "Wähle einen Basis-Branch, bevor du einen Worktree erstellst.",
@@ -12739,9 +12547,6 @@
     },
     " hat kein verfügbares Modell. Installiere dort einen Anbieter oder melde dich an, um eines zu wählen."
   ],
-  "3a3930717d8d73b4": "Dein Entwurf ist auf diesem Gerät gespeichert. Verbinde dich mit einer Umgebung, um ihr erstes Modell zu wählen.",
-  "8110118e77641eb1": "Füge eine Umgebung hinzu, bevor du eine Aufgabe erstellst.",
-  "bcac0eb9a240997a": "Projekte werden aus der gespeicherten Umgebung geladen.",
   "ead55509946ea5e7": "Wähle ein Projekt für das, was du geteilt hast",
   "993aae06fd910ae5": "Wähle ein Projekt für das geteilte Bild",
   "220234895929e582": "Wähle ein Projekt für die geteilte Datei",
@@ -12769,7 +12574,6 @@
   "c8167d85aa7c6334": "Projekt konnte nicht gewechselt werden",
   "37f13f7bf80e0cb6": "Die Reservierung der geteilten Inhalte konnte nicht aktualisiert werden.",
   "65981672e5826f72": "Gespeicherte Entwürfe konnten nicht geladen werden. Versuch es erneut.",
-  "ae2c1e09f2e9ee3a": "Umgebung auswählen",
   "cf13d3cec58613fb": "Kein Projekt",
   "f2114d3e53c54952": "Aufgabe ohne Projekt starten",
   "7299e21472c048ce": "Keine passenden Projekte",
@@ -12780,6 +12584,7 @@
   "bcffa503302c676f": "Ablehnungsgrund (optional)",
   "a8175464e9a87042": "Weitere Genehmigungsoptionen",
   "a5060e6a344b5097": "Der Anbieterprozess für diese Anfrage ist nicht mehr verfügbar. Unterbrich den Lauf oder starte ihn neu, um fortzufahren.",
+  "c605bce648d5fbae": "Der Computer ist offline. Du kannst antworten, sobald er wieder online ist.",
   "72eea7fa7943b0d7": "Diese Verbindung kann nicht auf Genehmigungsanfragen antworten.",
   "87b0fa38f9b4a6f9": "Stoppen",
   "21030a83e247d9e9": "Alle Fragen verwerfen?",
@@ -12940,6 +12745,19 @@
   "0a6a2657fdf33c62": "Von Nostreka AI gesendet",
   "c37f986818531665": "Ausstehende Nachricht bearbeiten",
   "de5331276861cb54": "Nachricht kopieren",
+  "3f4ba7337721a504": "Tet hat das Limit seines KI-Modells aufgebraucht.",
+  "1ab8d3bf43a7bd0d": "Tet hatte das Limit seines KI-Modells aufgebraucht. Das Limit wurde inzwischen erneuert.",
+  "96a976dee4924dae": [
+    "Tet hat das Limit seines KI-Modells aufgebraucht. Es erneuert sich: ",
+    ["time"],
+    "."
+  ],
+  "85d5b8448cd8d03b": "Der KI-Anbieter hat einen Fehler gemeldet.",
+  "c1c0ddd5066c06ab": "Die Verbindung zum KI-Anbieter ist abgebrochen.",
+  "6e2657df09900460": "Tet muss neu beim KI-Anbieter angemeldet werden. Mehr dazu in den Details.",
+  "2528a61a8a7fe282": "Diese Nachricht konnte so nicht verarbeitet werden. Den Grund nennen die Details.",
+  "fe0b8fe06b8a45d9": "Bei Tet ist etwas schiefgelaufen.",
+  "996c4e6c1a06e632": "Tet wurde nicht fertig",
   "6010e2598d1690fb": "Prüfen und verbinden",
   "59a08d97d9d208d4": "Nach 30 Min. online nicht bestätigt",
   "b36893e21dabd822": "Seit 24 Std. offline",
@@ -12992,7 +12810,6 @@
   "11bb30071c8d00e4": "Der Link kann einmal verwendet werden und läuft nach 24 Stunden ab.",
   "f174b5d3c91658f9": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "a87c05459518cd4a": "Auf diesem Gerät wartet noch eine Nachricht auf den Versand. Sende oder verwirf sie zuerst.",
-  "7fa8a4d836b4d075": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
   "195408eb265c7db4": "Dateien schließen",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
@@ -13053,10 +12870,6 @@
   "0492d000917ad57f": "Dein Prompt enthält „ultrathink“ im Text. Entferne es, um diese Option zu ändern.",
   "cd31d4062208981f": "Alle Anbieter",
   "7e1628e78b2e4870": "Optionen",
-  "33b3a991b631fde5": ["Nebenchat ", ["title"], " öffnen"],
-  "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
-  "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
-  "0393de22f4c75ab3": "Nebenchats",
   "7f2677966de2725a": ["Workflow ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Klappt den Workflow ein",
   "b176915355b94aa1": "Öffnet die aktuelle Phase",
@@ -13152,14 +12965,19 @@
     ]
   ],
   "3156e97be5954f86": "Aktueller Worktree",
-  "f7f2709e6c390635": "Rechner konnte nicht gewechselt werden",
   "432b9348e3be0d06": "Der Server konnte die Triage nicht vorbereiten.",
   "d709f5b9ca38b7d9": "Wird gesendet…",
+  "b7e9d96fd0202bad": "Tet hat diese Nachricht abgelehnt.",
+  "e4befe46798de467": "Nicht gesendet: Ein Anhang konnte nicht gelesen werden.",
+  "ae5c594130a957ab": "Zustellung nicht bestätigt",
+  "908d2d99ebaa76da": "Wartet auf die Nachricht darüber",
+  "954cd00dda3832d7": "Waiting to send",
   "55122b5dbc32e6d1": "Anbietererkennung fehlgeschlagen.",
   "346e42415ac6d374": "Frühere Ausgabe nicht angezeigt",
   "fcbb0fb807f28ffe": "Anbieterkonto anzeigen",
   "ee1504893044fff8": "Thread maximieren",
   "97ef817cf428fd96": "Thread schließen",
+  "8e87a705b94895b2": "Running",
   "d6b473a058bd2034": [
     [
       "count",
@@ -13201,7 +13019,6 @@
   "7336a471cd8ee1a0": "Thematisch ähnlich",
   "2901319785f41e37": [["title"], " verwerfen"],
   "6ca37631ec036fbf": "Öffnet den Entwurf im Eingabefeld für neue Aufgaben. Nach links wischen zum Verwerfen.",
-  "2e185af8a72e4ed3": "Wird gesendet, sobald die Umgebung wieder verbunden ist. Öffnet die Aufgabe zum Bearbeiten. Nach links wischen zum Löschen.",
   "acc03b4574ee55a1": "Ausstehend",
   "8006e6f0f5eca085": ["Issue ", ["key"], " öffnen"],
   "aa39617918698ec0": [
@@ -13266,8 +13083,8 @@
   "24eea689f67a94a3": "Workflow gestartet",
   "bb2de4c542ba09b3": "Dieser Thread wurde gelöscht oder ist nicht mehr verfügbar.",
   "9ec134e05179b9f0": "Unterhaltung konnte nicht geladen werden",
+  "fbdbedee4db9ba04": "Die Unterhaltung erscheint hier, sobald die Verbindung wieder steht.",
   "26e3b5867302b070": "Nachrichten nicht zwischengespeichert",
-  "c090d9a671e29ce6": "Verbinde diese Umgebung erneut, um die Unterhaltung zu laden.",
   "b93a0fc300745519": "Nachrichten konnten nicht synchronisiert werden",
   "31bba4f1e8eedc76": "Nachrichten werden synchronisiert…",
   "df4264a13829e7f0": "Nachrichten werden geladen…",
@@ -13284,6 +13101,16 @@
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
   "2dc9aa6d357cd5bd": "Eingereihte Nachricht entfernen",
+  "1d2c7abf14acf37f": ["„", ["project"], "“ wird auf ", ["machine"], " hinzugefügt."],
+  "6c0ec08a2f27e473": [
+    "„",
+    ["project"],
+    "“ (",
+    ["repository"],
+    ") wird auf ",
+    ["machine"],
+    " hinzugefügt."
+  ],
   "8354df41546ca2a0": [
     [
       "term",
@@ -13416,7 +13243,6 @@
     },
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
   ],
-  "726ece0c7139ce8a": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -13462,7 +13288,6 @@
   "ee01a488c3181a26": "Nutzung wird geladen…",
   "76e9afff0ee7238b": "Nutzung wird aktualisiert…",
   "ce252445ae0cc578": "Nutzung ist aktuell",
-  "a271445be61b4592": "Nutzungsumgebungen filtern",
   "f1c45cccbcfd7a51": "Kosten pro Stunde",
   "68fe54fc4a6d82fb": "Verarbeitete Tokens pro Stunde",
   "49d64133cd934a93": "Kosten pro Tag",
@@ -13477,14 +13302,6 @@
       }
     ]
   ],
-  "6ae2efb2b48d3ff6": [
-    "Einmal gezählt über Umgebungen mit gemeinsamem Transkriptverzeichnis:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d1c32e217a2344a5": "Anbieter-Transkripte werden gescannt…",
   "49c4cd88ca4d260a": "Keine Aktivität in diesem Zeitraum.",
   "a3edb5a4f8bb2dce": "Fehler der Spracheingabe schließen",
@@ -13495,7 +13312,6 @@
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
-  "329a662ed9630e71": "Aktualisiere Nostreka AI, um in einer Umgebung zu transkribieren.",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "5609160185fd6322": [
     "gefragt",
@@ -13611,29 +13427,15 @@
   "ea59a37d51ad7dd7": "Anweisungen zur Branch-Benennung",
   "2bc57a197d6e6d26": "Anweisungen an den Prompt für die Namensgebung anhängen.",
   "e476c7992bc7bd3e": "Datenbankspeicher zurückgewinnen",
-  "60edca873aeab5aa": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
   "4bc26e3e2f357d11": [["size"], " GiB"],
   "288deff2475e5b17": ["Issue-Tracker · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
   "640ef61ba6165793": [["item"], " neu anordnen"],
-  "cad1b4daa85f3b10": "Umgebungen und Projekte der Einstellungen filtern",
-  "2cc08647bf57a097": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Umgebung"],
-        "other": [["count"], " Umgebungen"]
-      }
-    ]
-  ],
-  "02696cd6db3aca1f": "Alle verbundenen Umgebungen",
   "a5e29a3587e3625c": [["project"], " · Archiviert"],
   "5b447cf6a1f6c98e": "Rechtsdokument schließen",
   "911df238f32f635f": "Rechtsdokumente im externen Browser öffnen",
   "e41992e7a0c790d7": [["document"], " konnte nicht geladen werden"],
   "7ea577074766295f": "Im Browser öffnen",
-  "84dd53f770598d36": "Umgebungsstandards für dieses Projekt verwenden",
   "0c6a492b49c4667c": [["provider"], " verwalten"],
   "bd8c6798c25a4b73": ["Versionskontrollanbieter · ", ["environment"]],
   "c73b6841a79e2e6d": [
@@ -13780,8 +13582,6 @@
   "a91876ba6f77c9da": "Der Rechner konnte nicht abgelehnt werden.",
   "9d4f6d521e23b390": "Der Rechner konnte nicht abgelehnt werden:",
   "92ec6fee3f2afee1": "Melde dich bei T3 Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
-  "53d86c6c1d6bd54c": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
-  "ed5a32eddd489a9d": "Warten auf die Verbindung des Rechners",
   "60886391b6fa0380": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
@@ -13842,7 +13642,6 @@
   "5ad6230195833b32": [["environment"], " loslösen"],
   "d386d27d93fd803a": [["environment"], " anheften"],
   "3f48a92617b7e6ce": "Angeheftet",
-  "f505b62311ba6476": "Andere Umgebungen",
   "3b4b7b3a42fdd919": [["title"], " loslösen"],
   "d026e4c5624bd14c": [["title"], " anheften"],
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
@@ -13932,9 +13731,7 @@
   "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
   "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
   "394673f8222519ae": "oder füge einen API-Schlüssel ein",
-  "e26f668651d90a25": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
   "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, und versuchen Sie es dann erneut.",
-  "d36051f565e7adbe": "Das Modell konnte nicht heruntergeladen werden. Prüfen Sie die Verbindung und den Speicherplatz der Umgebung.",
   "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuchen Sie es erneut.",
   "60558c23fb38674e": [
     ["environment"],
@@ -13957,15 +13754,13 @@
     " gesendet, abgerechnet über dessen API-Schlüssel. Der Schlüssel wird mit dem Diktat geteilt."
   ],
   "2c4482a559531ded": "Der API-Schlüssel konnte nicht entfernt werden.",
-  "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über Ihre ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn Sie den Thread verlassen.",
   "261386581f512a13": "Sprachanbieter",
-  "38a217dd7e45602f": "Nicht verfügbare Umgebung",
   "dae732e30148d98c": "Aus",
   "16686b85fec51704": "Systemstimmen",
   "1b2183fa95a0b204": [["provider"], " über ", ["environment"]],
-  "53e6bb4bce806746": "nicht verfügbare Umgebung",
   "b4ce3aedbbaf7da7": "Modell",
   "0bd010593ad7eac7": "Modell auswählen",
+  "305938e662f4fc54": "Dieser Link konnte nicht geöffnet werden",
   "19e2a9ff13a49122": "Stimme",
   "3a00471c7a24c9ca": "Standard",
   "b971c34c2a6001c1": "Geschwindigkeit",
@@ -13974,7 +13769,6 @@
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
   "70eae29b07bd0a1a": "Das ist Nostreka AI. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
-  "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
   "f3df412f1662e110": [["percent"], " % heruntergeladen"],
   "693ea2b78c273b2a": "Installiert",
@@ -13996,7 +13790,6 @@
     ["environment"],
     " für Diktat oder Vorlesen nutzen, verlieren den Zugriff."
   ],
-  "3676d2dcea905d5c": "In einer Umgebung",
   "b41f90384de12038": ["Cloud über ", ["environment"]],
   "5022f68899d7f68b": "Sprachmodelle suchen",
   "191adbb054026bc0": "Vorlese-Stimme",
@@ -14594,6 +14387,8 @@
   ],
   "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
   "a8085dafb74a001e": "Connect a computer to send",
+  "ea30f28ce93e6875": "Dieser Computer ist offline. Wähle zum Senden einen anderen.",
+  "9f3e471a74d1d963": "Alle Computer sind offline. Du kannst senden, sobald einer wieder online ist.",
   "524eb5c3904fdee3": "Space für diesen Thread",
   "bb3d45845cb2f870": "Persönlich",
   "bc6d7c6f8a892c2c": "Computer",
@@ -14640,6 +14435,7 @@
   "ed3e38074ae85052": "Rückgängig machen nicht möglich",
   "c20663d7a824c30d": "Die Datei wurde nach dem Speichern geändert und deshalb behalten.",
   "c40a4193fd222473": ["In ", ["space"], " gespeichert"],
+  "b67b5daaa7da3446": "Das wartet nicht mehr auf dich.",
   "cc3effa80e56972e": "Nur in der Cloud",
   "0355c31542690d58": "Dateien bereits vorhanden",
   "797214b052e45d64": "Alle überspringen",
@@ -14677,6 +14473,11 @@
   "37b69763e3a5e2ba": "Aufgabe wird gestartet…",
   "8654be2ea857e6fc": "Details werden geprüft…",
   "79c76abeed1d8415": "Wartet…",
+  "2634961c15340650": "Was steht heute für mich an?",
+  "6222398ca22bd986": "Erinnere mich morgen um 9, beim Zahnarzt anzurufen",
+  "53e9adccb1cc8d28": "Finde ein Restaurant für vier Personen am Samstag",
+  "0ae74a391893d242": "Hallo, ich bin Tet. Wobei kann ich dir helfen?",
+  "c33c68a0657ac0f2": "Fügt diesen Text in deine Nachricht ein",
   "658c1f27d6120ed9": "Die Aktion konnte nicht bestätigt werden. Versuche es erneut.",
   "c9b52596d9e065c0": "Überspringen",
   "6295866f8b0eadd0": "Antwort einklappen",
@@ -14714,14 +14515,15 @@
   "57ac536acf916851": ["Im Hintergrund · ", ["topic"]],
   "a4d91bc0a1e947e0": "Nostreka Connect",
   "3bff4a8f46aeb986": "Load older messages",
-  "7566f56ca0c89f26": "Cancel queued message",
+  "2e0e7ed67dee0e55": "Diese Unterhaltung ist auf dem Telefon gerade nicht verfügbar. Du kannst trotzdem schreiben. Deine Nachrichten werden gesendet, sobald Tet erreichbar ist.",
+  "5fd3e9d8430ef53c": "In der Warteschlange",
+  "cb596e78f3dc98a4": "Zurückziehen und bearbeiten",
+  "de4977dbf0ee93d5": "Zurückziehen",
   "dc726e325c4d21e3": ["Warten auf dich · ", ["count"]],
   "931f4e1421b18997": ["In Arbeit · ", ["count"]],
-  "96411ec835a228a5": ["Wartet auf Versand · ", ["message"]],
-  "83905fcc2d3a9d62": "Message Tet",
+  "83905fcc2d3a9d62": "Nachricht an Tet",
   "d7d74ac6a9f96f6a": "Stop",
   "657b168f14379fa5": "Zu Threads hinzufügen",
-  "a30cf22729b62ba6": "Queue",
   "d1520ad6c3f37994": "Unterhaltung",
   "97cb2c664970af83": "Vorgänge und Prüfungen",
   "cecc02ad14eebbf9": "Gedächtnis",
@@ -14740,21 +14542,23 @@
   "803d0320ef61606f": ["Eingabe: ", ["input"]],
   "f19371e233ca636e": ["Ausgabe: ", ["output"]],
   "65b18ad3bdc702fc": ["Nicht gezählt: ", ["runs"]],
+  "ec441fc117578b99": "Etwas wartet auf dich",
   "a0e99fcb73a5e9cb": ["Tet, wartet auf dich: ", ["count"]],
-  "cc61c0e08d01bcfe": "All",
-  "cf89c8609f7d9be1": "Questions",
-  "8e87a705b94895b2": "Running",
+  "cc61c0e08d01bcfe": "Alle",
+  "cf89c8609f7d9be1": "Fragen",
   "5b9154fee8724f8e": ["Nach Space filtern, ausgewählt: ", ["count"]],
   "7d29db2efa6a312f": "Nach Space filtern",
   "b13d4eab309d1053": "Alle Spaces",
   "c622afd991021d67": "Reconnect to refresh cached threads.",
   "0f5b427987aa98b9": "Draft",
   "a4758da622191505": "No questions",
-  "7bdb30c106f8f080": "No running threads",
+  "bc4a8040fe52e7c0": "Keine Threads in Arbeit",
   "53a8473c6782e4a9": "No threads",
-  "a400c4040bb2a105": "Approval",
+  "a400c4040bb2a105": "Genehmigung",
+  "a8841b3bc762b1bd": "In der Warteschlange",
+  "1a846a733dc84c82": "In Arbeit",
   "cd510d9826cff631": "Frage",
-  "33db9717f03232b4": "Unread",
+  "33db9717f03232b4": "Ungelesen",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
   "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
@@ -14775,16 +14579,14 @@
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send",
   "f30090ace401e20e": "Tet hat diese Anfrage abgelehnt.",
   "bf4b7b4140ce4a28": ["Gesendet → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Wird gesendet… → ", ["recipients"]],
-  "a77fe3daa382b75b": "Zustellung prüfen",
-  "7b4d5ff5d7450e94": "Noch keine Zustellbestätigung.",
-  "762bfaea14ee061e": "Entwurf behalten",
-  "fd63da44fea15141": "Keine weiteren Sendeversuche für diese Nachricht?",
-  "e95395a085612abe": "Dein aktueller Entwurf bleibt hier. Tet hat die Nachricht möglicherweise schon erhalten. Wenn du sie erneut sendest, könnte sie doppelt ankommen.",
   "2548a980fdaae9bb": "Der Entwurf konnte nicht gespeichert werden.",
+  "a057e18e402372c6": "Diese Nachricht nicht mehr senden?",
+  "ba6c7c7d2167c34a": "Tet hat sie vielleicht schon. Wenn du sie erneut sendest, könnte sie doppelt ankommen.",
+  "008aab83ad96acee": "Tet bearbeitet diese Nachricht bereits.",
+  "5197988778d81078": "Zurückziehen nicht bestätigt. Sieh in der Unterhaltung nach, bevor du erneut sendest.",
   "b52a00496e738bba": "Dieses Gerät lädt noch seine Nostreka-Connect-Anmeldung",
   "30963e2f7193ae31": [["host"], " verwendet eine ältere Nostreka-AI-Version"],
   "0dee47e8740a5166": ["Nostreka Connect ist für ", ["host"], " nicht aktiviert"],
@@ -14853,14 +14655,15 @@
     " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei Nostreka Connect ab und wieder an."
   ],
   "a616cfead89d0c53": "Wird entfernt, wenn du dich von Nostreka Connect abmeldest oder das Konto wechselst.",
-  "31e84ab7d3cfd6d3": "Alle Computer sind offline. Verbinde dich erneut, um die gespeicherten Threads zu aktualisieren.",
-  "27d1046c3f9b5881": [
-    "Offline · ",
-    ["computers"],
-    "\nVerbinde dich erneut, um die gespeicherten Threads zu aktualisieren."
-  ],
   "d8072d71df885321": "Anmeldung konnte nicht abgeschlossen werden",
   "1392046079c7eb11": "Starte sie unter „Integrationen“ erneut.",
+  "478622a036d1b6fc": "Tets eigene Unterhaltung bleibt auf dem Computer, auf dem Tet läuft.",
+  "c3e174b8cb224854": "Tet muss online sein, bevor dieser Thread umziehen kann.",
+  "8385d41296bbfa29": "Dieser Thread gehört zu einem anderen Space als Persönlich. Aktualisiere Nostreka AI auf seinem Computer, um ihn zu verschieben.",
+  "029209874f0cd1d8": "Die Verknüpfung mit diesem Computer ist abgelaufen.",
+  "d5844517e34fbba1": "Der Space des Threads hat sich geändert. Versuche es erneut.",
+  "ad5b5326c715e82e": "Tet konnte den Thread nicht in seinem Space halten, daher wurde er nicht verschoben. Versuche es erneut.",
+  "5873d8bcd89ada88": "Aktualisiere Nostreka AI auf dem Computer, auf dem Tet läuft, um diesen Thread zu verschieben.",
   "08262e0f065292dc": "Anfrage an Tet konnte nicht gesendet werden",
   "d1d1a52cef61e4ec": "Standard",
   "88cafa68ab0ac340": "Komplex",
@@ -14901,6 +14704,50 @@
   "9de0d7b463c9da3d": "Gestartet. Das Ergebnis kommt in deiner Unterhaltung mit Tet an.",
   "84b87d3f0e6be617": "Jetzt ausführen",
   "a51e035ce74eef1f": "Behalten",
+  "a0f4875917c0e4a5": "Pausiert",
+  "1415483bdcb2868c": "Aktiv",
+  "9abf23002b0d4b90": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "täglich",
+        "one": ["alle ", ["count"], " Tag"],
+        "other": ["alle ", ["count"], " Tage"]
+      }
+    ]
+  ],
+  "bb9b1f1cf708cab8": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "stündlich",
+        "one": ["alle ", ["count"], " Stunde"],
+        "other": ["alle ", ["count"], " Stunden"]
+      }
+    ]
+  ],
+  "62af98cd908f323d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "jede Minute",
+        "one": ["alle ", ["count"], " Minute"],
+        "other": ["alle ", ["count"], " Minuten"]
+      }
+    ]
+  ],
+  "b72e4092f7de1f9e": ["bis ", ["date"]],
+  "04479cc2ac5ad970": "bis zur nächsten stabilen Version",
+  "89651ed7908f2059": "bis du sie beendest",
+  "031994b0b8355442": "Diese Quelle wurde getrennt oder geändert. Bitte Tet, die Beobachtung neu einzurichten.",
+  "9788a55b21044926": "Hintergrundarbeit ist aus, daher prüft Tet das gerade nicht. Du kannst sie unten einschalten.",
+  "679f4da77b109949": "Die letzte Prüfung ist fehlgeschlagen. Tet versucht es erneut.",
+  "6de71462b10f7fdc": "Diese Beobachtung wurde inzwischen geändert. Prüfe die aktuelle Version und versuche es erneut.",
+  "7d6b3dba77583c9e": "Beobachtung beenden",
+  "bdea01d9c56f9840": "Beobachtung beenden?",
   "613af07c8a76e2ec": "Ruhezeiten",
   "72894e656164ec2d": "Ruhe ab",
   "74b49bed2a2c8e5c": "Ruhe bis",
@@ -14922,7 +14769,6 @@
   "4e2835fd9381ef4c": "Suchen",
   "97d70d35747e2ca3": "Weiter",
   "89557b8aa4f774f6": "Nicht von Nostreka geprüft",
-  "61e7a8be831789b8": ["Der Host weicht vom Herausgeber ", ["publisher"], " ab."],
   "41ad76750e13df11": "Token",
   "c9e2c76df2d0502e": "Die Ruhezeiten konnten nicht gespeichert werden. Versuche es erneut.",
   "4c1c45ecfe1cb7fb": "Gedächtnis, Ideen und die Prüfungen, um die du bittest, laufen auf Tets Modell, auch wenn du nicht da bist. Das verbraucht etwas von deinem Modelllimit. Erinnerungen und wiederkehrende Aufgaben funktionieren immer.",
@@ -14937,7 +14783,7 @@
   "07df0779037164d6": "Die Erinnerungen konnten nicht aktualisiert werden. Diese Liste ist möglicherweise veraltet.",
   "3a57223c77660ffd": "Die Erinnerungen konnten nicht geladen werden.",
   "5368f5f1ecae32af": "Erinnerungen erscheinen hier, sobald Tet wieder online ist.",
-  "c8edc23ef2989194": "Bitte Tet, dich an etwas zu erinnern oder etwas regelmäßig zu erledigen.",
+  "97162e122d46b252": "Bitte Tet, dich zu erinnern, etwas regelmäßig zu tun oder etwas im Auge zu behalten.",
   "e3150fb5208e561d": ["Als Duplikat von #", ["issue"], " schließen?"],
   "e49d36f91b21c196": "Als erledigt schließen?",
   "c49fd8bcb2fb07e7": "Als veraltet schließen?",
@@ -14948,10 +14794,13 @@
   "eba5e2c9de2701ef": "Kläre das mit Tet oder in der Aufgabe am Computer.",
   "3c7359bdff2d482a": "Diese Aufgabe konnte nicht geöffnet werden.",
   "ef5edd2b47698b04": "Wartet auf deine Antwort",
+  "f4a266f785f7eb3d": [["name"], " erfordert deine Anmeldung"],
   "d81f6014f087f036": "Tet hat eine Frage an dich",
   "f40b14a83f1f3e4d": "Privat · Öffne diesen Space zum Antworten am Computer.",
   "3c88120e5780e8e2": "Privat",
+  "671311cb01289099": "Integration",
   "71f4288f56a6b9dc": "Entscheidung",
+  "69c9e48badc32b7b": "Anmelden",
   "d1f4d7591991e81a": "Angeheftet",
   "b46bc318d6244cac": "Einige Aufgaben fehlen möglicherweise.",
   "6714a9994f70671e": "Die ganze Unterhaltung wird mit ihren Anhängen verschoben. Gespeicherte Dateien bleiben in ihren Spaces.",
@@ -14961,6 +14810,7 @@
   "f10883af9e20ca07": "Verschieben",
   "b8532cd3f7a9f189": "Die Unterhaltung oder der Zugriff darauf hat sich geändert. Prüfe das Verschieben erneut.",
   "6ff11aa2c25e093a": "Warte mit dem Verschieben, bis die Unterhaltung fertig ist.",
+  "b3890d3cce275034": ["Hintergrundbefehle (", ["count"], ")"],
   "2a8a775041a05483": "Als gelesen markieren",
   "03f87597b7c94633": "Verschieben nach…",
   "151baa0070a01896": "Warte, bis der Durchgang fertig ist",
@@ -14976,6 +14826,17 @@
   "2f0785ddbef95e07": "Dokumente",
   "1e556ef03d075920": "Noch keine Dokumente.",
   "5ff35c2b2ad332f7": "Leere Datei",
+  "1f6eae584ec5265c": "Der Agent wartet auf diesen Befehl",
+  "546c5ff58478c133": "Computer offline. Verbinde dich erneut, um Befehle zu prüfen oder zu stoppen.",
+  "8fee98dd4b470e55": "Aktualisiere Nostreka AI auf diesem Computer, um Befehle zu stoppen.",
+  "32c87eda8f43f718": "Kann nicht einzeln gestoppt werden. Um alle Befehle zu stoppen, schließe den Thread über das Tab-Menü am Computer ab.",
+  "06426329c3aeebda": "Gestoppt",
+  "938e3f26fb5fdb79": "Bereits beendet",
+  "7d4bd7fd29205709": "Stopp wurde nicht bestätigt. Zum Prüfen nach unten ziehen.",
+  "6eb63e0cca3e049f": "Befehl nicht verfügbar. Zum Wiederholen nach unten ziehen.",
+  "fe4d9696e892d866": ["Ports ", ["ports"]],
+  "8803e1fe18742efc": "Läuft",
+  "0d7e6272f140f6bd": "Stoppen",
   "9700c9049eca60f7": "Verknüpfte Threads",
   "cf6824cf21ab1243": "Einige Threads sind nicht verfügbar.",
   "297f415036fbc412": "Verlauf",
@@ -14991,7 +14852,6 @@
   "0475363ab0dea4b0": "Neu",
   "ac74882bc491df69": "Unbestätigt",
   "f09874243726ccd8": "Korrigierte Information",
-  "85f7d776299ca69c": "Tet erhält die Korrektur im Chat.",
   "b2c564c1bed29b93": "Korrektur senden",
   "c61ea28d51a4bf6a": "Quelle vorübergehend nicht verfügbar.",
   "305ed6de28550f37": "An Tet gesendet. Warte auf die Aktualisierung des Gedächtnisses.",
@@ -15000,6 +14860,15 @@
   "d95195a20528499e": "Korrigieren",
   "323a1513e37d3556": "Dieses Gerät wurde gesperrt.",
   "2a7e5f2f2050bbbc": "Der Zugriff von diesem Gerät wurde widerrufen.",
+  "67d2a63f7e9cb961": "Läuft gerade",
+  "c51632ecd6bb3923": "Wartet auf ihren Thread",
+  "0564703736dd0c4e": "Noch nie ausgeführt",
+  "219facabbd835412": ["Letzte Ausführung fehlgeschlagen · ", ["date"]],
+  "d60afe014a15f00c": ["Letzte Ausführung erfolgreich · ", ["date"]],
+  "adce2abb9de9112d": ["Du bist offline · gespeichert vor ", ["time"]],
+  "a81e4a88ae744357": "Du bist offline",
+  "465e8077a8c8993a": [["computer"], " schläft · gespeichert vor ", ["time"]],
+  "232332b174976f07": [["computer"], " schläft"],
   "beed55f0aeddeb10": "Relay-Limit erreicht",
   "254fdf284fcc98e3": ["Relay-Limit erreicht bis ", ["time"]],
   "c5cb73cf301cea74": "Direkt",
@@ -15065,5 +14934,443 @@
   "1c4d1a7ae7db0cec": "Zurück zu Tet",
   "c7278fe7aa192001": "Die Unterhaltung hat sich geändert. Öffne sie vor dem Senden erneut.",
   "fe84ec9b0299a2e9": "An Agent senden",
-  "4bffb36b35a74d00": "An Helfer senden"
+  "4bffb36b35a74d00": "An Helfer senden",
+  "36c258eec7481a28": "Computer schläft",
+  "b019cd43ab26c8be": ["Nichts gefunden in ", ["space"]],
+  "319986eaba54af67": "Erneut verbinden",
+  "28d8001318e60084": "Einige Threads sind gespeicherte Kopien.",
+  "c5e2d8faee2641e3": "Neu",
+  "433b150a6fee4977": "Entwurf löschen?",
+  "380e51464fa1ef66": ["In ", ["space"], " suchen"],
+  "f308027f3cb66bcf": "Nichts Neues",
+  "827c122075400c43": "Alle Spaces durchsuchen",
+  "5aa16c3b381fe518": "Bei Nostreka anmelden",
+  "5f67a89909e33eee": "Anderer Server",
+  "9afea5ad89c3b036": "Fleet nutzt ein eigenes Passwort, das du am Computer festgelegt hast.",
+  "8cc9979bdf822e67": "Hier hält Tet Notizen über dich und deine Arbeit fest.",
+  "92e11ca37a5c908a": "Einige Umgebungen wurden aktualisiert",
+  "2b90687e3d324024": "Umgebungsweite Einstellung. Wähle „Alle Projekte“, um sie zu ändern.",
+  "33eabb777baf62ac": "Wähle unter „Transkribieren auf“ eine Umgebung, um ihre Modelle und ihren Cloud-Anbieter zu verwalten.",
+  "542c426f19d70b10": "Computer",
+  "2092fb51c5797d25": "Threads",
+  "f4ba3d609c3d47a9": "Mobile Steuerung für deine laufenden Coding-Umgebungen",
+  "7c287d655f9485bd": "Verbinde dich erneut mit der Umgebung und versuche es noch einmal.",
+  "b1a19387b01ecc6b": "Umgebung",
+  "8f80b03bc7d7b2ca": "Einige Anhänge konnten nicht kopiert werden. Verbinde dich erneut mit der Quellumgebung und kopiere sie noch einmal.",
+  "58840466d8a9fcca": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["titles"], " ist auf einem anderen Rechner."],
+        "other": [["titles"], " sind auf einem anderen Rechner."]
+      }
+    ]
+  ],
+  "764519f81b67b8f3": ["Melde dich bei ", ["product"], " an, um diese Umgebung zu verbinden."],
+  "555900fbe0482624": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
+  "f941b2d09f53c61b": "Minimal",
+  "864a3c4e018e6a72": "Niedrig",
+  "1385dbf1d12edecf": "Mittel",
+  "b8a476b047eed214": "Hoch",
+  "adffaa90203ef680": "Sehr hoch",
+  "f27927b45aca6c54": "Extra hoch",
+  "6c68a9e2032f2de1": "Maximal",
+  "e55b6868eba798d4": "Sitzung",
+  "b3f11f03195b5d6b": "Wöchentlich",
+  "fe010c43122bc82a": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
+  "4ea48a60a61ad715": "Die Umgebung ist nicht verbunden.",
+  "27f3610c68fd9726": "Erneut mit der Quellumgebung verbinden",
+  "71e8c57201143a5a": "Zum Chat hinzufügen",
+  "3cd76a24575abcd0": "Die Anfrage an die Umgebung ist fehlgeschlagen.",
+  "c9cc1df2c675fe2c": "Diese Umgebung konnte keine Nutzung melden.",
+  "8df45972ff345b56": "Kopplung mit der Umgebung fehlgeschlagen.",
+  "d38a0309ffd24c4f": [
+    "Eine eingereihte Nachricht kann nicht in einen Nebenchat verschoben werden. Entferne ",
+    ["side"],
+    " oder ",
+    ["btw"],
+    ", um sie zu speichern."
+  ],
+  "a5cdfa6b93f55562": "Nebenchat nicht gestartet",
+  "e89b0b85238e31b9": "Nebenchat konnte nicht gestartet werden.",
+  "84aaa808737edb2d": "Nebenchats können keine Nebenchats starten.",
+  "473609a67c3a6a89": "Subagenten-Threads können keine Nebenchats starten.",
+  "f154afe7460a62da": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
+  "67c3ea4b1a125fc4": [
+    "Aktualisiere den ",
+    ["product"],
+    "-Server dieser Umgebung, um Nebenchats zu nutzen."
+  ],
+  "8081c19a5f3950df": "Nebenchats sind nach der ersten Nachricht verfügbar.",
+  "478789dfd41d0ba4": "Verbinde dich erneut mit dieser Umgebung und versuch es noch einmal. Die Datei wurde möglicherweise verschoben oder gelöscht.",
+  "26f3480c2c08d24e": [["label"], " für ausgewählte Umgebungen ausschalten"],
+  "824d21379d9dcd50": [["label"], " für ausgewählte Umgebungen einschalten"],
+  "83a7c2c0b9be88ce": "Verbinde dich erneut mit dieser Umgebung und öffne das Video noch einmal.",
+  "274355ff64e54487": "Umgebung",
+  "b41c331e472bbc3b": "Alle Umgebungen",
+  "9af24e25df4d3513": "Versuch eine andere Suche oder Umgebung.",
+  "89b5d969f527bbf7": "die Umgebung",
+  "85f4f95206daa0ea": "Rechner konnte nicht hinzugefügt werden",
+  "e6fbc5919e0c92ce": "Rechner konnte nicht abgelehnt werden",
+  "a5945eb302fd545a": "Rechner, die beitreten möchten",
+  "cde87a65cfbd0356": "Rechner hinzufügen",
+  "a4787e6d88861a76": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
+  "a4f837dce2f1def2": "Warten auf die Verbindung des Rechners",
+  "78c68f160d9723d0": "Umgebungen werden geladen",
+  "9d72511470688459": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Lokale Entwürfe für ",
+          ["count"],
+          " Cloud-Umgebung konnten vor dem Abmelden nicht gesichert werden."
+        ],
+        "other": [
+          "Lokale Entwürfe für ",
+          ["count"],
+          " Cloud-Umgebungen konnten vor dem Abmelden nicht gesichert werden."
+        ]
+      }
+    ]
+  ],
+  "c315857c2c4f15be": "Das Relay hat Anmeldedaten für eine andere Umgebung zurückgegeben.",
+  "3c4a26349869cd3b": ["Die Umgebung meldete HTTP ", ["status"], "."],
+  "631bbf9adfe35e37": "Die Live-Aktivitätseinstellung der Umgebung konnte nicht geändert werden.",
+  "134bbc1efe991472": [
+    "Die Live-Aktivitätseinstellung der Umgebung konnte nicht geändert werden: ",
+    ["detail"]
+  ],
+  "f63d1756ddb80f44": "Der Nachweis für die Umgebungsverknüpfung konnte nicht abgerufen werden.",
+  "a2cc92ad9aa7d250": [
+    "Verknüpfungsnachweis der Umgebung konnte nicht abgerufen werden: ",
+    ["detail"]
+  ],
+  "7a6279dd17fc2f24": "Der Relay-Zugriff der Umgebung konnte nicht konfiguriert werden.",
+  "faa62cc60fd9bac4": ["Relay-Zugriff der Umgebung konnte nicht konfiguriert werden: ", ["detail"]],
+  "2b5e0ea86ffa0009": "Verknüpfte Cloud-Umgebungen werden geladen.",
+  "4736e5cc65a1a87a": "Keine weiteren verknüpften Cloud-Umgebungen.",
+  "537aa931d90f2f9b": [
+    "Neues Gerät bei ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung"],
+        "other": [["count"], " Umgebungen"]
+      }
+    ],
+    " angemeldet"
+  ],
+  "15ebbf0e3e41a4af": "Umgebung konnte nicht aktualisiert werden",
+  "08eaecdf145c773e": "Die Umgebung konnte nicht aktualisiert werden.",
+  "cbe97a247d102d35": "Umgebung erneut verbinden",
+  "7d00a260fbbed5a3": "Umgebung entfernen",
+  "94d864006f599364": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
+  "cfc7684063df4614": "Umgebungen schließen",
+  "a4857e40d0a1b581": [
+    [
+      "linked",
+      "plural",
+      {
+        "one": [0, " Rechner verknüpft."],
+        "other": [0, " Rechner verknüpft."]
+      }
+    ]
+  ],
+  "60984bdd4e49c5f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " Rechner verknüpfen"],
+        "other": [0, " Rechner verknüpfen"]
+      }
+    ]
+  ],
+  "23b2372b335075a4": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
+  "8cf02df89af2780f": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
+  "9411a8779df622d7": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
+  "90959195d608e267": "Noch keine Umgebungen verbunden.",
+  "8fbecee9625ac864": "Versionskontrollanfragen in dieser Umgebung behalten.",
+  "4ea312d4259d53e3": "PR-Daten mit anderen aktivierten Umgebungen teilen.",
+  "e15d10f06e3ffb87": "Aktionen können weitergehende Versionskontrollberechtigungen nutzen als die ursprüngliche Umgebung.",
+  "de83b249337dee2f": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
+  "b0974fab0d166597": "Zurück zum Chat",
+  "d5856b134f1c82f6": "Umgebung",
+  "340c11e638c5fe0c": "Diese Datei fehlt möglicherweise, wird nicht unterstützt oder ist in dieser Umgebung nicht verfügbar.",
+  "bf93923e0012c517": "Prüfe die Verbindung zu dieser Umgebung und versuch es erneut.",
+  "cc2cdc4e8315e624": "Datei konnte nicht zum Chat hinzugefügt werden",
+  "7525214674bc30ce": "Öffne sie im Datei-Viewer, speichere sie oder füge sie zum Chat hinzu.",
+  "db29745bc50b9130": "Wähle eine andere Umgebung oder erstelle eine neue Aufgabe.",
+  "5bc3f0de91c91391": [["count"], " Rechner brauchen Aufmerksamkeit"],
+  "8194e212c1f0312a": [["count"], " Rechner haben wenig Arbeitsspeicher"],
+  "cc75209aa0064ecc": [["count"], " Rechnern geht der Speicherplatz aus"],
+  "6d64f95da291b98c": [["count"], " Rechner sind überlastet"],
+  "90fd6ff38b258bb5": "Rechner überlastet",
+  "2b35eda31940de5f": "Threads nach Umgebung filtern",
+  "0c531b60f94dc623": "Öffnet die Umgebungseinstellungen",
+  "4ecd35c5ed55e15b": "Der Server dieser Umgebung unterstützt das Erledigen noch nicht. Aktualisiere den Server, um „Erledigen“ zu nutzen.",
+  "d479e97e9ced525f": "Der Server dieser Umgebung unterstützt das Zurückstellen noch nicht. Aktualisiere den Server, um „Zurückstellen“ zu nutzen.",
+  "ab797ace2f212443": "Der Server dieser Umgebung unterstützt das Zurückstellen noch nicht. Aktualisiere den Server, um diesen Thread aufzuwecken.",
+  "81af351059a24139": "Der Server dieser Umgebung unterstützt das Anheften noch nicht. Aktualisiere den Server, um „Anheften“ zu nutzen.",
+  "e00822079f1960cd": "Der Server dieser Umgebung unterstützt das Abschalten des automatischen Erledigens pro Thread noch nicht. Aktualisiere den Server, um es zu nutzen.",
+  "3eae1fe18028a6e6": "Der Server dieser Umgebung unterstützt das Neugenerieren von Titeln noch nicht. Aktualisiere den Server, um Thread-Titel neu zu generieren.",
+  "f8babd6cd317ef51": "Der Server dieser Umgebung unterstützt das Neuordnen dieser Threads nicht. Aktualisiere den Server, um sie anzuordnen.",
+  "53ed728036a33183": "Umgebungen verwalten",
+  "f39d879d3d5ea5b9": "Auf diesem Rechner",
+  "f9a8a18bfb7111d4": "Keine Umgebungen verbunden",
+  "5aaabaee0ea1ba9b": "Füge eine Umgebung hinzu, um Projekte zu laden und Coding-Sitzungen zu starten.",
+  "57c10e93b88bd579": "Umgebung nicht verfügbar",
+  "83eb9547302a95ac": "Starte eine Umgebung oder verbinde sie erneut, bevor du ein Projekt hinzufügst.",
+  "42a76ba1bacb869b": "Keine verbundene Umgebung bietet Threads ohne Projekt an.",
+  "62fb7a0b7149a5a3": "Verbinde zuerst eine Umgebung.",
+  "23e651bad68bb237": "Zurück zum Chat",
+  "be4305de86448432": "Prüfe die Verbindung zur Umgebung und deine Berechtigungen für Einstellungen.",
+  "596954db612fb7e3": "Umgebung nicht verbunden",
+  "a78fdeaf40be8122": "Aktualisiere die Umgebung, um diesen Anbieter zu nutzen",
+  "1de5518ecb5dc904": "Bitte einen Administrator der Umgebung, einen API-Schlüssel hinzuzufügen",
+  "88047012fbcde872": "Verwendet den in dieser Umgebung gespeicherten API-Schlüssel. Die Modellwahl gilt nur für dieses Gerät.",
+  "6407592114c160f8": "Schlüssel aus der Umgebung entfernen",
+  "b666f543f04db5da": "Der Host hat die Anmeldung dieses Geräts abgelehnt. Kopple diese Adresse erneut über „Route hinzufügen“.",
+  "854fb3598e806ca9": [
+    ["product"],
+    " ",
+    ["version"],
+    " installieren. ",
+    ["product"],
+    " startet auf diesem Rechner neu und verbindet sich wieder. Laufende Threads können unterbrochen werden."
+  ],
+  "9cfc2defd604d95f": [
+    "Diese App benötigt eine neuere Version von ",
+    ["product"],
+    " auf diesem Rechner."
+  ],
+  "c7eed1e5bad71ff4": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
+  "0152c6e266c0705d": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",
+  "f6b0969e01cd03fa": "Dadurch werden Offline-Daten aller Umgebungen entfernt. Verbindungen, Anmeldedaten, Kontodaten und App-Einstellungen bleiben erhalten.",
+  "0bfac674bcc32b9a": "Umgebungs-Caches",
+  "fb3a8c26c534d1cd": "Offline-Cache-Einträge erscheinen hier, sobald Umgebungen genutzt werden.",
+  "e279066a2c55b05a": "Das Leeren von Caches entfernt nie Umgebungsverbindungen, Anmeldedaten, Kontodaten oder Darstellungseinstellungen.",
+  "c8ff5c7aad3ff1fd": "Umgebung aktualisieren?",
+  "fe8fbab42c22d7fc": "Angeheftete Umgebungen stehen in der Umgebungsauswahl oben.",
+  "7d13261d7dac59dd": "Diese Verbindung hat keine Berechtigung, die Umgebung zu verwalten.",
+  "26988b77c6e812eb": "Aktualisiere die Desktop-App auf diesem Rechner.",
+  "93b7b4154e3220ad": [["product"], " auf diesem Rechner aktualisieren und neu starten."],
+  "f6a033f9a708b345": "Diese Umgebung ist auf diesem Gerät nicht mehr gespeichert.",
+  "a2c835b69cdff9af": "Verbinde diese Umgebung, um sie zu verwalten.",
+  "8b686607e84abf61": "Aktualisiere diesen Anbieter auf dem Rechner der Umgebung.",
+  "1b4037e23894c208": "Cloud-Umgebungen aktualisieren",
+  "2bb12c3df4ba3f61": "Einige Umgebungen benötigen ein Update",
+  "0f94bcffb7217ddf": "Die Geräteeinstellung wurde gespeichert. Aktualisiere ältere Umgebungsserver, um die Einstellung auch dort anzuwenden.",
+  "7b8a66c1b5c0acf7": "Agentenaktivitäten werden für geeignete Umgebungen angezeigt.",
+  "fd987473bd8686fd": "Updates zur Agentenaktivität sind aktiviert. Füge eine Umgebung hinzu, um Updates zu erhalten.",
+  "2095cbc9ca29afe8": "Diese Verbindung kann in dieser Umgebung keine Projekte ändern.",
+  "5fd75bd8c4a425f7": "Verbinde jeden Rechner mit diesem Projekt, um das zu ändern.",
+  "8fbc70ce41fc4361": "Löscht die Checkout-Einträge des ausgewählten Rechners und ihre Threads. Andere Rechner und Dateien auf der Festplatte bleiben unberührt.",
+  "87d92981fab4058e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Löscht ",
+          ["count"],
+          " Checkout-Eintrag und seine Threads auf jedem Rechner. Dateien auf der Festplatte bleiben unberührt."
+        ],
+        "other": [
+          "Löscht alle ",
+          ["count"],
+          " Checkout-Einträge und ihre Threads auf jedem Rechner. Dateien auf der Festplatte bleiben unberührt."
+        ]
+      }
+    ]
+  ],
+  "a516193290005bc5": "Dieses Projekt hat keinen Checkout in den ausgewählten verbundenen Umgebungen. Ändere den Filter oben.",
+  "dd7c26c634c88ee9": "Wähle eine verbundene Umgebung.",
+  "e89ccc323ff11c25": "Wähle ein Projekt mit einem Checkout in einer verbundenen Umgebung.",
+  "cdd4f8b741121e08": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
+  "d7c58da8bb97f937": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
+  "bdf5070d385a074d": "Verbinde diese Umgebung, um ihre Einstellungen zu ändern.",
+  "c1fa75029a7fe261": "Diktieren in einer Umgebung ist für diese Sitzung aus. Speichere erneut, bevor du die App schließt, sonst kehrt deine vorherige Wahl beim Neustart eventuell zurück.",
+  "99fd261fcb7684f5": "Fertige Aufnahmen an diese Umgebung senden.",
+  "a4089cecb64c06a1": "Umgebung verwenden",
+  "11cdf67770eaf8dc": "Zuvor ausgewählte Umgebung",
+  "411a5450a08ffdb7": "Manche wirken sich auf deine Threads und Rechner aus, also rechne mit Ecken und Kanten.",
+  "377416e96b12f79d": "In dieser Umgebung nicht verfügbar",
+  "9ca535ef3ce1d744": ["Umgebung wählen, ", ["label"], ", Offline"],
+  "f688ee1a71892034": ["Umgebung wählen, ", ["label"], ", Verbunden"],
+  "44a6352d14dcf343": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
+  "ef0fca06e792403e": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
+  "ef4defc1b8f03dd7": "Verknüpfte Rechner werden gefragt…",
+  "34e14ee96dbb863c": "Dieser Rechner hat keine verknüpften Rechner.",
+  "6073da676e843c94": [
+    "Dieser Rechner ist noch nicht mit ",
+    ["machine"],
+    " verknüpft. Beim Verschieben werden beide zuerst verknüpft, mit einem Code, den dieses Gerät dort erstellt. Wähle, was Agenten von hier dort tun dürfen."
+  ],
+  "c699a4bc6c70ab54": "Auf diesem Rechner ist kein Projekt verfügbar.",
+  "9eb8bd895243faf3": "Diesen Thread auf einen anderen Rechner verschieben?",
+  "711f5ad081e938fb": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
+  "930b642dd84280ea": "Einen Rechner mit dieser Umgebung verknüpfen",
+  "074c7bf745b814f3": [["target"], " mit dieser Umgebung verknüpfen"],
+  "7a1ad91e423240bb": "Rechner wählen…",
+  "6aea3a915b01739c": "Verknüpfe einen Rechner, den diese App nicht kennt, über seine https- oder Tailscale-Adresse.",
+  "2fef4c4be597fff4": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
+  "d9147bdf11f2d362": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
+  "5a36771a833564fc": [
+    "Diese App hat keine Adresse für ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", die ein anderer Rechner erreichen kann. Gib die https- oder Tailscale-Adresse ein."
+  ],
+  "7152adc53558594b": [
+    "Diese Umgebung ist bereits mit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Umgebungen."
+  ],
+  "7f026dd78b65ef90": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge dann seinen Code hier ein.",
+  "96b91cc979f51c85": "Ein Agent von hier bekommt dort ebenfalls nie mehr als seinen eigenen Modus hier. Threads, die er dort startet, können die eigenen Threads, Projekte oder Einstellungen dieser Umgebung nicht ändern.",
+  "799fd3557bbad3c3": "MCP-Apps benötigen eine direkte Verbindung zu dieser Umgebung.",
+  "f42734c2061f1300": [
+    "Die App ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " benötigt einen neueren ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "-Server in dieser Umgebung. Aktualisiere den Server, um sie zu nutzen."
+  ],
+  "b6ca74b75d58736f": [
+    "„",
+    ["title"],
+    "“ ist auf einem anderen Rechner. Wechsle zurück zu seinem Rechner oder entferne ihn aus dem Entwurf."
+  ],
+  "a688507044aeac0d": [
+    "„",
+    ["title"],
+    "“ ist auf einem anderen Rechner. Wechsle zurück zu ",
+    ["owner"],
+    " oder entferne ihn aus dem Entwurf."
+  ],
+  "39eeffa91497079a": "Dein Entwurf ist auf diesem Gerät gespeichert. Verbinde dich mit einer Umgebung, um ihr erstes Modell zu wählen.",
+  "2201d6161e63e4f2": "Umgebungen werden geladen",
+  "53240e59c547ed6e": "Gespeicherte Umgebungen auf diesem Gerät werden geprüft.",
+  "08893cc6fc377842": "Füge eine Umgebung hinzu, bevor du eine Aufgabe erstellst.",
+  "f8e54cafb747b68c": "Die gespeicherte Umgebung ist offline. Prüfe die URL oder starte die Umgebung und versuch es dann erneut.",
+  "4a42e07ee5da48fc": "Verbindung zur Umgebung wird hergestellt",
+  "bfbe197c7bb7a8a4": "Projekte werden aus der gespeicherten Umgebung geladen.",
+  "d49e41cd1fdb1420": "Die verbundene Umgebung hat keine Projekte gemeldet.",
+  "8b90895d94885fa4": "Umgebung auswählen",
+  "83970c695414d02c": [
+    "Sein Agent kann nur ändern, was ",
+    ["origin"],
+    " hier gestartet hat, und die Verknüpfungen dieses Rechners nicht nutzen, bis du ihn zu einem normalen Thread machst."
+  ],
+  "921e8c13088b87aa": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
+  "d8e8ce2f95004c6d": "Nebenchats",
+  "18f47a270864107b": "Umgebung nicht hinzugefügt",
+  "a29d175c6a3dd239": "Nebenchat löschen",
+  "f27be5b6e4281aa8": ["Nebenchat ", ["title"], " öffnen"],
+  "0a956d22aea4b590": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
+  "bd51af2bbec3214c": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
+  "eb0dfea2d0daa4b9": "Nebenchats",
+  "c97b60db514d6293": "Rechner konnte nicht gewechselt werden",
+  "b1346daf70deda9e": "von einem anderen Rechner",
+  "0bcaddee487d540b": "Wird gesendet, sobald die Umgebung wieder verbunden ist. Öffnet die Aufgabe zum Bearbeiten. Nach links wischen zum Löschen.",
+  "bbcba9e021502bf1": "Verbinde diese Umgebung erneut, um die Unterhaltung zu laden.",
+  "efa37f13a60efb95": "Threads einer Gruppe stehen zusammen, auch über Projekte und Rechner hinweg.",
+  "d9d78d3cd35d98ff": "Eine Nebenfrage in einem neuen Nebenchat stellen",
+  "b0b1244024a90e15": "Nebenchat",
+  "0d33ad6eb8f3c93c": "Der Nebenchat wurde erstellt, hat dieses Gerät aber nicht erreicht.",
+  "14a8b5fc70f815cc": "Der Nebenchat ist nicht mehr verfügbar.",
+  "7bc3fa0703d79c42": "Der Berechtigungsmodus des Nebenchats konnte nicht festgelegt werden.",
+  "23200b6b671e847a": "Die Nachricht des Nebenchats konnte nicht gesendet werden.",
+  "a1fcd683e794ab77": [
+    ["message"],
+    " Führe stattdessen ",
+    ["command"],
+    " in einem Terminal auf diesem Rechner aus."
+  ],
+  "993daf5d20484f1f": "Dieser Rechner kann keine Threads ohne Projekt starten.",
+  "f049089589bc0b55": "Wähle eine Umgebung, um Limits zu sehen.",
+  "110410ce1fdf2f79": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
+  "72b0d03fb3470063": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
+  "4c7b37ed03dae68c": "Nutzungsumgebungen filtern",
+  "12aa76f8ad2792bf": "Verbinde eine Umgebung, um die Nutzung zu sehen.",
+  "d3a3afdcbffaae69": "Wähle eine Umgebung, um die Nutzung zu sehen.",
+  "cc6cde0c4fa485f5": [
+    "Einmal gezählt über Umgebungen mit gemeinsamem Transkriptverzeichnis:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01e4fd36bbc8c652": "Aktualisiere Nostreka AI, um in einer Umgebung zu transkribieren.",
+  "e2ac2aab8e9639d2": "Installiere in Einstellungen → Spracheingabe ein Transkriptionsmodell für diese Umgebung und versuch es dann erneut.",
+  "a8f29cd536f0d05f": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
+  "8ae6e7186c4123bc": "Umgebungen und Projekte der Einstellungen filtern",
+  "8c0c7b4f2067b784": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung"],
+        "other": [["count"], " Umgebungen"]
+      }
+    ]
+  ],
+  "80a366da1a044501": "Alle verbundenen Umgebungen",
+  "81237dab086bed84": "Umgebungsstandards für dieses Projekt verwenden",
+  "49311843e532b27c": "Tool-Aufrufe im Chat",
+  "4a7cddbab097f0d4": [["product"], "-Umgebungen konnten nicht geladen werden"],
+  "22dea782620972d7": "Andere Umgebungen",
+  "d28745606ccd46c5": "Die Vorschau wird geladen, sobald die Umgebung bereit ist.",
+  "f2c9dc7d7b4533c8": "Das Review wird geladen, sobald die Umgebung bereit ist.",
+  "1b6650968dbb9709": "Das Terminal wird geladen, sobald die Umgebung bereit ist.",
+  "82400dc5fc190b11": "Verbinde die Umgebung erneut, um die Vorschau zu laden.",
+  "fd0a59a8d980b519": "Verbinde die Umgebung erneut, um das Review zu laden.",
+  "eba371b825562137": "Verbinde die Umgebung erneut, um das Terminal zu laden.",
+  "e1f7d7846fef8c10": ["Mehrere Rechner mit ", ["environment"], " verknüpfen…"],
+  "42f7362ab5681775": "Mehrere Umgebungen verknüpfen",
+  "c89f5716c1d9c795": [
+    "Es konnte nicht geprüft werden, welche Rechner bereits verknüpft sind, daher kann keiner ausgewählt werden: ",
+    ["error"]
+  ],
+  "774fcec82b976744": "Das Modell konnte nicht heruntergeladen werden. Prüfen Sie die Verbindung und den Speicherplatz der Umgebung.",
+  "b33170f529f000d0": "Diese Umgebung",
+  "5361d09fdf72c0cd": "diese Umgebung",
+  "04e3a2f15088259f": "Gehostete Anbieter erhalten den Antworttext über Ihre ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn Sie den Thread verlassen.",
+  "3af6b855fc86faeb": "Nicht verfügbare Umgebung",
+  "320abe0769b33737": "nicht verfügbare Umgebung",
+  "38ec8e069644a4bc": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
+  "f2458274fe3daf7f": "In einer Umgebung",
+  "d70d3c29a9f9c81d": "Umgebungsübergreifend",
+  "d1ac02daa8536259": "Umgebung hinzufügen",
+  "05df1e65e09ec507": "Umgebung",
+  "040996fe24a6e130": [
+    "Belegt ",
+    ["usage"],
+    ", während dieser Rechner wenig Arbeitsspeicher hat. Diesen Agenten zu stoppen hilft den übrigen."
+  ],
+  "48403e68e80a12fa": [
+    "Belegt ",
+    ["usage"],
+    ", während dieser Rechner überlastet ist. Ihn zu stoppen hilft den übrigen."
+  ],
+  "7f7c225de69a2b66": ["Der Host weicht vom Herausgeber ", ["publisher"], " ab."],
+  "3a7a7402ab41b48a": "Auf einem anderen Rechner fortsetzen",
+  "af174a8b7eac4ae4": "Tet erhält die Korrektur im Chat."
 }

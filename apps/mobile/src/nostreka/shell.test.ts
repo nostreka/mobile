@@ -15,6 +15,9 @@ import * as DateTime from "effect/DateTime";
 import { it, expect } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
 import {
+  handoffAbandoned,
+  handoffArrived,
+  handoffBlock,
   draftDestination,
   liveSearchHosts,
   timelineOfflineNotice,
@@ -59,11 +62,11 @@ it("orders work across hosts, excludes only Tet's matching pair and counts live 
     [{ environmentId: b, threadId: ask.id }],
     state,
   );
-  const all = timeline(threads, "all", "", state);
+  const all = timeline(threads, "all", state);
   expect([all.questions, all.running]).toEqual([1, 1]);
-  expect(all.rows.map((row) => row.value)).toEqual(["running", "questions", "offline"]);
-  expect(timeline(threads, "questions", "", state).rows.map((row) => row.thread)).toEqual([ask]);
-  expect(timeline(threads, "running", "", state).rows.map((row) => row.thread)).toEqual([run]);
+  expect(all.rows.map((row) => row.value)).toEqual(["running", "questions", null]);
+  expect(timeline(threads, "questions", state).rows.map((row) => row.thread)).toEqual([ask]);
+  expect(timeline(threads, "running", state).rows.map((row) => row.thread)).toEqual([run]);
 });
 
 it("counts a running question in both filters while searching only live computers", () => {
@@ -76,29 +79,81 @@ it("counts a running question in both filters while searching only live computer
     hasPendingUserInput: true,
   });
   for (const filter of ["questions", "running"] as const) {
-    const list = timeline([thread], filter, "", state);
+    const list = timeline([thread], filter, state);
     expect([list.questions, list.running, list.rows.length]).toEqual([1, 1, 1]);
   }
   expect(liveSearchHosts(["sleeping", "awake"], state)).toEqual(["awake"]);
   expect(visibleHostThreads([thread], null, state)).toEqual([]);
 });
 
-it("names only the affected computer in a partial timeline and distinguishes all offline", () => {
+it("lists unseen results as new, drops a failure once seen and names a usage limit", () => {
+  const thread = (id: string, over: Partial<Parameters<typeof makeThreadShellFixture>[0]>) =>
+    makeThreadShellFixture({
+      id: ThreadId.make(id),
+      environmentId: EnvironmentId.make("a"),
+      ...over,
+    });
+  const at = "2026-01-01T10:00:00Z";
+  const run = (status: "failed" | "completed") => ({
+    ...makeThreadShellFixture().latestRun!,
+    status,
+    requestedAt: at,
+    startedAt: at,
+    completedAt: at,
+  });
+  const failed = (lastErrorClass?: "usage_limit") => ({
+    ...makeThreadShellFixture().runtime!,
+    status: "failed" as const,
+    ...(lastErrorClass ? { lastErrorClass } : {}),
+  });
+  const before = "2026-01-01T09:00:00Z";
+  const after = "2026-01-01T11:00:00Z";
+  const threads = [
+    thread("done", { latestRun: run("completed"), lastVisitedAt: before }),
+    thread("failed", { latestRun: run("failed"), runtime: failed(), lastVisitedAt: before }),
+    thread("seen", { latestRun: run("failed"), runtime: failed(), lastVisitedAt: after }),
+    thread("limit", {
+      latestRun: run("failed"),
+      runtime: failed("usage_limit"),
+      lastVisitedAt: after,
+    }),
+  ];
+  const all = timeline(threads, "all", () => "live");
+  const value = Object.fromEntries(all.rows.map((row) => [row.thread.id, row.value]));
+  expect(value).toEqual({ done: "unread", failed: "failed", seen: null, limit: "limited" });
+  expect(all.new).toBe(2);
+});
+
+it("keeps a cached question under Questions while its computer is away", () => {
+  const thread = makeThreadShellFixture({
+    environmentId: EnvironmentId.make("asleep"),
+    connectionPhase: "offline",
+    hasPendingUserInput: true,
+    remoteWorking: true,
+  });
+  const list = timeline([thread], "questions", () => "cached");
+  expect([list.questions, list.running]).toEqual([1, 0]);
+  expect(list.rows).toMatchObject([{ value: "questions", offline: true }]);
+});
+
+it("names each sleeping computer with its age, and the phone when it is the one offline", () => {
   const hosts = [
     { environmentId: "a", environmentLabel: "Office", displayUrl: "host:13774" },
     { environmentId: "b", environmentLabel: "Home", displayUrl: "host:13773" },
   ];
-  expect(timelineOfflineNotice(hosts, (id) => (id === "a" ? "live" : "expired"))).toBe(
-    "Offline · Home\nReconnect to refresh cached threads.",
+  const now = Date.parse("2026-01-01T12:00:00Z");
+  const saved = (id: string) => now - (id === "a" ? 5 : 120) * 60_000;
+  const notice = (state: (id: string) => "live" | "cached", connected = true, list = hosts) =>
+    timelineOfflineNotice(list, state, connected, saved, now);
+  const homeAway = (id: string) => (id === "a" ? "live" : "cached");
+  expect(notice(homeAway)).toBe("Home is asleep · saved 2h ago");
+  expect(notice(() => "cached")).toBe(
+    "Office is asleep · saved 5m ago\nHome is asleep · saved 2h ago",
   );
-  expect(timelineOfflineNotice(hosts, () => "cached")).toBe(
-    "All computers are offline. Reconnect to refresh cached threads.",
-  );
-  expect(timelineOfflineNotice(hosts, () => "live")).toBeNull();
+  expect(notice(() => "cached", false)).toBe("You’re offline · saved 5m ago");
+  expect(notice(() => "live")).toBeNull();
   const sameName = hosts.map((host) => ({ ...host, environmentLabel: "hephaistos" }));
-  expect(timelineOfflineNotice(sameName, (id) => (id === "a" ? "live" : "cached"))).toContain(
-    "hephaistos (host:13773)",
-  );
+  expect(notice(homeAway, true, sameName)).toContain("hephaistos (host:13773)");
 });
 
 it("hides expired cached data per computer and across a disconnected session", () => {
@@ -156,15 +211,16 @@ it("blocks queue and approvals until verified, and removes access to cached diff
   expect(threadAccess("live", false, false, true).readable).toBe(false);
 });
 
-it("keeps an offline Pro draft on its saved computer and offers the live computer for retargeting", () => {
+it("keeps an offline draft on its saved computer and offers the live computer for retargeting", () => {
   const saved = { environmentId: "A" };
   const live = { environmentId: "B" };
   const hosts = [saved, live];
   const state = (id: string) => (id === "B" ? ("live" as const) : ("expired" as const));
-  const draft = draftDestination(hosts, state, "A", true);
+  const draft = draftDestination(hosts, state, "A");
   expect(draft).toEqual({ id: "A", choices: [live] });
-  expect(draftDestination(hosts, state, draft.choices[0]!.environmentId, true).id).toBe("B");
-  expect(draftDestination(hosts, state, "A", false).choices).toEqual([]);
+  expect(draftDestination(hosts, state, draft.choices[0]!.environmentId).id).toBe("B");
+  expect(draftDestination(hosts, state, undefined, "A").id).toBe("B");
+  expect(draftDestination(hosts, () => "live", undefined, "B").id).toBe("B");
 });
 
 it("targets the selected repo and removes default-only actions for other and reference locations", () => {
@@ -270,11 +326,15 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
           },
         ],
         decisions: [{ spaceId: "secret", issue: "ab12", title: "Leaked" }],
+        integrationSignIns: [
+          { id: "mail", spaceId: "personal", name: "Mail" },
+          { id: "bank", spaceId: "secret" },
+        ],
       },
     },
     Date.parse("2026-01-01T00:30:00Z"),
   );
-  const list = timeline([added], "questions", "", () => "live", undefined, items);
+  const list = timeline([added], "questions", () => "live", undefined, items);
   expect(list.questions).toBe(list.rows.length + list.waiting.length);
   expect(
     list.waiting.map(({ kind, spaceId, masked, title }) => [kind, spaceId, masked, title]),
@@ -283,11 +343,11 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
     ["helper", "secret", true, undefined],
     ["action", "secret", true, undefined],
     ["decision", "secret", true, undefined],
+    ["signIn", "personal", false, "Mail"],
+    ["signIn", "secret", true, undefined],
   ]);
-  // An offline host cannot show its question, so Tet still does.
-  expect(timeline([added], "questions", "", () => "cached", undefined, items).waiting).toHaveLength(
-    5,
-  );
+  // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
+  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(6);
 });
 
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {
@@ -304,4 +364,50 @@ it("groups child tasks by Space without exposing private links or crossing isola
   expect([...groups.keys()]).toEqual(["own", "shared"]);
   expect(groups.get("own")).toEqual([first, child]);
   expect([...linkedTasks(links, { id: "own", seesOthers: false }, ids).keys()]).toEqual(["own"]);
+});
+
+it("ends a reservation only for its own move, never while the outcome is open", () => {
+  const reservation = { handoffId: "a".repeat(32), environmentId: "laptop", threadId: "moved" };
+  type Handoff = NonNullable<Parameters<typeof handoffArrived>[0]>;
+  const move = (state: Handoff["state"], patch = {}) =>
+    ({ ...reservation, label: "Laptop", state, ...patch }) as unknown as Handoff;
+  const arrived = (handoff: Handoff | null | undefined) => handoffArrived(handoff, reservation);
+  expect(arrived(move("departed"))).toBe(true);
+  expect(arrived(move("failed"))).toBe(false);
+  expect(arrived(move("pending"))).toBe(undefined);
+  expect(arrived(move("departing"))).toBe(undefined);
+  expect(arrived(null)).toBe(undefined);
+  // An earlier attempt that failed says nothing about this one.
+  expect(arrived(move("failed", { handoffId: "b".repeat(32) }))).toBe(undefined);
+});
+
+// Guessing here either drops an arrived thread's Space or keeps a dead reservation for good.
+it("ends an abandoned reservation only on proof", () => {
+  const reservation = {
+    handoffId: "a".repeat(32),
+    environmentId: "laptop",
+    threadId: "moved",
+    expires: 100,
+  };
+  const waiting = { handoff: { ...reservation, label: "Laptop", state: "pending" } } as never;
+  const abandoned = (
+    source: Parameters<typeof handoffAbandoned>[0],
+    wasPending: boolean,
+    now: number,
+    has?: boolean,
+  ) => handoffAbandoned(source, reservation, wasPending, now, () => has);
+  expect(abandoned({}, true, 0)).toBe(false);
+  expect(abandoned({}, false, 99, false)).toBe(undefined);
+  expect(abandoned({}, false, 100, true)).toBe(true);
+  expect(abandoned({}, false, 100, false)).toBe(false);
+  // Either computer is away, or the move is still there.
+  expect(abandoned({}, false, 100)).toBe(undefined);
+  expect(abandoned(undefined, true, 100, false)).toBe(undefined);
+  expect(abandoned(waiting, true, 100, false)).toBe(undefined);
+});
+
+// Tet's conversation counts as Personal, so an iPad's command palette could send it away.
+it("never moves Tet's own conversation", () => {
+  expect(handoffBlock("personal", true, true)).toBe("tet-conversation");
+  expect(handoffBlock("personal", true, false)).toBe(null);
 });

@@ -74,7 +74,6 @@ vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => vi.fn(),
 }));
 vi.mock("../../state/threads", () => ({ threadFamilies: {} }));
-vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
 vi.mock("../voice-input/useVoiceInputController", () => ({
   useVoiceInputController: () => ({ blocksSubmission: false }),
 }));
@@ -133,8 +132,8 @@ vi.mock("../../lib/modelOptions", () => ({
 }));
 vi.mock("../../state/session", () => ({
   readEnvironmentScope: () => true,
-  usePreparedConnection: () => ({ _tag: "None" }),
 }));
+vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
     scheduledTasksLive: () => ({}),
@@ -233,6 +232,30 @@ describe("scheduled task batched edits", () => {
         requireExisting: true,
         schedule: { type: "interval", everyMs: 3_600_000 },
       }),
+    });
+  });
+  // An edit used to pin an automatic task to one model and drop its branch and repositories.
+  it("keeps the fields the screen does not show", async () => {
+    const [base] = mocks.tasks;
+    if (!base) throw new Error("Missing task");
+    const unshown = {
+      projectId: null,
+      modelSelection: { ...base.modelSelection, complexity: "complex" as const },
+      workspaceStrategy: { type: "root" as const, branch: "release" },
+    };
+    const task: ScheduledTask = { ...base, ...unshown };
+    mocks.tasks = [task];
+    act(() =>
+      startScheduledTaskEditor({
+        environmentId: EnvironmentId.make("environment"),
+        environmentLabel: "Environment",
+        draft: { ...editDraft(task), title: "Renamed" },
+      }),
+    );
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: expect.objectContaining({ title: "Renamed", ...unshown }),
     });
   });
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {

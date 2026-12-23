@@ -40,7 +40,10 @@ export function ConnectOnboardingRouteScreen() {
   const insets = useSafeAreaInsets();
   const dark = useControlTheme().colorScheme === "dark";
   const { phase, signIn } = useConnectSession();
-  const [server, setServer] = useState(process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL ?? "");
+  const [server, setServer] = useState(
+    process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL?.trim() || "https://ai.nos.re",
+  );
+  const [customServer, setCustomServer] = useState(false);
   const [device, setDevice] = useState(
     modelName && osName ? `${modelName} · ${osName} ${osVersion ?? ""}`.trim() : "Nostreka Mobile",
   );
@@ -113,10 +116,12 @@ export function ConnectOnboardingRouteScreen() {
         setError(gt`Could not open the sign-in page.`),
       );
     } else if (unlocking || approving) {
-      setPassphrase("");
       void run(
         async (signal) => {
-          if (unlocking) await session.unlockFleet(passphrase, signal);
+          if (unlocking) {
+            await session.unlockFleet(passphrase, signal);
+            setPassphrase("");
+          }
           const result = await session.approveMobileProfile(signal);
           if (!signal.aborted && result.phase === "connected") {
             resetRootStack(navigation, (state) => ({
@@ -147,7 +152,7 @@ export function ConnectOnboardingRouteScreen() {
   const button = setup
     ? gt`Continue`
     : signingIn
-      ? gt`Sign in with Clerk`
+      ? gt`Sign in to Nostreka`
       : unlocking
         ? gt`Unlock Fleet`
         : gt`Approve this device`;
@@ -178,7 +183,7 @@ export function ConnectOnboardingRouteScreen() {
                   {[0, 1, 2, 3].map((step) => (
                     <View
                       key={step}
-                      className="h-1 flex-1 rounded-full bg-subtle-strong"
+                      className="h-1 flex-1 rounded-full bg-border"
                       style={
                         step <= (setup ? 0 : signingIn ? 1 : unlocking ? 2 : 3)
                           ? { backgroundColor: dark ? "#90b3ff" : "#245aea" }
@@ -196,15 +201,17 @@ export function ConnectOnboardingRouteScreen() {
               </View>
               {setup ? (
                 <>
-                  <Field
-                    label={gt`Connect server URL`}
-                    placeholder="https://connect.example.org"
-                    keyboardType="url"
-                    textContentType="URL"
-                    value={server}
-                    onChangeText={setServer}
-                    editable={!busy}
-                  />
+                  {customServer ? (
+                    <Field
+                      label={gt`Connect server URL`}
+                      placeholder="https://connect.example.org"
+                      keyboardType="url"
+                      textContentType="URL"
+                      value={server}
+                      onChangeText={setServer}
+                      editable={!busy}
+                    />
+                  ) : null}
                   <Field
                     label={gt`Device name`}
                     value={device}
@@ -237,11 +244,11 @@ export function ConnectOnboardingRouteScreen() {
                       if (enabled) submit();
                     }}
                   />
-                  <Text className="text-sm text-foreground-muted">{gt`Your passphrase stays on this device and is never saved.`}</Text>
+                  <Text className="text-sm text-foreground-muted">{gt`Fleet uses a separate password you set on your computer.`}</Text>
                 </>
               ) : null}
               {error && (
-                <Text accessibilityRole="alert" className="text-danger">
+                <Text accessibilityRole="alert" className="text-danger-foreground">
                   {error}
                 </Text>
               )}
@@ -270,7 +277,17 @@ export function ConnectOnboardingRouteScreen() {
                   }
                 />
               )}
-              <Button fullWidth label={gt`Cancel`} tone="text" onPress={close} />
+              {setup && !customServer ? (
+                <Button
+                  fullWidth
+                  tone="text"
+                  label={gt`Another server`}
+                  disabled={busy}
+                  onPress={() => setCustomServer(true)}
+                />
+              ) : (
+                <Button fullWidth label={gt`Cancel`} tone="text" onPress={close} />
+              )}
             </>
           ) : (
             <ConnectStatus />

@@ -49,7 +49,7 @@ function Answer({
           expanded={expanded}
           onToggle={() => setExpanded(!expanded)}
         >
-          <TetMarkdown text={text} />
+          <TetMarkdown text={text} spaceId={spaceId} />
         </MessageFold>
       ) : null}
       {result
@@ -131,13 +131,15 @@ export function TetConsultation({
           {matter.brief ? (
             <>
               <Text style={{ color: colors.muted, fontWeight: "600" }}>{gt`Via Tet`}</Text>
-              <TetMarkdown text={matter.brief} />
+              <TetMarkdown text={matter.brief} spaceId={matter.spaceId} />
             </>
           ) : null}
           {report?.summary || result ? (
             <>
               <Text style={{ color: colors.muted, fontWeight: "600" }}>{matter.title}</Text>
-              {report?.summary ? <TetMarkdown text={report.summary} /> : null}
+              {report?.summary ? (
+                <TetMarkdown text={report.summary} spaceId={matter.spaceId} />
+              ) : null}
               {result
                 ? files?.map((file) => (
                     <TetAttachment

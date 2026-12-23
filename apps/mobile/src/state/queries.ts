@@ -13,6 +13,7 @@ import { environmentSession } from "./session";
 import { useEnvironmentPresentation } from "./presentation";
 import { mergeBranchRefPages, type VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
 import type {
+  ProjectSearchEntriesResult,
   EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
   ProjectId,
@@ -92,7 +93,14 @@ const threadSearch = createThreadSearchResultsAtomFamily({
   labelPrefix: "mobile:thread-search",
 });
 
+/** Finds files in one thread's folder by name. */
+export type ThreadFileSearch = (
+  query: string,
+) => Atom.Atom<AsyncResult.AsyncResult<ProjectSearchEntriesResult, unknown>>;
+
 export interface ComposerPathSearchTarget {
+  /** Used when the connection may not read the computer's files itself. */
+  readonly searchThreadFiles?: ThreadFileSearch | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly cwd: string | null;
   readonly query: string | null;
@@ -494,6 +502,8 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
     resolve,
   );
   const { canReadFiles } = fileAccess;
+  const searchThreadFiles =
+    canReadFiles || fileAccess.isPending ? undefined : target.searchThreadFiles;
   const searchTarget =
     debouncedTarget.environmentId !== null &&
     debouncedTarget.cwd !== null &&
@@ -507,8 +517,12 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
           },
         }
       : null;
-  const result = useEnvironmentQuery(
-    canReadFiles && searchTarget !== null ? projectEnvironment.searchEntries(searchTarget) : null,
+  const result = useEnvironmentQuery<ProjectSearchEntriesResult, unknown>(
+    searchTarget === null
+      ? null
+      : canReadFiles
+        ? projectEnvironment.searchEntries(searchTarget)
+        : (searchThreadFiles?.(searchTarget.input.query) ?? null),
   );
   const hasTarget = searchTarget !== null;
   const isSameCheckout =
@@ -537,7 +551,7 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
     error:
       !hasTarget || fileAccess.isPending
         ? null
-        : canReadFiles
+        : canReadFiles || searchThreadFiles
           ? result.error
           : (fileAccess.error ?? resolve(msg("This connection cannot search host files."))),
     isPending:

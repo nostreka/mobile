@@ -22,7 +22,7 @@ export function SettingsProjectOverridesSection(props: {
         {!props.pending && props.hasOverrides ? (
           <Button
             label={gt`Use defaults`}
-            accessibilityHint={gt`Use environment defaults for this project`}
+            accessibilityHint={gt`Use computer defaults for this project`}
             tone="text"
             disabled={props.disabled}
             onPress={props.onClear}
