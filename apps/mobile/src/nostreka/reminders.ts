@@ -27,6 +27,14 @@ export interface TetQuietHours {
   readonly timeZone: string;
 }
 
+/** What Tet does with a model while nobody is waiting. Memory and ideas need background work. */
+export interface TetBackgroundSettings {
+  readonly work: boolean;
+  readonly memory: boolean;
+  /** Missing when the home's operator chose no Spaces for ideas. */
+  readonly ideas?: boolean;
+}
+
 export type TetReminderEdit = Pick<
   TetReminder,
   "title" | "task" | "onlyNews" | "repeat" | "duringQuietHours"
@@ -37,10 +45,18 @@ interface RemindersState {
   readonly rows: ReadonlyArray<TetReminder> | null;
   /** Null when the home predates the setting. */
   readonly quiet: TetQuietHours | null;
+  /** Null when the home predates the setting. */
+  readonly background: TetBackgroundSettings | null;
   readonly loadedAt: number | null;
 }
 
-const EMPTY: RemindersState = { status: "loading", rows: null, quiet: null, loadedAt: null };
+const EMPTY: RemindersState = {
+  status: "loading",
+  rows: null,
+  quiet: null,
+  background: null,
+  loadedAt: null,
+};
 let state = EMPTY;
 const listeners = new Set<() => void>();
 // Bumped when Tet's grant goes away: an answer from before it must not restore the list.
@@ -77,10 +93,10 @@ export const reminders = {
 const isTetCallError = Schema.is(TetCallError);
 export const callStatus = (error: unknown) => (isTetCallError(error) ? error.status : undefined);
 
-async function readQuietHours() {
+async function readSetting<T>(method: "quietHours" | "backgroundSettings", field: keyof T) {
   try {
-    const hours = await tet.call<TetQuietHours | null>("quietHours", "personal");
-    return hours?.start ? hours : null;
+    const value = await tet.call<T | null>(method, "personal");
+    return value?.[field] === undefined ? null : value;
   } catch (error) {
     const status = callStatus(error);
     if (status && status >= 400 && status < 500) return null;
@@ -99,11 +115,12 @@ export async function loadReminders() {
     if (state.status !== "ready") setState({ ...state, status: "loading" });
     let next: RemindersState;
     try {
-      const [rows, quiet] = await Promise.all([
+      const [rows, quiet, background] = await Promise.all([
         tet.call<ReadonlyArray<TetReminder>>("reminders", "personal"),
-        readQuietHours(),
+        readSetting<TetQuietHours>("quietHours", "start"),
+        readSetting<TetBackgroundSettings>("backgroundSettings", "work"),
       ]);
-      next = { status: "ready", rows, quiet, loadedAt: Date.now() };
+      next = { status: "ready", rows, quiet, background, loadedAt: Date.now() };
     } catch (error) {
       next = [401, 403].includes(callStatus(error) ?? 0)
         ? { ...EMPTY, status: "denied" }
@@ -154,4 +171,12 @@ export async function setQuietHours(hours: Pick<TetQuietHours, "start" | "end">)
   const started = generation;
   const quiet = await tet.call<TetQuietHours>("quietHours", "personal", { ...hours });
   if (started === generation) setState({ ...state, quiet });
+}
+
+export async function setBackgroundSettings(change: Partial<TetBackgroundSettings>) {
+  const started = generation;
+  const background = await tet.call<TetBackgroundSettings>("backgroundSettings", "personal", {
+    ...change,
+  });
+  if (started === generation) setState({ ...state, background });
 }

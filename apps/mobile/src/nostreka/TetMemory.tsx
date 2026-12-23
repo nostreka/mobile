@@ -17,7 +17,14 @@ type Claim = {
   unavailable?: boolean;
   sources: { ref: PassageRef; origin?: { ref: PassageRef }; createdAt?: string }[];
 };
-type Pages = { claims: Claim[]; revision: number; previous: { id: string }[]; canCorrect: boolean };
+type Pages = {
+  claims: Claim[];
+  revision: number;
+  previous: { id: string }[];
+  canCorrect: boolean;
+  /** Missing on a home that predates the switch. */
+  enabled?: boolean;
+};
 
 export function TetMemoryScreen() {
   const colors = useLandscapeColors();
@@ -89,6 +96,11 @@ export function TetMemoryScreen() {
   return (
     <TetPage title={gt`Memory`}>
       {status}
+      {pages?.enabled === false && (
+        <Text style={{ color: colors.muted }}>
+          {gt`Memory is off, so Tet doesn’t use these entries. Turn it on under Reminders.`}
+        </Text>
+      )}
       {pages &&
         (["about", "current"] as const).map((page) => {
           const rows = pages.claims.filter((c) => c.page === page);

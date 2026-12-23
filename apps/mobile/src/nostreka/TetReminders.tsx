@@ -21,7 +21,9 @@ import {
   followReminders,
   loadReminders,
   reminders,
+  setBackgroundSettings,
   setQuietHours,
+  type TetBackgroundSettings,
   type TetQuietHours,
   type TetReminder,
 } from "./reminders";
@@ -267,6 +269,78 @@ function QuietHours({ hours, disabled }: { hours: TetQuietHours; disabled: boole
   );
 }
 
+function BackgroundWork({
+  settings,
+  disabled,
+}: {
+  settings: TetBackgroundSettings;
+  disabled: boolean;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  // The person's choice until the home confirms it.
+  const [draft, setDraft] = useState<Partial<TetBackgroundSettings> | null>(null);
+  const [result, setResult] = useState<"saved" | "failed" | null>(null);
+  const shown = { ...settings, ...draft };
+  const save = async (change: Partial<TetBackgroundSettings>) => {
+    setDraft(change);
+    setResult(null);
+    try {
+      await setBackgroundSettings(change);
+      setResult("saved");
+    } catch {
+      setResult("failed");
+    }
+    setDraft(null);
+  };
+  const blocked = disabled || draft !== null;
+  const detail = { color: colors.muted, fontSize: 13, lineHeight: 19 };
+  return (
+    <TetCard>
+      <Toggle
+        label={gt`Background work`}
+        value={shown.work}
+        disabled={blocked}
+        onChange={(work) => void save({ work })}
+      />
+      <Text style={detail}>
+        {gt`Memory, ideas and the checks you ask for run on a small model, also when you’re away. This uses some of your model limit. Reminders and recurring tasks always work.`}
+      </Text>
+      <Toggle
+        label={gt`Memory`}
+        value={shown.memory}
+        disabled={blocked || !shown.work}
+        onChange={(memory) => void save({ memory })}
+      />
+      <Text style={detail}>
+        {gt`Tet keeps short notes about you and uses them in conversation. What you write while this is off stays out of them.`}
+      </Text>
+      {shown.ideas === undefined ? null : (
+        <>
+          <Toggle
+            label={gt`Ideas`}
+            value={shown.ideas}
+            disabled={blocked || !shown.work}
+            onChange={(ideas) => void save({ ideas })}
+          />
+          <Text style={detail}>
+            {gt`Tet suggests things on its own, based on your conversations and connected sources.`}
+          </Text>
+        </>
+      )}
+      {result === "saved" ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, fontSize: 13 }}>
+          {gt({ context: "confirmation after a setting was saved" })`Saved`}
+        </Text>
+      ) : result === "failed" ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {gt`Could not save this setting. Try again.`}
+        </Text>
+      ) : null}
+    </TetCard>
+  );
+}
+
 export function TetRemindersScreen({
   route,
 }: StaticScreenProps<{ section?: "quiet-hours" } | undefined>) {
@@ -389,6 +463,9 @@ export function TetRemindersScreen({
           >
             <QuietHours hours={state.quiet} disabled={disabled} />
           </View>
+        ) : null}
+        {rows && state.background ? (
+          <BackgroundWork settings={state.background} disabled={disabled} />
         ) : null}
       </Animated.ScrollView>
       {editing ? (
