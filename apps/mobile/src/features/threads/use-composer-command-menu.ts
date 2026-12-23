@@ -186,7 +186,16 @@ export function buildComposerSlashCommandItems(
       description: resolve(msg("Start a fresh session")),
     });
   }
-  for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
+  const provider = input.selectedProviderStatus;
+  const providerCommands = provider?.slashCommands ?? [];
+  // The engine takes `/goal` for both, also when the provider's own list leaves it out.
+  const addsGoal =
+    (provider?.driver === "codex" || provider?.driver === "claudeAgent") &&
+    !providerCommands.some((command) => command.name === "goal");
+  for (const command of [
+    ...providerCommands,
+    ...(addsGoal ? [{ name: "goal", description: resolve(msg("Set a goal to work toward")) }] : []),
+  ]) {
     if (!command.name.toLowerCase().includes(query)) continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;

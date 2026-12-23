@@ -1015,7 +1015,7 @@ export interface ProviderGoalPresentation {
 
 /**
  * The goal controls to offer. The server rejects every Antigravity goal control and Claude
- * resume. Resume would stop unrelated work, so it waits for the thread to go idle.
+ * pause and resume. Resume would stop unrelated work, so it waits for the thread to go idle.
  */
 export function providerGoalControls(input: {
   readonly goal: OrchestrationV2ProviderGoal;
@@ -1027,6 +1027,7 @@ export function providerGoalControls(input: {
   const canClear = driver !== "antigravity";
   return {
     canClear,
+    canPause: (driver === "codex" || driver === "opencode") && goal.status === "active",
     canResume:
       canClear &&
       driver !== "claudeAgent" &&

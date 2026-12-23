@@ -13,6 +13,7 @@ import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 export function ThreadGoalSheet(props: {
   readonly presentation: ProviderGoalPresentation;
   readonly onClose: () => void;
+  readonly onPause?: () => void;
   readonly onResume?: () => void;
   readonly onClear?: () => void;
   readonly actionsDisabled: boolean;
@@ -58,6 +59,17 @@ export function ThreadGoalSheet(props: {
             label={gt`Copy goal`}
             onPress={() => copyTextWithHaptic(presentation.objective)}
           />
+          {props.onPause ? (
+            <ListActionRow
+              icon="pause"
+              label={gt`Pause goal`}
+              disabled={props.actionsDisabled}
+              onPress={() => {
+                props.onClose();
+                props.onPause?.();
+              }}
+            />
+          ) : null}
           {props.onResume ? (
             <ListActionRow
               icon="play"
