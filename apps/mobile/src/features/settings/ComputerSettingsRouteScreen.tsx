@@ -34,6 +34,7 @@ export function ComputerSettingsRouteScreen({
   const computer = computers?.find((c) => c.hostId === hostId);
   const navigation = useNavigation();
   const gt = useGT();
+  const [interrupted, setInterrupted] = useState(false);
   const titles = {
     providers: gt`Providers`,
     usage: gt`Limits & usage`,
@@ -41,9 +42,13 @@ export function ComputerSettingsRouteScreen({
     storage: gt`Threads & storage`,
   };
   const title = page ? titles[page] : (computer?.name ?? gt`Computer settings`);
+  const notice = interrupted ? (
+    <AppText className="text-foreground-muted">{gt`Sign-in ended when the connection closed. Reconnect and choose Sign in again.`}</AppText>
+  ) : null;
   if (!computer || phase !== "connected" || computer.status !== "online" || !computer.routeId) {
     return (
       <ComputerPage title={title} name={page ? computer?.name : undefined}>
+        {notice}
         {computer?.status === "confirm" && phase === "connected" ? (
           <Confirmation />
         ) : (
@@ -58,6 +63,15 @@ export function ComputerSettingsRouteScreen({
       </ComputerPage>
     );
   }
+  if (interrupted)
+    return (
+      <ComputerPage title={title} name={computer.name}>
+        {notice}
+        <SettingsSection>
+          <ListActionRow label={gt`Reconnect`} onPress={() => setInterrupted(false)} />
+        </SettingsSection>
+      </ComputerPage>
+    );
   if (!page)
     return (
       <ComputerPage title={title}>
@@ -82,6 +96,7 @@ export function ComputerSettingsRouteScreen({
       name={computer.name}
       title={title}
       page={page}
+      onInterrupted={() => setInterrupted(true)}
     />
   );
 }
@@ -150,7 +165,9 @@ function Connected({
   page,
   title,
   name,
+  onInterrupted,
 }: {
+  onInterrupted: () => void;
   hostId: string;
   routeId: string;
   page: Page;
@@ -176,11 +193,7 @@ function Connected({
     };
     void session.openManagement(attempt.hostId, attempt.routeId, signal).then(async (client) => {
       if (signal.aborted) return;
-      const cleanup = client.onDisconnect;
-      client.onDisconnect = () => {
-        cleanup?.();
-        lost();
-      };
+      client.disconnected.addEventListener("abort", lost, { once: true });
       if (!client.active) {
         lost();
         return;
@@ -236,13 +249,14 @@ function Connected({
       {page === "providers" ? (
         <ComputerProviders
           panel={panel}
+          onInterrupted={onInterrupted}
           authorize={(action) => {
             if (panel.criticalUntil > Date.now()) void action(panel);
             else ask(() => action);
           }}
         />
       ) : page === "tools" ? (
-        <ComputerTools panel={panel} />
+        <ComputerTools panel={panel} onInterrupted={onInterrupted} />
       ) : (
         <ComputerStorage panel={panel} />
       )}

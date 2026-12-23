@@ -1,12 +1,13 @@
 import { useGT } from "gt-react-native";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TextInput, View, type TextInputProps } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { openBrowserAsync, WebBrowserResultType } from "expo-web-browser";
+import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import type { ComputerManagement } from "../../nostreka/computerManagement";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -52,6 +53,42 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+export function useSignInInterruption(
+  panel: ComputerManagement,
+  active: boolean,
+  onInterrupted: () => void,
+) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only a sign-in on this channel needs restarting after disconnect
+  useEffect(() => {
+    if (!active) return;
+    const { disconnected } = panel;
+    if (disconnected.aborted) {
+      onInterrupted();
+      return;
+    }
+    disconnected.addEventListener("abort", onInterrupted, { once: true });
+    return () => disconnected.removeEventListener("abort", onInterrupted);
+  }, [panel, active, onInterrupted]);
+}
+
+async function openInApp(url: string) {
+  const endHandoff = beginForegroundHandoff();
+  try {
+    const target = new URL(url);
+    if (!["http:", "https:"].includes(target.protocol) || target.username || target.password)
+      return false;
+    // Expo resolves on presentation on Android and on dismissal of the Safari sheet on iOS.
+    const result = await openBrowserAsync(target.href);
+    return (
+      result.type === WebBrowserResultType.OPENED || result.type === WebBrowserResultType.CANCEL
+    );
+  } catch {
+    return false;
+  } finally {
+    endHandoff();
+  }
+}
+
 export function LinkRow({
   url,
   label,
@@ -67,8 +104,7 @@ export function LinkRow({
       label={label}
       description={url.match(/^https?:\/\/([^/?#]+)/i)?.[1]}
       onPress={async () => {
-        if (!/^https?:\/\//i.test(url) || !(await tryOpenExternalUrl(url, "provider-auth")))
-          Dialog.alert(gt`Could not open link`);
+        if (!(await openInApp(url))) Dialog.alert(gt`Could not open link`);
         else onOpen?.();
       }}
     />

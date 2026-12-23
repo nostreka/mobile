@@ -7,9 +7,22 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import type { ComputerManagement } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
-import { Field, LinkRow, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
+import {
+  Field,
+  LinkRow,
+  Waiting,
+  useComputerAction,
+  useComputerRead,
+  useSignInInterruption,
+} from "./computerSettings";
 
-export function ComputerTools({ panel }: { panel: ComputerManagement }) {
+export function ComputerTools({
+  panel,
+  onInterrupted,
+}: {
+  panel: ComputerManagement;
+  onInterrupted: () => void;
+}) {
   const gt = useGT();
   const query = useComputerRead(panel, async () => {
     const [{ mcpServers }, providers] = await Promise.all([
@@ -21,6 +34,7 @@ export function ComputerTools({ panel }: { panel: ComputerManagement }) {
   const discovered = useComputerRead(panel, () => panel.request("tools.agentMcpServers"));
   const { busy, run } = useComputerAction(panel, query.reload);
   const [signIn, setSignIn] = useState<{ target: ProviderMcpSignInStartInput; url: string }>();
+  useSignInInterruption(panel, !!signIn, onInterrupted);
   const [callbackUrl, change] = useState("");
   const toggle = (name: string, server: McpServerConfig, enabled: boolean) =>
     void run(async () => {

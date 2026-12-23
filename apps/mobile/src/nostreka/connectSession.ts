@@ -1531,7 +1531,7 @@ export class NostrekaConnectSession {
         opening.signal,
       );
       panel = new ComputerManagement(channel);
-      panel.onDisconnect = cleanup;
+      panel.disconnected.addEventListener("abort", cleanup, { once: true });
       opening.signal.throwIfAborted();
       await panel.start(
         client.authorized

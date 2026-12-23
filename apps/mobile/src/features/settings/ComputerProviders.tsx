@@ -14,13 +14,21 @@ import * as Dialog from "../../components/ui/Dialog";
 import type { ComputerManagement, ManagedProvider } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
-import { Field, LinkRow, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
+import {
+  Field,
+  LinkRow,
+  Waiting,
+  useComputerAction,
+  useComputerRead,
+  useSignInInterruption,
+} from "./computerSettings";
 
 type Props = {
+  onInterrupted: () => void;
   panel: ComputerManagement;
   authorize: (action: (client: ComputerManagement) => Promise<void>) => void;
 };
-export function ComputerProviders({ panel, authorize }: Props) {
+export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
   const gt = useGT();
   const query = useComputerRead(panel, async () => {
     const [providers, settings] = await Promise.all([
@@ -34,6 +42,7 @@ export function ComputerProviders({ panel, authorize }: Props) {
   const [adding, add] = useState(false);
   const [login, setLogin] = useState<ManagedProvider>();
   const [action, setAction] = useState<ManagedProvider>();
+  useSignInInterruption(panel, !!login || !!action, onInterrupted);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an ACP approval link cannot remain active past the owner's deadline
   useEffect(() => {
     if (!action) return;

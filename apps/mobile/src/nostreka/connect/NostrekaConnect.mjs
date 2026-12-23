@@ -1941,6 +1941,11 @@ export class Connect {
         );
         if (!fleet.hosts.some((h) => h.id === host && h.manage === id)) continue;
       }
+      const pinned =
+        !operatorPin &&
+        fleet.hosts.some(
+          (h) => h.id === host && (sessionManage ? h.manage === id : serves(h.services, service)),
+        );
       requireValid(
         operatorPin
           ? side === "host" ||
@@ -1950,10 +1955,11 @@ export class Connect {
           : side === "device" &&
               service !== "tools" &&
               (!this.#credentials.mobile || service !== "guidance") &&
-              fleet.hosts.some(
-                (h) =>
-                  h.id === host && (sessionManage ? h.manage === id : serves(h.services, service)),
-              ),
+              (pinned ||
+                (this.#credentials.mobile &&
+                  self.session &&
+                  status.sessionManage === 1 &&
+                  ["host", "tet", "storage"].includes(service))),
         403,
       );
       if (service === "manage") {
@@ -1989,6 +1995,9 @@ export class Connect {
           (operatorPin || (!!web === !!fleet.web && (!web || tabEdit || expires === undefined))),
         403,
       );
+      // The relay can receive grants before the phone saves its refreshed profile.
+      // Authenticate the envelopes but keep the scope of the last saved unlock.
+      if (!operatorPin && !pinned) continue;
       if (service === "manage")
         requireValid(!web && expires === undefined && tetRouteId === undefined, 403);
       if (expires <= Date.now()) continue;

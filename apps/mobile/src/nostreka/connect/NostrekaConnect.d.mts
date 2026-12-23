@@ -135,6 +135,11 @@ export class Connect {
     options?: { readonly version?: string | number; readonly wait?: boolean },
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
+  createFleetVault(
+    passphrase: string,
+    hosts: readonly FleetHostPin[],
+    devices?: Record<string, { name: string; kind: string }>,
+  ): Promise<void>;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
   allowFleet(options: {
     readonly recipient: string;

@@ -174,7 +174,10 @@ export class ComputerManagement {
       if (this.#onAuth === listener) this.#onAuth = undefined;
     };
   }
-  onDisconnect?: () => void;
+  readonly #disconnect = new AbortController();
+  get disconnected() {
+    return this.#disconnect.signal;
+  }
   constructor(channel: ConnectChannelLike) {
     this.#channel = channel;
     channel.onmessage = (message) => {
@@ -184,7 +187,7 @@ export class ComputerManagement {
     };
     channel.onclose = () => {
       for (const finish of this.#pending.values()) finish();
-      this.onDisconnect?.();
+      this.#disconnect.abort();
     };
   }
   close() {

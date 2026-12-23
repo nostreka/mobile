@@ -8,7 +8,11 @@ import { describe, expect, vi } from "vite-plus/test";
 import type { PlatformConnectionRegistration } from "@t3tools/client-runtime/connection";
 
 import type { AttachControlOptions, ConnectAttachInfo } from "./connect/control.d.mts";
-import type { ConnectMobileProfile, ConnectStatusResponse } from "./connect/NostrekaConnect.d.mts";
+import {
+  Connect,
+  type ConnectMobileProfile,
+  type ConnectStatusResponse,
+} from "./connect/NostrekaConnect.mjs";
 import { encode as encodeBase64Url } from "./connect/transport.mjs";
 import type {
   ConnectChannelLike,
@@ -205,6 +209,112 @@ async function startApproval(store: SecureProfileStore) {
   await session.unlockFleet("test");
   return { session, client };
 }
+
+it("resumes only the saved computers after a refresh granted routes before saving its pins", async () => {
+  const origin = "https://connect.example.org";
+  const identity = async (name: string, owner?: string) => {
+    const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+      "deriveBits",
+    ]);
+    return Connect.restore(
+      {
+        origin,
+        name,
+        salt: origin,
+        pinnedOrigin: origin,
+        instance: "test",
+        publicKey: encodeBase64Url(
+          new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)),
+        ),
+        privateKey: encodeBase64Url(
+          new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)),
+        ),
+        access: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+        ...(owner && { owner, mobile: true, sealed: true }),
+      },
+      { originalOwner: !owner },
+    );
+  };
+  const owner = await identity("Owner");
+  const phone = await identity("Phone", owner.id);
+  const computers = await Promise.all([identity("First"), identity("Second")]);
+  const hosts = computers.map(({ id, name }) => ({ id, name, services: ["host" as const] }));
+  const devices = [owner, phone, ...computers].map((c) => ({
+    id: c.id,
+    publicKey: c.credentials().publicKey,
+    approvedBy: owner.id,
+    manager: c === owner,
+    sidebar: false,
+    session: c === phone,
+    operator: computers.includes(c),
+    services: ["host"],
+  }));
+  const routes: Record<string, unknown>[] = [];
+  let box: string | undefined;
+  const relay = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, string>;
+    switch (String(url)) {
+      case `${origin}/v1/vault`:
+        box = body.box ?? box;
+        return Response.json({ box });
+      case `${origin}/v1/grant`:
+        routes.push({
+          ...body,
+          box: body.deviceBox,
+          issuer: owner.id,
+          sender: owner.credentials().publicKey,
+          mode: "control",
+        });
+        return new Response(null, { status: 204 });
+      case `${origin}/v1/status`:
+        return Response.json({
+          status: "connected",
+          fleet: 1,
+          wire: 2,
+          sessionManage: 1,
+          instance: "test",
+          salt: origin,
+          manager:
+            new Headers(init?.headers).get("Authorization") ===
+            `Bearer ${owner.credentials().access}`,
+          devices,
+          routes,
+        });
+      default:
+        throw new Error("Unexpected relay request");
+    }
+  });
+  const phrase = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const signal = new AbortController().signal;
+  try {
+    await owner.createFleetVault(phrase, hosts, {
+      [phone.id]: { name: phone.name, kind: "mobile" },
+    });
+    const saved = { credentials: phone.credentials(), hosts: hosts.slice(0, 1) };
+    await phone.resumeMobile(saved.hosts);
+    await phone.confirmMobile(phrase, signal);
+    phone.lock();
+    const resumed = await Connect.restore(saved.credentials);
+    const status = await resumed.resumeMobile(saved.hosts);
+    const before = await resumed.routes(status);
+    expect(before.map((r) => [r.host, r.service])).toEqual([[hosts[0]!.id, "host"]]);
+    const swapped = routes.map((route) =>
+      route.host === hosts[1]!.id && route.service === "host"
+        ? { ...route, box: routes[0]!.box }
+        : route,
+    );
+    await expect(resumed.routes({ ...status, routes: swapped })).rejects.toThrow();
+    const after = await resumed.routes(await resumed.confirmMobile(phrase, signal));
+    expect(after.filter((r) => r.service === "manage").map((r) => r.host)).toEqual(
+      hosts.map((h) => h.id),
+    );
+    resumed.lock();
+  } finally {
+    relay.mockRestore();
+    phone.lock();
+    owner.lock();
+  }
+});
 
 it("proves one channel only and keeps reads available after the fixed provider deadline", async () => {
   const channel = makeFakeHelloChannel({});
