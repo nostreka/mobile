@@ -113,6 +113,7 @@ import {
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import { threadFileSearchAtom } from "../../nostreka/threadFileSearch";
+import { ContextUsageControl, type ContextUsage } from "../../nostreka/ContextUsage";
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
@@ -188,6 +189,7 @@ export interface ThreadComposerProps {
   readonly selectedThread: EnvironmentThreadShell;
   readonly reportedModelSelection?: ModelSelection | null;
   readonly hasCompactableConversation: boolean;
+  readonly contextUsage?: ContextUsage | null;
   /** Set while the next send compacts the thread first. */
   readonly compactBeforeSend?: {
     readonly tokens: number;
@@ -1299,6 +1301,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   entering={compactEditor.toolbarControlsEntering}
                 >
                   {conversation?.pro !== false ? compactControl : null}
+                  {props.contextUsage && !props.isDraft ? (
+                    <ContextUsageControl
+                      usage={props.contextUsage}
+                      pro={conversation?.pro !== false}
+                      size={usesLargeControls ? "large" : "regular"}
+                    />
+                  ) : null}
                   {draftPicker ? null : modelControl}
                 </Animated.View>
                 <ComposerDictationButton

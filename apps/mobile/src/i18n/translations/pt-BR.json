@@ -14594,7 +14594,7 @@
   "478622a036d1b6fc": "A conversa do próprio Tet permanece no computador onde o Tet é executado.",
   "c3e174b8cb224854": "O Tet precisa estar online para que esta thread possa ser movida.",
   "8385d41296bbfa29": "Esta thread está em um Space diferente de Pessoal. Atualize o Nostreka AI no computador dela para movê-la.",
-  "029209874f0cd1d8": "O link com este computador expirou.",
+  "9d1c08b3c7639596": "O link com este computador expirou.",
   "d5844517e34fbba1": "O Space da thread mudou. Tente novamente.",
   "ad5b5326c715e82e": "O Tet não conseguiu manter a thread no Space dela, por isso ela não foi movida. Tente novamente.",
   "5873d8bcd89ada88": "Atualize o Nostreka AI no computador em que o Tet é executado para mover esta thread.",
@@ -15290,5 +15290,10 @@
   ],
   "7f7c225de69a2b66": ["O host é diferente do editor, ", ["publisher"], "."],
   "3a7a7402ab41b48a": "Continuar em outra máquina",
-  "af174a8b7eac4ae4": "Tet receberá a correção no chat."
+  "af174a8b7eac4ae4": "Tet receberá a correção no chat.",
+  "fbaf54bd2e9604ee": "Pausar objetivo",
+  "0d16d32734e939b4": "Definir um objetivo a alcançar",
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
+  "a1629abf1d5337bc": ["Contexto: ", ["usage"]]
 }

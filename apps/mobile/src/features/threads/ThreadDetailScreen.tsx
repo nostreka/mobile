@@ -312,6 +312,7 @@ export interface ThreadDetailScreenProps {
   readonly isCompacting: boolean;
   /** Set while the next send compacts the thread first. */
   readonly compactBeforeSend?: ThreadComposerProps["compactBeforeSend"];
+  readonly contextUsage?: ThreadComposerProps["contextUsage"];
   readonly creationState:
     | {
         readonly kind: "preparing";
@@ -1008,6 +1009,7 @@ function ThreadDetailBody(
       : null;
   const goalActionsDisabled = !props.canOperateThread || goalCommandPending;
   const canClearGoal = goalControls?.canClear ?? false;
+  const canPauseGoal = goalControls?.canPause ?? false;
   const canResumeGoal = goalControls?.canResume ?? false;
   if (
     goalSheetThreadKey !== null &&
@@ -1092,6 +1094,7 @@ function ThreadDetailBody(
         onPress: () => void runGoalCommand(command),
       });
       const goalActions = [
+        ...(canPauseGoal ? [goalAction(gt`Pause`, gt`Pause goal`, "/goal pause")] : []),
         ...(canResumeGoal ? [goalAction(gt`Resume`, gt`Resume goal`, "/goal resume")] : []),
         ...(canClearGoal ? [goalAction(gt`Clear`, gt`Clear goal`, "/goal clear")] : []),
       ];
@@ -2329,6 +2332,7 @@ function ThreadDetailBody(
                         environmentLabel={props.environmentLabel}
                         selectedThread={props.selectedThread}
                         compactBeforeSend={props.compactBeforeSend ?? null}
+                        contextUsage={props.contextUsage ?? null}
                         hasCompactableConversation={
                           hasCompactableConversation && !props.isCompacting
                         }
@@ -2415,6 +2419,7 @@ function ThreadDetailBody(
           presentation={goalPresentation}
           actionsDisabled={goalActionsDisabled}
           onClose={() => setGoalSheetThreadKey(null)}
+          {...(canPauseGoal ? { onPause: () => void runGoalCommand("/goal pause") } : {})}
           {...(canResumeGoal ? { onResume: () => void runGoalCommand("/goal resume") } : {})}
           {...(canClearGoal ? { onClear: () => void runGoalCommand("/goal clear") } : {})}
         />

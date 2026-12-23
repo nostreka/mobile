@@ -73,7 +73,7 @@ export function useHandoffBlocked(environmentId: string, threadId: string): stri
 export function useHandoffReason() {
   const gt = useGT();
   const reasons = new Map([
-    ["link_expired", gt`The link to this machine expired.`],
+    ["link_expired", gt`The link to this computer expired.`],
     ["not_answering", gt`Not answering right now.`],
     ["read_only", gt`This link is read-only, so nothing can be moved over it.`],
     [

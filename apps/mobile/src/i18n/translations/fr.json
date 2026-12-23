@@ -14653,7 +14653,7 @@
   "478622a036d1b6fc": "La conversation de Tet reste sur l’ordinateur où Tet s’exécute.",
   "c3e174b8cb224854": "Tet doit être en ligne pour que ce fil puisse être déplacé.",
   "8385d41296bbfa29": "Ce fil se trouve dans un autre Space que Personnel. Mettez à jour Nostreka AI sur son ordinateur pour le déplacer.",
-  "029209874f0cd1d8": "Le lien avec cet ordinateur a expiré.",
+  "9d1c08b3c7639596": "Le lien avec cet ordinateur a expiré.",
   "d5844517e34fbba1": "Le Space du fil a changé. Réessayez.",
   "ad5b5326c715e82e": "Tet n’a pas pu garder ce fil dans son Space, il n’a donc pas été déplacé. Réessayez.",
   "5873d8bcd89ada88": "Mettez à jour Nostreka AI sur l’ordinateur où Tet s’exécute pour déplacer ce fil.",
@@ -15364,5 +15364,10 @@
   ],
   "7f7c225de69a2b66": ["L’hôte est différent de l’éditeur, ", ["publisher"], "."],
   "3a7a7402ab41b48a": "Continuer sur une autre machine",
-  "af174a8b7eac4ae4": "Tet recevra la correction dans la discussion."
+  "af174a8b7eac4ae4": "Tet recevra la correction dans la discussion.",
+  "fbaf54bd2e9604ee": "Mettre l’objectif en pause",
+  "0d16d32734e939b4": "Définir un objectif à atteindre",
+  "c777dcec7fc957e8": [["tokens"], " tokens"],
+  "0de2d4bb5d4f4472": ["Contexte ", ["percent"]],
+  "a1629abf1d5337bc": ["Contexte : ", ["usage"]]
 }
