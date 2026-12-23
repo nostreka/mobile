@@ -37,6 +37,7 @@ import { projectlessDraftKey } from "../state/new-task-draft-key";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useComposerAttachmentActions } from "../state/use-composer-attachment-actions";
 import {
+  composerDraftsAtom,
   composerDraftsLoadedAtom,
   removeComposerDraftAttachment,
   retargetNewTaskDraft,
@@ -51,7 +52,7 @@ import { useLandscapeColors } from "./Landscape";
 import { DraftPermissions } from "./DraftPermissions";
 import { pickerStyle } from "./pickerStyle";
 import { draftDestination } from "./shell";
-import { startDraftThread } from "./startThread";
+import { startDraftThread, startingDraftsAtom } from "./startThread";
 import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -123,7 +124,9 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const navigation = useNavigation();
   const reconnect = useRetryEnvironment();
   const editorRef = useRef<ComposerEditorHandle>(null);
-  const [sending, setSending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const starting = useAtomValue(startingDraftsAtom).has(draftKey);
+  const sending = submitting || starting;
   const [choosing, setChoosing] = useState(false);
   const live = environmentId !== null && state(environmentId) === "live";
   const allowed = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && live;
@@ -143,22 +146,31 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
   const { spaces, owningSpaceOf } = useThreadSpaces();
-  const [spaceId, setSpaceId] = useState("personal");
+  // Kept with the text, so that a restart does not turn it into a message for Personal.
+  const spaceId =
+    useAtomValue(composerDraftsAtom, (drafts) => drafts[draftKey]?.spaceId) ?? "personal";
   const space = spaces.find((item) => item.id === owningSpaceOf(spaceId));
-  const selectedSpaceId = space?.id ?? "personal";
+  // A chosen Space that is gone never turns into Personal by itself. The person picks again.
+  const selectedSpaceId = space?.id ?? spaceId;
+  const lostSpace = !space && spaceId !== "personal";
+  const spaceChoices = spaces.length ? spaces : [{ id: "personal", name: gt`Personal` }];
   const spacePicker =
-    spaces.length > 1 ? (
+    spaces.length > 1 || lostSpace ? (
       <Menu
         accessible
         accessibilityRole="button"
         accessibilityLabel={gt`Space for this thread`}
-        actions={spaces.map((item) => ({
+        actions={spaceChoices.map((item) => ({
           id: item.id,
           title: item.name ?? item.id,
           state: item.id === selectedSpaceId ? "on" : "off",
         }))}
         onPressAction={({ nativeEvent }) => {
-          if (!sending) setSpaceId(nativeEvent.event);
+          if (sending || !loaded) return;
+          const { event } = nativeEvent;
+          updateComposerDraftSettings(draftKey, {
+            spaceId: event === "personal" ? undefined : event,
+          });
         }}
       >
         <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
@@ -167,7 +179,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
             numberOfLines={1}
             style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
           >
-            {space?.name ?? gt`Personal`}
+            {space?.name ?? (lostSpace ? gt`Choose a Space` : gt`Personal`)}
           </Text>
           <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
         </View>
@@ -275,7 +287,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
     )
       return null;
-    setSending(true);
+    setSubmitting(true);
     const started = await startDraftThread(
       {
         draftKey,
@@ -289,7 +301,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       gt,
     );
     if (!started) {
-      setSending(false);
+      setSubmitting(false);
       return null;
     }
     void save({ lastThreadComputer: environmentId });

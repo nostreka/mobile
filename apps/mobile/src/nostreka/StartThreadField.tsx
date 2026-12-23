@@ -3,9 +3,10 @@ import { useNavigation } from "@react-navigation/native";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
+import * as Dialog from "../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { spaceFieldDraftKey } from "../state/new-task-draft-key";
@@ -19,7 +20,7 @@ import {
 } from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import { draftDestination } from "./shell";
-import { startDraftThread } from "./startThread";
+import { startDraftThread, startingDraftsAtom } from "./startThread";
 import { Action } from "./TetControls";
 import { useDraftModel } from "./useModelRouting";
 import { useOpenFromPage } from "./useOpenFromPage";
@@ -49,8 +50,7 @@ export function StartThreadField({ spaceId }: { spaceId: string }) {
   const config = useEnvironmentServerConfig(environmentId);
   const { model, mode, blocked, autoTier } = useDraftModel(draftKey, config, environmentId);
   const [metadata, setMetadata] = useState(makeTurnCommandMetadata);
-  const [sending, setSending] = useState(false);
-  const starting = useRef(false);
+  const sending = useAtomValue(startingDraftsAtom).has(draftKey);
   const written = draft.text.trim() !== "";
   const problem = !live
     ? gt`No computers are online. You can send when one reconnects.`
@@ -60,9 +60,7 @@ export function StartThreadField({ spaceId }: { spaceId: string }) {
         ? gt`This connection cannot change threads.`
         : blocked;
   const start = async () => {
-    if (starting.current || problem || !environmentId || !model || !mode) return;
-    starting.current = true;
-    setSending(true);
+    if (problem || !environmentId || !model || !mode) return;
     const started = await startDraftThread(
       {
         draftKey,
@@ -75,14 +73,17 @@ export function StartThreadField({ spaceId }: { spaceId: string }) {
       },
       gt,
     );
-    starting.current = false;
-    setSending(false);
     if (!started) return;
     setMetadata(makeTurnCommandMetadata());
     void save({ lastThreadComputer: environmentId });
+    started.clearDraft();
+    // Gone to another page while it was starting: the thread must not open over that one.
+    if (!navigation.isFocused()) {
+      Dialog.alert(gt`Thread started`, gt`You will find it in Threads.`);
+      return;
+    }
     Keyboard.dismiss();
     open({ name: "Thread", params: { environmentId, threadId: started.threadId } });
-    started.clearDraft();
   };
   const label = gt`Start a thread in this Space`;
   const disabled = !loaded || sending || !written || problem !== null;

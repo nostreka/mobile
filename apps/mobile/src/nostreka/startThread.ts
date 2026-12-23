@@ -9,23 +9,52 @@ import {
   type TaskComplexity,
 } from "@t3tools/contracts";
 import { trimMessageText } from "@t3tools/shared/model";
+import { Atom } from "effect/reactivity";
 import type { useGT } from "gt-react-native";
 import * as Dialog from "../components/ui/Dialog";
 import type { TurnCommandMetadata } from "../lib/commandMetadata";
+import { appAtomRegistry } from "../state/atom-registry";
 import { abortComposerDraftOperations } from "../state/composerDraftOperations";
 import { enqueueThreadOutboxMessage } from "../state/thread-outbox";
 import {
   clearComposerDraftContent,
+  flushComposerDrafts,
   getComposerDraftSnapshot,
   scheduleUnusedComposerAttachmentCleanup,
 } from "../state/use-composer-drafts";
 import { nostrekaTetClient } from "./tetClient";
 
+/** Drafts on their way out. Kept here, so that a screen opened meanwhile does not send one again. */
+export const startingDraftsAtom = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(
+  Atom.keepAlive,
+);
+const setStarting = (draftKey: string, starting: boolean) =>
+  appAtomRegistry.update(startingDraftsAtom, (current) => {
+    const next = new Set(current);
+    if (starting) next.add(draftKey);
+    else next.delete(draftKey);
+    return next;
+  });
+
 /**
  * Starts a thread in a Space with the draft's message. Null, with the draft untouched, when it is
- * empty or could not start. `clearDraft` empties it once the caller shows the thread.
+ * empty, already on its way or could not start. `clearDraft` empties it once the caller shows the
+ * thread. The outbox owns the message from here: it keeps its ids over a lost answer and a restart.
  */
 export async function startDraftThread(
+  start: Parameters<typeof startDraft>[0],
+  gt: ReturnType<typeof useGT>,
+) {
+  if (appAtomRegistry.get(startingDraftsAtom).has(start.draftKey)) return null;
+  setStarting(start.draftKey, true);
+  try {
+    return await startDraft(start, gt);
+  } finally {
+    setStarting(start.draftKey, false);
+  }
+}
+
+async function startDraft(
   {
     draftKey,
     environmentId,
@@ -75,6 +104,7 @@ export async function startDraftThread(
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       creation: {
         ...(autoTier ? { routedComplexity: autoTier } : {}),
+        ...(spaceId === "personal" ? {} : { spaceId }),
         projectId: null,
         workspaceMode: "local",
         branch: null,
@@ -96,6 +126,8 @@ export async function startDraftThread(
       deferAttachmentCleanup: true,
     });
     scheduleUnusedComposerAttachmentCleanup(current.attachments);
+    // At once, so that an app closed now does not come back with a text that has been sent.
+    void flushComposerDrafts().catch(() => undefined);
   };
   return { threadId, messageId, clearDraft };
 }
