@@ -6,7 +6,7 @@ import { EnvironmentId, ThreadId, type PreviewSessionSnapshot } from "@t3tools/c
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,6 +30,7 @@ import { usePreparedConnection } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
+import { FleetConfirmation } from "../settings/ComputerSettingsRouteScreen";
 import { BrowserTabMenu } from "./BrowserTabMenu";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
 import {
@@ -41,6 +42,7 @@ import {
 const NO_PICTURE_IN_PICTURE: PreviewPictureInPictureState = { supported: false, active: false };
 
 const REOPENED_TAB_WAIT_MS = 20_000;
+const ACCESS_WAIT_MS = 10_000;
 
 type BrowserPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -256,11 +258,11 @@ function BrowserPreviewScreen({
       >
         {({ onScrollDirection }) =>
           tab && remote && browserAccess !== "ready" ? (
-            <TabNotice>
-              {browserAccess === "denied"
-                ? gt`This device has no access to remote tabs. Turn it on in Fleet in Nostreka on a computer, or sign in here again.`
-                : gt`This tab opens in Nostreka on a computer.`}
-            </TabNotice>
+            browserAccess === "denied" ? (
+              <NoTabAccess />
+            ) : (
+              <TabNotice>{gt`This tab opens in Nostreka on a computer.`}</TabNotice>
+            )
           ) : tab && remote && (tab.remoteBrowserState === "expired" || lostTabId === tabId) ? (
             <ExpiredTab
               key={tab.tabId}
@@ -314,11 +316,70 @@ function BrowserPreviewScreen({
   );
 }
 
-function TabNotice({ children }: { readonly children: string }) {
+function TabNotice({
+  children,
+  action,
+}: {
+  readonly children: string;
+  readonly action?: ReactNode;
+}) {
   return (
-    <View className="flex-1 items-center justify-center px-6">
-      <AppText className="text-center text-sm text-foreground-muted">{children}</AppText>
+    <View className="flex-1 items-center justify-center gap-4 px-6">
+      <AppText
+        accessibilityLiveRegion="polite"
+        className="text-center text-sm text-foreground-muted"
+      >
+        {children}
+      </AppText>
+      {/* A button aligns itself to the start of its parent. */}
+      {action ? <View>{action}</View> : null}
     </View>
+  );
+}
+
+/** A device paired before remote tabs came to it gets them with the passphrase. One that was turned off does not. */
+function NoTabAccess() {
+  const gt = useGT();
+  const { themeVariables } = useAppearancePreferences();
+  const [state, setState] = useState<"idle" | "asking" | "waiting" | "off">("idle");
+  if (state === "waiting") {
+    return (
+      <View className="flex-1 items-center justify-center">
+        <AppActivityIndicator color={themeVariables["--color-icon"]} />
+      </View>
+    );
+  }
+  if (state === "off") {
+    return (
+      <TabNotice>
+        {gt`Access to remote tabs is off for this device. Turn it on in Fleet in Nostreka on a computer.`}
+      </TabNotice>
+    );
+  }
+  return (
+    <>
+      <TabNotice
+        action={
+          <Button
+            label={gt`Refresh Fleet access`}
+            tone="secondary"
+            onPress={() => setState("asking")}
+          />
+        }
+      >
+        {gt`This device has no access to remote tabs yet. Enter the Fleet passphrase to get it.`}
+      </TabNotice>
+      {state === "asking" ? (
+        <FleetConfirmation
+          onCancel={() => setState("idle")}
+          onSuccess={() => {
+            // Access replaces this screen when it arrives.
+            setState("waiting");
+            setTimeout(() => setState("off"), ACCESS_WAIT_MS);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -350,22 +411,20 @@ function ExpiredTab({
     }
   };
   return (
-    <View className="flex-1 items-center justify-center gap-4 px-6">
-      <AppText
-        accessibilityLiveRegion="polite"
-        className="text-center text-sm text-foreground-muted"
-      >
-        {state === "failed"
-          ? gt`Couldn’t open this page again. Ask the agent to open it.`
-          : gt`This remote tab has expired. Unsaved changes are gone.`}
-      </AppText>
-      <Button
-        label={gt`Open again`}
-        tone="secondary"
-        disabled={state === "opening"}
-        onPress={() => void reopen()}
-      />
-    </View>
+    <TabNotice
+      action={
+        <Button
+          label={gt`Open again`}
+          tone="secondary"
+          disabled={state === "opening"}
+          onPress={() => void reopen()}
+        />
+      }
+    >
+      {state === "failed"
+        ? gt`Couldn’t open this page again. Ask the agent to open it.`
+        : gt`This remote tab has expired. Unsaved changes are gone.`}
+    </TabNotice>
   );
 }
 
