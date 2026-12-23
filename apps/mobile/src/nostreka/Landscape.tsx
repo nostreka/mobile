@@ -10,34 +10,13 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useControlTheme } from "../components/ui/useControlTheme";
 import { useReduceMotionEnabled } from "../lib/appState";
+import { landscapePalette } from "./landscapePalette";
 import { TRAVEL } from "./conversationContext";
 export { TRAVEL };
 
 export function useLandscapeColors() {
   const night = useControlTheme().colorScheme === "dark";
-  return {
-    night,
-    paper: night ? "#101932" : "#f7f9ff",
-    text: night ? "#f4f6ff" : "#131f39",
-    muted: night ? "#b0bdd9" : "#516381",
-    line: night ? "#ffffff23" : "#d9e1ef",
-    rim: night ? "#ffffff32" : "#cbd6e9",
-    accent: night ? "#a1c0ff" : "#245aea",
-    question: night ? "#ffbf96" : "#a05213",
-    surface: night ? "#24335b" : "#e4ecfc",
-    selected: night ? "#364568" : "#ffffff",
-    bubble: "#245aea",
-    bubbleText: "#ffffff",
-    bubbleMuted: "#dee6fc",
-    quiet: night ? "#1c294a" : "#ffffff",
-    success: night ? "#69d7ae" : "#087558",
-    danger: night ? "#ffa59a" : "#b02a3f",
-    system: {
-      background: night ? "#342d21" : "#fff8e9",
-      border: night ? "#5f4c2b" : "#eedbb5",
-      heading: night ? "#ffd487" : "#85510a",
-    },
-  };
+  return landscapePalette(night);
 }
 
 // The artwork includes the mockup's 39pt status area. Only the space above the controls varies.
