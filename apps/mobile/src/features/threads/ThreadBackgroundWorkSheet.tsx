@@ -23,9 +23,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { cn } from "../../lib/cn";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import {
+  isOwnBackgroundCommand,
+  refreshBackgroundCommands,
+  StopBackgroundCommand,
+} from "../../nostreka/StopBackgroundCommand";
 import { useChildThreadInputs } from "../../state/entities";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
@@ -72,6 +78,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const openPr = useOpenPullRequest({ replace: true, context: thread ?? undefined });
   const links = useReconciledThreadPullRequests(target.environmentId, thread?.pullRequests ?? []);
   const [expanded, setExpanded] = useState(true);
+  const [refreshes, setRefreshes] = useState(0);
   const byTask = new Map(pendingTasks.map((task) => [task.taskId, task]));
   const byWatch = new Map(links.map((link) => [pullRequestWatchTaskId(link), link]));
   const items = presentation?.items ?? [];
@@ -138,6 +145,15 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
           contentInsetAdjustmentBehavior="automatic"
           contentContainerClassName="px-4 pt-2"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={false}
+              onRefresh={() => {
+                refreshBackgroundCommands(target.environmentId, target.threadId, pendingTasks);
+                setRefreshes((count) => count + 1);
+              }}
+            />
+          }
         >
           {presentation === null ? (
             <Text className="pt-6 text-center text-sm text-foreground-muted">
@@ -256,6 +272,21 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                           />
                         ) : null}
                       </View>
+                    ) : null}
+                    {pending && isOwnBackgroundCommand(pending, target.threadId) ? (
+                      <StopBackgroundCommand
+                        // A refresh also forgets how an earlier stop ended.
+                        key={refreshes}
+                        environmentId={target.environmentId}
+                        threadId={target.threadId}
+                        task={pending}
+                        ambiguous={
+                          pendingTasks.filter(
+                            (task) =>
+                              task.taskId === pending.taskId && task.runId === pending.runId,
+                          ).length > 1
+                        }
+                      />
                     ) : null}
                   </View>
                 );
