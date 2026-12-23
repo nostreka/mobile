@@ -1,3 +1,4 @@
+import { usageWindowName } from "../../i18n/providerLabels";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { environmentIdsKey, resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import * as Dialog from "../../components/ui/Dialog";
@@ -101,7 +102,7 @@ function WindowRow(props: {
   return (
     <View className="gap-1">
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text className="text-sm text-foreground">{window.label}</Text>
+        <Text className="text-sm text-foreground">{usageWindowName(window.label, m)}</Text>
         <Text className="text-sm font-t3-medium tabular-nums text-foreground">
           {showUsed ? (
             <T>

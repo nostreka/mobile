@@ -1,3 +1,4 @@
+import { displaySpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -5,7 +6,6 @@ import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -18,7 +18,7 @@ import { writeStreamedAttachmentFile, type AttachmentPreviewFile } from "../lib/
 import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
-import { TRAVEL, useLandscapeColors } from "./Landscape";
+import { useLandscapeColors } from "./Landscape";
 import {
   CompareCopies,
   FileSheet,
@@ -126,14 +126,6 @@ function IconMenu({
   );
 }
 
-export function FilesLink({ spaceId }: { spaceId: string }) {
-  const navigation = useNavigation();
-  const gt = useGT();
-  return (
-    <Action label={gt`Files`} onPress={() => navigation.navigate("SpaceFiles", { spaceId })} />
-  );
-}
-
 interface Notice {
   readonly text: string;
   readonly problem?: boolean;
@@ -158,11 +150,10 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
-  const scroll = useSharedValue(0);
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const space = catalog?.spaces.find((row) => row.id === spaceId);
-  const spaceName = space?.name ?? gt`Files`;
+  const spaceName = displaySpaceName(space, gt) ?? gt`Files`;
   const read = useCallback(
     async (signal: AbortSignal) =>
       (await openSpaceFiles(spaceId, signal)).call<SpaceListing>("list", { path }, signal),
@@ -446,7 +437,6 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   return (
     <TetFrame
       title={folders.at(-1) ?? spaceName}
-      scroll={scroll}
       action={
         writable && !blocked ? (
           <IconMenu
@@ -490,9 +480,8 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingTop: TRAVEL + 14, paddingBottom: bottom + 24 }}
+        contentContainerStyle={{ paddingTop: 14, paddingBottom: bottom + 24 }}
         style={{ flex: 1 }}
-        sharedValues={{ scrollOffset: scroll }}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {folders.length ? (
@@ -737,7 +726,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
       ) : sheet?.kind === "text" ? (
         <FileSheet title={sheet.name} onClose={() => setSheet(null)}>
           {sheet.text ? (
-            <TetMarkdown text={sheet.text} />
+            <TetMarkdown text={sheet.text} {...(path ? {} : { spaceId })} />
           ) : (
             <Text style={{ color: colors.muted }}>{gt`Empty file`}</Text>
           )}

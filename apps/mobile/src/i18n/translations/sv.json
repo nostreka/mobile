@@ -10321,7 +10321,6 @@
   "39adbae8d6cc5a6e": ["om ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Arkiv",
-  "16da8b4d8924a6a2": "Chatt",
   "e16a5f04ad34bea6": "Redigera schemalagd uppgift",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-komponenter",
@@ -10333,7 +10332,6 @@
   "cf063d4a1ffd5c6e": "Kommentaren gör meddelandet för långt för att skickas. Korta ned den för att spara och stänga.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Förhandsversion",
-  "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
   "aa4f6eaad0458d4d": [["product"], " · Trådar"],
   "fef8fba3d31d6e90": ["Försök ladda upp ", ["name"], " igen"],
   "c487d01b5d9e8bf4": ["Laddar upp ", ["name"], ", ", ["percent"], " %"],
@@ -10341,7 +10339,6 @@
   "ca2186d929e928bc": ["Ta bort ", ["name"]],
   "1fd8b2ad12d0b7a6": "Förbereder inklistrad bild",
   "6a8a218eb3d45efb": "Den lokala filen är inte tillgänglig. Bifoga den igen.",
-  "6201064c845571c1": "Återanslut till miljön och försök igen.",
   "7612080b5f5f187c": "Kunde inte öppna bilagan",
   "01b498bc46bc79d1": ["Förhandsvisa ", ["name"]],
   "ff6670e91c97a037": "Öppnar bilagan…",
@@ -10359,7 +10356,6 @@
   "b75ae5933cbf7748": "Stilar",
   "2b4bba10fa47d233": "Sökväg",
   "f9c26ab7f31b864b": "Tråd",
-  "9387a8d2fa579d7d": "Dator",
   "4430660a0919afca": "Färdighet",
   "0b63f56d3b1ca80b": "Ingen beskrivning finns för den här färdigheten.",
   "d42a2b9261acefcf": "Visa instruktioner",
@@ -10393,17 +10389,6 @@
   "e5033e74847fcc0b": "Den här kontexttypen stöds inte av den här versionen av appen. Dess innehåll bevaras när det skickas.",
   "a3ecf9b201227aaa": "Kunde inte klistra in kontext",
   "6456979deb338e10": "Ta bort några bilagor eller kontextobjekt från utkastet och klistra sedan in igen.",
-  "e801fd29a6a00ce7": "Vissa bilagor kunde inte kopieras. Återanslut till källmiljön och kopiera dem igen.",
-  "55480969afea52ac": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["titles"], " finns på en annan dator."],
-        "other": [["titles"], " finns på en annan dator."]
-      }
-    ]
-  ],
   "afbfe24dc5a37287": "Viss kontext är inte tillgänglig",
   "61b785d1b7ee5ad1": "De referenserna är markerade som inte tillgängliga.",
   "3d544795d27b02ee": "Försök kopiera igen.",
@@ -10437,8 +10422,6 @@
   "aa068f21963581f9": ["Kunde inte ta bort den lokala anslutningskatalogen: ", ["cause"]],
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
-  "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
-  "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
   "5cc512fd5cc02f57": "Den lokala filen är inte tillgänglig.",
   "42c2b330d1501e1d": "Bilagan är inte tillgänglig.",
   "155b5572ac312150": "Kunde inte dela filen",
@@ -10458,7 +10441,6 @@
   "b62a86a779ee0f28": "Det här kontexturvalet är för stort att kopiera. Välj färre objekt.",
   "9fbedce24b1cdb36": "Ta bort några kontextobjekt från utkastet innan du klistrar in mer.",
   "33daf35a0a576a16": "Gränsen för bilagor har nåtts",
-  "35bb7e9c0725e9c4": "Återanslut till källmiljön",
   "f2377bd6fc122a43": "Bilagans URL är inte tillgänglig",
   "6bf12b3580787d49": "Urklipp är tomt.",
   "422734bb99eac85f": ["Du kan bifoga upp till ", ["max"], " filer per meddelande."],
@@ -10557,7 +10539,6 @@
   "aa738d5fa6a52e05": "Den här anslutningen kan inte ändra bilagor.",
   "887ada5ce3e05577": "Ta bort bilagor från inmatningsfältet innan du redigerar meddelandet.",
   "47405be6479f2642": "Tråd",
-  "3326a14ee3ac5341": "Lägg till i chatten",
   "3751256d2cd6d469": "Kopiera fullständig sökväg",
   "a8d56811af708de0": "Kopiera relativ sökväg",
   "e3c66e03f487e479": "Kopiera URL",
@@ -10897,7 +10878,6 @@
   "b46a3ef705cfc770": "Oläsbara poster och bilagefiler är fortfarande sparade. Andra meddelanden kan fortfarande skickas.",
   "a2727c6c78833ec4": "Kunde inte bevara köade meddelanden.",
   "c10c63f28bc019af": "Kunde inte återställa köade meddelanden.",
-  "25ea9413fd563724": "Kunde inte parkoppla med miljön.",
   "ba2b444c4aebc6ec": "Den här anslutningen kan inte uppdatera trådens gren.",
   "9ca21d8f7622f31a": "Bilagorna är inte klara",
   "e8e508394f9ae7ab": "Vänta tills uppladdningarna är klara, eller försök igen med misslyckade uppladdningar.",
@@ -10926,16 +10906,8 @@
   "452f59906fb9d03b": "Lägg till ett meddelande",
   "42e35a6d1296e101": "För många bilagor",
   "84c79b5ed7054100": "Det köade meddelandet uppdaterades inte",
-  "d73ffe0a484114e2": [
-    "Ett köat meddelande kan inte flyttas till en sidochatt. Ta bort ",
-    ["side"],
-    " eller ",
-    ["btw"],
-    " för att spara det."
-  ],
   "bec1ad1f8e0c8823": "Din redigering finns kvar i inmatningsfältet.",
   "6523120a122f473a": "För mycket kontext",
-  "13e193600720c760": "Sidochatten startades inte",
   "41eefa9664feb838": "Ställ en sidofråga",
   "a2d531704cf91055": ["Skriv frågan efter ", ["command"], " och skicka den sedan."],
   "52149553c01146a9": ["Starta en ", ["provider"], "-tråd först"],
@@ -10956,11 +10928,8 @@
   "29da24ca262f08fb": "Förhandsvisning",
   "0a58171324dc365f": "Kunde inte öppna förhandsvisningen",
   "7a3a623d99a79a3f": "Filen kunde inte läsas in. Försök igen.",
-  "4f032015bc741cc7": "Återanslut till miljön och försök igen. Filen kan ha flyttats eller tagits bort.",
   "13cfc0f405e9b0cf": ["Filen hittades inte på ", ["path"], "."],
   "57a3351e8b33d2a4": "Bifoga filen igen och försök på nytt.",
-  "adb036f0d403a9a7": ["Slå av ", ["label"], " för valda miljöer"],
-  "263ba5964fbd81ec": ["Slå på ", ["label"], " för valda miljöer"],
   "53207498f814efe0": "Blandat · Slå av",
   "fd569def3acc6750": "Blandat · Slå på",
   "8068c7a69e78a089": "Stäng meddelandet",
@@ -10975,7 +10944,6 @@
   "186ef432c5937f1f": "Spara eller dela video",
   "ac097d282bf06fab": "Öppnar delningsbladet...",
   "694bf6d358938305": "Läser in video...",
-  "4b79928cebde1360": "Återanslut till miljön och öppna videon igen.",
   "a1a79b14515e8dba": "Kunde inte läsa in videon. Kontrollera anslutningen och försök igen.",
   "df9802dc2391f80d": "Kunde inte öppna videon",
   "1f38fd1449f594cc": "Videon kunde inte läsas in eller spelas upp. Kontrollera anslutningen, eller tryck och håll på videon för att spara eller dela originalet.",
@@ -11041,13 +11009,11 @@
   "530b2edfce5e4e1c": "Verifiera enheten",
   "420ce4901326219c": "Lås upp Fleet",
   "53780f875ba7ddac": "Godkänn åtkomst",
-  "ac949c6a63a35724": "Logga in med Clerk",
   "8edf3e1e6c873430": "Godkänn enheten",
   "4b70e458bebf179a": "Connect-serverns URL",
   "d8ce4e449b5ca83a": "Enhetsnamn",
   "9f8b2aa5f7c357b3": "Kontrollera att frasen på inloggningssidan stämmer med den här innan du fortsätter.",
   "57ab226eb61221f6": "Lösenfras för Fleet",
-  "8b064edc51338ffd": "Lösenfrasen lämnar aldrig enheten och sparas inte.",
   "5be39377a79bf924": "Väntar på inloggning.",
   "923433741e1c10a2": "Ansluten",
   "b1ad82bd01e94b58": "Verktyg tillgängliga",
@@ -11079,22 +11045,7 @@
   "b700919b0b439148": "Online",
   "fb50f77a0aa37deb": ["Tet på ", ["host"]],
   "303f9e0e53a6ce33": ["Åtgärder för ", ["environment"]],
-  "380ac33a4ff9f22e": "Läser in miljöer",
   "5db99c0d6e154509": "Anslutningar på den här enheten hanteras i Inställningar.",
-  "b5875c7ea9458719": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kunde inte bevara lokala utkast för ", ["count"], " molnmiljö före utloggningen."],
-        "other": [
-          "Kunde inte bevara lokala utkast för ",
-          ["count"],
-          " molnmiljöer före utloggningen."
-        ]
-      }
-    ]
-  ],
   "8895876176426e1e": "DPoP-nyckelns koordinat är inte 32 kanoniska byte.",
   "f45d8b49e274c62e": "Den genererade offentliga DPoP-nyckeln är inte en okomprimerad P-256-punkt.",
   "ca1fe70966326619": "Kunde inte generera DPoP-nyckelparet.",
@@ -11112,8 +11063,6 @@
   "35d3aee0a3844ea9": ["Ta bort ", ["environment"], " från den här enheten"],
   "6e83fbbb615c4c51": "Tryck länge för att ta bort från den här enheten",
   "607d719bf7cd6933": ["Aktivera ", ["environment"]],
-  "a35685d9ad9de747": "Läser in länkade molnmiljöer.",
-  "91ca3ba7b2f9d6b6": "Inga ytterligare länkade molnmiljöer.",
   "9d3745a1ee266488": [
     ["device"],
     " anslöt via ",
@@ -11155,8 +11104,6 @@
   "30da3cd3e5597bc9": "Vad du kan prova",
   "561f8e3097bf9636": ["Fäll ihop detaljer för ", ["environment"]],
   "e3bd74271920fc48": ["Fäll ut detaljer för ", ["environment"]],
-  "e5d7d7bfda837f88": "Återanslut miljön",
-  "c799e4f42463451c": "Ta bort miljön",
   "9eb2dbf6073def42": "Spara",
   "2b9745f9017f252d": "Tryck länge för att kopiera spårnings-id:t",
   "ce40c21be0818962": "Kopierar spårnings-id:t",
@@ -11170,25 +11117,7 @@
   "7faad0b047fe4aa9": "Skanna QR-kod",
   "5aecefdf7630f733": "Tryck för att skanna",
   "230a7de3117292db": "Eller använd det hanterade reläet",
-  "5883004554464d02": "Stäng miljöer",
-  "83a931e05f64c696": ["Länka flera datorer till ", ["environment"], "…"],
-  "613383a88d730855": "Länka flera miljöer",
-  "9a39c49efb0558f8": [
-    "Det gick inte att kontrollera vilka datorer som redan är länkade, så ingen kan väljas: ",
-    ["error"]
-  ],
-  "ca4c9a2f87404e30": "Datorer",
   "84612fadbee54841": "Länkad",
-  "dbc792cc6573e39b": [
-    [
-      "linked",
-      "plural",
-      {
-        "one": ["Länkade ", 0, " dator."],
-        "other": ["Länkade ", 0, " datorer."]
-      }
-    ]
-  ],
   "63f700e941af192e": [
     "Länkade ",
     ["linked"],
@@ -11196,19 +11125,6 @@
     ["total"],
     ". De som misslyckades är fortfarande markerade så att du kan försöka igen."
   ],
-  "d0b7b6ce548dcd16": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Länka ", 0, " dator"],
-        "other": ["Länka ", 0, " datorer"]
-      }
-    ]
-  ],
-  "b550d04490078bda": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
-  "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
-  "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "78258a630e2c20fe": ["Länkad från ", ["environment"]],
   "795a90347cecb382": "Har gått ut. Länka den igen med en ny parkopplingskod.",
   "5b60debdda719afc": "Svarar inte just nu.",
@@ -11229,7 +11145,6 @@
     ]
   ],
   "b76bd86598f18228": "Nåbar",
-  "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
   "28494052dfb4647a": [
     "Tryck på ",
     {
@@ -11240,16 +11155,12 @@
     " för att lägga till en."
   ],
   "b745d481a18e6108": "Av",
-  "c0c0088eed04bdaa": "Behåll versionshanteringsbegäranden i den här miljön.",
   "66767f7dc1521327": "Läs PR",
-  "ee277fa06d5b661e": "Dela PR-data med andra aktiverade miljöer.",
   "37db37a785bc7fb1": "Läs och agera",
-  "50b9cb99643f1b8c": "Åtgärder kan använda bredare behörigheter för versionshantering än den ursprungliga miljön.",
   "0598695e3535662b": "Routning av pull requests",
   "e91d7f236678f00d": ["Routning av pull requests för ", ["environment"]],
   "db1e3734340dd332": "Kunde inte spara behörigheten för routning av pull requests",
   "f7b7925a1f069786": "Försök igen innan du lämnar den här skärmen.",
-  "126e9cbfa92cec84": "Välj miljöer du litar på för att dela PR-data och använda varandras åtkomst till versionshantering. Aktivera båda miljöerna. Gäller bara den här klienten.",
   "98ea6718b81be04d": ["Behörigheterna har ändrats för ", ["environment"]],
   "84e3d9146dd3e79f": "Den här anslutningen använder fortfarande de gamla behörigheterna, så vissa åtgärder kanske inte längre är tillgängliga. Parkoppla igen med en ny länk med de behörigheter du behöver.",
   "c3aeaa45820bf6e8": "Uppfattat",
@@ -11319,7 +11230,6 @@
   "f6709876b351298a": "Stäng filsökningen",
   "8b04579c5177e4c7": "Rensa filsökningen",
   "17b6d4a362afabc4": "Uppdatera filer",
-  "a9da278d73fa80ae": "Tillbaka till chatten",
   "e9ad5923798dfaa4": "Dölj filnavigatorn",
   "73d50a16866a58a6": "Visa filnavigatorn",
   "9888330e39630ded": "Öppnar filer...",
@@ -11330,15 +11240,12 @@
   "e2428d6c91729176": ["Öppna helskärmsförhandsvisning av ", ["name"]],
   "b9743b02c1cb496d": "Bilden kunde inte återges.",
   "d7b9e42894b5f221": "Förbereder bildförhandsvisning...",
-  "1ab7e046a358fe79": "Miljö",
   "8ee720af9d54a762": "Förhandsvisningen är inte tillgänglig",
-  "39b2599ab56ad7c3": "Filen kan saknas, inte stödjas eller inte vara tillgänglig i den här miljön.",
   "0db4c2630cd8e7d9": "Förbereder förhandsvisning...",
   "4999654db9f660b2": "Tillbaka till dokumentet",
   "5957c075ecbc3906": "Förhandsvisningen misslyckades",
   "8f9f08d81a3c0185": "Meddelandet har redan så många bilagor som det rymmer.",
   "844e7289a3f27db4": "Kunde inte spara filen",
-  "a92fc6af7fae6578": "Kunde inte lägga till filen i chatten",
   "d2415954f2e65c7a": ["Mappen ", ["path"]],
   "79e71935e7270c07": "Nedladdningsförlopp för ZIP",
   "ef8f35e57f70b21c": [
@@ -11364,7 +11271,6 @@
   "875b2caa1031dd9a": "Spara fil",
   "6df2107ecf71b549": "För stor för förhandsvisning",
   "c2907381c6545c71": "Kunde inte läsa filen",
-  "1bc76534865951ed": "Öppna den i filvisaren, spara den eller lägg till den i chatten.",
   "98bea7379e80dfb1": [
     {
       "i": 1,
@@ -11388,10 +11294,8 @@
     ["free"],
     " kvar där Nostreka AI sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
-  "c4664e872a13bbbb": "Filtrera trådar efter miljö",
   "52df2c66071357de": "Filtrera trådar efter projekt",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
-  "f046283284b14165": "Öppnar miljöinställningar",
   "c9490daa2b447b64": "Kasta utkastet?",
   "002002033d8524aa": ["”", ["title"], "” tas bort."],
   "1abf6226cbbaa6cb": "Kasta",
@@ -11919,7 +11823,6 @@
   "c7d81854deaeea8d": "Ingen markering",
   "d0f53e556b50a470": "Välj en diff-rad eller ett intervall först.",
   "98ba6c0ffc74249f": "Kommentar",
-  "f685b6f885e3b148": "Tillbaka till chatten",
   "0bfb32fa43486ac7": "Dölj ändrade filer",
   "e8ca66826fa1869f": "Visa ändrade filer",
   "2801b4df3a4d8ab8": "Välj diff",
@@ -11966,22 +11869,12 @@
   "d1df54e97a50d299": [["scope"], ": Tillåtet"],
   "25f9f18dceae075d": [["scope"], ": Inte beviljat"],
   "b7839c9072cf0aa7": "Lägg till rutt",
-  "9baafd679777cbfd": "Värden nekade den här enhetens inloggning. Parkoppla adressen igen med Lägg till rutt.",
   "7b7075fbefa09a51": ["Ta bort rutten ", ["route"]],
   "8b2c656056276495": "Hittad automatiskt",
   "3d4be11b053efa4a": ["Rutt ", ["position"], " av ", ["count"]],
   "ebecc712208e02ad": [["address"], " · hittad automatiskt"],
   "369d06ab8037283f": "Gäller rutten som är markerad Används. Andra rutter kan ha andra behörigheter och har inte kontrollerats.",
   "27466aeeff56956a": ["Uppdatera ", ["environment"], "?"],
-  "c3e3275eb18a9258": [
-    "Installera ",
-    ["product"],
-    " ",
-    ["version"],
-    ". ",
-    ["product"],
-    " startar om på den datorn och återansluter. Pågående trådar kan avbrytas."
-  ],
   "97dc8d17b7903d75": "Uppdatera",
   "29ae57a173db626e": "Ingen nyare version är tillgänglig än.",
   "4e75e24839ff0af8": ["Ta bort ", ["name"], " från projektet"],
@@ -11995,12 +11888,9 @@
   "4f1901f7adefdb79": "Inofficiell förgrening av T3 Code utan koppling till T3 Tools, Inc.",
   "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Rensa cache för ", ["environment"], "?"],
-  "439396cf73bd66d6": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
   "8c213eeb0e2cd68e": "Rensa cache",
   "2c12a2c23d8a9c52": "Rensa alla klientcacher?",
-  "e1a3b3c72fc2b1b5": "Detta tar bort offlinedata för alla miljöer. Anslutningar, autentiseringsuppgifter, kontodata och appinställningar påverkas inte.",
   "8edd95f4b3296668": "Rensa alla cacher",
-  "e71312b4146fa272": "Miljöcacher",
   "07c08d8848b6b769": ["Rensa ", ["size"]],
   "3a006fac1ccf309d": "Rensa cacher",
   "990fbcf67ee6866e": ["Rensa ", ["size"], " cachade data"],
@@ -12008,10 +11898,7 @@
   "ee234513269da311": "Starta om appen och försök igen.",
   "5b5ace0d962333ba": "Granskar cachade data…",
   "256409632e6de6bb": "Inga cachade data",
-  "e29224da859cdcd9": "Poster i offlinecachen visas här när miljöer har använts.",
-  "0f8f21eb6c71c604": "Att rensa cacher tar aldrig bort miljöanslutningar, autentiseringsuppgifter, kontodata eller utseendeinställningar.",
   "66c6b478f21bc67a": "Klientlagringen är tillfälligt otillgänglig. Försök igen efter att ha startat om appen.",
-  "d1ea933de69c01dd": "Uppdatera miljön?",
   "c83f1bb3e7755ff6": [
     "Installera ",
     ["product"],
@@ -12026,11 +11913,7 @@
     ["version"],
     ". Servern startar om och återansluter. Pågående trådar kan avbrytas."
   ],
-  "cc6d88f9820517a8": "Uppdatera skrivbordsappen på den här datorn.",
-  "41b67c1c5549c994": ["Uppdatera och starta om ", ["product"], " på den här datorn."],
   "3ca016f9b59fd6a9": "Leverantörsstatusen uppdaterades.",
-  "765b349b61bb515d": "Miljön är inte längre sparad på den här enheten.",
-  "7489306a36fff015": "Anslut miljön för att hantera den.",
   "3acb3ded546dd009": [
     "Version ",
     {
@@ -12045,7 +11928,6 @@
       "v": "v"
     }
   ],
-  "d3284a7eb4a66f1b": "Uppdatera leverantören på miljöns dator.",
   "c44d11fba59128ae": [
     "Tryck länge på skicka-knappen för att använda det andra alternativet för ett enskilt meddelande. Med ett fysiskt tangentbord håller du ned ",
     {
@@ -12078,35 +11960,14 @@
   "968bcc4426330d6d": "Den här anslutningen kan inte längre ändra det.",
   "0a024541e6199e37": ["Kunde inte uppdatera ”", ["project"], "”"],
   "fef3136e5ce500e1": ["Den här anslutningen kan inte ändra projekt i ", ["environment"], "."],
-  "df6cb24194da05fb": "Den här anslutningen kan inte ändra projekt i den här miljön.",
   "ece74a6a5db59887": ["Kunde inte ta bort ”", ["project"], "”"],
   "631cdfb02e12bd33": "Avarkivera projekt",
   "ae211d5b43d0bd29": "Döljer projektet i projektväljare. Trådar och filer behålls.",
   "fbc4eeaff3065c7c": "Fara",
   "728196a992e71c49": "Ta bort projektet överallt",
-  "d58cd2a76b084587": "Tar bort den valda datorns utcheckningsposter och deras trådar. Andra datorer och filer på disken berörs inte.",
-  "d99a4e78be52f928": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Tar bort ",
-          ["count"],
-          " utcheckningspost och dess trådar på alla datorer. Filer på disken berörs inte."
-        ],
-        "other": [
-          "Tar bort alla ",
-          ["count"],
-          " utcheckningsposter och deras trådar på alla datorer. Filer på disken berörs inte."
-        ]
-      }
-    ]
-  ],
   "d179fae673996bf1": "Tar bort projektposten och dess trådar. Filer på disken berörs inte.",
   "f6847180c0cc3391": ["Ta bort utcheckningen ", ["path"]],
   "82c158f932fbb0db": "Välj ett projekt med filtret ovan för att hantera dess namn, utcheckningar och borttagning.",
-  "fa38c677c3af4f00": "Projektet har ingen utcheckning i de valda anslutna miljöerna. Ändra filtret ovan.",
   "4614a422f1430cd7": "Namn",
   "89c5ab924f851b78": "Ta bort utcheckning",
   "e127a4080352792f": "Anslut för att läsa in modeller",
@@ -12118,7 +11979,6 @@
   "ee2a86b9e8fc959c": ["Anslut till ", ["provider"]],
   "f40cc9d7837350f8": "Döljer kontots e-postadress",
   "0adc7b8dee7ac46e": "Visar kontots e-postadress",
-  "16bc6f6dc21e6167": "Välj en ansluten miljö.",
   "229961ee1c32a532": "Begränsade behörigheter",
   "7cc151a4ae532ee7": "Konfigurera en leverantör med inloggning i appen under Inställningar på webben eller skrivbordet.",
   "4072ed310308636f": [
@@ -12176,9 +12036,7 @@
   "831c6136a8c83755": "Tiden använder miljöns tidszon, som kan skilja sig från telefonens.",
   "b10990191d5d5b76": "Signaturkontroll konfigurerad på skrivbordet/webben.",
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-  "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
-  "2e07ac73a545eb58": "Valda miljöer använder olika värden",
   "3c65f5fcf5915911": "Blandat",
   "373a91e6afc23b7b": [
     "Vissa inställningar hanteras av ",
@@ -12188,7 +12046,6 @@
     },
     " och kan inte ändras här."
   ],
-  "ce2136b36f87b655": "Anslut den här miljön för att ändra dess inställningar.",
   "982f001ae8ae0e6c": "Lägg till dynamiska arbetsflöden i mobilappen",
   "1b3952af39e1aec8": "Layout",
   "68e78f511158f38e": "Tryck och håll på ett objekt för att dra det till en annan rad, eller till Dold för att dölja det. Tryck på titeln, Gren eller Miljö för att ändra hur det visas. En tråds status, till exempel Arbetar eller Klar, visas i stället för tiden. Om tiden är dold stannar statusen i slutet av översta raden.",
@@ -12197,7 +12054,6 @@
   "c47dc3908b63dd1e": "Radbryt till två rader",
   "e829707b333ba513": ["Visa ", ["item"], " som"],
   "7eb7d22f232d5a47": ["Dölj ", ["item"]],
-  "51193c00b6c7443c": "Den här miljön",
   "8fad9df87dfc16db": "Sök modeller eller språk",
   "840f960ceb691cbb": "Stäng transkriberingsmodeller",
   "0a70d902051d79b2": "Rensa modellsökningen",
@@ -12313,6 +12169,8 @@
   "356b52cd742988fa": "komprimering i bakgrunden",
   "e35396ecf826c594": "Kunde inte importera delat innehåll",
   "e081de9587c0d7b0": "Det delade innehållet kunde inte sparas.",
+  "5f75e74f8b563085": "Var ska det här läggas till?",
+  "700d65acb68ba356": "Meddelande till Tet",
   "d7bbfa130e6339e5": "Avbryt importen",
   "839d8b8e4f0ac4ab": "Kunde inte avbryta importen",
   "801f4cb6cb615722": "Det delade innehållet kunde inte återställas säkert.",
@@ -12389,8 +12247,6 @@
   "66f7a4348b77956c": "Varaktighet",
   "409315b93a11c682": "Tidsenhet",
   "5b5b588ee3da3387": "Avbryt anpassad snooze",
-  "0ced932c4cb4e668": ["Välj miljö, ", ["label"], ", offline"],
-  "bfb9a8421ee70d25": ["Välj miljö, ", ["label"], ", ansluten"],
   "df5fdc7a4d8c2be3": [
     "på ",
     {
@@ -12401,14 +12257,10 @@
   "cd33167e7c49cac0": "Åtgärden kräver en sparad tråd.",
   "bd011a70a5d3a000": "Kunde inte pulla",
   "4e0710d19dfc2e7e": "Skicka den här rapporten till T3-teamet?",
-  "bddfc683c21e1362": "Det här är allt som lämnar din dator. Inget skickas förrän du trycker på Skicka.",
   "bf19826f81484328": "Ta med konversationen",
-  "ddb7e6f8ce99e657": "Bara den som kan köra agenter på den här datorn kan skicka eller avböja rapporten.",
   "47d48991411b7be7": "Behåll den aktuella sessionen",
   "c3b53d05717c10dd": "Versionshantering",
   "fc0ae8fa202a4695": "Flytta den här tråden",
-  "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
-  "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
   "8ecb601325fea12b": ["Öppna ", ["title"]],
   "d9209e3f3cade31a": ["Läs in ", ["title"], " igen"],
   "12f0890f800baa7a": "Sidan är inte tillgänglig",
@@ -12416,26 +12268,7 @@
   "e0f996b587701ecd": "Länka en dator",
   "d22ab0e34d8fba38": "Svara på din dator för att skapa länken.",
   "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",
-  "a5df4321e1820773": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i datorns Delning och åtkomst, där den kan återkallas.",
   "9cab5bd6475291cf": "Kontrollera den här adressen",
-  "03ce9bea5f88ddbd": "Appen kan inte bekräfta att det är en av dina datorer. Parkopplingskoden du klistrar in skickas dit.",
-  "890d9af4a3637219": [
-    "Den här appen har ingen adress till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " som en annan dator kan nå. Ange dess https- eller Tailscale-adress."
-  ],
-  "b45e9badadee2740": [
-    "Den här miljön är redan länkad till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
-  ],
-  "e8235ebb43ad7228": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
   "328711cef53afae8": [
     "Skapa en länk på ",
     {
@@ -12444,7 +12277,6 @@
     },
     ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
   ],
-  "f4df93b2da86737f": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
   "b82fac2740308147": [
     [
       "term",
@@ -12521,20 +12353,6 @@
     },
     " stängdes"
   ],
-  "098d1cbd5d4e4e15": "MCP-appar kräver en direktanslutning till den här miljön.",
-  "7989f0baf0758d24": [
-    "Appen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " behöver en nyare ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    "-server i den här miljön. Uppdatera servern för att använda den."
-  ],
   "d71d9f0421ae5254": [
     "Appen ",
     {
@@ -12570,18 +12388,6 @@
   ],
   "bfa67bf6b0dd1bdf": "Byter gren...",
   "2bc2042ad0d9099f": "Den bifogade tråden är inte tillgänglig",
-  "e0739762afd0b0ff": [
-    "”",
-    ["title"],
-    "” finns på en annan dator. Byt tillbaka till dess dator eller ta bort den från utkastet."
-  ],
-  "53224e9bbdc3dd86": [
-    "”",
-    ["title"],
-    "” finns på en annan dator. Byt tillbaka till ",
-    ["owner"],
-    " eller ta bort den från utkastet."
-  ],
   "355c1fda8a1cc178": "Kunde inte köa uppgiften",
   "5ed58f4bd714f5b2": "Uppgiften kunde inte sparas i utkorgen.",
   "e5a6480346fec1d3": "Välj en basgren innan du skapar en worktree.",
@@ -12605,9 +12411,6 @@
     },
     " har ingen tillgänglig modell. Installera eller logga in hos en leverantör där för att välja en."
   ],
-  "3a3930717d8d73b4": "Ditt utkast är sparat på den här enheten. Anslut till en miljö för att välja dess första modell.",
-  "8110118e77641eb1": "Lägg till en miljö innan du skapar en uppgift.",
-  "bcac0eb9a240997a": "Läser in projekt från den sparade miljön.",
   "ead55509946ea5e7": "Välj ett projekt för det du delade",
   "993aae06fd910ae5": "Välj ett projekt för bilden du delade",
   "220234895929e582": "Välj ett projekt för filen du delade",
@@ -12635,7 +12438,6 @@
   "c8167d85aa7c6334": "Kunde inte byta projekt",
   "37f13f7bf80e0cb6": "Reservationen av det delade innehållet kunde inte uppdateras.",
   "65981672e5826f72": "Sparade utkast kunde inte läsas in. Försök igen.",
-  "ae2c1e09f2e9ee3a": "Välj miljö",
   "cf13d3cec58613fb": "Inget projekt",
   "f2114d3e53c54952": "Starta en uppgift utan projekt",
   "7299e21472c048ce": "Inga matchande projekt",
@@ -12646,6 +12448,7 @@
   "bcffa503302c676f": "Orsak om du nekar (valfritt)",
   "a8175464e9a87042": "Fler godkännandealternativ",
   "a5060e6a344b5097": "Leverantörsprocessen för den här begäran är inte längre tillgänglig. Avbryt eller starta om körningen för att fortsätta.",
+  "c605bce648d5fbae": "Datorn är offline. Du kan svara när den är online igen.",
   "72eea7fa7943b0d7": "Den här anslutningen kan inte svara på godkännanden.",
   "87b0fa38f9b4a6f9": "Stoppa",
   "21030a83e247d9e9": "Avvisa alla frågor?",
@@ -12788,6 +12591,19 @@
   "0a6a2657fdf33c62": "Skickat av Nostreka AI",
   "c37f986818531665": "Redigera väntande meddelande",
   "de5331276861cb54": "Kopiera meddelande",
+  "3f4ba7337721a504": "Tet har använt upp gränsen för sin AI-modell.",
+  "1ab8d3bf43a7bd0d": "Tet hade använt upp gränsen för sin AI-modell. Gränsen har förnyats.",
+  "96a976dee4924dae": [
+    "Tet har använt upp gränsen för sin AI-modell. Den förnyas: ",
+    ["time"],
+    "."
+  ],
+  "85d5b8448cd8d03b": "AI-leverantören rapporterade ett fel.",
+  "c1c0ddd5066c06ab": "Anslutningen till AI-leverantören bröts.",
+  "6e2657df09900460": "Tet behöver logga in på nytt hos sin AI-leverantör. Mer står i detaljerna.",
+  "2528a61a8a7fe282": "Meddelandet kunde inte hanteras som det är. Detaljerna förklarar varför.",
+  "fe0b8fe06b8a45d9": "Något gick fel hos Tet.",
+  "996c4e6c1a06e632": "Tet blev inte klar",
   "6010e2598d1690fb": "Granska och anslut",
   "59a08d97d9d208d4": "Obekräftad efter 30 min online",
   "b36893e21dabd822": "Offline i 24 tim",
@@ -12840,7 +12656,6 @@
   "11bb30071c8d00e4": "Länken kan användas en gång och går ut om 24 timmar.",
   "f174b5d3c91658f9": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",
   "a87c05459518cd4a": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller ta bort det först.",
-  "7fa8a4d836b4d075": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
   "195408eb265c7db4": "Stäng filer",
   "895fa5806e9d7771": ["Ljud · ", ["size"]],
   "b25c8e5689b78802": "Ljud",
@@ -12901,10 +12716,6 @@
   "0492d000917ad57f": "Din prompt innehåller ”ultrathink” i texten. Ta bort det för att ändra det här alternativet.",
   "cd31d4062208981f": "Alla leverantörer",
   "7e1628e78b2e4870": "Alternativ",
-  "33b3a991b631fde5": ["Öppna sidochatten ", ["title"]],
-  "fb66d39aaa1fec32": ["Öppna sidochatten ", ["title"], ", behöver godkännande"],
-  "3ed6c4abd72e6b31": ["Öppna sidochatten ", ["title"], ", behöver indata"],
-  "0393de22f4c75ab3": "Sidochattar",
   "7f2677966de2725a": ["Arbetsflödet ", ["label"], ", ", ["status"]],
   "f59949f88261d67a": "Fäller ihop arbetsflödet",
   "b176915355b94aa1": "Öppnar den aktuella fasen",
@@ -12992,14 +12803,19 @@
     ]
   ],
   "3156e97be5954f86": "Aktuell worktree",
-  "f7f2709e6c390635": "Kunde inte byta dator",
   "432b9348e3be0d06": "Servern kunde inte förbereda triage.",
   "d709f5b9ca38b7d9": "Skickar…",
+  "b7e9d96fd0202bad": "Tet avvisade meddelandet.",
+  "e4befe46798de467": "Inte skickat: en bilaga kunde inte läsas.",
+  "ae5c594130a957ab": "Leveransen är inte bekräftad",
+  "908d2d99ebaa76da": "Väntar på meddelandet ovanför",
+  "954cd00dda3832d7": "Waiting to send",
   "55122b5dbc32e6d1": "Identifieringen av leverantörer misslyckades.",
   "346e42415ac6d374": "Tidigare utdata visas inte",
   "fcbb0fb807f28ffe": "Visa leverantörskonto",
   "ee1504893044fff8": "Maximera tråden",
   "97ef817cf428fd96": "Stäng tråden",
+  "8e87a705b94895b2": "Running",
   "d6b473a058bd2034": [
     [
       "count",
@@ -13041,7 +12857,6 @@
   "7336a471cd8ee1a0": "Liknande innehåll",
   "2901319785f41e37": ["Kasta ", ["title"]],
   "6ca37631ec036fbf": "Öppnar utkastet i inmatningsfältet för ny uppgift. Svep åt vänster för att kasta.",
-  "2e185af8a72e4ed3": "Skickas när miljön återansluter. Öppnar uppgiften för redigering. Svep åt vänster för att ta bort.",
   "acc03b4574ee55a1": "Väntar",
   "8006e6f0f5eca085": ["Öppna ärende ", ["key"]],
   "aa39617918698ec0": [
@@ -13106,8 +12921,8 @@
   "24eea689f67a94a3": "Arbetsflödet startades",
   "bb2de4c542ba09b3": "Tråden har tagits bort eller är inte längre tillgänglig.",
   "9ec134e05179b9f0": "Kunde inte läsa in konversationen",
+  "fbdbedee4db9ba04": "Konversationen visas här när anslutningen är tillbaka.",
   "26e3b5867302b070": "Meddelandena är inte cachade",
-  "c090d9a671e29ce6": "Återanslut miljön för att läsa in konversationen.",
   "b93a0fc300745519": "Det gick inte att synkronisera meddelanden",
   "31bba4f1e8eedc76": "Synkroniserar meddelanden…",
   "df4264a13829e7f0": "Läser in meddelanden…",
@@ -13266,7 +13081,6 @@
     },
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
   ],
-  "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -13312,7 +13126,6 @@
   "ee01a488c3181a26": "Läser in användning…",
   "76e9afff0ee7238b": "Uppdaterar användning…",
   "ce252445ae0cc578": "Användningen är aktuell",
-  "a271445be61b4592": "Filtrera användningsmiljöer",
   "f1c45cccbcfd7a51": "Kostnad per timme",
   "68fe54fc4a6d82fb": "Bearbetade token per timme",
   "49d64133cd934a93": "Kostnad per dag",
@@ -13327,14 +13140,6 @@
       }
     ]
   ],
-  "6ae2efb2b48d3ff6": [
-    "Räknas en gång för miljöer som delar en transkriptkatalog:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d1c32e217a2344a5": "Genomsöker leverantörstranskript…",
   "49c4cd88ca4d260a": "Ingen aktivitet i det här fönstret.",
   "a3edb5a4f8bb2dce": "Stäng felet för röstinmatning",
@@ -13345,7 +13150,6 @@
   "7b24d6356be51736": "Starta diktering",
   "6cd19936ba9f9f89": "Försök diktera igen",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
-  "329a662ed9630e71": "Uppdatera Nostreka AI för att transkribera i en miljö.",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "5609160185fd6322": [
     "frågade",
@@ -13461,29 +13265,15 @@
   "ea59a37d51ad7dd7": "Instruktioner för grennamngivning",
   "2bc57a197d6e6d26": "Lägg till instruktioner i namngivningsprompten.",
   "e476c7992bc7bd3e": "Återta databasutrymme",
-  "60edca873aeab5aa": "Databaserna håller fortfarande utrymme som frigjorts av historikrensning. Kör kommandot på varje dator för att återta det. Det startar om bakgrundstjänsten. Avsluta skrivbordsappen först om den är värd för miljön.",
   "4bc26e3e2f357d11": [["size"], " GiB"],
   "288deff2475e5b17": ["Ärendehanterare · ", ["environment"]],
   "3c6e7b02cb4c62de": "Prompt",
   "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
-  "cad1b4daa85f3b10": "Filtrera miljöer och projekt i inställningar",
-  "2cc08647bf57a097": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " miljö"],
-        "other": [["count"], " miljöer"]
-      }
-    ]
-  ],
-  "02696cd6db3aca1f": "Alla anslutna miljöer",
   "a5e29a3587e3625c": [["project"], " · Arkiverat"],
   "5b447cf6a1f6c98e": "Stäng det juridiska dokumentet",
   "911df238f32f635f": "Öppna juridiska dokument i extern webbläsare",
   "e41992e7a0c790d7": ["Kunde inte läsa in ", ["document"]],
   "7ea577074766295f": "Öppna i webbläsaren",
-  "84dd53f770598d36": "Använd miljöns standardvärden för det här projektet",
   "0c6a492b49c4667c": ["Hantera ", ["provider"]],
   "bd8c6798c25a4b73": ["Leverantörer för versionshantering · ", ["environment"]],
   "c73b6841a79e2e6d": ["Erbjud ", ["provider"], " när ett projekt läggs till eller publiceras"],
@@ -13627,8 +13417,6 @@
   "a91876ba6f77c9da": "Det gick inte att avvisa datorn.",
   "9d4f6d521e23b390": "Det gick inte att avvisa datorn:",
   "92ec6fee3f2afee1": "Logga in på T3 Connect innan du lägger till eller avvisar en dator.",
-  "53d86c6c1d6bd54c": "Lägg bara till den om datorn visar den här koden.",
-  "ed5a32eddd489a9d": "Väntar på att datorn ansluter",
   "60886391b6fa0380": "Nyckeln i begäran matchar inte. Avvisa den.",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "36cb362e5532a52c": "Stäng av enkelt sidofält",
@@ -13689,7 +13477,6 @@
   "5ad6230195833b32": ["Lossa ", ["environment"]],
   "d386d27d93fd803a": ["Fäst ", ["environment"]],
   "3f48a92617b7e6ce": "Fästa",
-  "f505b62311ba6476": "Andra miljöer",
   "3b4b7b3a42fdd919": ["Lossa ", ["title"]],
   "d026e4c5624bd14c": ["Fäst ", ["title"]],
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
@@ -13779,9 +13566,7 @@
   "fa06965dfd9ea0d0": "Logga in med OpenRouter",
   "afbadb4e8f9cf280": "Slutför inloggningen hos OpenRouter och kom sedan tillbaka hit.",
   "394673f8222519ae": "eller klistra in en API-nyckel",
-  "e26f668651d90a25": "Det gick inte att läsa in talmodeller. Kontrollera miljöns anslutning och talserverns konfiguration.",
   "929573e3cfc82ae9": "Endast en modell kan laddas ned eller ändras åt gången. Vänta tills den pågående åtgärden är klar och försök igen.",
-  "d36051f565e7adbe": "Det gick inte att ladda ned modellen. Kontrollera miljöns anslutning och diskutrymme.",
   "0a75e07822f0a9dc": "Det gick inte att ändra modellen. Försök igen.",
   "60558c23fb38674e": [
     ["environment"],
@@ -13804,15 +13589,13 @@
     ", som debiterar dess API-nyckel. Nyckeln delas med diktering."
   ],
   "2c4482a559531ded": "Det gick inte att ta bort API-nyckeln.",
-  "086ef2384b10a2f5": "Värdbaserade leverantörer tar emot svarstexten via den valda miljön, debiteras via API och delar nycklar med dikteringen. En lokal modell körs på den miljön. Uppspelningen stoppas när du lämnar tråden.",
   "261386581f512a13": "Talleverantör",
-  "38a217dd7e45602f": "Otillgänglig miljö",
   "dae732e30148d98c": "Av",
   "16686b85fec51704": "Systemröster",
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
-  "53e6bb4bce806746": "otillgänglig miljö",
   "b4ce3aedbbaf7da7": "Modell",
   "0bd010593ad7eac7": "Välj en modell",
+  "305938e662f4fc54": "Det gick inte att öppna länken",
   "19e2a9ff13a49122": "Röst",
   "3a00471c7a24c9ca": "Standard",
   "b971c34c2a6001c1": "Hastighet",
@@ -13821,7 +13604,6 @@
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
   "70eae29b07bd0a1a": "Det här är Nostreka AI. Agentens svar är redo att läsas upp.",
-  "8ed56457c94b3078": "Körs på den valda miljön, så svar läses upp utan att lämna den.",
   "635dac88b4f0e978": ["Avbryt nedladdningen av ", ["name"]],
   "f3df412f1662e110": [["percent"], " % nedladdat"],
   "693ea2b78c273b2a": "Installerad",
@@ -13843,7 +13625,6 @@
     ["environment"],
     " förlorar åtkomsten."
   ],
-  "3676d2dcea905d5c": "På en miljö",
   "b41f90384de12038": ["Moln via ", ["environment"]],
   "5022f68899d7f68b": "Sök talmodeller",
   "191adbb054026bc0": "Uppläsningsröst",
@@ -14425,6 +14206,8 @@
   ],
   "c30f31a81ea056d3": "Agents send no feedback to the Nostreka team.",
   "a8085dafb74a001e": "Connect a computer to send",
+  "ea30f28ce93e6875": "Den här datorn är offline. Välj en annan för att skicka meddelandet.",
+  "9f3e471a74d1d963": "Alla datorer är offline. Du kan skicka meddelandet när någon av dem är online igen.",
   "524eb5c3904fdee3": "Space för den här tråden",
   "bb3d45845cb2f870": "Personligt",
   "bc6d7c6f8a892c2c": "Dator",
@@ -14471,6 +14254,7 @@
   "ed3e38074ae85052": "Det gick inte att ångra",
   "c20663d7a824c30d": "Filen ändrades efter att den sparades och har därför behållits.",
   "c40a4193fd222473": ["Sparat i ", ["space"]],
+  "b67b5daaa7da3446": "Det här väntar inte längre på dig.",
   "cc3effa80e56972e": "Endast i molnet",
   "0355c31542690d58": "Filerna finns redan",
   "797214b052e45d64": "Hoppa över alla",
@@ -14508,6 +14292,11 @@
   "37b69763e3a5e2ba": "Startar ett jobb…",
   "8654be2ea857e6fc": "Kontrollerar detaljer…",
   "79c76abeed1d8415": "Väntar…",
+  "2634961c15340650": "Vad väntar på mig i dag?",
+  "6222398ca22bd986": "Påminn mig i morgon kl. 9 om att ringa tandläkaren",
+  "53e9adccb1cc8d28": "Hitta en restaurang för fyra på lördag",
+  "0ae74a391893d242": "Hej, jag är Tet. Vad kan jag hjälpa dig med?",
+  "c33c68a0657ac0f2": "Lägger in texten i ditt meddelande",
   "658c1f27d6120ed9": "Det gick inte att bekräfta åtgärden. Försök igen.",
   "c9b52596d9e065c0": "Hoppa över",
   "6295866f8b0eadd0": "Fäll ihop svar",
@@ -14543,14 +14332,15 @@
   "57ac536acf916851": ["I bakgrunden · ", ["topic"]],
   "a4d91bc0a1e947e0": "Nostreka Connect",
   "3bff4a8f46aeb986": "Load older messages",
-  "7566f56ca0c89f26": "Cancel queued message",
+  "2e0e7ed67dee0e55": "Konversationen är inte tillgänglig i telefonen just nu. Du kan skriva ändå. Dina meddelanden skickas när Tet går att nå.",
+  "5fd3e9d8430ef53c": "I kö",
+  "cb596e78f3dc98a4": "Dra tillbaka och redigera",
+  "de4977dbf0ee93d5": "Dra tillbaka",
   "dc726e325c4d21e3": ["Väntar på dig · ", ["count"]],
   "931f4e1421b18997": ["Pågår · ", ["count"]],
-  "96411ec835a228a5": ["Väntar på att skickas · ", ["message"]],
-  "83905fcc2d3a9d62": "Message Tet",
+  "83905fcc2d3a9d62": "Skriv till Tet",
   "d7d74ac6a9f96f6a": "Stop",
   "657b168f14379fa5": "Lägg till i Trådar",
-  "a30cf22729b62ba6": "Queue",
   "d1520ad6c3f37994": "Samtal",
   "97cb2c664970af83": "Ärenden och kontroller",
   "cecc02ad14eebbf9": "Minne",
@@ -14569,21 +14359,23 @@
   "803d0320ef61606f": ["Indata: ", ["input"]],
   "f19371e233ca636e": ["Utdata: ", ["output"]],
   "65b18ad3bdc702fc": ["Inte räknade: ", ["runs"]],
+  "ec441fc117578b99": "Något väntar på dig",
   "a0e99fcb73a5e9cb": ["Tet, väntar på dig: ", ["count"]],
-  "cc61c0e08d01bcfe": "All",
-  "cf89c8609f7d9be1": "Questions",
-  "8e87a705b94895b2": "Running",
+  "cc61c0e08d01bcfe": "Alla",
+  "cf89c8609f7d9be1": "Frågor",
   "5b9154fee8724f8e": ["Filtrera efter Space, valda: ", ["count"]],
   "7d29db2efa6a312f": "Filtrera efter Space",
   "b13d4eab309d1053": "Alla Spaces",
   "c622afd991021d67": "Reconnect to refresh cached threads.",
   "0f5b427987aa98b9": "Draft",
   "a4758da622191505": "No questions",
-  "7bdb30c106f8f080": "No running threads",
+  "bc4a8040fe52e7c0": "Inga trådar arbetar",
   "53a8473c6782e4a9": "No threads",
-  "a400c4040bb2a105": "Approval",
+  "a400c4040bb2a105": "Godkännande",
+  "a8841b3bc762b1bd": "I kö",
+  "1a846a733dc84c82": "Arbetar",
   "cd510d9826cff631": "Fråga",
-  "33db9717f03232b4": "Unread",
+  "33db9717f03232b4": "Oläst",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
   "449d7c48b8113f6a": "Idag",
   "481c4287ed5320ed": "Igår",
@@ -14603,14 +14395,12 @@
   "4a4069fc71b25dbe": "Open Tet",
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
-  "954cd00dda3832d7": "Waiting to send",
   "f30090ace401e20e": "Tet avvisade begäran.",
-  "a77fe3daa382b75b": "Kontrollera leverans",
-  "7b4d5ff5d7450e94": "Leveransen har ännu inte bekräftats.",
-  "762bfaea14ee061e": "Behåll utkast",
-  "fd63da44fea15141": "Sluta försöka skicka meddelandet?",
-  "e95395a085612abe": "Ditt nuvarande utkast finns kvar här. Tet kan redan ha fått meddelandet. Om du skickar det igen kan det komma fram två gånger.",
   "2548a980fdaae9bb": "Det gick inte att spara utkastet.",
+  "a057e18e402372c6": "Sluta skicka meddelandet?",
+  "ba6c7c7d2167c34a": "Tet kan redan ha fått det. Om du skickar det igen kan det komma fram två gånger.",
+  "008aab83ad96acee": "Tet har redan börjat med meddelandet.",
+  "5197988778d81078": "Det är inte bekräftat att meddelandet drogs tillbaka. Kontrollera konversationen innan du skickar igen.",
   "b52a00496e738bba": "Den här enheten läser fortfarande in sin Nostreka Connect-inloggning",
   "30963e2f7193ae31": [["host"], " kör en äldre Nostreka AI"],
   "0dee47e8740a5166": ["Nostreka Connect är inte aktiverat för ", ["host"]],
@@ -14667,12 +14457,6 @@
     " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från Nostreka Connect och logga in igen."
   ],
   "a616cfead89d0c53": "Tas bort när du loggar ut från Nostreka Connect eller byter konto.",
-  "31e84ab7d3cfd6d3": "Alla datorer är offline. Anslut igen för att uppdatera sparade trådar.",
-  "27d1046c3f9b5881": [
-    "Offline · ",
-    ["computers"],
-    "\nAnslut igen för att uppdatera sparade trådar."
-  ],
   "d8072d71df885321": "Det gick inte att slutföra inloggningen",
   "1392046079c7eb11": "Starta den igen från Integrationer.",
   "478622a036d1b6fc": "Tets egen konversation stannar på datorn där Tet körs.",
@@ -14783,7 +14567,6 @@
   "4e2835fd9381ef4c": "Sök",
   "97d70d35747e2ca3": "Nästa",
   "89557b8aa4f774f6": "Inte granskad av Nostreka",
-  "61e7a8be831789b8": ["Värden skiljer sig från utgivaren, ", ["publisher"], "."],
   "41ad76750e13df11": "Token",
   "c9e2c76df2d0502e": "Det gick inte att spara de tysta timmarna. Försök igen.",
   "4c1c45ecfe1cb7fb": "Minne, idéer och de kontroller du ber om körs på Tets modell, även när du är borta. Det använder lite av din modellgräns. Påminnelser och återkommande uppgifter fungerar alltid.",
@@ -14809,10 +14592,13 @@
   "eba5e2c9de2701ef": "Avgör detta med Tet eller i uppgiften på en dator.",
   "3c7359bdff2d482a": "Det gick inte att öppna uppgiften.",
   "ef5edd2b47698b04": "Väntar på ditt svar",
+  "f4a266f785f7eb3d": [["name"], " kräver att du loggar in"],
   "d81f6014f087f036": "Tet har en fråga till dig",
   "f40b14a83f1f3e4d": "Privat · Öppna detta Space på en dator för att svara.",
   "3c88120e5780e8e2": "Privat",
+  "671311cb01289099": "Integration",
   "71f4288f56a6b9dc": "Beslut",
+  "69c9e48badc32b7b": "Logga in",
   "d1f4d7591991e81a": "Fäst",
   "b46bc318d6244cac": "Vissa uppgifter kan saknas.",
   "6714a9994f70671e": "Hela konversationen flyttas med sina bilagor. Sparade filer stannar i sina Spaces.",
@@ -14864,7 +14650,6 @@
   "0475363ab0dea4b0": "Nytt",
   "ac74882bc491df69": "Obekräftat",
   "f09874243726ccd8": "Korrigerad information",
-  "85f7d776299ca69c": "Tet får rättelsen i chatten.",
   "b2c564c1bed29b93": "Skicka rättelse",
   "c61ea28d51a4bf6a": "Källan är tillfälligt otillgänglig.",
   "305ed6de28550f37": "Skickat till Tet. Väntar på att minnet ska uppdateras.",
@@ -14878,6 +14663,10 @@
   "0564703736dd0c4e": "Har inte körts ännu",
   "219facabbd835412": ["Senaste körningen misslyckades · ", ["date"]],
   "d60afe014a15f00c": ["Senaste körningen lyckades · ", ["date"]],
+  "adce2abb9de9112d": ["Du är offline · sparad för ", ["time"], " sedan"],
+  "a81e4a88ae744357": "Du är offline",
+  "465e8077a8c8993a": [["computer"], " sover · sparad för ", ["time"], " sedan"],
+  "232332b174976f07": [["computer"], " sover"],
   "beed55f0aeddeb10": "Relägränsen är nådd",
   "254fdf284fcc98e3": ["Relägränsen är nådd till ", ["time"]],
   "c5cb73cf301cea74": "Direkt",
@@ -14943,5 +14732,428 @@
   "1c4d1a7ae7db0cec": "Tillbaka till Tet",
   "c7278fe7aa192001": "Konversationen har ändrats. Öppna den igen innan du skickar.",
   "fe84ec9b0299a2e9": "Skicka till agenten",
-  "4bffb36b35a74d00": "Skicka till hjälparen"
+  "4bffb36b35a74d00": "Skicka till hjälparen",
+  "36c258eec7481a28": "Datorn sover",
+  "b019cd43ab26c8be": ["Inget hittades i ", ["space"]],
+  "319986eaba54af67": "Försök ansluta igen",
+  "28d8001318e60084": "Vissa trådar är sparade kopior.",
+  "c5e2d8faee2641e3": "Nytt",
+  "433b150a6fee4977": "Ta bort utkastet?",
+  "380e51464fa1ef66": ["Sök i ", ["space"]],
+  "f308027f3cb66bcf": "Inget nytt",
+  "827c122075400c43": "Sök i alla Spaces",
+  "5aa16c3b381fe518": "Logga in på Nostreka",
+  "5f67a89909e33eee": "Annan server",
+  "9afea5ad89c3b036": "Fleet använder ett separat lösenord som du valt på datorn.",
+  "8cc9979bdf822e67": "Här sparar Tet anteckningar om dig och det du arbetar med.",
+  "92e11ca37a5c908a": "Vissa miljöer uppdaterades",
+  "2b90687e3d324024": "Inställning för hela miljön. Välj Alla projekt för att ändra den.",
+  "33eabb777baf62ac": "Välj en miljö under Transkribera på för att hantera dess modeller och molnleverantör.",
+  "542c426f19d70b10": "Datorer",
+  "2092fb51c5797d25": "Trådar",
+  "f4ba3d609c3d47a9": "Mobil kontrollyta för dina aktiva kodmiljöer",
+  "7c287d655f9485bd": "Återanslut till miljön och försök igen.",
+  "b1a19387b01ecc6b": "Miljö",
+  "8f80b03bc7d7b2ca": "Vissa bilagor kunde inte kopieras. Återanslut till källmiljön och kopiera dem igen.",
+  "58840466d8a9fcca": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["titles"], " finns på en annan dator."],
+        "other": [["titles"], " finns på en annan dator."]
+      }
+    ]
+  ],
+  "764519f81b67b8f3": ["Logga in på ", ["product"], " för att ansluta den här miljön."],
+  "555900fbe0482624": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
+  "f941b2d09f53c61b": "Minimal",
+  "864a3c4e018e6a72": "Låg",
+  "1385dbf1d12edecf": "Medel",
+  "b8a476b047eed214": "Hög",
+  "adffaa90203ef680": "Mycket hög",
+  "f27927b45aca6c54": "Extra hög",
+  "6c68a9e2032f2de1": "Maximal",
+  "e55b6868eba798d4": "Session",
+  "b3f11f03195b5d6b": "Veckovis",
+  "fe010c43122bc82a": "Återanslut till den här miljön och försök igen.",
+  "4ea48a60a61ad715": "Miljön är inte ansluten.",
+  "27f3610c68fd9726": "Återanslut till källmiljön",
+  "71e8c57201143a5a": "Lägg till i chatten",
+  "3cd76a24575abcd0": "Miljöbegäran misslyckades.",
+  "c9cc1df2c675fe2c": "Den här miljön kunde inte rapportera användning.",
+  "8df45972ff345b56": "Kunde inte parkoppla med miljön.",
+  "d38a0309ffd24c4f": [
+    "Ett köat meddelande kan inte flyttas till en sidochatt. Ta bort ",
+    ["side"],
+    " eller ",
+    ["btw"],
+    " för att spara det."
+  ],
+  "a5cdfa6b93f55562": "Sidochatten startades inte",
+  "e89b0b85238e31b9": "Kunde inte starta en sidochatt.",
+  "84aaa808737edb2d": "Sidochattar kan inte starta sidochattar.",
+  "473609a67c3a6a89": "Subagenttrådar kan inte starta sidochattar.",
+  "f154afe7460a62da": "Sidochattar är inte redo än. Försök igen om en stund.",
+  "67c3ea4b1a125fc4": ["Uppdatera miljöns ", ["product"], "-server för att använda sidochattar."],
+  "8081c19a5f3950df": "Sidochattar startar efter det första meddelandet.",
+  "478789dfd41d0ba4": "Återanslut till miljön och försök igen. Filen kan ha flyttats eller tagits bort.",
+  "26f3480c2c08d24e": ["Slå av ", ["label"], " för valda miljöer"],
+  "824d21379d9dcd50": ["Slå på ", ["label"], " för valda miljöer"],
+  "83a7c2c0b9be88ce": "Återanslut till miljön och öppna videon igen.",
+  "274355ff64e54487": "Miljö",
+  "b41c331e472bbc3b": "Alla miljöer",
+  "9af24e25df4d3513": "Prova en annan sökning eller miljö.",
+  "89b5d969f527bbf7": "miljön",
+  "85f4f95206daa0ea": "Det gick inte att lägga till datorn",
+  "e6fbc5919e0c92ce": "Det gick inte att avvisa datorn",
+  "a5945eb302fd545a": "Datorer som väntar på att ansluta",
+  "cde87a65cfbd0356": "Lägg till dator",
+  "a4787e6d88861a76": "Lägg bara till den om datorn visar den här koden.",
+  "a4f837dce2f1def2": "Väntar på att datorn ansluter",
+  "78c68f160d9723d0": "Läser in miljöer",
+  "9d72511470688459": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Kunde inte bevara lokala utkast för ", ["count"], " molnmiljö före utloggningen."],
+        "other": [
+          "Kunde inte bevara lokala utkast för ",
+          ["count"],
+          " molnmiljöer före utloggningen."
+        ]
+      }
+    ]
+  ],
+  "c315857c2c4f15be": "Reläet returnerade autentiseringsuppgifter för en annan miljö.",
+  "3c4a26349869cd3b": ["Miljön returnerade HTTP ", ["status"], "."],
+  "631bbf9adfe35e37": "Det gick inte att uppdatera miljöns inställning för liveaktiviteter.",
+  "134bbc1efe991472": [
+    "Det gick inte att uppdatera miljöns inställning för liveaktiviteter: ",
+    ["detail"]
+  ],
+  "f63d1756ddb80f44": "Kunde inte hämta bevis för miljölänken.",
+  "a2cc92ad9aa7d250": ["Kunde inte hämta miljöns länkbevis: ", ["detail"]],
+  "7a6279dd17fc2f24": "Kunde inte konfigurera miljöns reläåtkomst.",
+  "faa62cc60fd9bac4": ["Kunde inte konfigurera miljöns reläåtkomst: ", ["detail"]],
+  "2b5e0ea86ffa0009": "Läser in länkade molnmiljöer.",
+  "4736e5cc65a1a87a": "Inga ytterligare länkade molnmiljöer.",
+  "537aa931d90f2f9b": [
+    "Ny enhet inloggad på ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " miljö"],
+        "other": [["count"], " miljöer"]
+      }
+    ]
+  ],
+  "15ebbf0e3e41a4af": "Kunde inte uppdatera miljön",
+  "08eaecdf145c773e": "Miljön kunde inte uppdateras.",
+  "cbe97a247d102d35": "Återanslut miljön",
+  "7d00a260fbbed5a3": "Ta bort miljön",
+  "94d864006f599364": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
+  "cfc7684063df4614": "Stäng miljöer",
+  "a4857e40d0a1b581": [
+    [
+      "linked",
+      "plural",
+      {
+        "one": ["Länkade ", 0, " dator."],
+        "other": ["Länkade ", 0, " datorer."]
+      }
+    ]
+  ],
+  "60984bdd4e49c5f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Länka ", 0, " dator"],
+        "other": ["Länka ", 0, " datorer"]
+      }
+    ]
+  ],
+  "23b2372b335075a4": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
+  "8cf02df89af2780f": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
+  "9411a8779df622d7": "Kontrollerar vilka datorer som redan är länkade…",
+  "90959195d608e267": "Inga miljöer anslutna än.",
+  "8fbecee9625ac864": "Behåll versionshanteringsbegäranden i den här miljön.",
+  "4ea312d4259d53e3": "Dela PR-data med andra aktiverade miljöer.",
+  "e15d10f06e3ffb87": "Åtgärder kan använda bredare behörigheter för versionshantering än den ursprungliga miljön.",
+  "de83b249337dee2f": "Välj miljöer du litar på för att dela PR-data och använda varandras åtkomst till versionshantering. Aktivera båda miljöerna. Gäller bara den här klienten.",
+  "b0974fab0d166597": "Tillbaka till chatten",
+  "d5856b134f1c82f6": "Miljö",
+  "340c11e638c5fe0c": "Filen kan saknas, inte stödjas eller inte vara tillgänglig i den här miljön.",
+  "bf93923e0012c517": "Kontrollera anslutningen till miljön och försök igen.",
+  "cc2cdc4e8315e624": "Kunde inte lägga till filen i chatten",
+  "7525214674bc30ce": "Öppna den i filvisaren, spara den eller lägg till den i chatten.",
+  "db29745bc50b9130": "Välj en annan miljö eller skapa en ny uppgift.",
+  "5bc3f0de91c91391": [["count"], " datorer behöver uppmärksamhet"],
+  "8194e212c1f0312a": [["count"], " datorer har ont om minne"],
+  "cc75209aa0064ecc": [["count"], " datorer har nästan slut på diskutrymme"],
+  "6d64f95da291b98c": [["count"], " datorer är överbelastade"],
+  "90fd6ff38b258bb5": "Datorn är överbelastad",
+  "2b35eda31940de5f": "Filtrera trådar efter miljö",
+  "0c531b60f94dc623": "Öppnar miljöinställningar",
+  "4ecd35c5ed55e15b": "Den här miljöns server stöder inte markering som klar än. Uppdatera servern för att använda Markera som klar.",
+  "d479e97e9ced525f": "Den här miljöns server stöder inte snooze än. Uppdatera servern för att använda Snooza.",
+  "ab797ace2f212443": "Miljöns server stöder inte snooze än. Uppdatera servern för att väcka tråden.",
+  "81af351059a24139": "Den här miljöns server stöder inte fästning än. Uppdatera servern för att använda Fäst.",
+  "e00822079f1960cd": "Den här miljöns server stöder inte att stänga av automatisk markering som klar per tråd än. Uppdatera servern för att använda det.",
+  "3eae1fe18028a6e6": "Miljöns server stöder inte omgenerering av titlar än. Uppdatera servern för att generera om trådtitlar.",
+  "f8babd6cd317ef51": "Miljöns server stöder inte omordning av de här trådarna. Uppdatera servern för att ordna dem.",
+  "53ed728036a33183": "Hantera miljöer",
+  "f39d879d3d5ea5b9": "På den här datorn",
+  "f9a8a18bfb7111d4": "Inga miljöer anslutna",
+  "5aaabaee0ea1ba9b": "Lägg till en miljö för att läsa in projekt och starta kodsessioner.",
+  "57c10e93b88bd579": "Miljön är inte tillgänglig",
+  "83eb9547302a95ac": "Starta eller återanslut en miljö innan du lägger till ett projekt.",
+  "42a76ba1bacb869b": "Ingen ansluten miljö erbjuder trådar utan projekt.",
+  "62fb7a0b7149a5a3": "Anslut en miljö först.",
+  "23e651bad68bb237": "Tillbaka till chatten",
+  "be4305de86448432": "Kontrollera miljöanslutningen och dina behörigheter för inställningar.",
+  "596954db612fb7e3": "Miljön är inte ansluten",
+  "a78fdeaf40be8122": "Uppdatera miljön för att använda den här leverantören",
+  "1de5518ecb5dc904": "Be en miljöadministratör att lägga till en API-nyckel",
+  "88047012fbcde872": "Använder API-nyckeln som sparats i den här miljön. Modellvalet gäller bara den här enheten.",
+  "6407592114c160f8": "Ta bort nyckeln från miljön",
+  "b666f543f04db5da": "Värden nekade den här enhetens inloggning. Parkoppla adressen igen med Lägg till rutt.",
+  "854fb3598e806ca9": [
+    "Installera ",
+    ["product"],
+    " ",
+    ["version"],
+    ". ",
+    ["product"],
+    " startar om på den datorn och återansluter. Pågående trådar kan avbrytas."
+  ],
+  "9cfc2defd604d95f": ["Appen behöver en nyare version av ", ["product"], " på den här datorn."],
+  "c7eed1e5bad71ff4": "Det gick inte att läsa in talmodeller. Kontrollera miljöns anslutning och talserverns konfiguration.",
+  "0152c6e266c0705d": "Detta tar bort offlinetrådar, servermetadata och cachade grenar för den här miljön. Den sparade anslutningen och autentiseringsuppgifterna påverkas inte.",
+  "f6b0969e01cd03fa": "Detta tar bort offlinedata för alla miljöer. Anslutningar, autentiseringsuppgifter, kontodata och appinställningar påverkas inte.",
+  "0bfac674bcc32b9a": "Miljöcacher",
+  "fb3a8c26c534d1cd": "Poster i offlinecachen visas här när miljöer har använts.",
+  "e279066a2c55b05a": "Att rensa cacher tar aldrig bort miljöanslutningar, autentiseringsuppgifter, kontodata eller utseendeinställningar.",
+  "c8ff5c7aad3ff1fd": "Uppdatera miljön?",
+  "fe8fbab42c22d7fc": "Fästa miljöer visas först i miljöväljare.",
+  "7d13261d7dac59dd": "Den här anslutningen har inte behörighet att hantera miljön.",
+  "26988b77c6e812eb": "Uppdatera skrivbordsappen på den här datorn.",
+  "93b7b4154e3220ad": ["Uppdatera och starta om ", ["product"], " på den här datorn."],
+  "f6a033f9a708b345": "Miljön är inte längre sparad på den här enheten.",
+  "a2c835b69cdff9af": "Anslut miljön för att hantera den.",
+  "8b686607e84abf61": "Uppdatera leverantören på miljöns dator.",
+  "1b4037e23894c208": "Uppdatera molnmiljöer",
+  "2bb12c3df4ba3f61": "Vissa miljöer behöver uppdateras",
+  "0f94bcffb7217ddf": "Enhetsinställningen sparades. Uppdatera äldre miljöservrar för att tillämpa inställningen där.",
+  "7b8a66c1b5c0acf7": "Uppdateringar om agentaktivitet är aktiverade för miljöer som stöder dem.",
+  "fd987473bd8686fd": "Uppdateringar av agentaktivitet är aktiverade. Lägg till en miljö för att börja ta emot uppdateringar.",
+  "2095cbc9ca29afe8": "Den här anslutningen kan inte ändra projekt i den här miljön.",
+  "5fd75bd8c4a425f7": "Anslut alla datorer med det här projektet för att ändra detta.",
+  "8fbc70ce41fc4361": "Tar bort den valda datorns utcheckningsposter och deras trådar. Andra datorer och filer på disken berörs inte.",
+  "87d92981fab4058e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Tar bort ",
+          ["count"],
+          " utcheckningspost och dess trådar på alla datorer. Filer på disken berörs inte."
+        ],
+        "other": [
+          "Tar bort alla ",
+          ["count"],
+          " utcheckningsposter och deras trådar på alla datorer. Filer på disken berörs inte."
+        ]
+      }
+    ]
+  ],
+  "a516193290005bc5": "Projektet har ingen utcheckning i de valda anslutna miljöerna. Ändra filtret ovan.",
+  "dd7c26c634c88ee9": "Välj en ansluten miljö.",
+  "e89ccc323ff11c25": "Välj ett projekt med en utcheckning i en ansluten miljö.",
+  "cdd4f8b741121e08": "Använd filtret ovan för att välja en ansluten miljö.",
+  "d7c58da8bb97f937": "Valda miljöer använder olika värden",
+  "bdf5070d385a074d": "Anslut den här miljön för att ändra dess inställningar.",
+  "c1fa75029a7fe261": "Diktering i en miljö är avstängd för den här sessionen. Spara igen innan du stänger appen, annars kan ditt tidigare val komma tillbaka när den startar om.",
+  "99fd261fcb7684f5": "Skicka färdiga inspelningar till den här miljön.",
+  "a4089cecb64c06a1": "Använd miljö",
+  "11cdf67770eaf8dc": "Tidigare vald miljö",
+  "411a5450a08ffdb7": "Vissa påverkar dina trådar och datorer, så räkna med en del skavanker.",
+  "377416e96b12f79d": "Inte tillgänglig i den här miljön",
+  "9ca535ef3ce1d744": ["Välj miljö, ", ["label"], ", offline"],
+  "f688ee1a71892034": ["Välj miljö, ", ["label"], ", ansluten"],
+  "44a6352d14dcf343": "Det här är allt som lämnar din dator. Inget skickas förrän du trycker på Skicka.",
+  "ef0fca06e792403e": "Bara den som kan köra agenter på den här datorn kan skicka eller avböja rapporten.",
+  "ef4defc1b8f03dd7": "Frågar länkade datorer…",
+  "34e14ee96dbb863c": "Den här maskinen har inga länkade maskiner.",
+  "6073da676e843c94": [
+    "Den här maskinen är inte länkad till ",
+    ["machine"],
+    " än. När tråden flyttas länkas de först, med en kod som den här enheten skapar där. Välj vad agenter här får göra där."
+  ],
+  "c699a4bc6c70ab54": "Det finns inget tillgängligt projekt på den här maskinen.",
+  "9eb8bd895243faf3": "Flytta den här tråden till en annan maskin?",
+  "711f5ad081e938fb": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
+  "930b642dd84280ea": "Länka en dator till den här miljön",
+  "074c7bf745b814f3": ["Länka ", ["target"], " till den här miljön"],
+  "7a1ad91e423240bb": "Välj dator…",
+  "6aea3a915b01739c": "Länka en dator som appen inte känner till, via dess https- eller Tailscale-adress.",
+  "2fef4c4be597fff4": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i datorns Delning och åtkomst, där den kan återkallas.",
+  "d9147bdf11f2d362": "Appen kan inte bekräfta att det är en av dina datorer. Parkopplingskoden du klistrar in skickas dit.",
+  "5a36771a833564fc": [
+    "Den här appen har ingen adress till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " som en annan dator kan nå. Ange dess https- eller Tailscale-adress."
+  ],
+  "7152adc53558594b": [
+    "Den här miljön är redan länkad till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
+  ],
+  "7f026dd78b65ef90": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
+  "96b91cc979f51c85": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
+  "799fd3557bbad3c3": "MCP-appar kräver en direktanslutning till den här miljön.",
+  "f42734c2061f1300": [
+    "Appen ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " behöver en nyare ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "-server i den här miljön. Uppdatera servern för att använda den."
+  ],
+  "b6ca74b75d58736f": [
+    "”",
+    ["title"],
+    "” finns på en annan dator. Byt tillbaka till dess dator eller ta bort den från utkastet."
+  ],
+  "a688507044aeac0d": [
+    "”",
+    ["title"],
+    "” finns på en annan dator. Byt tillbaka till ",
+    ["owner"],
+    " eller ta bort den från utkastet."
+  ],
+  "39eeffa91497079a": "Ditt utkast är sparat på den här enheten. Anslut till en miljö för att välja dess första modell.",
+  "2201d6161e63e4f2": "Läser in miljöer",
+  "53240e59c547ed6e": "Kontrollerar sparade miljöer på den här enheten.",
+  "08893cc6fc377842": "Lägg till en miljö innan du skapar en uppgift.",
+  "f8e54cafb747b68c": "Den sparade miljön är offline. Kontrollera URL:en eller starta miljön och försök sedan igen.",
+  "4a42e07ee5da48fc": "Ansluter till miljön",
+  "bfbe197c7bb7a8a4": "Läser in projekt från den sparade miljön.",
+  "d49e41cd1fdb1420": "Den anslutna miljön rapporterade inga projekt.",
+  "8b90895d94885fa4": "Välj miljö",
+  "83970c695414d02c": [
+    "Agenten kan bara ändra det som ",
+    ["origin"],
+    " startade här och kan inte använda den här maskinens länkar förrän du gör den till en vanlig tråd."
+  ],
+  "921e8c13088b87aa": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
+  "d8e8ce2f95004c6d": "Sidochattar",
+  "18f47a270864107b": "Miljön är inte tillagd",
+  "a29d175c6a3dd239": "Ta bort sidochatt",
+  "f27be5b6e4281aa8": ["Öppna sidochatten ", ["title"]],
+  "0a956d22aea4b590": ["Öppna sidochatten ", ["title"], ", behöver godkännande"],
+  "bd51af2bbec3214c": ["Öppna sidochatten ", ["title"], ", behöver indata"],
+  "eb0dfea2d0daa4b9": "Sidochattar",
+  "c97b60db514d6293": "Kunde inte byta dator",
+  "b1346daf70deda9e": "från en annan dator",
+  "0bcaddee487d540b": "Skickas när miljön återansluter. Öppnar uppgiften för redigering. Svep åt vänster för att ta bort.",
+  "bbcba9e021502bf1": "Återanslut miljön för att läsa in konversationen.",
+  "efa37f13a60efb95": "Trådar i en grupp listas tillsammans, även över projekt och datorer.",
+  "d9d78d3cd35d98ff": "Ställ en sidofråga i en ny sidochatt",
+  "b0b1244024a90e15": "Sidochatt",
+  "0d33ad6eb8f3c93c": "Sidochatten skapades, men den nådde inte den här enheten.",
+  "14a8b5fc70f815cc": "Sidochatten är inte längre tillgänglig.",
+  "7bc3fa0703d79c42": "Kunde inte ange sidochattens behörighetsläge.",
+  "23200b6b671e847a": "Kunde inte skicka sidochattens meddelande.",
+  "a1fcd683e794ab77": [
+    ["message"],
+    " Kör ",
+    ["command"],
+    " i en terminal på den datorn i stället."
+  ],
+  "993daf5d20484f1f": "Den här datorn kan inte starta trådar utan ett projekt.",
+  "f049089589bc0b55": "Välj en miljö för att se gränser.",
+  "110410ce1fdf2f79": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
+  "72b0d03fb3470063": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
+  "4c7b37ed03dae68c": "Filtrera användningsmiljöer",
+  "12aa76f8ad2792bf": "Anslut en miljö för att se användning.",
+  "d3a3afdcbffaae69": "Välj en miljö för att se användning.",
+  "cc6cde0c4fa485f5": [
+    "Räknas en gång för miljöer som delar en transkriptkatalog:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01e4fd36bbc8c652": "Uppdatera Nostreka AI för att transkribera i en miljö.",
+  "e2ac2aab8e9639d2": "Installera en transkriberingsmodell för den här miljön under Inställningar → Röst och försök sedan igen.",
+  "a8f29cd536f0d05f": "Databaserna håller fortfarande utrymme som frigjorts av historikrensning. Kör kommandot på varje dator för att återta det. Det startar om bakgrundstjänsten. Avsluta skrivbordsappen först om den är värd för miljön.",
+  "8ae6e7186c4123bc": "Filtrera miljöer och projekt i inställningar",
+  "8c0c7b4f2067b784": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " miljö"],
+        "other": [["count"], " miljöer"]
+      }
+    ]
+  ],
+  "80a366da1a044501": "Alla anslutna miljöer",
+  "81237dab086bed84": "Använd miljöns standardvärden för det här projektet",
+  "49311843e532b27c": "Verktygsanrop i chatten",
+  "4a7cddbab097f0d4": ["Kunde inte läsa in ", ["product"], "-miljöer"],
+  "22dea782620972d7": "Andra miljöer",
+  "d28745606ccd46c5": "Förhandsvisningen läses in så snart miljön är klar.",
+  "f2c9dc7d7b4533c8": "Granskningen läses in så snart miljön är klar.",
+  "1b6650968dbb9709": "Terminalen läses in så snart miljön är klar.",
+  "82400dc5fc190b11": "Anslut miljön igen för att läsa in förhandsvisningen.",
+  "fd0a59a8d980b519": "Anslut miljön igen för att läsa in granskningen.",
+  "eba371b825562137": "Anslut miljön igen för att läsa in terminalen.",
+  "e1f7d7846fef8c10": ["Länka flera datorer till ", ["environment"], "…"],
+  "42f7362ab5681775": "Länka flera miljöer",
+  "c89f5716c1d9c795": [
+    "Det gick inte att kontrollera vilka datorer som redan är länkade, så ingen kan väljas: ",
+    ["error"]
+  ],
+  "774fcec82b976744": "Det gick inte att ladda ned modellen. Kontrollera miljöns anslutning och diskutrymme.",
+  "b33170f529f000d0": "Den här miljön",
+  "5361d09fdf72c0cd": "den här miljön",
+  "04e3a2f15088259f": "Värdbaserade leverantörer tar emot svarstexten via den valda miljön, debiteras via API och delar nycklar med dikteringen. En lokal modell körs på den miljön. Uppspelningen stoppas när du lämnar tråden.",
+  "3af6b855fc86faeb": "Otillgänglig miljö",
+  "320abe0769b33737": "otillgänglig miljö",
+  "38ec8e069644a4bc": "Körs på den valda miljön, så svar läses upp utan att lämna den.",
+  "f2458274fe3daf7f": "På en miljö",
+  "d70d3c29a9f9c81d": "Mellan miljöer",
+  "d1ac02daa8536259": "Lägg till miljö",
+  "05df1e65e09ec507": "Miljö",
+  "040996fe24a6e130": [
+    "Använder ",
+    ["usage"],
+    " medan den här datorn har ont om minne. Att stoppa agenten hjälper resten."
+  ],
+  "48403e68e80a12fa": [
+    "Använder ",
+    ["usage"],
+    " medan den här datorn är överbelastad. Att stoppa den hjälper resten."
+  ],
+  "7f7c225de69a2b66": ["Värden skiljer sig från utgivaren, ", ["publisher"], "."],
+  "3a7a7402ab41b48a": "Fortsätt på en annan dator",
+  "af174a8b7eac4ae4": "Tet får rättelsen i chatten."
 }

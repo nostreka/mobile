@@ -1,20 +1,27 @@
 import { useMarkdownPreviewStyles } from "../features/files/FileMarkdownPreview";
-import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { SelectableMarkdownText } from "../native/SelectableMarkdownText";
 import { useLandscapeColors } from "./Landscape";
+import { useOpenTetLink } from "./useOpenTetLink";
 
 export function TetMarkdown({
   text,
   user = false,
   bubble = false,
+  spaceId,
+  document,
 }: {
   text: string;
   user?: boolean;
   /** Sits on the person's own bubble. Code blocks keep their own background, as on the desktop. */
   bubble?: boolean;
+  /** The Space whose documents a relative link names. */
+  spaceId?: string;
+  /** The document this text comes from, which its relative links start at. */
+  document?: string;
 }) {
   const colors = useLandscapeColors();
   const { nativeTextStyle } = useMarkdownPreviewStyles();
+  const openLink = useOpenTetLink(spaceId, document);
   return (
     <SelectableMarkdownText
       markdown={text}
@@ -41,7 +48,7 @@ export function TetMarkdown({
             }
           : null),
       }}
-      onLinkPress={(href) => void tryOpenWebLink(href)}
+      onLinkPress={(href) => void openLink(href)}
     />
   );
 }

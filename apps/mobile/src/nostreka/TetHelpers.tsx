@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
 import { TetMatterCard } from "./TetMatterCard";
+import { LeaveSheetContext } from "./useOpenTetLink";
 import { matterNeedsReply, type TetMatter, type TetThreadRef } from "./tetClient";
 
 /** Every helper of this conversation, the ones waiting for the person first. */
@@ -50,29 +51,31 @@ export function TetHelpers({
             {gt`No helpers yet`}
           </Text>
         )}
-        {ordered.map((matter) => (
-          <View
-            key={matter.id}
-            onLayout={
-              matter.id === target
-                ? (event) => {
-                    if (shown.current) return;
-                    shown.current = true;
-                    scroll.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false });
-                  }
-                : undefined
-            }
-          >
-            <TetMatterCard
-              matter={matter}
-              expanded={matter.id === target || matterNeedsReply(matter)}
-              focused={focused && matter.id === target}
-              threadId={threadId}
-              disabled={disabled}
-              openThread={openThread}
-            />
-          </View>
-        ))}
+        <LeaveSheetContext value={onClose}>
+          {ordered.map((matter) => (
+            <View
+              key={matter.id}
+              onLayout={
+                matter.id === target
+                  ? (event) => {
+                      if (shown.current) return;
+                      shown.current = true;
+                      scroll.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false });
+                    }
+                  : undefined
+              }
+            >
+              <TetMatterCard
+                matter={matter}
+                expanded={matter.id === target || matterNeedsReply(matter)}
+                focused={focused && matter.id === target}
+                threadId={threadId}
+                disabled={disabled}
+                openThread={openThread}
+              />
+            </View>
+          ))}
+        </LeaveSheetContext>
       </ScrollView>
     </Sheet>
   );

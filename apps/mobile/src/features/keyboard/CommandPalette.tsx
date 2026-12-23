@@ -388,7 +388,7 @@ export function CommandPalette(props: {
       {
         key: "environments",
         kind: "action",
-        title: gt`Manage environments`,
+        title: gt`Manage computers`,
         searchTerms: ["connections", "server", "remote"],
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
@@ -438,7 +438,7 @@ export function CommandPalette(props: {
         detail:
           triageEnvironmentLabel !== undefined
             ? gt`On ${{ environment: triageEnvironmentLabel }}`
-            : gt`On this machine`,
+            : gt`On this computer`,
         searchTerms: ["triage", "bug", "issue", "report", "broken", "debug", "help", "support"],
         run: () => void startTriage(triageEnvironmentId),
       });
@@ -518,7 +518,7 @@ export function CommandPalette(props: {
         actions.push({
           key: "continueElsewhere",
           kind: "action",
-          title: gt`Continue on another machine`,
+          title: gt`Continue on another computer`,
           searchTerms: ["continue", "move", "hand off", "handoff", "machine", "environment"],
           run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
         });

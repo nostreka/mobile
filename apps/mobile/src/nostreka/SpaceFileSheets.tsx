@@ -20,6 +20,7 @@ import {
 import { Action, styles } from "./TetControls";
 import { Row, useTetRead } from "./TetPage";
 import { Field, Toggle } from "./TetReminderEditor";
+import { LeaveSheetContext } from "./useOpenTetLink";
 
 /** Larger text opens in the device's viewer instead. */
 export const INLINE_TEXT_BYTES = 1024 * 1024;
@@ -45,7 +46,7 @@ export function FileSheet({
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16, gap: 14 }}
       >
-        {children}
+        <LeaveSheetContext value={onClose}>{children}</LeaveSheetContext>
       </ScrollView>
     </Sheet>
   );

@@ -150,7 +150,7 @@ function ensureLinkedEnvironmentMatches(
 ): Effect.Effect<void, CloudEnvironmentLinkError> {
   if (input.link.environmentId !== input.expectedEnvironmentId) {
     return new CloudEnvironmentLinkError({
-      message: m(msg("Relay returned credentials for a different environment.")),
+      message: m(msg("Relay returned credentials for a different computer.")),
     });
   }
   if (input.link.endpoint.providerKind !== input.expectedProviderKind) {
@@ -201,15 +201,14 @@ export const updateLinkedEnvironmentLiveActivityPreference = Effect.fn(
           return result.ok ? ("updated" as const) : ("unlinked" as const);
         }
         return yield* new CloudEnvironmentLinkError({
-          message: m(msg`Environment returned HTTP ${{ status: response.status }}.`),
+          message: m(msg`Computer returned HTTP ${{ status: response.status }}.`),
         });
       }),
     ),
     Effect.mapError(
       cloudEnvironmentLinkError(
-        m(msg("Could not update the environment's Live Activity preference.")),
-        (detail) =>
-          m(msg`Could not update the environment's Live Activity preference: ${{ detail }}`),
+        m(msg("Could not update the computer's Live Activity preference.")),
+        (detail) => m(msg`Could not update the computer's Live Activity preference: ${{ detail }}`),
       ),
     ),
   );
@@ -227,7 +226,7 @@ export const linkEnvironmentToCloudWithPreference = Effect.fn(
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
   if (Option.isNone(prepared)) {
     return yield* new CloudEnvironmentLinkError({
-      message: m(msg("The environment is not connected.")),
+      message: m(msg("The computer is not connected.")),
     });
   }
   const { environmentId, httpBaseUrl, target } = prepared.value;
@@ -292,8 +291,8 @@ export const linkEnvironmentToCloudWithPreference = Effect.fn(
       }),
   }).pipe(
     Effect.mapError(
-      cloudEnvironmentLinkError(m(msg("Could not obtain environment link proof.")), (detail) =>
-        m(msg`Could not obtain environment link proof: ${{ detail }}`),
+      cloudEnvironmentLinkError(m(msg("Could not obtain computer link proof.")), (detail) =>
+        m(msg`Could not obtain computer link proof: ${{ detail }}`),
       ),
     ),
   );
@@ -340,8 +339,8 @@ export const linkEnvironmentToCloudWithPreference = Effect.fn(
   }).pipe(
     Effect.mapError(
       cloudEnvironmentLinkError(
-        m(msg("Could not configure environment relay access.")),
-        (detail) => m(msg`Could not configure environment relay access: ${{ detail }}`),
+        m(msg("Could not configure computer relay access.")),
+        (detail) => m(msg`Could not configure computer relay access: ${{ detail }}`),
         { relayLinkCommitted: true },
       ),
     ),

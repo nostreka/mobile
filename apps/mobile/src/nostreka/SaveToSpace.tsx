@@ -1,3 +1,5 @@
+import { useNavigation } from "@react-navigation/native";
+import { displaySpaceName } from "../i18n/spaceName";
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -32,13 +34,14 @@ export function SaveToSpace({
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
+  const navigation = useNavigation();
   const available = useSyncExternalStore(tet.subscribe, canSave);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ file: SavedSpaceFile; space: string } | null>(null);
   if (!available && !saved) return null;
   const title = gt`Save to a Space`;
   const save = async (item: SpaceSave, space: TetSpace) => {
-    const name = space.name ?? space.id;
+    const name = displaySpaceName(space, gt) ?? space.id;
     setBusy(true);
     try {
       const file = await saveToSpace(space.id, item, new AbortController().signal);
@@ -75,7 +78,7 @@ export function SaveToSpace({
       void Dialog.choose(
         title,
         spaces.map((space) => ({
-          text: space.name ?? space.id,
+          text: displaySpaceName(space, gt) ?? space.id,
           onPress: () => void save(item, space),
         })),
       );
@@ -115,13 +118,20 @@ export function SaveToSpace({
       </Pressable>
       {saved ? (
         <>
-          <Text
-            accessibilityLiveRegion="polite"
-            numberOfLines={1}
-            style={{ color: colors.muted, fontSize: 12, flexShrink: 1 }}
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => navigation.navigate("SpaceFiles", { spaceId: saved.file.spaceId })}
+            hitSlop={{ top: 6, bottom: 6 }}
+            style={{ minHeight: 32, justifyContent: "center", flexShrink: 1 }}
           >
-            {gt`Saved in ${{ space: saved.space }}`}
-          </Text>
+            <Text
+              accessibilityLiveRegion="polite"
+              numberOfLines={1}
+              style={{ color: colors.accent, fontSize: 12, fontWeight: "500" }}
+            >
+              {gt`Saved in ${{ space: saved.space }}`}
+            </Text>
+          </Pressable>
           <Action label={gt`Undo`} disabled={busy} onPress={() => void undo(saved.file)} />
         </>
       ) : null}

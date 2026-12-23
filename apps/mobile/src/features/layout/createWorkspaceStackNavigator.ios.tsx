@@ -481,9 +481,13 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   // when the primary screen starts appearing, including interactive back gestures.
   const [primaryVisible, setPrimaryVisible] = useState(false);
   const metrics = useNativeLayoutMetrics();
-  const projection = projectWorkspaceStack(props.state, (route) => {
-    return isPresentedRoute(props.descriptors[route.key]?.options);
-  });
+  const projection = projectWorkspaceStack(
+    props.state,
+    (route) => {
+      return isPresentedRoute(props.descriptors[route.key]?.options);
+    },
+    layout.usesSplitView,
+  );
   // The root's willDisappear reaches JS frames into the push, so hide the dock in the commit that
   // pushes; the native events still own every later change, including back gestures.
   const topDetailKey = projection.detail.at(-1)?.key;

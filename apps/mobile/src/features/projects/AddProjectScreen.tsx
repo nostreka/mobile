@@ -549,13 +549,13 @@ function EmptyEnvironmentState() {
 
   return (
     <View className="items-center gap-3 rounded-2xl bg-grouped-card px-5 py-8">
-      <Text className="text-center text-lg font-t3-bold">{gt`Environment unavailable`}</Text>
+      <Text className="text-center text-lg font-t3-bold">{gt`Computer unavailable`}</Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
-        {gt`Start or reconnect an environment before adding a project.`}
+        {gt`Start or reconnect a computer before adding a project.`}
       </Text>
       <View className="mt-1">
         <Button
-          label={gt`Add environment`}
+          label={gt`Add computer`}
           tone="primary"
           onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
         />
@@ -654,7 +654,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
 
       {environmentOptions.length > 1 || (selectedEnvironment !== null && !isConnected) ? (
         <>
-          <SectionTitle>{gt`Environments`}</SectionTitle>
+          <SectionTitle>{gt`Computers`}</SectionTitle>
           <ListSection>
             {environmentOptions.map((environment, index) => (
               <EnvironmentOptionRow

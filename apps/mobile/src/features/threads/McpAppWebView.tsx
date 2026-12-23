@@ -599,7 +599,7 @@ export function ThreadMcpApp(props: {
       {remote ? (
         <View className="flex-1 items-center justify-center px-4">
           <Text className="text-center text-sm text-foreground-muted">
-            <T>MCP apps need a direct connection to this environment.</T>
+            <T>MCP apps need a direct connection to this computer.</T>
           </Text>
         </View>
       ) : unsupported ? (
@@ -608,7 +608,7 @@ export function ThreadMcpApp(props: {
           <Text className="text-center text-sm text-foreground-muted">
             <T>
               The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this
-              environment. Update the server to use it.
+              computer. Update the server to use it.
             </T>
           </Text>
         </View>

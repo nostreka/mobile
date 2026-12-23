@@ -69,11 +69,11 @@ export function buildHomeListFilterMenuItems(
       : []),
     {
       id: "environment",
-      title: resolve(msg({ context: "filter menu heading" })`Environment`),
+      title: resolve(msg({ context: "filter menu heading" })`Computer`),
       items: [
         {
           id: "all-environments",
-          title: resolve(msg("All environments")),
+          title: resolve(msg("All computers")),
           selected: props.selectedEnvironmentId === null,
           onPress: () => props.onEnvironmentChange(null),
         },

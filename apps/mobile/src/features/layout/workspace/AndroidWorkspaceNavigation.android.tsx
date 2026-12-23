@@ -69,7 +69,7 @@ interface NativeNavigationProps extends ViewProps {
 
 const TAB_TITLES = {
   ...NAVIGATION_TAB_LABELS,
-  threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
+  threads: msg({ context: "navigation tab, list of chat threads" })`Threads`,
   settings: msg("Settings"),
 };
 

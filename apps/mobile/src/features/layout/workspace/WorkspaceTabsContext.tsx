@@ -2,6 +2,7 @@ import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom } from "effect/reactivity";
 import { createContext, use, useMemo, useState, type Dispatch, type ReactNode } from "react";
 
+import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../state/preferences";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import {
@@ -105,6 +106,7 @@ export function WorkspaceTabsProvider(props: {
   readonly settingsOpen?: boolean;
   readonly initialTab?: WorkspaceTab;
 }) {
+  const { layout } = useAdaptiveWorkspaceLayout();
   const registry = use(RegistryContext);
   const [model] = useState(() => createWorkspaceTabsModel(props.initialTab));
   // Keeps the tab state alive without re-rendering this provider on each change.
@@ -120,7 +122,7 @@ export function WorkspaceTabsProvider(props: {
     dispatch,
     isTabActive: (tab: WorkspaceTab) => registry.get(model.resolved).selectedTab === tab,
     bottomClearance: 0,
-    settingsOpen: props.settingsOpen ?? false,
+    settingsOpen: layout.usesSplitView && props.settingsOpen === true,
     getScrollOffset: model.getScrollOffset,
     recordScrollOffset: model.recordScrollOffset,
     cancelSearch: (tab: WorkspaceSearchTab) => {

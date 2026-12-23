@@ -1,3 +1,4 @@
+import { usageWindowName } from "../../i18n/providerLabels";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -236,7 +237,7 @@ function PoolWindowRow({
         {heading ??
           (label !== null ? (
             <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
-              {label ?? pool.label}
+              {label ?? usageWindowName(pool.label, m)}
             </Text>
           ) : null)}
         <Text className="text-base font-t3-medium tabular-nums text-foreground">{quotaLabel}</Text>
@@ -283,7 +284,7 @@ function PoolWindowRow({
         accessibilityRole="button"
         accessibilityLabel={[
           accountLabel,
-          label === null ? null : (label ?? pool.label),
+          label === null ? null : (label ?? usageWindowName(pool.label, m)),
           description,
           quotaLabel,
           timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
@@ -572,8 +573,8 @@ export function UsageLimitsSection({
       quotaSources.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
-            ? gt`Select an environment to see limits.`
-            : gt`No provider on the selected environments reports subscription limits.`}
+            ? gt`Select a computer to see limits.`
+            : gt`No provider on the selected computers reports subscription limits.`}
         </Text>
       ) : null}
       {quotaSources.map((source) => (
@@ -587,7 +588,9 @@ export function UsageLimitsSection({
                 const reset = resetLabels(window, now, m);
                 return (
                   <View key={window.id} className="flex-row justify-between gap-3">
-                    <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
+                    <Text className="shrink text-sm text-foreground-muted">
+                      {usageWindowName(window.label, m)}
+                    </Text>
                     <Text className="text-sm text-foreground-muted">
                       {showUsed
                         ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
@@ -747,6 +750,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const reset = pool?.resets.find((candidate) => candidate.member.account.key === accountKey);
   const [revealed, setRevealed] = useState(false);
   const gt = useGT();
+  const m = useMessages();
   return (
     <SettingsScreen title={gt({ context: "screen title" })`Account`}>
       <ScrollView
@@ -756,7 +760,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
       >
         {!account || !window ? (
           <Text className="text-base text-foreground-muted">
-            <T>This account is no longer reporting limits on the selected environments.</T>
+            <T>This account is no longer reporting limits on the selected computers.</T>
           </Text>
         ) : (
           <>
@@ -788,7 +792,9 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               ) : null}
             </View>
             <View className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-4">
-              <Text className="text-sm font-t3-medium text-foreground">{window.label}</Text>
+              <Text className="text-sm font-t3-medium text-foreground">
+                {usageWindowName(window.label, m)}
+              </Text>
               <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
                 {showUsed ? (
                   <T>

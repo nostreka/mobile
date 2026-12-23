@@ -1,3 +1,4 @@
+import { isLeftOut } from "../../nostreka/leftOut";
 import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import { ConnectStatus } from "../cloud/ConnectStatus";
 import { T, useGT } from "gt-react-native";
@@ -111,11 +112,11 @@ export function SettingsEnvironmentsRouteScreen() {
 
   return (
     <SettingsScreen
-      title={gt`Environments`}
+      title={gt`Computers`}
       refresh={
         relaySession
           ? {
-              accessibilityLabel: gt`Refresh cloud environments`,
+              accessibilityLabel: gt`Refresh cloud computers`,
               disabled: isRefreshingCloud,
               onPress: () => void refreshCloudEnvironments(),
             }
@@ -123,7 +124,7 @@ export function SettingsEnvironmentsRouteScreen() {
       }
       actions={[
         {
-          accessibilityLabel: gt`Add environment`,
+          accessibilityLabel: gt`Add computer`,
           icon: "plus",
           tintColor: headerIconColor,
           onPress: () => navigation.navigate("SettingsEnvironmentNew"),
@@ -176,7 +177,7 @@ export function SettingsEnvironmentsRouteScreen() {
             {pinnedEnvironments.length > 0 ? (
               <View className="px-1">
                 <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                  <T context="section heading for unpinned environments">Other environments</T>
+                  <T context="section heading for unpinned environments">Other computers</T>
                 </Text>
               </View>
             ) : null}
@@ -208,7 +209,7 @@ export function SettingsEnvironmentsRouteScreen() {
               }
             : {})}
         />
-        <PullRequestRoutingSettings />
+        {!isLeftOut("PullRequestRoutingSettings") && <PullRequestRoutingSettings />}
       </ScrollView>
     </SettingsScreen>
   );

@@ -260,7 +260,7 @@ it("opens an oversized ZIP chat attachment after the user confirms", async () =>
     expect(screen.container.querySelector("pre")?.textContent).toBe("First archive contents"),
   );
   const add = Array.from(screen.container.querySelectorAll("button")).find(
-    (button) => button.textContent === "Add to chat",
+    (button) => button.textContent === "Add to thread",
   );
   expect(add?.disabled).toBe(false);
 });

@@ -14,15 +14,19 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "Issue",
   "WorkflowRun",
   "SettingsLabs",
+  "PullRequestRoutingSettings",
   // Two tabs are left beside Settings, so there is nothing to arrange.
   "SettingsNavigation",
   // Project grouping. Language has its own row.
   "SettingsOrganization",
   "SettingsProjectGrouping",
+  // It arranges T3's thread rows, which no list shows.
+  "SettingsThreadRows",
   // T3 account and T3 Connect
   "SettingsAuth",
   "SettingsWaitlist",
   // Commands
+  "threadRows",
   "toggleBoringSidebar",
   "triage",
 ]);
@@ -38,6 +42,9 @@ const LEFT_OUT_PREFERENCES = [
   "useLastProjectForNewThreads",
   "boringSidebarEnabled",
   "labsWarningAccepted",
+  // Not `threadRowLayoutSetAt`: without it a layout set by an agent is adopted again and again.
+  "threadRowLayout",
+  "threadSwipes",
 ] as const satisfies ReadonlyArray<keyof Preferences>;
 
 export function isLeftOut(name: string): boolean {

@@ -138,18 +138,21 @@ export function ConversationHeader({
           <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
         <Pressable
-          style={{ flex: 1, justifyContent: "center", minHeight: 44 }}
+          style={{
+            flexGrow: 1,
+            flexBasis: title ? 100 : 0,
+            justifyContent: "center",
+            minHeight: 44,
+          }}
+          accessibilityRole={title ? "button" : undefined}
+          accessible={Boolean(title)}
           disabled={!title}
-          onPress={() => title && Dialog.alert(title)}
+          onPress={() => title && Dialog.alert(title, subtitle)}
         >
           {title ? (
             <Text
-              style={[
-                brandHeading,
-                { color: colors.text, fontSize: 16.25, lineHeight: 19.5, letterSpacing: -0.52 },
-              ]}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
+              style={[brandHeading, { color: colors.text, fontSize: 16.25, lineHeight: 19.5 }]}
+              ellipsizeMode="tail"
               numberOfLines={2}
             >
               {title}
@@ -163,9 +166,7 @@ export function ConversationHeader({
                 fontSize: 11.75,
                 lineHeight: 15,
                 marginTop: 3,
-                letterSpacing: -0.18,
               }}
-              numberOfLines={1}
             >
               {subtitle}
             </Text>

@@ -13,30 +13,31 @@ import {
   startOpeningEnvironmentThread,
   notificationRequestAtom,
   showLatestThreadRows,
-  threadFamilies,
 } from "../state/threads";
-import { nostrekaConnectSession as session } from "./connectSession";
+import { nostrekaConnectSession as session, type ConnectSessionPhase } from "./connectSession";
 import { notificationTarget, type NotificationTarget } from "./notifications";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
+
+function sessionLeaves(phase: ConnectSessionPhase, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      unsubscribe();
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const unsubscribe = session.subscribe((snapshot) => {
+      if (snapshot.phase !== phase) done();
+    });
+    signal.addEventListener("abort", done, { once: true });
+    if (signal.aborted || session.getSnapshot().phase !== phase) done();
+  });
+}
 
 async function resume(signal: AbortSignal) {
   await session.initialize();
   signal.throwIfAborted();
   await session.handleAppForeground();
-  if (session.getSnapshot().phase === "connecting") {
-    await new Promise<void>((resolve) => {
-      const done = () => {
-        unsubscribe();
-        signal.removeEventListener("abort", done);
-        resolve();
-      };
-      const unsubscribe = session.subscribe((snapshot) => {
-        if (snapshot.phase !== "connecting") done();
-      });
-      signal.addEventListener("abort", done, { once: true });
-      if (signal.aborted) done();
-    });
-  }
+  await sessionLeaves("connecting", signal);
   return !signal.aborted && session.getSnapshot().phase === "connected";
 }
 
@@ -71,15 +72,11 @@ async function hasPendingRequest(
   );
 }
 
-async function currentTetRequest(target: NotificationTarget, signal: AbortSignal) {
+async function waitsInTet(target: NotificationTarget, requestId: string, signal: AbortSignal) {
   const page = await tet.call<TetContactPage>("contact", "personal", {}, signal);
-  if (
-    page.archived ||
-    page.ref?.environmentId !== target.environmentId ||
-    page.ref.threadId !== target.threadId
-  )
-    return false;
-  if (!target.requestId || page.requests.some((request) => request.id === target.requestId))
+  if (page.requests.some((request) => request.id === requestId)) return true;
+  const { integrationActions } = await tet.refreshCatalog(signal);
+  if (integrationActions?.some(({ id, status }) => id === requestId && status === "pending"))
     return true;
   const { matters } = await tet.call<{ matters: readonly TetMatter[] }>(
     "contactWork",
@@ -90,7 +87,30 @@ async function currentTetRequest(target: NotificationTarget, signal: AbortSignal
     },
     signal,
   );
-  return matters.some((matter) => matter.request?.id === target.requestId);
+  return matters.some((matter) => matter.request?.id === requestId);
+}
+
+async function waitsInThread(target: NotificationTarget, requestId: string, signal: AbortSignal) {
+  const environmentId = EnvironmentId.make(target.environmentId);
+  const threadId = ThreadId.make(target.threadId);
+  const query = orchestrationEnvironment.threadFamily({ environmentId, input: { threadId } });
+  appAtomRegistry.refresh(query);
+  const family = await Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, query, { suspendOnWaiting: true }),
+    { signal },
+  );
+  const pending = family.threads.find((item) => item.id === threadId)?.pendingRuntimeRequest;
+  return (
+    !!pending &&
+    (pending.id === requestId ||
+      (await hasPendingRequest(environmentId, threadId, requestId, signal)))
+  );
+}
+
+/** A cold start knows the saved computers once the profile is read, before Connect answers. */
+function profileRead(signal: AbortSignal) {
+  void session.initialize().catch(() => {});
+  return sessionLeaves("idle", signal);
 }
 
 export const encryptedNavigation = {
@@ -105,59 +125,28 @@ export const encryptedNavigation = {
     return path === encodeThreadDeepLink(target) ? SUPPRESS : SHOW;
   },
 
+  /**
+   * Opens the conversation at once. Its screen checks access and says when a computer cannot be
+   * reached. Whether the request still waits is known only after the connection returns.
+   */
   async open(notification: Notification, navigate: (href: string) => void, signal: AbortSignal) {
     try {
-      if (!(await resume(signal))) return;
       const target = await notificationTarget(notification);
-      if (!target || signal.aborted) return;
-      if (target.kind.startsWith("tet-")) {
-        const grant = session.getSnapshot().tetGrant;
-        if (
-          grant?.online &&
-          (await currentTetRequest(target, signal)) &&
-          !signal.aborted &&
-          session.getSnapshot().tetGrant?.online &&
-          session.getSnapshot().tetGrant?.routeId === grant.routeId
-        ) {
-          appAtomRegistry.set(notificationRequestAtom, target);
-          navigate("/tet");
-        }
-        return;
-      }
-      const path = encodeThreadDeepLink(target);
+      if (!target) return;
+      const inTet = target.kind.startsWith("tet-");
+      const path = inTet ? "/tet" : encodeThreadDeepLink(target);
       if (!path) return;
-      const environmentId = EnvironmentId.make(target.environmentId);
-      const threadId = ThreadId.make(target.threadId);
-      const route = () =>
-        session
-          .getSnapshot()
-          .authorizedHosts.find((host) => host.online && host.environmentId === environmentId);
-      const host = route();
-      if (!host) return;
-      const query = orchestrationEnvironment.threadFamily({ environmentId, input: { threadId } });
-      appAtomRegistry.refresh(query);
-      const family = await Effect.runPromise(
-        AtomRegistry.getResult(appAtomRegistry, query, { suspendOnWaiting: true }),
-        { signal },
-      );
-      const thread = family.threads.find((item) => item.id === threadId);
-      if (signal.aborted || route()?.routeId !== host.routeId) return;
-      if (
-        !thread ||
-        thread.archivedAt ||
-        thread.deletedAt ||
-        (target.requestId &&
-          thread.pendingRuntimeRequest?.id !== target.requestId &&
-          !(await hasPendingRequest(environmentId, threadId, target.requestId, signal)))
-      ) {
-        threadFamilies.refresh(appAtomRegistry, environmentId, threadId);
-        return;
-      }
-      if (signal.aborted || route()?.routeId !== host.routeId) return;
+      await profileRead(signal);
+      if (signal.aborted) return;
       appAtomRegistry.set(notificationRequestAtom, target);
       navigate(path);
+      const { requestId } = target;
+      if (!requestId || !(await resume(signal))) return;
+      const waits = await (inTet ? waitsInTet : waitsInThread)(target, requestId, signal);
+      if (!waits && !signal.aborted && appAtomRegistry.get(notificationRequestAtom) === target)
+        appAtomRegistry.set(notificationRequestAtom, { ...target, settled: true });
     } catch {
-      // A stale or inaccessible reference leaves the current screen in place.
+      // Without an answer nothing is claimed about the request. The screen shows the connection.
     } finally {
       showLatestThreadRows();
     }

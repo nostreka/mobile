@@ -217,7 +217,7 @@ export function useMediaActions(
             ? [
                 {
                   id: "add-to-chat" as const,
-                  title: gt`Add to chat`,
+                  title: gt`Add to thread`,
                   disabled: busy !== null || !canReadMedia,
                   run: () =>
                     run("attach-file", (source) =>

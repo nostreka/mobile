@@ -29,7 +29,7 @@ import { AddedProject } from "../../nostreka/AddedProject";
 import { useHandoffBlocked, useHandoffReason, useStartHandoff } from "../../nostreka/threadHandoff";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 
-const TITLE = msg("Continue on another machine");
+const TITLE = msg("Continue on another computer");
 
 type HandoffTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
@@ -122,11 +122,11 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       ) : null}
       {targets.data === null ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          {targets.error ?? gt`Asking linked machines…`}
+          {targets.error ?? gt`Asking linked computers…`}
         </Text>
       ) : options.length === 0 ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          <T>This machine has no linked machines. Link one in Settings on desktop or web.</T>
+          <T>This computer has no linked computers. Link one in Settings on desktop or web.</T>
         </Text>
       ) : (
         options.map((option) => {

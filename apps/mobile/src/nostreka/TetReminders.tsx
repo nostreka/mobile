@@ -3,18 +3,14 @@ import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
 import { part, plural, useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
-import Animated, {
-  useAnimatedRef,
-  useAnimatedScrollHandler,
-  useSharedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedRef } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading } from "../components/brandAssets";
 import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
+import { Landscape, useLandscapeColors } from "./Landscape";
 import {
   callStatus,
   changeReminder,
@@ -37,6 +33,18 @@ import { clockTime, DateField, TetReminderEditor, Toggle, wallTime } from "./Tet
 import { useConnectSession } from "./useConnectSession";
 import { useCacheLabel, useOfflineWindow } from "./useReading";
 
+function reminderDate(at: string, locale: string) {
+  const date = new Date(at);
+  return date.toLocaleString(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function ReminderCard({
   row,
   disabled,
@@ -58,15 +66,18 @@ function ReminderCard({
   const days =
     repeat?.days.length === 7
       ? gt`Every day`
-      : repeat?.days.map((day) => weekdayShortLabel(day % 7, locale)).join(", ");
+      : repeat?.days.length === 5 && [1, 2, 3, 4, 5].every((day) => repeat.days.includes(day))
+        ? gt`Weekdays`
+        : repeat?.days.map((day) => weekdayShortLabel(day % 7, locale)).join(", ");
   const details = [
     paused ? gt({ context: "status of a reminder" })`Paused` : null,
     ...(repeat
       ? [
           days,
-          `${wallTime(repeat.time).toLocaleTimeString(locale, { timeStyle: "short" })} ${repeat.timeZone}`,
+          wallTime(repeat.time).toLocaleTimeString(locale, { timeStyle: "short" }),
+          repeat.timeZone === deviceTimeZone() ? null : repeat.timeZone,
         ]
-      : [new Date(row.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })]),
+      : [reminderDate(row.at, locale)]),
     onlyNews ? gt`only news` : null,
   ];
   const change = async (action: "pause" | "resume" | "cancel" | "run") => {
@@ -147,6 +158,7 @@ function ReminderCard({
         />
         <Action label={gt`Edit`} disabled={blocked} onPress={onEdit} />
         <Action
+          destructive
           label={remove}
           disabled={blocked}
           onPress={() =>
@@ -190,10 +202,7 @@ function WatchCard({ row, disabled }: { row: TetMonitor | TetReleaseWatch; disab
     return gt`${plural({ count }, { "=1": "every minute", one: part`every ${{ count }} minute`, other: part`every ${{ count }} minutes` })}`;
   };
   const end = (until: string) => {
-    const date = new Date(until).toLocaleString(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
+    const date = reminderDate(until, locale);
     return gt`until ${{ date }}`;
   };
   const details = release
@@ -258,6 +267,7 @@ function WatchCard({ row, disabled }: { row: TetMonitor | TetReleaseWatch; disab
           />
         )}
         <Action
+          destructive
           label={gt`Cancel watch`}
           disabled={blocked}
           onPress={() =>
@@ -469,10 +479,6 @@ export function TetRemindersScreen({
   const expired = useOfflineWindow().session.expired;
   const cacheLabel = useCacheLabel(state.loadedAt);
   const [editing, setEditing] = useState<TetReminder | null>(null);
-  const scroll = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scroll.set(event.contentOffset.y);
-  });
   const list = useAnimatedRef<Animated.ScrollView>();
   const shown = useRef(false);
   const linked = grant !== "none";
@@ -503,7 +509,7 @@ export function TetRemindersScreen({
     <View
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
     >
-      <Landscape scroll={scroll}>
+      <Landscape>
         <Pressable
           style={styles.action}
           accessibilityLabel={gt`Back`}
@@ -531,12 +537,10 @@ export function TetRemindersScreen({
       </Landscape>
       <Animated.ScrollView
         ref={list}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: TRAVEL + 14,
+          paddingTop: 14,
           paddingBottom: Math.max(bottom, 12) + 12,
         }}
       >
@@ -576,7 +580,7 @@ export function TetRemindersScreen({
               if (route.params?.section !== "quiet-hours" || shown.current) return;
               shown.current = true;
               list.current?.scrollTo({
-                y: Math.max(0, event.nativeEvent.layout.y - TRAVEL),
+                y: event.nativeEvent.layout.y,
                 animated: false,
               });
             }}

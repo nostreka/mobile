@@ -58,7 +58,7 @@ function AdoptMovedThread(props: {
         {gt`This thread was moved here over a limited link`}
       </Text>
       <Text className="text-sm text-foreground-secondary">
-        {gt`Its agent can change only what ${{ origin: props.thread.linkOrigin?.label ?? "" }} started here and cannot use this machine's links, until you make it a normal thread.`}
+        {gt`Its agent can change only what ${{ origin: props.thread.linkOrigin?.label ?? "" }} started here and cannot use this computer's links, until you make it a normal thread.`}
       </Text>
       {props.canAdopt ? (
         <Button

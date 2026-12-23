@@ -55,9 +55,10 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
-export const notificationRequestAtom = Atom.make<NotificationTarget | null>(null).pipe(
-  Atom.keepAlive,
-);
+/** The conversation a tapped notification opened. `settled`: its request no longer waits. */
+export const notificationRequestAtom = Atom.make<
+  (NotificationTarget & { readonly settled?: true }) | null
+>(null).pipe(Atom.keepAlive);
 /** The helper that Tet's screen should show in Helpers once its work has loaded. */
 export const tetHelperRequestAtom = Atom.make<{
   readonly thread: { readonly environmentId: string; readonly threadId: string } | undefined;

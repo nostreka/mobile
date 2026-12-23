@@ -38,14 +38,14 @@ export function ThreadListFilters(props: {
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
     >
       <ListFilterMenu
-        label={selectedEnvironment?.label ?? gt`All environments`}
+        label={selectedEnvironment?.label ?? gt`All computers`}
         selectionIcon={selectedEnvironment?.icon}
-        accessibilityLabel={gt`Filter threads by environment`}
+        accessibilityLabel={gt`Filter threads by computer`}
         active={selectedEnvironment !== undefined}
         actions={[
           {
             id: "all",
-            title: gt`All environments`,
+            title: gt`All computers`,
             state: props.selectedEnvironmentId === null ? "on" : "off",
           },
           ...props.environments.map((environment) => ({

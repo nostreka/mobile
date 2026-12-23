@@ -78,7 +78,8 @@ export function ComposerEditor({
   const m = useMessages();
   const gt = useGT();
   const draft = useComposerDraft(draftKey ?? null);
-  const readResetGeneration = useComposerDraftResetGeneration(draftKey ?? null);
+  const readDraftResetGeneration = useComposerDraftResetGeneration(draftKey ?? null);
+  const readResetGeneration = props.readResetGeneration ?? readDraftResetGeneration;
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const preferredEnterBehavior = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value.composerEnterBehavior
@@ -161,15 +162,15 @@ export function ComposerEditor({
       const warnings: string[] = [];
       if (result.failures.length > 0)
         warnings.push(
-          gt`Some attachments could not be copied. Reconnect to the source environment and copy them again.`,
+          gt`Some attachments could not be copied. Reconnect to the source computer and copy them again.`,
         );
       if (result.skippedThreads.length > 0)
         warnings.push(
           gt`${plural(
             { count: result.skippedThreads.length },
             {
-              one: part`${{ titles: result.skippedThreads.map((title) => `"${title}"`).join(", ") }} is on another machine.`,
-              other: part`${{ titles: result.skippedThreads.map((title) => `"${title}"`).join(", ") }} are on another machine.`,
+              one: part`${{ titles: result.skippedThreads.map((title) => `"${title}"`).join(", ") }} is on another computer.`,
+              other: part`${{ titles: result.skippedThreads.map((title) => `"${title}"`).join(", ") }} are on another computer.`,
             },
           )}`,
         );

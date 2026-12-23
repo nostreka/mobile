@@ -22,6 +22,7 @@ import { useCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useLandscapeColors } from "./Landscape";
+import { ThreadSwipe } from "./ThreadSwipe";
 import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
 import { isTetConflict, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
@@ -188,7 +189,7 @@ function useThreadMenu({
     const subagents = thread.pendingBackgroundTasks?.some((task) => task.kind === "subagent");
     items.push({
       id: "continue-elsewhere",
-      title: gt`Continue on another machine`,
+      title: gt`Continue on another computer`,
       icon: "desktopcomputer",
       disabled: working || subagents,
       subtitle: working
@@ -213,6 +214,7 @@ function useThreadMenu({
   }
   return {
     sheet,
+    triage,
     menu: {
       actions: menuActionsFromAppBarItems(items),
       onPressAction: ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) =>
@@ -221,18 +223,20 @@ function useThreadMenu({
   };
 }
 
-/** A list row whose long press opens the thread's actions. The child must be the row's Pressable. */
+/** A list row with the thread's actions on a long press and its swipes. The child must be the row's Pressable. */
 export function ThreadMenu({
   children,
   ...props
 }: Parameters<typeof useThreadMenu>[0] & { readonly children: ReactNode }) {
-  const { menu, sheet } = useThreadMenu(props);
+  const { menu, sheet, triage } = useThreadMenu(props);
   return (
     <View collapsable={false}>
       {sheet}
-      <Menu {...menu} shouldOpenOnLongPress>
-        {children}
-      </Menu>
+      <ThreadSwipe thread={props.thread} items={triage}>
+        <Menu {...menu} shouldOpenOnLongPress>
+          {children}
+        </Menu>
+      </ThreadSwipe>
     </View>
   );
 }

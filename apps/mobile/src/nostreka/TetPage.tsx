@@ -3,26 +3,20 @@ import { useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  type SharedValue,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading } from "../components/brandAssets";
 import { SymbolView } from "../components/ui/AppSymbol";
-import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
+import { Landscape, useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { nostrekaTetClient as tet } from "./tetClient";
 
 export function TetFrame({
   title,
-  scroll,
   action,
   children,
 }: {
   title: string;
-  scroll: SharedValue<number>;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -35,7 +29,7 @@ export function TetFrame({
       behavior="padding"
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
     >
-      <Landscape scroll={scroll}>
+      <Landscape>
         <Pressable
           style={styles.action}
           accessibilityLabel={gt`Back`}
@@ -63,20 +57,14 @@ export function TetFrame({
 
 export function TetPage({ title, children }: { title: string; children: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
-  const scroll = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scroll.set(event.contentOffset.y);
-  });
   return (
-    <TetFrame title={title} scroll={scroll}>
+    <TetFrame title={title}>
       <Animated.ScrollView
         keyboardShouldPersistTaps="handled"
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: TRAVEL + 14,
+          paddingTop: 14,
           paddingBottom: bottom + 24,
           gap: 12,
         }}

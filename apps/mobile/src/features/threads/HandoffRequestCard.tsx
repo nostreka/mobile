@@ -221,15 +221,15 @@ function PendingHandoffRequest(props: {
       />
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
-          <T>Move this thread to another machine?</T>
+          <T>Move this thread to another computer?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
           {outboxWaiting
             ? gt`A message is still waiting to send from this device. Send or discard it first.`
             : targets.data === null
-              ? (targets.error ?? gt`Asking linked machines…`)
+              ? (targets.error ?? gt`Asking linked computers…`)
               : options.length === 0 && linkable.length === 0
-                ? gt`This machine has no linked machines.`
+                ? gt`This computer has no linked computers.`
                 : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
         </Text>
       </View>
@@ -241,11 +241,11 @@ function PendingHandoffRequest(props: {
         <Text className="font-sans text-xs text-foreground-muted">{blocked}</Text>
       ) : !canMove ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can move it or decline.</T>
+          <T>Only someone who can run agents on this computer can move it or decline.</T>
         </Text>
       ) : null}
       {options.length > 0 || linkable.length > 0 ? (
-        <SettingsSection title={gt`Machine`}>
+        <SettingsSection title={gt`Computer`}>
           {options.map((option, index) => (
             <ListChoiceRow
               key={option.environmentId}
@@ -282,7 +282,7 @@ function PendingHandoffRequest(props: {
       {toLink !== undefined ? (
         <>
           <Text className="font-sans text-xs text-foreground-muted">
-            {gt`This machine is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
+            {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
           </Text>
           <SettingsSection title={gt`What agents here may do there`}>
             {/* A thread cannot be moved over a read-only link. */}
@@ -308,7 +308,7 @@ function PendingHandoffRequest(props: {
       ) : null}
       {needsProject && project.picker === null && !clone && !addProject ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          {(chosen && reasonFor(chosen)) ?? gt`No project is available on this machine.`}
+          {(chosen && reasonFor(chosen)) ?? gt`No project is available on this computer.`}
         </Text>
       ) : null}
       <View className="flex-row flex-wrap gap-2">

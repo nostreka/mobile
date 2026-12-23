@@ -112,7 +112,7 @@ function ReviewHeader(
       subtitle={presentation.subtitle}
       onBack={props.onReturnToThread}
       hideBottomBorder
-      backInSplitView={{ accessibilityLabel: gt`Back to chat`, icon: "chevron.left" }}
+      backInSplitView={{ accessibilityLabel: gt`Back to thread`, icon: "chevron.left" }}
       actions={
         props.showChangedFilesToggle
           ? [
@@ -921,7 +921,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
               <EnvironmentConnectionNotice
                 environmentLabel={
                   environment.presentation?.entry.target.label ??
-                  gt({ context: "fallback name for a server" })`Environment`
+                  gt({ context: "fallback name for a server" })`Computer`
                 }
                 connection={
                   environment.presentation?.connection ?? {
