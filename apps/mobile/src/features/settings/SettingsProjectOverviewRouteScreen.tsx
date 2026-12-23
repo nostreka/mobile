@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -102,14 +103,11 @@ export function SettingsProjectOverviewRouteScreen() {
       >
         {selectedProjectKey === null ? (
           <Text className="px-2 text-base text-foreground-muted">
-            <T>Choose a project with the filter above to manage its name, checkouts and removal.</T>
+            {gt`Choose a project with the filter above to manage its name, checkouts and removal.`}
           </Text>
         ) : !group || members.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
-            <T>
-              This project has no checkout on the selected connected computers. Change the filter
-              above.
-            </T>
+            {gt`This project has no checkout on the selected connected computers. Change the filter above.`}
           </Text>
         ) : (
           <ProjectOverviewContent
@@ -204,7 +202,7 @@ function ProjectOverviewContent(props: {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            gt`Failed to update "${{ project: member.title }}"`,
+            gt`Failed to update "${{ project: resolveProjectTitle(member, m) }}"`,
             error instanceof Error
               ? (errorDisplayMessage(error, m) ?? error.message)
               : gt`An error occurred.`,
@@ -283,7 +281,7 @@ function ProjectOverviewContent(props: {
               if (!isAtomCommandInterrupted(result)) {
                 const error = squashAtomCommandFailure(result);
                 Dialog.alert(
-                  gt`Failed to remove "${{ project: member.title }}"`,
+                  gt`Failed to remove "${{ project: resolveProjectTitle(member, m) }}"`,
                   error instanceof Error
                     ? (errorDisplayMessage(error, m) ?? error.message)
                     : gt`An error occurred.`,

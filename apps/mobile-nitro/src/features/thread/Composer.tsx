@@ -8,7 +8,8 @@ import {
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { isUnconfirmedSend } from "@t3tools/client-runtime/state/own-messages";
+import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   type ActiveTurnComposerAction,
   composerRunsDraftLocally,
@@ -25,6 +26,7 @@ import {
   PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES,
 } from "@t3tools/client-runtime/text-paste";
 import {
+  MessageId,
   type AssistantCitation,
   AuthOrchestrationOperateScope,
   type ChatAttachment,
@@ -119,6 +121,7 @@ import {
   restoreComposerDraft,
   sentOverSuggestionAtom,
   setComposerDraftText,
+  setUnconfirmedMessage,
   setFreshSessionPending,
   setKeepFullHistory,
   setSentOverSuggestion,
@@ -144,6 +147,7 @@ import {
 } from "../../state/threadRun.ts";
 import { pendingReviewCommentsAtom, takeReviewComments } from "../../state/reviewComments.ts";
 import { sendMessage } from "../../state/threads.ts";
+import { forgetWithdrawnMessage } from "../../state/withdrawnMessages.ts";
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -178,6 +182,7 @@ import {
 } from "./composerLocalCommands.ts";
 import { ComposerFeedback } from "./ComposerFeedback.tsx";
 import { ComposerUsageLimits } from "./ComposerUsageLimits.tsx";
+import { UnconfirmedMessageNotice } from "./UnconfirmedMessageNotice.tsx";
 import { useDictation } from "./dictation.ts";
 import { globalVoiceSession } from "../voice/voiceSession.ts";
 import {
@@ -187,6 +192,7 @@ import {
 } from "./sendPresentation.ts";
 import { resolveComposerSendPresentation } from "./sendPresentation.ts";
 import { useFormattingLocale, useMessages } from "../../i18n/messages.ts";
+import { randomUUID } from "../../platform/native.ts";
 import { useThreadContentInsets } from "./embedWidth.ts";
 import { PendingUserInputCard, StopOverlay } from "./RequestCards.tsx";
 
@@ -1131,16 +1137,23 @@ export const Composer = memo(function Composer(props: {
       if (failure !== null) setError(failure);
       return;
     }
+    // Clearing the draft forgets this; the earlier message can still arrive when this one does not.
+    const { unconfirmedMessageId = null } = readComposerDraft(draftKey);
     const release = takeDraftAttachments(draftKey, environmentId, sending);
-    const settle = (failure: string | null) => {
+    const restoreSent = () => {
       release();
+      restoreDraft(text, records);
+      restoreDraftAttachments(draftKey, environmentId, sending);
+      setUnconfirmedMessage(draftKey, unconfirmedMessageId);
+    };
+    const settle = (failure: string | null) => {
       if (failure === null) {
+        release();
         discardAttachmentFiles(sending);
         return;
       }
       setError(failure);
-      restoreDraft(text, records);
-      restoreDraftAttachments(draftKey, environmentId, sending);
+      restoreSent();
     };
     const context: OrchestrationMessageContext | undefined =
       records.length > 0 ? { version: 1, records } : undefined;
@@ -1199,9 +1212,7 @@ export const Composer = memo(function Composer(props: {
         return;
       }
       if (!declined) {
-        release();
-        restoreDraft(text, records);
-        restoreDraftAttachments(draftKey, environmentId, sending);
+        restoreSent();
         return;
       }
     }
@@ -1216,9 +1227,12 @@ export const Composer = memo(function Composer(props: {
       approvals.length === 0 &&
       followUp === undefined &&
       compaction.compactsOnSend(reviewComments.text);
+    forgetWithdrawnMessage(composerKey);
     setSentOverSuggestion(composerKey, props.run?.promptSuggestion?.runId ?? null);
+    const messageId = MessageId.make(randomUUID());
     const result = await sendMessage({
       ...props.threadRef,
+      messageId,
       text: reviewComments.text,
       attachments: references,
       ...(mergedRecords.length > 0 ? { context: { version: 1, records: mergedRecords } } : {}),
@@ -1246,6 +1260,12 @@ export const Composer = memo(function Composer(props: {
       );
     }
     settle(failure);
+    // The answer was lost, not the message: the notice says so until the message shows up.
+    const unconfirmed =
+      result?._tag === "Failure" && isUnconfirmedSend(squashAtomCommandFailure(result));
+    if (unconfirmed) setError(null);
+    if (unconfirmed || failure === null)
+      setUnconfirmedMessage(composerKey, unconfirmed ? messageId : null);
   };
 
   const queuedFollowUp = useRef<ActiveTurnComposerAction | undefined>(undefined);
@@ -1678,7 +1698,11 @@ export const Composer = memo(function Composer(props: {
             onDismiss={dictation.cancel}
           />
         )
-      ) : message === null ? null : (
+      ) : message === null ? (
+        queuedEdit === null && (draft !== "" || attachments.length > 0) ? (
+          <UnconfirmedMessageNotice threadRef={props.threadRef} />
+        ) : null
+      ) : (
         <Text
           fontSize={13}
           color={theme.danger}

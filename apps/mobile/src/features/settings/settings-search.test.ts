@@ -58,4 +58,9 @@ describe("filterSettingsSections", () => {
   ])("$query", ({ query, expected }) => {
     expect(visible(query)).toEqual(expected);
   });
+
+  it.each(["folder", "project", "projects"])("finds the Folders page by %s", (query) => {
+    const rows = [{ id: "SettingsProjectOverview", label: "Folders" }];
+    expect(filterSettingsSections([{ rows }], query)).toEqual([{ rows }]);
+  });
 });

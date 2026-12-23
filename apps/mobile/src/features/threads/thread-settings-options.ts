@@ -19,22 +19,22 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   {
     mode: "approval-required",
     label: msg("Supervised"),
-    description: msg("Ask before commands and file changes."),
+    description: msg("Agents ask before sensitive actions."),
   },
   {
     mode: "auto-accept-edits",
     label: msg("Auto-accept edits"),
-    description: msg("Auto-approve edits, ask before other actions."),
+    description: msg("Agents edit files without asking."),
   },
   {
     mode: "auto",
     label: msg("Auto"),
-    description: msg("Supported providers approve routine actions; others still ask."),
+    description: msg("The computer approves safe actions and asks about the rest."),
   },
   {
     mode: "full-access",
     label: msg("Full access"),
-    description: msg("Allow commands and edits without prompts."),
+    description: msg("Agents never ask. They can run any command and change any file."),
   },
 ];
 

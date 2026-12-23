@@ -525,6 +525,8 @@ export interface ComposerDraft {
   readonly interactionMode?: ProviderInteractionMode;
   /** `/clear` armed this draft: its next message starts a fresh provider session. */
   readonly freshContext?: boolean;
+  /** This text was sent before under this ID, and that message may still arrive. */
+  readonly unconfirmedMessageId?: string;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
   readonly project?: ComposerDraftProject;
 }
@@ -568,6 +570,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "runtimeMode"
   | "interactionMode"
   | "freshContext"
+  | "unconfirmedMessageId"
   | "workspaceSelection"
   | "project"
 >;
@@ -605,6 +608,7 @@ const ComposerDraftSchema = Schema.Struct({
   runtimeMode: Schema.optional(RuntimeModeSchema),
   interactionMode: Schema.optional(ProviderInteractionModeSchema),
   freshContext: Schema.optional(Schema.Boolean),
+  unconfirmedMessageId: Schema.optional(Schema.String),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
 });
@@ -764,6 +768,12 @@ function restoreMissingComposerFileReferences(
   return changed
     ? { ...draft, text, context: records.length ? { version: 1, records } : undefined }
     : draft;
+}
+
+/** Names each document the text does not, since the composer shows a document only as a chip. */
+export function withFileReferences(content: ComposerDraftContent): ComposerDraftContent {
+  const { text, context, attachments } = restoreMissingComposerFileReferences(content);
+  return { text, attachments, ...(context ? { context } : {}) };
 }
 
 function normalizeDraft(draft: ComposerDraft | undefined): ComposerDraft {
@@ -1853,6 +1863,7 @@ export function clearComposerDraftContentState(
   }
   const {
     importedShareIds: _importedShareIds,
+    unconfirmedMessageId: _unconfirmedMessageId,
     context: _context,
     modelSelection,
     routedComplexity,
@@ -2025,6 +2036,7 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
     a.runtimeMode === b.runtimeMode &&
     a.interactionMode === b.interactionMode &&
     a.freshContext === b.freshContext &&
+    a.unconfirmedMessageId === b.unconfirmedMessageId &&
     a.workspaceSelection === b.workspaceSelection
   );
 }
@@ -2055,6 +2067,7 @@ export function undoComposerDraftMergeState(
       | "runtimeMode"
       | "interactionMode"
       | "freshContext"
+      | "unconfirmedMessageId"
       | "workspaceSelection",
   >(
     key: K,
@@ -2076,6 +2089,7 @@ export function undoComposerDraftMergeState(
     runtimeMode: undoSetting("runtimeMode"),
     interactionMode: undoSetting("interactionMode"),
     freshContext: undoSetting("freshContext"),
+    unconfirmedMessageId: undoSetting("unconfirmedMessageId"),
     workspaceSelection: undoSetting("workspaceSelection"),
   };
   return withComposerDraft(current, draftKey, draft);

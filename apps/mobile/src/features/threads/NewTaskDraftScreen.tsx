@@ -1,3 +1,4 @@
+import { DraftPermissions } from "../../nostreka/DraftPermissions";
 import { draftScreenDefaults } from "./draft-screen-defaults";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -1030,6 +1031,15 @@ export function NewTaskDraftScreen(props: {
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
       {flow.canChooseWorkspace ? workspaceControls : null}
+      <View className="flex-row px-1 pt-2">
+        <DraftPermissions
+          mode={flow.runtimeMode}
+          model={flow.selectedModel}
+          config={selectedEnvironmentServerConfig ?? null}
+          disabled={isComposerInteractionLocked}
+          onChange={flow.setRuntimeMode}
+        />
+      </View>
     </View>
   );
 

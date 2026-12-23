@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { type M, getMessages, msg, select } from "gt-react-native";
@@ -233,6 +234,7 @@ class ThreadOutboxStorageError extends Schema.TaggedError<ThreadOutboxStorageErr
       "flush-drafts",
       "remove-recovered",
       "remove-restored",
+      "mark-sent",
     ]),
     messageId: Schema.String,
     cause: Schema.Defect(),
@@ -304,6 +306,19 @@ export const prepareQueuedMessageAttachments = Effect.fn("ThreadOutbox.prepareAt
     return { status: "ready", prepared: result, persistedMessage, deliveryRevision } as const;
   },
 );
+
+/** Null when the message changed or was taken back meanwhile, so it must not leave. */
+export const markMessageSent = Effect.fn("ThreadOutbox.markMessageSent")(function* (
+  message: QueuedThreadMessage,
+  revision: number,
+) {
+  if (message.unconfirmed) return { message, revision };
+  const sent = { ...message, unconfirmed: true };
+  const marked = yield* storage("mark-sent", message.messageId, () =>
+    updateThreadOutboxMessage(sent, revision),
+  ).pipe(Effect.catch(() => retryDelivery));
+  return marked ? { message: sent, revision: threadOutboxRevision(message.messageId) } : null;
+});
 
 function isQueuedMessagePayloadCurrent(
   message: QueuedThreadMessage,
@@ -487,7 +502,7 @@ function refreshRoutingPreview(message: QueuedThreadMessage) {
  * cannot take it yet (attachment cap); "deferred" means an editor or newer write owns it.
  */
 export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejectedMessage")(
-  function* (queuedMessage: QueuedThreadMessage, message: string) {
+  function* (queuedMessage: QueuedThreadMessage, message: string, refused = false) {
     const draftKey = recoveryDraftKey(queuedMessage);
     const threadKey = scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
     const editing = () => isEditingQueuedMessage(queuedMessage.messageId);
@@ -567,6 +582,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           ? { interactionMode: queuedMessage.interactionMode }
           : {}),
         ...(queuedMessage.freshContext ? { freshContext: true } : {}),
+        ...(queuedMessage.unconfirmed && !refused
+          ? { unconfirmedMessageId: queuedMessage.messageId }
+          : {}),
         ...(queuedMessage.creation
           ? {
               workspaceSelection: {
@@ -762,7 +780,12 @@ function reportCommandFailure(
   commandResult: AtomCommandResult<unknown, unknown>,
   stage: ThreadOutboxCommandStage,
   m: M,
-): { readonly action: "retry" | "restore"; readonly message: string } | null {
+): {
+  readonly action: "retry" | "restore";
+  readonly message: string;
+  /** The computer turned the message down, so no copy of it can still arrive. */
+  readonly refused: boolean;
+} | null {
   if (!AsyncResult.isFailure(commandResult)) {
     return null;
   }
@@ -781,6 +804,11 @@ function reportCommandFailure(
   return {
     action,
     message: errorDisplayMessage(error, m) ?? m(msg("The message could not be sent.")),
+    refused:
+      stage === "start-turn" &&
+      Predicate.hasProperty(error, "_tag") &&
+      (error._tag === "OrchestrationDispatchCommandError" ||
+        error._tag === "EnvironmentAuthorizationError"),
   };
 }
 
@@ -861,8 +889,9 @@ export function createThreadOutboxDelivery(): {
   const restoreQueuedMessage = Effect.fn("ThreadOutbox.restoreQueuedMessage")(function* (
     queuedMessage: QueuedThreadMessage,
     message: string,
+    refused = false,
   ) {
-    const result = yield* restoreRejectedQueuedMessage(queuedMessage, message);
+    const result = yield* restoreRejectedQueuedMessage(queuedMessage, message, refused);
     if (result === "retry") return yield* retryDelivery;
     if (result !== "blocked" || disposed || blockedRecoveries.has(queuedMessage.messageId)) {
       return;
@@ -1055,6 +1084,9 @@ export function createThreadOutboxDelivery(): {
       if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision)) return;
     }
     if (!hasAccess()) return;
+    // Written before the message leaves, so it also holds when the app closes before the answer.
+    const posted = yield* markMessageSent(persistedMessage, deliveryRevision);
+    if (posted === null) return;
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: {
@@ -1099,16 +1131,16 @@ export function createThreadOutboxDelivery(): {
       return yield* retryDelivery;
     }
     if (failure?.action === "restore") {
-      return yield* restoreQueuedMessage(persistedMessage, failure.message);
+      return yield* restoreQueuedMessage(posted.message, failure.message, failure.refused);
     }
-    acknowledgedExistingThreadMessageIds.add(persistedMessage.messageId);
+    acknowledgedExistingThreadMessageIds.add(posted.message.messageId);
     const outcome = yield* completeQueuedMessageDelivery(
-      persistedMessage,
-      deliveryRevision,
+      posted.message,
+      posted.revision,
       deliveredSequence(deliveryResult),
     );
     if (outcome !== "removed") return yield* retryDelivery;
-    acknowledgedExistingThreadMessageIds.delete(persistedMessage.messageId);
+    acknowledgedExistingThreadMessageIds.delete(posted.message.messageId);
   });
 
   const sendQueuedCreation = Effect.fn("ThreadOutbox.sendQueuedCreation")(function* (

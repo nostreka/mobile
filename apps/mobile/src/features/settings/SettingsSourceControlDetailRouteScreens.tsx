@@ -1,3 +1,4 @@
+import { trackerScopesFooter } from "../../nostreka/issueTrackerCopy";
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import {
@@ -208,10 +209,7 @@ export function SettingsIssueTrackerRouteScreen({
             />
           </SettingsSection>
           {usable && hasIssueTrackerTeams(tracker, issueTrackerBindings(query.data)) ? (
-            <SettingsSection
-              title={gt`Projects`}
-              footer={gt`Pick one or more ${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`}
-            >
+            <SettingsSection title={gt`Projects`} footer={trackerScopesFooter(tracker, messages)}>
               <IssueTrackerProjectRows
                 environmentId={environmentId}
                 tracker={tracker}

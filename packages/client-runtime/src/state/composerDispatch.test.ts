@@ -1,6 +1,23 @@
 import { expect, it } from "vite-plus/test";
 
-import { compactionBlocksSteering, composerRunsDraftLocally } from "./composerDispatch.ts";
+import {
+  compactionBlocksSteering,
+  composerRunsDraftLocally,
+  sendEntersTimeline,
+} from "./composerDispatch.ts";
+
+it("tells a message that shows up in the thread from one that waits in its queue", () => {
+  const enters = (running: boolean, dispatchMode: "steer" | "queue" | null, isConnected = true) =>
+    sendEntersTimeline({ running, dispatchMode, isConnected });
+  expect(enters(false, null)).toBe(true);
+  // Compacting first queues the message behind that, in an idle thread.
+  expect(enters(false, "queue")).toBe(true);
+  expect(enters(true, "steer")).toBe(true);
+  expect(enters(true, "queue")).toBe(false);
+  // The running turn takes no steering, so the host queues it.
+  expect(enters(true, null)).toBe(false);
+  expect(enters(true, "queue", false)).toBe(true);
+});
 
 it("blocks steering for explicit compaction, and for automatic compaction unless the provider takes steers then", () => {
   const during = (

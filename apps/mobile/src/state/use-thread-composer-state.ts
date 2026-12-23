@@ -113,6 +113,7 @@ import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2T
 import {
   compactionBlocksSteering,
   resolveComposerDispatchMode,
+  sendEntersTimeline,
   type ActiveTurnComposerAction,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { Atom } from "effect/reactivity";
@@ -146,6 +147,7 @@ import { hasComposerDraftOperations } from "./composerDraftOperations";
 import { dispatchingQueuedMessageIdsAtom, useThreadOutboxMessages } from "./use-thread-outbox";
 import { threadEnvironment } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
+import { forgetWithdrawnMessage } from "./withdrawn-message";
 
 const EMPTY_QUEUE_WORKFLOW_ATOM = Atom.make<null>(null).pipe(
   Atom.withLabel("mobile-thread-queue-workflow:empty"),
@@ -649,7 +651,7 @@ export function useThreadComposerState(input: {
       text: string,
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
-    onWillEnqueue?: () => void,
+    onWillEnqueue?: (entersTimeline: boolean) => void,
   ) => {
     if (
       selectedThreadShell &&
@@ -938,8 +940,15 @@ export function useThreadComposerState(input: {
       appAtomRegistry.get(fullHistoryThreadKeysAtom)[threadKey] !== true &&
       resumeCompactionTokens(modelSelection, text, metadata.createdAt) !== null;
     const messageId = MessageId.make(metadata.messageId);
-    onWillEnqueue?.();
+    onWillEnqueue?.(
+      sendEntersTimeline({
+        running: activeThreadBusy || setupRunning,
+        dispatchMode: followUpDispatchMode,
+        isConnected: selectedEnvironmentRuntime?.connectionState === "connected",
+      }),
+    );
     clearThreadComposerError(threadKey);
+    forgetWithdrawnMessage(threadKey);
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,
       threadId: selectedThreadShell.id,

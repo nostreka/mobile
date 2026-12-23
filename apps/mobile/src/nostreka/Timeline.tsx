@@ -393,7 +393,7 @@ export function Timeline({
       ? [
           {
             id: "projects",
-            title: gt`Projects`,
+            title: gt({ context: "projects inside a Space" })`Projects`,
             icon: "doc.text",
             onPress: () => setShowingProjects(true),
           },
@@ -689,7 +689,7 @@ export function Timeline({
                       {onlySpaceProjects.length ? (
                         <SpaceLink
                           icon="doc.text"
-                          label={gt`Projects`}
+                          label={gt({ context: "projects inside a Space" })`Projects`}
                           onPress={() => openProject(onlySpace.id)}
                         />
                       ) : onlySpace.kataProject ? (

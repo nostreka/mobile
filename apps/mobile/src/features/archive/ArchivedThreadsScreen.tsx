@@ -1,3 +1,4 @@
+import { displayProjectTitle } from "../../i18n/projectTitle";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { Button } from "../../components/ui/Button";
 import type {
@@ -144,6 +145,7 @@ function ProjectGroupLabel(props: {
   readonly environmentMachine: EnvironmentMachineKind;
   readonly project: EnvironmentProject | null;
 }) {
+  const gt = useGT();
   return (
     <View className="flex-row items-center gap-2.5 px-1 pb-2">
       {props.project && (
@@ -160,7 +162,7 @@ function ProjectGroupLabel(props: {
         className="flex-1 text-xs font-t3-medium tracking-[0.5px] uppercase text-foreground-muted"
         numberOfLines={1}
       >
-        {props.project?.title ?? <T>No project</T>}
+        {displayProjectTitle(props.project, gt) ?? gt`No project`}
       </Text>
       {props.environmentLabel ? (
         <View className="max-w-[42%] flex-row items-center gap-1">

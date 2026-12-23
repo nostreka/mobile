@@ -144,7 +144,7 @@ export function SpaceProjectsSheet({ onClose }: { onClose: () => void }) {
     navigation.navigate("SpaceFiles", { spaceId });
   };
   return (
-    <Sheet title={gt`Projects`} onClose={onClose}>
+    <Sheet title={gt({ context: "projects inside a Space" })`Projects`} onClose={onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={{ flex: 1, backgroundColor: colors.paper }}
@@ -214,7 +214,7 @@ export function TetProjectScreen({
   );
   const projectList = childProjects.length ? (
     <View>
-      <Heading>{gt`Projects`}</Heading>
+      <Heading>{gt({ context: "projects inside a Space" })`Projects`}</Heading>
       {childProjects.map((project) => (
         <ProjectRow
           key={project.id}
@@ -229,7 +229,12 @@ export function TetProjectScreen({
   ) : null;
   if (childProjects.length > 0 && !space?.kataProject) {
     return (
-      <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Projects`}>
+      <TetPage
+        title={
+          pageSpaceName(space, catalog?.spaces, gt) ??
+          gt({ context: "projects inside a Space" })`Projects`
+        }
+      >
         {filesLink}
         {projectList}
       </TetPage>

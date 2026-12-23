@@ -97,6 +97,7 @@ import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/mod
 import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@t3tools/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
+import { leavePlaceAtSentMessage } from "./threadLeftPlaces";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
@@ -170,6 +171,7 @@ import {
   type LayoutVariant,
 } from "../../lib/layout";
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
+import { currentOutboxMessage } from "../../state/use-thread-outbox";
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
@@ -252,6 +254,8 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { messageArrived, UnconfirmedMessageNotice } from "./UnconfirmedMessageNotice";
+import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -370,7 +374,7 @@ export interface ThreadDetailScreenProps {
       text: string,
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
-    onWillEnqueue?: () => void,
+    onWillEnqueue?: (entersTimeline: boolean) => void,
   ) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
@@ -481,7 +485,7 @@ const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
  * their individual rows.
  */
 function ThreadTimelineFeed(
-  props: Omit<ComponentProps<typeof ThreadFeed>, "feed"> & {
+  props: Omit<ComponentProps<typeof ThreadFeed>, "feed" | "isStarting"> & {
     readonly pendingCreationMessage: QueuedThreadMessage | null;
   },
 ) {
@@ -527,7 +531,7 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  return <ThreadFeed {...feedProps} feed={feed} isStarting={pendingCreationMessage !== null} />;
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to
@@ -684,8 +688,6 @@ function ThreadDetailBody(
     props.selectedThread.hasPendingApprovals;
   const openAtLastUserMessage =
     !fromNotification &&
-    !props.activeThreadBusy &&
-    !waitingForAnswer &&
     AsyncResult.isSuccess(preferences) &&
     preferences.value.openThreadsAtLastUserMessage !== false;
   const queuedCount = useThreadQueuedCount(
@@ -1610,9 +1612,14 @@ function ThreadDetailBody(
           }
         : undefined;
     let dismissingKeyboard = false;
+    let entersTimeline = false;
     recordUse();
-    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
+    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, (enters) => {
+      entersTimeline = enters;
+      // Also for someone who leaves before the list can move.
+      if (enters) leavePlaceAtSentMessage(targetThreadKey);
       if (
+        !enters ||
         scope.aborted ||
         Platform.OS !== "ios" ||
         !hasUserMessage ||
@@ -1639,8 +1646,7 @@ function ThreadDetailBody(
     setAnchorMessageId(nextAnchorMessageId);
     if (!dismissingKeyboard) composerEditorRef.current?.blur();
     const followSubmission =
-      contentPresentationKind === "ready" &&
-      (dismissingKeyboard || nextAnchorMessageId === messageId);
+      contentPresentationKind === "ready" && (entersTimeline || nextAnchorMessageId === messageId);
     if (dismissingKeyboard || followSubmission) {
       // Commit the optimistic row before UIKit chooses the closing scroll offset.
       requestAnimationFrame(() => {
@@ -1659,8 +1665,26 @@ function ThreadDetailBody(
     return messageId;
   };
 
-  const handleEditPendingMessage = async (message: QueuedThreadMessage) => {
+  const handleEditPendingMessage = (message: QueuedThreadMessage) => {
     if (pendingMessageEditBlocked) return;
+    if (!message.unconfirmed) {
+      void editPendingMessage(message);
+      return;
+    }
+    if (messageArrived(message, message.messageId)) return;
+    void Dialog.confirm({
+      title: gt`Edit this message?`,
+      message: gt`The computer may already have it. If you send the edited message, both can arrive.`,
+      confirmText: gt({ context: "verb, takes an unsent message back to change it" })`Edit`,
+      onConfirm: () => {
+        // It may have arrived, or gone out again, while the question was up.
+        const current = currentOutboxMessage(message);
+        if (current && !messageArrived(current, current.messageId))
+          void editPendingMessage(current);
+      },
+    });
+  };
+  const editPendingMessage = async (message: QueuedThreadMessage) => {
     const scope = threadScope.current.signal;
     const edited = await settlePromise(() => editPendingThreadMessage(message));
     if (AsyncResult.isFailure(edited)) {
@@ -1859,6 +1883,8 @@ function ThreadDetailBody(
     freeze,
     anchorMessageId,
     openAtLastUserMessage: openAtLastUserMessage && jumpMessageId === null,
+    openAtLatest: fromNotification,
+    isBusy: props.activeThreadBusy || waitingForAnswer,
     waitingForAnswer,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
@@ -2145,6 +2171,13 @@ function ThreadDetailBody(
                         policy={props.serverConfig?.managedPolicy}
                       />
                     ) : null}
+                    {props.selectedThreadDetailRef ? (
+                      <UnconfirmedMessageNotice threadRef={props.selectedThreadDetailRef} />
+                    ) : null}
+                    <WithdrawnMessageNotice
+                      environmentId={props.environmentId}
+                      threadId={props.selectedThread.id}
+                    />
                     {composerError !== null ? (
                       <Animated.View
                         className="shrink-0"
