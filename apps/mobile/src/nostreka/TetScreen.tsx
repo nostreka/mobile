@@ -40,13 +40,14 @@ import {
   nostrekaTetClient as tet,
   type TetContactFollow,
   type TetContactMessage,
+  type TetContactPage,
   type TetContactQuestion,
   type TetMatter,
   type TetOutgoing,
   type TetThreadRef,
 } from "./tetClient";
 import { QuestionForm, useQuestionDraft } from "./QuestionForm";
-import { withdrawQueued } from "./TetAttachment";
+import { sendAgain, withdrawQueued } from "./TetAttachment";
 import { TetComposer } from "./TetComposer";
 import { Action, styles } from "./TetControls";
 import { TetFollowUp } from "./TetFollowUp";
@@ -267,6 +268,8 @@ export function TetScreen({
   const draftsReady = useSyncExternalStore(tet.subscribeDrafts, tet.draftsReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Offers Try again once: the next page from the home says whether it still makes sense.
+  const [retriedOn, setRetriedOn] = useState<TetContactPage | null>(null);
   const denied = contact.status === "denied";
   const live = connected && grant === "online" && contact.status === "live";
   const expired = !verified || verified.expired;
@@ -346,6 +349,7 @@ export function TetScreen({
   const withdraw = async ({ commandId, tried }: TetOutgoing, edit: boolean) => {
     const take = () => {
       if (edit) editDraft();
+      setRetriedOn(null);
       return saving(tet.withdrawMessage(commandId, edit));
     };
     if (!tried) return take();
@@ -357,6 +361,11 @@ export function TetScreen({
       onConfirm: () => void take(),
     });
   };
+  const retry = (message: TetContactMessage) =>
+    run(async () => {
+      await sendAgain(message);
+      setRetriedOn(page);
+    });
   const withdrawFromTet = (message: TetContactMessage, runId: string, edit: boolean) =>
     run(async () => {
       const outcome = await withdrawQueued(message, runId, edit);
@@ -365,6 +374,7 @@ export function TetScreen({
       if (outcome === "unconfirmed")
         setError(gt`Withdrawal not confirmed. Check the conversation before sending again.`);
     });
+  const waitsForPerson = !!page?.requests.length || page?.presence?.waiting === true;
   const status = !linked
     ? gt`Connect to give this device access to Tet.`
     : denied
@@ -377,7 +387,7 @@ export function TetScreen({
             ? cacheLabel
             : page?.readOnly || page?.archived
               ? gt`Read only`
-              : page?.requests.length
+              : waitsForPerson
                 ? gt`Waiting for your answer`
                 : page?.running
                   ? activity
@@ -397,6 +407,10 @@ export function TetScreen({
       : undefined;
   const guidance = useGuidanceCards({ page, live: live && !closed });
   const stoppedAt = outbox.findIndex((message) => message.stopped);
+  const retryable = (item: TetContactMessage) =>
+    closed || outbox.length || page === retriedOn
+      ? undefined
+      : page?.messages.find(({ id }) => id === item.error?.retryMessageId);
   const rows = [
     ...(page ? conversationRows(page, contact.matters, catalog?.integrationActions) : []),
     ...(linked && !denied
@@ -454,7 +468,7 @@ export function TetScreen({
           <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
         <TetAvatar
-          waiting={!!page?.requests.length}
+          waiting={waitsForPerson}
           running={page?.running}
           topic={page?.presence?.topic}
           job={page ? workingTopic(contact.matters) : undefined}
@@ -482,7 +496,7 @@ export function TetScreen({
               {name}
             </Text>
             {background.length &&
-            (page?.requests.length || page?.running || page?.readOnly || page?.archived) ? (
+            (waitsForPerson || page?.running || page?.readOnly || page?.archived) ? (
               <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12, flexShrink: 1 }}>
                 {status}
               </Text>
@@ -553,6 +567,7 @@ export function TetScreen({
           live,
           sending,
           stoppedAt,
+          retriedOn,
           colors,
           guidance,
           eventFiles: contact.eventFiles,
@@ -591,8 +606,9 @@ export function TetScreen({
             />
           ) : undefined
         }
-        renderItem={({ item }) =>
-          "outgoing" in item ? (
+        renderItem={({ item }) => {
+          const failed = "error" in item ? retryable(item) : undefined;
+          return "outgoing" in item ? (
             <TetOutboxMessage
               message={item.outgoing}
               sending={
@@ -612,7 +628,7 @@ export function TetScreen({
               openThread={() => item.consultation.thread && openThread(item.consultation.thread)}
               showHelper={() => setHelpers({ target: item.consultation.id })}
             />
-          ) : "reply" in item ? (
+          ) : "matter" in item ? (
             <TetHelperReply
               row={item}
               threadId={threadId ?? ""}
@@ -638,15 +654,18 @@ export function TetScreen({
                   message={item}
                   files={item.eventId ? contact.eventFiles[item.eventId] : undefined}
                   live={live}
+                  onRetry={failed ? () => void retry(failed) : null}
                 >
                   {item.queuedRunId ? (
                     <View style={[styles.buttons, { marginEnd: -8 }]}>
                       <Text style={{ color: colors.muted, fontSize: 12 }}>{gt`Queued`}</Text>
-                      <Action
-                        label={gt`Withdraw and edit`}
-                        disabled={disabled}
-                        onPress={() => void withdrawFromTet(item, item.queuedRunId!, true)}
-                      />
+                      {item.reply || item.quote ? null : (
+                        <Action
+                          label={gt`Withdraw and edit`}
+                          disabled={disabled}
+                          onPress={() => void withdrawFromTet(item, item.queuedRunId!, true)}
+                        />
+                      )}
                       <Action
                         label={gt`Withdraw`}
                         disabled={disabled}
@@ -658,8 +677,8 @@ export function TetScreen({
               )}
               {guidance.cards.get(item.id)}
             </View>
-          )
-        }
+          );
+        }}
       />
       {helpers && threadId ? (
         <TetHelpers

@@ -2,12 +2,12 @@ import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
-import { SymbolView } from "../components/ui/AppSymbol";
+import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { useMarkdownPreviewStyles } from "../features/files/FileMarkdownPreview";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { useNowMinuteMs } from "../lib/clock";
+import { useDeadlinePassed, useNowMinuteMs } from "../lib/clock";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { useLandscapeColors } from "./Landscape";
 import { MessageFold } from "./MessageFold";
@@ -16,24 +16,31 @@ import { TetMarkdown } from "./TetMarkdown";
 import { TetAttachment } from "./TetAttachment";
 import { styles } from "./TetControls";
 import { noteName } from "./spaceFiles";
-import type { TetContactMessage, TetThreadRef, TetWorkFile } from "./tetClient";
+import type {
+  TetAnswer,
+  TetContactMessage,
+  TetThreadRef,
+  TetTurnError,
+  TetWorkFile,
+} from "./tetClient";
 
 export { TetMarkdown };
 
-export function TetTime({ at }: { at: string | number }) {
-  const colors = useLandscapeColors();
+/** The time alone today, with its date on another day. */
+function useTimeLabel(at: string | number) {
   const formatTime = useMessageTimeFormatter();
   const locale = useFormattingLocale();
   const date = new Date(at);
   const time = formatTime(date.toISOString(), date.getTime());
   const today = date.toDateString() === new Date(useNowMinuteMs(true)).toDateString();
-  return (
-    <Text style={{ color: colors.muted, fontSize: 12 }}>
-      {today
-        ? time
-        : `${date.toLocaleDateString(locale, { day: "numeric", month: "short" })}, ${time}`}
-    </Text>
-  );
+  return today
+    ? time
+    : `${date.toLocaleDateString(locale, { day: "numeric", month: "short" })}, ${time}`;
+}
+
+export function TetTime({ at }: { at: string | number }) {
+  const colors = useLandscapeColors();
+  return <Text style={{ color: colors.muted, fontSize: 12 }}>{useTimeLabel(at)}</Text>;
 }
 
 export function TetCopy({ text }: { text: string }) {
@@ -107,6 +114,172 @@ function SystemCard({ children }: { children: ReactNode }) {
   );
 }
 
+/** A line that opens what is under it. */
+function Disclosure({
+  label,
+  preview,
+  icon,
+  children,
+}: {
+  label: string;
+  preview?: string;
+  icon?: AppSymbolName;
+  children: ReactNode;
+}) {
+  const colors = useLandscapeColors();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[label, preview].filter(Boolean).join(": ")}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
+      >
+        {icon ? <SymbolView name={icon} size={14} tintColor={colors.muted} /> : null}
+        <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 14, flexShrink: 1 }}>
+          {label}
+        </Text>
+        {preview ? (
+          <Text
+            numberOfLines={1}
+            style={{ color: open ? colors.muted : colors.text, fontSize: 14, maxWidth: "50%" }}
+          >
+            {preview}
+          </Text>
+        ) : null}
+        <SymbolView
+          name={open ? "chevron.up" : "chevron.down"}
+          size={11}
+          tintColor={colors.muted}
+        />
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+function TurnFailure({
+  message,
+  error,
+  live,
+  onRetry,
+}: {
+  message: TetContactMessage;
+  error: TetTurnError;
+  live: boolean;
+  onRetry: (() => void) | null;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { cause, resetAt } = error;
+  const time = useTimeLabel(resetAt ?? message.createdAt);
+  const renewed = useDeadlinePassed(resetAt ? Date.parse(resetAt) : null);
+  const limit = cause === "usage_limit";
+  const reason = limit
+    ? !resetAt
+      ? gt`Tet has used up the limit of its AI model.`
+      : renewed
+        ? gt`Tet had used up the limit of its AI model. The limit has renewed.`
+        : gt`Tet has used up the limit of its AI model. It renews: ${{ time }}.`
+    : cause === "provider_error"
+      ? gt`The AI provider reported an error.`
+      : cause === "transport_error"
+        ? gt`The connection to the AI provider was lost.`
+        : cause === "permission_error"
+          ? gt`Tet needs a new sign-in with its AI provider. The details say more.`
+          : cause === "validation_error"
+            ? gt`This message could not be handled as it is. The details say why.`
+            : gt`Something went wrong on Tet’s side.`;
+  return (
+    <TetCard accent={colors.danger}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+        <SymbolView name="exclamationmark.triangle" size={16} tintColor={colors.danger} />
+        <Text
+          style={{
+            color: colors.danger,
+            fontSize: 13,
+            fontWeight: "600",
+            flexShrink: 1,
+            marginEnd: 4,
+          }}
+        >
+          {limit ? gt`Usage limit reached` : gt`Tet did not finish`}
+        </Text>
+        <TetTime at={message.createdAt} />
+      </View>
+      <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>
+        {reason}
+      </Text>
+      {message.text ? (
+        <Disclosure label={gt`Details`}>
+          <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+            {message.text}
+          </Text>
+        </Disclosure>
+      ) : null}
+      {onRetry ? (
+        <Button tone="primary" label={gt`Try again`} disabled={!live} onPress={onRetry} />
+      ) : null}
+    </TetCard>
+  );
+}
+
+/** A question and what the person answered, on one line until it is opened, as in threads. */
+function AnsweredQuestion({
+  message,
+  answers,
+  live,
+}: {
+  message: TetContactMessage;
+  answers: ReadonlyArray<TetAnswer>;
+  live: boolean;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const line = (texts: ReadonlyArray<string>) =>
+    texts
+      .map((text) => text.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join(" · ");
+  const attachments = (files: TetContactMessage["files"]) =>
+    files.map((file) => (
+      <TetAttachment key={file.id} file={file} messageId={message.id} disabled={!live} />
+    ));
+  const placed = new Set(answers.flatMap(({ fileIds = [] }) => fileIds));
+  return (
+    <Disclosure
+      icon="bubble.left"
+      label={line(answers.map(({ question }) => question)) || gt`Question`}
+      preview={
+        line(answers.map(({ answer }) => answer)) ||
+        message.files.map(({ name }) => name).join(", ") ||
+        gt`No answer`
+      }
+    >
+      <View style={{ gap: 10, paddingStart: 22, paddingBottom: 6 }}>
+        {answers.map(({ question, answer, fileIds = [] }, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- a sent answer never changes, and questions can repeat
+          <View key={index} style={{ gap: 4 }}>
+            <Text selectable style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>
+              {question}
+            </Text>
+            {answer || !fileIds.length ? (
+              <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
+                {answer || gt`No answer`}
+              </Text>
+            ) : null}
+            {attachments(message.files.filter(({ id }) => fileIds.includes(id)))}
+          </View>
+        ))}
+        {attachments(message.files.filter(({ id }) => !placed.has(id)))}
+        <TetTime at={message.createdAt} />
+      </View>
+    </Disclosure>
+  );
+}
+
 function ReviewIntegration({ id }: { id: string }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -146,6 +319,7 @@ export function TetMessage({
   message,
   files,
   live,
+  onRetry = null,
   children,
 }: {
   message: TetContactMessage;
@@ -153,6 +327,8 @@ export function TetMessage({
   /** Files the home keeps for this notification, instead of the message's own. */
   files?: ReadonlyArray<TetWorkFile> | undefined;
   live: boolean;
+  /** Sends the message of a failed turn again. */
+  onRetry?: (() => void) | null;
   children?: ReactNode;
 }) {
   const gt = useGT();
@@ -162,6 +338,15 @@ export function TetMessage({
   const attachments = (files ?? message.files).map((file) => (
     <TetAttachment key={file.id} file={file} messageId={message.id} disabled={!live} />
   ));
+  if (message.error)
+    return <TurnFailure message={message} error={message.error} live={live} onRetry={onRetry} />;
+  if (message.answers?.length)
+    return (
+      <View style={{ marginBottom: 8 }}>
+        <AnsweredQuestion message={message} answers={message.answers} live={live} />
+        {children}
+      </View>
+    );
   if (reminder || update) {
     const state =
       update?.state === "failed"

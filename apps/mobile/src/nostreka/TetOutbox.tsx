@@ -84,7 +84,9 @@ export function TetOutboxMessage({
           {stopped === "failed" || (live && tried && !stopped) ? (
             <Action label={gt`Retry`} onPress={onRetry} />
           ) : null}
-          <Action label={gt`Edit`} onPress={() => onWithdraw(true)} />
+          {message.reply || message.quote ? null : (
+            <Action label={gt`Edit`} onPress={() => onWithdraw(true)} />
+          )}
           <Action label={gt`Remove`} onPress={() => onWithdraw(false)} />
         </View>
       )}

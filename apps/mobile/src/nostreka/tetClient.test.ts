@@ -271,7 +271,10 @@ describe("NostrekaTetClient", () => {
     client.setText("Third");
     lost.disconnect();
     await delivered;
-    expect(outbox(client)).toEqual(["one tried", "two"]);
+    // What a message sent again pointed at must reach Tet with it.
+    const pointed = { text: "", quote: "Line", reply: { messageId: "m0", text: "Earlier" } };
+    await client.queueMessage({ commandId: "three", ...pointed });
+    expect(outbox(client)).toEqual(["one tried", "two", "three"]);
     expect(tet.count).toBe(1);
 
     const restarted = new NostrekaTetClient(options);
@@ -287,8 +290,11 @@ describe("NostrekaTetClient", () => {
     const second = await tet.next();
     expect(second.params).toEqual({ commandId: "two", text: "Second" });
     second.answer(200, { value: { ref: CONTACT, messageId: "m2" } });
+    const third = await tet.next();
+    expect(third.params).toEqual({ commandId: "three", ...pointed });
+    third.answer(200, { value: { ref: CONTACT, messageId: "m3" } });
     await retried;
-    expect(tet.count).toBe(3);
+    expect(tet.count).toBe(4);
     expect(restarted.getDraft()).toMatchObject({ text: "Third", outbox: [] });
     session.emit({ phase: "revoked", tetGrant: null });
     expect(restarted.getDraft()).toMatchObject({ text: "", outbox: [] });

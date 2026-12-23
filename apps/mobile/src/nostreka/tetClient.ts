@@ -134,6 +134,8 @@ export interface TetTask {
   };
 }
 
+const MessageReply = Schema.Struct({ messageId: Schema.String, text: Schema.String });
+
 export interface TetContactFile {
   readonly id: string;
   readonly fileId?: string;
@@ -141,6 +143,24 @@ export interface TetContactFile {
   readonly mime: string;
   readonly version?: string;
   readonly ref: TetSeszatRef;
+}
+
+/** Why a turn failed. A newer home can name a cause this version does not know. */
+export interface TetTurnError {
+  readonly runId: string;
+  readonly cause: string;
+  readonly code?: string;
+  /** ISO time when a usage limit renews. */
+  readonly resetAt?: string;
+  /** The person's message to send again, on this page. Missing when that would not help. */
+  readonly retryMessageId?: string;
+}
+
+export interface TetAnswer {
+  readonly question: string;
+  /** Empty when the person only attached files or chose nothing. */
+  readonly answer: string;
+  readonly fileIds?: ReadonlyArray<string>;
 }
 
 export interface TetContactMessage {
@@ -162,6 +182,13 @@ export interface TetContactMessage {
   readonly queuedRunId?: string;
   readonly reminder?: { readonly late: boolean };
   readonly update?: { readonly build: number | null; readonly state: string | null };
+  readonly reply?: typeof MessageReply.Type;
+  readonly quote?: string;
+  readonly quoteSource?: string;
+  /** Set on a failed turn, whose `text` is the engine's own. Older homes send only the text. */
+  readonly error?: TetTurnError;
+  /** Set on the person's answer to a question, which `text` repeats. Older homes send only that. */
+  readonly answers?: ReadonlyArray<TetAnswer>;
 }
 
 export interface TetContactQuestion {
@@ -183,7 +210,11 @@ export interface TetContactPage {
   /** What Tet is doing: a known key such as `web_search`, or its own words. */
   readonly activity?: string;
   /** What the avatar shows: one emoji for the current tool, and the last run if it failed. */
-  readonly presence?: { readonly topic?: string; readonly failed?: string };
+  readonly presence?: {
+    readonly topic?: string;
+    readonly failed?: string;
+    readonly waiting?: boolean;
+  };
   /** The running reply; `stopTet` takes it. */
   readonly steerRunId?: string;
   readonly readOnly: boolean;
@@ -241,6 +272,9 @@ export interface TetSendParams {
   readonly commandId: string;
   readonly text: string;
   readonly files?: ReadonlyArray<TetFileInput>;
+  readonly reply?: typeof MessageReply.Type;
+  readonly quote?: string;
+  readonly source?: string;
 }
 
 export interface TetRespondParams {
@@ -688,6 +722,10 @@ const Outgoing = Schema.Struct({
   commandId: Schema.String,
   text: Schema.String,
   attachments: Attachments,
+  /** What a message sent again pointed at. The phone's composer cannot hold these. */
+  reply: Schema.optionalKey(MessageReply),
+  quote: Schema.optionalKey(Schema.String),
+  source: Schema.optionalKey(Schema.String),
   /** Sent at least once without an answer, so Tet may already have it. */
   tried: Schema.optionalKey(Schema.Boolean),
   /** Waits for the person, and holds back the messages after it. */
@@ -1067,6 +1105,13 @@ export class NostrekaTetClient {
     this.#deliverIfLive(spaceId);
   }
 
+  /** Queues a message without touching the draft, as for a turn that failed. */
+  async queueMessage(message: TetOutgoing, spaceId = "personal") {
+    const draft = this.getDraft(spaceId);
+    await this.#saveDraft(spaceId, { ...draft, outbox: [...draft.outbox, message] });
+    this.#deliverIfLive(spaceId);
+  }
+
   #deliverIfLive(spaceId: string) {
     if (this.#snapshot.grant === "online" && this.#snapshot.contact.status === "live")
       void this.deliver(spaceId).catch(() => undefined);
@@ -1094,7 +1139,8 @@ export class NostrekaTetClient {
   }
 
   async #deliverMessage(message: TetOutgoing, spaceId: string) {
-    const { commandId, text, attachments = [] } = message;
+    const { attachments = [], tried: _tried, stopped: _stopped, ...params } = message;
+    const { commandId } = params;
     let files: ReadonlyArray<TetFileInput>;
     try {
       files = await Promise.all(attachments.map((item) => this.#files.read(item)));
@@ -1106,7 +1152,7 @@ export class NostrekaTetClient {
     await this.#updateMessage(commandId, { ...message, tried: true }, spaceId);
     if (!this.#message(commandId, spaceId)) return false;
     try {
-      await this.sendTet({ commandId, text, ...(files.length ? { files } : {}) }, spaceId);
+      await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
     } catch (error) {
       // Only an earlier attempt can still have reached Tet, so `tried` goes back to what it was.
       if (isTetRejection(error))

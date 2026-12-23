@@ -14,6 +14,7 @@ import {
   removePersistedComposerAttachmentFile,
   type DraftComposerAttachment,
 } from "../lib/composerImages";
+import { uuidv4 } from "../lib/uuid";
 import { base64ToBytes } from "./remoteClient";
 import { useLandscapeColors } from "./Landscape";
 import { SaveToSpace } from "./SaveToSpace";
@@ -68,6 +69,31 @@ const discardCopies = (copies: ReadonlyArray<DraftComposerAttachment>) => {
     if (fileUri) void removePersistedComposerAttachmentFile(fileUri);
 };
 
+async function draftCopies({ id, files }: TetContactMessage) {
+  const copies: DraftComposerAttachment[] = [];
+  try {
+    for (const file of files) copies.push(await draftCopy(id, file));
+  } catch (error) {
+    discardCopies(copies);
+    throw error;
+  }
+  return copies;
+}
+
+/** Sends the person's message again after its turn failed. */
+export async function sendAgain(message: TetContactMessage) {
+  const { text, reply, quote, quoteSource } = message;
+  const attachments = await draftCopies(message);
+  await tet.queueMessage({
+    commandId: uuidv4(),
+    text,
+    ...(attachments.length ? { attachments } : {}),
+    ...(reply ? { reply } : {}),
+    ...(quote ? { quote } : {}),
+    ...(quoteSource ? { source: quoteSource } : {}),
+  });
+}
+
 /**
  * Cancels a queued message and, to `edit` it, puts it back in the draft with its files. When Tet's
  * answer is lost, the draft gets the text all the same, since the message may be gone.
@@ -77,15 +103,9 @@ export async function withdrawQueued(
   runId: string,
   edit: boolean,
 ): Promise<"withdrawn" | "started" | "unconfirmed"> {
-  const attachments: DraftComposerAttachment[] = [];
   let outcome: "withdrawn" | "unconfirmed" = "withdrawn";
-  try {
-    // Copied first, so that an unreadable file leaves the message in the queue.
-    if (edit) for (const file of message.files) attachments.push(await draftCopy(message.id, file));
-  } catch (error) {
-    discardCopies(attachments);
-    throw error;
-  }
+  // Copied first, so that an unreadable file leaves the message in the queue.
+  const attachments = edit ? await draftCopies(message) : [];
   try {
     await tet.cancelQueuedTet(runId, message.id);
   } catch (error) {
