@@ -78,6 +78,7 @@ export const QueuedThreadMessageSchema = Schema.Struct({
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   creation: Schema.optional(QueuedThreadCreationSchema),
+  unconfirmed: Schema.optional(Schema.Boolean),
   createdAt: IsoDateTime,
 });
 
@@ -120,6 +121,8 @@ export interface QueuedThreadMessage {
   /** Starts a new provider session (`/clear`). */
   readonly freshContext?: boolean;
   readonly creation?: QueuedThreadCreation;
+  /** It left this device, and the computer has not said what became of it. */
+  readonly unconfirmed?: boolean;
   readonly createdAt: string;
 }
 

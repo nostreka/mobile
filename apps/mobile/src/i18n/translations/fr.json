@@ -65,6 +65,7 @@
   "ee013911cb499b1e": "Pull requests associées",
   "ee6c5844f9bfa854": "Partager avec un invité",
   "338147cdb95ab166": "Continuer sur une autre machine",
+  "6e597eeb80483dda": "Modifier à partir d’ici",
   "73ec94623d406aa9": "Continuer sans projet",
   "498701a5b08b60f0": "Déplacer la conversation vers un projet",
   "a2b6a9bf7a33afb7": "Changer le dossier du projet",
@@ -2784,10 +2785,10 @@
   "750644884d474a34": "Utilise le t3.json du dépôt, ou le checkout actuel.",
   "5d846b3658d199c0": "Démarre les nouveaux fils dans l’espace de travail existant.",
   "8026905e4e0749c4": "Donne à chaque nouveau fil un checkout distinct.",
-  "112aa42155af0019": "Demander avant les commandes et les modifications de fichiers.",
-  "3f046b9e4db36b46": "Approuver automatiquement les modifications, demander avant les autres actions.",
-  "9fcf43f2644e7fe9": "Les fournisseurs compatibles approuvent les actions courantes ; les autres demandent toujours.",
-  "6420d1b544e25bc0": "Autoriser les commandes et les modifications sans demander.",
+  "f0891434f6ad9c7d": "Les agents demandent avant les actions sensibles.",
+  "3f96016ab8e5a464": "Les agents modifient les fichiers sans demander.",
+  "a52894df81fd851f": "L’ordinateur approuve les actions sûres et demande pour le reste.",
+  "2a2196f1afb111a2": "Sans jamais demander : toute commande et tout fichier.",
   "7fc9b5db11995463": "Après le tour",
   "5289ecdc32c9f73d": "Affiche la réponse quand l’agent a terminé.",
   "edb858c509e59378": "Paragraphes terminés",
@@ -3693,6 +3694,11 @@
   "c2c58c0234355f79": "Sous-agent",
   "19706e06b349f9c3": "Les étapes précédentes ne sont pas affichées.",
   "31534e5a9b2104e4": "Pas encore de transcription.",
+  "9ff0955d45371838": "Aller aux nouveaux",
+  "7fa1473c04e8a16e": "Aucune confirmation reçue",
+  "2ddf833c38896f07": "Si le message n’apparaît pas, réessayez. Il n’arrivera pas deux fois.",
+  "026905c00cbe2ae4": "Impossible de renvoyer le message",
+  "ab71c12adf2439cc": "Réessayer",
   "80495e728ff94d05": [["statusLabel"], ". Il travaille seul et ne peut pas recevoir de messages."],
   "5de8bd442d1af980": "Travail",
   "43d4ed1d0f0b2b36": "Ouvrir le parent",
@@ -3982,6 +3988,7 @@
   "9993eae2878cea04": "Compactage du contexte",
   "c00fece8b9e39d92": "Chargement de l’activité antérieure…",
   "98445e1881643eb7": "Charger l’activité antérieure",
+  "60d6bee3496667e5": "Aucune confirmation reçue. Vérifiez le fil avant de renvoyer.",
   "d78f456d2f703d4b": ["Reprise le ", ["date"], "."],
   "d9bd02973d2041d5": ["Réinitialisé le ", ["date"], "."],
   "08dda9f2f412fd4b": ["Réinitialisation le ", ["date"], "."],
@@ -7873,6 +7880,26 @@
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "41aa75a4db0ffb46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Plus de ", ["count"], " nouveau message"],
+        "other": ["Plus de ", ["count"], " nouveaux messages"]
+      }
+    ]
+  ],
+  "e777d2ead82c76d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nouveau message"],
+        "other": [["count"], " nouveaux messages"]
+      }
+    ]
+  ],
   "16fdda75ed209332": "L’environnement n’a pas de session.",
   "73697a9ce78c8797": "L’environnement source n’est pas connecté.",
   "a4737907fab5726a": "Le dossier des fils sans projet n’est pas encore arrivé sur cet appareil. Réessayez.",
@@ -12859,6 +12886,9 @@
   "38333eaa6421616f": "Effacer l’objectif",
   "b502327429c3d723": "Retour sur l’approbation",
   "95954cda3130bded": "Envoyez votre réponse à l’approbation sans pièces jointes ni contexte ajouté.",
+  "a14258849f44d6e4": "Modifier ce message ?",
+  "0615948e1315a91c": "L’ordinateur l’a peut-être déjà. Si vous envoyez le message modifié, les deux peuvent arriver.",
+  "5154a03caa0251b3": "Modifier",
   "3dc87739c7bec663": "Impossible de modifier le message",
   "2d70e3b344c65591": "La conversation n’a pas pu être affichée",
   "3931dd33281646aa": "Démarrage de la tâche…",
@@ -12950,6 +12980,8 @@
   "de4527462589ccca": ["Aucun fil dans ", ["project"]],
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
   "5d10a3131a8d5949": "Automatisation",
+  "022c99ada8671b50": "Retirer sans pouvoir annuler ?",
+  "046798c32f7b0903": "Si vous retirez le message maintenant, vous ne pourrez pas le récupérer.",
   "4fb2612d7b539d95": "Impossible de reprendre la file d’attente",
   "88fd7892a67d9bac": "Ouvre ce message dans la zone de saisie pour le modifier",
   "b5e9dcc6e500bf20": ["Envoyer maintenant le message en file d’attente ", ["number"]],
@@ -14235,6 +14267,22 @@
   "60c30249e2f08911": "quota",
   "d3763974939986f2": "pourcentage",
   "0f31682a17c49180": [["used"], " % utilisé"],
+  "263bfb71ab9cc6e6": "Ce fil a changé. Fermez ceci et réessayez.",
+  "a1de8c2ef6f5c9f9": "Videz d’abord le brouillon actuel.",
+  "d562655d7f49e331": "Un fichier de ce message n’a pas pu être lu.",
+  "14b648624ccc0c39": "Impossible d’enregistrer le brouillon. Le fil n’a pas changé.",
+  "255597674d6a983c": "Le fil a changé entre-temps, le retour n’a donc pas eu lieu. Le message est dans votre brouillon.",
+  "c0d3ca0754e4e910": [
+    "Impossible de revenir en arrière. Le message est dans votre brouillon. ",
+    ["reason"]
+  ],
+  "c734632ac45098ad": "Impossible de revenir en arrière. Le message est dans votre brouillon.",
+  "9dbd5ca68533f119": "L’ordinateur n’a pas confirmé le retour en arrière. Vérifiez le fil avant d’envoyer.",
+  "874c712aa41c2c35": ["Fichiers laissés tels quels dans ", ["repositories"], "."],
+  "6b1f9c4f38d678e6": "Ce message et tout ce qui suit disparaîtront du fil.",
+  "7cea80be53287fd4": "Son texte et ses pièces jointes reviennent dans la zone de message. Les fichiers de l’ordinateur restent tels quels.",
+  "fd07c6f8d80bcc47": "Restaurer aussi les fichiers de l’ordinateur",
+  "a85a27986e9a786f": "Les remet dans l’état d’avant ce message. Cela annule aussi vos propres modifications ultérieures.",
   "c7f781342da64658": ["Rythme régulier : ", ["elapsed"], " % utilisés à ce stade"],
   "e38451cf750023a4": [
     "Rythme régulier : ",
@@ -14573,6 +14621,7 @@
   "7c9320e673083f8b": ["Impossible d’enregistrer dans ", ["space"]],
   "5cebce8b3213d8dd": "L’ordinateur ne l’a pas confirmé. Vérifiez les fichiers du Space avant de réessayer.",
   "ed3e38074ae85052": "Impossible d’annuler",
+  "37e9ed3b0b3af903": "Message retiré de la file d’attente",
   "c20663d7a824c30d": "Le fichier a changé après son enregistrement, il a donc été conservé.",
   "c40a4193fd222473": ["Enregistré dans ", ["space"]],
   "b67b5daaa7da3446": "Cela ne vous attend plus.",

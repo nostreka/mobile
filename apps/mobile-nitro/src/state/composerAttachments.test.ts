@@ -31,6 +31,7 @@ vi.mock("./preferences.ts", () => ({
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "id",
   t3Platform: () => ({
+    readCacheFile: async () => undefined,
     writeCacheFile: async () => {},
     uploadCacheFile,
     cancelUpload: () => {},

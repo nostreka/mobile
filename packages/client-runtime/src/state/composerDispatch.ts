@@ -20,6 +20,16 @@ export function resolveComposerDispatchMode(input: {
   return defaultAction;
 }
 
+/** Whether a sent message shows up in the thread right away, not behind the turn that runs. */
+export function sendEntersTimeline(input: {
+  readonly running: boolean;
+  readonly dispatchMode: ComposerDispatchMode | null;
+  /** Offline, the message waits in the thread itself. */
+  readonly isConnected: boolean;
+}): boolean {
+  return !input.isConnected || !input.running || input.dispatchMode === "steer";
+}
+
 // Automatic compaction takes steers only where the provider says a steer leaves it running.
 export function compactionBlocksSteering(input: {
   readonly compactCommandIsActive: boolean;

@@ -65,6 +65,7 @@
   "ee013911cb499b1e": "Länkade pull requests",
   "ee6c5844f9bfa854": "Dela med en gäst",
   "338147cdb95ab166": "Fortsätt på en annan dator",
+  "6e597eeb80483dda": "Redigera härifrån",
   "73ec94623d406aa9": "Fortsätt utan projekt",
   "498701a5b08b60f0": "Flytta tråden till ett projekt",
   "a2b6a9bf7a33afb7": "Byt projektmapp",
@@ -2745,10 +2746,10 @@
   "750644884d474a34": "Använd repots t3.json, eller den aktuella utcheckningen.",
   "5d846b3658d199c0": "Starta nya trådar i den befintliga arbetsytan.",
   "8026905e4e0749c4": "Ge varje ny tråd en egen utcheckning.",
-  "112aa42155af0019": "Fråga före kommandon och filändringar.",
-  "3f046b9e4db36b46": "Godkänn ändringar automatiskt, fråga före andra åtgärder.",
-  "9fcf43f2644e7fe9": "Leverantörer som stöder det godkänner rutinåtgärder; andra frågar fortfarande.",
-  "6420d1b544e25bc0": "Tillåt kommandon och ändringar utan att fråga.",
+  "f0891434f6ad9c7d": "Agenter frågar före känsliga åtgärder.",
+  "3f96016ab8e5a464": "Agenter redigerar filer utan att fråga.",
+  "a52894df81fd851f": "Datorn godkänner säkra åtgärder och frågar om resten.",
+  "2a2196f1afb111a2": "Agenter frågar aldrig. Alla kommandon och filer är tillåtna.",
   "7fc9b5db11995463": "Efter omgången",
   "5289ecdc32c9f73d": "Visa svaret när agenten är klar.",
   "edb858c509e59378": "Färdiga stycken",
@@ -3646,6 +3647,11 @@
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Tidigare steg visas inte.",
   "31534e5a9b2104e4": "Ingen transkription än.",
+  "9ff0955d45371838": "Hoppa till nya",
+  "7fa1473c04e8a16e": "Ingen bekräftelse mottagen",
+  "2ddf833c38896f07": "Om meddelandet inte dyker upp, försök igen. Det kommer inte fram två gånger.",
+  "026905c00cbe2ae4": "Kunde inte skicka meddelandet igen",
+  "ab71c12adf2439cc": "Försök igen",
   "80495e728ff94d05": [
     ["statusLabel"],
     ". Den körs på egen hand och kan inte ta emot meddelanden."
@@ -3938,6 +3944,7 @@
   "9993eae2878cea04": "Komprimerar kontext",
   "c00fece8b9e39d92": "Läser in tidigare aktivitet…",
   "98445e1881643eb7": "Läs in tidigare aktivitet",
+  "60d6bee3496667e5": "Ingen bekräftelse mottagen. Kontrollera tråden innan du skickar igen.",
   "d78f456d2f703d4b": ["Återupptas ", ["date"], "."],
   "d9bd02973d2041d5": ["Återställdes ", ["date"], "."],
   "08dda9f2f412fd4b": ["Återställs ", ["date"], "."],
@@ -7759,6 +7766,26 @@
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "41aa75a4db0ffb46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Fler än ", ["count"], " nytt meddelande"],
+        "other": ["Fler än ", ["count"], " nya meddelanden"]
+      }
+    ]
+  ],
+  "e777d2ead82c76d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nytt meddelande"],
+        "other": [["count"], " nya meddelanden"]
+      }
+    ]
+  ],
   "16fdda75ed209332": "Miljön har ingen session.",
   "73697a9ce78c8797": "Källmiljön är inte ansluten.",
   "a4737907fab5726a": "Mappen för trådar utan projekt har inte nått den här enheten än. Försök igen.",
@@ -12700,6 +12727,9 @@
   "38333eaa6421616f": "Rensa mål",
   "b502327429c3d723": "Feedback på godkännande",
   "95954cda3130bded": "Skicka feedback om godkännandet utan bilagor eller tillagd kontext.",
+  "a14258849f44d6e4": "Redigera det här meddelandet?",
+  "0615948e1315a91c": "Datorn kan redan ha det. Om du skickar det redigerade meddelandet kan båda komma fram.",
+  "5154a03caa0251b3": "Redigera",
   "3dc87739c7bec663": "Kunde inte redigera meddelandet",
   "2d70e3b344c65591": "Konversationen kunde inte visas",
   "3931dd33281646aa": "Startar uppgiften…",
@@ -12791,6 +12821,8 @@
   "de4527462589ccca": ["Inga trådar i ", ["project"]],
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "5d10a3131a8d5949": "Automatisering",
+  "022c99ada8671b50": "Ta bort utan att kunna ångra?",
+  "046798c32f7b0903": "Om du tar bort meddelandet nu kan du inte få tillbaka det.",
   "4fb2612d7b539d95": "Kunde inte återuppta kön",
   "88fd7892a67d9bac": "Öppnar meddelandet i inmatningsfältet för redigering",
   "b5e9dcc6e500bf20": ["Skicka nu, köat meddelande ", ["number"]],
@@ -14056,6 +14088,22 @@
   "60c30249e2f08911": "kvot",
   "d3763974939986f2": "procent",
   "0f31682a17c49180": [["used"], " % använt"],
+  "263bfb71ab9cc6e6": "Tråden har ändrats. Stäng det här och försök igen.",
+  "a1de8c2ef6f5c9f9": "Rensa det nuvarande utkastet först.",
+  "d562655d7f49e331": "En fil i det här meddelandet kunde inte läsas.",
+  "14b648624ccc0c39": "Kunde inte spara utkastet. Tråden ändrades inte.",
+  "255597674d6a983c": "Tråden ändrades under tiden, så ingen återgång gjordes. Meddelandet finns i ditt utkast.",
+  "c0d3ca0754e4e910": [
+    "Det gick inte att gå tillbaka. Meddelandet finns i ditt utkast. ",
+    ["reason"]
+  ],
+  "c734632ac45098ad": "Det gick inte att gå tillbaka. Meddelandet finns i ditt utkast.",
+  "9dbd5ca68533f119": "Datorn bekräftade inte återgången. Kontrollera tråden innan du skickar.",
+  "874c712aa41c2c35": ["Filerna förblev som de var i ", ["repositories"], "."],
+  "6b1f9c4f38d678e6": "Det här meddelandet och allt efter det försvinner från tråden.",
+  "7cea80be53287fd4": "Texten och bilagorna går tillbaka till meddelanderutan. Filerna på datorn förblir som de är.",
+  "fd07c6f8d80bcc47": "Återställ även filerna på datorn",
+  "a85a27986e9a786f": "Återställer dem till hur de var före det här meddelandet. Det ångrar även dina egna senare ändringar.",
   "c7f781342da64658": ["Jämn takt: ", ["elapsed"], " % använt vid det här laget"],
   "e38451cf750023a4": [
     "Jämn takt: ",
@@ -14382,6 +14430,7 @@
   "7c9320e673083f8b": ["Det gick inte att spara i ", ["space"]],
   "5cebce8b3213d8dd": "Datorn bekräftade det inte. Kontrollera filerna i Spacet innan du försöker igen.",
   "ed3e38074ae85052": "Det gick inte att ångra",
+  "37e9ed3b0b3af903": "Meddelandet togs bort från kön",
   "c20663d7a824c30d": "Filen ändrades efter att den sparades och har därför behållits.",
   "c40a4193fd222473": ["Sparat i ", ["space"]],
   "b67b5daaa7da3446": "Det här väntar inte längre på dig.",
