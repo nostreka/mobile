@@ -25,6 +25,7 @@ import {
   INLINE_TEXT_BYTES,
   MoveFile,
   NewTextFile,
+  ReplaceFiles,
   useFileDetails,
 } from "./SpaceFileSheets";
 import {
@@ -39,6 +40,7 @@ import {
   type SpaceFile,
   type SpaceFiles,
   type SpaceListing,
+  type UploadCollision,
   type TransferProgress,
 } from "./spaceFiles";
 import { Action, styles } from "./TetControls";
@@ -138,6 +140,11 @@ interface Notice {
   readonly undo?: () => void;
 }
 type OpenSheet =
+  | {
+      readonly kind: "replace";
+      readonly entries: readonly UploadCollision[];
+      readonly finish: (selected: ReadonlySet<UploadCollision>) => void;
+    }
   | { readonly kind: "new-text" }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
   | { readonly kind: "compare"; readonly conflict: SpaceConflict }
@@ -242,18 +249,31 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     const [first] = picked;
     if (!first) return;
     await start(first.name, async (signal, progress) => {
-      const { uploaded, skipped, failed, unconfirmed, remaining } = await uploadPickedFiles(
-        spaceId,
-        path,
-        picked,
-        signal,
-        progress,
-      );
+      const { uploaded, skipped, changed, failed, unconfirmed, remaining } =
+        await uploadPickedFiles(
+          await openSpaceFiles(spaceId, signal),
+          path,
+          picked,
+          signal,
+          progress,
+          (entries) =>
+            new Promise((resolve) => {
+              const cancel = () => finish(new Set());
+              const finish = (selected: ReadonlySet<UploadCollision>) => {
+                signal.removeEventListener("abort", cancel);
+                setSheet(null);
+                resolve(selected);
+              };
+              signal.addEventListener("abort", cancel, { once: true });
+              setSheet({ kind: "replace", entries, finish });
+            }),
+        );
       setNotice({
-        problem: failed.length + unconfirmed.length > 0,
+        problem: failed.length + unconfirmed.length + changed.length > 0,
         text: [
           gt`Uploaded: ${{ count: uploaded }}`,
           ...(skipped ? [gt`Skipped, already here: ${{ count: skipped }}`] : []),
+          ...(changed.length ? [gt`Changed again: ${{ names: changed.join(", ") }}`] : []),
           ...(remaining ? [gt`Cancelled, not uploaded: ${{ count: remaining }}`] : []),
           ...(failed.length ? [gt`Failed: ${{ names: failed.join(", ") }}`] : []),
           ...(unconfirmed.length
@@ -678,7 +698,9 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
           )}
         </View>
       ) : null}
-      {sheet?.kind === "new-text" ? (
+      {sheet?.kind === "replace" ? (
+        <ReplaceFiles entries={sheet.entries} finish={sheet.finish} />
+      ) : sheet?.kind === "new-text" ? (
         <NewTextFile
           create={(name, text) =>
             create(name.includes(".") ? name : `${name}.txt`, (files, target) =>

@@ -169,19 +169,20 @@ async function commitUpload(files: SpaceFiles, params: { uploadId: string; sha25
   throw new UploadUnconfirmed();
 }
 
-/** Never replaces a file: a taken name fails with 409. */
+/** Only replace a version explicitly selected in this batch. */
 export async function uploadSpaceFile(
   files: SpaceFiles,
   path: string,
   { size, sha256, read }: UploadSource,
   signal: AbortSignal,
   progress: TransferProgress,
+  baseRevisionId: string | null = null,
 ): Promise<CommittedUpload> {
   // Without the signal: a cancel during the start must still learn the ID it has to clean up.
   const { uploadId } = await files.call<{ uploadId: string }>("uploadStart", {
     path,
     size,
-    baseRevisionId: null,
+    baseRevisionId,
   });
   try {
     for (let offset = 0; offset < size;) {
@@ -208,6 +209,7 @@ async function uploadLocalFile(
   uri: string,
   signal: AbortSignal,
   progress: TransferProgress,
+  baseRevisionId?: string,
 ) {
   const { File, FileMode } = await import("expo-file-system");
   const file = new File(uri);
@@ -221,6 +223,7 @@ async function uploadLocalFile(
       { size: handle.size ?? file.size, sha256, read },
       signal,
       progress,
+      baseRevisionId,
     );
   } finally {
     handle.close();
@@ -231,10 +234,15 @@ export interface PickedFile {
   readonly name: string;
   readonly uri: string;
 }
+export interface UploadCollision {
+  readonly picked: PickedFile;
+  readonly entry: SpaceFile;
+}
 export interface UploadResult {
   readonly uploaded: number;
   /** Names the folder already had; those files stay as they were. */
   readonly skipped: number;
+  readonly changed: ReadonlyArray<string>;
   readonly failed: ReadonlyArray<string>;
   /** The computer stopped answering at the end, so these may be there. */
   readonly unconfirmed: ReadonlyArray<string>;
@@ -243,47 +251,75 @@ export interface UploadResult {
 }
 
 export async function uploadPickedFiles(
-  spaceId: string,
+  files: SpaceFiles,
   folder: string,
   picked: ReadonlyArray<PickedFile>,
   signal: AbortSignal,
   progress: (name: string, ...amount: Parameters<TransferProgress>) => void,
+  choose: (entries: readonly UploadCollision[]) => Promise<ReadonlySet<UploadCollision>>,
+  upload = uploadLocalFile,
 ): Promise<UploadResult> {
-  const files = await openSpaceFiles(spaceId, signal);
   let uploaded = 0;
   let skipped = 0;
   const failed: string[] = [];
+  const changed: string[] = [];
   const unconfirmed: string[] = [];
-  let remaining = 0;
-  for (const [index, { name, uri }] of picked.entries()) {
-    if (signal.aborted) {
-      remaining = picked.length - index;
-      break;
-    }
+  const collisions: UploadCollision[] = [];
+
+  async function transfer(item: PickedFile, entry?: SpaceFile) {
+    const { name, uri } = item;
     const path = childPath(folder, name);
     try {
       progress(name, 0, 0);
-      await uploadLocalFile(files, path, uri, signal, (done, total) => progress(name, done, total));
+      await upload(
+        files,
+        path,
+        uri,
+        signal,
+        (done, total) => progress(name, done, total),
+        entry?.revisionId,
+      );
       uploaded++;
     } catch (error) {
       if (isUploadUnconfirmed(error)) {
         unconfirmed.push(name);
-        continue;
+        return;
       }
-      if (signal.aborted) {
-        remaining = picked.length - index;
-        break;
+      if (signal.aborted) return;
+      // An offset conflict is a failed transfer, not evidence that the file changed.
+      if (fileErrorStatus(error) === 409) {
+        const current = await files
+          .call<SpaceEntry>("stat", { path }, signal)
+          .catch((cause: unknown) => (fileErrorStatus(cause) === 404 ? null : undefined));
+        if (entry && current !== undefined && current?.revisionId !== entry.revisionId) {
+          changed.push(path);
+          return;
+        }
+        if (!entry && current?.kind === "file") {
+          if (current.dataless) skipped++;
+          else collisions.push({ picked: item, entry: current });
+          return;
+        }
       }
-      // A 409 can also be a lost chunk. Only a file that is really there counts as skipped.
-      const existing =
-        fileErrorStatus(error) === 409
-          ? await files.call<SpaceEntry>("stat", { path }, signal).catch(() => null)
-          : null;
-      if (existing?.kind === "file") skipped++;
-      else failed.push(name);
+      failed.push(name);
     }
   }
-  return { uploaded, skipped, failed, unconfirmed, remaining };
+
+  for (const item of picked) {
+    if (signal.aborted) break;
+    await transfer(item);
+  }
+  if (collisions.length && !signal.aborted) {
+    const selected = await choose(collisions);
+    for (const item of collisions) {
+      if (signal.aborted) break;
+      if (selected.has(item)) await transfer(item.picked, item.entry);
+      else skipped++;
+    }
+  }
+  const remaining =
+    picked.length - uploaded - skipped - failed.length - changed.length - unconfirmed.length;
+  return { uploaded, skipped, changed, failed, unconfirmed, remaining };
 }
 
 export const childPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
