@@ -6,6 +6,7 @@ import {
   TetIntegrationScreen,
   TetIntegrationsScreen,
 } from "./nostreka/TetIntegrations";
+import { TetModelScreen } from "./nostreka/TetModel";
 import { TetHistoryScreen } from "./nostreka/TetHistory";
 import { TetRemindersScreen } from "./nostreka/TetReminders";
 import { TetScreen } from "./nostreka/TetScreen";
@@ -713,6 +714,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     SpaceFiles: createNativeStackScreen({
       screen: SpaceFilesScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetModel: createNativeStackScreen({
+      screen: TetModelScreen,
       options: { ...pageRoute(), headerShown: false },
     }),
     TetIntegrations: createNativeStackScreen({
