@@ -121,6 +121,7 @@ import {
   restoreComposerDraft,
   sentOverSuggestionAtom,
   setComposerDraftText,
+  setUnconfirmedMessage,
   setFreshSessionPending,
   setKeepFullHistory,
   setSentOverSuggestion,
@@ -181,7 +182,7 @@ import {
 } from "./composerLocalCommands.ts";
 import { ComposerFeedback } from "./ComposerFeedback.tsx";
 import { ComposerUsageLimits } from "./ComposerUsageLimits.tsx";
-import { setUnconfirmedMessage, UnconfirmedMessageNotice } from "./UnconfirmedMessageNotice.tsx";
+import { UnconfirmedMessageNotice } from "./UnconfirmedMessageNotice.tsx";
 import { useDictation } from "./dictation.ts";
 import { globalVoiceSession } from "../voice/voiceSession.ts";
 import {
@@ -1136,16 +1137,23 @@ export const Composer = memo(function Composer(props: {
       if (failure !== null) setError(failure);
       return;
     }
+    // Clearing the draft forgets this; the earlier message can still arrive when this one does not.
+    const { unconfirmedMessageId = null } = readComposerDraft(draftKey);
     const release = takeDraftAttachments(draftKey, environmentId, sending);
-    const settle = (failure: string | null) => {
+    const restoreSent = () => {
       release();
+      restoreDraft(text, records);
+      restoreDraftAttachments(draftKey, environmentId, sending);
+      setUnconfirmedMessage(draftKey, unconfirmedMessageId);
+    };
+    const settle = (failure: string | null) => {
       if (failure === null) {
+        release();
         discardAttachmentFiles(sending);
         return;
       }
       setError(failure);
-      restoreDraft(text, records);
-      restoreDraftAttachments(draftKey, environmentId, sending);
+      restoreSent();
     };
     const context: OrchestrationMessageContext | undefined =
       records.length > 0 ? { version: 1, records } : undefined;
@@ -1204,9 +1212,7 @@ export const Composer = memo(function Composer(props: {
         return;
       }
       if (!declined) {
-        release();
-        restoreDraft(text, records);
-        restoreDraftAttachments(draftKey, environmentId, sending);
+        restoreSent();
         return;
       }
     }
@@ -1693,7 +1699,7 @@ export const Composer = memo(function Composer(props: {
           />
         )
       ) : message === null ? (
-        queuedEdit === null && draft !== "" ? (
+        queuedEdit === null && (draft !== "" || attachments.length > 0) ? (
           <UnconfirmedMessageNotice threadRef={props.threadRef} />
         ) : null
       ) : (

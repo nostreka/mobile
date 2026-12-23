@@ -34,7 +34,11 @@ vi.mock("../platform/native.ts", () => ({
           },
           "env:typing": { text: "Unsent draft" },
           "env:typing~queued-edit~run-2": { text: "Other unsaved edit", files: files("dropped") },
-          "env:file-only": { text: "", files: files("kept") },
+          "env:file-only": {
+            text: "",
+            files: files("kept"),
+            unconfirmedMessageId: "message-1",
+          },
           "env:file-edit~queued-edit~run-3": { text: "", files: files("returned") },
           "env:file-only~queued-edit~run-4": { text: "Edit", files: files("late") },
         },
@@ -60,6 +64,7 @@ const {
   restoreComposerDraft,
   setAttachmentDraft,
   setComposerDraftText,
+  setUnconfirmedMessage,
   waitForComposerDraftsLoaded,
 } = await import("./composerDrafts.ts");
 const { appAtomRegistry } = await import("./registry.ts");
@@ -132,4 +137,30 @@ it("saves a file-only draft, and says when it could not", async () => {
   setAttachmentDraft("env:new", { environmentId, attachments: [] });
   await flushComposerDrafts();
   expect(JSON.parse(written.current).drafts["env:new"]).toBeUndefined();
+});
+
+it("remembers an unconfirmed message until its draft is discarded or it arrives", async () => {
+  await waitForComposerDraftsLoaded();
+  const unconfirmed = (key: string) => readComposerDraft(key).unconfirmedMessageId;
+  const environmentId = EnvironmentId.make("env");
+  expect(unconfirmed("env:file-only")).toBe("message-1");
+  // The files still wait to be sent, so losing the words is not discarding the draft.
+  setComposerDraftText("env:file-only", "words");
+  setComposerDraftText("env:file-only", "");
+  expect(unconfirmed("env:file-only")).toBe("message-1");
+  setAttachmentDraft("env:file-only", { environmentId, attachments: [] });
+  expect(unconfirmed("env:file-only")).toBeUndefined();
+
+  setComposerDraftText("env:lost", "Check the build");
+  setUnconfirmedMessage("env:lost", "message-2");
+  setComposerDraftText("env:lost", "Check the build again");
+  await flushComposerDrafts();
+  expect(JSON.parse(written.current).drafts["env:lost"].unconfirmedMessageId).toBe("message-2");
+  setUnconfirmedMessage("env:lost", null);
+  await flushComposerDrafts();
+  expect(JSON.parse(written.current).drafts["env:lost"]).toEqual({ text: "Check the build again" });
+
+  setUnconfirmedMessage("env:lost", "message-2");
+  clearComposerDraft("env:lost");
+  expect(unconfirmed("env:lost")).toBeUndefined();
 });

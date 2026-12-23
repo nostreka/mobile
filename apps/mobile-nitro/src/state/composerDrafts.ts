@@ -28,6 +28,8 @@ const SAVE_DELAY_MS = 300;
 export interface ComposerDraft {
   readonly text: string;
   readonly records: ReadonlyArray<ComposerContextRecord>;
+  /** The message these words were sent as when no answer came, until it shows up. */
+  readonly unconfirmedMessageId?: string;
 }
 
 const EMPTY_DRAFT: ComposerDraft = { text: "", records: [] };
@@ -54,6 +56,7 @@ const DraftsDocument = Schema.Struct({
     Schema.Struct({
       text: Schema.String,
       context: Schema.optional(OrchestrationMessageContext),
+      unconfirmedMessageId: Schema.optional(Schema.String),
       files: Schema.optional(
         Schema.Struct({
           environmentId: EnvironmentId,
@@ -90,7 +93,13 @@ function load() {
       const savedFiles: Record<string, AttachmentDraft> = {};
       if (document?._tag === "Some") {
         for (const [key, draft] of Object.entries(document.value.drafts)) {
-          saved[key] = { text: draft.text, records: draft.context?.records ?? [] };
+          saved[key] = {
+            text: draft.text,
+            records: draft.context?.records ?? [],
+            ...(draft.unconfirmedMessageId
+              ? { unconfirmedMessageId: draft.unconfirmedMessageId }
+              : {}),
+          };
           if (draft.files) savedFiles[key] = draft.files;
         }
       }
@@ -147,6 +156,9 @@ async function writeDrafts() {
               ? { context: { version: 1 as const, records: draft.records } }
               : {}),
             ...(hasFiles ? { files: held } : {}),
+            ...(draft.unconfirmedMessageId
+              ? { unconfirmedMessageId: draft.unconfirmedMessageId }
+              : {}),
           },
         ] as const,
       ];
@@ -188,6 +200,7 @@ export function setAttachmentDraft(key: string, draft: AttachmentDraft): void {
     [key]: draft,
   });
   scheduleSave();
+  settleDiscardedDraft(key);
 }
 
 export function readComposerDraft(key: string): ComposerDraft {
@@ -205,9 +218,29 @@ export function useComposerDraftsReady(): boolean {
   return useAtomValue(state, (value) => value.ready);
 }
 
+export function useUnconfirmedMessage(key: string): string | undefined {
+  return useAtomValue(state, ({ drafts }) => drafts[key]?.unconfirmedMessageId);
+}
+
 export function setComposerDraftText(key: string, text: string): void {
   if (readComposerDraft(key).text === text) return;
   update(key, (draft) => ({ ...draft, text }));
+  settleDiscardedDraft(key);
+}
+
+/** Null once the message showed up, or another took its place. */
+export function setUnconfirmedMessage(key: string, messageId: string | null): void {
+  if ((readComposerDraft(key).unconfirmedMessageId ?? null) === messageId) return;
+  update(key, ({ unconfirmedMessageId: _previous, ...draft }) =>
+    messageId === null ? draft : { ...draft, unconfirmedMessageId: messageId },
+  );
+}
+
+/** Nothing is left that could be sent twice. */
+function settleDiscardedDraft(key: string): void {
+  const files = appAtomRegistry.get(attachmentDraftsAtom)[key]?.attachments ?? [];
+  if (readComposerDraft(key).text.trim() === "" && files.length === 0)
+    setUnconfirmedMessage(key, null);
 }
 
 /**
@@ -240,7 +273,7 @@ export function composerDraftContext(
 
 export function clearComposerDraft(key: string): void {
   const draft = readComposerDraft(key);
-  if (draft.text === "" && draft.records.length === 0) return;
+  if (draft.text === "" && draft.records.length === 0 && !draft.unconfirmedMessageId) return;
   update(key, () => EMPTY_DRAFT);
 }
 
@@ -258,6 +291,7 @@ export function restoreComposerDraft(
   records: ReadonlyArray<ComposerContextRecord>,
 ): void {
   update(key, (draft) => ({
+    ...draft,
     text:
       text === "" || draft.text === text
         ? draft.text
