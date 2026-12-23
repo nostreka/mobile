@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@c77df1bf018c9fd7397aee5493701a66c7dda539 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
+// Vendored from nostreka/nostreka@b8efdd196a5fb17a084aeef8684f374e769a1d9b (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced.
 // The same client runs in browser chrome and in the host owner's local tool.
