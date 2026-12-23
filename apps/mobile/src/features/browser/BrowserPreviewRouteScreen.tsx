@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "../../components/ui/AppText";
@@ -100,6 +101,10 @@ function BrowserPreviewScreen({
   const httpBaseUrl = Option.isSome(prepared) ? prepared.value.httpBaseUrl : null;
   const focused = useIsFocused();
   const foreground = useAppForeground();
+  // Android draws the keyboard over the page. iOS tells the page about it.
+  const keyboardHeight = useKeyboardState((state) =>
+    Platform.OS === "android" && state.isVisible ? state.height : 0,
+  );
   const [selectedTabId, setSelectedTabId] = useState(initialTabId);
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
@@ -107,7 +112,13 @@ function BrowserPreviewScreen({
   const [gecko, setGecko] = useState(false);
   const connect = useIsConnectHost(environmentId);
   const streamRef = useRef<PreviewStreamRef>(null);
-  const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
+  const { tabs: listed, loaded } = useThreadServerBrowserTabs({
+    environmentId,
+    threadId,
+    enabled: true,
+  });
+  const [closingTabId, setClosingTabId] = useState<string | null>(null);
+  const tabs = listed.filter((entry) => entry.tabId !== closingTabId);
   const refreshTabs = useRefreshThreadBrowserTabs({ environmentId, threadId });
   // A window opened by the page, or a page opened again, shows as soon as the host lists it.
   const [followedTabId, setFollowedTabId] = useState<string | null>(null);
@@ -163,7 +174,11 @@ function BrowserPreviewScreen({
     // The route spans the Duo's rail, so the screen insets its own sides.
     <SafeAreaView
       edges={["left", "right"]}
-      style={{ flex: 1, backgroundColor: themeVariables["--color-sheet-solid"] }}
+      style={{
+        flex: 1,
+        paddingBottom: keyboardHeight,
+        backgroundColor: themeVariables["--color-sheet-solid"],
+      }}
     >
       <BrowserChrome
         key={tab ? `address:${tab.tabId}` : "address"}
@@ -232,6 +247,7 @@ function BrowserPreviewScreen({
                   onReleaseControl={
                     ready && !remote ? () => command({ type: "releaseControl" }) : undefined
                   }
+                  onClosing={setClosingTabId}
                 />
               ) : null}
             </>

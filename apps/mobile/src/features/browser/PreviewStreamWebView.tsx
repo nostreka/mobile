@@ -26,7 +26,7 @@ import {
   useState,
   type Ref,
 } from "react";
-import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
+import { type M, getMessages, msg, useGT, useLocale, useMessages } from "gt-react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
@@ -204,6 +204,7 @@ function AuthorizedPreviewStream({
   ...props
 }: Omit<PreviewStreamConfiguration, "connect" | "labels"> & NativeStreamBridge) {
   const gt = useGT();
+  const locale = useLocale();
   const [attempt, setAttempt] = useState(0);
   const [previousAccess, setPreviousAccess] = useState(props.access);
   // Wait for refreshed access, including cookie credentials with unchanged JSON.
@@ -232,6 +233,7 @@ function AuthorizedPreviewStream({
         ? gt`This page is private. Take control to see it.`
         : gt`This page is hidden for now, for example during a private sign-in. It returns when control changes.`,
       viewer: {
+        language: locale,
         page: gt`Browser page`,
         password: gt`Password`,
         code: gt`One-time code`,
@@ -805,7 +807,11 @@ function BrowserControlBar({
   return (
     <View className="gap-1 border-b border-secondary-border px-3 py-2">
       <View className="flex-row flex-wrap items-center justify-end gap-2">
-        <AppText accessibilityLiveRegion="polite" className="flex-1 text-xs text-foreground-muted">
+        {/* Room for a whole word, or the buttons move to their own line. */}
+        <AppText
+          accessibilityLiveRegion="polite"
+          className="min-w-20 flex-1 text-xs text-foreground-muted"
+        >
           {hidden ? gt`Private sign-in` : previewStreamControlLabel(control, messages)}
         </AppText>
         {control && !hidden ? (
