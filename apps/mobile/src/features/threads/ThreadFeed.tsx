@@ -1945,7 +1945,7 @@ function PeerMessageCard(props: {
     >
       <View className="flex-row items-center gap-1.5">
         <SymbolView
-          name={props.scheduled ? "calendar.badge.clock" : "robot"}
+          name={props.scheduled ? "calendar.badge.clock" : "bubble.left.and.bubble.right"}
           size={16}
           tintColorClassName="accent-foreground-secondary"
         />
