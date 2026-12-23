@@ -529,6 +529,8 @@ export interface ComposerDraft {
   readonly unconfirmedMessageId?: string;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
   readonly project?: ComposerDraftProject;
+  /** The Space other than Personal that a new thread's text is meant for. */
+  readonly spaceId?: string;
 }
 
 export interface ComposerDraftProject {
@@ -573,6 +575,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "unconfirmedMessageId"
   | "workspaceSelection"
   | "project"
+  | "spaceId"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -611,6 +614,7 @@ const ComposerDraftSchema = Schema.Struct({
   unconfirmedMessageId: Schema.optional(Schema.String),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
+  spaceId: Schema.optional(Schema.String),
 });
 
 const PersistedComposerDraftsSchema = Schema.Struct({
@@ -804,7 +808,8 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.runtimeMode === undefined &&
     draft.interactionMode === undefined &&
     draft.freshContext !== true &&
-    draft.workspaceSelection === undefined
+    draft.workspaceSelection === undefined &&
+    draft.spaceId === undefined
   );
 }
 
@@ -1869,6 +1874,7 @@ export function clearComposerDraftContentState(
     routedComplexity,
     workspaceSelection,
     project: _project,
+    spaceId: _spaceId,
     ...retained
   } = existing;
   const draft = {
@@ -2037,7 +2043,8 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
     a.interactionMode === b.interactionMode &&
     a.freshContext === b.freshContext &&
     a.unconfirmedMessageId === b.unconfirmedMessageId &&
-    a.workspaceSelection === b.workspaceSelection
+    a.workspaceSelection === b.workspaceSelection &&
+    a.spaceId === b.spaceId
   );
 }
 
@@ -2068,7 +2075,8 @@ export function undoComposerDraftMergeState(
       | "interactionMode"
       | "freshContext"
       | "unconfirmedMessageId"
-      | "workspaceSelection",
+      | "workspaceSelection"
+      | "spaceId",
   >(
     key: K,
   ): ComposerDraft[K] => (existing[key] === merged[key] ? snapshot[key] : existing[key]);
@@ -2091,6 +2099,7 @@ export function undoComposerDraftMergeState(
     freshContext: undoSetting("freshContext"),
     unconfirmedMessageId: undoSetting("unconfirmedMessageId"),
     workspaceSelection: undoSetting("workspaceSelection"),
+    spaceId: undoSetting("spaceId"),
   };
   return withComposerDraft(current, draftKey, draft);
 }

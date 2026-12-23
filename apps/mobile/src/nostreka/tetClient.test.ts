@@ -824,6 +824,39 @@ describe("NostrekaTetClient", () => {
     });
   });
 
+  it("refuses to start a thread in a Space whose access ended meanwhile", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: TET_GRANT });
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    client.start();
+    expect(client.spaceState("secret")).toBe("waiting");
+    (await tet.nextChanges()).answer(200, { revision: "r1" });
+    const learned = nextChange(client, () => client.getSnapshot().catalog !== null);
+    (await tet.next()).answer(200, {
+      value: {
+        homeEnvironmentId: HOME,
+        available: true,
+        spaces: [{ id: "secret", kind: "space", seesOthers: false }],
+      },
+    });
+    await learned;
+    expect(client.spaceState("secret")).toBe("known");
+    expect(client.spaceState("other")).toBe("gone");
+
+    const reserved = client.reserveThread("work", "secret");
+    const call = await tet.next();
+    session.emit({ tetGrant: null });
+    call.answer(200, { value: { source: "seszat", environmentId: "work", threadId: "fresh" } });
+    await expect(reserved).rejects.toThrow("Access ended.");
+    expect(client.spaceState("secret")).toBe("gone");
+    expect(client.spaceState("personal")).toBe("known");
+  });
+
   it("still reads the catalog of a home that refuses the change feed", async () => {
     const tet = makeTetOnlyRouter();
     const client = new NostrekaTetClient({

@@ -587,6 +587,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           : {}),
         ...(queuedMessage.creation
           ? {
+              spaceId: queuedMessage.creation.spaceId,
               workspaceSelection: {
                 mode: queuedMessage.creation.workspaceMode,
                 branch: queuedMessage.creation.branch,
@@ -1206,7 +1207,8 @@ export function createThreadOutboxDelivery(): {
       return yield* retryDelivery;
     }
     if (preparedExit.value.status === "abandoned") return;
-    const { prepared, persistedMessage, deliveryRevision } = preparedExit.value;
+    const { prepared } = preparedExit.value;
+    let { persistedMessage, deliveryRevision } = preparedExit.value;
     yield* Effect.promise(nostrekaTetClient.threadsLoaded);
     if (isEditingQueuedMessage(queuedMessage.messageId)) {
       yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
@@ -1285,6 +1287,21 @@ export function createThreadOutboxDelivery(): {
         startFromOrigin: false,
       };
     }
+    const space = nostrekaTetClient.spaceState(creation.spaceId ?? "personal");
+    if (space !== "known") {
+      // Once it has left, its thread may exist, so its text must not come back as unsent.
+      if (space === "waiting" || persistedMessage.unconfirmed) return yield* retryDelivery;
+      return yield* restoreQueuedMessage(
+        persistedMessage,
+        m(msg("Tet did not confirm the Space. Your draft is still here.")),
+      );
+    }
+    // A checkout prepared for a pull request is not saved, so after a restart it is handed back.
+    if (!creation.pullRequestReference) {
+      const posted = yield* markMessageSent(persistedMessage, deliveryRevision);
+      if (posted === null) return;
+      ({ message: persistedMessage, revision: deliveryRevision } = posted);
+    }
     launchedCreations.set(persistedMessage.messageId, { revision: deliveryRevision, workspace });
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
@@ -1306,6 +1323,7 @@ export function createThreadOutboxDelivery(): {
                 queuedMessage.attachments,
                 prepared.attachments,
               ),
+              creation.spaceId,
             ),
           ),
           uploadedAttachments: prepared.attachments,
@@ -1332,7 +1350,7 @@ export function createThreadOutboxDelivery(): {
       return yield* retryDelivery;
     }
     if (failure?.action === "restore") {
-      return yield* restoreQueuedMessage(persistedMessage, failure.message);
+      return yield* restoreQueuedMessage(persistedMessage, failure.message, failure.refused);
     }
     refreshRoutingPreview(persistedMessage);
     recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
@@ -1449,7 +1467,8 @@ export function createThreadOutboxDelivery(): {
     }
     const resendLaunch =
       creation !== undefined &&
-      launchedCreations.get(messageId)?.revision === threadOutboxRevision(messageId);
+      (nextQueuedMessage.unconfirmed === true ||
+        launchedCreations.get(messageId)?.revision === threadOutboxRevision(messageId));
     const deliveryAction = resolveThreadOutboxDeliveryAction({
       isCreation: creation !== undefined,
       // A resend goes through the same gates as the first launch.

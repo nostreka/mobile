@@ -177,7 +177,7 @@ vi.mock("./use-composer-drafts", async () => {
     setFreshSessionPending: vi.fn(),
     undoComposerDraftMerge: vi.fn(),
     updateComposerDraftSettings: vi.fn(),
-    waitForComposerDraftsLoaded: vi.fn(),
+    waitForComposerDraftsLoaded: async () => {},
   };
 });
 
@@ -191,7 +191,8 @@ import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./
 const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueuedMessageIdsAtom));
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
 import { workspaceConnections } from "./workspace";
-import { nostrekaTetClient } from "../nostreka/tetClient";
+import { nostrekaTetClient, type TetSpace } from "../nostreka/tetClient";
+import { updateComposerDraftSettings } from "./use-composer-drafts";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
   environmentId: EnvironmentId.make("secondary"),
@@ -552,6 +553,69 @@ describe("queued task launches", () => {
     expect(resent.commandId).toBe(first.commandId);
     expect(resent.message.messageId).toBe(first.message.messageId);
     expect(remaining()).toEqual([]);
+  });
+
+  it("resends an unedited launch after a restart that lost its reply", async () => {
+    await loseLaunchReply(queuedTask());
+    state.cleanups.splice(0).forEach((cleanup) => cleanup());
+    setOperateGrant("secondary", true);
+    await runDrain();
+
+    expect(state.draftText).toBe("Keep this draft separate");
+    const [first, resent] = state.start.mock.calls.map(([call]) => call.input);
+    expect(resent.commandId).toBe(first.commandId);
+    expect(remaining()).toEqual([]);
+  });
+
+  describe("in a Space other than Personal", () => {
+    const secret = { id: "secret", seesOthers: false } as TetSpace;
+    const spaceTask = () => {
+      const queued = queuedTask();
+      return { ...queued, creation: { ...queued.creation!, spaceId: "secret" } };
+    };
+    function knowSpaces(spaces: ReadonlyArray<TetSpace> | null) {
+      const snapshot = vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({
+        ...nostrekaTetClient.getSnapshot(),
+        grant: "online",
+        contactThreadsReady: true,
+        catalog: spaces && { homeEnvironmentId: "home", available: true, spaces },
+      });
+      state.cleanups.push(() => snapshot.mockRestore());
+    }
+
+    it("hands the text back with its Space when that Space is no longer known", async () => {
+      knowSpaces([]);
+      setOperateGrant("secondary", true);
+      await state.manager.enqueue(spaceTask());
+      await runDrain();
+      expect(state.start).not.toHaveBeenCalled();
+      expect(state.draftText).toContain("My dictated idea");
+      expect(updateComposerDraftSettings).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ spaceId: "secret" }),
+      );
+      expect(remaining()).toEqual([]);
+    });
+
+    it("waits until Tet says which Spaces there are", async () => {
+      knowSpaces(null);
+      setOperateGrant("secondary", true);
+      await state.manager.enqueue(spaceTask());
+      await runDrain();
+      expect(state.start).not.toHaveBeenCalled();
+      expect(state.draftText).toBe("Keep this draft separate");
+      expect(remaining()).toHaveLength(1);
+    });
+
+    it("keeps the person's own rules out before the home lists the thread", async () => {
+      knowSpaces([secret]);
+      setOperateGrant("secondary", true);
+      await state.manager.enqueue(spaceTask());
+      await runDrain();
+      expect(state.start.mock.lastCall?.[0]).toMatchObject({
+        input: { message: { context: { excludePersonalGuidance: true } } },
+      });
+    });
   });
 
   it("hands back a task edited while its launch was in flight", async () => {

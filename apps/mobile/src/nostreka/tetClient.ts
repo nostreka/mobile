@@ -988,11 +988,24 @@ export class NostrekaTetClient {
     return isTetContactThreadIn(this.#snapshot.contactThreads, environmentId, threadId);
   }
 
+  /** Whether a new thread meant for this Space may leave. It waits until the home has answered. */
+  spaceState(spaceId: string): "known" | "waiting" | "gone" {
+    if (spaceId === "personal") return "known";
+    const { catalog, grant } = this.getSnapshot();
+    if (catalog) return catalog.spaces.some(({ id }) => id === spaceId) ? "known" : "gone";
+    const { phase } = this.#session.getSnapshot();
+    const ended = grant === "none" && ["connected", "signed-out", "revoked"].includes(phase);
+    return ended ? "gone" : "waiting";
+  }
+
   /** Gives a thread that is about to start its Space, and the ID it must use. */
   async reserveThread(environmentId: string, spaceId: string) {
     const generation = this.#generation;
     const { threadId } = await this.call<TetSeszatRef>("reserve", spaceId, { environmentId });
-    if (generation === this.#generation) this.#place({ environmentId, threadId }, spaceId);
+    // Without access nothing here knows the Space's rules any more, so its message must not leave.
+    if (generation !== this.#generation || this.#snapshot.grant === "none")
+      throw new TetCallError({ status: 401, message: "Access ended." });
+    this.#place({ environmentId, threadId }, spaceId);
     return threadId;
   }
 
