@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT, plural, part } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -9,6 +9,7 @@ import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { useLandscapeColors } from "./Landscape";
+import { MessageFold } from "./MessageFold";
 import { SaveToSpace } from "./SaveToSpace";
 import { TetMarkdown } from "./TetMarkdown";
 import { TetAttachment } from "./TetAttachment";
@@ -108,52 +109,22 @@ function ReviewIntegration({ id }: { id: string }) {
 }
 
 function PeerBody({ text }: { text: string }) {
-  const gt = useGT();
   const colors = useLandscapeColors();
   const {
     nativeTextStyle: { lineHeight },
   } = useMarkdownPreviewStyles();
-  const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const folded = long && !expanded;
-  const count = text.match(/\S+/gu)?.length ?? 0;
   return (
-    <>
-      <View style={folded ? { maxHeight: lineHeight * 3, overflow: "hidden" } : undefined}>
-        <View
-          onLayout={(event) => {
-            if (!folded) setLong(event.nativeEvent.layout.height > lineHeight * 5 + 1);
-          }}
-        >
-          <TetMarkdown text={text} user />
-        </View>
-        {folded ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: lineHeight,
-              experimental_backgroundImage: `linear-gradient(to bottom, ${colors.quiet}00, ${colors.quiet})`,
-            }}
-          />
-        ) : null}
-      </View>
-      {long ? (
-        <View style={{ alignItems: "flex-start", marginStart: -8 }}>
-          <Action
-            label={
-              expanded
-                ? gt`Show less`
-                : gt`Show full message · ${plural({ count }, { one: part`${{ count }} word`, other: part`${{ count }} words` })}`
-            }
-            onPress={() => setExpanded(!expanded)}
-          />
-        </View>
-      ) : null}
-    </>
+    <MessageFold
+      peer
+      text={text}
+      lineHeight={lineHeight}
+      background={colors.quiet}
+      expanded={expanded}
+      onToggle={() => setExpanded(!expanded)}
+    >
+      <TetMarkdown text={text} user />
+    </MessageFold>
   );
 }
 
