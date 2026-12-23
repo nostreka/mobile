@@ -779,7 +779,7 @@ export function start(
     },
     command: (message) => {
       probe = null;
-      if (gecko?.active && message.type !== "takeControl" && message.type !== "releaseControl")
+      if (gecko?.active && !["takeControl", "releaseControl", "stay"].includes(message.type))
         gecko.command(message);
       else send(message);
     },

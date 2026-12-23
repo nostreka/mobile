@@ -1,6 +1,10 @@
 import type { EnvironmentId, RemoteBrowserDescriptor } from "@t3tools/contracts";
 
-import { browserTabs, type BrowserMessage } from "./connect/browser-page.mjs";
+import {
+  browserTabs,
+  type BrowserMessage,
+  type KeptSignInsAction,
+} from "./connect/browser-page.mjs";
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
@@ -37,6 +41,7 @@ export class BrowserTabs {
   readonly #listeners = new Set<() => void>();
   readonly #connections = browserTabs((route, options) => this.#connect(route, options));
   #routes = new Map<string, ConnectRouteRecord>();
+  #browsers: ReadonlyArray<string> | null = null;
   #outdated: ReadonlySet<string> = new Set();
   #supported = false;
   #dial: Dial | null = null;
@@ -53,10 +58,16 @@ export class BrowserTabs {
         ? "ready"
         : "denied";
 
+  /** The Browsers this phone has access to. Null while Connect is too old to give any. */
+  readonly browsers = () => this.#browsers;
+
   sync(routes: ReadonlyArray<ConnectRouteRecord>, supported: boolean, dial: Dial) {
     const browsers = routes.filter((route) => route.service === "browser");
     this.#routes = new Map(browsers.map((route) => [route.host, route]));
     this.#supported = supported;
+    const ids = supported ? browsers.map((route) => route.host).sort() : null;
+    // The same list stays the same object, so a screen that reads it does not start over.
+    if (JSON.stringify(ids) !== JSON.stringify(this.#browsers)) this.#browsers = ids;
     this.#dial = dial;
     // Each update of the directory is a reason to ask an outdated Browser again.
     this.#outdated = new Set();
@@ -66,6 +77,7 @@ export class BrowserTabs {
 
   clear() {
     this.#routes = new Map();
+    this.#browsers = null;
     this.#supported = false;
     this.#dial = null;
     this.#connections.close();
@@ -108,6 +120,15 @@ export class BrowserTabs {
   /** Loads the address of a lost tab in a new one and returns its id. */
   reopenTab(remote: RemoteBrowserDescriptor) {
     return this.#use(remote.browser, (route) => this.#connections.reopen(route, remote));
+  }
+
+  /** Reads or changes the sites that Browser stays signed in to. */
+  signIns(
+    browser: string,
+    action: KeptSignInsAction = "signIns",
+    target?: { readonly site?: string; readonly keep?: boolean },
+  ) {
+    return this.#use(browser, (route) => this.#connections.signIns(route, action, target));
   }
 
   open(
@@ -189,7 +210,8 @@ export class BrowserTabs {
           unconfirmed = Math.max(0, unconfirmed - 1);
           return confirmed?.();
         }
-        if (!["gecko", "takeControl", "releaseControl"].includes(String(input.type))) return;
+        if (!["gecko", "takeControl", "releaseControl", "stay"].includes(String(input.type)))
+          return;
         sending = sending
           .then(async () => {
             if (id !== null) await connections.call("threadMediaSend", { id, data: input });

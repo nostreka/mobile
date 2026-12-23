@@ -94,6 +94,7 @@ function BrowserPreviewScreen({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const resolveMessage = useMessages();
   const { themeVariables } = useAppearancePreferences();
   const prepared = usePreparedConnection(environmentId);
@@ -266,6 +267,7 @@ function BrowserPreviewScreen({
                 pdfUri={remote ? null : pdfUri}
                 remoteBrowser={remote}
                 onGone={() => setLostTabId(tab.tabId)}
+                onKeptSignIns={() => navigation.navigate("TetIntegrations")}
                 onFollow={(next) => {
                   setFollowedTabId(next);
                   setOpenerTabId(tab.tabId);

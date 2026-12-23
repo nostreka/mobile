@@ -1372,10 +1372,17 @@ describe("Browser tabs", () => {
         });
       });
     expect(tabs.access("browser")).toBe("unsupported");
+    expect(tabs.browsers()).toBeNull();
     tabs.sync([sampleRoute()], true, outdated);
     expect(tabs.access("browser")).toBe("denied");
+    expect(tabs.browsers()).toEqual([]);
     tabs.sync([sampleRoute(), route], true, outdated);
     expect(tabs.access("browser")).toBe("ready");
+    const browsers = tabs.browsers();
+    expect(browsers).toEqual(["browser"]);
+    // A new list on every update would render the screen that reads it without end.
+    tabs.sync([sampleRoute(), route], true, outdated);
+    expect(tabs.browsers()).toBe(browsers);
     // 1013 lets the viewer try again, 1006 would ask the work host for fresh access.
     expect(await open()).toBe(1013);
     expect(dialed).toEqual([route.id]);

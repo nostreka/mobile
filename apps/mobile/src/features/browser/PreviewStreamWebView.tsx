@@ -86,6 +86,8 @@ type NativeStreamBridge = {
   readonly remoteBrowser?: RemoteBrowserDescriptor | undefined;
   /** The page opened a window, or closed itself: the tab to show next. */
   readonly onFollow?: (tabId: string) => void;
+  /** Opens the list of sites the owner's Browser stays signed in to. */
+  readonly onKeptSignIns?: () => void;
 };
 
 async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean) {
@@ -294,6 +296,7 @@ function PreviewStreamDocumentView({
   onUnauthorized,
   onGone,
   onFollow,
+  onKeptSignIns,
   onViewport,
   onScrollDirection,
   onControl,
@@ -456,7 +459,7 @@ function PreviewStreamDocumentView({
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
       {remoteBrowser ? (
-        <BrowserControlBar control={control} command={command} />
+        <BrowserControlBar control={control} command={command} onKeptSignIns={onKeptSignIns} />
       ) : /* With control, the bar's menu offers releasing it, so the row would only take space. */
       !compact && control?.controller !== "you" ? (
         <View className="flex-row items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
@@ -784,14 +787,24 @@ function PreviewStreamDocumentView({
 function BrowserControlBar({
   control,
   command,
+  onKeptSignIns,
 }: {
   readonly control: PreviewTabControl | null;
   readonly command: (input: PreviewStreamInput) => void;
+  readonly onKeptSignIns: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const mine = control?.controller === "you";
   const hidden = mine && control.private === true;
+  const signIns = mine ? control.signIns : undefined;
+  const [stayed, setStayed] = useState<"first" | "again" | null>(null);
+  if (stayed && control && !mine) setStayed(null);
+  const stay = () => {
+    // Turning the shared session on is the one moment to say who can use it.
+    setStayed(signIns?.shared ? "again" : "first");
+    command({ type: "stay" });
+  };
   const release = () => command({ type: "releaseControl" });
   const share = () =>
     Dialog.alert(
@@ -808,6 +821,16 @@ function BrowserControlBar({
         <AppText accessibilityLiveRegion="polite" className="flex-1 text-xs text-foreground-muted">
           {hidden ? gt`Private sign-in` : previewStreamControlLabel(control, messages)}
         </AppText>
+        {!signIns ? null : signIns.kept ? (
+          <Button label={gt`Kept sign-ins`} tone="secondary" onPress={() => onKeptSignIns?.()} />
+        ) : (
+          <Button
+            label={gt`Stay signed in here`}
+            accessibilityHint={gt`The page will reopen. Sign in after that.`}
+            tone="secondary"
+            onPress={stay}
+          />
+        )}
         {control && !hidden ? (
           <Button
             label={gt`Private sign-in`}
@@ -830,6 +853,13 @@ function BrowserControlBar({
       {hidden ? (
         <AppText className="text-xs text-foreground-muted">
           {gt`Hidden from agents and your other devices until you share it again.`}
+        </AppText>
+      ) : null}
+      {stayed && signIns?.kept ? (
+        <AppText accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
+          {stayed === "first"
+            ? gt`Once you sign in here, you’ll stay signed in. All of Tet’s helpers can use logins kept here.`
+            : gt`Once you sign in here, you’ll stay signed in.`}
         </AppText>
       ) : null}
     </View>
