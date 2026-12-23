@@ -70,9 +70,12 @@ const discardCopies = (copies: ReadonlyArray<DraftComposerAttachment>) => {
 };
 
 async function draftCopies({ id, files }: TetContactMessage) {
+  const session = tet.draftSession();
   const copies: DraftComposerAttachment[] = [];
   try {
     for (const file of files) copies.push(await draftCopy(id, file));
+    // The next account's home must not be asked about this one's message.
+    if (session !== tet.draftSession()) throw new Error("Signed out.");
   } catch (error) {
     discardCopies(copies);
     throw error;
@@ -83,15 +86,19 @@ async function draftCopies({ id, files }: TetContactMessage) {
 /** Sends the person's message again after its turn failed. */
 export async function sendAgain(message: TetContactMessage) {
   const { text, reply, quote, quoteSource } = message;
+  const session = tet.draftSession();
   const attachments = await draftCopies(message);
-  await tet.queueMessage({
-    commandId: uuidv4(),
-    text,
-    ...(attachments.length ? { attachments } : {}),
-    ...(reply ? { reply } : {}),
-    ...(quote ? { quote } : {}),
-    ...(quoteSource ? { source: quoteSource } : {}),
-  });
+  await tet.queueMessage(
+    {
+      commandId: uuidv4(),
+      text,
+      ...(attachments.length ? { attachments } : {}),
+      ...(reply ? { reply } : {}),
+      ...(quote ? { quote } : {}),
+      ...(quoteSource ? { source: quoteSource } : {}),
+    },
+    session,
+  );
 }
 
 /**
@@ -103,6 +110,7 @@ export async function withdrawQueued(
   runId: string,
   edit: boolean,
 ): Promise<"withdrawn" | "started" | "unconfirmed"> {
+  const session = tet.draftSession();
   let outcome: "withdrawn" | "unconfirmed" = "withdrawn";
   // Copied first, so that an unreadable file leaves the message in the queue.
   const attachments = edit ? await draftCopies(message) : [];
@@ -116,7 +124,7 @@ export async function withdrawQueued(
     }
     outcome = "unconfirmed";
   }
-  if (edit) await tet.restoreDraft({ text: message.text, attachments });
+  if (edit) await tet.restoreDraft({ text: message.text, attachments }, session);
   return outcome;
 }
 

@@ -324,6 +324,12 @@ async function addShareToTet(share: IncomingShareDraft) {
   const m = await getMessages();
   try {
     const skipped = await nostrekaTetClient.shareIntoDraft(share);
+    if (!skipped) {
+      // Signed out meanwhile, so the share looks for its place again.
+      choice = null;
+      presentPendingIncomingShare();
+      return;
+    }
     rootNavigationRef.dispatch(selectWorkspaceDetail({ name: "Tet", params: undefined }));
     // The draft now owns the other files.
     await discardShare({ ...share, attachments: skipped });

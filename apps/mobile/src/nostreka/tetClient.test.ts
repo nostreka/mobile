@@ -273,7 +273,7 @@ describe("NostrekaTetClient", () => {
     await delivered;
     // What a message sent again pointed at must reach Tet with it.
     const pointed = { text: "", quote: "Line", reply: { messageId: "m0", text: "Earlier" } };
-    await client.queueMessage({ commandId: "three", ...pointed });
+    await client.queueMessage({ commandId: "three", ...pointed }, client.draftSession());
     expect(outbox(client)).toEqual(["one tried", "two", "three"]);
     expect(tet.count).toBe(1);
 
@@ -836,16 +836,19 @@ describe("NostrekaTetClient", () => {
       },
     });
     await openDrafts(client);
-    await client.addAttachments([
-      {
-        id: "scan",
-        type: "file",
-        name: "scan.pdf",
-        mimeType: "application/pdf",
-        sizeBytes: 3,
-        fileUri: "file:///scan.pdf",
-      },
-    ]);
+    await client.addAttachments(
+      [
+        {
+          id: "scan",
+          type: "file",
+          name: "scan.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 3,
+          fileUri: "file:///scan.pdf",
+        },
+      ],
+      client.draftSession(),
+    );
     const files = [{ name: "scan.pdf", mime: "application/pdf", base64: "YWJj" }];
     const { delivered } = await send(client, "command");
     const first = await tet.next();
@@ -860,6 +863,45 @@ describe("NostrekaTetClient", () => {
     second.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
     await retried;
     expect(removed).toEqual(["scan"]);
+  });
+
+  it("drops what was prepared before a sign-out instead of giving it to the next account", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const drafts = makeMemoryStorage();
+    const removed: string[] = [];
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session,
+      storage: makeMemoryStorage().store,
+      draftStorage: drafts.store,
+      files: {
+        read: async ({ name, mimeType }) => ({ name, mime: mimeType, base64: "YWJj" }),
+        remove: ({ id }) => void removed.push(id),
+      },
+    });
+    await openDrafts(client);
+    const file = (id: string) => ({
+      id,
+      type: "file" as const,
+      name: id,
+      mimeType: "application/pdf",
+      sizeBytes: 3,
+      fileUri: `file:///${id}`,
+    });
+    const first = client.draftSession();
+    session.emit({ phase: "signed-out", tetGrant: null });
+    expect(await client.shareIntoDraft({ text: "Shared" })).toBeNull();
+    session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, routeId: "other-account" } });
+
+    const text = "Private";
+    await client.addAttachments([file("picked")], first);
+    await client.restoreDraft({ text, attachments: [file("withdrawn")] }, first);
+    await client.queueMessage({ commandId: "again", text, attachments: [file("copied")] }, first);
+    expect(client.getDraft()).toMatchObject({ text: "", outbox: [] });
+    expect(client.getDraft().attachments ?? []).toEqual([]);
+    expect(drafts.value).toBeNull();
+    expect(removed).toEqual(["picked", "withdrawn", "copied"]);
   });
 
   it("shows the saved conversation offline and sends what was written there once Tet answers", async () => {

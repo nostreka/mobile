@@ -313,11 +313,12 @@ export function TetScreen({
       error: string | null;
     }>,
   ) => {
+    const session = tet.draftSession();
     const resizeImages = await loadResizeImageAttachments();
     const existingCount = tet.getDraft().attachments?.length ?? 0;
     const { attachments: added, error } = await pick({ existingCount, resizeImages });
     if (added.length) {
-      await tet.addAttachments(added).catch(() => setError(gt`Could not save the draft.`));
+      await tet.addAttachments(added, session).catch(() => setError(gt`Could not save the draft.`));
     }
     if (error) Dialog.alert(gt`Could not attach file`, error);
   };

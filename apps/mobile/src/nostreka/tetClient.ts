@@ -903,6 +903,7 @@ export class NostrekaTetClient {
   #pageTimer: ReturnType<typeof setTimeout> | null = null;
   #draftsReady = false;
   #draftResets = 0;
+  #draftSession = 0;
   #grantRemoved = false;
   #catalogRun: AbortController | null = null;
   #refreshWork: (() => void) | null = null;
@@ -1001,6 +1002,17 @@ export class NostrekaTetClient {
   readonly draftsReady = () => this.#draftsReady;
   /** Grows when the composer is emptied, so that late keystrokes and dictation stay out of it. */
   readonly draftResets = () => this.#draftResets;
+  /**
+   * Take it before preparing files for the draft or the queue. A sign-out ends it, and what was
+   * prepared must not reach the next account.
+   */
+  readonly draftSession = () => this.#draftSession;
+
+  #accepts(session: number, prepared: ReadonlyArray<TetDraftAttachment> | undefined) {
+    if (session === this.#draftSession) return true;
+    for (const attachment of prepared ?? []) this.#files.remove(attachment);
+    return false;
+  }
   readonly isSending = (spaceId = "personal") => this.#sending.has(spaceId);
 
   async #loadDrafts() {
@@ -1040,10 +1052,15 @@ export class NostrekaTetClient {
     void this.#saveDraft(spaceId, { ...this.getDraft(spaceId), text }).catch(() => undefined);
   }
 
-  addAttachments(added: ReadonlyArray<TetDraftAttachment>, spaceId = "personal") {
+  async addAttachments(
+    added: ReadonlyArray<TetDraftAttachment>,
+    session: number,
+    spaceId = "personal",
+  ) {
+    if (!this.#accepts(session, added)) return;
     const draft = this.getDraft(spaceId);
     const attachments = [...(draft.attachments ?? []), ...added];
-    return this.#saveDraft(spaceId, { ...draft, attachments });
+    await this.#saveDraft(spaceId, { ...draft, attachments });
   }
 
   removeAttachment(id: string, spaceId = "personal") {
@@ -1056,16 +1073,18 @@ export class NostrekaTetClient {
   }
 
   /** Puts a withdrawn message in front of what the person has written since. */
-  restoreDraft(content: TetDraftContent, spaceId = "personal") {
+  async restoreDraft(content: TetDraftContent, session: number, spaceId = "personal") {
+    if (!this.#accepts(session, content.attachments)) return;
     const draft = this.getDraft(spaceId);
-    return this.#saveDraft(spaceId, { ...draft, ...joinContent(content, draft) });
+    await this.#saveDraft(spaceId, { ...draft, ...joinContent(content, draft) });
   }
 
   /**
    * Adds shared content after the draft and returns the files that did not fit. A share that is
-   * read again after a crash adds nothing.
+   * read again after a crash adds nothing. Null, with nothing added, once the person signed out.
    */
   async shareIntoDraft(content: TetDraftContent, spaceId = "personal") {
+    const session = this.#draftSession;
     await new Promise<void>((resolve) => {
       if (this.#draftsReady) return resolve();
       const stop = this.subscribeDrafts(() => {
@@ -1074,6 +1093,7 @@ export class NostrekaTetClient {
         resolve();
       });
     });
+    if (session !== this.#draftSession || this.#snapshot.grant === "none") return null;
     const draft = this.getDraft(spaceId);
     const drafted = new Set(draft.attachments?.map(({ id }) => id));
     const added = (content.attachments ?? []).filter(({ id }) => !drafted.has(id));
@@ -1124,7 +1144,8 @@ export class NostrekaTetClient {
   }
 
   /** Queues a message without touching the draft, as for a turn that failed. */
-  async queueMessage(message: TetOutgoing, spaceId = "personal") {
+  async queueMessage(message: TetOutgoing, session: number, spaceId = "personal") {
+    if (!this.#accepts(session, message.attachments)) return;
     const draft = this.getDraft(spaceId);
     await this.#saveDraft(spaceId, { ...draft, outbox: [...draft.outbox, message] });
     this.#deliverIfLive(spaceId);
@@ -1244,6 +1265,7 @@ export class NostrekaTetClient {
   #clearDrafts() {
     this.#draftsReady = true;
     this.#draftResets++;
+    this.#draftSession++;
     for (const draft of this.#drafts.values()) this.#removeFiles(draft);
     this.#drafts.clear();
     this.#matterCleanup.clear();
