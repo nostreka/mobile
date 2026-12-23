@@ -102,6 +102,7 @@ export function TetDecision({
                     onPress={() => void resolve(proposal.id, "close")}
                   />
                   <Button
+                    tone="outline"
                     label={gt`Keep open`}
                     disabled={blocked}
                     onPress={() => void resolve(proposal.id, "keep")}

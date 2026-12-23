@@ -335,7 +335,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             />
             <Button
               label={gt({ context: "dismiss a question" })`Dismiss`}
-              tone="secondary"
+              tone="outline"
               disabled={isResponding}
               onPress={() => void props.onDismiss()}
             />
@@ -475,7 +475,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                 {displaced ? (
                   <Button
                     label={gt`Restore draft`}
-                    tone="secondary"
+                    tone="outline"
                     disabled={responseDisabled}
                     onPress={() => {
                       cancelAdvance();
@@ -503,7 +503,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             {props.pendingUserInput.dismissible ? (
               <Button
                 label={gt`Dismiss question`}
-                tone="secondary"
+                tone="outline"
                 disabled={isResponding}
                 onPress={() => {
                   cancelAdvance();

@@ -81,6 +81,7 @@ export function useMatterActions({
                 />
               ) : null}
               <Button
+                tone="outline"
                 label={gt({ context: "verb, discards a draft" })`Discard`}
                 onPress={() => {
                   setError(null);

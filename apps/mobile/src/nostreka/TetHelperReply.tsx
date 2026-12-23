@@ -120,7 +120,7 @@ export function TetConsultation({
           tintColor={colors.muted}
         />
         <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>
-          <Text style={{ color, fontWeight: "600" }}>
+          <Text style={{ color: done ? colors.muted : color, fontWeight: "600" }}>
             {done ? gt`How I checked` : checking ? gt`Checking with a helper` : label}
           </Text>
           {matter.title ? ` · ${matter.title}` : null}

@@ -168,7 +168,7 @@ function PendingSecretRequestForm(props: {
         <View className="gap-1.5">
           <Button
             label={gt`Open ${{ host: link.host }}`}
-            tone="secondary"
+            tone="outline"
             onPress={() => void tryOpenExternalUrl(link.href, "secret-request")}
           />
           {/* A link found in the reason is already shown there. */}
@@ -278,7 +278,7 @@ function PendingSecretRequestForm(props: {
         />
         <Button
           label={gt({ context: "verb, refuses the secret request" })`Decline`}
-          tone="secondary"
+          tone="outline"
           disabled={submitting}
           onPress={() => void send({ type: "decline" })}
         />

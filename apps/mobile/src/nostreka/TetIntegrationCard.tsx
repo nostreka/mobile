@@ -84,18 +84,22 @@ export function TetIntegrationCard({
   return (
     <TetCard accent={status === "pending" ? colors.question : undefined}>
       <View style={[styles.actions, { gap: 8 }]}>
-        <Text style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>{name}</Text>
+        <Text style={{ color: colors.text, fontWeight: "600", flexShrink: 1 }}>{name}</Text>
         <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{labels[status]}</Text>
       </View>
       <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
         {title}
       </Text>
-      <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-        {[
-          `${action.integration} · ${action.tool}`,
-          ...Object.entries(action.args).map(([key, value]) => `${key}: ${JSON.stringify(value)}`),
-        ].join("\n")}
-      </Text>
+      <View style={{ borderStartWidth: 2, borderColor: colors.rim, paddingStart: 10 }}>
+        <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+          {[
+            `${action.integration} · ${action.tool}`,
+            ...Object.entries(action.args).map(
+              ([key, value]) => `${key}: ${JSON.stringify(value)}`,
+            ),
+          ].join("\n")}
+        </Text>
+      </View>
       {input ? (
         <>
           <Text
@@ -127,6 +131,7 @@ export function TetIntegrationCard({
               />
             ))}
             <Button
+              tone="outline"
               label={input ? gt`Decline` : no}
               disabled={blocked}
               onPress={() => void answer(false)}

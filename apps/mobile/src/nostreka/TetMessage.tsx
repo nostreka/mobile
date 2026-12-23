@@ -271,7 +271,9 @@ export function TetMessage({
           >
             {author}
           </Text>
-          <TetTime at={createdAt} />
+          <View style={{ marginStart: "auto" }}>
+            <TetTime at={createdAt} />
+          </View>
         </View>
         {attachments}
         {text ? (

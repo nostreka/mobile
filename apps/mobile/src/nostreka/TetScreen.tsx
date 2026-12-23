@@ -115,6 +115,7 @@ function TetQuestion({
               onPress={() => setDismissing(false)}
             />
             <Button
+              tone="outline"
               label={gt({ context: "dismisses a question without an answer" })`Dismiss`}
               disabled={disabled || sending}
               onPress={() => void respond({ dismiss: true })}
@@ -133,6 +134,7 @@ function TetQuestion({
         >
           {request.dismissible ? (
             <Button
+              tone="outline"
               label={gt`Dismiss question`}
               disabled={disabled || sending}
               onPress={() => setDismissing(true)}

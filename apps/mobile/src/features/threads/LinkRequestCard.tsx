@@ -179,7 +179,7 @@ function PendingLinkRequest(props: {
             label={gt({ context: "verb, refuses the link request" })`Decline`}
             disabled={declining}
             onPress={() => void decline()}
-            tone="secondary"
+            tone="outline"
           />
         </View>
       ) : (

@@ -82,7 +82,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         label={
           option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : label ? m(label) : option.label
         }
-        tone={option.decision === "accept" ? "primary" : "secondary"}
+        tone={option.decision === "accept" ? "primary" : "outline"}
         disabled={disabled || !props.canOperateThread}
         onPress={() =>
           void props.onRespond(
@@ -183,7 +183,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
           <Button
             label="…"
             accessibilityLabel={gt`More approval options`}
-            tone="secondary"
+            tone="outline"
             disabled={disabled || !props.canOperateThread}
             onPress={() => setMore(!more)}
           />

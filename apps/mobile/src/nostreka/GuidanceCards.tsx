@@ -296,7 +296,12 @@ export function useGuidanceCards(view: Conversation) {
           disabled={disabled}
           onPress={() => void act(row, true)}
         />
-        <Button label={gt`Skip`} disabled={disabled} onPress={() => void act(row, false)} />
+        <Button
+          tone="outline"
+          label={gt`Skip`}
+          disabled={disabled}
+          onPress={() => void act(row, false)}
+        />
       </GuidanceCard>
     ));
   return { cards, proposals: proposals?.length ? proposals : null };

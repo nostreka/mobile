@@ -320,7 +320,7 @@ function PendingHandoffRequest(props: {
         />
         <Button
           label={gt`Not now`}
-          tone="secondary"
+          tone="outline"
           loading={busy === "decline"}
           disabled={busy !== null || !canMove}
           onPress={() =>

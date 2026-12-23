@@ -216,7 +216,7 @@ export function TetMatterCard({
                   .map((decision) => (
                     <Button
                       key={decision}
-                      tone={decision === "accept" ? "primary" : "secondary"}
+                      tone={decision === "accept" ? "primary" : "outline"}
                       label={decision === "accept" ? gt`Yes` : gt`No`}
                       disabled={blocked}
                       onPress={() => void send({ decision })}
@@ -279,7 +279,12 @@ export function TetMatterCard({
       {delivery}
       {matter.canStop ? (
         <View style={styles.buttons}>
-          <Button label={gt`Stop`} disabled={blocked} onPress={() => void send({ stop: true })} />
+          <Button
+            tone="outline"
+            label={gt`Stop`}
+            disabled={blocked}
+            onPress={() => void send({ stop: true })}
+          />
         </View>
       ) : null}
     </View>

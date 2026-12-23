@@ -163,7 +163,7 @@ function PendingFeedbackRequest(props: {
         />
         <Button
           label={gt`Don't send`}
-          tone="secondary"
+          tone="outline"
           disabled={submitting || !canAnswer}
           onPress={() => void send("decline")}
         />
