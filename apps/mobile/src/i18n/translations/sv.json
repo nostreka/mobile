@@ -2749,7 +2749,7 @@
   "f0891434f6ad9c7d": "Agenter frågar före känsliga åtgärder.",
   "3f96016ab8e5a464": "Agenter redigerar filer utan att fråga.",
   "a52894df81fd851f": "Datorn godkänner säkra åtgärder och frågar om resten.",
-  "dac9cfb53bc5f303": "Agenter kan köra alla kommandon och ändra alla filer som ditt konto kan, utan att fråga.",
+  "2a2196f1afb111a2": "Agenter frågar aldrig. Alla kommandon och filer är tillåtna.",
   "7fc9b5db11995463": "Efter omgången",
   "5289ecdc32c9f73d": "Visa svaret när agenten är klar.",
   "edb858c509e59378": "Färdiga stycken",

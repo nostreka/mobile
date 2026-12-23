@@ -2729,7 +2729,7 @@
   "f0891434f6ad9c7d": "Agents ask before sensitive actions.",
   "3f96016ab8e5a464": "Agents edit files without asking.",
   "a52894df81fd851f": "The computer approves safe actions and asks about the rest.",
-  "dac9cfb53bc5f303": "Agents can run any command and change any file your account can, without asking.",
+  "2a2196f1afb111a2": "Agents never ask. They can run any command and change any file.",
   "7fc9b5db11995463": "After the turn",
   "5289ecdc32c9f73d": "Show the answer when the agent finishes.",
   "edb858c509e59378": "Finished paragraphs",

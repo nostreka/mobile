@@ -2771,7 +2771,7 @@
   "f0891434f6ad9c7d": "Los agentes preguntan antes de acciones delicadas.",
   "3f96016ab8e5a464": "Los agentes editan archivos sin preguntar.",
   "a52894df81fd851f": "El ordenador aprueba las acciones seguras y pregunta por las demás.",
-  "dac9cfb53bc5f303": "Los agentes pueden ejecutar cualquier comando y cambiar cualquier archivo al que tenga acceso tu cuenta, sin preguntar.",
+  "2a2196f1afb111a2": "Nunca preguntan. Se permite cualquier comando o archivo.",
   "7fc9b5db11995463": "Al terminar el turno",
   "5289ecdc32c9f73d": "Muestra la respuesta cuando el agente termina.",
   "edb858c509e59378": "Párrafos terminados",

@@ -2772,7 +2772,7 @@
   "f0891434f6ad9c7d": "Os agentes perguntam antes de ações sensíveis.",
   "3f96016ab8e5a464": "Os agentes editam arquivos sem perguntar.",
   "a52894df81fd851f": "O computador aprova ações seguras e pergunta sobre o resto.",
-  "dac9cfb53bc5f303": "Os agentes podem executar qualquer comando e alterar qualquer arquivo que sua conta possa, sem perguntar.",
+  "2a2196f1afb111a2": "Nunca perguntam. Qualquer comando ou arquivo é permitido.",
   "7fc9b5db11995463": "Depois do turno",
   "5289ecdc32c9f73d": "Mostra a resposta quando o agente termina.",
   "edb858c509e59378": "Parágrafos concluídos",

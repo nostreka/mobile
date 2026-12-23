@@ -2788,7 +2788,7 @@
   "f0891434f6ad9c7d": "Les agents demandent avant les actions sensibles.",
   "3f96016ab8e5a464": "Les agents modifient les fichiers sans demander.",
   "a52894df81fd851f": "L’ordinateur approuve les actions sûres et demande pour le reste.",
-  "dac9cfb53bc5f303": "Les agents peuvent exécuter toute commande et modifier tout fichier accessible à votre compte, sans demander.",
+  "2a2196f1afb111a2": "Sans jamais demander : toute commande et tout fichier.",
   "7fc9b5db11995463": "Après le tour",
   "5289ecdc32c9f73d": "Affiche la réponse quand l’agent a terminé.",
   "edb858c509e59378": "Paragraphes terminés",

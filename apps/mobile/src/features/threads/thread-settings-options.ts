@@ -34,9 +34,7 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   {
     mode: "full-access",
     label: msg("Full access"),
-    description: msg(
-      "Agents can run any command and change any file your account can, without asking.",
-    ),
+    description: msg("Agents never ask. They can run any command and change any file."),
   },
 ];
 
