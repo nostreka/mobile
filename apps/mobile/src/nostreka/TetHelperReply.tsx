@@ -80,9 +80,9 @@ function FollowUp({ reply }: { reply: TetOwnFollowUp }) {
         backgroundColor: colors.bubble,
       }}
     >
-      {reply.text ? <TetMarkdown text={reply.text} user /> : null}
+      {reply.text ? <TetMarkdown text={reply.text} user bubble /> : null}
       {reply.files?.length ? (
-        <Text style={{ color: colors.muted, fontSize: 12 }}>{reply.files.join(", ")}</Text>
+        <Text style={{ color: colors.bubbleMuted, fontSize: 12 }}>{reply.files.join(", ")}</Text>
       ) : null}
     </View>
   );

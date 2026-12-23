@@ -520,7 +520,7 @@ export function TetScreen({
             <View
               style={
                 item.id === jump?.messageId
-                  ? { backgroundColor: colors.bubble, borderRadius: 12, padding: 8 }
+                  ? { backgroundColor: colors.surface, borderRadius: 12, padding: 8 }
                   : undefined
               }
             >

@@ -392,7 +392,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                             disabled={responseDisabled}
                             className={cn(
                               "min-h-11 flex-row items-center gap-2 px-3 py-[11px] active:bg-subtle",
-                              selected && "bg-user-bubble",
+                              selected && "bg-subtle",
                               responseDisabled && "opacity-45",
                             )}
                             onPress={() => choose(optionValue)}
