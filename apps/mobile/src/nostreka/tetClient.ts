@@ -80,16 +80,22 @@ type RedactedIntegrationAction = Pick<
   "id" | "spaceId" | "status" | "createdAt" | "expiresAt"
 >;
 
-/** The `catalog` fields the phone uses; Tet sends more. */
 /** A place kept in a Space for a thread that moves to another computer. */
 export interface TetHandoff extends TetThreadRef {
   readonly handoffId: string;
   readonly handoffFrom: TetThreadRef;
 }
 
+/** A reservation as the catalog lists it. */
+export interface TetOpenHandoff extends TetHandoff {
+  /** Epoch milliseconds. A move can still arrive later, so this alone ends nothing. */
+  readonly expires: number;
+}
+
+/** The `catalog` fields the phone uses; Tet sends more. */
 export interface TetCatalog {
   /** Moves whose end Tet does not know yet. */
-  readonly handoffs?: ReadonlyArray<TetHandoff>;
+  readonly handoffs?: ReadonlyArray<TetOpenHandoff>;
   readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
   readonly memoryRevisions?: Readonly<Record<string, number>>;
   readonly pageRevision?: string;

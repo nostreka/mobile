@@ -192,21 +192,42 @@ export function proWorkspace<
 
 export const feedVisibility = (pro: boolean) => (pro ? "showAll" : "zen");
 
-/**
- * How a reserved move ended, read from the thread it leaves. Undefined while it runs, and when
- * the thread shows no move with this reservation's ID: that says nothing about how it went.
- */
+type Reservation = {
+  readonly handoffId: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+};
+
+const isMove = (handoff: EnvironmentThreadShell["handoff"] | undefined, reservation: Reservation) =>
+  handoff?.handoffId === reservation.handoffId &&
+  handoff.environmentId === reservation.environmentId;
+
+/** How a reserved move ended, read from the thread it leaves. Undefined while that is open. */
 export function handoffArrived(
   handoff: EnvironmentThreadShell["handoff"] | undefined,
-  reservation: { readonly handoffId: string; readonly environmentId: string },
+  reservation: Reservation,
 ): boolean | undefined {
-  if (
-    handoff?.handoffId !== reservation.handoffId ||
-    handoff.environmentId !== reservation.environmentId
-  )
-    return undefined;
-  if (handoff.state === "departed") return true;
+  if (!handoff || !isMove(handoff, reservation)) return undefined;
+  if (handoff.state === "departed") return handoff.threadId === reservation.threadId;
   return handoff.state === "failed" ? false : undefined;
+}
+
+/**
+ * How a reservation ends when its thread no longer shows the move. A waiting move that went away
+ * was cancelled. An expired one is answered by the target, which knows whether the thread exists;
+ * `targetHasThread` is undefined while that computer cannot say. Undefined leaves it for later.
+ */
+export function handoffAbandoned(
+  /** The source thread as its connected computer lists it, or undefined. */
+  source: { readonly handoff?: EnvironmentThreadShell["handoff"] | undefined } | undefined,
+  reservation: Reservation & { readonly expires: number },
+  wasPending: boolean,
+  now: number,
+  targetHasThread: () => boolean | undefined,
+): boolean | undefined {
+  if (!source || isMove(source.handoff, reservation)) return undefined;
+  if (wasPending) return false;
+  return now < reservation.expires ? undefined : targetHasThread();
 }
 
 /** What keeps a thread from moving with its Space, or null. */

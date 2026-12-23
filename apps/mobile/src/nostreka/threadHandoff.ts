@@ -11,17 +11,20 @@ import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 
 import { appAtomRegistry } from "../state/atom-registry";
+import { orchestrationEnvironment } from "../state/orchestration";
 import { environmentServerConfigsAtom } from "../state/server";
+import { environmentShell } from "../state/shell";
 import { threadHandoffEnvironment } from "../state/threadHandoff";
 import { environmentThreadShells } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { handoffArrived, handoffBlock } from "./shell";
+import { handoffAbandoned, handoffArrived, handoffBlock } from "./shell";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isTetConflict,
   nostrekaTetClient as tet,
   threadSpaceId,
   type TetHandoff,
+  type TetOpenHandoff,
 } from "./tetClient";
 
 const isHandoffError = Schema.is(ThreadHandoffError);
@@ -134,21 +137,51 @@ export function useStartHandoff() {
   };
 }
 
-/** Finishes reserved moves once their thread shows the end, also those this app lost sight of. */
+/** Moves seen waiting on a connected computer. Going away from there means they were cancelled. */
+const pending = new Set<string>();
+
+function outcome(get: Atom.AtomContext, reservation: TetOpenHandoff): boolean | undefined {
+  const sourceId = EnvironmentId.make(reservation.handoffFrom.environmentId);
+  const targetId = EnvironmentId.make(reservation.environmentId);
+  const threadId = ThreadId.make(reservation.threadId);
+  const isLive = (id: EnvironmentId) => get(environmentShell.statusAtom(id)) === "live";
+  const shell = get(
+    environmentThreadShells.threadShellAtom({
+      environmentId: sourceId,
+      threadId: ThreadId.make(reservation.handoffFrom.threadId),
+    }),
+  );
+  const arrived = handoffArrived(shell?.handoff, reservation);
+  if (arrived !== undefined) return arrived;
+  const source = shell && isLive(sourceId) ? shell : undefined;
+  if (source?.handoff?.handoffId === reservation.handoffId && source.handoff.state === "pending")
+    pending.add(reservation.handoffId);
+  const now = Date.now();
+  if (now < reservation.expires) {
+    const timer = setTimeout(() => get.refreshSelf(), reservation.expires - now);
+    get.addFinalizer(() => clearTimeout(timer));
+  }
+  return handoffAbandoned(source, reservation, pending.has(reservation.handoffId), now, () => {
+    if (!isLive(targetId)) return undefined;
+    // The list on the phone leaves old and archived threads out. This asks the computer itself.
+    const titles = get(
+      orchestrationEnvironment.threadTitles({
+        environmentId: targetId,
+        input: { threadIds: [threadId] },
+      }),
+    );
+    return AsyncResult.isSuccess(titles) && !titles.waiting ? threadId in titles.value : undefined;
+  });
+}
+
+/** Finishes reserved moves once their end is certain, also those this app lost sight of. */
 export function installHandoffReservations() {
   const openHandoffs = () => tet.getSnapshot().catalog?.handoffs;
   const catalogAtom = Atom.make(openHandoffs()).pipe(Atom.keepAlive);
   const unfollow = tet.subscribe(() => appAtomRegistry.set(catalogAtom, openHandoffs()));
   const endedAtom = Atom.make((get) =>
     (get(catalogAtom) ?? []).flatMap((reservation) => {
-      const { environmentId, threadId } = reservation.handoffFrom;
-      const shell = get(
-        environmentThreadShells.threadShellAtom({
-          environmentId: EnvironmentId.make(environmentId),
-          threadId: ThreadId.make(threadId),
-        }),
-      );
-      const arrived = handoffArrived(shell?.handoff, reservation);
+      const arrived = outcome(get, reservation);
       return arrived === undefined ? [] : [{ reservation, arrived }];
     }),
   );
