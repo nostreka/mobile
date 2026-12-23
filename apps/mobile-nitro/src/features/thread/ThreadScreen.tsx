@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/peerLinks";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { onFirstKnown } from "@t3tools/client-runtime/state/new-messages";
 import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -111,6 +112,7 @@ import {
   threadEnvironment,
   threadStateAtom,
   unconfirmedEnvironmentAtom,
+  visitedThreadAtom,
   visitThread,
 } from "../../state/threads.ts";
 import { environmentPresentations } from "../../state/environments.ts";
@@ -523,9 +525,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const projectTitle =
     useAtomValue(environmentProjects.projectsAtom, selectProjectTitle) ?? params.subtitle;
 
-  useEffect(() => {
-    void visitThread(threadRef);
-  }, [threadRef]);
+  useEffect(
+    () =>
+      onFirstKnown(appAtomRegistry, visitedThreadAtom(threadRef), () => {
+        void visitThread(threadRef);
+      }),
+    [threadRef],
+  );
 
   useEffect(() => {
     if (projectId === null) return;

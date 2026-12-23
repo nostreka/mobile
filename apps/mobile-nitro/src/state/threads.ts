@@ -34,6 +34,7 @@ import {
 } from "@t3tools/contracts";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { draftModelPickMatchesThread, modelSelectionsEqual } from "@t3tools/shared/model";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -455,6 +456,23 @@ export function sendMessage(
     return result;
   });
 }
+
+const visitedThreadFamily = Atom.family((key: string) => {
+  const ref = parseScopedThreadKey(key)!;
+  return Atom.make((get): { readonly lastVisitedAt?: string | null | undefined } | null => {
+    const shell = get(environmentThreadShells.threadShellAtom(ref));
+    if (shell !== null) return shell;
+    // Only the current list says that it leaves this thread out, as it does older settled ones.
+    if (get(environmentShell.statusAtom(ref.environmentId)) !== "live") return null;
+    if (get(environmentThreadDetails.quietThreadAtom(ref)) === null) return null;
+    // The detail has the same null for never visited and for a host that records no visits.
+    const visited = get(environmentThreadDetails.lastVisitedAtAtom(ref));
+    return visited === null ? {} : { lastVisitedAt: DateTime.formatIso(visited) };
+  });
+});
+
+/** The thread with its last visit, or null until this client knows it. */
+export const visitedThreadAtom = (ref: ThreadRef) => visitedThreadFamily(scopedThreadKey(ref));
 
 /** Marks the thread seen so its row stops showing an unseen completion. */
 export function visitThread(input: {

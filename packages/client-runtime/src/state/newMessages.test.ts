@@ -1,8 +1,9 @@
 import * as DateTime from "effect/DateTime";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
 
 import type { ThreadStructure } from "./models.ts";
-import { newMessagesSince, resolveIncomingMessages } from "./newMessages.ts";
+import { newMessagesSince, onFirstKnown, resolveIncomingMessages } from "./newMessages.ts";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 
 const minute = (n: number) => DateTime.makeUnsafe(n * 60_000);
@@ -90,4 +91,23 @@ it("keeps the absence through a first page that holds only steps", () => {
   expect(newMessagesSince(resolveIncomingMessages(thread(steps)), absence, true)).toBeNull();
   const loaded = resolveIncomingMessages(thread([said("answer", "done"), ...steps]));
   expect(newMessagesSince(loaded, absence, false)?.id).toBe("answer");
+});
+
+it("takes the visit from before a cold start's own visit", () => {
+  const registry = AtomRegistry.make();
+  const thread = Atom.make<{ readonly lastVisitedAt: string } | null>(null).pipe(Atom.keepAlive);
+  const seen: string[] = [];
+  onFirstKnown(registry, thread, ({ lastVisitedAt }) => {
+    seen.push(lastVisitedAt);
+    // Recording this opening moves the time the thread carries.
+    registry.set(thread, { lastVisitedAt: "now" });
+  });
+  expect(seen).toEqual([]);
+  registry.set(thread, { lastVisitedAt: "yesterday" });
+  registry.set(thread, { lastVisitedAt: "later" });
+  expect(seen).toEqual(["yesterday"]);
+
+  onFirstKnown(registry, thread, ({ lastVisitedAt }) => seen.push(lastVisitedAt));
+  registry.set(thread, { lastVisitedAt: "next" });
+  expect(seen).toEqual(["yesterday", "later"]);
 });

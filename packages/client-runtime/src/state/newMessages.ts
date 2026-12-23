@@ -1,6 +1,7 @@
 import { isThreadMoveMessage, type MessageId, type RunId } from "@t3tools/contracts";
 import { msg, part, plural } from "gt-i18n";
 import * as DateTime from "effect/DateTime";
+import type { Atom, AtomRegistry } from "effect/reactivity";
 
 import { resolveUserMessagePresentation } from "../userMessage.ts";
 import type { ThreadStructure } from "./models.ts";
@@ -22,6 +23,47 @@ export interface ThreadAbsence {
   readonly since: number;
   /** Their return. What arrives later they watch arrive. */
   readonly until: number;
+}
+
+interface VisitedThread {
+  /** Absent from hosts that do not record visits. */
+  readonly lastVisitedAt?: string | null | undefined;
+}
+
+export function absenceUntilNow(thread: VisitedThread): ThreadAbsence | null {
+  if (thread.lastVisitedAt === undefined) return null;
+  const since = thread.lastVisitedAt === null ? 0 : Date.parse(thread.lastVisitedAt);
+  // oxlint-disable-next-line effecttsgo/global-date -- Both apps call this outside an Effect runtime.
+  return { since, until: Date.now() };
+}
+
+/**
+ * Calls back once, as soon as the thread and with it its last visit is known. A cold start opens
+ * a thread before that, and this opening may only be recorded as a visit afterwards.
+ */
+export function onFirstKnown<Thread>(
+  registry: AtomRegistry.AtomRegistry,
+  threadAtom: Atom.Atom<Thread | null>,
+  onKnown: (thread: Thread) => void,
+): () => void {
+  let known = false;
+  let unsubscribe = () => {};
+  unsubscribe = registry.subscribe(
+    threadAtom,
+    (thread) => {
+      if (known || thread === null) return;
+      known = true;
+      unsubscribe();
+      onKnown(thread);
+    },
+    { immediate: true },
+  );
+  // An answer during the subscription itself came before there was anything to end.
+  if (known) unsubscribe();
+  return () => {
+    known = true;
+    unsubscribe();
+  };
 }
 
 export interface NewMessages {

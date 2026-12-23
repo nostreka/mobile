@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  absenceUntilNow,
   type NewMessages,
   newMessagesLabel,
   newMessagesSince,
+  onFirstKnown,
   type ThreadAbsence,
 } from "@t3tools/client-runtime/state/new-messages";
 import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -13,29 +15,34 @@ import { Text, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { environmentThreadDetails, environmentThreadShells } from "../../state/threads.ts";
+import { environmentThreadDetails, visitedThreadAtom } from "../../state/threads.ts";
 import { GlassSurface } from "../../ui/GlassSurface.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 
 // Each return to the app starts one; only the last with something new matters.
-const MAX_ABSENCES = 20;
-
-/** Read before this opening marks the thread as visited. Hosts without visits give nothing. */
-function absenceBeforeOpening(ref: ScopedThreadRef): ReadonlyArray<ThreadAbsence> {
-  const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
-  if (!shell || shell.lastVisitedAt === undefined) return [];
-  const since = shell.lastVisitedAt === null ? 0 : Date.parse(shell.lastVisitedAt);
-  return [{ since, until: Date.now() }];
-}
+const MAX_RETURNS = 20;
 
 /** apps/mobile's useNewSinceVisit: what arrived while the person was away. */
 export function useNewSinceVisit(
   ref: ScopedThreadRef,
   hasMoreHistory: boolean,
 ): NewMessages | null {
-  const [absences, setAbsences] = useState(() => absenceBeforeOpening(ref));
+  // Undefined until the thread is known, which on a cold start is after this screen opens.
+  const [opening, setOpening] = useState<ThreadAbsence | null | undefined>(() => {
+    const thread = appAtomRegistry.get(visitedThreadAtom(ref));
+    return thread ? absenceUntilNow(thread) : undefined;
+  });
+  const [returns, setReturns] = useState<ReadonlyArray<ThreadAbsence>>([]);
+  const isOpeningKnown = opening !== undefined;
+  // The screen around this one records its visit on the same news, and effects run inside out.
+  useEffect(() => {
+    if (isOpeningKnown) return;
+    return onFirstKnown(appAtomRegistry, visitedThreadAtom(ref), (thread) =>
+      setOpening(absenceUntilNow(thread)),
+    );
+  }, [isOpeningKnown, ref]);
   const incoming = useAtomValue(environmentThreadDetails.incomingMessagesAtom(ref));
   useEffect(() => {
     let leftAt: number | null = null;
@@ -44,9 +51,10 @@ export function useNewSinceVisit(
       if (state !== "active" || leftAt === null) return;
       const absence = { since: leftAt, until: Date.now() };
       leftAt = null;
-      setAbsences((current) => [...current.slice(1 - MAX_ABSENCES), absence]);
+      setReturns((current) => [...current.slice(1 - MAX_RETURNS), absence]);
     });
   }, []);
+  const absences = opening ? [opening, ...returns] : returns;
   for (let index = absences.length - 1; index >= 0; index--) {
     const news = newMessagesSince(incoming, absences[index]!, hasMoreHistory);
     if (news) return news;
