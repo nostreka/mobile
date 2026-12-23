@@ -4,7 +4,7 @@ import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview
 import { msg } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
-import { View } from "nitro-ui-renderer";
+import { Text, View } from "nitro-ui-renderer";
 
 import { m as resolveNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
@@ -162,7 +162,21 @@ export function BrowserPreviewScreen(props?: {
         ),
       }}
     >
-      {tab ? (
+      {tab?.remoteBrowser ? (
+        <View
+          layout={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingLeft: 24,
+            paddingRight: 24,
+          }}
+        >
+          <Text fontSize={14} color={theme.muted} textAlign="center" numberOfLines={0}>
+            {m(msg("This tab opens in Nostreka on a computer."))}
+          </Text>
+        </View>
+      ) : tab ? (
         live ? (
           <PreviewStream
             key={`stream:${tab.tabId}`}

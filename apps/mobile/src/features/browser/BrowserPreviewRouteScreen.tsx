@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppText } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -208,7 +209,9 @@ function BrowserPreviewScreen({
         }}
       >
         {({ onScrollDirection }) =>
-          tab ? (
+          tab?.remoteBrowser ? (
+            <DesktopTabNotice />
+          ) : tab ? (
             live ? (
               <PreviewStreamWebView
                 key={`stream:${tab.tabId}`}
@@ -240,6 +243,17 @@ function BrowserPreviewScreen({
         }
       </BrowserChrome>
     </SafeAreaView>
+  );
+}
+
+function DesktopTabNotice() {
+  const gt = useGT();
+  return (
+    <View className="flex-1 items-center justify-center px-6">
+      <AppText className="text-center text-sm text-foreground-muted">
+        {gt`This tab opens in Nostreka on a computer.`}
+      </AppText>
+    </View>
   );
 }
 
