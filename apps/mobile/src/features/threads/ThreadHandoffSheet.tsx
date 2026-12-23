@@ -3,7 +3,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ThreadHandoffNewProject,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -20,7 +25,8 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { useEnvironmentQuery } from "../../state/query";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { AddedProject } from "../../nostreka/AddedProject";
+import { useHandoffBlocked, useHandoffReason, useStartHandoff } from "../../nostreka/threadHandoff";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 
 const TITLE = msg("Continue on another machine");
@@ -40,7 +46,9 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({ environmentId, input: { threadId } }),
   );
-  const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
+  const start = useStartHandoff();
+  const reasonFor = useHandoffReason();
+  const blocked = useHandoffBlocked(environmentId, threadId);
   const [picked, setPicked] = useState<EnvironmentId>();
   const [starting, setStarting] = useState<EnvironmentId | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,13 +56,22 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const outboxWaiting = useQueuedThreadKeys().has(scopedThreadKey(environmentId, threadId));
   const close = () => navigation.goBack();
 
-  const choose = async (target: EnvironmentId, projectId?: ProjectId) => {
+  const choose = async (
+    target: EnvironmentId,
+    projectId?: ProjectId,
+    addProject?: ThreadHandoffNewProject,
+  ) => {
     void Haptics.selectionAsync();
     setStarting(target);
     setError(null);
     const result = await start({
       environmentId,
-      input: { threadId, environmentId: target, ...(projectId === undefined ? {} : { projectId }) },
+      input: {
+        threadId,
+        environmentId: target,
+        ...(projectId === undefined ? {} : { projectId }),
+        ...(addProject === undefined ? {} : { addProject }),
+      },
     });
     setStarting(null);
     if (result._tag === "Success") {
@@ -74,9 +91,12 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     { environmentId, threadId },
     picked,
     needsProject,
-    starting !== null || outboxWaiting,
+    starting !== null || outboxWaiting || blocked !== null,
     chosen?.projectChoices,
   );
+  // A host that adds the project itself needs no clone from here.
+  const addProject = project.projectId === undefined ? chosen?.addProject : undefined;
+  const clone = addProject === undefined ? project.clone : undefined;
   const content = (
     <ScrollView
       className="flex-1"
@@ -95,6 +115,11 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           <T>A message is still waiting to send from this device. Send or discard it first.</T>
         </Text>
       ) : null}
+      {blocked !== null ? (
+        <Text accessibilityRole="alert" className="pt-2 text-sm text-danger-foreground">
+          {blocked}
+        </Text>
+      ) : null}
       {targets.data === null ? (
         <Text className="pt-4 text-sm text-foreground-muted">
           {targets.error ?? gt`Asking linked machines…`}
@@ -108,7 +133,8 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           const disabled =
             (option.reason !== null && !option.projectSelectionRequired) ||
             starting !== null ||
-            outboxWaiting;
+            outboxWaiting ||
+            blocked !== null;
           return (
             <Pressable
               key={option.environmentId}
@@ -127,21 +153,24 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
                   : option.label}
               </Text>
               {option.reason === null ? null : (
-                <Text className="text-xs text-foreground-muted">{option.reason}</Text>
+                <Text className="text-xs text-foreground-muted">{reasonFor(option)}</Text>
               )}
             </Pressable>
           );
         })
       )}
       {project.picker}
-      {needsProject && picked !== undefined && (project.clone || project.projectId) ? (
+      {addProject !== undefined && chosen !== undefined ? (
+        <AddedProject project={addProject} machine={chosen.label} />
+      ) : null}
+      {needsProject && picked !== undefined && (addProject || clone || project.projectId) ? (
         <Button
-          label={project.clone ? gt`Add project and move` : gt`Move`}
+          label={addProject || clone ? gt`Add project and move` : gt`Move`}
           tone="primary"
-          disabled={starting !== null || outboxWaiting}
+          disabled={starting !== null || outboxWaiting || blocked !== null}
           onPress={() => {
-            if (project.clone) project.clone();
-            else void choose(picked, project.projectId);
+            if (clone) clone();
+            else void choose(picked, project.projectId, addProject);
           }}
         />
       ) : null}

@@ -29,6 +29,7 @@ import { offeredScreens } from "./nostreka/leftOut";
 import { nostrekaTetClient } from "./nostreka/tetClient";
 import { ThreadListFilterContext } from "./state/entities";
 import { installSignInReturns } from "./nostreka/signInReturns";
+import { installHandoffReservations } from "./nostreka/threadHandoff";
 import { installHostVerifications, useThreadListFilter } from "./nostreka/useReading";
 import { nostrekaOfflineWindow } from "./nostreka/offlineWindow";
 import { installPushNotifications, push } from "./nostreka/notifications";
@@ -286,6 +287,7 @@ const appServiceDisposers = [
   installForegroundReturns(),
   installNetworkChanges(),
   installHostVerifications(),
+  installHandoffReservations(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,
     threadShellAtom: environmentThreadShells.threadShellAtom,

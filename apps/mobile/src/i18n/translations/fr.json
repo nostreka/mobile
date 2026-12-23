@@ -11359,6 +11359,12 @@
   "78258a630e2c20fe": ["Associé depuis ", ["environment"]],
   "795a90347cecb382": "Expirée. Associez-la à nouveau avec un nouveau code d’appairage.",
   "5b60debdda719afc": "Ne répond pas pour le moment.",
+  "afe1882dbca7e073": "Ce lien est en lecture seule, rien ne peut donc être déplacé par ce biais.",
+  "9ea26cfa7184f46d": "Le dossier de ce fil n’est pas un dépôt Git avec un commit, il ne peut donc pas être déplacé.",
+  "9a111e9bff55841d": "Le projet de ce fil n’y est pas encore.",
+  "7fdaf303869712b2": "Plusieurs projets y ont ce dépôt. Choisissez-en un.",
+  "1200057ad295f430": "L’ajout du projet nécessite un lien avec accès complet.",
+  "9a9db5fc12d6f163": "Choisissez le projet de destination de ce fil.",
   "03620c7b7897054d": [
     [
       "count",
@@ -13289,6 +13295,16 @@
   "c28d4acb59f3bc45": "messages en file d’attente d’envoi",
   "c222cb94d9e147e5": "régénération du titre",
   "2dc9aa6d357cd5bd": "Retirer le message de la file d’attente",
+  "1d2c7abf14acf37f": ["« ", ["project"], " » sera ajouté sur ", ["machine"], "."],
+  "6c0ec08a2f27e473": [
+    "« ",
+    ["project"],
+    " » (",
+    ["repository"],
+    ") sera ajouté sur ",
+    ["machine"],
+    "."
+  ],
   "8354df41546ca2a0": [
     [
       "term",
@@ -14854,6 +14870,12 @@
   ],
   "d8072d71df885321": "Impossible de terminer la connexion",
   "1392046079c7eb11": "Recommencez depuis Intégrations.",
+  "c3e174b8cb224854": "Tet doit être en ligne pour que ce fil puisse être déplacé.",
+  "8385d41296bbfa29": "Ce fil se trouve dans un autre Space que Personnel. Mettez à jour Nostreka AI sur son ordinateur pour le déplacer.",
+  "029209874f0cd1d8": "Le lien avec cet ordinateur a expiré.",
+  "d5844517e34fbba1": "Le Space du fil a changé. Réessayez.",
+  "ad5b5326c715e82e": "Tet n’a pas pu garder ce fil dans son Space, il n’a donc pas été déplacé. Réessayez.",
+  "5873d8bcd89ada88": "Mettez à jour Nostreka AI sur l’ordinateur où Tet s’exécute pour déplacer ce fil.",
   "08262e0f065292dc": "Impossible d’envoyer la demande à Tet",
   "d1d1a52cef61e4ec": "Standard",
   "88cafa68ab0ac340": "Complexe",
