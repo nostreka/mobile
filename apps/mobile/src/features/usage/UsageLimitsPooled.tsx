@@ -38,7 +38,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
-import { refillLabel, ResetCredits, resetLabels } from "./UsageLimitsSection";
+import { refillLabel, ResetCredits, resetLabels, useQuotaLabel } from "./UsageLimitsSection";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 
 const PACE_LABEL = {
@@ -548,7 +548,7 @@ export function UsageLimitsSection({
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly wide?: boolean;
 }) {
-  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
+  const quotaLabel = useQuotaLabel();
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
@@ -584,7 +584,6 @@ export function UsageLimitsSection({
             <View key={account.id} className="gap-1">
               <Text className="text-sm font-t3-medium text-foreground">{account.label}</Text>
               {account.windows.map((window) => {
-                const remaining = remainingPercent(window);
                 const reset = resetLabels(window, now, m);
                 return (
                   <View key={window.id} className="flex-row justify-between gap-3">
@@ -592,9 +591,7 @@ export function UsageLimitsSection({
                       {usageWindowName(window.label, m)}
                     </Text>
                     <Text className="text-sm text-foreground-muted">
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
+                      {quotaLabel(window)}
                       {reset ? ` · ${reset.compact}` : ""}
                     </Text>
                   </View>

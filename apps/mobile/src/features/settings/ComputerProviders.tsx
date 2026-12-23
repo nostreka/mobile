@@ -30,6 +30,20 @@ type Props = {
 };
 export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
   const gt = useGT();
+  function providerStatus(row: ManagedProvider) {
+    if (row.driver === "claudeAgent" && row.availability === "unavailable")
+      return gt({ context: "provider status" })`Needs setup`;
+    if (!row.enabled || row.status === "disabled")
+      return gt({ context: "provider status" })`Disabled`;
+    if (!row.installed) return gt({ context: "provider status" })`Not installed`;
+    if (row.auth.status === "unauthenticated")
+      return gt({ context: "provider status" })`Sign in required`;
+    if (row.availability === "unavailable" || row.status === "error")
+      return gt({ context: "provider status" })`Unavailable`;
+    return row.status === "ready"
+      ? gt({ context: "provider status" })`Ready`
+      : gt({ context: "provider status" })`Needs attention`;
+  }
   const query = useComputerRead(panel, async () => {
     const [providers, settings] = await Promise.all([
       panel.request("listProviders", {}),
@@ -81,6 +95,10 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
       <SignIn
         panel={panel}
         row={login}
+        restart={() => {
+          setLogin(undefined);
+          auth(login);
+        }}
         close={() => {
           setLogin(undefined);
           query.reload();
@@ -144,18 +162,7 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
             <Action
               leading={<ProviderIcon provider={row.driver} size={22} />}
               label={row.displayName}
-              description={[
-                !row.enabled
-                  ? gt`Disabled`
-                  : !row.installed
-                    ? gt`Not installed`
-                    : row.auth.status === "authenticated"
-                      ? gt`Signed in`
-                      : row.auth.status === "unauthenticated"
-                        ? gt`Signed out`
-                        : row.status,
-                row.installedVersion ?? row.version,
-              ]
+              description={[providerStatus(row), row.installedVersion ?? row.version]
                 .filter(Boolean)
                 .join(" · ")}
               detail={provider === row ? gt`Close` : gt`Manage`}
@@ -192,8 +199,27 @@ function ProviderDetails({
     instanceId,
   );
   const operation = install.data;
-  const active =
-    operation?.operationId && ["downloading", "extracting", "verifying"].includes(operation.phase);
+  const progress =
+    operation?.phase === "downloading"
+      ? gt`Downloading…`
+      : operation?.phase === "extracting"
+        ? gt`Extracting…`
+        : operation?.phase === "verifying"
+          ? gt`Verifying…`
+          : undefined;
+  const active = !!operation?.operationId && !!progress;
+  const installMessage = operation?.message;
+  const repeatsProgress =
+    active &&
+    [
+      "Downloading Codex.",
+      "Extracting Codex.",
+      "Checking Codex.",
+      "Checking the installed runtime.",
+      "Extracting the verified runtime.",
+      "Checking the downloaded runtime.",
+      "Downloading Google's official Antigravity runtime.",
+    ].includes(installMessage ?? "");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- this host exposes installation progress as snapshots
   useEffect(() => {
     if (!active) return;
@@ -236,13 +262,17 @@ function ProviderDetails({
           void run(() => panel.request("setProviderEnabled", { instanceId, enabled: value }))
         }
       />
-      {operation?.message ? (
-        <AppText className="px-4 py-2 text-foreground-muted">{operation.message}</AppText>
+      {installMessage && !repeatsProgress ? (
+        <AppText className="px-4 py-2 text-foreground-muted">
+          {installMessage === "Installation cancelled."
+            ? gt`Installation cancelled.`
+            : installMessage}
+        </AppText>
       ) : null}
       {active && operation?.operationId ? (
         <Action
           label={gt`Cancel installation`}
-          detail={operation.phase}
+          detail={progress}
           disabled={busy}
           onPress={() =>
             void run(async () => {
@@ -386,20 +416,24 @@ function AddAccount({ panel, done }: { panel: ComputerManagement; done: () => vo
 function SignIn({
   panel,
   row,
+  restart,
   close,
 }: {
   panel: ComputerManagement;
   row: ManagedProvider;
+  restart: () => void;
   close: () => void;
 }) {
   const gt = useGT();
   const { instanceId } = row;
   const [state, set] = useState<ProviderAuthState>();
-  const [failed, fail] = useState(false);
+  const [failure, fail] = useState<"expired" | "failed">();
   const [started, setStarted] = useState(false);
   const { run, busy } = useComputerAction(panel, () => {});
   const receive = useEffectEvent((event: ProviderAuthState) => {
-    set(event);
+    // A new subscription replays the previous attempt alongside the available methods.
+    const previous = !started && ["cancelled", "failed", "succeeded"].includes(event.phase);
+    set(previous ? { ...event, message: null } : event);
     if (started && event.phase === "succeeded") close();
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the host streams provider sign-in events until the channel closes
@@ -410,11 +444,11 @@ function SignIn({
       receive(event);
     });
     void panel.request("provider.auth.subscribe", { instanceId }).catch(() => {
-      if (active) fail(true);
+      if (active) fail("failed");
     });
     const timer = setTimeout(
       () => {
-        if (active) fail(true);
+        if (active) fail("expired");
       },
       Math.max(0, panel.criticalUntil - Date.now()),
     );
@@ -424,11 +458,35 @@ function SignIn({
       stop();
     };
   }, [panel, instanceId]);
+  function signInMessage(message: string) {
+    switch (message) {
+      case "Starting sign-in.":
+        return gt`Starting sign-in…`;
+      case "Complete sign-in to continue.":
+        return gt`Complete sign-in to continue.`;
+      case "Checking provider sign-in.":
+        return gt`Verifying…`;
+      case "Sign-in is in progress in another client.":
+        return gt`Sign-in is in progress on another device.`;
+      case "Sign-in cancelled.":
+        return gt`Sign-in cancelled.`;
+      case "Sign-in expired. Start again.":
+        return gt`Sign-in expired. Start again.`;
+      case "Sign-in failed. Start again.":
+        return gt`The sign-in couldn't continue. Try again.`;
+      case "Sign-in complete.":
+        return gt`Signed in`;
+      case "Signed out.":
+        return gt`Signed out`;
+      default:
+        return message;
+    }
+  }
   const flowId = state?.flowId;
   const interaction = state?.interaction;
   const ongoing = state && ["starting", "waiting", "verifying"].includes(state.phase);
   const cancel = () => {
-    if (started && ongoing && flowId && !failed)
+    if (started && ongoing && flowId && !failure)
       void run(async () => {
         await panel.request("provider.auth.cancel", { instanceId, flowId });
         close();
@@ -444,14 +502,22 @@ function SignIn({
     });
   return (
     <SettingsSection title={row.displayName}>
-      {failed ? (
-        <AppText className="p-4 text-foreground-muted">{gt`Sign in again`}</AppText>
+      {failure ? (
+        <Action
+          label={gt`Sign in again`}
+          description={
+            failure === "expired"
+              ? gt`The 30 minutes for sign-in have passed.`
+              : gt`Could not sign in`
+          }
+          onPress={restart}
+        />
       ) : !state ? (
         <AppActivityIndicator />
       ) : (
         <>
           {state.message ? (
-            <AppText className="p-4 text-foreground">{state.message}</AppText>
+            <AppText className="p-4 text-foreground">{signInMessage(state.message)}</AppText>
           ) : null}
           {!ongoing ? (
             state.methods?.length ? (
