@@ -15,10 +15,11 @@ import {
   type SpaceEntry,
   type SpaceFile,
   type SpaceListing,
+  type UploadCollision,
 } from "./spaceFiles";
 import { Action, styles } from "./TetControls";
 import { Row, useTetRead } from "./TetPage";
-import { Field } from "./TetReminderEditor";
+import { Field, Toggle } from "./TetReminderEditor";
 
 /** Larger text opens in the device's viewer instead. */
 export const INLINE_TEXT_BYTES = 1024 * 1024;
@@ -63,6 +64,53 @@ export function useFileDetails() {
       ...(entry.dataless ? [gt`Cloud only`] : []),
     ].join(" · ");
   };
+}
+
+export function ReplaceFiles({
+  entries,
+  finish,
+}: {
+  entries: readonly UploadCollision[];
+  finish: (selected: ReadonlySet<UploadCollision>) => void;
+}) {
+  const gt = useGT();
+  const details = useFileDetails();
+  const [selected, setSelected] = useState<ReadonlySet<UploadCollision>>(new Set());
+  const skip = () => finish(new Set());
+  return (
+    <FileSheet title={gt`Files already exist`} onClose={skip}>
+      <View style={styles.buttons}>
+        <Action label={gt`Skip all`} onPress={skip} />
+        <Action
+          label={gt`Replace selected`}
+          disabled={!selected.size}
+          onPress={() => finish(selected)}
+        />
+      </View>
+      {entries.length > 1 ? (
+        <Toggle
+          label={gt`Select all`}
+          value={selected.size === entries.length}
+          disabled={false}
+          onChange={(all) => setSelected(new Set(all ? entries : []))}
+        />
+      ) : null}
+      {entries.map((item) => (
+        <Toggle
+          key={item.picked.uri}
+          label={`${item.entry.path}\n${details(item.entry)}`}
+          value={selected.has(item)}
+          disabled={false}
+          onChange={(checked) => {
+            const next = new Set(selected);
+            if (checked) next.add(item);
+            else next.delete(item);
+            setSelected(next);
+          }}
+        />
+      ))}
+    </FileSheet>
+  );
 }
 
 /** Stays open until the file is confirmed, so a refused name never costs the text. */

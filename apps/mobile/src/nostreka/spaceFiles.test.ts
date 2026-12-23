@@ -1,11 +1,18 @@
 import { expect, it, vi } from "vite-plus/test";
 
 import { StorageError } from "./connect/storage";
-import { downloadSpaceFile, saveTargets, uploadSpaceFile, type SpaceFiles } from "./spaceFiles";
+import {
+  downloadSpaceFile,
+  saveTargets,
+  uploadPickedFiles,
+  uploadSpaceFile,
+  type SpaceFiles,
+} from "./spaceFiles";
 
-function makeFiles(call: (action: string) => unknown): SpaceFiles {
+function makeFiles(call: (action: string, params: Record<string, unknown>) => unknown): SpaceFiles {
   return {
-    call: (async (action: string) => call(action)) as SpaceFiles["call"],
+    call: (async (action: string, params: Record<string, unknown>) =>
+      call(action, params)) as SpaceFiles["call"],
     downloadChunk: vi.fn(),
     uploadChunk: async ({ offset, bytes }) => ({ offset: offset + bytes.length }),
   };
@@ -54,4 +61,63 @@ it("reports a file as saved when the cancel or a lost answer came during its com
     revisionId: "r1",
   });
   expect(actions).toEqual(["uploadStart", "uploadCommit", "uploadCommit"]);
+});
+
+it("keeps a second edit made while choosing replacements without losing the rest of the batch", async () => {
+  const disk = new Map(
+    ["first", "second", "skip", "cloud"].map((name) => [`docs/${name}`, "original"]),
+  );
+  const conflict = () => new StorageError({ status: 409, message: "File changed." });
+  const bases = new Map<string, unknown>();
+  const files = makeFiles((action, params) => {
+    const path = String(params.path ?? params.uploadId);
+    if (action === "stat")
+      return { kind: "file", path, revisionId: disk.get(path), dataless: path === "docs/cloud" };
+    if (action === "uploadStart") {
+      if (params.baseRevisionId === null && disk.has(path)) throw conflict();
+      bases.set(path, params.baseRevisionId);
+      return { uploadId: path };
+    }
+    if (action === "uploadCommit") {
+      if (bases.get(path) !== (disk.get(path) ?? null)) throw conflict();
+      disk.set(path, "uploaded");
+      return { path, revisionId: "uploaded" };
+    }
+  });
+  const picked = ["first", "second", "skip", "cloud", "new"].map((name) => ({ name, uri: name }));
+  const result = await uploadPickedFiles(
+    files,
+    "docs",
+    picked,
+    new AbortController().signal,
+    () => {},
+    async (entries) => {
+      expect(disk.get("docs/new")).toBe("uploaded");
+      expect(entries.map(({ entry }) => entry.path)).toEqual([
+        "docs/first",
+        "docs/second",
+        "docs/skip",
+      ]);
+      disk.set("docs/first", "newer");
+      return new Set(entries.slice(0, 2));
+    },
+    (host, path, _uri, signal, progress, base) =>
+      uploadSpaceFile(
+        host,
+        path,
+        { size: 0, sha256: "digest", read: async () => new Uint8Array() },
+        signal,
+        progress,
+        base,
+      ),
+  );
+  expect(result).toMatchObject({
+    uploaded: 2,
+    skipped: 2,
+    changed: ["docs/first"],
+    failed: [],
+    remaining: 0,
+  });
+  expect(disk.get("docs/first")).toBe("newer");
+  expect(disk.get("docs/second")).toBe("uploaded");
 });
