@@ -729,7 +729,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
       ) : sheet?.kind === "text" ? (
         <FileSheet title={sheet.name} onClose={() => setSheet(null)}>
           {sheet.text ? (
-            <TetMarkdown text={sheet.text} />
+            <TetMarkdown text={sheet.text} {...(path ? {} : { spaceId })} />
           ) : (
             <Text style={{ color: colors.muted }}>{gt`Empty file`}</Text>
           )}

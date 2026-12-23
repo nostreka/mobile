@@ -10,7 +10,7 @@ import {
   type ResolvedSharePayload,
   type SharePayload,
 } from "expo-sharing";
-import { type M, getMessages, msg } from "gt-react-native";
+import { type M, getMessages, msg, part, plural } from "gt-react-native";
 import { Atom } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -25,10 +25,15 @@ import {
 } from "./incoming-share-model";
 import { createIncomingSharePayloadReader } from "./incoming-share-native";
 import { IncomingShareInbox } from "./incoming-share-inbox";
-import { persistComposerAttachmentFile } from "../../lib/composerImages";
+import {
+  persistComposerAttachmentFile,
+  removePersistedComposerAttachmentFile,
+} from "../../lib/composerImages";
 import { subscribeAppActive } from "../../lib/appState";
 import { coalescedRun } from "../../lib/coalescedRun";
 import { rootNavigationRef } from "../../lib/rootNavigation";
+import { nostrekaConnectSession } from "../../nostreka/connectSession";
+import { nostrekaTetClient } from "../../nostreka/tetClient";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { isDraftThreadRoute } from "../threads/thread-route-state";
 import { makeIncomingShareImports } from "../threads/incomingShareImport";
@@ -306,6 +311,101 @@ const refreshIncomingShares = coalescedRun(async () => {
   }
 });
 
+/** The share the person was asked about. `open` until it may go to a thread. */
+let choice: { readonly id: string; readonly open: boolean } | null = null;
+
+async function discardShare({ id, attachments }: IncomingShareDraft) {
+  await consumeShare(id);
+  for (const { fileUri } of attachments)
+    if (fileUri) await removePersistedComposerAttachmentFile(fileUri);
+}
+
+async function addShareToTet(share: IncomingShareDraft) {
+  const m = await getMessages();
+  try {
+    const skipped = await nostrekaTetClient.shareIntoDraft(share);
+    rootNavigationRef.dispatch(selectWorkspaceDetail({ name: "Tet", params: undefined }));
+    // The draft now owns the other files.
+    await discardShare({ ...share, attachments: skipped });
+    const count = skipped.length;
+    const warnings = [
+      ...share.warnings,
+      ...(count
+        ? [
+            m(
+              msg`${plural(
+                { count },
+                {
+                  one: part`${{ count }} shared file was skipped because this draft reached the attachment limit.`,
+                  other: part`${{ count }} shared files were skipped because this draft reached the attachment limit.`,
+                },
+              )}`,
+            ),
+          ]
+        : []),
+    ];
+    if (warnings.length)
+      Dialog.alert(m(msg("Some shared content was skipped")), warnings.join("\n"));
+  } catch (error) {
+    Dialog.alert(
+      m(msg("Could not import shared content")),
+      error instanceof Error
+        ? (errorDisplayMessage(error, m) ?? error.message)
+        : m(msg("The shared content could not be saved.")),
+      [
+        { text: m(msg("Dismiss")), style: "cancel" },
+        { text: m(msg("Retry")), onPress: () => void addShareToTet(share) },
+      ],
+    );
+  }
+}
+
+async function askForDestination(share: IncomingShareDraft) {
+  const m = await getMessages();
+  Dialog.alert(
+    m(msg("Where should this go?")),
+    undefined,
+    [
+      { text: m(msg("Message to Tet")), onPress: () => void addShareToTet(share) },
+      {
+        text: m(msg("New thread")),
+        onPress: () => {
+          choice = { id: share.id, open: false };
+          presentPendingIncomingShare();
+        },
+      },
+      {
+        text: m(msg("Cancel")),
+        style: "cancel",
+        onPress: () =>
+          void discardShare(share).catch((error) => {
+            console.warn("[incoming-share] could not discard a cancelled share", error);
+          }),
+      },
+    ],
+    {
+      cancelable: false,
+      // Another dialog took its place, so the question comes back later.
+      onDismiss: () => {
+        choice = null;
+      },
+    },
+  );
+}
+
+/** Whether the person still has to choose between Tet and a thread. Asks at most once. */
+function awaitsDestination(): boolean {
+  const share = snapshot.drafts[0];
+  if (choice?.id !== share?.id) choice = null;
+  // A share with a destination was already on its way into a thread.
+  if (!share || share.destination) return false;
+  if (!choice && nostrekaTetClient.getSnapshot().grant !== "none") {
+    choice = { id: share.id, open: true };
+    void askForDestination(share);
+  }
+  return choice?.open === true;
+}
+
 /**
  * Opens the oldest pending share as a new-task draft unless the user already
  * dismissed it. Runs whenever the inbox or the root navigation state changes.
@@ -314,6 +414,8 @@ export function presentPendingIncomingShare(): void {
   if (!rootNavigationRef.isReady()) return;
   const state = rootNavigationRef.getRootState();
   if (!state) return;
+  // The saved profile says whether this phone has Tet; it loads right after launch.
+  if (nostrekaConnectSession.getSnapshot().phase === "idle" || awaitsDestination()) return;
   const route = state.routes[state.index];
   if (route && isDraftThreadRoute(route)) handPendingShareToOpenDraft(route);
   const transition = transitionIncomingSharePresentation(presentation, {
@@ -333,9 +435,18 @@ export function presentPendingIncomingShare(): void {
 /** App-lifetime: loads the inbox and re-ingests native handoffs on every resume. */
 export function startIncomingShareInbox(): () => void {
   void refreshIncomingShares();
-  return receiveSharingEnabled()
+  const stopWaiting = nostrekaConnectSession.subscribe(({ phase }) => {
+    if (phase === "idle") return;
+    stopWaiting();
+    presentPendingIncomingShare();
+  });
+  const stopRefreshing = receiveSharingEnabled()
     ? subscribeAppActive(() => void refreshIncomingShares())
     : () => {};
+  return () => {
+    stopWaiting();
+    stopRefreshing();
+  };
 }
 
 async function consumeShare(shareId: string) {

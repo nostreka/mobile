@@ -78,7 +78,8 @@ export function ComposerEditor({
   const m = useMessages();
   const gt = useGT();
   const draft = useComposerDraft(draftKey ?? null);
-  const readResetGeneration = useComposerDraftResetGeneration(draftKey ?? null);
+  const readDraftResetGeneration = useComposerDraftResetGeneration(draftKey ?? null);
+  const readResetGeneration = props.readResetGeneration ?? readDraftResetGeneration;
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const preferredEnterBehavior = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value.composerEnterBehavior
