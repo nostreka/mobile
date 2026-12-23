@@ -6,6 +6,7 @@ import {
   initialFields,
   signInIntegration,
   submittedFields,
+  toggledSpace,
   type IntegrationCall,
   type IntegrationField,
   type SignInServices,
@@ -32,9 +33,13 @@ it("does not send back a Space removed on the computer when the person never tou
   expect(editedSpaces(["personal"], {})).toEqual({ chosen: ["personal"], update: {} });
   expect(editedSpaces(["personal"], { home: true })).toEqual({
     chosen: ["personal", "home"],
-    update: { spaces: ["personal", "home"] },
+    update: { spaces: ["personal", "home"], base: { spaces: ["personal"] } },
   });
   expect(editedSpaces(["personal"], { work: false }).update).toEqual({});
+  // Switched off and on again before the computer removed it.
+  const both = ["personal", "work"];
+  const edits = toggledSpace(both, toggledSpace(both, {}, "work", false), "work", true);
+  expect(editedSpaces(["personal"], edits).update).toEqual({});
 });
 
 it("finishes its own sign-in once, also after a restart, and only at the exact address", async () => {

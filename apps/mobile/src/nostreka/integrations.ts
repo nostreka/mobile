@@ -46,6 +46,13 @@ export interface Integration {
   readonly setup?: boolean;
   readonly status: { readonly state: IntegrationState; readonly detail?: string };
   readonly revision: string;
+  /** The part of `revision` that ignores permissions. An older home has only `revision`. */
+  readonly connection?: string;
+}
+
+/** What an update answers. `conflicts` names permissions another client changed first; those stay. */
+export interface UpdatedIntegration extends Integration {
+  readonly conflicts?: ReadonlyArray<{ readonly field: string; readonly name?: string }>;
 }
 
 export interface IntegrationList {
@@ -127,6 +134,7 @@ export const fieldsComplete = (
 /**
  * The person's own changes to an integration's Spaces, on top of what the home says now. Without
  * one, `update` is empty: sending the shown Spaces back could restore access removed elsewhere.
+ * `base` lets the home tell the change from a copy when its Spaces have moved on since.
  */
 export function editedSpaces(
   current: ReadonlyArray<string>,
@@ -141,7 +149,18 @@ export function editedSpaces(
     else chosen.delete(id);
   }
   const spaces = Array.from(chosen);
-  return { chosen: spaces, update: changed ? { spaces } : {} };
+  return { chosen: spaces, update: changed ? { spaces, base: { spaces: current } } : {} };
+}
+
+/** Switching a Space back to what the home says is no change, so it must not outlive a later removal. */
+export function toggledSpace(
+  current: ReadonlyArray<string>,
+  edits: Readonly<Record<string, boolean>>,
+  id: string,
+  on: boolean,
+) {
+  const { [id]: _, ...rest } = edits;
+  return current.includes(id) === on ? rest : { ...rest, [id]: on };
 }
 
 /** Lets a sign-in finish after the system closed the app. Never holds a code or a token. */

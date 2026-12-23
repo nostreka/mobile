@@ -20,12 +20,14 @@ import {
   OAUTH_REDIRECT_URI,
   signInIntegration,
   submittedFields,
+  toggledSpace,
   type FieldValues,
   type Integration,
   type IntegrationField,
   type IntegrationList,
   type IntegrationSource,
   type RegistryServer,
+  type UpdatedIntegration,
 } from "./integrations";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
@@ -317,8 +319,13 @@ export function TetIntegrationScreen({ route }: StaticScreenProps<{ id: string }
       {data && entry ? (
         <>
           <Connection entry={entry} builtins={data.builtins} reload={reload} />
-          {/* A new revision replaces the form, and with it anything typed into a secret field. */}
-          <Settings key={entry.revision} entry={entry} list={data} reload={reload} />
+          {/* A new connection replaces the form, and with it anything typed into a secret field. */}
+          <Settings
+            key={entry.connection ?? entry.revision}
+            entry={entry}
+            list={data}
+            reload={reload}
+          />
         </>
       ) : null}
     </TetPage>
@@ -513,6 +520,7 @@ function Settings({
   const current = answer?.to === entry ? answer.spaces : entry.spaces;
   const { chosen, update: spacesUpdate } = editedSpaces(current, edits);
   const [saved, setSaved] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const catalogItem = list.catalog.find((item) => item.id === entry.catalogId);
   const takesToken = !managed && !kind && (source !== "catalog" || !!catalogItem?.auth?.token);
   // An archived Space stays listed while it is chosen, so saving never drops it unseen.
@@ -529,6 +537,7 @@ function Settings({
       ...(token ? { token } : {}),
     };
     setSaved(false);
+    setConflict(false);
     setToken("");
     setValues({
       ...values,
@@ -538,7 +547,8 @@ function Settings({
     });
     setSaved(
       await run(async () => {
-        const { spaces } = await callIntegrations<Integration>(update);
+        const { spaces, conflicts } = await callIntegrations<UpdatedIntegration>(update);
+        setConflict(!!conflicts?.length);
         setAnswer({ to: entry, spaces });
         setEdits({});
       }),
@@ -562,7 +572,7 @@ function Settings({
             disabled={managed || busy}
             onChange={(on) => {
               setSaved(false);
-              setEdits({ ...edits, [space.id]: on });
+              setEdits(toggledSpace(current, edits, space.id, on));
             }}
           />
         ))}
@@ -593,7 +603,11 @@ function Settings({
           {chosen.length ? null : (
             <Text style={{ color: colors.question }}>{gt`Select at least one Space.`}</Text>
           )}
-          {saved ? (
+          {conflict ? (
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.question }}>
+              {gt`Spaces were also changed on another device, so that choice stays. Your other changes are saved.`}
+            </Text>
+          ) : saved ? (
             <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
               {gt({ context: "confirmation after a setting was saved" })`Saved`}
             </Text>
