@@ -49,6 +49,7 @@ import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
 import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
 import { TetAvatar } from "./TetAvatar";
 import { TetDecision } from "./TetDecision";
+import { SpaceProjectsSheet } from "./TetProject";
 import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
 import {
@@ -210,7 +211,8 @@ export function Timeline({
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const [scope, setScope] = useState<SearchScope>("threads");
-  const { spaces, spaceOf, isPrivate } = useThreadSpaces();
+  const { spaces, projects, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } =
+    useThreadSpaces();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   // Widens one search; the list keeps its filter.
   const [everywhere, setEverywhere] = useState(false);
@@ -237,10 +239,13 @@ export function Timeline({
     search === null ? filter : "all",
     shownState,
     isPrivate,
-    tetWaiting(tet, now).filter((item) => !spaceIds.length || spaceIds.includes(item.spaceId)),
+    tetWaiting(tet, now).filter(
+      (item) => !spaceIds.length || spaceIds.includes(owningSpaceOf(item.spaceId)),
+    ),
   );
   const navigation = useNavigation();
   const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
+  const [showingProjects, setShowingProjects] = useState(false);
   const openWaiting = (item: TetWaitingItem) => {
     if (item.kind === "decision") {
       setDecision(item);
@@ -354,6 +359,7 @@ export function Timeline({
   const openFiles = (spaceId: string) => navigation.navigate("SpaceFiles", { spaceId });
   const openProject = (spaceId: string) => navigation.navigate("TetProject", { spaceId });
   const withProject = spaces.filter((space) => space.kataProject);
+  const onlySpaceProjects = onlySpace ? projectsOf(onlySpace.id) : [];
   const spaceMenu: AppBarMenuItem[] = [
     {
       id: "all",
@@ -382,20 +388,29 @@ export function Timeline({
         onPress: () => openFiles(space.id),
       })),
     },
-    ...(withProject.length
+    ...(projects.length
       ? [
           {
-            id: "project",
-            title: gt`Tasks and documents`,
+            id: "projects",
+            title: gt`Projects`,
             icon: "doc.text",
-            items: withProject.map((space) => ({
-              id: `project:${space.id}`,
-              title: space.name ?? space.id,
-              onPress: () => openProject(space.id),
-            })),
+            onPress: () => setShowingProjects(true),
           },
         ]
-      : []),
+      : withProject.length
+        ? [
+            {
+              id: "project",
+              title: gt`Tasks and documents`,
+              icon: "doc.text",
+              items: withProject.map((space) => ({
+                id: `project:${space.id}`,
+                title: space.name ?? space.id,
+                onPress: () => openProject(space.id),
+              })),
+            },
+          ]
+        : []),
   ];
   const closeSearch = () => {
     setSearch(null);
@@ -670,7 +685,13 @@ export function Timeline({
                         label={gt`Files`}
                         onPress={() => openFiles(onlySpace.id)}
                       />
-                      {onlySpace.kataProject ? (
+                      {onlySpaceProjects.length ? (
+                        <SpaceLink
+                          icon="doc.text"
+                          label={gt`Projects`}
+                          onPress={() => openProject(onlySpace.id)}
+                        />
+                      ) : onlySpace.kataProject ? (
                         <SpaceLink
                           icon="doc.text"
                           label={gt`Tasks and documents`}
@@ -687,9 +708,7 @@ export function Timeline({
                           key={item.id}
                           item={item}
                           space={
-                            item.spaceId === "personal"
-                              ? undefined
-                              : spaces.find((space) => space.id === item.spaceId)?.name
+                            item.spaceId === "personal" ? undefined : findSpace(item.spaceId)?.name
                           }
                           onOpen={() => openWaiting(item)}
                         />
@@ -827,6 +846,7 @@ export function Timeline({
         </Pressable>
       </View>
       {decision ? <TetDecision {...decision} onClose={() => setDecision(null)} /> : null}
+      {showingProjects ? <SpaceProjectsSheet onClose={() => setShowingProjects(false)} /> : null}
     </View>
   );
 }

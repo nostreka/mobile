@@ -8,8 +8,10 @@ import {
 } from "./connect/storage";
 import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
 import {
+  isSpace,
   isTetCallError,
   nostrekaTetClient,
+  owningSpaceId,
   type NostrekaTetClient,
   type TetCatalog,
   type TetThreadRef,
@@ -378,15 +380,17 @@ export function saveTargets(
   catalog: Pick<TetCatalog, "spaces" | "assignments"> | null,
   source: SaveSource,
 ) {
-  const own =
+  const rawOwn =
     typeof source === "string"
       ? source
       : catalog?.assignments?.find(
           ({ ref }) =>
             ref.environmentId === source.environmentId && ref.threadId === source.threadId,
         )?.spaceId;
+  const ownEntry = rawOwn ? catalog?.spaces.find((space) => space.id === rawOwn) : undefined;
+  const own = ownEntry ? owningSpaceId(ownEntry) : rawOwn;
   const spaces = (catalog?.spaces ?? [])
-    .filter((space) => !space.archived)
+    .filter((space) => isSpace(space) && !space.archived)
     .sort((a, b) => Number(b.id === own) - Number(a.id === own));
   const [only] = spaces;
   return { spaces, automatic: spaces.length === 1 && only?.id === own ? only : undefined };

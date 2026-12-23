@@ -47,6 +47,7 @@ import { Action, styles } from "./TetControls";
 import { TetMarkdown } from "./TetMessage";
 import { TetFrame, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet } from "./tetClient";
+import { useThreadSpaces } from "./useReading";
 
 async function pickPhotos(): Promise<PickedFile[]> {
   const picker = await import("expo-image-picker");
@@ -152,7 +153,9 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { projectsOf } = useThreadSpaces();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
+  const childProjects = path ? [] : projectsOf(spaceId);
   const spaceName = displaySpaceName(space, gt) ?? gt`Files`;
   const read = useCallback(
     async (signal: AbortSignal) =>
@@ -503,6 +506,14 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
                     </View>
                   );
                 })}
+              </View>
+            ) : null}
+            {childProjects.length ? (
+              <View style={{ alignItems: "flex-start", marginStart: -8 }}>
+                <Action
+                  label={gt`Projects`}
+                  onPress={() => navigation.navigate("TetProject", { spaceId })}
+                />
               </View>
             ) : null}
             {data ? (

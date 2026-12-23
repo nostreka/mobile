@@ -18,7 +18,7 @@ import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
 import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
-import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
+import { isSpace, nostrekaTetClient, owningSpaceId, type TetThreadRef } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
 export function useOfflineWindow() {
@@ -70,7 +70,8 @@ export function useThreadSpaces() {
     catalog?.spaces.map((space) =>
       space.id === "personal" ? { ...space, name: displaySpaceName(space, gt) ?? space.id } : space,
     ) ?? [];
-  const spaces = all.filter((space) => !space.archived);
+  const spaces = all.filter((space) => isSpace(space) && !space.archived);
+  const projects = all.filter((space) => !isSpace(space) && !space.archived);
   const byId = new Map(all.map((space) => [space.id, space]));
   const placement = new Map(
     catalog?.assignments?.map(({ ref, spaceId }) => [
@@ -83,6 +84,13 @@ export function useThreadSpaces() {
   );
   return {
     spaces,
+    projects,
+    projectsOf: (spaceId: string) => projects.filter((project) => project.parentId === spaceId),
+    findSpace: (id: string) => byId.get(id),
+    owningSpaceOf: (id: string) => {
+      const entry = byId.get(id);
+      return entry ? owningSpaceId(entry) : id;
+    },
     spaceOf: (environmentId: string, threadId: string) =>
       byId.get(placement.get(placementKey(environmentId, threadId)) ?? "personal"),
     isPrivate: (environmentId: string, threadId: string) =>

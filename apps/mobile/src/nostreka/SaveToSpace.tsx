@@ -17,11 +17,11 @@ import {
   type SpaceSave,
 } from "./spaceFiles";
 import { Action } from "./TetControls";
-import { nostrekaTetClient as tet, type TetSpace } from "./tetClient";
+import { isSpace, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 
 const canSave = () => {
   const { grant, catalog } = tet.getSnapshot();
-  return grant === "online" && !!catalog?.spaces.some((space) => !space.archived);
+  return grant === "online" && !!catalog?.spaces.some((space) => isSpace(space) && !space.archived);
 };
 
 /** Puts a reply or one of its attachments into a Space's files. */

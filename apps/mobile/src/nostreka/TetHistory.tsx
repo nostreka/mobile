@@ -13,7 +13,12 @@ import { useLandscapeColors } from "./Landscape";
 import { Action } from "./TetControls";
 import { TetFile } from "./TetAttachment";
 import { TetPage, useTetRead } from "./TetPage";
-import { nostrekaTetClient as tet, type TetThreadRef, type TetContactPage } from "./tetClient";
+import {
+  nostrekaTetClient as tet,
+  owningSpaceId,
+  type TetThreadRef,
+  type TetContactPage,
+} from "./tetClient";
 import { useThreadSpaces } from "./useReading";
 
 export type PassageRef = TetThreadRef & { source: string; messageId?: string };
@@ -230,9 +235,11 @@ export function HistorySearch({
     return catalog?.spaces.find((space) => space.id === id);
   };
   const filtered = scope === "history" && spaceIds.length > 0;
-  const hits = (result?.hits ?? []).filter(
-    ({ ref }) => !filtered || spaceIds.includes(spaceOfHit(ref)?.id ?? ""),
-  );
+  const hits = (result?.hits ?? []).filter(({ ref }) => {
+    if (!filtered) return true;
+    const space = spaceOfHit(ref);
+    return space !== undefined && spaceIds.includes(owningSpaceId(space));
+  });
   const message =
     grant !== "online"
       ? grant === "none"
