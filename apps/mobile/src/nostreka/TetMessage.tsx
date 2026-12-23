@@ -294,18 +294,26 @@ export function TetMessage({
       <View
         style={{
           alignSelf: "flex-end",
+          alignItems: "flex-end",
           maxWidth: "92%",
           gap: 5,
-          marginBottom: 18,
-          paddingVertical: 11,
-          paddingHorizontal: 14,
-          borderRadius: 19,
-          borderBottomRightRadius: 4,
-          backgroundColor: colors.bubble,
+          marginBottom: 14,
         }}
       >
-        {text ? <TetMarkdown text={text} user /> : null}
         {attachments}
+        {text ? (
+          <View
+            style={{
+              paddingVertical: 11,
+              paddingHorizontal: 14,
+              borderRadius: 19,
+              borderBottomRightRadius: 4,
+              backgroundColor: colors.bubble,
+            }}
+          >
+            <TetMarkdown text={text} user bubble />
+          </View>
+        ) : null}
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <TetTime at={createdAt} />
           {text ? <TetSave text={text} /> : null}

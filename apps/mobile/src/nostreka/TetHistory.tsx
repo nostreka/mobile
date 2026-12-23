@@ -81,7 +81,7 @@ export function TetHistoryScreen({ route }: StaticScreenProps<{ ref: PassageRef 
                 padding: 12,
                 borderRadius: 12,
                 gap: 6,
-                backgroundColor: i === 0 ? colors.bubble : colors.quiet,
+                backgroundColor: i === 0 ? colors.surface : colors.quiet,
               }}
             >
               <Text style={{ color: colors.muted }}>

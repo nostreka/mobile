@@ -32,6 +32,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
+import { useLandscapeColors } from "../../nostreka/Landscape";
 import { useEnvironments } from "../../state/environments";
 import {
   buildThreadFeed,
@@ -158,6 +159,7 @@ function LinkedThreadEntry(props: {
 }) {
   const { entry } = props;
   const styles = useMarkdownPreviewStyles();
+  const colors = useLandscapeColors();
   if (entry.type === "activity-group") {
     return (
       <View className="gap-1.5">
@@ -173,8 +175,11 @@ function LinkedThreadEntry(props: {
   }
   if (entry.type !== "message" || entry.message.text.trim() === "") return null;
   return entry.message.role === "user" ? (
-    <View className="max-w-[88%] self-end rounded-2xl bg-user-bubble px-3.5 py-2.5">
-      <Text selectable className="text-sm text-user-bubble-foreground">
+    <View
+      className="max-w-[88%] self-end rounded-2xl px-3.5 py-2.5"
+      style={{ backgroundColor: colors.bubble }}
+    >
+      <Text selectable className="text-sm" style={{ color: colors.bubbleText }}>
         {entry.message.text}
       </Text>
     </View>
