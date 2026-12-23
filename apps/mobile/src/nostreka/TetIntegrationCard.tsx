@@ -1,7 +1,7 @@
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { Button } from "../components/ui/Button";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
@@ -18,6 +18,9 @@ function addresses(value: unknown) {
 function MailDraft({ args }: Pick<TetIntegrationAction, "args">) {
   const gt = useGT();
   const colors = useLandscapeColors();
+  const [expanded, setExpanded] = useState(false);
+  const [height, setHeight] = useState(0);
+  const limit = 8 * Math.ceil(21 * useWindowDimensions().fontScale);
   const files = Array.isArray(args.attachments)
     ? args.attachments
         .map(({ name, size }) =>
@@ -48,26 +51,34 @@ function MailDraft({ args }: Pick<TetIntegrationAction, "args">) {
           </Text>
         ) : null,
       )}
-      {typeof args.htmlText === "string" ? (
-        <Text style={{ color: colors.question }}>{gt`The HTML version has different text.`}</Text>
-      ) : null}
-      <ScrollView
-        nestedScrollEnabled
-        style={{ maxHeight: 260, borderTopWidth: 1, borderTopColor: colors.rim }}
-        contentContainerStyle={{ paddingTop: 10, gap: 8 }}
-      >
-        <Text selectable style={{ color: colors.text, lineHeight: 21 }}>
-          {String(args.body)}
-        </Text>
-        {typeof args.htmlText === "string" ? (
-          <>
-            <Text style={{ color: colors.muted }}>HTML</Text>
-            <Text selectable style={{ color: colors.text, lineHeight: 21 }}>
-              {args.htmlText}
-            </Text>
-          </>
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.rim, paddingTop: 10 }}>
+        <View style={{ maxHeight: expanded ? undefined : limit, overflow: "hidden" }}>
+          <Text
+            selectable
+            style={{ color: colors.text, lineHeight: 21, flexShrink: 0 }}
+            onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+          >
+            {String(args.body)}
+            {typeof args.htmlText === "string" ? (
+              <Text>
+                {"\n\n"}
+                <Text
+                  style={{ color: colors.question }}
+                >{gt`The HTML version has different text.`}</Text>
+                {"\n"}
+                {args.htmlText}
+              </Text>
+            ) : null}
+          </Text>
+        </View>
+        {!expanded && height > limit ? (
+          <Button
+            tone="text"
+            label={gt({ context: "expand the whole email draft" })`Show all`}
+            onPress={() => setExpanded(true)}
+          />
         ) : null}
-      </ScrollView>
+      </View>
     </View>
   );
 }

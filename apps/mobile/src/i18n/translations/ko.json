@@ -13863,6 +13863,7 @@
   "ec4b4abd029af2c2": "제목",
   "371db896212995e8": "제목 없음",
   "c2558596c7090c1e": "HTML 버전의 본문이 다릅니다.",
+  "fea020e342862b99": "전체 보기",
   "02f197645a3b43fa": "불완전한 기록",
   "a6ad4bd4a7fdbbef": "위치",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",

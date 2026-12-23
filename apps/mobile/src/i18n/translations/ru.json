@@ -15586,6 +15586,7 @@
   "ec4b4abd029af2c2": "Тема",
   "371db896212995e8": "Без темы",
   "c2558596c7090c1e": "Текст HTML-версии отличается.",
+  "fea020e342862b99": "Показать полностью",
   "02f197645a3b43fa": "Неполная история",
   "a6ad4bd4a7fdbbef": "Расположения",
   "0fa173347d0b3d21": "On a Mac, clone new worktrees from a checkout cached in the Nostreka AI home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
