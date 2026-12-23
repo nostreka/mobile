@@ -254,7 +254,7 @@ async function mobileFleet() {
     services: ["host"],
   }));
   const routes: Record<string, unknown>[] = [];
-  const faults = { offline: false, revoke: false };
+  const faults = { offline: false, revoke: false, loseWriteReply: false };
   let writes = 0;
   let box: string | undefined;
   const relay = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
@@ -264,6 +264,7 @@ async function mobileFleet() {
       case `${origin}/v1/vault`:
         if (body.box) writes++;
         box = body.box ?? box;
+        if (body.box && faults.loseWriteReply) throw new Error("Lost vault reply");
         return Response.json({ box });
       case `${origin}/v1/revoke`: {
         if (faults.revoke) return new Response(null, { status: 503 });
@@ -433,6 +434,47 @@ it("retries a failed peer withdrawal in both directions with a new passphrase ch
   expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: false, retry: false });
   expect(await phone.mobilePeer(hosts[1]!.id, signal)).toMatchObject({ choice: true, alone: true });
   expect(phone.authorized).toBe(false);
+});
+
+it("keeps retry visible while a withdrawal prevents one direction from linking again", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, signal, phrase, routes } = lab;
+  const id = hosts[0]!.id;
+  const other = hosts[1]!.id;
+  await phone.resumeMobile(hosts);
+  await phone.changeMobilePeer(other, phrase, undefined, async () => true, signal);
+  await phone.changeMobilePeer(id, phrase, undefined, async () => false, signal);
+  routes.push({ service: "peer", host: other, device: id, pending: true });
+  await phone.changeMobilePeer(id, phrase, { seen: false, enabled: true }, vi.fn(), signal);
+  expect(routes).toHaveLength(2);
+  expect(routes[1]).toMatchObject({ host: id, device: other });
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: true, retry: true });
+  routes.shift();
+  await phone.changeMobilePeer(id, phrase, { seen: true, enabled: true }, vi.fn(), signal);
+  expect(routes).toHaveLength(2);
+  expect(routes[1]).toMatchObject({ host: other, device: id });
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: true, retry: false });
+  expect(lab.writes).toBe(4);
+});
+
+it("offers to finish both grants after losing the reply to a successful vault write", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, signal, phrase, routes, faults } = lab;
+  const id = hosts[0]!.id;
+  await phone.resumeMobile(hosts);
+  await phone.changeMobilePeer(hosts[1]!.id, phrase, undefined, async () => true, signal);
+  faults.loseWriteReply = true;
+  await expect(
+    phone.changeMobilePeer(id, phrase, undefined, async () => true, signal),
+  ).rejects.toThrow("Lost vault reply");
+  expect(routes).toHaveLength(0);
+  expect(await phone.mobilePeer(id, signal)).toBeUndefined();
+  const review = vi.fn(async () => true);
+  await phone.changeMobilePeer(id, phrase, undefined, review, signal);
+  expect(review).toHaveBeenCalledWith(true, true);
+  expect(routes).toHaveLength(2);
+  expect(lab.writes).toBe(3);
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: true, retry: false });
 });
 
 it("rejects a host blocked during review, pending or no longer listed", async () => {

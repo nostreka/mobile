@@ -1,6 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppState, Modal, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "../../components/ui/AppText";
@@ -23,35 +23,25 @@ export function ComputerPeer({
 }) {
   const focused = useIsFocused();
   if (!focused) return null;
-  return <PeerRow key={String(connected)} computer={computer} available={connected} />;
+  return <PeerRow computer={computer} available={connected} />;
 }
 
 function PeerRow({ computer, available }: { computer: ManagedComputer; available: boolean }) {
   const gt = useGT();
   const [active, setActive] = useState(AppState.currentState === "active");
   const [setting, setSetting] = useState<PeerSetting>();
-  const [sheet, setSheet] = useState<{ intent?: PeerIntent; request: AbortController }>();
+  const [sheet, setSheet] = useState<{ intent?: PeerIntent }>();
   const [notice, setNotice] = useState<string>();
-  const label = gt`Works with your other computers`;
+  const label = gt`Link to my other computers`;
   const explanation = gt`Agents on linked computers can start work and read threads on each other.`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- abort the single operation on background, timeout or dismissal
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drop the displayed choice until the vault is checked again on foreground
   useEffect(() => {
-    const cancel = () => {
-      sheet?.request.abort();
-      setSheet(undefined);
-      setSetting(undefined);
-    };
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") cancel();
+      if (state === "background") setSetting(undefined);
       setActive(state !== "background");
     });
-    const timeout = sheet ? setTimeout(cancel, 120_000) : undefined;
-    return () => {
-      subscription.remove();
-      clearTimeout(timeout);
-      sheet?.request.abort();
-    };
-  }, [sheet]);
+    return () => subscription.remove();
+  }, []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- verify the vault after directory changes, focus and a completed prompt
   useEffect(() => {
@@ -65,10 +55,9 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
 
   const open = (intent?: PeerIntent) => {
     setNotice(undefined);
-    setSheet({ intent, request: new AbortController() });
+    setSheet({ intent });
   };
   const close = (message?: string) => {
-    sheet?.request.abort();
     setNotice(message);
     setSheet(undefined);
     setSetting(undefined);
@@ -110,9 +99,10 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
           {notice}
         </AppText>
       ) : null}
-      {sheet && available ? (
+      {sheet ? (
         <PeerSheet
           {...sheet}
+          available={available && active}
           computer={computer}
           label={label}
           explanation={explanation}
@@ -127,7 +117,7 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
 function PeerSheet({
   computer,
   intent,
-  request,
+  available,
   label,
   explanation,
   retry,
@@ -135,7 +125,7 @@ function PeerSheet({
 }: {
   computer: ManagedComputer;
   intent?: PeerIntent;
-  request: AbortController;
+  available: boolean;
   label: string;
   explanation: string;
   retry: string;
@@ -150,7 +140,25 @@ function PeerSheet({
     retry: boolean;
     decide: (enabled: boolean) => void;
   }>();
-  const pending = useRef(false);
+  const pending = useRef<AbortController | null>(null);
+  const dismiss = () => {
+    pending.current?.abort();
+    close();
+  };
+  const background = useEffectEvent(() => {
+    setValue("");
+    if (pending.current) dismiss();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a trip to a password manager before submission keeps the requested action
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background") background();
+    });
+    return () => {
+      subscription.remove();
+      pending.current?.abort();
+    };
+  }, []);
   const changed = gt`This setting or computer changed. Check it again.`;
   const action = !intent
     ? gt`Check setting`
@@ -160,8 +168,9 @@ function PeerSheet({
         ? gt`Turn on`
         : gt`Turn off`;
   const confirm = async () => {
-    if (!value || pending.current) return;
-    pending.current = true;
+    if (!available || !value || pending.current) return;
+    const request = new AbortController();
+    pending.current = request;
     setBusy(true);
     setFailed(false);
     setValue("");
@@ -180,7 +189,9 @@ function PeerSheet({
         return close(changed);
       if (error instanceof Error && "code" in error && error.code === "peer-retry")
         return close(retry);
-      pending.current = false;
+      if (error instanceof Error && "code" in error && error.code === "peer-cancelled")
+        return close();
+      pending.current = null;
       setReview(undefined);
       setBusy(false);
       setFailed(true);
@@ -191,7 +202,7 @@ function PeerSheet({
     setReview(undefined);
   };
   return (
-    <Modal visible presentationStyle="pageSheet" onRequestClose={() => close()}>
+    <Modal visible presentationStyle="pageSheet" onRequestClose={dismiss}>
       <View className="flex-1 bg-sheet">
         <SafeAreaView style={{ flex: 1 }}>
           <ScrollView
@@ -231,7 +242,7 @@ function PeerSheet({
                   {review.choice !== false ? (
                     <ListActionRow label={gt`Turn off`} onPress={() => choose(false)} />
                   ) : null}
-                  <ListActionRow label={gt`Close`} onPress={() => close()} />
+                  <ListActionRow label={gt`Close`} onPress={dismiss} />
                 </SettingsSection>
               </>
             ) : (
@@ -246,8 +257,13 @@ function PeerSheet({
                   onChangeText={setValue}
                   onSubmitEditing={confirm}
                 />
-                <ListActionRow label={action} disabled={!value} loading={busy} onPress={confirm} />
-                <ListActionRow label={gt`Cancel`} onPress={() => close()} />
+                <ListActionRow
+                  label={action}
+                  disabled={!value || !available}
+                  loading={busy}
+                  onPress={confirm}
+                />
+                <ListActionRow label={gt`Cancel`} onPress={dismiss} />
               </SettingsSection>
             )}
           </ScrollView>

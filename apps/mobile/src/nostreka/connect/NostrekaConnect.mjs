@@ -318,8 +318,41 @@ function eligiblePeer(host, status, owner) {
   );
 }
 
-function cachePeers(pins, { hosts, previous }) {
-  const enabled = hosts.filter((h) => h.services.includes("host") && h.roles?.peer === true);
+function peerChanges(id, choice, enabled, routes) {
+  const changes = [];
+  if (choice === null) return changes;
+  const peers = routes.filter((r) => r.service === "peer" && (r.host === id || r.device === id));
+  for (const route of peers) {
+    const other = route.host === id ? route.device : route.host;
+    if (!route.pending && (!choice || !enabled.has(other))) changes.push({ revoke: route.id });
+  }
+  if (choice)
+    for (const other of enabled) {
+      if (other === id) continue;
+      for (const [host, device] of [
+        [id, other],
+        [other, id],
+      ]) {
+        const route = peers.find((r) => r.host === host && r.device === device);
+        // A pending withdrawal owns the pair until its host retires it, but grants no access.
+        if (!route || route.pending)
+          changes.push({ service: "peer", host, device, pending: route?.pending });
+      }
+    }
+  return changes;
+}
+
+function enabledPeers({ hosts, manager }, status) {
+  return new Set(
+    hosts
+      .filter((h) => h.roles?.peer === true && eligiblePeer(h, status, manager.id))
+      .map((h) => h.id),
+  );
+}
+
+function cachePeers(pins, fleet, status) {
+  const { hosts, previous } = fleet;
+  const enabled = enabledPeers(fleet, status);
   for (const pin of pins) {
     const host = hosts.find((h) => h.id === pin.id && h.services.includes("host"));
     if (!host || !pin.services.includes("host")) {
@@ -327,8 +360,8 @@ function cachePeers(pins, { hosts, previous }) {
       continue;
     }
     const choice = host.roles?.peer ?? null;
-    const retry = pin.peer?.retry && pin.peer.choice === choice;
-    const alone = choice === true && enabled.length === 1;
+    const retry = peerChanges(pin.id, choice, enabled, status.routes).length > 0;
+    const alone = choice === true && enabled.size === 1;
     pin.peer = { fingerprint: previous, choice, ...(alone && { alone }), ...(retry && { retry }) };
   }
 }
@@ -1330,7 +1363,7 @@ export class Connect {
       if (mobile) {
         this.#credentials.mobile = true;
         manager.#ownerKey = undefined;
-        cachePeers(scope, fleet);
+        cachePeers(scope, fleet, status);
       }
       if (web) this.#credentials.web = true;
       this.#fleet = { owner: manager.id, hosts: scope, web, edits: web ? new Map() : undefined };
@@ -1376,10 +1409,6 @@ export class Connect {
       );
       check();
       this.#credentials = next.#credentials;
-      for (const pin of next.#fleet.hosts) {
-        const old = fleet.hosts.find((h) => h.id === pin.id)?.peer;
-        if (old?.retry && pin.peer?.choice === old.choice) pin.peer.retry = true;
-      }
       this.#fleet = next.#fleet;
       this.#authorize(next.#authority);
       return status;
@@ -1452,17 +1481,9 @@ export class Connect {
           409,
         );
       };
-      cachePeers(fleet.hosts, opened);
+      cachePeers(fleet.hosts, opened, opened.status);
       verify(opened.status);
       const choice = host.roles?.peer ?? null;
-      if (
-        choice === false &&
-        opened.status.routes.some(
-          (r) => r.service === "peer" && !r.pending && (r.host === id || r.device === id),
-        )
-      ) {
-        pin.peer.retry = true;
-      }
       const enabled =
         intent && intent.seen === choice
           ? intent.enabled
@@ -1470,7 +1491,8 @@ export class Connect {
       check();
       if (enabled === undefined) return;
       requireValid(typeof enabled === "boolean");
-      verify(await manager.status(signal));
+      const before = await manager.status(signal);
+      verify(before);
       if (choice !== enabled) {
         host.roles = { ...host.roles, peer: enabled };
         opened.previous = await manager.#writeVault(
@@ -1482,21 +1504,27 @@ export class Connect {
           check,
           signal,
         );
-        cachePeers(fleet.hosts, opened);
+        cachePeers(fleet.hosts, opened, before);
       }
       pin.peer.retry = true;
       try {
         const status = await manager.status(signal);
         verify(status);
-        await manager.#applyMobilePeers(opened, status, id, enabled, check, signal);
-        check();
+        const changes = peerChanges(id, enabled, enabledPeers(opened, status), status.routes);
+        await manager.#applyMobilePeers(opened, status, changes, check, signal);
+        const after = await manager.status(signal);
+        verify(after);
+        cachePeers(fleet.hosts, opened, after);
       } catch (error) {
         if (error.status === 409 || signal.aborted) throw error;
         throw Object.assign(new Error("Computer links need a retry.", { cause: error }), {
           code: "peer-retry",
         });
       }
-      delete pin.peer.retry;
+    } catch (error) {
+      if (signal.aborted)
+        throw Object.assign(new Error("Peer change cancelled."), { code: "peer-cancelled" });
+      throw error;
     } finally {
       globalThis.clearTimeout(timer);
       caller.removeEventListener("abort", cancel);
@@ -1504,29 +1532,9 @@ export class Connect {
     }
   }
 
-  async #applyMobilePeers({ hosts, previous, key }, status, id, enabled, check, signal) {
-    const routes = status.routes.filter((r) => r.service === "peer");
-    const changes = [];
-    if (enabled) {
-      for (const other of hosts) {
-        if (other.id === id || other.roles?.peer !== true || !eligiblePeer(other, status, this.id))
-          continue;
-        for (const [host, device] of [
-          [id, other.id],
-          [other.id, id],
-        ]) {
-          // A pending withdrawal owns the pair until its host retires it.
-          if (!routes.some((r) => r.host === host && r.device === device))
-            changes.push({ service: "peer", host, device });
-        }
-      }
-    } else {
-      for (const route of routes) {
-        if (!route.pending && (route.host === id || route.device === id))
-          changes.push({ revoke: route.id });
-      }
-    }
+  async #applyMobilePeers({ previous, key }, status, changes, check, signal) {
     for (const change of changes) {
+      if (change.pending) continue;
       check();
       const route = change.revoke ? null : await this.#route(status.devices, null, change);
       const { box } = await this.#request("vault", {}, signal);
