@@ -1,18 +1,20 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT, plural, part } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
+import { Button } from "../components/ui/Button";
 import { useMarkdownPreviewStyles } from "../features/files/FileMarkdownPreview";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { useLandscapeColors } from "./Landscape";
+import { MessageFold } from "./MessageFold";
 import { SaveToSpace } from "./SaveToSpace";
 import { TetMarkdown } from "./TetMarkdown";
 import { TetAttachment } from "./TetAttachment";
-import { Action, styles } from "./TetControls";
+import { styles } from "./TetControls";
 import { noteName } from "./spaceFiles";
 import type { TetContactMessage, TetThreadRef, TetWorkFile } from "./tetClient";
 
@@ -82,14 +84,25 @@ export function TetSave({ text, spaceId = "personal" }: { text: string; spaceId?
   return <SaveToSpace source={spaceId} items={() => [{ name: noteName(text, "Tet"), text }]} />;
 }
 
-function CardHeading({ label, at }: { label: string; at: string }) {
-  const colors = useLandscapeColors();
+/** A notice from the system rather than from a person or an agent. */
+function SystemCard({ children }: { children: ReactNode }) {
+  const { system } = useLandscapeColors();
   return (
-    <View style={[styles.actions, { gap: 8 }]}>
-      <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600", flexShrink: 1 }}>
-        {label}
-      </Text>
-      <TetTime at={at} />
+    <View
+      style={{
+        alignSelf: "flex-start",
+        maxWidth: "100%",
+        gap: 5,
+        marginBottom: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        borderWidth: 1,
+        borderRadius: 12,
+        borderColor: system.border,
+        backgroundColor: system.background,
+      }}
+    >
+      {children}
     </View>
   );
 }
@@ -98,8 +111,9 @@ function ReviewIntegration({ id }: { id: string }) {
   const gt = useGT();
   const navigation = useNavigation();
   return (
-    <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
-      <Action
+    <View style={styles.buttons}>
+      <Button
+        tone="primary"
         label={gt`Review and connect`}
         onPress={() => navigation.navigate("TetIntegration", { id })}
       />
@@ -108,52 +122,22 @@ function ReviewIntegration({ id }: { id: string }) {
 }
 
 function PeerBody({ text }: { text: string }) {
-  const gt = useGT();
   const colors = useLandscapeColors();
   const {
     nativeTextStyle: { lineHeight },
   } = useMarkdownPreviewStyles();
-  const [long, setLong] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const folded = long && !expanded;
-  const count = text.match(/\S+/gu)?.length ?? 0;
   return (
-    <>
-      <View style={folded ? { maxHeight: lineHeight * 3, overflow: "hidden" } : undefined}>
-        <View
-          onLayout={(event) => {
-            if (!folded) setLong(event.nativeEvent.layout.height > lineHeight * 5 + 1);
-          }}
-        >
-          <TetMarkdown text={text} user />
-        </View>
-        {folded ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: lineHeight,
-              experimental_backgroundImage: `linear-gradient(to bottom, ${colors.quiet}00, ${colors.quiet})`,
-            }}
-          />
-        ) : null}
-      </View>
-      {long ? (
-        <View style={{ alignItems: "flex-start", marginStart: -8 }}>
-          <Action
-            label={
-              expanded
-                ? gt`Show less`
-                : gt`Show full message · ${plural({ count }, { one: part`${{ count }} word`, other: part`${{ count }} words` })}`
-            }
-            onPress={() => setExpanded(!expanded)}
-          />
-        </View>
-      ) : null}
-    </>
+    <MessageFold
+      peer
+      text={text}
+      lineHeight={lineHeight}
+      background={colors.quiet}
+      expanded={expanded}
+      onToggle={() => setExpanded(!expanded)}
+    >
+      <TetMarkdown text={text} user />
+    </MessageFold>
   );
 }
 
@@ -194,41 +178,64 @@ export function TetMessage({
       ...(reminder?.late ? [gt({ context: "a reminder shown after its time" })`late`] : []),
     ].join(" · ");
     return (
-      <TetCard>
-        <CardHeading label={label} at={createdAt} />
+      <SystemCard>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <SymbolView
+            name={update ? "exclamationmark.triangle" : "bell.badge"}
+            size={16}
+            tintColor={colors.system.heading}
+          />
+          <Text
+            style={{
+              color: colors.system.heading,
+              fontSize: 13,
+              fontWeight: "600",
+              flexShrink: 1,
+              marginEnd: 4,
+            }}
+          >
+            {label}
+          </Text>
+          <TetTime at={createdAt} />
+        </View>
         <Text selectable style={body}>
           {text}
         </Text>
-      </TetCard>
+      </SystemCard>
     );
   }
   if (eventId.startsWith("integration-setup/")) {
     return (
-      <TetCard>
+      <SystemCard>
         <Text selectable style={[body, { fontWeight: "600" }]}>
           {text}
         </Text>
         <ReviewIntegration id={eventId.slice("integration-setup/".length)} />
-      </TetCard>
+      </SystemCard>
     );
   }
   if (/^sent-(ask|answer):/.test(eventId)) {
     const split = text.indexOf("\n");
     const person = text.slice(0, split);
     return (
-      <TetCard>
-        <CardHeading
-          label={
-            eventId.startsWith("sent-ask:")
-              ? gt`Question → ${{ person }}`
-              : gt`Reply → ${{ person }}`
-          }
-          at={createdAt}
-        />
+      <View
+        style={{
+          gap: 2,
+          marginBottom: 14,
+          paddingStart: 12,
+          borderStartWidth: 2,
+          borderColor: colors.line,
+        }}
+      >
+        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "500" }}>
+          {eventId.startsWith("sent-ask:")
+            ? gt`Question → ${{ person }}`
+            : gt`Reply → ${{ person }}`}
+        </Text>
         <Text selectable style={body}>
           {text.slice(split + 1)}
         </Text>
-      </TetCard>
+      </View>
     );
   }
   if (message.agent) {
@@ -264,7 +271,9 @@ export function TetMessage({
           >
             {author}
           </Text>
-          <TetTime at={createdAt} />
+          <View style={{ marginStart: "auto" }}>
+            <TetTime at={createdAt} />
+          </View>
         </View>
         {attachments}
         {text ? (

@@ -12564,12 +12564,14 @@
   "ddb7e6f8ce99e657": "Seule une personne autorisée à exécuter des agents sur cette machine peut l'envoyer ou le refuser.",
   "47d48991411b7be7": "Garder la session actuelle",
   "c3b53d05717c10dd": "Gestion de versions",
+  "fc0ae8fa202a4695": "Déplacer ce fil",
   "f857fb59247dda45": "Déplacer ce fil vers une autre machine ?",
   "6b2743e5e1d65c18": "Seule une personne autorisée à exécuter des agents sur cette machine peut le déplacer ou refuser.",
   "8ecb601325fea12b": ["Ouvrir ", ["title"]],
   "d9209e3f3cade31a": ["Recharger ", ["title"]],
   "12f0890f800baa7a": "Page indisponible",
   "be1da3273ffdb5bd": "Réessayer",
+  "e0f996b587701ecd": "Associer un ordinateur",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "a5df4321e1820773": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
   "9cab5bd6475291cf": "Vérifier cette adresse",
@@ -12795,10 +12797,21 @@
   "f2114d3e53c54952": "Démarrer une tâche sans projet",
   "7299e21472c048ce": "Aucun projet correspondant",
   "d99c1065f27bc4be": "Essayez un autre nom de projet ou chemin d’espace de travail.",
-  "3554fbab5a8480ce": "Approbation requise",
+  "bb83060b761c8f25": "Toujours autoriser",
+  "bf587ec07350b1ba": "Toujours autoriser pendant cette session",
+  "53ba69bbc26f9ad6": "Autoriser pour ce fil",
+  "bcffa503302c676f": "Motif du refus (facultatif)",
+  "a8175464e9a87042": "Autres options d’approbation",
   "a5060e6a344b5097": "Le processus du fournisseur pour cette demande n’est plus disponible. Interrompez ou redémarrez l’exécution pour continuer.",
   "72eea7fa7943b0d7": "Cette connexion ne peut pas répondre aux approbations.",
   "87b0fa38f9b4a6f9": "Arrêter",
+  "21030a83e247d9e9": "Ignorer toutes les questions ?",
+  "e329e22b4a1dae48": "Ignorer sans répondre ?",
+  "a47a27c96b88e1b3": "Ignorer",
+  "477eeb7b1217b18e": "Restaurer le brouillon",
+  "e72fde0355deef79": "Envoyer la réponse",
+  "5eb8c8980296dbfb": "Suivant",
+  "980089927b14a1ff": "Ignorer la question",
   "6f4adb92c63e4dd7": [
     [
       "count",
@@ -12829,6 +12842,8 @@
     ". Il travaille seul et ne peut pas recevoir de messages."
   ],
   "3c7d6219554ab7dc": "Trop de pièces jointes.",
+  "eb4ef1fa239d5936": "Écrivez votre propre réponse…",
+  "c48b9620cac2f1b7": "Secret requis",
   "7a107d22578ec4fd": ["Référence de ", ["label"], " dans ", ["source"]],
   "6de8e51516a62beb": ["Arrêt du workflow ", ["label"]],
   "008cfd4cecc13fd4": ["Arrêter le workflow ", ["label"]],
@@ -12887,7 +12902,6 @@
   "f65f3bee24798a3c": "Ne répond pas à Arrêter",
   "5274e0fdc6fa45c5": "Arrêt…",
   "27164853a02e45f0": "Approbation requise",
-  "3c982bc7864f91da": "En attente d’une réponse",
   "a069b8e067b76254": "En attente de votre intervention",
   "c7833cf9956f8ca1": "En cours…",
   "3deb7eb50660818d": "Expirée",
@@ -12932,17 +12946,6 @@
   "c37f986818531665": "Modifier le message en attente",
   "de5331276861cb54": "Copier le message",
   "6010e2598d1690fb": "Vérifier et connecter",
-  "3a4b1de7aeeac77b": [
-    "Afficher le message complet · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " mot"],
-        "other": [["count"], " mots"]
-      }
-    ]
-  ],
   "59a08d97d9d208d4": "Non confirmée après 30 min en ligne",
   "b36893e21dabd822": "Hors ligne depuis 24 h",
   "ea5d52e0d3683926": "Mise à jour de l’hôte",
@@ -12961,12 +12964,7 @@
   "de47f523169f904e": "Choisir la source de la citation",
   "5d8e9eaa0b66771c": "Ce texte apparaît plusieurs fois. Choisissez le passage que vous avez sélectionné.",
   "24c1aec317862a40": ["Occurrence ", ["index"], " sur ", ["count"]],
-  "38b9653646d9f760": [["label"], " : ", ["summary"]],
-  "852568b9d5341ccc": "Touchez deux fois pour masquer le message.",
-  "b78b10cdc142d34b": "Touchez deux fois pour afficher le message.",
-  "ea335a9d9bd63e36": ["Automatisation : ", ["summary"]],
-  "1594d4e86e1d316e": "Touchez deux fois pour masquer le prompt.",
-  "11758500a6495dbb": "Touchez deux fois pour afficher le prompt.",
+  "26a1279243bb639b": "Tâche planifiée",
   "bb39394924cd6ba0": "Impossible de charger le travail. Touchez pour réessayer.",
   "30bc625b0f991ee2": [["label"], " (indisponible)"],
   "513d92d3dc60aff7": "Contexte indisponible",
@@ -12979,9 +12977,6 @@
   "e068ab7312d3a55a": "Transfert de contexte en attente",
   "0eacc25529bfcee6": "Chargement de l’activité ignorée…",
   "b305d7ec9afe74c5": "Charger l’activité ignorée",
-  "ded43a280aed9f20": "Ouvrir le fil",
-  "5097fdc4275cdf52": "Automatisation",
-  "7635dd64bbbe10ec": "Ouvrir l’automatisation",
   "36e611becc48c0fc": "Aucun script de projet",
   "e4cc0c9d2dab4b7a": "Ce projet n’a pas encore de script enregistré",
   "ff14af278ec777a8": ["Ignorer le message de ", ["guestName"]],
@@ -14662,7 +14657,6 @@
   "c36047d0c93c087a": "Quelque chose a changé ici ou le nom est déjà pris. Vérifiez le dossier et réessayez.",
   "87ed048bff089b0f": "Ce nom ne peut pas être utilisé.",
   "96d8f9fffa133370": "Show question",
-  "2809aeaf6482b9b8": "Your answer",
   "4f3cfe97c06e9e31": "Comment j’ai vérifié",
   "408f4d6163ed4752": "Poser une autre question",
   "86f668135d02304a": "Voir l’état actuel",
@@ -14671,7 +14665,6 @@
   "adb51f596c450a88": "Assistants",
   "a46ed82de2080f0e": "Aucun assistant pour l’instant",
   "fd519610d7264524": "Could not send your answer.",
-  "293778836801c92a": "Ignorer la question",
   "0f2498ac1eb38d19": "En file d’attente…",
   "cea19a1a20b54e79": "Préparation…",
   "65bd68c8873aca2b": "Envoi à Tet…",
@@ -14681,9 +14674,9 @@
   "37b69763e3a5e2ba": "Démarrage d’une tâche…",
   "8654be2ea857e6fc": "Vérification des détails…",
   "79c76abeed1d8415": "En attente…",
-  "0c74d1bfbb308dbd": "Answer",
   "658c1f27d6120ed9": "Impossible de confirmer l’action. Réessayez.",
   "c9b52596d9e065c0": "Ignorer",
+  "6295866f8b0eadd0": "Réduire la réponse",
   "9890dfdd74994980": ["Envoyés : ", ["count"]],
   "ec4276effcb3f2c6": ["Ignorés, déjà présents : ", ["count"]],
   "eaf5500cfdc90b11": ["Annulé, non envoyés : ", ["count"]],
@@ -14973,5 +14966,45 @@
   "146520b52fc8d0d7": "Aucune mesure",
   "48f9e43d3a1bdfdf": "Vérification de la charge…",
   "565531ce25577f90": ["CPU ", ["cpu"]],
-  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " Go)"]
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " Go)"],
+  "ad1101ff2838ca6b": "Terminé",
+  "45e61e2cc322b5b3": "Échec",
+  "355b2611771f9364": "Écrire un message…",
+  "3a4b1de7aeeac77b": [
+    "Afficher le message complet · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mot"],
+        "other": [["count"], " mots"]
+      }
+    ]
+  ],
+  "97efc0fa53df8da7": [
+    "Lire la suite · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mot"],
+        "other": [["count"], " mots"]
+      }
+    ]
+  ],
+  "6141727c7c761a4b": "Retour",
+  "cf303a1123a66bf1": "Ignorer",
+  "0840abff7046d44d": "Vérification avec un assistant",
+  "b81daff902d87761": "Question précédente",
+  "4161fe13aae15e9a": ["Nombre minimal de choix · ", ["count"]],
+  "8c28b4993c3b6fbc": "Sélectionnez plusieurs options ou écrivez votre propre réponse.",
+  "9ad2772c8889d96f": "Sélectionnez une ou plusieurs options.",
+  "5ca92b106f07b22b": "Suivant",
+  "bca6a2af138a537f": "Tet prépare une réponse",
+  "57a22d22bafcb893": "Pas de réponse",
+  "5011ce52eaa80614": "Interrompu",
+  "1c4d1a7ae7db0cec": "Revenir à Tet",
+  "c7278fe7aa192001": "La conversation a changé. Rouvrez-la avant d’envoyer.",
+  "fe84ec9b0299a2e9": "Envoyer à l’agent",
+  "4bffb36b35a74d00": "Envoyer à l’assistant"
 }

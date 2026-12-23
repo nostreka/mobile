@@ -118,7 +118,7 @@ import {
   replaceComposerContextReferences,
   formatComposerContextReference,
 } from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { MessageFold } from "../../nostreka/MessageFold";
 import { ComposerContextSheet } from "../../components/ComposerContextSheet";
 import { writeComposerContextClipboard } from "../../lib/composerContextClipboard";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
@@ -1857,88 +1857,117 @@ function useMarkdownStyles(): MarkdownStyleSets {
 const selectShellTitle = (shell: { readonly title: string } | null) =>
   shell === null ? null : shell.title.trim();
 
-/** Messages from other agents fold to one line so the user's own messages stay easy to find. */
-function AgentMessageFoldHeader(props: {
-  readonly environmentId: EnvironmentId;
-  readonly senderThreadId?: ThreadId;
-  /** A linked environment's sender title, for when this client cannot reach it. */
-  readonly senderTitle?: string;
-  readonly summary: string;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
-  readonly iconSubtleColor: ColorValue;
-}) {
-  const senderShellTitle = useQuietThreadShellSelector(
-    props.senderThreadId ? scopeThreadRef(props.environmentId, props.senderThreadId) : null,
-    selectShellTitle,
-  );
-  const gt = useGT();
-  const label = senderShellTitle || props.senderTitle?.trim() || gt`Agent`;
+function PeerTitle({ title, onPress }: { title: string; onPress: (() => void) | undefined }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gt`${{ label }}: ${{ summary: props.summary }}`}
-      accessibilityHint={
-        props.expanded ? gt`Double tap to hide the message.` : gt`Double tap to show the message.`
-      }
-      accessibilityState={{ expanded: props.expanded }}
-      hitSlop={4}
-      className="min-h-10 flex-row items-center gap-1.5 px-3.5 py-2"
-      onPress={() => {
-        void Haptics.selectionAsync();
-        props.onToggle();
-      }}
+    <Text
+      numberOfLines={1}
+      className={cn(
+        "min-w-0 flex-1 font-t3-bold text-sm",
+        onPress ? "text-primary-text" : "text-foreground",
+      )}
+      accessibilityRole={onPress ? "link" : undefined}
+      onPress={onPress}
     >
-      <SymbolView
-        name="bubble.left.and.bubble.right"
-        size={14}
-        weight="medium"
-        tintColorClassName="accent-user-bubble-foreground-muted"
-        type="monochrome"
-      />
-      <Text
-        numberOfLines={1}
-        className="max-w-[50%] shrink-0 font-t3-medium text-sm text-user-bubble-foreground-muted"
-      >
-        {label}
-      </Text>
-      <Text numberOfLines={1} className="min-w-0 shrink text-sm text-user-bubble-foreground">
-        {props.summary}
-      </Text>
-      <ThreadDisclosureChevron
-        expanded={props.expanded}
-        collapsedDirection="down"
-        size={11}
-        tintColor={props.iconSubtleColor}
-      />
-    </Pressable>
+      {title}
+    </Text>
   );
 }
 
-function OpenSenderThreadButton(props: {
+function AgentTitle(props: {
   readonly environmentId: EnvironmentId;
-  readonly senderThreadId: ThreadId;
-  /** In a linked environment, shown only when this client is connected to it. */
-  readonly linked?: boolean;
+  readonly senderThreadId?: ThreadId;
+  readonly senderTitle?: string;
+  readonly linked: boolean;
 }) {
+  const gt = useGT();
+  const title = useQuietThreadShellSelector(
+    props.senderThreadId ? scopeThreadRef(props.environmentId, props.senderThreadId) : null,
+    selectShellTitle,
+  );
   const openLinkedThread = useOpenLinkedThread();
   const linkedEnvironment = useEnvironmentPresentation(props.linked ? props.environmentId : null);
-  if (props.linked && linkedEnvironment.presentation === null) return null;
+  const reachable =
+    props.senderThreadId && (!props.linked || linkedEnvironment.presentation !== null);
   return (
-    <Pressable
-      accessibilityRole="link"
-      hitSlop={6}
-      onPress={() =>
-        openLinkedThread({
-          environmentId: String(props.environmentId),
-          threadId: String(props.senderThreadId),
-        })
+    <PeerTitle
+      title={title || props.senderTitle?.trim() || gt`Agent`}
+      onPress={
+        reachable
+          ? () =>
+              openLinkedThread({
+                environmentId: String(props.environmentId),
+                threadId: String(props.senderThreadId),
+              })
+          : undefined
       }
+    />
+  );
+}
+
+function ScheduledTaskTitle(props: {
+  environmentId: EnvironmentId;
+  scheduledTaskId: ScheduledTaskId | undefined;
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const tasks = useEnvironmentQuery(
+    props.scheduledTaskId
+      ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
+      : null,
+  );
+  const title = tasks.data?.tasks.find((task) => task.id === props.scheduledTaskId)?.title;
+  return (
+    <PeerTitle
+      title={title?.trim() || gt({ context: "message sender" })`Scheduled task`}
+      onPress={
+        props.scheduledTaskId ? () => openSettings(navigation, "SettingsScheduledTasks") : undefined
+      }
+    />
+  );
+}
+
+function PeerMessageCard(props: {
+  readonly scheduled: boolean;
+  readonly title: ReactNode;
+  readonly time: string;
+  readonly attachments: ReactNode;
+  readonly text: string;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+  readonly background: string;
+  readonly lineHeight: number;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View
+      className="gap-2 rounded-[18px] border border-border bg-card px-3.5 py-2.5"
+      style={{ borderStartWidth: 4 }}
     >
-      <Text className="font-t3-medium text-xs text-foreground-secondary">
-        <T>Open thread</T>
-      </Text>
-    </Pressable>
+      <View className="flex-row items-center gap-1.5">
+        <SymbolView
+          name={props.scheduled ? "calendar.badge.clock" : "bubble.left.and.bubble.right"}
+          size={16}
+          tintColorClassName="accent-foreground-secondary"
+        />
+        {props.title}
+        <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          {props.time}
+        </Text>
+      </View>
+      {props.attachments}
+      {props.children ? (
+        <MessageFold
+          peer
+          text={props.text}
+          expanded={props.expanded}
+          onToggle={props.onToggle}
+          background={props.background}
+          lineHeight={props.lineHeight}
+        >
+          {props.children}
+        </MessageFold>
+      ) : null}
+    </View>
   );
 }
 
@@ -1951,126 +1980,6 @@ function ThreadHomeWidgetUnsupported() {
       <Text className="text-xs text-foreground-secondary">
         <T>Home Screen widgets aren't supported in this app.</T>
       </Text>
-    </View>
-  );
-}
-
-/** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
-function ThreadAutomationMessageRow(props: {
-  readonly environmentId: EnvironmentId;
-  readonly text: string;
-  readonly context?: OrchestrationMessageContext;
-  readonly scheduledTaskId: ScheduledTaskId | undefined;
-  readonly timestampLabel: string;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
-  readonly bubbleColor: ColorValue;
-  readonly bubbleMaxWidth: number | "85%";
-  readonly contentMaxWidth: number;
-  readonly iconSubtleColor: ColorValue;
-  readonly markdownStyles: MarkdownStyleSet;
-  readonly reviewCommentColors: ReviewCommentColors;
-  readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
-  readonly linkHandlers: MarkdownLinkHandlers;
-  readonly renderImage: MarkdownImageRenderer;
-  readonly onCancelPendingWorkRowCopy: () => void;
-}) {
-  const gt = useGT();
-  const navigation = useNavigation();
-  const tasks = useEnvironmentQuery(
-    props.scheduledTaskId
-      ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
-      : null,
-  );
-  const taskTitle = tasks.data?.tasks.find((task) => task.id === props.scheduledTaskId)?.title;
-  const summary = taskTitle ?? props.text.trim().split(/\r?\n/, 1)[0] ?? "";
-
-  return (
-    <View className="mb-2 items-end">
-      <View
-        className="min-w-0 rounded-[19px] rounded-br-[4px]"
-        style={{
-          backgroundColor: props.bubbleColor,
-          maxWidth: props.bubbleMaxWidth,
-          ...(props.expanded ? { width: props.bubbleMaxWidth } : null),
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Automation: ${{ summary }}`}
-          accessibilityHint={
-            props.expanded ? gt`Double tap to hide the prompt.` : gt`Double tap to show the prompt.`
-          }
-          accessibilityState={{ expanded: props.expanded }}
-          hitSlop={4}
-          className="min-h-10 flex-row items-center gap-1.5 px-3.5 py-2"
-          onPress={() => {
-            void Haptics.selectionAsync();
-            props.onToggle();
-          }}
-        >
-          <SymbolView
-            name="calendar.badge.clock"
-            size={14}
-            weight="medium"
-            tintColorClassName="accent-user-bubble-foreground-muted"
-            type="monochrome"
-          />
-          <Text className="font-t3-medium text-sm text-user-bubble-foreground-muted">
-            <T>Automation</T>
-          </Text>
-          <Text numberOfLines={1} className="min-w-0 shrink text-sm text-user-bubble-foreground">
-            {summary}
-          </Text>
-          <ThreadDisclosureChevron
-            expanded={props.expanded}
-            collapsedDirection="down"
-            size={11}
-            tintColor={props.iconSubtleColor}
-          />
-        </Pressable>
-        {props.expanded ? (
-          <View className="px-3.5 pb-2.5">
-            <MarkdownImageAvailableWidthContext value={props.contentMaxWidth}>
-              <UserMessageContent
-                text={props.text}
-                environmentId={props.environmentId}
-                context={props.context}
-                markdownStyles={props.markdownStyles}
-                reviewCommentColors={props.reviewCommentColors}
-                skills={props.skills}
-                linkHandlers={props.linkHandlers}
-                renderImage={props.renderImage}
-                onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
-              />
-            </MarkdownImageAvailableWidthContext>
-          </View>
-        ) : null}
-      </View>
-      {props.expanded ? (
-        <View className="mt-1 flex-row items-center justify-end gap-2 pr-0.5">
-          {props.scheduledTaskId ? (
-            <Pressable
-              accessibilityRole="link"
-              hitSlop={6}
-              onPress={() => openSettings(navigation, "SettingsScheduledTasks")}
-            >
-              <Text className="font-t3-medium text-xs text-foreground-secondary">
-                <T>Open automation</T>
-              </Text>
-            </Pressable>
-          ) : null}
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-            {props.timestampLabel}
-          </Text>
-          <UserMessageCopyButton
-            text={props.text}
-            onBeforeCopy={props.onCancelPendingWorkRowCopy}
-            onCopy={undefined}
-            tintColor={props.iconSubtleColor}
-          />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -2425,6 +2334,7 @@ function renderFeedEntry(
     readonly iconSubtleColor: string | import("react-native").ColorValue;
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
+    readonly cardColor: string;
     readonly userBubbleColor: string | import("react-native").ColorValue;
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
@@ -2827,41 +2737,16 @@ function renderFeedEntry(
         />
       );
     }
-    if (isUser && presentation.attribution === "automation") {
-      const rowId = `automation:${message.id}`;
-      return (
-        <ThreadAutomationMessageRow
-          environmentId={props.environmentId}
-          text={presentation.text}
-          context={message.context}
-          scheduledTaskId={presentation.scheduledTaskId}
-          timestampLabel={props.formatMessageTime(message.createdAt)}
-          expanded={props.expandedWorkRows[rowId] ?? false}
-          onToggle={() => props.onToggleWorkRow(rowId, entry.id)}
-          bubbleColor={userBubbleColor}
-          bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
-          contentMaxWidth={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
-          iconSubtleColor={iconSubtleColor}
-          markdownStyles={markdownStyles.user}
-          reviewCommentColors={props.reviewCommentColors}
-          skills={props.skills}
-          linkHandlers={props.markdownLinkHandlers}
-          renderImage={props.renderMarkdownImage}
-          onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
-        />
-      );
-    }
     if (isUser) {
       const enterAnimated = isFreshTimestamp(message.createdAt);
-      const foldRowId = presentation.attribution === "agent" ? `agent:${message.id}` : null;
-      // A linked environment's agent sent it from a thread there.
+      const peer =
+        presentation.attribution === "agent" || presentation.attribution === "automation";
+      const rowId = `${presentation.attribution}:${message.id}`;
       const senderRef =
         message.linkedSender ??
         (message.senderThreadId
           ? scopeThreadRef(props.environmentId, message.senderThreadId)
           : null);
-      const foldExpanded = foldRowId !== null && (props.expandedWorkRows[foldRowId] ?? false);
-      const bubbleBodyVisible = foldRowId === null || foldExpanded;
       const intentBadge = props.userMessageGrouping.continuesSteer
         ? null
         : resolveUserMessageIntentBadge(
@@ -2879,12 +2764,12 @@ function renderFeedEntry(
             : [],
         ),
       );
-      const standaloneMedia = foldRowId === null && presentation.attribution !== "guest";
+      const standaloneMedia = !peer && presentation.attribution !== "guest";
       const mediaAttachments = standaloneMedia ? attachments.filter(isMediaAttachment) : [];
       const visibleAttachments = attachments.filter(
         (attachment) =>
           !(standaloneMedia && isMediaAttachment(attachment)) &&
-          (isImageAttachment(attachment) || !inlineAttachmentIds.has(attachment.id)),
+          (peer || isImageAttachment(attachment) || !inlineAttachmentIds.has(attachment.id)),
       );
       const pendingMedia = standaloneMedia ? pendingAttachments.filter(isMediaAttachment) : [];
       const pendingBubbleAttachments = standaloneMedia
@@ -2907,13 +2792,113 @@ function renderFeedEntry(
         pendingBubbleAttachments.every((attachment) => voiceMessageDuration(attachment) !== null);
       const hasBubble =
         fileCards === null &&
-        (foldRowId !== null ||
-          renderedText.trim().length > 0 ||
+        (renderedText.trim().length > 0 ||
           visibleAttachments.length + pendingBubbleAttachments.length > 0);
+      const bubbleAttachments = (
+        <>
+          {pendingBubbleAttachments.map((attachment) =>
+            attachment.type === "image" && attachment.uploadedAttachmentId ? (
+              <MessageAttachmentImage
+                key={attachment.id}
+                environmentId={props.environmentId}
+                attachmentId={attachment.uploadedAttachmentId}
+                name={attachment.name}
+                mimeType={attachment.mimeType}
+                className="h-[140px] w-[180px] rounded-[14px]"
+                onPressPreview={props.onPressPreview}
+              />
+            ) : attachment.type === "image" ? (
+              <Pressable
+                key={attachment.id}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={m(msg`Open ${{ name: attachment.name }}`)}
+                onPress={() => {
+                  const source = composerImageGallery([attachment])[0];
+                  if (source)
+                    props.onPressPreview({
+                      ...source,
+                      gallery: composerImageGallery(
+                        entry.pendingMessage?.attachments ?? [],
+                        props.environmentId,
+                      ),
+                    });
+                }}
+              >
+                <Image
+                  source={{ uri: attachment.previewUri }}
+                  style={{ width: 180, height: 140, borderRadius: 14 }}
+                />
+              </Pressable>
+            ) : voiceMessageDuration(attachment) !== null ? (
+              <ThreadInlineFilePreview
+                key={attachment.id}
+                source={{ kind: "document", attachment }}
+                voiceDuration={voiceMessageDuration(attachment)}
+                onPlaybackStart={props.onPlaybackStart}
+              />
+            ) : (
+              <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
+            ),
+          )}
+          {/* An empty container still takes a gap, which pads every attachment-free bubble. */}
+          {visibleAttachments.length > 0 ? (
+            <View className={inlineAttachmentIds.size ? "flex-row flex-wrap gap-2" : "gap-2"}>
+              {visibleAttachments.map((attachment) => {
+                return isImageAttachment(attachment) ? (
+                  <MessageAttachmentImage
+                    key={attachment.id}
+                    environmentId={props.environmentId}
+                    attachmentId={attachment.id}
+                    name={attachment.name}
+                    mimeType={attachment.mimeType}
+                    className={
+                      inlineAttachmentIds.size
+                        ? "h-24 w-24 rounded-[14px] bg-user-bubble-foreground/15"
+                        : "aspect-[1.3] w-full rounded-[14px] bg-user-bubble-foreground/15"
+                    }
+                    onPressPreview={props.onPressPreview}
+                  />
+                ) : isFileAttachment(attachment) ? (
+                  <MessageAttachmentFile
+                    key={attachment.id}
+                    environmentId={props.environmentId}
+                    attachment={attachment}
+                    onPressPreview={props.onPressPreview}
+                    onPlaybackStart={props.onPlaybackStart}
+                  />
+                ) : (
+                  <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
+                );
+              })}
+            </View>
+          ) : null}
+        </>
+      );
+      const body =
+        renderedText.trim().length > 0 ? (
+          <MarkdownImageAvailableWidthContext
+            value={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
+          >
+            <UserMessageContent
+              text={renderedText}
+              environmentId={props.environmentId}
+              context={message.context}
+              markdownStyles={peer ? markdownStyles.assistant : styles}
+              reviewCommentColors={props.reviewCommentColors}
+              skills={props.skills}
+              linkHandlers={props.markdownLinkHandlers}
+              renderImage={props.renderMarkdownImage}
+              onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
+            />
+          </MarkdownImageAvailableWidthContext>
+        ) : null;
       return (
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
-          className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
+          className={cn(
+            peer ? "items-start" : "items-end",
+            props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2",
+          )}
           {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
         >
           {presentation.attribution === "t3code" ? (
@@ -2969,185 +2954,89 @@ function renderFeedEntry(
               })}
             </View>
           ) : null}
-          {hasBubble ? (
+          {peer ? (
+            <View style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}>
+              <PeerMessageCard
+                key={rowId}
+                scheduled={presentation.attribution === "automation"}
+                title={
+                  presentation.attribution === "automation" ? (
+                    <ScheduledTaskTitle
+                      environmentId={props.environmentId}
+                      scheduledTaskId={presentation.scheduledTaskId}
+                    />
+                  ) : (
+                    <AgentTitle
+                      environmentId={senderRef?.environmentId ?? props.environmentId}
+                      senderThreadId={senderRef?.threadId}
+                      linked={message.linkedSender !== undefined}
+                      {...(message.linkedSender ? { senderTitle: message.linkedSender.title } : {})}
+                    />
+                  )
+                }
+                time={props.formatMessageTime(message.createdAt)}
+                attachments={bubbleAttachments}
+                text={renderedText}
+                expanded={props.expandedWorkRows[rowId] ?? false}
+                onToggle={() => props.onToggleWorkRow(rowId, entry.id)}
+                background={props.cardColor}
+                lineHeight={markdownStyles.assistant.nativeTextStyle.lineHeight}
+              >
+                {body}
+              </PeerMessageCard>
+            </View>
+          ) : hasBubble ? (
             <View
               className="min-w-0 rounded-[19px] rounded-br-[4px]"
               style={{
                 backgroundColor: voiceOnly ? undefined : userBubbleColor,
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
-                ...(!bubbleBodyVisible
-                  ? null
-                  : hasReviewCommentContext
-                    ? { width: props.reviewCommentBubbleWidth }
-                    : hasWideBlock || foldExpanded
-                      ? { width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }
-                      : null),
+                ...(hasReviewCommentContext
+                  ? { width: props.reviewCommentBubbleWidth }
+                  : hasWideBlock
+                    ? { width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }
+                    : null),
               }}
             >
               {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
-              {foldRowId !== null ? (
-                <AgentMessageFoldHeader
-                  environmentId={senderRef?.environmentId ?? props.environmentId}
-                  senderThreadId={senderRef?.threadId}
-                  {...(message.linkedSender ? { senderTitle: message.linkedSender.title } : {})}
-                  summary={composerFileLinksToPlainText(
-                    replaceComposerContextReferences(renderedText, (ref) => ref.label)
-                      .split(/\r?\n/)
-                      .find((line) => line.trim().length > 0)
-                      ?.trim() ?? "",
-                  ).trim()}
-                  expanded={foldExpanded}
-                  onToggle={() => props.onToggleWorkRow(foldRowId, entry.id)}
-                  iconSubtleColor={iconSubtleColor}
-                />
-              ) : null}
-              {bubbleBodyVisible ? (
-                <View
-                  className={
-                    voiceOnly
-                      ? "gap-2"
-                      : cn("gap-2 px-3.5 pb-[11px]", foldRowId === null && "pt-[11px]")
-                  }
-                >
-                  {pendingBubbleAttachments.map((attachment) =>
-                    attachment.type === "image" && attachment.uploadedAttachmentId ? (
-                      <MessageAttachmentImage
-                        key={attachment.id}
-                        environmentId={props.environmentId}
-                        attachmentId={attachment.uploadedAttachmentId}
-                        name={attachment.name}
-                        mimeType={attachment.mimeType}
-                        className="h-[140px] w-[180px] rounded-[14px]"
-                        onPressPreview={props.onPressPreview}
-                      />
-                    ) : attachment.type === "image" ? (
-                      <Pressable
-                        key={attachment.id}
-                        accessibilityRole="imagebutton"
-                        accessibilityLabel={m(msg`Open ${{ name: attachment.name }}`)}
-                        onPress={() => {
-                          const source = composerImageGallery([attachment])[0];
-                          if (source)
-                            props.onPressPreview({
-                              ...source,
-                              gallery: composerImageGallery(
-                                entry.pendingMessage?.attachments ?? [],
-                                props.environmentId,
-                              ),
-                            });
-                        }}
-                      >
-                        <Image
-                          source={{ uri: attachment.previewUri }}
-                          style={{ width: 180, height: 140, borderRadius: 14 }}
-                        />
-                      </Pressable>
-                    ) : voiceMessageDuration(attachment) !== null ? (
-                      <ThreadInlineFilePreview
-                        key={attachment.id}
-                        source={{ kind: "document", attachment }}
-                        voiceDuration={voiceMessageDuration(attachment)}
-                        onPlaybackStart={props.onPlaybackStart}
-                      />
-                    ) : (
-                      <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
-                    ),
-                  )}
-                  {/* An empty container still takes a gap, which pads every attachment-free bubble. */}
-                  {visibleAttachments.length > 0 ? (
-                    <View
-                      className={inlineAttachmentIds.size ? "flex-row flex-wrap gap-2" : "gap-2"}
-                    >
-                      {visibleAttachments.map((attachment) => {
-                        return isImageAttachment(attachment) ? (
-                          <MessageAttachmentImage
-                            key={attachment.id}
-                            environmentId={props.environmentId}
-                            attachmentId={attachment.id}
-                            name={attachment.name}
-                            mimeType={attachment.mimeType}
-                            className={
-                              inlineAttachmentIds.size
-                                ? "h-24 w-24 rounded-[14px] bg-user-bubble-foreground/15"
-                                : "aspect-[1.3] w-full rounded-[14px] bg-user-bubble-foreground/15"
-                            }
-                            onPressPreview={props.onPressPreview}
-                          />
-                        ) : isFileAttachment(attachment) ? (
-                          <MessageAttachmentFile
-                            key={attachment.id}
-                            environmentId={props.environmentId}
-                            attachment={attachment}
-                            onPressPreview={props.onPressPreview}
-                            onPlaybackStart={props.onPlaybackStart}
-                          />
-                        ) : (
-                          <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
-                        );
-                      })}
-                    </View>
-                  ) : null}
-                  {renderedText.trim().length > 0 ? (
-                    <MarkdownImageAvailableWidthContext
-                      value={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
-                    >
-                      <CollapsibleUserMessageBody
-                        collapsible={foldRowId === null}
-                        expanded={props.expandedWorkRows[`message:${message.id}`] ?? false}
-                        onToggle={() =>
-                          props.onToggleUserMessage(`message:${message.id}`, entry.id)
-                        }
-                        bubbleColor={userBubbleColor}
-                      >
-                        <UserMessageContent
-                          text={renderedText}
-                          environmentId={props.environmentId}
-                          context={message.context}
-                          markdownStyles={styles}
-                          reviewCommentColors={props.reviewCommentColors}
-                          skills={props.skills}
-                          linkHandlers={props.markdownLinkHandlers}
-                          renderImage={props.renderMarkdownImage}
-                          onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
-                        />
-                      </CollapsibleUserMessageBody>
-                    </MarkdownImageAvailableWidthContext>
-                  ) : null}
-                </View>
-              ) : null}
+              <View className={voiceOnly ? "gap-2" : "gap-2 px-3.5 py-[11px]"}>
+                {bubbleAttachments}
+                {body ? (
+                  <CollapsibleUserMessageBody
+                    expanded={props.expandedWorkRows[`message:${message.id}`] ?? false}
+                    onToggle={() => props.onToggleUserMessage(`message:${message.id}`, entry.id)}
+                    bubbleColor={userBubbleColor}
+                  >
+                    {body}
+                  </CollapsibleUserMessageBody>
+                ) : null}
+              </View>
             </View>
           ) : null}
-          {bubbleBodyVisible ? (
-            <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
-              {foldRowId !== null && senderRef ? (
-                <OpenSenderThreadButton
-                  environmentId={senderRef.environmentId}
-                  senderThreadId={senderRef.threadId}
-                  linked={message.linkedSender !== undefined}
-                />
-              ) : null}
-              {intentBadge ? (
-                <View
-                  accessible
-                  accessibilityLabel={intentBadge.accessibilityLabel}
-                  className="flex-row items-center gap-1"
-                >
-                  <SymbolView name="arrow.uturn.forward" size={12} tintColor={iconSubtleColor} />
-                  <Text className="font-t3-medium text-xs text-foreground-secondary">
-                    {intentBadge.label}
-                  </Text>
-                </View>
-              ) : null}
-              {intentBadge ? (
-                <Text
-                  accessible={false}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  className="font-t3-medium text-xs text-foreground-secondary"
-                >
-                  ·
+          <View className="mt-1 flex-row items-center gap-1 pr-0.5">
+            {intentBadge ? (
+              <View
+                accessible
+                accessibilityLabel={intentBadge.accessibilityLabel}
+                className="flex-row items-center gap-1"
+              >
+                <SymbolView name="arrow.uturn.forward" size={12} tintColor={iconSubtleColor} />
+                <Text className="font-t3-medium text-xs text-foreground-secondary">
+                  {intentBadge.label}
                 </Text>
-              ) : null}
+              </View>
+            ) : null}
+            {intentBadge && !peer ? (
+              <Text
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                className="font-t3-medium text-xs text-foreground-secondary"
+              >
+                ·
+              </Text>
+            ) : null}
+            {!peer ? (
               <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
@@ -3155,52 +3044,52 @@ function renderFeedEntry(
                   ? m(msg({ context: "message not yet sent" })`Pending`)
                   : props.formatMessageTime(message.createdAt)}
               </Text>
-              {props.onEditPendingMessage !== null &&
-              entry.pendingMessage &&
-              !entry.acknowledged &&
-              !entry.pendingMessage.creation &&
-              entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={m(msg("Edit pending message"))}
-                  hitSlop={8}
-                  className="size-7 items-center justify-center"
-                  onPress={() => {
-                    if (entry.pendingMessage && props.onEditPendingMessage) {
-                      props.onEditPendingMessage(entry.pendingMessage);
-                    }
-                  }}
-                >
-                  <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
-                </Pressable>
-              ) : null}
-              {renderedText.trim().length > 0 ? (
-                <UserMessageCopyButton
-                  text={renderedText}
-                  onBeforeCopy={props.onCancelPendingWorkRowCopy}
-                  onCopy={
-                    message.context && presentation.attribution !== "guest"
-                      ? () =>
-                          writeComposerContextClipboard(message.text, {
-                            version: 1,
-                            source: { environmentId: props.environmentId, messageId: message.id },
-                            records: message.context!.records,
-                          })
-                      : undefined
+            ) : null}
+            {props.onEditPendingMessage !== null &&
+            entry.pendingMessage &&
+            !entry.acknowledged &&
+            !entry.pendingMessage.creation &&
+            entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={m(msg("Edit pending message"))}
+                hitSlop={8}
+                className="size-7 items-center justify-center"
+                onPress={() => {
+                  if (entry.pendingMessage && props.onEditPendingMessage) {
+                    props.onEditPendingMessage(entry.pendingMessage);
                   }
-                  tintColor={iconSubtleColor}
-                />
-              ) : null}
-              {!entry.pendingMessage || entry.acknowledged ? (
-                <MessageSave
-                  environmentId={props.environmentId}
-                  threadId={props.threadId}
-                  text={replaceComposerContextReferences(renderedText, (ref) => ref.label)}
-                  attachments={attachments}
-                />
-              ) : null}
-            </View>
-          ) : null}
+                }}
+              >
+                <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
+              </Pressable>
+            ) : null}
+            {renderedText.trim().length > 0 ? (
+              <UserMessageCopyButton
+                text={renderedText}
+                onBeforeCopy={props.onCancelPendingWorkRowCopy}
+                onCopy={
+                  message.context && presentation.attribution !== "guest"
+                    ? () =>
+                        writeComposerContextClipboard(message.text, {
+                          version: 1,
+                          source: { environmentId: props.environmentId, messageId: message.id },
+                          records: message.context!.records,
+                        })
+                    : undefined
+                }
+                tintColor={iconSubtleColor}
+              />
+            ) : null}
+            {!entry.pendingMessage || entry.acknowledged ? (
+              <MessageSave
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+                text={replaceComposerContextReferences(renderedText, (ref) => ref.label)}
+                attachments={attachments}
+              />
+            ) : null}
+          </View>
         </Animated.View>
       );
     }
@@ -5447,6 +5336,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             iconSubtleColor,
             replyActionSize,
             screenColor,
+            cardColor: theme["--color-card"],
             userBubbleColor,
             markdownStyles,
             reviewCommentColors,

@@ -678,7 +678,8 @@ export function isTetContactThreadIn(
   );
 }
 
-type AnswerFields = Record<string, PendingUserInputDraftAnswer>;
+/** `displaced` is the typed answer that a chosen option replaced. */
+export type AnswerFields = Record<string, PendingUserInputDraftAnswer & { displaced?: string }>;
 const Attachments = Schema.optional(Schema.Array(DraftComposerAttachmentSchema));
 const StoredDraft = Schema.Struct({
   text: Schema.String,
@@ -706,6 +707,7 @@ const StoredDraft = Schema.Struct({
         customAnswer: Schema.optionalKey(Schema.String),
         attachmentCount: Schema.optionalKey(Schema.Number),
         attachmentsBlocked: Schema.optionalKey(Schema.Boolean),
+        displaced: Schema.optionalKey(Schema.String),
       }),
     ),
   ),
@@ -875,7 +877,7 @@ export class NostrekaTetClient {
   readonly getDraft = (spaceId = "personal") => this.#drafts.get(spaceId) ?? EMPTY_DRAFT;
 
   readonly draftsReady = () => this.#draftsReady;
-  readonly isSending = () => this.#sending.has("personal");
+  readonly isSending = (spaceId = "personal") => this.#sending.has(spaceId);
 
   async #loadDrafts() {
     const saved = await this.#draftStorage.load().catch(() => null);
@@ -1376,6 +1378,23 @@ export class NostrekaTetClient {
     newId: () => string,
   ) {
     const key = matterDraftKey(targetThreadId, matter);
+    if (this.#sending.has(key)) return;
+    this.#sending.add(key);
+    try {
+      await this.#writeMatter(key, targetThreadId, matter, action, newId);
+    } finally {
+      this.#sending.delete(key);
+      for (const listener of this.#draftListeners) listener();
+    }
+  }
+
+  async #writeMatter(
+    key: string,
+    targetThreadId: string,
+    matter: TetMatter,
+    action: MatterAction,
+    newId: () => string,
+  ) {
     const draft = this.getDraft(key);
     // A confirmed command may still be on disk if local cleanup failed.
     if (this.#matterCleanup.has(key)) {

@@ -1,3 +1,4 @@
+import { RequestHeading } from "./RequestHeading";
 import { NOSTREKA_CONNECT } from "../../components/brandAssets";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -145,7 +146,8 @@ function PendingLinkRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+    <View className="mb-3 gap-3 rounded-[20px] border border-warning-border bg-card-alt p-4">
+      <RequestHeading icon="link" title={gt`Link a computer`} />
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
           {item.url === undefined
@@ -166,29 +168,20 @@ function PendingLinkRequest(props: {
         </Text>
       ) : null}
       {canAnswer ? (
-        <>
+        <View className="flex-row flex-wrap gap-2">
           <Button
             label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
             disabled={declining}
             onPress={() => setOpen(true)}
             tone="primary"
-            fullWidth
           />
-          <View className="flex-row justify-end">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: declining }}
-              disabled={declining}
-              hitSlop={8}
-              className="px-1 py-1 active:opacity-60 disabled:opacity-50"
-              onPress={() => void decline()}
-            >
-              <Text className="font-sans text-xs text-foreground-muted">
-                {gt({ context: "verb, refuses the link request" })`Decline`}
-              </Text>
-            </Pressable>
-          </View>
-        </>
+          <Button
+            label={gt({ context: "verb, refuses the link request" })`Decline`}
+            disabled={declining}
+            onPress={() => void decline()}
+            tone="outline"
+          />
+        </View>
       ) : (
         <Text className="font-sans text-xs text-foreground-muted">
           <T>Only a session that manages access here can answer this.</T>

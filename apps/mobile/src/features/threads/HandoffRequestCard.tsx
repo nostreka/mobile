@@ -1,3 +1,4 @@
+import { RequestHeading } from "./RequestHeading";
 import { useAtomValue } from "@effect/atom-react";
 import {
   HANDOFF_LINK_DEFAULT_ACCESS,
@@ -204,7 +205,11 @@ function PendingHandoffRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+    <View className="mb-3 gap-3 rounded-[20px] border border-warning-border bg-card-alt p-4">
+      <RequestHeading
+        icon="arrow.right"
+        title={gt({ context: "handoff heading" })`Move this thread`}
+      />
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
           <T>Move this thread to another machine?</T>
@@ -292,47 +297,42 @@ function PendingHandoffRequest(props: {
           {chosen?.reason ?? gt`No project is available on this machine.`}
         </Text>
       ) : null}
-      <Button
-        label={
-          project.clone
-            ? gt`Add project and move`
-            : toLink === undefined
-              ? gt`Move`
-              : gt`Link and move`
-        }
-        tone="primary"
-        fullWidth
-        loading={busy === "move"}
-        disabled={
-          busy !== null ||
-          outboxWaiting ||
-          !canMove ||
-          target === undefined ||
-          (needsProject && !project.projectId && !project.clone)
-        }
-        onPress={() => {
-          if (toLink !== undefined) void linkAndMove(toLink);
-          else if (project.clone) project.clone();
-          else if (chosen !== undefined)
-            void answer("move", () =>
-              move(chosen.environmentId, project.projectId ?? suggestedProject),
-            );
-        }}
-      />
-      <Button
-        label={gt`Not now`}
-        tone="text"
-        loading={busy === "decline"}
-        disabled={busy !== null || !canMove}
-        onPress={() =>
-          void answer("decline", () =>
-            cancel({
-              environmentId: props.environmentId,
-              input: { threadId: item.threadId, turnItemId: item.id },
-            }),
-          )
-        }
-      />
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          label={project.clone ? gt`Add project and move` : toLink ? gt`Link and move` : gt`Move`}
+          tone="primary"
+          loading={busy === "move"}
+          disabled={
+            busy !== null ||
+            outboxWaiting ||
+            !canMove ||
+            target === undefined ||
+            (needsProject && !project.projectId && !project.clone)
+          }
+          onPress={() => {
+            if (toLink !== undefined) void linkAndMove(toLink);
+            else if (project.clone) project.clone();
+            else if (chosen !== undefined)
+              void answer("move", () =>
+                move(chosen.environmentId, project.projectId ?? suggestedProject),
+              );
+          }}
+        />
+        <Button
+          label={gt`Not now`}
+          tone="outline"
+          loading={busy === "decline"}
+          disabled={busy !== null || !canMove}
+          onPress={() =>
+            void answer("decline", () =>
+              cancel({
+                environmentId: props.environmentId,
+                input: { threadId: item.threadId, turnItemId: item.id },
+              }),
+            )
+          }
+        />
+      </View>
     </View>
   );
 }

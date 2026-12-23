@@ -12310,12 +12310,14 @@
   "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
   "47d48991411b7be7": "Keep the current session",
   "c3b53d05717c10dd": "Source control",
+  "fc0ae8fa202a4695": "Move this thread",
   "f857fb59247dda45": "Move this thread to another machine?",
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
   "8ecb601325fea12b": ["Open ", ["title"]],
   "d9209e3f3cade31a": ["Reload ", ["title"]],
   "12f0890f800baa7a": "Page unavailable",
   "be1da3273ffdb5bd": "Try again",
+  "e0f996b587701ecd": "Link a computer",
   "481373fbd4042755": "Only a session that manages access here can answer this.",
   "a5df4321e1820773": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
   "9cab5bd6475291cf": "Check this address",
@@ -12540,10 +12542,21 @@
   "f2114d3e53c54952": "Start a task without a project",
   "7299e21472c048ce": "No matching projects",
   "d99c1065f27bc4be": "Try a different project name or workspace path.",
-  "3554fbab5a8480ce": "Approval needed",
+  "bb83060b761c8f25": "Always allow",
+  "bf587ec07350b1ba": "Always allow this session",
+  "53ba69bbc26f9ad6": "Allow for this thread",
+  "bcffa503302c676f": "Feedback if you decline (optional)",
+  "a8175464e9a87042": "More approval options",
   "a5060e6a344b5097": "The provider process for this request is no longer available. Interrupt or restart the run to continue.",
   "72eea7fa7943b0d7": "This connection cannot respond to approvals.",
   "87b0fa38f9b4a6f9": "Stop",
+  "21030a83e247d9e9": "Dismiss all questions?",
+  "e329e22b4a1dae48": "Dismiss without answering?",
+  "a47a27c96b88e1b3": "Dismiss",
+  "477eeb7b1217b18e": "Restore draft",
+  "e72fde0355deef79": "Send answer",
+  "5eb8c8980296dbfb": "Next",
+  "980089927b14a1ff": "Dismiss question",
   "6f4adb92c63e4dd7": [
     [
       "count",
@@ -12573,6 +12586,8 @@
     ". It runs on its own and cannot take messages."
   ],
   "3c7d6219554ab7dc": "Too many attachments.",
+  "eb4ef1fa239d5936": "Write your own answer…",
+  "c48b9620cac2f1b7": "Secret needed",
   "7a107d22578ec4fd": [["label"], " reference in ", ["source"]],
   "6de8e51516a62beb": ["Stopping workflow ", ["label"]],
   "008cfd4cecc13fd4": ["Stop workflow ", ["label"]],
@@ -12631,7 +12646,6 @@
   "f65f3bee24798a3c": "Not responding to Stop",
   "5274e0fdc6fa45c5": "Stopping…",
   "27164853a02e45f0": "Approval required",
-  "3c982bc7864f91da": "Waiting for an answer",
   "a069b8e067b76254": "Waiting for you",
   "c7833cf9956f8ca1": "Running…",
   "3deb7eb50660818d": "Expired",
@@ -12676,17 +12690,6 @@
   "c37f986818531665": "Edit pending message",
   "de5331276861cb54": "Copy message",
   "6010e2598d1690fb": "Review and connect",
-  "3a4b1de7aeeac77b": [
-    "Show full message · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " word"],
-        "other": [["count"], " words"]
-      }
-    ]
-  ],
   "59a08d97d9d208d4": "Unconfirmed after 30 min online",
   "b36893e21dabd822": "Offline for 24 h",
   "ea5d52e0d3683926": "Host update",
@@ -12705,12 +12708,7 @@
   "de47f523169f904e": "Choose quote source",
   "5d8e9eaa0b66771c": "This text appears more than once. Choose the passage you selected.",
   "24c1aec317862a40": ["Occurrence ", ["index"], " of ", ["count"]],
-  "38b9653646d9f760": [["label"], ": ", ["summary"]],
-  "852568b9d5341ccc": "Double tap to hide the message.",
-  "b78b10cdc142d34b": "Double tap to show the message.",
-  "ea335a9d9bd63e36": ["Automation: ", ["summary"]],
-  "1594d4e86e1d316e": "Double tap to hide the prompt.",
-  "11758500a6495dbb": "Double tap to show the prompt.",
+  "26a1279243bb639b": "Scheduled task",
   "bb39394924cd6ba0": "Couldn't load work. Tap to retry.",
   "30bc625b0f991ee2": [["label"], " (unavailable)"],
   "513d92d3dc60aff7": "Context unavailable",
@@ -12723,9 +12721,6 @@
   "e068ab7312d3a55a": "Context handoff pending",
   "0eacc25529bfcee6": "Loading skipped activity…",
   "b305d7ec9afe74c5": "Load skipped activity",
-  "ded43a280aed9f20": "Open thread",
-  "5097fdc4275cdf52": "Automation",
-  "7635dd64bbbe10ec": "Open automation",
   "36e611becc48c0fc": "No project scripts",
   "e4cc0c9d2dab4b7a": "This project has no saved scripts yet",
   "ff14af278ec777a8": ["Dismiss message from ", ["guestName"]],
@@ -14387,7 +14382,6 @@
   "c36047d0c93c087a": "Something changed here, or the name is taken. Check the folder and try again.",
   "87ed048bff089b0f": "This name can’t be used.",
   "96d8f9fffa133370": "Show question",
-  "2809aeaf6482b9b8": "Your answer",
   "4f3cfe97c06e9e31": "How I checked",
   "408f4d6163ed4752": "Follow up",
   "86f668135d02304a": "View current status",
@@ -14396,7 +14390,6 @@
   "adb51f596c450a88": "Helpers",
   "a46ed82de2080f0e": "No helpers yet",
   "fd519610d7264524": "Could not send your answer.",
-  "293778836801c92a": "Skip question",
   "0f2498ac1eb38d19": "Queued…",
   "cea19a1a20b54e79": "Preparing…",
   "65bd68c8873aca2b": "Sending to Tet…",
@@ -14406,9 +14399,9 @@
   "37b69763e3a5e2ba": "Starting a job…",
   "8654be2ea857e6fc": "Checking details…",
   "79c76abeed1d8415": "Waiting…",
-  "0c74d1bfbb308dbd": "Answer",
   "658c1f27d6120ed9": "Could not confirm the action. Try again.",
   "c9b52596d9e065c0": "Skip",
+  "6295866f8b0eadd0": "Collapse answer",
   "9890dfdd74994980": ["Uploaded: ", ["count"]],
   "ec4276effcb3f2c6": ["Skipped, already here: ", ["count"]],
   "eaf5500cfdc90b11": ["Cancelled, not uploaded: ", ["count"]],
@@ -14690,5 +14683,45 @@
   "146520b52fc8d0d7": "No reading",
   "48f9e43d3a1bdfdf": "Checking load…",
   "565531ce25577f90": ["CPU ", ["cpu"]],
-  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"],
+  "ad1101ff2838ca6b": "Done",
+  "45e61e2cc322b5b3": "Failed",
+  "355b2611771f9364": "Write a message…",
+  "3a4b1de7aeeac77b": [
+    "Show full message · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " word"],
+        "other": [["count"], " words"]
+      }
+    ]
+  ],
+  "97efc0fa53df8da7": [
+    "Read more · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " word"],
+        "other": [["count"], " words"]
+      }
+    ]
+  ],
+  "6141727c7c761a4b": "Back",
+  "cf303a1123a66bf1": "Dismiss",
+  "0840abff7046d44d": "Checking with a helper",
+  "b81daff902d87761": "Previous question",
+  "4161fe13aae15e9a": ["Minimum selections · ", ["count"]],
+  "8c28b4993c3b6fbc": "Select several options or write your own answer.",
+  "9ad2772c8889d96f": "Select one or more options.",
+  "5ca92b106f07b22b": "Next",
+  "bca6a2af138a537f": "Tet is preparing a reply",
+  "57a22d22bafcb893": "No answer",
+  "5011ce52eaa80614": "Interrupted",
+  "1c4d1a7ae7db0cec": "Back to Tet",
+  "c7278fe7aa192001": "The conversation changed. Reopen it before sending.",
+  "fe84ec9b0299a2e9": "Send to agent",
+  "4bffb36b35a74d00": "Send to helper"
 }

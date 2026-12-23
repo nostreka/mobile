@@ -1,3 +1,4 @@
+import { RequestHeading } from "./RequestHeading";
 import { Button } from "../../components/ui/Button";
 import {
   AuthSettingsWriteScope,
@@ -15,14 +16,25 @@ import {
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
+import { msg, T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
+
+const optionLabels = new Map<string, string>([
+  ["Approve", msg("Approve")],
+  ["Allow once", msg("Allow once")],
+  ["Decline", msg("Decline")],
+  ["Deny", msg("Deny")],
+  ["Always allow", msg("Always allow")],
+  ["Always allow this session", msg("Always allow this session")],
+  ["Allow session", msg("Allow session")],
+  ["Allow for this thread", msg("Allow for this thread")],
+]);
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
@@ -32,6 +44,7 @@ export interface PendingApprovalCardProps {
   readonly onRespond: (
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
+    feedback?: string,
   ) => Promise<unknown>;
 }
 
@@ -41,13 +54,17 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const canRememberApproval = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const locale = useFormattingLocale();
   const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
-    { decision: "accept", label: gt`Allow once` },
-    { decision: "acceptForSession", label: gt`Allow session` },
-    {
-      decision: "decline",
-      label: gt({ context: "verb, rejects the approval request" })`Decline`,
-    },
+    { decision: "accept", label: msg("Allow once") },
+    { decision: "acceptForSession", label: msg("Allow session") },
+    { decision: "decline", label: msg("Decline") },
   ];
+  const [feedback, setFeedback] = useState("");
+  const [more, setMore] = useState(false);
+  const available = options.filter((option) => option.scope !== "project" || canRememberApproval);
+  const decline = available.find((option) => option.decision === "decline");
+  const extras = available.filter(
+    (option) => option.decision !== "accept" && option.decision !== "decline",
+  );
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
@@ -56,16 +73,37 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const { pushHooks } = props.approval;
   const detail =
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
+  const action = (option: ProviderApprovalOption | undefined) => {
+    if (!option) return null;
+    const label = optionLabels.get(option.label);
+    return (
+      <Button
+        key={option.decision}
+        label={
+          option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : label ? m(label) : option.label
+        }
+        tone={option.decision === "accept" ? "primary" : "outline"}
+        disabled={disabled || !props.canOperateThread}
+        onPress={() =>
+          void props.onRespond(
+            props.approval.requestId,
+            option.decision,
+            option.decision === "decline" && props.approval.supportsFeedback
+              ? feedback.trim() || undefined
+              : undefined,
+          )
+        }
+      />
+    );
+  };
   return (
-    <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
-      <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-        <T>Approval needed</T>
-      </Text>
-      <Text className="font-t3-bold text-lg text-foreground">
-        {pushHooks
-          ? m(PUSH_HOOKS_APPROVAL_QUESTION)
-          : (props.approval.appName ?? props.approval.requestKind)}
-      </Text>
+    <View className="gap-2.5 rounded-[20px] border border-warning-border bg-card-alt p-4">
+      <RequestHeading icon="exclamationmark.shield" title={gt`Approval required`} />
+      {pushHooks || props.approval.appName ? (
+        <Text className="font-t3-bold text-lg text-foreground">
+          {pushHooks ? m(PUSH_HOOKS_APPROVAL_QUESTION) : props.approval.appName}
+        </Text>
+      ) : null}
       {pushHooks ? (
         <View className="gap-1.5">
           {pushHooksApprovalRows(pushHooks, m).map((row, index) => (
@@ -130,26 +168,28 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       {warning ? (
         <Text className="font-sans text-xs leading-normal text-warning-foreground">{warning}</Text>
       ) : null}
-      <View className="gap-2">
-        {options
-          .filter((option) => option.scope !== "project" || canRememberApproval)
-          .map((option) => (
-            <Button
-              key={option.decision}
-              label={option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : option.label}
-              tone={
-                option.decision === "accept"
-                  ? "primary"
-                  : option.decision === "decline"
-                    ? "danger"
-                    : "secondary"
-              }
-              disabled={disabled || !props.canOperateThread}
-              onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
-              fullWidth
-            />
-          ))}
+      {decline && props.approval.supportsFeedback ? (
+        <AppTextInput
+          placeholder={gt`Feedback if you decline (optional)`}
+          editable={!disabled && props.canOperateThread}
+          value={feedback}
+          onChangeText={setFeedback}
+        />
+      ) : null}
+      <View className="flex-row flex-wrap gap-2">
+        {action(available.find((option) => option.decision === "accept"))}
+        {action(decline)}
+        {extras.length ? (
+          <Button
+            label="…"
+            accessibilityLabel={gt`More approval options`}
+            tone="outline"
+            disabled={disabled || !props.canOperateThread}
+            onPress={() => setMore(!more)}
+          />
+        ) : null}
       </View>
+      {more ? <View className="flex-row flex-wrap gap-2">{extras.map(action)}</View> : null}
       {!props.canOperateThread ? (
         <Text className="font-sans text-xs text-foreground-muted">
           <T>This connection cannot respond to approvals.</T>

@@ -33,7 +33,7 @@ export const draftScreenDefaults = {
   offersSideChat: false,
   onSendCommand: async () => null,
   onRespondToApproval: async () => {},
-  onSelectUserInputOption: () => {},
+  onSelectUserInputOption: () => undefined,
   onChangeUserInputCustomAnswer: () => {},
   onSubmitUserInput: async () => {},
   onDismissUserInput: async () => {},

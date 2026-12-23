@@ -12539,12 +12539,14 @@
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
   "47d48991411b7be7": "Aktuelle Sitzung behalten",
   "c3b53d05717c10dd": "Versionskontrolle",
+  "fc0ae8fa202a4695": "Diesen Thread verschieben",
   "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
   "8ecb601325fea12b": [["title"], " öffnen"],
   "d9209e3f3cade31a": [["title"], " neu laden"],
   "12f0890f800baa7a": "Seite nicht verfügbar",
   "be1da3273ffdb5bd": "Erneut versuchen",
+  "e0f996b587701ecd": "Computer verknüpfen",
   "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "a5df4321e1820773": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
   "9cab5bd6475291cf": "Diese Adresse prüfen",
@@ -12771,10 +12773,21 @@
   "f2114d3e53c54952": "Aufgabe ohne Projekt starten",
   "7299e21472c048ce": "Keine passenden Projekte",
   "d99c1065f27bc4be": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
-  "3554fbab5a8480ce": "Genehmigung erforderlich",
+  "bb83060b761c8f25": "Immer erlauben",
+  "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
+  "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
+  "bcffa503302c676f": "Ablehnungsgrund (optional)",
+  "a8175464e9a87042": "Weitere Genehmigungsoptionen",
   "a5060e6a344b5097": "Der Anbieterprozess für diese Anfrage ist nicht mehr verfügbar. Unterbrich den Lauf oder starte ihn neu, um fortzufahren.",
   "72eea7fa7943b0d7": "Diese Verbindung kann nicht auf Genehmigungsanfragen antworten.",
   "87b0fa38f9b4a6f9": "Stoppen",
+  "21030a83e247d9e9": "Alle Fragen verwerfen?",
+  "e329e22b4a1dae48": "Ohne Antwort verwerfen?",
+  "a47a27c96b88e1b3": "Verwerfen",
+  "477eeb7b1217b18e": "Entwurf wiederherstellen",
+  "e72fde0355deef79": "Antwort senden",
+  "5eb8c8980296dbfb": "Weiter",
+  "980089927b14a1ff": "Frage verwerfen",
   "6f4adb92c63e4dd7": [
     [
       "count",
@@ -12804,6 +12817,8 @@
     ". Er läuft eigenständig und kann keine Nachrichten empfangen."
   ],
   "3c7d6219554ab7dc": "Zu viele Anhänge.",
+  "eb4ef1fa239d5936": "Eigene Antwort schreiben…",
+  "c48b9620cac2f1b7": "Geheimnis erforderlich",
   "7a107d22578ec4fd": ["Referenz für ", ["label"], " in ", ["source"]],
   "6de8e51516a62beb": ["Workflow ", ["label"], " wird gestoppt"],
   "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
@@ -12881,7 +12896,6 @@
   "f65f3bee24798a3c": "Reagiert nicht auf Stopp",
   "5274e0fdc6fa45c5": "Wird gestoppt…",
   "27164853a02e45f0": "Genehmigung erforderlich",
-  "3c982bc7864f91da": "Wartet auf eine Antwort",
   "a069b8e067b76254": "Wartet auf dich",
   "c7833cf9956f8ca1": "Läuft…",
   "3deb7eb50660818d": "Abgelaufen",
@@ -12926,17 +12940,6 @@
   "c37f986818531665": "Ausstehende Nachricht bearbeiten",
   "de5331276861cb54": "Nachricht kopieren",
   "6010e2598d1690fb": "Prüfen und verbinden",
-  "3a4b1de7aeeac77b": [
-    "Ganze Nachricht anzeigen · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Wort"],
-        "other": [["count"], " Wörter"]
-      }
-    ]
-  ],
   "59a08d97d9d208d4": "Nach 30 Min. online nicht bestätigt",
   "b36893e21dabd822": "Seit 24 Std. offline",
   "ea5d52e0d3683926": "Host-Update",
@@ -12955,12 +12958,7 @@
   "de47f523169f904e": "Zitatquelle auswählen",
   "5d8e9eaa0b66771c": "Dieser Text kommt mehrfach vor. Wähle die Passage aus, die du markiert hast.",
   "24c1aec317862a40": ["Vorkommen ", ["index"], " von ", ["count"]],
-  "38b9653646d9f760": [["label"], ": ", ["summary"]],
-  "852568b9d5341ccc": "Doppeltippen, um die Nachricht auszublenden.",
-  "b78b10cdc142d34b": "Doppeltippen, um die Nachricht anzuzeigen.",
-  "ea335a9d9bd63e36": ["Automatisierung: ", ["summary"]],
-  "1594d4e86e1d316e": "Doppeltippen, um den Prompt auszublenden.",
-  "11758500a6495dbb": "Doppeltippen, um den Prompt anzuzeigen.",
+  "26a1279243bb639b": "Geplante Aufgabe",
   "bb39394924cd6ba0": "Arbeit konnte nicht geladen werden. Tippe, um es erneut zu versuchen.",
   "30bc625b0f991ee2": [["label"], " (nicht verfügbar)"],
   "513d92d3dc60aff7": "Kontext nicht verfügbar",
@@ -12973,9 +12971,6 @@
   "e068ab7312d3a55a": "Kontextübergabe ausstehend",
   "0eacc25529bfcee6": "Übersprungene Aktivität wird geladen…",
   "b305d7ec9afe74c5": "Übersprungene Aktivität laden",
-  "ded43a280aed9f20": "Thread öffnen",
-  "5097fdc4275cdf52": "Automatisierung",
-  "7635dd64bbbe10ec": "Automatisierung öffnen",
   "36e611becc48c0fc": "Keine Projektskripte",
   "e4cc0c9d2dab4b7a": "Dieses Projekt hat noch keine gespeicherten Skripte",
   "ff14af278ec777a8": ["Nachricht von ", ["guestName"], " verwerfen"],
@@ -14651,7 +14646,6 @@
   "c36047d0c93c087a": "Hier hat sich etwas geändert oder der Name ist vergeben. Prüfe den Ordner und versuche es erneut.",
   "87ed048bff089b0f": "Dieser Name kann nicht verwendet werden.",
   "96d8f9fffa133370": "Show question",
-  "2809aeaf6482b9b8": "Your answer",
   "4f3cfe97c06e9e31": "So habe ich das geprüft",
   "408f4d6163ed4752": "Nachfragen",
   "86f668135d02304a": "Aktuellen Stand ansehen",
@@ -14660,7 +14654,6 @@
   "adb51f596c450a88": "Helfer",
   "a46ed82de2080f0e": "Noch keine Helfer",
   "fd519610d7264524": "Could not send your answer.",
-  "293778836801c92a": "Frage überspringen",
   "0f2498ac1eb38d19": "In der Warteschlange…",
   "cea19a1a20b54e79": "Wird vorbereitet…",
   "65bd68c8873aca2b": "Wird an Tet gesendet…",
@@ -14670,9 +14663,9 @@
   "37b69763e3a5e2ba": "Aufgabe wird gestartet…",
   "8654be2ea857e6fc": "Details werden geprüft…",
   "79c76abeed1d8415": "Wartet…",
-  "0c74d1bfbb308dbd": "Answer",
   "658c1f27d6120ed9": "Die Aktion konnte nicht bestätigt werden. Versuche es erneut.",
   "c9b52596d9e065c0": "Überspringen",
+  "6295866f8b0eadd0": "Antwort einklappen",
   "9890dfdd74994980": ["Hochgeladen: ", ["count"]],
   "ec4276effcb3f2c6": ["Übersprungen, schon vorhanden: ", ["count"]],
   "eaf5500cfdc90b11": ["Abgebrochen, nicht hochgeladen: ", ["count"]],
@@ -14974,5 +14967,45 @@
   "146520b52fc8d0d7": "Kein Messwert",
   "48f9e43d3a1bdfdf": "Auslastung wird geprüft…",
   "565531ce25577f90": ["CPU ", ["cpu"]],
-  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"]
+  "7e49036481b593f8": ["RAM ", ["memory"], " (", ["used"], " / ", ["total"], " GB)"],
+  "ad1101ff2838ca6b": "Fertig",
+  "45e61e2cc322b5b3": "Fehlgeschlagen",
+  "355b2611771f9364": "Nachricht schreiben…",
+  "3a4b1de7aeeac77b": [
+    "Ganze Nachricht anzeigen · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Wort"],
+        "other": [["count"], " Wörter"]
+      }
+    ]
+  ],
+  "97efc0fa53df8da7": [
+    "Weiterlesen · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Wort"],
+        "other": [["count"], " Wörter"]
+      }
+    ]
+  ],
+  "6141727c7c761a4b": "Zurück",
+  "cf303a1123a66bf1": "Verwerfen",
+  "0840abff7046d44d": "Kläre es mit einem Helfer",
+  "b81daff902d87761": "Vorherige Frage",
+  "4161fe13aae15e9a": ["Mindestauswahl · ", ["count"]],
+  "8c28b4993c3b6fbc": "Wähle mehrere Optionen oder schreibe eine eigene Antwort.",
+  "9ad2772c8889d96f": "Wähle eine oder mehrere Optionen.",
+  "5ca92b106f07b22b": "Weiter",
+  "bca6a2af138a537f": "Tet bereitet eine Antwort vor",
+  "57a22d22bafcb893": "Keine Antwort",
+  "5011ce52eaa80614": "Unterbrochen",
+  "1c4d1a7ae7db0cec": "Zurück zu Tet",
+  "c7278fe7aa192001": "Die Unterhaltung hat sich geändert. Öffne sie vor dem Senden erneut.",
+  "fe84ec9b0299a2e9": "An Agent senden",
+  "4bffb36b35a74d00": "An Helfer senden"
 }
