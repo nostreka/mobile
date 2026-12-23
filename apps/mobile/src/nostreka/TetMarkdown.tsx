@@ -10,7 +10,7 @@ export function TetMarkdown({
 }: {
   text: string;
   user?: boolean;
-  /** Sits on the person's own bubble, where everything takes its text colour. */
+  /** Sits on the person's own bubble. Code blocks keep their own background, as on the desktop. */
   bubble?: boolean;
 }) {
   const colors = useLandscapeColors();
@@ -34,12 +34,10 @@ export function TetMarkdown({
               mutedColor: colors.bubbleText,
               linkColor: colors.bubbleText,
               inlineCodeColor: colors.bubbleText,
-              codeColor: colors.bubbleText,
               fileTextColor: colors.bubbleText,
               quoteMarkerColor: colors.bubbleText,
               dividerColor: colors.bubbleText,
               codeBackgroundColor: "rgba(255, 255, 255, 0.18)",
-              codeBlockBackgroundColor: "rgba(255, 255, 255, 0.14)",
             }
           : null),
       }}
