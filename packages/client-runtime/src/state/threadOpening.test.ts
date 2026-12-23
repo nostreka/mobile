@@ -1,7 +1,15 @@
-import { MessageId, RunId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
 
-import { hasListedRun, nextThreadOpening, openingMessageId } from "./threadOpening.ts";
+import {
+  createThreadCurrentAtom,
+  hasListedRun,
+  nextThreadOpening,
+  openingMessageId,
+} from "./threadOpening.ts";
+import type { EnvironmentThreadShell, ThreadStructure } from "./models.ts";
+import { v2Now, v2Projection } from "./orchestrationV2TestFixtures.ts";
 
 const id = MessageId.make;
 const user = (name: string, rest: object = {}) =>
@@ -35,6 +43,48 @@ it("waits for the turn the thread list already shows", () => {
   // The thread can be ahead of its row.
   expect(hasListedRun([run("second", "done")], { ...listed, completedAt: null })).toBe(true);
   expect(hasListedRun([], null)).toBe(true);
+});
+
+// A screen's props can still say that the kept thread works when its answer arrives.
+it("reads whether the thread works from the rows themselves", () => {
+  const registry = AtomRegistry.make();
+  const at = (status: "cached" | "live", runStatus: string) => ({
+    status,
+    projection: {
+      ...v2Projection,
+      runs: [
+        {
+          id: "run",
+          ordinal: 1,
+          status: runStatus,
+          requestedAt: v2Now,
+          startedAt: v2Now,
+          completedAt: runStatus === "running" ? null : v2Now,
+        },
+      ],
+    } as unknown as ThreadStructure,
+  });
+  const thread = Atom.make(at("cached", "running")).pipe(Atom.keepAlive);
+  const shell = Atom.make({
+    latestRun: { runId: "run", completedAt: "done" },
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+  } as unknown as EnvironmentThreadShell).pipe(Atom.keepAlive);
+  const current = createThreadCurrentAtom({
+    statusAtom: () => Atom.make((get) => get(thread).status),
+    quietThreadAtom: () => Atom.make((get) => ({ projection: get(thread).projection })),
+    threadShellAtom: () => shell,
+  })({ environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") });
+
+  expect(registry.get(current)).toBeNull();
+  // Reopened as live, though the list already knows that the turn ended.
+  registry.set(thread, at("live", "running"));
+  expect(registry.get(current)).toBeNull();
+  registry.set(thread, at("live", "completed"));
+  expect(registry.get(current)).toBe("idle");
+  registry.set(shell, { ...registry.get(shell), latestRun: null });
+  registry.set(thread, at("live", "running"));
+  expect(registry.get(current)).toBe("busy");
 });
 
 it("lets the first live rows correct the cached position, and nothing after them", () => {

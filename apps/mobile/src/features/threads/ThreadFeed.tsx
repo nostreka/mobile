@@ -473,7 +473,7 @@ const threadCurrentAtom = createThreadCurrentAtom({
   threadShellAtom: environmentThreadShells.threadShellAtom,
 });
 // A thread without a detail yet has nothing that could correct its first rows.
-const NO_DETAIL_ATOM = Atom.make(true);
+const NO_DETAIL_ATOM = Atom.make("idle" as const);
 const TURN_FOLD_HEIGHT = 42;
 // Rows re-measure within a few frames of a width change.
 const REFLOW_ANCHOR_TTL_MS = 1_000;
@@ -542,6 +542,8 @@ export interface ThreadFeedProps {
   /** Open at the last user message instead of the end. */
   readonly waitingForAnswer?: boolean;
   readonly openAtLastUserMessage?: boolean;
+  /** A turn runs or waits for an answer, so the thread opens at its end. */
+  readonly isBusy?: boolean;
   /** This device is still creating the thread. */
   readonly isStarting?: boolean;
   /** Open at the end even when the person had stopped somewhere else, as from a notification. */
@@ -4582,17 +4584,19 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const [opening, setOpening] = useState<ThreadOpening | null>(null);
   const [openAnchor, setOpenAnchor] = useState<MessageId | "end" | null>(null);
-  const isLive = useAtomValue(
+  const current = useAtomValue(
     props.detailRef === null ? NO_DETAIL_ATOM : threadCurrentAtom(props.detailRef),
   );
   // A touch, an explicit jump or a sent message ends the opening.
   const [positionTaken, setPositionTaken] = useState(false);
   if ((props.jumpToMessageId || props.anchorMessageId) && !positionTaken) setPositionTaken(true);
+  const isLive = current !== null;
+  const isBusy = isLive && props.detailRef !== null ? current === "busy" : props.isBusy === true;
   const canStillPlace = opening === null || (isLive && !positionTaken && !opening.isFinal);
   if (props.feed.length > 0 && !openPlace && canStillPlace) {
     const next = nextThreadOpening(opening, {
       messageId:
-        props.openAtLastUserMessage && !props.jumpToMessageId
+        props.openAtLastUserMessage && !isBusy && !props.jumpToMessageId
           ? openingMessageId(
               props.feed.flatMap((entry) => (entry.type === "message" ? [entry.message] : [])),
               news?.id ?? null,

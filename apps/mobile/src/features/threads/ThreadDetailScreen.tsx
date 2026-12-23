@@ -688,8 +688,6 @@ function ThreadDetailBody(
     props.selectedThread.hasPendingApprovals;
   const openAtLastUserMessage =
     !fromNotification &&
-    !props.activeThreadBusy &&
-    !waitingForAnswer &&
     AsyncResult.isSuccess(preferences) &&
     preferences.value.openThreadsAtLastUserMessage !== false;
   const queuedCount = useThreadQueuedCount(
@@ -1886,6 +1884,7 @@ function ThreadDetailBody(
     anchorMessageId,
     openAtLastUserMessage: openAtLastUserMessage && jumpMessageId === null,
     openAtLatest: fromNotification,
+    isBusy: props.activeThreadBusy || waitingForAnswer,
     waitingForAnswer,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),

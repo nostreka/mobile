@@ -3,7 +3,13 @@ import { Atom } from "effect/reactivity";
 
 import { resolveUserMessagePresentation } from "../userMessage.ts";
 import { parseThreadKey, threadKey } from "./entities.ts";
-import type { EnvironmentThreadShell, ThreadRunSummary, ThreadStructure } from "./models.ts";
+import {
+  type EnvironmentThreadShell,
+  type ThreadRunSummary,
+  threadRuntimeIsActive,
+  type ThreadStructure,
+} from "./models.ts";
+import { deriveThreadStructureRuntime } from "./threadExecution.ts";
 import type { EnvironmentThreadStatus } from "./threadState.ts";
 
 type OpeningMessage = Parameters<typeof resolveUserMessagePresentation>[0] & {
@@ -39,22 +45,35 @@ export function hasListedRun(
   return run !== undefined && (listed.completedAt === null || run.completedAt !== null);
 }
 
-/** Whether an open thread shows what the host has now, not what this device kept of it. */
+/**
+ * What an open thread does now, or null while it shows only what this device kept of it. It comes
+ * with the rows; a screen's own props can still describe the kept thread when they arrive.
+ */
 export function createThreadCurrentAtom(atoms: {
   readonly statusAtom: (ref: ScopedThreadRef) => Atom.Atom<EnvironmentThreadStatus>;
   readonly quietThreadAtom: (
     ref: ScopedThreadRef,
-  ) => Atom.Atom<{ readonly projection: Pick<ThreadStructure, "runs"> } | null>;
+  ) => Atom.Atom<{ readonly projection: ThreadStructure } | null>;
   readonly threadShellAtom: (
     ref: ScopedThreadRef,
-  ) => Atom.Atom<Pick<EnvironmentThreadShell, "latestRun"> | null>;
+  ) => Atom.Atom<Pick<
+    EnvironmentThreadShell,
+    "latestRun" | "hasPendingApprovals" | "hasPendingUserInput"
+  > | null>;
 }) {
   const family = Atom.family((key: string) => {
     const ref = parseThreadKey(key);
-    return Atom.make((get) => {
-      if (get(atoms.statusAtom(ref)) !== "live") return false;
-      const runs = get(atoms.quietThreadAtom(ref))?.projection.runs ?? [];
-      return hasListedRun(runs, get(atoms.threadShellAtom(ref))?.latestRun ?? null);
+    return Atom.make((get): "idle" | "busy" | null => {
+      const projection = get(atoms.quietThreadAtom(ref))?.projection;
+      if (get(atoms.statusAtom(ref)) !== "live" || !projection) return null;
+      const shell = get(atoms.threadShellAtom(ref));
+      if (!hasListedRun(projection.runs, shell?.latestRun ?? null)) return null;
+      return threadRuntimeIsActive(deriveThreadStructureRuntime(projection)) ||
+        projection.runtimeRequests.some((request) => request.status === "pending") ||
+        shell?.hasPendingApprovals === true ||
+        shell?.hasPendingUserInput === true
+        ? "busy"
+        : "idle";
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`thread-current:${key}`));
   });
   return (ref: ScopedThreadRef) => family(threadKey(ref));

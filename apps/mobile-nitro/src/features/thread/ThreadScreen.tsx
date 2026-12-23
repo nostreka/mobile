@@ -1602,7 +1602,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const { expandedRuns, failedAnchorsByRun } = foldExpansionState;
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
-  const isLive = useAtomValue(threadCurrentAtom(threadRef));
+  const isLive = useAtomValue(threadCurrentAtom(threadRef)) !== null;
   // Placed by the first rows and once more by the first live ones; without an anchor it is the end.
   const [opening, setOpening] = useState<ThreadOpening | null>(null);
   const [openAnchor, setOpenAnchor] = useState<ListAnchor | null>(null);
