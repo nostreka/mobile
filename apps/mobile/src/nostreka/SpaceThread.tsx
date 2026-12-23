@@ -65,7 +65,8 @@ export function SpaceThread(props: SpaceThreadProps & { readonly onSettle?: () =
     ? thread.pendingBackgroundTasks.find((task) => task.kind !== "command" && task.description)
         ?.description
     : undefined;
-  const failure = row.value === "failed" ? thread.runtime?.lastError : undefined;
+  const failure =
+    row.value === "failed" || row.value === "limited" ? thread.runtime?.lastError : undefined;
   return (
     <ThreadRow
       {...context}

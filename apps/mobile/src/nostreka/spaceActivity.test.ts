@@ -2,7 +2,6 @@ import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contr
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
-import { draftSpaceId, isProjectlessDraftKey, spaceDraftKey } from "../state/new-task-draft-key";
 import { makeThreadShellFixture } from "../test-fixtures";
 import { timeline } from "./shell";
 import {
@@ -160,10 +159,4 @@ it("lets projects take turns, so a large one does not hide the others", () => {
     ["a", "a2"],
     ["a", "a3"],
   ]);
-});
-
-it("keeps the Space of a message typed on its page, wherever the draft is opened", () => {
-  const key = spaceDraftKey("space-1");
-  expect([isProjectlessDraftKey(key), draftSpaceId(key)]).toEqual([true, "space-1"]);
-  expect(draftSpaceId("new-task:projectless-other")).toBeNull();
 });

@@ -179,7 +179,7 @@ vi.mock("../features/sharing/incoming-share-storage", () => ({
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { appAtomRegistry } from "./atom-registry";
-import { spaceDraftKey } from "./new-task-draft-key";
+import { spaceFieldDraftKey } from "./new-task-draft-key";
 import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
 import { threadOutboxManager } from "./thread-outbox";
 import {
@@ -1373,11 +1373,8 @@ describe("mobile composer drafts", () => {
       const second = decodePersistedComposerState({ schemaVersion: 1, drafts: first.drafts });
       expect(second.drafts).toEqual({ [key]: draft });
     }
-    // The key holds a colon, as the project-keyed drafts that a relaunch gives a new key.
-    const inSpace = { [spaceDraftKey("space-1")]: draft };
-    expect(decodePersistedComposerState({ schemaVersion: 1, drafts: inSpace }).drafts).toEqual(
-      inSpace,
-    );
+    const field = { [spaceFieldDraftKey("space-1")]: draft };
+    expect(decodePersistedComposerState({ schemaVersion: 1, drafts: field }).drafts).toEqual(field);
   });
 
   it("migrates project-keyed new-task drafts to id keys with the project stamped in", () => {

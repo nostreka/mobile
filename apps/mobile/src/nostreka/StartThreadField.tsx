@@ -8,7 +8,7 @@ import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
 import { useEnvironmentServerConfig } from "../state/entities";
-import { spaceDraftKey } from "../state/new-task-draft-key";
+import { spaceFieldDraftKey } from "../state/new-task-draft-key";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -26,23 +26,21 @@ import { useOpenFromPage } from "./useOpenFromPage";
 import { useReading } from "./useReading";
 
 /** Starts a thread in this Space at once, on the computer that started the last one. */
-export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spaceName: string }) {
+export function StartThreadField({ spaceId }: { spaceId: string }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const open = useOpenFromPage();
-  const draftKey = spaceDraftKey(spaceId);
+  const draftKey = spaceFieldDraftKey(spaceId);
   const draft = useComposerDraft(draftKey);
   const loaded = useAtomValue(composerDraftsLoadedAtom);
   const { hosts, state } = useReading();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const save = useAtomCommand(saveMobilePreferences);
-  // The draft names a computer once the full composer has opened it.
-  const chosen = draft.project?.environmentId;
   const { id } = draftDestination(
     hosts,
     state,
-    chosen && state(chosen) === "live" ? chosen : undefined,
+    undefined,
     AsyncResult.isSuccess(preferences) ? preferences.value.lastThreadComputer : undefined,
   );
   const environmentId = id ? EnvironmentId.make(id) : null;
@@ -53,7 +51,7 @@ export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spac
   const [metadata, setMetadata] = useState(makeTurnCommandMetadata);
   const [sending, setSending] = useState(false);
   const starting = useRef(false);
-  const written = draft.text.trim() !== "" || draft.attachments.length > 0;
+  const written = draft.text.trim() !== "";
   const problem = !live
     ? gt`No computers are online. You can send when one reconnects.`
     : !config || !model || !mode
@@ -86,7 +84,7 @@ export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spac
     open({ name: "Thread", params: { environmentId, threadId: started.threadId } });
     started.clearDraft();
   };
-  const label = gt`Start a thread in ${{ space: spaceName }}`;
+  const label = gt`Start a thread in this Space`;
   const disabled = !loaded || sending || !written || problem !== null;
   return (
     <View style={{ gap: 6 }}>
@@ -150,11 +148,6 @@ export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spac
           </View>
         </Pressable>
       </View>
-      {draft.attachments.length ? (
-        <Text style={{ color: colors.muted, fontSize: 13, paddingHorizontal: 16 }}>
-          {gt`Attachments: ${{ count: draft.attachments.length }}`}
-        </Text>
-      ) : null}
       {!hosts.length ? (
         <View style={{ alignItems: "flex-start", paddingHorizontal: 8 }}>
           <Action

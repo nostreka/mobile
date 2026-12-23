@@ -8,13 +8,11 @@ export function projectlessDraftKey(id: string) {
   return newTaskDraftKey("projectless-" + id);
 }
 
-const SPACE_DRAFT_PREFIX = projectlessDraftKey("space:");
-
-/** The message typed on a Space's page. It starts a thread there wherever it is sent from. */
-export const spaceDraftKey = (spaceId: string) => SPACE_DRAFT_PREFIX + spaceId;
-
-export const draftSpaceId = (key: string) =>
-  key.startsWith(SPACE_DRAFT_PREFIX) ? key.slice(SPACE_DRAFT_PREFIX.length) : null;
+/**
+ * The text typed on a Space's page. Not a new-task draft: those stay as they are when it is sent,
+ * and it never takes their files or settings along.
+ */
+export const spaceFieldDraftKey = (spaceId: string) => `space-field:${spaceId}`;
 
 export function isProjectlessDraftKey(key: string) {
   return key.startsWith("new-task:projectless-") || key.startsWith("new-task:projectless:");

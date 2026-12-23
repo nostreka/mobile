@@ -33,7 +33,7 @@ import { makeTurnCommandMetadata } from "../lib/commandMetadata";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useAtomCommand } from "../state/use-atom-command";
-import { draftSpaceId, projectlessDraftKey } from "../state/new-task-draft-key";
+import { projectlessDraftKey } from "../state/new-task-draft-key";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useComposerAttachmentActions } from "../state/use-composer-attachment-actions";
 import {
@@ -143,7 +143,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
   const { spaces, owningSpaceOf } = useThreadSpaces();
-  const [spaceId, setSpaceId] = useState(() => draftSpaceId(draftKey) ?? "personal");
+  const [spaceId, setSpaceId] = useState("personal");
   const space = spaces.find((item) => item.id === owningSpaceOf(spaceId));
   const selectedSpaceId = space?.id ?? "personal";
   const spacePicker =

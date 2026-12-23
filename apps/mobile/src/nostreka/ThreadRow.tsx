@@ -151,6 +151,9 @@ export function ThreadRow({
           ...(space && space.id !== "personal" && !masked ? [space.name] : []),
         ]),
   ];
+  const line = [...facts, ...(detail ? [detail] : [])].join(" · ");
+  // With a detail, how the thread stands comes first and the agent's own words follow.
+  const coloredStatus = status ? <Text style={{ color, fontWeight: "500" }}>{status}</Text> : null;
   const name = masked ? gt`Private thread` : thread.title;
   const settle = gt`Settle ${{ name }}`;
   const content = (
@@ -229,14 +232,9 @@ export function ThreadRow({
         </Text>
         {match ? <Passage match={match.passage} query={match.query} /> : null}
         <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, lineHeight: 16 }}>
-          {facts.join(" · ")}
-          {status ? (
-            <>
-              {facts.length ? " · " : null}
-              <Text style={{ color, fontWeight: "500" }}>{status}</Text>
-            </>
-          ) : null}
-          {detail ? `${facts.length || status ? " · " : ""}${detail}` : null}
+          {detail ? coloredStatus : line}
+          {coloredStatus && line ? " · " : null}
+          {detail ? line : coloredStatus}
           {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
         </Text>
       </View>
