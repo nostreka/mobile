@@ -7,7 +7,7 @@ import { useGT } from "gt-react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { useThreadListActions } from "../features/home/useThreadListActions";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useLandscapeColors } from "./Landscape";
@@ -49,6 +49,10 @@ function Passage({ match, query }: { match: EnvironmentThreadSearchMatch; query:
     </Text>
   );
 }
+
+export const computerName = ({ thread }: TimelineRow, { hosts }: Pick<ThreadRowContext, "hosts">) =>
+  hosts.find((host) => host.environmentId === thread.environmentId)?.environmentLabel ??
+  thread.environmentId;
 
 /** For lists that are not in order of time, where an older thread needs its date. */
 export function useRowTime(now: number) {
@@ -143,8 +147,7 @@ export function ThreadRow({
     ...(detail
       ? []
       : [
-          hosts.find((host) => host.environmentId === thread.environmentId)?.environmentLabel ??
-            thread.environmentId,
+          computerName(row, { hosts }),
           ...(space && space.id !== "personal" && !masked ? [space.name] : []),
         ]),
   ];
@@ -154,7 +157,7 @@ export function ThreadRow({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      // VoiceOver reads the row as one element, so the button inside it is an action of the row.
+      // VoiceOver reads the row as one element, so the button in it is an action of the row.
       accessibilityActions={onSettle ? [{ name: "settle", label: settle }] : undefined}
       onAccessibilityAction={onSettle}
       style={({ pressed }) => [
@@ -239,8 +242,11 @@ export function ThreadRow({
       </View>
       {onSettle ? (
         <Pressable
+          // iOS would add its label to the row's own, where it already is an action.
+          accessibilityElementsHidden
+          accessible={Platform.OS !== "ios"}
           accessibilityRole="button"
-          accessibilityLabel={settle}
+          accessibilityLabel={Platform.OS === "ios" ? undefined : settle}
           onPress={onSettle}
           style={styles.settle}
         >

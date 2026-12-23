@@ -26,7 +26,7 @@ import { collectAnsweredRequestDrafts } from "../state/use-selected-thread-reque
 import { useLandscapeColors } from "./Landscape";
 import type { TimelineRow } from "./shell";
 import { agentLine, firstLine, firstQuestion, readyQuestion } from "./spaceActivity";
-import { ThreadRow, type ThreadRowContext } from "./ThreadRow";
+import { computerName, ThreadRow, type ThreadRowContext } from "./ThreadRow";
 import { useThreadAccess } from "./useReading";
 
 // The list of threads carries no text, so these rows read their threads while they are on screen.
@@ -61,7 +61,7 @@ export function WorkingThread({ row, time, context, visible, onOpen }: SpaceThre
       time={time}
       first
       last
-      detail={masked ? undefined : line || background || undefined}
+      detail={(!masked && (line || background)) || computerName(row, context)}
       onPress={onOpen}
     />
   );
@@ -103,7 +103,7 @@ export function AskingThread({ row, time, context, visible, onOpen }: SpaceThrea
         first
         last
         title={ready ? ready.question : asked && firstLine(asked)}
-        detail={asked ? thread.title : undefined}
+        detail={asked ? thread.title : computerName(row, context)}
         onPress={onOpen}
       />
       {request && ready ? (

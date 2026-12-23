@@ -6,7 +6,6 @@ import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
-import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { spaceDraftKey } from "../state/new-task-draft-key";
@@ -23,6 +22,7 @@ import { draftDestination } from "./shell";
 import { startDraftThread } from "./startThread";
 import { Action } from "./TetControls";
 import { useDraftModel } from "./useModelRouting";
+import { useOpenFromPage } from "./useOpenFromPage";
 import { useReading } from "./useReading";
 
 /** Starts a thread in this Space at once, on the computer that started the last one. */
@@ -30,7 +30,7 @@ export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spac
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
-  const select = useSelectWorkspaceDetail();
+  const open = useOpenFromPage();
   const draftKey = spaceDraftKey(spaceId);
   const draft = useComposerDraft(draftKey);
   const loaded = useAtomValue(composerDraftsLoadedAtom);
@@ -83,7 +83,7 @@ export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spac
     setMetadata(makeTurnCommandMetadata());
     void save({ lastThreadComputer: environmentId });
     Keyboard.dismiss();
-    select({ name: "Thread", params: { environmentId, threadId: started.threadId } });
+    open({ name: "Thread", params: { environmentId, threadId: started.threadId } });
     started.clearDraft();
   };
   const label = gt`Start a thread in ${{ space: spaceName }}`;
@@ -162,12 +162,12 @@ export function StartThreadField({ spaceId, spaceName }: { spaceId: string; spac
             onPress={() => navigation.navigate("ConnectOnboarding")}
           />
         </View>
-      ) : written && !sending && problem ? (
+      ) : sending || (written && problem) ? (
         <Text
           accessibilityLiveRegion="polite"
           style={{ color: colors.muted, fontSize: 13, paddingHorizontal: 16 }}
         >
-          {problem}
+          {sending ? gt`Starting…` : problem}
         </Text>
       ) : null}
     </View>

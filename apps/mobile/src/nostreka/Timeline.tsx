@@ -238,7 +238,7 @@ export function Timeline({
     ),
   );
   const navigation = useNavigation();
-  const waiting = useOpenWaiting();
+  const waiting = useOpenWaiting(select);
   const [showingProjects, setShowingProjects] = useState(false);
   const actions = useThreadListActions();
   const labels = {

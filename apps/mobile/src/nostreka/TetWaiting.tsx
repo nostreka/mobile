@@ -2,7 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
+import type { WorkspaceDetail } from "../features/layout/workspace/workspace-detail-selection";
 import { appAtomRegistry } from "../state/atom-registry";
 import { tetHelperRequestAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
@@ -11,10 +11,12 @@ import { TetIntegrationCard } from "./TetIntegrationCard";
 import type { TetWaitingItem } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
-/** Opens what waits where the person can answer it. Render `sheet` beside the list. */
-export function useOpenWaiting() {
+/**
+ * Opens what waits where the person can answer it. Render `sheet` beside the list. `show` opens
+ * Tet's conversation: in place of a list's current page, or on top of a page.
+ */
+export function useOpenWaiting(show: (detail: WorkspaceDetail) => void) {
   const navigation = useNavigation();
-  const select = useSelectWorkspaceDetail();
   const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
   const open = (item: TetWaitingItem) => {
     if (item.kind === "decision") {
@@ -26,7 +28,7 @@ export function useOpenWaiting() {
       return;
     }
     if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
-    select({ name: "Tet", params: undefined });
+    show({ name: "Tet", params: undefined });
   };
   const sheet = decision ? <TetDecision {...decision} onClose={() => setDecision(null)} /> : null;
   return { open, sheet };

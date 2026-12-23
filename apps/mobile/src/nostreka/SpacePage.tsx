@@ -6,7 +6,6 @@ import { Keyboard, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
-import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { displaySpaceName } from "../i18n/spaceName";
 import { useNowMinuteMs } from "../lib/clock";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
@@ -36,9 +35,10 @@ import {
   type TetWaitingItem,
 } from "./tetClient";
 import { useDraftedThreads } from "./threadDrafts";
-import { ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
+import { computerName, ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
+import { useOpenFromPage } from "./useOpenFromPage";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 
 /** A home from before these two reads refuses the methods themselves. */
@@ -53,8 +53,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
   const visible = useIsFocused();
-  const select = useSelectWorkspaceDetail();
-  const waiting = useOpenWaiting();
+  const open = useOpenFromPage();
+  const waiting = useOpenWaiting(open);
   const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const { spaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } = useThreadSpaces();
   const name = displaySpaceName(findSpace(spaceId), gt);
@@ -136,7 +136,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const openThread = (thread: EnvironmentThreadShell) => {
     Keyboard.dismiss();
     const { environmentId, id: threadId } = thread;
-    select({ name: "Thread", params: { environmentId, threadId } });
+    open({ name: "Thread", params: { environmentId, threadId } });
   };
   const threadItem = (row: TimelineRow, render: PageItem["render"]): PageItem => ({
     key: `thread/${row.thread.environmentId}/${row.thread.id}`,
@@ -200,7 +200,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
           first
           last
           detail={
-            (!row.masked && row.value === "failed" && row.thread.runtime?.lastError) || undefined
+            (!row.masked && row.value === "failed" && row.thread.runtime?.lastError) ||
+            computerName(row, context)
           }
           onSettle={() => void context.actions.settleThread(row.thread)}
           onPress={openThread}

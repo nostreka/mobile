@@ -168,7 +168,11 @@ export function placeholders(section: string, count: number, loading: string): P
 export const noteItem = (key: string, children: ReactNode): PageItem => ({
   key,
   kind: "note",
-  render: () => <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>{children}</View>,
+  render: () => (
+    <View style={{ alignItems: "flex-start", paddingHorizontal: 16, paddingTop: 14 }}>
+      {children}
+    </View>
+  ),
 });
 
 export function Muted({ children }: { children: ReactNode }) {
