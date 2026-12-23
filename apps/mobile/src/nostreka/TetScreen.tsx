@@ -48,6 +48,7 @@ import {
 } from "./tetClient";
 import { QuestionForm, useQuestionDraft } from "./QuestionForm";
 import { SettledRequestNotice } from "./SettledRequestNotice";
+import { TetWaitingRow } from "./TetWaiting";
 import { sendAgain, withdrawQueued } from "./TetAttachment";
 import { TetComposer } from "./TetComposer";
 import { Action, styles } from "./TetControls";
@@ -443,6 +444,22 @@ export function TetScreen({
       setHelpers({ target: card, focused: true });
     }, [card, target]),
   );
+  const approval = catalog?.integrationActions?.find(({ id }) => id === requestId);
+  const approvalRow =
+    approval && !target?.settled
+      ? rows.find((row) => row.id === `integration/${approval.id}`)?.id
+      : undefined;
+  // The list opens again at the card of a tapped approval and then stays where the person takes it.
+  const [place, setPlace] = useState<{ key: string; row: string; jump: typeof jump } | null>(null);
+  const placed = place?.jump === jump ? place : null;
+  const dragged = useRef<typeof target>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!approvalRow || !target || opened.current === target) return;
+      opened.current = target;
+      if (dragged.current !== target) setPlace({ key: uuidv4(), row: approvalRow, jump });
+    }, [approvalRow, target, jump]),
+  );
   const helperRequest = useAtomValue(tetHelperRequestAtom);
   const { workReady, matters } = contact;
   useFocusEffect(
@@ -556,10 +573,25 @@ export function TetScreen({
       ) : null}
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
-        key={jumping ? jump.request : page ? "contact" : "connecting"}
+        key={placed?.key ?? (jumping ? jump.request : page ? "contact" : "connecting")}
         ref={list}
-        initialScrollAtEnd={!jumping}
-        initialScrollIndex={jumping ? { index: jumpIndex, viewOffset: TRAVEL + 12 } : undefined}
+        initialScrollAtEnd={!placed && !jumping}
+        initialScrollIndex={
+          placed || jumping
+            ? {
+                index: placed
+                  ? Math.max(
+                      0,
+                      rows.findIndex((row) => row.id === placed.row),
+                    )
+                  : jumpIndex,
+                viewOffset: TRAVEL + 12,
+              }
+            : undefined
+        }
+        onScrollBeginDrag={() => {
+          dragged.current = target;
+        }}
         maintainScrollAtEnd
         maintainVisibleContentPosition
         ListFooterComponent={guidance.proposals ? <>{guidance.proposals}</> : null}
@@ -723,6 +755,13 @@ export function TetScreen({
         </Pressable>
       ) : null}
       {page?.ref ? <SettledRequestNotice {...page.ref} /> : null}
+      {approval?.status === "pending" && !("summary" in approval) ? (
+        <TetWaitingRow
+          item={{ kind: "action", id: approval.id, spaceId: approval.spaceId, masked: true }}
+          space={undefined}
+          onOpen={() => {}}
+        />
+      ) : null}
       {draftsReady && threadId && page?.requests.length ? (
         <ScrollView
           ref={questions}
