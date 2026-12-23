@@ -129,11 +129,14 @@ function PendingLinkRequest(props: {
     reportFailure: false,
     reportDefect: false,
   });
-  const canAnswer = useAtomValue(
+  const canLink = useAtomValue(
     peerLinkEnvironment.answerRequest.permissionAtom(props.environmentId),
   );
+  const input = linkRequestAnswerInput(item, { type: "decline" });
+  const canDecline = useAtomValue(
+    peerLinkEnvironment.answerRequest.permissionAtom(props.environmentId, input),
+  );
   const decline = async () => {
-    const input = linkRequestAnswerInput(item, { type: "decline" });
     if (input === null) return;
     setDeclining(true);
     setError(null);
@@ -167,14 +170,21 @@ function PendingLinkRequest(props: {
           {error}
         </Text>
       ) : null}
-      {canAnswer ? (
+      {canLink || !canDecline ? null : (
+        <Text className="font-sans text-xs text-foreground-muted">
+          <T>To make this link, answer on your computer.</T>
+        </Text>
+      )}
+      {canDecline ? (
         <View className="flex-row flex-wrap gap-2">
-          <Button
-            label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
-            disabled={declining}
-            onPress={() => setOpen(true)}
-            tone="primary"
-          />
+          {canLink ? (
+            <Button
+              label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
+              disabled={declining}
+              onPress={() => setOpen(true)}
+              tone="primary"
+            />
+          ) : null}
           <Button
             label={gt({ context: "verb, refuses the link request" })`Decline`}
             disabled={declining}
