@@ -2,11 +2,13 @@
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
+// Dragging in the page comes from a later version, nostreka/remote-tabs@32b7ffb146e0ead529f3bc3e910078e736e2dd15.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
 import { label } from "./labels.js";
 import { Editor } from "./editor.js";
+import { Grab, touchAreas } from "./grab.js";
 import { Finder, PageSelection, paintSelection, previewSelection } from "./text.js";
 import { showQuestion } from "./question.js";
 import { pageKey } from "./rich.js";
@@ -90,6 +92,7 @@ let lastWheel = null,
   clearNotice;
 // A host that reports changes itself needs no polling.
 let push = false,
+  grabs = false,
   listening = 0,
   hovered = null;
 
@@ -348,7 +351,14 @@ function schedule(ms = 0) {
 // The host keeps these requests until the page paints. While one reply is on
 // its way the other already waits for the next frame of an animation.
 function listen() {
-  while (push && listening < 2 && valid() && surface.frame && !scrolling && !document.hidden) {
+  while (
+    push &&
+    listening < (down?.taken ? 4 : 2) &&
+    valid() &&
+    surface.frame &&
+    !scrolling &&
+    !document.hidden
+  ) {
     listening++;
     const q = {
       op: "sync",
@@ -585,6 +595,7 @@ async function perform(q, foreground, draft) {
       queue.length = 0;
       loading = scrolling = false;
       push = r.push === true;
+      grabs = r.grabs === true;
       needFrame = 0;
       idle = 0;
       editor.close();
@@ -671,6 +682,7 @@ async function perform(q, foreground, draft) {
       if (!scrolling) {
         project(r);
         highlight();
+        if (grabs) touchAreas(r);
         if (q.scroll && pointer) hoverSoon(35);
       }
     }
@@ -829,6 +841,10 @@ function aim() {
   return { x, y, w, h, id, field, multi, login, rich };
 }
 function highlight() {
+  if (down?.taken) {
+    view.style.cursor = down.cursor;
+    return;
+  }
   let b = aim();
   if (keyboard) {
     const box = surface.scene?.boxes.find((entry) => entry[0] === keyboard.id);
@@ -894,11 +910,78 @@ function track(e) {
   hoverSoon(push && id !== hovered ? 0 : undefined);
   hovered = id;
 }
+// Press the button in the page once the pointer really moves. The page takes
+// the drag, or it selects text as in any browser.
+function startGrab(start) {
+  start.drag = hint.hidden = true;
+  const holds = () => down === start && valid();
+  const show = (r) => {
+    if (r.rects && holds() && start.y === surface.y) paintSelection(r.rects, start.y);
+  };
+  start.grab = new Grab(surface, start, pointer, holds, show);
+  start.grab.answer
+    .then((r) => {
+      if (!holds()) return;
+      if (r.taken) {
+        start.taken = true;
+        start.cursor = { auto: "default", grab: "grabbing" }[r.cursor] || r.cursor;
+        highlight();
+        listen();
+      } else if (start.touch) down = null;
+      else {
+        view.style.cursor = "text";
+        show(r);
+      }
+    })
+    .catch((e) => {
+      // The host between this screen and the worker can be older than both.
+      if (e.message === "request") grabs = false;
+      else if (e.message === "dialog") report(errors.dialog, true);
+    });
+}
+async function finishGrab(start, e) {
+  const gesture = selection.start();
+  const end = surface.location(e);
+  const result = start.grab.end(surface.location(e, true)).catch(() => null);
+  const answer = await start.grab.answer.catch((e) => e);
+  if (answer.message === "request") {
+    const { x, v, y } = start;
+    return enqueue({ op: "drag", x, v, y, endX: end.x, endY: end.v, gesture, draft: null });
+  }
+  const r = await result;
+  selection.finish(gesture, r, start.y, answer.taken);
+  if (!r) return paintSelection();
+  if (down || !valid()) return;
+  focused = r.tabstop || null;
+  if (!editor.el && document.activeElement === view) {
+    if (r.rich) editor.start({ ...r.rich, rich: true }).rich.confirm(r.rich);
+    else if (r.focus) editor.open(r.focus);
+  }
+  hoverSoon(0);
+}
+// A finger that moves the other way scrolls. It must not touch the slider on
+// which it happened to start.
+function begins({ x, v, touch }, to) {
+  const dx = Math.abs(to.x - x),
+    dv = Math.abs(to.v - v);
+  if (touch === "pan-y") return dx > 10 && dx > dv;
+  if (touch === "pan-x") return dv > 10 && dv > dx;
+  return Math.hypot(dx, dv) > (touch ? 10 : 5);
+}
 view.addEventListener("pointermove", (e) => {
   if (!canPoint() || e.target === editor.el) return;
   activity();
+  if (down?.grab) {
+    pointer = surface.location(e);
+    // The button can go up where this window does not see it.
+    if (e.buttons & 1) down.grab.move(surface.location(e, true));
+    else lift(e);
+    return;
+  }
   track(e);
-  if (down && Math.hypot(down.x - pointer.x, down.v - pointer.v) > 5) {
+  if (down && begins(down, pointer)) {
+    // The local editor of a field, or the one Firefox shows, selects by itself.
+    if (grabs && !down.drag && !down.target?.field && !down.target?.rich) return startGrab(down);
     down.drag = true;
     hint.hidden = true;
     view.style.cursor = "text";
@@ -930,7 +1013,15 @@ view.addEventListener("pointerleave", () => {
   }
 });
 view.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0 || !canPoint() || e.target === editor.el || e.pointerType === "touch") return;
+  if (e.button !== 0 || !canPoint() || e.target === editor.el) return;
+  if (e.pointerType === "touch") {
+    // Everywhere else a finger scrolls. A tap arrives as a click.
+    if (e.target.parentElement?.id !== "fingers") return;
+    track(e);
+    view.setPointerCapture(e.pointerId);
+    down = { ...pointer, y: surface.y, touch: e.target.style.touchAction };
+    return;
+  }
   activity();
   e.preventDefault();
   editor.close();
@@ -950,6 +1041,7 @@ view.addEventListener("pointerdown", (e) => {
   hint.classList.add("down");
 });
 view.addEventListener("pointercancel", () => {
+  down?.grab?.cancel();
   down = null;
   selection.clear();
   hint.classList.remove("down");
@@ -974,12 +1066,17 @@ function activate(start, end) {
     hoverSoon(0);
   }
 }
-view.addEventListener("pointerup", (e) => {
-  if (!down || e.button !== 0) return;
+function lift(e) {
   const start = down;
   down = null;
   hint.classList.remove("down");
-  activate(start, surface.location(e));
+  if (start.grab) {
+    touched = 0; // The click after a drag is no tap.
+    finishGrab(start, e);
+  } else if (!start.touch) activate(start, surface.location(e));
+}
+view.addEventListener("pointerup", (e) => {
+  if (down && e.button === 0) lift(e);
 });
 // A held finger has no menu here yet, and it must not press what lies under it.
 const HOLD_MS = 500;
@@ -1124,6 +1221,10 @@ let trimTimer;
 document.addEventListener("visibilitychange", () => {
   clearTimeout(trimTimer);
   if (document.hidden) {
+    if (down?.grab) {
+      down.grab.cancel();
+      down = null;
+    }
     trimTimer = setTimeout(() => surface.trim(), 3000);
   } else {
     if (empty) return wake();

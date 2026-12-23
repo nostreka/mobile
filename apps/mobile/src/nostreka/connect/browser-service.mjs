@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
-// Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-service.mjs).
+// Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
 import { packet } from "./browser-protocol.mjs";
 
 // The web page runs this file too. See browser-page.mjs.
@@ -118,8 +118,9 @@ export async function keptSignIns(service, action, { site, keep } = {}) {
   return { available: true, sites, kept: settings.scope === "shared" };
 }
 
-// Two of these can wait on the host for the page to change.
-const maxOutstanding = 6;
+// Two of these can wait on the host for the page to change, and four while a
+// person drags something in the page. The moves of the drag take four more.
+const maxOutstanding = 10;
 const maxUploads = 8;
 const backlog = 8 * 1024 * 1024;
 
