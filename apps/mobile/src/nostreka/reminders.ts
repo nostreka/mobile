@@ -198,18 +198,24 @@ export async function changeReminder(
 ) {
   const started = generation;
   try {
-    const updated = await tet.call<TetReminder>("changeReminder", "personal", {
-      id,
-      action,
-      revision,
-      ...(reminder ? { reminder } : {}),
-    });
-    if (action === "run" || started !== generation || !state.rows) return;
+    const updated = await tet.call<TetReminder & { readonly waiting?: boolean }>(
+      "changeReminder",
+      "personal",
+      {
+        id,
+        action,
+        revision,
+        ...(reminder ? { reminder } : {}),
+      },
+    );
+    if (action === "run") return updated;
+    if (started !== generation || !state.rows) return;
     const rows =
       updated.status === "cancelled"
         ? state.rows.filter((row) => row.id !== id)
         : state.rows.map((row) => (row.id === id ? updated : row));
     setState({ ...state, rows });
+    return updated;
   } finally {
     void loadReminders();
   }

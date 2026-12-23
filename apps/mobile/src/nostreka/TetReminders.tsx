@@ -59,7 +59,7 @@ function ReminderCard({
   const locale = useFormattingLocale();
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [started, setStarted] = useState(false);
+  const [notice, setNotice] = useState<"started" | "waiting" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { title, task, onlyNews, repeat, risk } = row;
   const paused = row.status === "paused";
@@ -84,10 +84,10 @@ function ReminderCard({
     if (busy) return;
     setBusy(true);
     setError(null);
-    setStarted(false);
+    setNotice(null);
     try {
-      await changeReminder(row, action);
-      setStarted(action === "run");
+      const updated = await changeReminder(row, action);
+      if (action === "run") setNotice(updated?.waiting ? "waiting" : "started");
     } catch (cause) {
       const status = callStatus(cause);
       setError(
@@ -135,9 +135,11 @@ function ReminderCard({
           ) : null}
         </>
       ) : null}
-      {started ? (
+      {notice ? (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
-          {gt`Started. The result will arrive in your conversation with Tet.`}
+          {notice === "waiting"
+            ? gt`An earlier run is waiting for you in your conversation with Tet.`
+            : gt`Started. The result will arrive in your conversation with Tet.`}
         </Text>
       ) : null}
       {error ? (
