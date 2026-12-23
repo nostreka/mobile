@@ -43,6 +43,7 @@ export function ThreadBrowserFloat(props: {
         : tabs.findLast(
             (tab) =>
               tab.reveal === true &&
+              tab.remoteBrowser === undefined &&
               (tab.revealRequest
                 ? previous.get(tab.tabId) !== tab.revealRequest.id
                 : !previous.has(tab.tabId)),
