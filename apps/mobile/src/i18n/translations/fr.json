@@ -14215,6 +14215,7 @@
   "a1de8c2ef6f5c9f9": "Videz d’abord le brouillon actuel.",
   "d562655d7f49e331": "Un fichier de ce message n’a pas pu être lu.",
   "14b648624ccc0c39": "Impossible d’enregistrer le brouillon. Le fil n’a pas changé.",
+  "255597674d6a983c": "Le fil a changé entre-temps, le retour n’a donc pas eu lieu. Le message est dans votre brouillon.",
   "c0d3ca0754e4e910": [
     "Impossible de revenir en arrière. Le message est dans votre brouillon. ",
     ["reason"]

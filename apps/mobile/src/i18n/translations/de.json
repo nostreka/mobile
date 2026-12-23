@@ -14209,6 +14209,7 @@
   "a1de8c2ef6f5c9f9": "Leere zuerst den aktuellen Entwurf.",
   "d562655d7f49e331": "Eine Datei dieser Nachricht konnte nicht gelesen werden.",
   "14b648624ccc0c39": "Der Entwurf konnte nicht gespeichert werden. Der Thread wurde nicht geändert.",
+  "255597674d6a983c": "Der Thread hat sich inzwischen geändert, daher wurde nicht zurückgegangen. Die Nachricht ist in deinem Entwurf.",
   "c0d3ca0754e4e910": [
     "Zurückgehen nicht möglich. Die Nachricht ist in deinem Entwurf. ",
     ["reason"]

@@ -1,6 +1,10 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { rewindThread, sharesWorktree } from "@t3tools/client-runtime/state/own-messages";
+import {
+  isSameRewind,
+  rewindThread,
+  sharesWorktree,
+} from "@t3tools/client-runtime/state/own-messages";
 import {
   runAtomCommand,
   settlePromise,
@@ -45,10 +49,11 @@ export function EditFromHereSheet() {
   const threadRef = { environmentId, threadId };
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const targetsAtom = environmentThreadDetails.rewindTargetsAtom(threadRef);
-  const canRestoreFiles = useAtomValue(
-    targetsAtom,
-    (targets) => targets.get(messageId)?.files === true,
-  );
+  // What the person is looking at and confirms; the thread can move on under the open sheet.
+  const [target] = useState(() => appAtomRegistry.get(targetsAtom).get(messageId));
+  const canRestoreFiles = target?.files === true;
+  // Keeps the targets current while the sheet is open.
+  useAtomMount(targetsAtom);
   const shared = useAtomValue(environmentThreadShells.threadShellsAtom, (threads) => {
     const thread = threads.find(
       (each) => each.environmentId === environmentId && each.id === threadId,
@@ -63,8 +68,8 @@ export function EditFromHereSheet() {
   const editFromHere = async (): Promise<string | null> => {
     const changed = mNow(msg("This thread changed. Close this and try again."));
     const occupied = mNow(msg("Clear the current draft first."));
-    const target = appAtomRegistry.get(targetsAtom).get(messageId);
-    if (!target) return changed;
+    if (!target || !isSameRewind(appAtomRegistry.get(targetsAtom).get(messageId), target))
+      return changed;
     if (!(await threadDraftIsEmpty(threadRef))) return occupied;
     const copied = await settlePromise(() => copySentMessage(threadRef, target.message));
     if (copied._tag === "Failure") {
@@ -73,11 +78,7 @@ export function EditFromHereSheet() {
         mNow(msg("A file of this message could not be read."))
       );
     }
-    const current = appAtomRegistry.get(targetsAtom).get(messageId);
-    if (
-      current?.latestRunId !== target.latestRunId ||
-      current.checkpointId !== target.checkpointId
-    ) {
+    if (!isSameRewind(appAtomRegistry.get(targetsAtom).get(messageId), target)) {
       discardAttachmentFiles(copied.value.attachments);
       return changed;
     }
@@ -101,7 +102,14 @@ export function EditFromHereSheet() {
         }),
     });
     const title = mNow(msg("Edit from here"));
-    if (outcome._tag === "Failed") {
+    if (outcome._tag === "Changed") {
+      await showAlert(
+        title,
+        mNow(
+          msg("The thread changed meanwhile, so it didn’t go back. The message is in your draft."),
+        ),
+      );
+    } else if (outcome._tag === "Failed") {
       const reason = errorDisplayMessage(outcome.error, mNow);
       await showAlert(
         title,

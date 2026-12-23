@@ -14156,6 +14156,7 @@
   "a1de8c2ef6f5c9f9": "Limpe primeiro o rascunho atual.",
   "d562655d7f49e331": "Não foi possível ler um arquivo desta mensagem.",
   "14b648624ccc0c39": "Não foi possível salvar o rascunho. A thread não mudou.",
+  "255597674d6a983c": "O thread mudou nesse meio-tempo, então não voltamos. A mensagem está no seu rascunho.",
   "c0d3ca0754e4e910": ["Não foi possível voltar. A mensagem está no rascunho. ", ["reason"]],
   "c734632ac45098ad": "Não foi possível voltar. A mensagem está no rascunho.",
   "9dbd5ca68533f119": "O computador não confirmou a volta. Confira a thread antes de enviar.",

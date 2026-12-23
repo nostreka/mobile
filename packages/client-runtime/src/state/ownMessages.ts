@@ -337,7 +337,18 @@ export function sharesWorktree(
   );
 }
 
+/** Both go back to the same place and take the same turns out. */
+export function isSameRewind(left: RewindTarget | undefined, right: RewindTarget): boolean {
+  return (
+    left?.runId === right.runId &&
+    left.latestRunId === right.latestRunId &&
+    left.checkpointId === right.checkpointId
+  );
+}
+
 export type RewindOutcome =
+  /** The thread is no longer what the person confirmed, so nothing was asked. */
+  | { readonly _tag: "Changed" }
   | { readonly _tag: "Done"; readonly unrestored: ReadonlyArray<string> }
   | { readonly _tag: "Failed"; readonly error: unknown }
   /** No answer in time: the thread may still go back. */
@@ -351,12 +362,17 @@ export function rewindThread<E>(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly threadAtom: Atom.Atom<{ readonly projection: Projection } | null>;
+  /** What the person saw and confirmed. */
   readonly target: RewindTarget;
   readonly restoreFiles: boolean;
   readonly commandId: CommandId;
   readonly revertCheckpoint: Command<RevertThreadCheckpointInput, E>;
 }): Promise<RewindOutcome> {
   const { registry, threadAtom, target, commandId, threadId } = input;
+  // Saving the draft took time, and a turn that finished meanwhile would go out with the rest.
+  const now = registry.get(threadAtom)?.projection;
+  if (!now || !isSameRewind(resolveRewindTargets(now).get(target.message.id), target))
+    return Promise.resolve({ _tag: "Changed" });
   return new Promise((resolve) => {
     let done = false;
     const finish = (outcome: RewindOutcome) => {

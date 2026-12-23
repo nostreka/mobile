@@ -248,10 +248,11 @@ describe("sharesWorktree", () => {
 
 describe("rewindThread", () => {
   const commandId = CommandId.make("rewind");
-  const setup = (answer: "ok" | "lost" | "refused") => {
+  const setup = (answer: "ok" | "lost" | "refused", now = rewindable([{}, {}])) => {
     const registry = AtomRegistry.make();
     const before = rewindable([{}, {}]);
-    const threadAtom = Atom.make({ projection: before }).pipe(Atom.keepAlive);
+    let asked = 0;
+    const threadAtom = Atom.make({ projection: now }).pipe(Atom.keepAlive);
     const outcome = rewindThread({
       registry,
       environmentId: EnvironmentId.make("env"),
@@ -260,8 +261,9 @@ describe("rewindThread", () => {
       target: resolveRewindTargets(before).get("m2" as MessageId)!,
       restoreFiles: false,
       commandId,
-      revertCheckpoint: async () =>
-        answer === "ok"
+      revertCheckpoint: async () => {
+        asked += 1;
+        return answer === "ok"
           ? AsyncResult.success(undefined)
           : AsyncResult.failure(
               Cause.fail(
@@ -269,7 +271,8 @@ describe("rewindThread", () => {
                   _tag: answer === "lost" ? "RpcClientError" : "OrchestrationDispatchCommandError",
                 }),
               ),
-            ),
+            );
+      },
     });
     const report = (thread: object, status: string) =>
       registry.set(threadAtom, {
@@ -279,7 +282,7 @@ describe("rewindThread", () => {
           runs: before.runs.map((run) => (run.id === "r2" ? { ...run, status } : run)),
         } as ThreadStructure,
       });
-    return { outcome, report };
+    return { outcome, report, asked: () => asked };
   };
 
   it.each(["ok", "lost"] as const)("waits for the thread itself (%s answer)", async (answer) => {
@@ -287,6 +290,16 @@ describe("rewindThread", () => {
     report({}, "completed");
     report({ rollbackUnrestored: { requestId: commandId, repositories: ["docs"] } }, "rolled_back");
     expect(await outcome).toEqual({ _tag: "Done", unrestored: ["docs"] });
+  });
+
+  it.each([
+    ["another turn finished", rewindable([{}, {}, {}])],
+    ["a turn runs", rewindable([{}, { status: "running" }])],
+    ["the message was taken back elsewhere", rewindable([{}, { status: "rolled_back" }])],
+  ])("asks for nothing when %s since the person confirmed", async (_, now) => {
+    const { outcome, asked } = setup("ok", now);
+    expect(await outcome).toEqual({ _tag: "Changed" });
+    expect(asked()).toBe(0);
   });
 
   it("reports a refusal and a failed rollback", async () => {

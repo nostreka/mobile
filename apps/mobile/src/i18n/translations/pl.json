@@ -15286,6 +15286,7 @@
   "a1de8c2ef6f5c9f9": "Najpierw wyczyść bieżący szkic.",
   "d562655d7f49e331": "Nie udało się odczytać pliku z tej wiadomości.",
   "14b648624ccc0c39": "Nie udało się zapisać szkicu. Wątek się nie zmienił.",
+  "255597674d6a983c": "Wątek się w międzyczasie zmienił, więc nie wrócono. Wiadomość jest w Twoim szkicu.",
   "c0d3ca0754e4e910": ["Nie udało się wrócić. Wiadomość jest w szkicu. ", ["reason"]],
   "c734632ac45098ad": "Nie udało się wrócić. Wiadomość jest w szkicu.",
   "9dbd5ca68533f119": "Komputer nie potwierdził powrotu. Sprawdź wątek przed wysłaniem.",

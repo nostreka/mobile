@@ -14036,6 +14036,7 @@
   "a1de8c2ef6f5c9f9": "Rensa det nuvarande utkastet först.",
   "d562655d7f49e331": "En fil i det här meddelandet kunde inte läsas.",
   "14b648624ccc0c39": "Kunde inte spara utkastet. Tråden ändrades inte.",
+  "255597674d6a983c": "Tråden ändrades under tiden, så ingen återgång gjordes. Meddelandet finns i ditt utkast.",
   "c0d3ca0754e4e910": [
     "Det gick inte att gå tillbaka. Meddelandet finns i ditt utkast. ",
     ["reason"]

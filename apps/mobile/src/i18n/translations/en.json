@@ -13954,6 +13954,7 @@
   "a1de8c2ef6f5c9f9": "Clear the current draft first.",
   "d562655d7f49e331": "A file of this message could not be read.",
   "14b648624ccc0c39": "Could not save the draft. The thread did not change.",
+  "255597674d6a983c": "The thread changed meanwhile, so it didn’t go back. The message is in your draft.",
   "c0d3ca0754e4e910": ["Couldn’t go back. The message is in your draft. ", ["reason"]],
   "c734632ac45098ad": "Couldn’t go back. The message is in your draft.",
   "9dbd5ca68533f119": "The computer didn’t confirm going back. Check the thread before you send.",

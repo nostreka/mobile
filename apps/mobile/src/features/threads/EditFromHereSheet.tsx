@@ -1,7 +1,9 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
+  isSameRewind,
+  type RewindOutcome,
   type RewindTarget,
   rewindThread,
   sharesWorktree,
@@ -66,10 +68,11 @@ export function EditFromHereSheet({
   const m = useMessages();
   const navigation = useNavigation();
   const { canOperate } = useThreadAccess(environmentId);
-  const canRestoreFiles = useAtomValue(
-    environmentThreadDetails.rewindTargetsAtom(threadRef),
-    (targets) => targets.get(messageId)?.files === true,
-  );
+  // What the person is looking at and confirms; the thread can move on under the open sheet.
+  const [target] = useState(() => readTarget(threadRef, messageId));
+  const canRestoreFiles = target?.files === true;
+  // Keeps the targets current while the sheet is open.
+  useAtomMount(environmentThreadDetails.rewindTargetsAtom(threadRef));
   const shared = useAtomValue(environmentThreadShells.threadShellsAtom, (threads) => {
     const thread = threads.find(
       (each) => each.environmentId === environmentId && each.id === threadId,
@@ -88,8 +91,7 @@ export function EditFromHereSheet({
     const draftKey = scopedThreadKey(environmentId, threadId);
     const changed = gt`This thread changed. Close this and try again.`;
     const occupied = gt`Clear the current draft first.`;
-    const target = readTarget(threadRef, messageId);
-    if (!target) return changed;
+    if (!target || !isSameRewind(readTarget(threadRef, messageId), target)) return changed;
     if (!(await threadDraftIsEmpty(draftKey))) return occupied;
     const copied = await settlePromise(() => copySentMessage(environmentId, target.message));
     if (copied._tag === "Failure") {
@@ -98,11 +100,7 @@ export function EditFromHereSheet({
         gt`A file of this message could not be read.`
       );
     }
-    const current = readTarget(threadRef, messageId);
-    if (
-      current?.latestRunId !== target.latestRunId ||
-      current.checkpointId !== target.checkpointId
-    ) {
+    if (!isSameRewind(readTarget(threadRef, messageId), target)) {
       await discardCopies(copied.value.attachments);
       return changed;
     }
@@ -112,18 +110,25 @@ export function EditFromHereSheet({
     if (!saved.value) return occupied;
 
     clearThreadComposerError(draftKey);
-    const outcome = await rewindThread({
-      registry: appAtomRegistry,
-      environmentId,
-      threadId,
-      threadAtom: environmentThreadDetails.quietThreadAtom(threadRef),
-      target,
-      restoreFiles: restoreFiles && canRestoreFiles && !shared,
-      commandId: CommandId.make(uuidv4()),
-      revertCheckpoint,
-    });
+    const outcome: RewindOutcome = threadHasQueuedMessages(draftKey)
+      ? { _tag: "Changed" }
+      : await rewindThread({
+          registry: appAtomRegistry,
+          environmentId,
+          threadId,
+          threadAtom: environmentThreadDetails.quietThreadAtom(threadRef),
+          target,
+          restoreFiles: restoreFiles && canRestoreFiles && !shared,
+          commandId: CommandId.make(uuidv4()),
+          revertCheckpoint,
+        });
     // The sheet may be gone by now; the message box is where the words are.
-    if (outcome._tag === "Failed") {
+    if (outcome._tag === "Changed") {
+      setThreadComposerError(
+        draftKey,
+        gt`The thread changed meanwhile, so it didn’t go back. The message is in your draft.`,
+      );
+    } else if (outcome._tag === "Failed") {
       const reason = errorDisplayMessage(outcome.error, m);
       setThreadComposerError(
         draftKey,

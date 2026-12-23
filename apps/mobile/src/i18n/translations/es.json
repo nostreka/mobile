@@ -14166,6 +14166,7 @@
   "a1de8c2ef6f5c9f9": "Borra primero el borrador actual.",
   "d562655d7f49e331": "No se pudo leer un archivo de este mensaje.",
   "14b648624ccc0c39": "No se pudo guardar el borrador. El hilo no ha cambiado.",
+  "255597674d6a983c": "El hilo cambió mientras tanto, así que no se volvió atrás. El mensaje está en tu borrador.",
   "c0d3ca0754e4e910": ["No se pudo volver atrás. El mensaje está en tu borrador. ", ["reason"]],
   "c734632ac45098ad": "No se pudo volver atrás. El mensaje está en tu borrador.",
   "9dbd5ca68533f119": "El ordenador no confirmó la vuelta atrás. Revisa el hilo antes de enviar.",
