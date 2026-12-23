@@ -268,10 +268,7 @@ const SETTINGS_SCREENS = {
   Settings: createNativeStackScreen({
     screen: SettingsRouteScreen,
     linking: "settings",
-    options: {
-      ...pageRoute({ itemStyle: "standard", root: true }),
-      ...(Platform.OS === "android" ? { animation: "none" as const } : {}),
-    },
+    options: pageRoute({ itemStyle: "standard" }),
   }),
   SettingsEnvironments: createNativeStackScreen({
     screen: SettingsEnvironmentsRouteScreen,

@@ -385,6 +385,16 @@ function useOverflowRows(): SettingsListRow[] {
   const tabs =
     Platform.OS === "android" && layout.usesSplitView ? [] : overflowNavigationTabs(order, hidden);
   const selectTab = useSelectWorkspaceTab();
+  if (!layout.usesSplitView) {
+    return [
+      {
+        id: "SettingsUsage",
+        target: "SettingsUsage",
+        icon: NAVIGATION_TAB_ICONS.usage,
+        label: m(WORKSPACE_TAB_LABELS.usage),
+      },
+    ];
+  }
   return tabs.map((tab) => ({
     id: tab,
     icon: NAVIGATION_TAB_ICONS[tab],
