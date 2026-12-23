@@ -14,15 +14,9 @@ import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
-import {
-  connectDictation,
-  createComputerTranscriber,
-  MAX_DICTATION_SECONDS,
-  serviceName,
-} from "../../nostreka/dictation";
-import { useDictationHost } from "../../nostreka/useConnectSession";
+import { createComputerVoice, serviceName } from "../../nostreka/dictation";
+import { useDictationHost, type useTetDictationHosts } from "../../nostreka/useConnectSession";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
-import type { ComputerVoice } from "./voiceInputSession";
 import type { DictationNotice } from "./ComposerDictationControl";
 import {
   computerDictationAllowedAtom,
@@ -46,6 +40,8 @@ export function useVoiceInputController(input: {
   readonly label: string;
   /** The computer the text is for. It transcribes when its owner lets it. */
   readonly environmentId?: EnvironmentId | null | undefined;
+  /** Computers that can transcribe in place of that one, best first. */
+  readonly otherComputers?: ReturnType<typeof useTetDictationHosts>;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly readResetGeneration?: () => number;
@@ -66,9 +62,12 @@ export function useVoiceInputController(input: {
   const computerAllowed = useAtomValue(computerDictationAllowedAtom);
   // A computer picked in the phone's voice settings is a choice about every conversation.
   const chosenElsewhere = useAtomValue(voiceGrantAtom) !== null;
-  const host = computerAllowed && !chosenElsewhere ? dictationHost : null;
+  const [firstHost = dictationHost] = input.otherComputers ?? [];
+  const host = computerAllowed && !chosenElsewhere ? firstHost : null;
   const hostId = host?.hostId ?? null;
-  const hostName = host?.name ?? "";
+  const latestHost = useRef(host);
+  // oxlint-disable-next-line react/refs -- a renamed computer must not restart the callback below
+  latestHost.current = host;
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -107,25 +106,8 @@ export function useVoiceInputController(input: {
     )
       return;
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
-    const computerVoice = (host: string): ComputerVoice => {
-      const transcriber = createComputerTranscriber({
-        connect: (signal) => connectDictation(host, signal),
-        decode: decodeRecording,
-      });
-      return {
-        hostId: host,
-        name: hostName,
-        transcriber,
-        readEngine: transcriber.readEngine,
-        maxSeconds: MAX_DICTATION_SECONDS,
-        openSetup: () =>
-          leaveSheet(() =>
-            rootNavigationRef.dispatch(
-              StackActions.push("SettingsComputer", { hostId: host, page: "dictation" }),
-            ),
-          ),
-      };
-    };
+    const first = latestHost.current;
+    const others = captured.otherComputers?.filter((row) => row.hostId !== first?.hostId) ?? [];
     void session.start({
       ...createVoiceInputTarget(
         ownerKey,
@@ -143,7 +125,19 @@ export function useVoiceInputController(input: {
       waitForDraft: captured.waitForDraft,
       label: captured.label,
       recordingHandler: captured.recordingHandler ?? null,
-      computer: hostId === null ? null : computerVoice(hostId),
+      computer:
+        first === null
+          ? null
+          : createComputerVoice({
+              hosts: [first, ...others],
+              decode: decodeRecording,
+              openSetup: (hostId) =>
+                leaveSheet(() =>
+                  rootNavigationRef.dispatch(
+                    StackActions.push("SettingsComputer", { hostId, page: "dictation" }),
+                  ),
+                ),
+            }),
       open: () => {
         // The inspector's private stack can still report its thread after the pane closes.
         const root = rootNavigationRef.getRootState();
@@ -180,7 +174,7 @@ export function useVoiceInputController(input: {
         rootNavigationRef.dispatch(StackActions.push(route.name, params));
       },
     });
-  }, [hostId, hostName, leaveSheet, input.ownerKey, route.key, route.name, route.params, session]);
+  }, [leaveSheet, input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;

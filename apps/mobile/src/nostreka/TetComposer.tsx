@@ -31,7 +31,7 @@ import { useVoiceInputController } from "../features/voice-input/useVoiceInputCo
 import { resolveVoiceComposerPresentation } from "../features/voice-input/voiceInputPresentation";
 import type { ComposerMediaSource } from "../lib/composerImages";
 import { nostrekaTetClient as tet } from "./tetClient";
-import { useConnectSession } from "./useConnectSession";
+import { useConnectSession, useTetDictationHosts } from "./useConnectSession";
 
 /** The thread composer's layout and controls, on Tet's own draft and queue. */
 export function TetComposer({
@@ -78,12 +78,12 @@ export function TetComposer({
     true,
   );
   const name = "Tet";
-  // Tet lives on one computer, so that one transcribes what is said to it.
   const home = useConnectSession().tetGrant?.homeEnvironmentId;
   const voice = useVoiceInputController({
     ownerKey: "tet",
     label: name,
     environmentId: home ? EnvironmentId.make(home) : null,
+    otherComputers: useTetDictationHosts(home ?? null),
     readDraftMessage: () => tet.getDraft().text,
     readResetGeneration: tet.draftResets,
     selection,
