@@ -15001,6 +15001,10 @@
   "0564703736dd0c4e": "Ainda não foi executada",
   "219facabbd835412": ["A última execução falhou · ", ["date"]],
   "d60afe014a15f00c": ["A última execução foi concluída · ", ["date"]],
+  "adce2abb9de9112d": ["Você está offline · salvo há ", ["time"]],
+  "a81e4a88ae744357": "Você está offline",
+  "465e8077a8c8993a": [["computer"], " está em repouso · salvo há ", ["time"]],
+  "232332b174976f07": [["computer"], " está em repouso"],
   "beed55f0aeddeb10": "Limite do relay atingido",
   "254fdf284fcc98e3": ["Limite do relay atingido até ", ["time"]],
   "c5cb73cf301cea74": "Direta",
@@ -15068,7 +15072,6 @@
   "fe84ec9b0299a2e9": "Enviar ao agente",
   "4bffb36b35a74d00": "Enviar ao assistente",
   "36c258eec7481a28": "Computador em repouso",
-  "98a7d6cc921ac549": ["salvo há ", ["time"]],
   "b019cd43ab26c8be": ["Nada encontrado em ", ["space"]],
   "319986eaba54af67": "Tentar reconectar",
   "28d8001318e60084": "Algumas conversas são cópias salvas.",
@@ -15076,7 +15079,5 @@
   "433b150a6fee4977": "Excluir rascunho?",
   "380e51464fa1ef66": ["Buscar em ", ["space"]],
   "f308027f3cb66bcf": "Nada de novo",
-  "827c122075400c43": "Buscar em todos os Spaces",
-  "f772da37265065b9": "Todos os computadores estão offline.",
-  "f494fe53a343f100": ["Offline · ", ["computers"]]
+  "827c122075400c43": "Buscar em todos os Spaces"
 }

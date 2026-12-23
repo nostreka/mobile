@@ -133,20 +133,24 @@ it("keeps a cached question under Questions while its computer is away", () => {
   expect(list.rows).toMatchObject([{ value: "questions", offline: true }]);
 });
 
-it("names only the affected computer in a partial timeline and distinguishes all offline", () => {
+it("names each sleeping computer with its age, and the phone when it is the one offline", () => {
   const hosts = [
     { environmentId: "a", environmentLabel: "Office", displayUrl: "host:13774" },
     { environmentId: "b", environmentLabel: "Home", displayUrl: "host:13773" },
   ];
-  expect(timelineOfflineNotice(hosts, (id) => (id === "a" ? "live" : "expired"))).toBe(
-    "Offline · Home",
+  const now = Date.parse("2026-01-01T12:00:00Z");
+  const saved = (id: string) => now - (id === "a" ? 5 : 120) * 60_000;
+  const notice = (state: (id: string) => "live" | "cached", connected = true, list = hosts) =>
+    timelineOfflineNotice(list, state, connected, saved, now);
+  const homeAway = (id: string) => (id === "a" ? "live" : "cached");
+  expect(notice(homeAway)).toBe("Home is asleep · saved 2h ago");
+  expect(notice(() => "cached")).toBe(
+    "Office is asleep · saved 5m ago\nHome is asleep · saved 2h ago",
   );
-  expect(timelineOfflineNotice(hosts, () => "cached")).toBe("All computers are offline.");
-  expect(timelineOfflineNotice(hosts, () => "live")).toBeNull();
+  expect(notice(() => "cached", false)).toBe("You’re offline · saved 5m ago");
+  expect(notice(() => "live")).toBeNull();
   const sameName = hosts.map((host) => ({ ...host, environmentLabel: "hephaistos" }));
-  expect(timelineOfflineNotice(sameName, (id) => (id === "a" ? "live" : "cached"))).toContain(
-    "hephaistos (host:13773)",
-  );
+  expect(notice(homeAway, true, sameName)).toContain("hephaistos (host:13773)");
 });
 
 it("hides expired cached data per computer and across a disconnected session", () => {

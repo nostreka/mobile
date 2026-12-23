@@ -204,11 +204,14 @@ export function Timeline({
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
   );
   const { hosts, state, shownState, verifiedAt } = useReading();
-  const connected = useConnectSession().phase === "connected";
+  const session = useConnectSession();
+  const connected =
+    session.phase === "connected" || hosts.some((host) => state(host.environmentId) === "live");
+  const now = useNowMinuteMs(visible);
   const hidden = useHiddenTetThreads();
   const available = visibleHostThreads(threads, hidden, state);
   const offlineNotice =
-    timelineOfflineNotice(hosts, shownState, m) ??
+    timelineOfflineNotice(hosts, shownState, connected, verifiedAt, now, m) ??
     (threads.some((thread) => shownState(thread.environmentId) !== "live")
       ? gt`Some threads are saved copies.`
       : null);
@@ -242,7 +245,6 @@ export function Timeline({
       )
     : available;
   const tet = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
-  const now = useNowMinuteMs(visible);
   const list = timeline(
     inSpaces,
     search === null ? filter : "all",
@@ -279,7 +281,6 @@ export function Timeline({
     hosts,
     live: (id) => state(id) === "live",
     shownState,
-    verifiedAt,
     connected,
     spaces,
     spaceOf,

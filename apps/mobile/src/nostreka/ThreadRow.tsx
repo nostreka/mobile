@@ -3,25 +3,21 @@ import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { useThreadListActions } from "../features/home/useThreadListActions";
 import { scopedThreadKey } from "../lib/scopedEntities";
-import { relativeTime } from "../lib/time";
 import { useLandscapeColors } from "./Landscape";
 import type { ReadingState, TimelineRow } from "./shell";
 import { ThreadMenu } from "./ThreadMenu";
 import type { useReading, useThreadSpaces } from "./useReading";
 
 /** What every row of a list shares. */
-export interface ThreadRowContext extends Pick<
-  ReturnType<typeof useReading>,
-  "hosts" | "verifiedAt"
-> {
+export interface ThreadRowContext extends Pick<ReturnType<typeof useReading>, "hosts"> {
   /** Whether actions reach the computer now, unlike `shownState`, which waits before it says so. */
   readonly live: (environmentId: string) => boolean;
   readonly shownState: (environmentId: string) => ReadingState;
-  /** Whether this phone reaches Connect, so a missing computer is the one that is away. */
+  /** Whether this device is online, so a missing computer is the one that is away. */
   readonly connected: boolean;
   readonly spaces: ReturnType<typeof useThreadSpaces>["spaces"];
   readonly spaceOf: ReturnType<typeof useThreadSpaces>["spaceOf"];
@@ -61,7 +57,6 @@ export function ThreadRow({
   onPress,
   hosts,
   live,
-  verifiedAt,
   connected,
   spaces,
   spaceOf,
@@ -79,7 +74,6 @@ export function ThreadRow({
   onPress: (thread: EnvironmentThreadShell) => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const colors = useLandscapeColors();
   const { thread, value, masked } = row;
   const key = scopedThreadKey(thread.environmentId, thread.id);
@@ -108,7 +102,6 @@ export function ThreadRow({
               : value === "unread"
                 ? gt`Unread`
                 : null;
-  const verified = verifiedAt(thread.environmentId);
   const facts = [
     ...(drafted.has(key) ? [gt`Draft`] : []),
     ...(thread.pinnedAt ? [gt({ context: "thread state" })`Pinned`] : []),
@@ -121,14 +114,6 @@ export function ThreadRow({
       thread.environmentId,
     ...(space && space.id !== "personal" && !masked ? [space.name] : []),
   ];
-  const away = row.offline
-    ? [
-        connected ? gt`Computer asleep` : gt`Offline`,
-        ...(verified
-          ? [gt`saved ${{ time: relativeTime(new Date(verified).toISOString(), now, m) }} ago`]
-          : []),
-      ]
-    : [];
   const content = (
     <Pressable
       accessibilityRole="button"
@@ -209,7 +194,7 @@ export function ThreadRow({
               <Text style={{ color, fontWeight: "500" }}>{status}</Text>
             </>
           ) : null}
-          {away.map((fact) => ` · ${fact}`)}
+          {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
         </Text>
       </View>
     </Pressable>
