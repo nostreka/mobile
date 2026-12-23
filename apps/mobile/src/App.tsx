@@ -133,6 +133,7 @@ import {
   rootNavigationRef,
   whenRootNavigationReady,
 } from "./lib/rootNavigation";
+import { dispatchRootStackReset } from "./lib/root-stack-reset";
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
@@ -334,15 +335,19 @@ function ConnectLaunch() {
     let cancelled = false;
     whenRootNavigationReady(() => {
       if (cancelled) return;
-      const routes = rootNavigationRef.getRootState()?.routes;
-      const current = routes?.at(-1)?.name;
+      const state = rootNavigationRef.getRootState();
+      if (!state) return;
+      const { routes } = state;
+      const current = routes.at(-1)?.name;
       if (current === "Welcome" || current === "ConnectOnboarding") return;
-      if (destination === "launch" && (routes?.length !== 1 || current !== "Home")) return;
+      if (destination === "launch" && (routes.length !== 1 || current !== "Home")) return;
       holdLaunchSplashForWelcome();
-      rootNavigationRef.resetRoot({
+      // The stack key owns the iOS controller that presents Welcome and its pairing sheets.
+      dispatchRootStackReset(rootNavigationRef, state, {
+        ...state,
         index: 1,
         routes: [
-          { name: "Home", key: routes?.find((route) => route.name === "Home")?.key },
+          routes.find((route) => route.name === "Home") ?? { name: "Home" },
           { name: "Welcome" },
         ],
       });
