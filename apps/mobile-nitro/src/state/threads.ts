@@ -1,6 +1,7 @@
 import {
   type ActiveTurnComposerAction,
   resolveComposerDispatchMode,
+  sendEntersTimeline,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -34,6 +35,7 @@ import {
 } from "@t3tools/contracts";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import { draftModelPickMatchesThread, modelSelectionsEqual } from "@t3tools/shared/model";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -361,9 +363,22 @@ const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([
  * Sends `text` into an existing thread with the composer's picks, else the thread's own; a busy
  * thread gets the follow-up setting (queue or steer).
  */
+const sentMessageFamily = Atom.family((_key: string) =>
+  Atom.make<MessageId | null>(null).pipe(Atom.keepAlive),
+);
+
+/** The last message sent from here that shows up in its thread right away. */
+export const sentMessageAtom = (ref: ThreadRef) => sentMessageFamily(scopedThreadKey(ref));
+
+export function followSentMessage(ref: ThreadRef, messageId: MessageId): void {
+  appAtomRegistry.set(sentMessageAtom(ref), messageId);
+}
+
 export function sendMessage(
   input: ThreadRef & {
     readonly text: string;
+    /** Names the message for a caller that watches for it. */
+    readonly messageId?: MessageId;
     /** Uploaded attachment references, in composer order. */
     readonly attachments?: ReadonlyArray<ChatAttachment>;
     /** Records the text's context chips name, such as review comments. */
@@ -397,6 +412,9 @@ export function sendMessage(
           activeTurnDefault: readPreferences().followUpBehavior,
           ...(input.canSteer === undefined ? {} : { canSteer: input.canSteer }),
         });
+  const messageId = input.messageId ?? MessageId.make(randomUUID());
+  if (sendEntersTimeline({ running, dispatchMode, isConnected: true }))
+    followSentMessage(input, messageId);
   const runtimeMode = settings.runtimeMode ?? thread.projection.thread.runtimeMode;
   const interactionMode = thread.projection.thread.interactionMode;
   const compaction = input.compactFirst
@@ -424,7 +442,7 @@ export function sendMessage(
       input: {
         threadId: input.threadId,
         message: {
-          messageId: MessageId.make(randomUUID()),
+          messageId,
           role: "user",
           text: restoreAttachmentOnlyBootstrapPrompt(
             input.text,
@@ -453,6 +471,23 @@ export function sendMessage(
     return result;
   });
 }
+
+const visitedThreadFamily = Atom.family((key: string) => {
+  const ref = parseScopedThreadKey(key)!;
+  return Atom.make((get): { readonly lastVisitedAt?: string | null | undefined } | null => {
+    const shell = get(environmentThreadShells.threadShellAtom(ref));
+    if (shell !== null) return shell;
+    // Only the current list says that it leaves this thread out, as it does older settled ones.
+    if (get(environmentShell.statusAtom(ref.environmentId)) !== "live") return null;
+    if (get(environmentThreadDetails.quietThreadAtom(ref)) === null) return null;
+    // The detail has the same null for never visited and for a host that records no visits.
+    const visited = get(environmentThreadDetails.lastVisitedAtAtom(ref));
+    return visited === null ? {} : { lastVisitedAt: DateTime.formatIso(visited) };
+  });
+});
+
+/** The thread with its last visit, or null until this client knows it. */
+export const visitedThreadAtom = (ref: ThreadRef) => visitedThreadFamily(scopedThreadKey(ref));
 
 /** Marks the thread seen so its row stops showing an unseen completion. */
 export function visitThread(input: {

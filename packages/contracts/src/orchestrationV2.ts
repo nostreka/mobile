@@ -625,6 +625,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+  /** The application whose agent talks here, such as Tet's own conversation. */
+  applicationAgent: Schema.optional(Schema.Struct({ agentId: TrimmedNonEmptyString })),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   /** Local branches from a previous move. The original child threads stay on the source. */
@@ -1761,6 +1763,8 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   /** A message that named no model; it runs on the thread's selection at start. */
   followsThreadSelection: Schema.optional(Schema.Literal(true)),
   senderThreadId: Schema.optional(ThreadId),
+  /** The person who wrote this message, when it was not the owner of the computer. */
+  senderSubject: Schema.optional(TrimmedNonEmptyString),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
   /**

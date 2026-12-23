@@ -585,7 +585,8 @@ describe("compaction before a queued send", () => {
       .mockResolvedValueOnce(AsyncResult.success({}))
       .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Socket is not connected"))));
     await runDrain();
-    expect(remaining()).toEqual([queued]);
+    // It left, so an edited copy of it could arrive as a second message.
+    expect(remaining()).toEqual([{ ...queued, unconfirmed: true }]);
 
     // A restarted app delivers the persisted message again.
     state.cleanups.splice(0).forEach((cleanup) => cleanup());

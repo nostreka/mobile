@@ -113,22 +113,22 @@ const RUNTIME_MODE_CHOICES: ReadonlyArray<Choice<RuntimeMode>> = [
   {
     value: "approval-required",
     title: msg("Supervised"),
-    description: msg("Ask before commands and file changes."),
+    description: msg("Agents ask before sensitive actions."),
   },
   {
     value: "auto-accept-edits",
     title: msg("Auto-accept edits"),
-    description: msg("Auto-approve edits, ask before other actions."),
+    description: msg("Agents edit files without asking."),
   },
   {
     value: "auto",
     title: msg("Auto"),
-    description: msg("Supported providers approve routine actions; others still ask."),
+    description: msg("The computer approves safe actions and asks about the rest."),
   },
   {
     value: "full-access",
     title: msg("Full access"),
-    description: msg("Allow commands and edits without prompts."),
+    description: msg("Agents never ask. They can run any command and change any file."),
   },
 ];
 

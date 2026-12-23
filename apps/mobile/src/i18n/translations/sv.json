@@ -65,6 +65,7 @@
   "ee013911cb499b1e": "Länkade pull requests",
   "ee6c5844f9bfa854": "Dela med en gäst",
   "338147cdb95ab166": "Fortsätt på en annan dator",
+  "6e597eeb80483dda": "Redigera härifrån",
   "73ec94623d406aa9": "Fortsätt utan projekt",
   "498701a5b08b60f0": "Flytta tråden till ett projekt",
   "a2b6a9bf7a33afb7": "Byt projektmapp",
@@ -2745,10 +2746,10 @@
   "750644884d474a34": "Använd repots t3.json, eller den aktuella utcheckningen.",
   "5d846b3658d199c0": "Starta nya trådar i den befintliga arbetsytan.",
   "8026905e4e0749c4": "Ge varje ny tråd en egen utcheckning.",
-  "112aa42155af0019": "Fråga före kommandon och filändringar.",
-  "3f046b9e4db36b46": "Godkänn ändringar automatiskt, fråga före andra åtgärder.",
-  "9fcf43f2644e7fe9": "Leverantörer som stöder det godkänner rutinåtgärder; andra frågar fortfarande.",
-  "6420d1b544e25bc0": "Tillåt kommandon och ändringar utan att fråga.",
+  "f0891434f6ad9c7d": "Agenter frågar före känsliga åtgärder.",
+  "3f96016ab8e5a464": "Agenter redigerar filer utan att fråga.",
+  "a52894df81fd851f": "Datorn godkänner säkra åtgärder och frågar om resten.",
+  "2a2196f1afb111a2": "Agenter frågar aldrig. Alla kommandon och filer är tillåtna.",
   "7fc9b5db11995463": "Efter omgången",
   "5289ecdc32c9f73d": "Visa svaret när agenten är klar.",
   "edb858c509e59378": "Färdiga stycken",
@@ -3646,6 +3647,11 @@
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Tidigare steg visas inte.",
   "31534e5a9b2104e4": "Ingen transkription än.",
+  "9ff0955d45371838": "Hoppa till nya",
+  "7fa1473c04e8a16e": "Ingen bekräftelse mottagen",
+  "2ddf833c38896f07": "Om meddelandet inte dyker upp, försök igen. Det kommer inte fram två gånger.",
+  "026905c00cbe2ae4": "Kunde inte skicka meddelandet igen",
+  "ab71c12adf2439cc": "Försök igen",
   "80495e728ff94d05": [
     ["statusLabel"],
     ". Den körs på egen hand och kan inte ta emot meddelanden."
@@ -3938,6 +3944,7 @@
   "9993eae2878cea04": "Komprimerar kontext",
   "c00fece8b9e39d92": "Läser in tidigare aktivitet…",
   "98445e1881643eb7": "Läs in tidigare aktivitet",
+  "60d6bee3496667e5": "Ingen bekräftelse mottagen. Kontrollera tråden innan du skickar igen.",
   "d78f456d2f703d4b": ["Återupptas ", ["date"], "."],
   "d9bd02973d2041d5": ["Återställdes ", ["date"], "."],
   "08dda9f2f412fd4b": ["Återställs ", ["date"], "."],
@@ -7759,6 +7766,26 @@
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "41aa75a4db0ffb46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Fler än ", ["count"], " nytt meddelande"],
+        "other": ["Fler än ", ["count"], " nya meddelanden"]
+      }
+    ]
+  ],
+  "e777d2ead82c76d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nytt meddelande"],
+        "other": [["count"], " nya meddelanden"]
+      }
+    ]
+  ],
   "16fdda75ed209332": "Miljön har ingen session.",
   "73697a9ce78c8797": "Källmiljön är inte ansluten.",
   "a4737907fab5726a": "Mappen för trådar utan projekt har inte nått den här enheten än. Försök igen.",
@@ -12071,6 +12098,8 @@
   "dfabc4c20ab78d41": "Inga licenser matchar sökningen.",
   "3cb585534932b731": "Licensmeddelandet är inte tillgängligt.",
   "df2361ee48971150": "Projektkälla",
+  "528662092f59a7f0": "Välj ett projekt med filtret ovan för att hantera dess namn, utcheckningar och borttagning.",
+  "7e4852900c796281": "Projektet har ingen utcheckning i de valda anslutna miljöerna. Ändra filtret ovan.",
   "29a061fbe49d10e2": "Kunde inte uppdatera projektet",
   "968bcc4426330d6d": "Den här anslutningen kan inte längre ändra det.",
   "0a024541e6199e37": ["Kunde inte uppdatera ”", ["project"], "”"],
@@ -12082,7 +12111,6 @@
   "728196a992e71c49": "Ta bort projektet överallt",
   "d179fae673996bf1": "Tar bort projektposten och dess trådar. Filer på disken berörs inte.",
   "f6847180c0cc3391": ["Ta bort utcheckningen ", ["path"]],
-  "82c158f932fbb0db": "Välj ett projekt med filtret ovan för att hantera dess namn, utcheckningar och borttagning.",
   "4614a422f1430cd7": "Namn",
   "89c5ab924f851b78": "Ta bort utcheckning",
   "e127a4080352792f": "Anslut för att läsa in modeller",
@@ -12256,6 +12284,7 @@
   "fd51ab16d2e59566": "kommandon redigeringar sökningar",
   "e80fbd234b8cb902": "arbetslogg",
   "3f9292c8eec80d91": "endast slutliga svar",
+  "8ed124b99d896948": "mapp",
   "6bf89f76f3c14957": "flikar",
   "7dfe676a6cb0b4da": "ändra ordning",
   "de082c52595ec918": "dölj flikar",
@@ -12558,10 +12587,6 @@
   "c8167d85aa7c6334": "Kunde inte byta projekt",
   "37f13f7bf80e0cb6": "Reservationen av det delade innehållet kunde inte uppdateras.",
   "65981672e5826f72": "Sparade utkast kunde inte läsas in. Försök igen.",
-  "cf13d3cec58613fb": "Inget projekt",
-  "f2114d3e53c54952": "Starta en uppgift utan projekt",
-  "7299e21472c048ce": "Inga matchande projekt",
-  "d99c1065f27bc4be": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
   "bb83060b761c8f25": "Tillåt alltid",
   "bf587ec07350b1ba": "Tillåt alltid under den här sessionen",
   "53ba69bbc26f9ad6": "Tillåt i den här tråden",
@@ -12640,9 +12665,9 @@
   "3731005840e1f431": "Stoppa agenten",
   "80391d61ed9e0839": "Återuppta tråd",
   "c19358bac32e58e8": "Den här anslutningen kan inte styra uppgiften. Du kan fortfarande redigera ditt utkast.",
+  "c197dcc48c60c3c4": "Din prompt behölls i projektutkastet.",
   "9c285087ff3b7120": "Redigera uppgift",
   "2269639b96d04225": "Kunde inte starta uppgiften",
-  "63163a401eaea6cc": "Din prompt behölls i projektutkastet.",
   "ad38faa02e661207": "Omgången stoppades; agenten håller fortfarande på att stängas av",
   "2340ea100bf80a50": "Omgången stoppades; agentprocessen fortsatte att köras",
   "411fb2e2b165a38c": [
@@ -12700,6 +12725,9 @@
   "38333eaa6421616f": "Rensa mål",
   "b502327429c3d723": "Feedback på godkännande",
   "95954cda3130bded": "Skicka feedback om godkännandet utan bilagor eller tillagd kontext.",
+  "a14258849f44d6e4": "Redigera det här meddelandet?",
+  "0615948e1315a91c": "Datorn kan redan ha det. Om du skickar det redigerade meddelandet kan båda komma fram.",
+  "5154a03caa0251b3": "Redigera",
   "3dc87739c7bec663": "Kunde inte redigera meddelandet",
   "2d70e3b344c65591": "Konversationen kunde inte visas",
   "3931dd33281646aa": "Startar uppgiften…",
@@ -12791,6 +12819,8 @@
   "de4527462589ccca": ["Inga trådar i ", ["project"]],
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "5d10a3131a8d5949": "Automatisering",
+  "022c99ada8671b50": "Ta bort utan att kunna ångra?",
+  "046798c32f7b0903": "Om du tar bort meddelandet nu kan du inte få tillbaka det.",
   "4fb2612d7b539d95": "Kunde inte återuppta kön",
   "88fd7892a67d9bac": "Öppnar meddelandet i inmatningsfältet för redigering",
   "b5e9dcc6e500bf20": ["Skicka nu, köat meddelande ", ["number"]],
@@ -14056,6 +14086,22 @@
   "60c30249e2f08911": "kvot",
   "d3763974939986f2": "procent",
   "0f31682a17c49180": [["used"], " % använt"],
+  "263bfb71ab9cc6e6": "Tråden har ändrats. Stäng det här och försök igen.",
+  "a1de8c2ef6f5c9f9": "Rensa det nuvarande utkastet först.",
+  "d562655d7f49e331": "En fil i det här meddelandet kunde inte läsas.",
+  "14b648624ccc0c39": "Kunde inte spara utkastet. Tråden ändrades inte.",
+  "255597674d6a983c": "Tråden ändrades under tiden, så ingen återgång gjordes. Meddelandet finns i ditt utkast.",
+  "c0d3ca0754e4e910": [
+    "Det gick inte att gå tillbaka. Meddelandet finns i ditt utkast. ",
+    ["reason"]
+  ],
+  "c734632ac45098ad": "Det gick inte att gå tillbaka. Meddelandet finns i ditt utkast.",
+  "9dbd5ca68533f119": "Datorn bekräftade inte återgången. Kontrollera tråden innan du skickar.",
+  "874c712aa41c2c35": ["Filerna förblev som de var i ", ["repositories"], "."],
+  "6b1f9c4f38d678e6": "Det här meddelandet och allt efter det försvinner från tråden.",
+  "7cea80be53287fd4": "Texten och bilagorna går tillbaka till meddelanderutan. Filerna på datorn förblir som de är.",
+  "fd07c6f8d80bcc47": "Återställ även filerna på datorn",
+  "a85a27986e9a786f": "Återställer dem till hur de var före det här meddelandet. Det ångrar även dina egna senare ändringar.",
   "c7f781342da64658": ["Jämn takt: ", ["elapsed"], " % använt vid det här laget"],
   "e38451cf750023a4": [
     "Jämn takt: ",
@@ -14382,6 +14428,7 @@
   "7c9320e673083f8b": ["Det gick inte att spara i ", ["space"]],
   "5cebce8b3213d8dd": "Datorn bekräftade det inte. Kontrollera filerna i Spacet innan du försöker igen.",
   "ed3e38074ae85052": "Det gick inte att ångra",
+  "37e9ed3b0b3af903": "Meddelandet togs bort från kön",
   "c20663d7a824c30d": "Filen ändrades efter att den sparades och har därför behållits.",
   "c40a4193fd222473": ["Sparat i ", ["space"]],
   "b67b5daaa7da3446": "Det här väntar inte längre på dig.",
@@ -14446,6 +14493,7 @@
   "0e70b238665d35f3": "Lägg till filer",
   "3dfd033571ab96a9": "Ladda upp bilder",
   "6e3d04009c3db4c5": "Ladda upp filer",
+  "96f7af84a1c5fd09": "Projekt",
   "88e9bcc48e0e7c11": "Filtrera filer",
   "0e1bec1135993af8": "Synkroniseringskonflikt",
   "ebe2fff8a6e26f9b": "Jämför",
@@ -14812,6 +14860,18 @@
   "214e2299ce62da2b": "Den här datorn erbjuder inte diktering.",
   "3b21ccc1f9542304": "Det gick inte att nå den här datorn. Kontrollera anslutningen och försök igen.",
   "82be09efad33cd39": "Inspelningen är för lång. Du kan diktera upp till 5 minuter åt gången.",
+  "7b6e57f918c86e40": [
+    "Välj en eller flera team i ",
+    ["tracker"],
+    " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
+  ],
+  "a2e06a314ece9226": [
+    "Välj en eller flera project i ",
+    ["tracker"],
+    " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
+  ],
+  "22cedacf442405d0": ["team i ", ["tracker"], " för ", ["project"]],
+  "bdbd6d9943ad7d01": ["project i ", ["tracker"], " för ", ["project"]],
   "67d2a63f7e9cb961": "Körs nu",
   "c51632ecd6bb3923": "Väntar på sin tråd",
   "0564703736dd0c4e": "Har inte körts ännu",
@@ -15125,7 +15185,6 @@
       }
     ]
   ],
-  "a516193290005bc5": "Projektet har ingen utcheckning i de valda anslutna miljöerna. Ändra filtret ovan.",
   "dd7c26c634c88ee9": "Välj en ansluten miljö.",
   "e89ccc323ff11c25": "Välj ett projekt med en utcheckning i en ansluten miljö.",
   "cdd4f8b741121e08": "Använd filtret ovan för att välja en ansluten miljö.",
@@ -15157,6 +15216,7 @@
   "074c7bf745b814f3": ["Länka ", ["target"], " till den här miljön"],
   "7a1ad91e423240bb": "Välj dator…",
   "6aea3a915b01739c": "Länka en dator som appen inte känner till, via dess https- eller Tailscale-adress.",
+  "7e33bc7f825a154a": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
   "2fef4c4be597fff4": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i datorns Delning och åtkomst, där den kan återkallas.",
   "d9147bdf11f2d362": "Appen kan inte bekräfta att det är en av dina datorer. Parkopplingskoden du klistrar in skickas dit.",
   "5a36771a833564fc": [
@@ -15176,7 +15236,6 @@
     ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
   ],
   "7f026dd78b65ef90": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
-  "96b91cc979f51c85": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
   "799fd3557bbad3c3": "MCP-appar kräver en direktanslutning till den här miljön.",
   "f42734c2061f1300": [
     "Appen ",

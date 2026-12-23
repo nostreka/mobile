@@ -168,6 +168,7 @@ import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
 import {
   completeQueuedMessageDelivery,
+  markMessageSent,
   prepareQueuedMessageAttachments,
   restoreRejectedQueuedMessage,
 } from "./threadOutboxDelivery";
@@ -277,6 +278,42 @@ describe("thread outbox attachment preparation", () => {
       });
       expect(harness.prepareTurnAttachments).not.toHaveBeenCalled();
       expect(remainingMessages()).toEqual([edited]);
+    }),
+  );
+});
+
+describe("a message whose arrival is unknown", () => {
+  // An edited copy goes out as a second message, so its draft has to remember the first.
+  it.effect.each([
+    ["remembers it in the draft", false],
+    ["forgets it once the computer refused it", true],
+  ] as const)("%s", ([_, refused]) =>
+    Effect.gen(function* () {
+      const message = queuedMessage({ messageId: "message-lost-answer", text: "Sent once" });
+      yield* Effect.promise(() => harness.manager.enqueue(message));
+      const sent = yield* markMessageSent(message, harness.manager.revisionOf(message.messageId));
+      expect(remainingMessages()).toEqual([{ ...message, unconfirmed: true }]);
+
+      yield* restoreRejectedQueuedMessage(sent!.message, "Not available", refused);
+      const draftKey = scopedThreadKey(message.environmentId, message.threadId);
+      composerDrafts.setComposerDraftText(draftKey, "Sent once, edited");
+      expect(composerDrafts.getComposerDraftSnapshot(draftKey).unconfirmedMessageId).toBe(
+        refused ? undefined : message.messageId,
+      );
+      composerDrafts.clearComposerDraftContent(draftKey);
+      expect(
+        composerDrafts.getComposerDraftSnapshot(draftKey).unconfirmedMessageId,
+      ).toBeUndefined();
+    }),
+  );
+
+  it.effect("does not leave once a newer text replaced it", () =>
+    Effect.gen(function* () {
+      const message = queuedMessage({ messageId: "message-replaced", text: "old" });
+      yield* Effect.promise(() => harness.manager.enqueue(message));
+      const revision = harness.manager.revisionOf(message.messageId);
+      yield* Effect.promise(() => harness.manager.update({ ...message, text: "new" }));
+      expect(yield* markMessageSent(message, revision)).toBeNull();
     }),
   );
 });
