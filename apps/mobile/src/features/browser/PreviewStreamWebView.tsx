@@ -807,31 +807,33 @@ function BrowserControlBar({
   return (
     <View className="gap-1 border-b border-secondary-border px-3 py-2">
       <View className="flex-row flex-wrap items-center justify-end gap-2">
-        {/* Room for a whole word, or the buttons move to their own line. */}
+        {/* Room for a whole word, or the buttons move to their own line together. */}
         <AppText
           accessibilityLiveRegion="polite"
           className="min-w-20 flex-1 text-xs text-foreground-muted"
         >
           {hidden ? gt`Private sign-in` : previewStreamControlLabel(control, messages)}
         </AppText>
-        {control && !hidden ? (
-          <Button
-            label={gt`Private sign-in`}
-            tone="secondary"
-            onPress={() => command({ type: "takeControl", private: true })}
-          />
+        {control ? (
+          <View className="max-w-full flex-row flex-wrap justify-end gap-2">
+            {hidden ? (
+              <Button label={gt`Share again`} tone="secondary" onPress={share} />
+            ) : (
+              <>
+                <Button
+                  label={gt`Private sign-in`}
+                  tone="secondary"
+                  onPress={() => command({ type: "takeControl", private: true })}
+                />
+                <Button
+                  label={mine ? gt`Release control` : gt`Take control`}
+                  tone="secondary"
+                  onPress={mine ? release : () => command({ type: "takeControl" })}
+                />
+              </>
+            )}
+          </View>
         ) : null}
-        {!control ? null : hidden ? (
-          <Button label={gt`Share again`} tone="secondary" onPress={share} />
-        ) : mine ? (
-          <Button label={gt`Release control`} tone="secondary" onPress={release} />
-        ) : (
-          <Button
-            label={gt`Take control`}
-            tone="secondary"
-            onPress={() => command({ type: "takeControl" })}
-          />
-        )}
       </View>
       {hidden ? (
         <AppText className="text-xs text-foreground-muted">
