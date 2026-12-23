@@ -770,6 +770,12 @@ function restoreMissingComposerFileReferences(
     : draft;
 }
 
+/** Names each document the text does not, since the composer shows a document only as a chip. */
+export function withFileReferences(content: ComposerDraftContent): ComposerDraftContent {
+  const { text, context, attachments } = restoreMissingComposerFileReferences(content);
+  return { text, attachments, ...(context ? { context } : {}) };
+}
+
 function normalizeDraft(draft: ComposerDraft | undefined): ComposerDraft {
   if (!draft) {
     return EMPTY_DRAFT;

@@ -19,6 +19,7 @@ import {
   getComposerDraftSnapshot,
   mergeComposerDraftContent,
   waitForComposerDraftsLoaded,
+  withFileReferences,
 } from "./use-composer-drafts";
 
 export type SentMessage = Pick<
@@ -67,7 +68,8 @@ export async function copySentMessage(
     await discardCopies([...copies.values()]);
     throw error;
   }
-  return {
+  // Not every client names a document in the text it sends.
+  return withFileReferences({
     text,
     attachments: [...copies.values()],
     ...(context && {
@@ -79,7 +81,7 @@ export async function copySentMessage(
         }),
       },
     }),
-  };
+  });
 }
 
 export async function discardCopies(copies: ReadonlyArray<DraftComposerAttachment>): Promise<void> {
