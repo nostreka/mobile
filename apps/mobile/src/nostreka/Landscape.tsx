@@ -30,6 +30,11 @@ export function useLandscapeColors() {
     quiet: night ? "#1c294a" : "#ffffff",
     success: night ? "#69d7ae" : "#087558",
     danger: night ? "#ffa59a" : "#b02a3f",
+    system: {
+      background: night ? "#342d21" : "#fff8e9",
+      border: night ? "#5f4c2b" : "#eedbb5",
+      heading: night ? "#ffd487" : "#85510a",
+    },
   };
 }
 

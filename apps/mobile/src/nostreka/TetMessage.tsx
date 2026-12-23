@@ -84,14 +84,25 @@ export function TetSave({ text, spaceId = "personal" }: { text: string; spaceId?
   return <SaveToSpace source={spaceId} items={() => [{ name: noteName(text, "Tet"), text }]} />;
 }
 
-function CardHeading({ label, at }: { label: string; at: string }) {
-  const colors = useLandscapeColors();
+/** A notice from the system rather than from a person or an agent. */
+function SystemCard({ children }: { children: ReactNode }) {
+  const { system } = useLandscapeColors();
   return (
-    <View style={[styles.actions, { gap: 8 }]}>
-      <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600", flexShrink: 1 }}>
-        {label}
-      </Text>
-      <TetTime at={at} />
+    <View
+      style={{
+        alignSelf: "flex-start",
+        maxWidth: "100%",
+        gap: 5,
+        marginBottom: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        borderWidth: 1,
+        borderRadius: 12,
+        borderColor: system.border,
+        backgroundColor: system.background,
+      }}
+    >
+      {children}
     </View>
   );
 }
@@ -167,41 +178,64 @@ export function TetMessage({
       ...(reminder?.late ? [gt({ context: "a reminder shown after its time" })`late`] : []),
     ].join(" · ");
     return (
-      <TetCard>
-        <CardHeading label={label} at={createdAt} />
+      <SystemCard>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <SymbolView
+            name={update ? "exclamationmark.triangle" : "bell.badge"}
+            size={16}
+            tintColor={colors.system.heading}
+          />
+          <Text
+            style={{
+              color: colors.system.heading,
+              fontSize: 13,
+              fontWeight: "600",
+              flexShrink: 1,
+              marginEnd: 4,
+            }}
+          >
+            {label}
+          </Text>
+          <TetTime at={createdAt} />
+        </View>
         <Text selectable style={body}>
           {text}
         </Text>
-      </TetCard>
+      </SystemCard>
     );
   }
   if (eventId.startsWith("integration-setup/")) {
     return (
-      <TetCard>
+      <SystemCard>
         <Text selectable style={[body, { fontWeight: "600" }]}>
           {text}
         </Text>
         <ReviewIntegration id={eventId.slice("integration-setup/".length)} />
-      </TetCard>
+      </SystemCard>
     );
   }
   if (/^sent-(ask|answer):/.test(eventId)) {
     const split = text.indexOf("\n");
     const person = text.slice(0, split);
     return (
-      <TetCard>
-        <CardHeading
-          label={
-            eventId.startsWith("sent-ask:")
-              ? gt`Question → ${{ person }}`
-              : gt`Reply → ${{ person }}`
-          }
-          at={createdAt}
-        />
+      <View
+        style={{
+          gap: 2,
+          marginBottom: 14,
+          paddingStart: 12,
+          borderStartWidth: 2,
+          borderColor: colors.line,
+        }}
+      >
+        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "500" }}>
+          {eventId.startsWith("sent-ask:")
+            ? gt`Question → ${{ person }}`
+            : gt`Reply → ${{ person }}`}
+        </Text>
         <Text selectable style={body}>
           {text.slice(split + 1)}
         </Text>
-      </TetCard>
+      </View>
     );
   }
   if (message.agent) {
