@@ -4574,7 +4574,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const presentedFeed = appendGuestPendingMessages(
     props.waitingForAnswer
       ? basePresentedFeed.filter((entry) => entry.type !== "thinking")
-      : appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
+      : appendPendingTurn(
+          basePresentedFeed,
+          {
+            zen: props.toolCallVisibility === "zen",
+            dispatchingMessageId: props.dispatchingMessageId,
+          },
+          m,
+        ),
     guestShare,
     m,
   );
