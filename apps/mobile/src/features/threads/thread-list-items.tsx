@@ -573,6 +573,25 @@ export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelf
   return <ThreadListShelfHeader {...props} kind="settled" />;
 });
 
+export function ThreadListSimilarHeading(props: { readonly pane?: "screen" | "sidebar" }) {
+  const gt = useGT();
+  const sidebarPane = props.pane === "sidebar";
+  return (
+    <View className={cn("min-h-8 justify-center", sidebarPane ? "px-3" : "px-5")}>
+      <Text
+        accessibilityRole="header"
+        className={cn(
+          "text-xs font-t3-medium",
+          sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
+        )}
+        numberOfLines={1}
+      >
+        {gt({ context: "thread list section" })`Similar in meaning`}
+      </Text>
+    </View>
+  );
+}
+
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
   attention: "bg-warning-foreground",
   failed: "bg-danger-foreground",

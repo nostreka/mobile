@@ -17,6 +17,7 @@ import { useMemo, useState } from "react";
 
 import { liveSearchHosts } from "../../nostreka/shell";
 import { useReading } from "../../nostreka/useReading";
+import { useSimilarThreads } from "../../nostreka/useSimilarThreads";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadSearch } from "../../state/queries";
 
@@ -64,6 +65,7 @@ export function useThreadListSearchMatches(input: {
           }),
         );
   const { state } = useReading();
+  const similarThreads = useSimilarThreads(input.query);
   const search = useThreadSearch(liveSearchHosts(input.environmentIds, state), input.query, {
     ...(input.projectRefs === null
       ? {}
@@ -108,6 +110,7 @@ export function useThreadListSearchMatches(input: {
   return {
     search,
     searchMatches,
+    similarThreads,
     projectTitleByKey,
     environmentLabelById,
   };

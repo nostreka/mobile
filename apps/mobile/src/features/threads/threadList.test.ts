@@ -320,6 +320,33 @@ describe("search lists ranked matches", () => {
     ]);
     expect([...layout.contentOnlyThreadKeys]).toEqual([matchKey("mentioned")]);
   });
+
+  it("lists up to five threads similar in meaning last, without repeating a match", () => {
+    const similar = ["f", "titled", "unknown", "e", "archived", "mentioned", "d", "c", "b", "a"];
+    const layout = buildThreadListItems({
+      threads: [
+        makeThread({ id: ThreadId.make("titled"), title: "Deploy" }),
+        makeThread({ id: ThreadId.make("mentioned"), title: "Weekly notes" }),
+        makeThread({ id: ThreadId.make("archived"), title: "Old", archivedAt: NOW }),
+        ...["a", "b", "c", "d", "e", "f"].map((id) =>
+          makeThread({ id: ThreadId.make(id), title: "Release" }),
+        ),
+      ],
+      environmentId: null,
+      searchQuery: "deploy",
+      matchedThreadKeys: new Set([matchKey("mentioned")]),
+      similarThreadKeys: similar.map(matchKey),
+      now: NOW,
+    });
+    const rows = buildThreadListRowItems({
+      items: layout.items,
+      pendingTasks: [],
+      similarCount: layout.similarThreadKeys.size,
+    });
+    expect(rows.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type))).toEqual(
+      ["titled", "mentioned", "list-similar-heading", "f", "e", "d", "c", "b"],
+    );
+  });
 });
 
 it("keeps project-less threads visible outside folders unless a project is selected", () => {

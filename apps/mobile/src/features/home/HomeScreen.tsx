@@ -90,6 +90,7 @@ import {
   ThreadListRow,
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
+  ThreadListSimilarHeading,
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
 } from "../threads/thread-list-items";
@@ -442,6 +443,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const {
     search: threadSearch,
     searchMatches: threadSearchMatchByKey,
+    similarThreads,
     projectTitleByKey: searchProjectTitleByKey,
     environmentLabelById: searchEnvironmentLabelById,
   } = useThreadListSearchMatches({
@@ -527,6 +529,7 @@ export function HomeScreen(props: HomeScreenProps) {
     layout: threadListLayout,
     items: threadListItems,
     contentOnlyThreadKeys,
+    similarThreadKeys,
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
@@ -536,6 +539,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
+    similarThreads,
     projectTitleByKey: searchProjectTitleByKey,
     ...(searchEnvironmentLabelById === undefined
       ? {}
@@ -560,13 +564,15 @@ export function HomeScreen(props: HomeScreenProps) {
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
   const { onSelectThread, onNewThreadInProject } = props;
-  // A row listed for a message match opens the thread at that message, by
+  // A row listed for a message match or for its meaning opens the thread at that message, by
   // tap or by shortcut.
   const selectThread = (thread: EnvironmentThreadShell) => {
     const key = threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id });
     const messageId = contentOnlyThreadKeys.has(key)
       ? threadSearchMatchByKey.get(key)?.messageId
-      : undefined;
+      : similarThreadKeys.has(key)
+        ? similarThreads.get(key)
+        : undefined;
     if (messageId) {
       requestThreadMessageJump(scopedThreadKey(thread.environmentId, thread.id), messageId);
     }
@@ -768,6 +774,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
+    if (item.type === "list-similar-heading") {
+      return <ThreadListSimilarHeading pane={sidebarSurface ? "sidebar" : "screen"} />;
+    }
     const thread = item.item.thread;
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
     const rowPermissions =
@@ -888,6 +897,7 @@ export function HomeScreen(props: HomeScreenProps) {
     preferredFolderProjectKey,
     folderScopeByKey,
     threadSearchMatchByKey,
+    similarThreads,
     rowLayout,
     threadSwipes,
   };
