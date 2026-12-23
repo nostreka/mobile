@@ -27,10 +27,12 @@ export function SettledRequestNotice({
   if (!target?.settled || target.environmentId !== environmentId || target.threadId !== threadId)
     return null;
   return (
-    <Notice
-      icon="checkmark.circle"
-      message={gt`This no longer waits for you.`}
-      onDismiss={forget}
-    />
+    <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+      <Notice
+        icon="checkmark.circle"
+        message={gt`This no longer waits for you.`}
+        onDismiss={forget}
+      />
+    </View>
   );
 }
