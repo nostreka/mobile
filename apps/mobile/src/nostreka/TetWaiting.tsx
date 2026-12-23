@@ -1,19 +1,49 @@
+import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
+import { appAtomRegistry } from "../state/atom-registry";
+import { tetHelperRequestAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
+import { TetDecision } from "./TetDecision";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import type { TetWaitingItem } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
+
+/** Opens what waits where the person can answer it. Render `sheet` beside the list. */
+export function useOpenWaiting() {
+  const navigation = useNavigation();
+  const select = useSelectWorkspaceDetail();
+  const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
+  const open = (item: TetWaitingItem) => {
+    if (item.kind === "decision") {
+      setDecision(item);
+      return;
+    }
+    if (item.kind === "signIn") {
+      navigation.navigate("TetIntegration", { id: item.integration });
+      return;
+    }
+    if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
+    select({ name: "Tet", params: undefined });
+  };
+  const sheet = decision ? <TetDecision {...decision} onClose={() => setDecision(null)} /> : null;
+  return { open, sheet };
+}
 
 /** Something in Tet's care that waits for the person, among the threads that ask a question. */
 export function TetWaitingRow({
   item,
   space,
+  detail,
   onOpen,
 }: {
   item: TetWaitingItem;
   /** The Space's name, when it is worth telling apart. */
   space: string | undefined;
+  /** Says in full what waits, in place of its source and kind. */
+  detail?: string | undefined;
   onOpen: () => void;
 }) {
   const gt = useGT();
@@ -75,11 +105,11 @@ export function TetWaitingRow({
           {title}
         </Text>
         <Text
-          numberOfLines={elsewhere ? 2 : 1}
+          numberOfLines={elsewhere || detail ? 2 : 1}
           style={{ color: colors.muted, fontSize: 12, lineHeight: 15 }}
         >
-          {source}
-          {item.masked ? null : (
+          {detail ?? source}
+          {item.masked || detail ? null : (
             <Text style={{ color: colors.question, fontWeight: "500" }}>
               {" · "}
               {item.kind === "decision"

@@ -5,6 +5,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { SymbolView } from "../components/ui/AppSymbol";
 import { Sheet } from "../components/ui/Sheet";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../state/threads";
@@ -12,18 +13,32 @@ import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
-import { Heading, Row, TetPage, useTetRead } from "./TetPage";
-import { nostrekaTetClient as tet, isTetCallError, type TetSpace } from "./tetClient";
+import { readSpaceDocument } from "./spaceFiles";
+import {
+  MoreRow,
+  noteItem,
+  PageList,
+  PageRow,
+  placeholders,
+  SectionHeading,
+  useTaskList,
+  type PageItem,
+} from "./SpaceLists";
+import { SpacePage } from "./SpacePage";
+import type { ProjectTask, ProjectTasks } from "./spaceActivity";
+import { Heading, Row, TetFrame, TetPage, useTetRead } from "./TetPage";
+import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from "./tetClient";
 import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
 import { bytesToBase64 } from "./remoteClient";
 
-type Task = { ref: string; title: string; owner?: string; threadIds?: string[]; message?: string };
-type Tasks = { inProgress: Task[]; ready: Task[]; closed: Task[]; truncated: boolean };
 type Proposal = { id: string; reason: string; duplicate?: string; evidence: string };
-type Detail = Task & { body: string; proposal?: Proposal };
+type Detail = ProjectTask & { body: string; proposal?: Proposal };
 type DocumentRef = { name: string; revisionId: string };
-type DocumentData = DocumentRef & ({ text: string } | { base64: string; mime: string });
+type DocumentData =
+  | { text: string }
+  | { base64: string; mime: string }
+  | Exclude<Awaited<ReturnType<typeof readSpaceDocument>>, { text: string }>;
 
 export function LinkedTasks({
   environmentId,
@@ -152,7 +167,22 @@ export function SpaceProjectsSheet({ onClose }: { onClose: () => void }) {
       >
         {sections.map(({ space, items }) => (
           <View key={space.id}>
-            <Heading>{displaySpaceName(space, gt) ?? space.id}</Heading>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onClose();
+                navigation.navigate("Space", { spaceId: space.id });
+              }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                minHeight: 44,
+              }}
+            >
+              <Heading>{displaySpaceName(space, gt) ?? space.id}</Heading>
+              <SymbolView name="chevron.right" size={14} tintColor={colors.muted} />
+            </Pressable>
             {items.map((project) => (
               <ProjectRow
                 key={project.id}
@@ -176,9 +206,7 @@ export function TetProjectScreen({
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { projectsOf } = useThreadSpaces();
   const space = catalog?.spaces.find((s) => s.id === spaceId);
-  const childProjects = projectsOf(spaceId);
   if (issues) {
     const linked =
       catalog?.taskLinks?.filter(
@@ -207,120 +235,122 @@ export function TetProjectScreen({
       </TetPage>
     );
   }
-  const filesLink = (
-    <View style={{ alignItems: "flex-start", marginStart: -8 }}>
-      <Action label={gt`Files`} onPress={() => navigation.navigate("SpaceFiles", { spaceId })} />
-    </View>
-  );
-  const projectList = childProjects.length ? (
-    <View>
-      <Heading>{gt({ context: "projects inside a Space" })`Projects`}</Heading>
-      {childProjects.map((project) => (
-        <ProjectRow
-          key={project.id}
-          project={project}
-          onOpenTasks={() =>
-            navigation.dispatch(StackActions.push("TetProject", { spaceId: project.id }))
-          }
-          onOpenFiles={() => navigation.navigate("SpaceFiles", { spaceId: project.id })}
-        />
-      ))}
-    </View>
-  ) : null;
-  if (childProjects.length > 0 && !space?.kataProject) {
-    return (
-      <TetPage
-        title={
-          pageSpaceName(space, catalog?.spaces, gt) ??
-          gt({ context: "projects inside a Space" })`Projects`
-        }
-      >
-        {filesLink}
-        {projectList}
-      </TetPage>
-    );
-  }
-  return (
-    <TetPage title={pageSpaceName(space, catalog?.spaces, gt) ?? gt`Tasks and documents`}>
-      {filesLink}
-      <ProjectTasks spaceId={spaceId} />
-      <Documents spaceId={spaceId} />
-      {projectList}
-    </TetPage>
-  );
+  // A Space of its own, without tasks, has the page that shows what goes on in it.
+  if (space && isSpace(space) && !space.kataProject) return <SpacePage spaceId={spaceId} />;
+  return <ProjectPage spaceId={spaceId} />;
 }
 
-function ProjectTasks({ spaceId }: { spaceId: string }) {
+/** A project keeps only its own tasks and documents, and leads back to its Space. */
+function ProjectPage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
-  const read = useCallback(
-    (signal: AbortSignal) => tet.call<Tasks>("projectTasks", spaceId, {}, signal),
+  const { findSpace, projectsOf } = useThreadSpaces();
+  const project = findSpace(spaceId);
+  const holder = project?.parentId ? findSpace(project.parentId) : undefined;
+  const readTasks = useCallback(
+    (signal: AbortSignal) => tet.call<ProjectTasks>("projectTasks", spaceId, {}, signal),
     [spaceId],
   );
-  const { data, status } = useTetRead(read);
-  const groups = {
-    inProgress: gt`In progress`,
-    ready: gt`Ready to start`,
-    closed: gt`Recently closed`,
-  };
-  return (
-    <View>
-      <Heading>{gt`Tasks`}</Heading>
-      {status}
-      {data && (
-        <>
-          {!data.inProgress.length && !data.ready.length && !data.closed.length && (
-            <Text style={{ color: colors.muted }}>{gt`No tasks to show.`}</Text>
-          )}
-          {(["inProgress", "ready", "closed"] as const).map((key) =>
-            data[key].length ? (
-              <View key={key}>
-                <Heading>{groups[key]}</Heading>
-                {data[key].map((task) => (
-                  <Row
-                    key={task.ref}
-                    title={task.title}
-                    subtitle={[`#${task.ref}`, task.owner, task.message]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    onPress={() => navigation.navigate("TetTask", { spaceId, issue: task.ref })}
-                  />
-                ))}
-              </View>
-            ) : null,
-          )}
-          {data.truncated && (
-            <Text style={{ color: colors.question }}>{gt`Some results may be missing.`}</Text>
-          )}
-        </>
-      )}
-    </View>
-  );
-}
-
-function Documents({ spaceId }: { spaceId: string }) {
-  const gt = useGT();
-  const colors = useLandscapeColors();
-  const navigation = useNavigation();
-  const read = useCallback(
+  const readDocuments = useCallback(
     (signal: AbortSignal) => tet.call<DocumentRef[]>("projectDocuments", spaceId, {}, signal),
     [spaceId],
   );
-  const { data, status } = useTetRead(read);
-  return (
-    <View>
-      <Heading>{gt`Documents`}</Heading>
-      {status}
-      {data?.length === 0 && <Text style={{ color: colors.muted }}>{gt`No documents yet.`}</Text>}
-      {data?.map((doc) => (
-        <Row
-          key={doc.name}
-          title={doc.name}
-          onPress={() => navigation.navigate("TetDocument", { spaceId, ...doc })}
+  const tasks = useTetRead(readTasks, true);
+  const documents = useTetRead(readDocuments, true);
+  const name = project?.name ?? gt`Tasks and documents`;
+  const data = tasks.last;
+  const status = tasks.last && documents.last ? null : (tasks.status ?? documents.status);
+  const failed = tasks.error !== undefined || documents.error !== undefined;
+  const settled = failed || tet.getSnapshot().grant !== "online";
+  const taskList = useTaskList({
+    projects: data ? [{ ...data, id: spaceId, name, open: 0 }] : null,
+    loading: !settled,
+    incomplete: data?.truncated === true,
+    counted: false,
+  });
+  const inner = projectsOf(spaceId);
+  const heading = (key: string, title: string): PageItem => ({
+    key,
+    kind: "heading",
+    render: () => <SectionHeading title={title} />,
+  });
+  const items: PageItem[] = [
+    ...taskList,
+    ...(settled && status ? [noteItem("status", status)] : []),
+    ...(documents.last?.length
+      ? [heading("documents", gt`Documents`)]
+      : !documents.last && !settled
+        ? [heading("documents", gt`Documents`), ...placeholders("documents", 3, gt`Loading…`)]
+        : []),
+    ...(documents.last ?? []).map((document) => ({
+      key: `document/${document.name}`,
+      kind: "row",
+      render: () => (
+        <PageRow
+          title={document.name}
+          onPress={() => navigation.navigate("TetDocument", { spaceId, ...document })}
         />
-      ))}
-    </View>
+      ),
+    })),
+    {
+      key: "files",
+      kind: "more",
+      render: () => (
+        <MoreRow
+          label={gt`All files`}
+          onPress={() => navigation.navigate("SpaceFiles", { spaceId })}
+        />
+      ),
+    },
+    ...(inner.length
+      ? [heading("projects", gt({ context: "projects inside a Space" })`Projects`)]
+      : []),
+    ...inner.map((child) => ({
+      key: `project/${child.id}`,
+      kind: "row",
+      render: () => (
+        <PageRow
+          title={child.name ?? child.id}
+          onPress={() =>
+            navigation.dispatch(StackActions.push("TetProject", { spaceId: child.id }))
+          }
+        />
+      ),
+    })),
+  ];
+  return (
+    <TetFrame title={name}>
+      <PageList
+        items={items}
+        header={
+          <View style={{ paddingHorizontal: 16 }}>
+            {holder ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => navigation.navigate("Space", { spaceId: holder.id }, { pop: true })}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  alignSelf: "flex-start",
+                  gap: 5,
+                  minHeight: 44,
+                  marginTop: -8,
+                }}
+              >
+                <SymbolView name="chevron.left" size={13} tintColor={colors.accent} />
+                <Text style={{ color: colors.accent, fontWeight: "600", flexShrink: 1 }}>
+                  {holder.name ?? holder.id}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              {gt`The project where agents keep the tasks and documents of its repositories.`}
+            </Text>
+          </View>
+        }
+      />
+    </TetFrame>
   );
 }
 
@@ -328,10 +358,16 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
   const { spaceId, name, revisionId } = route.params;
   const colors = useLandscapeColors();
   const gt = useGT();
+  const project = useSyncExternalStore(
+    tet.subscribe,
+    () => !!tet.getSnapshot().catalog?.spaces.find((space) => space.id === spaceId)?.kataProject,
+  );
   const read = useCallback(
-    (signal: AbortSignal) =>
-      tet.call<DocumentData>("projectDocuments", spaceId, { name, revisionId }, signal),
-    [spaceId, name, revisionId],
+    (signal: AbortSignal): Promise<DocumentData> =>
+      project
+        ? tet.call("projectDocuments", spaceId, { name, revisionId }, signal)
+        : readSpaceDocument(spaceId, name, signal),
+    [project, spaceId, name, revisionId],
   );
   const { data, status } = useTetRead(read);
   return (
@@ -348,10 +384,16 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
           <TetFile
             disabled={false}
             file={{ name, mime: "mime" in data ? data.mime : "text/html" }}
-            load={async () => ({
-              base64:
-                "base64" in data ? data.base64 : bytesToBase64(new TextEncoder().encode(data.text)),
-            })}
+            load={async (signal) =>
+              "load" in data
+                ? data.load(signal)
+                : {
+                    base64:
+                      "base64" in data
+                        ? data.base64
+                        : bytesToBase64(new TextEncoder().encode(data.text)),
+                  }
+            }
           />
         ))}
     </TetPage>
