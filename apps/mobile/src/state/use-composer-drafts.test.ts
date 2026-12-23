@@ -211,6 +211,9 @@ import {
   replaceComposerDraftAttachments,
   resetComposerDraftsLoadState,
   restoreCloudComposerDrafts,
+  composerDraftsLoadedAtom,
+  isComposerDraftEmpty,
+  moveComposerDraftContent,
   retargetNewTaskDraft,
   setComposerDraftText,
   cutComposerDraftImageIds,
@@ -1646,6 +1649,44 @@ describe("mobile composer drafts", () => {
       },
       uploadedOnTarget,
     ]);
+  });
+
+  it("carries an unsent message to the thread its own continues as elsewhere", async () => {
+    const image: DraftComposerAttachment = {
+      id: "moved-image",
+      type: "image",
+      name: "screen.png",
+      mimeType: "image/png",
+      sizeBytes: 1,
+      previewUri: "file:///drafts/screen.png",
+      fileUri: "file:///drafts/screen.png",
+    };
+    appAtomRegistry.set(composerDraftsLoadedAtom, true);
+    appAtomRegistry.set(composerDraftsAtom, {
+      "studio:old": {
+        text: "Remember the hose",
+        attachments: [
+          {
+            ...image,
+            uploadedAttachmentId: "upload",
+            uploadEnvironmentId: EnvironmentId.make("studio"),
+          },
+        ],
+      },
+    });
+
+    // The screen can follow a move twice.
+    for (let follow = 0; follow < 2; follow += 1)
+      await moveComposerDraftContent("studio:old", "laptop:new", EnvironmentId.make("laptop"));
+
+    expect(getComposerDraftSnapshot("laptop:new")).toMatchObject({
+      text: "Remember the hose",
+      attachments: [image],
+    });
+    expect(getComposerDraftSnapshot("laptop:new").attachments[0]?.uploadedAttachmentId).toBe(
+      undefined,
+    );
+    expect(isComposerDraftEmpty(getComposerDraftSnapshot("studio:old"))).toBe(true);
   });
 
   it("merges shared content into a project draft without duplicating retries", () => {

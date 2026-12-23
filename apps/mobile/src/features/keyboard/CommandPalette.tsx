@@ -61,6 +61,7 @@ import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { isLeftOut } from "../../nostreka/leftOut";
 import { useThreadCommands } from "../../nostreka/threadCommands";
+import { useIsPersonalThread } from "../../nostreka/useReading";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -321,7 +322,12 @@ export function CommandPalette(props: {
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
   const threadCommands = useThreadCommands(activeThreadRef?.environmentId ?? null);
   const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
-  const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
+  const personalThread = useIsPersonalThread(
+    activeThreadRef?.environmentId ?? null,
+    activeThreadRef?.threadId ?? null,
+  );
+  const canMoveThreads =
+    useCanMoveThreads(activeThreadRef?.environmentId ?? null) && personalThread;
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
   const contentMatchByKey = useMemo(
     () =>

@@ -9,6 +9,7 @@ import {
   conversationRows,
   matterDraftKey,
   canOpenWorkThread,
+  isPersonalThread,
   NostrekaTetClient,
   type TetContactPage,
 } from "./tetClient";
@@ -207,6 +208,27 @@ describe("NostrekaTetClient", () => {
     await ready;
     expect(canOpenWorkThread(client.getSnapshot(), HOME, CONTACT.threadId)).toBe(false);
     expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(true);
+  });
+
+  it("offers a move only for threads that are certainly Personal", () => {
+    const work = { environmentId: HOME, threadId: "work" };
+    const placed = (spaceId: string) =>
+      ({
+        grant: "online",
+        placementReady: true,
+        contactThreadsReady: true,
+        contactThreads: [CONTACT],
+        catalog: { spaces: [], assignments: [{ ref: work, spaceId }] },
+      }) as unknown as Parameters<typeof isPersonalThread>[0];
+    const personal = (snapshot: ReturnType<typeof placed>, threadId = "work") =>
+      isPersonalThread(snapshot, HOME, threadId);
+    expect(personal(placed("personal"))).toBe(true);
+    expect(personal(placed("garden"))).toBe(false);
+    expect(personal(placed("garden"), "unplaced")).toBe(true);
+    expect(personal(placed("personal"), CONTACT.threadId)).toBe(false);
+    expect(personal({ ...placed("personal"), grant: "offline" })).toBe(false);
+    expect(personal({ ...placed("personal"), placementReady: false })).toBe(false);
+    expect(personal({ ...placed("personal"), grant: "none", catalog: null })).toBe(true);
   });
 
   it("retains the queued payload and separate answers across navigation until delivery or revocation", async () => {

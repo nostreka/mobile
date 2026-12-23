@@ -18,6 +18,7 @@ import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
+import { useIsPersonalThread } from "../../nostreka/useReading";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isLeftOut } from "../../nostreka/leftOut";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
@@ -1555,7 +1556,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const handleDelete = useCallback(() => onDeleteThread(thread), [onDeleteThread, thread]);
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
   const { canOperateThread, triageOnly, canShareWithGuest } = props;
-  const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);
+  const personal = useIsPersonalThread(thread.environmentId, thread.id);
+  const canContinueElsewhere =
+    props.canMoveThreads && personal && threadCanStartHandoff(thread.handoff);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(thread.environmentId) &&
     thread.lineage.relationshipToParent !== "subagent" &&

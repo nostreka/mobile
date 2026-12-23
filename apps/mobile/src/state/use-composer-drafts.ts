@@ -2105,6 +2105,34 @@ export function clearComposerDraftContent(
   }
 }
 
+/** Carries an unsent message to the thread its own thread continues as on another computer. */
+export async function moveComposerDraftContent(
+  fromKey: string,
+  toKey: string,
+  toEnvironmentId: EnvironmentId,
+): Promise<void> {
+  await waitForComposerDraftsLoaded();
+  const { text, context, attachments } = getComposerDraftSnapshot(fromKey);
+  if (!text.trim() && attachments.length === 0) return;
+  abortComposerDraftOperations(fromKey);
+  updateComposerDrafts((current) =>
+    clearComposerDraftContentState(
+      mergeComposerDraftContentState(current, toKey, {
+        text,
+        context,
+        // The bytes move along; an upload stays with the computer that received it.
+        attachments: attachments.map((attachment) =>
+          attachment.uploadEnvironmentId === undefined ||
+          attachment.uploadEnvironmentId === toEnvironmentId
+            ? attachment
+            : stripAttachmentUploadReference(attachment),
+        ),
+      }),
+      fromKey,
+    ),
+  );
+}
+
 export function clearComposerDraft(
   draftKey: string,
   options?: { readonly deferAttachmentCleanup?: boolean },
