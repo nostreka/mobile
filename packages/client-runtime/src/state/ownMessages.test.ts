@@ -1,10 +1,21 @@
-import { EnvironmentId, ProviderInstanceId, type RunId } from "@t3tools/contracts";
+import {
+  CommandId,
+  EnvironmentId,
+  type MessageId,
+  ProviderInstanceId,
+  type RunId,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ThreadStructure } from "./models.ts";
-import { resolveRetryTarget, retryTurn } from "./ownMessages.ts";
+import {
+  resolveRetryTarget,
+  resolveRewindTargets,
+  retryTurn,
+  rewindThread,
+} from "./ownMessages.ts";
 import { v2MessageRow, v2Now, v2Projection } from "./orchestrationV2TestFixtures.ts";
 
 interface Turn {
@@ -22,6 +33,8 @@ function thread(turns: ReadonlyArray<Turn>, extra: object = {}) {
       ordinal: index + 1,
       status,
       rootNodeId: "root",
+      providerThreadId: "provider",
+      activeAttemptId: `a${index + 1}`,
       userMessageId: `m${index + 1}`,
       startedAt: status === "queued" ? null : v2Now,
       requestedAt: v2Now,
@@ -119,4 +132,132 @@ it("sends a retried turn once, however often it is asked", async () => {
   expect((await send())._tag).toBe("Success");
   expect(accepted.size).toBe(1);
   expect(resolveRetryTarget(projection)?.runId).toBe("r1" as RunId);
+});
+
+/** A thread whose turns each left a checkpoint, in a folder of its own. */
+function rewindable(turns: ReadonlyArray<Turn>, extra: object = {}) {
+  const base = thread(turns);
+  const checkpoint = (ordinal: number) => ({
+    id: `c${ordinal}`,
+    threadId: base.thread.id,
+    scopeId: "root",
+    appRunOrdinal: ordinal === 0 ? null : ordinal,
+    ordinalWithinScope: ordinal,
+    status: "ready",
+  });
+  return {
+    ...base,
+    thread: { ...base.thread, activeProviderThreadId: "provider", worktreePath: "/worktree" },
+    providerThreads: [{ id: "provider", providerSessionId: "session" }],
+    providerSessions: [
+      {
+        id: "session",
+        capabilities: {
+          threads: { canRollbackThread: true },
+          checkpointing: {
+            providerRollbackReturnsSnapshot: true,
+            providerCanRollbackConversation: true,
+          },
+          context: { canConsumeHandoffSummaries: false },
+        },
+      },
+    ],
+    providerTurns: turns.map((_, index) => ({
+      providerThreadId: "provider",
+      runAttemptId: `a${index + 1}`,
+    })),
+    checkpointScopes: [{ id: "root" }],
+    checkpoints: [checkpoint(0), ...turns.map((_, index) => checkpoint(index + 1))],
+    ...extra,
+  } as unknown as ThreadStructure;
+}
+
+const boundaries = (projection: ThreadStructure) =>
+  Object.fromEntries(
+    [...resolveRewindTargets(projection)].map(([id, { checkpointId }]) => [id, checkpointId]),
+  );
+
+describe("resolveRewindTargets", () => {
+  it("goes back to the last turn that is still in the conversation", () => {
+    expect(boundaries(rewindable([{}, {}, {}]))).toEqual({ m1: "c0", m2: "c1", m3: "c2" });
+    // The next message after a rewind continues from the kept turn, not from the one taken out.
+    expect(boundaries(rewindable([{}, { status: "rolled_back" }, {}]))).toEqual({
+      m1: "c0",
+      m3: "c1",
+    });
+  });
+
+  it("offers neither someone else's message nor a thread at work", () => {
+    expect(boundaries(rewindable([{}, { message: { senderSubject: "ola" } }]))).toEqual({
+      m1: "c0",
+    });
+    expect(boundaries(rewindable([{}, { status: "running" }]))).toEqual({});
+  });
+
+  it("offers files only where the snapshot from before the message can come back", () => {
+    const files = (projection: ThreadStructure) =>
+      resolveRewindTargets(projection).get("m1" as MessageId)?.files;
+    const projection = rewindable([{}]);
+    expect(files(projection)).toBe(true);
+    expect(files({ ...projection, thread: { ...projection.thread, worktreePath: null } })).toBe(
+      false,
+    );
+    expect(
+      files({
+        ...projection,
+        checkpoints: projection.checkpoints.map((each) => ({ ...each, status: "missing" })),
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("rewindThread", () => {
+  const commandId = CommandId.make("rewind");
+  const setup = (answer: "ok" | "lost" | "refused") => {
+    const registry = AtomRegistry.make();
+    const before = rewindable([{}, {}]);
+    const threadAtom = Atom.make({ projection: before }).pipe(Atom.keepAlive);
+    const outcome = rewindThread({
+      registry,
+      environmentId: EnvironmentId.make("env"),
+      threadId: before.thread.id,
+      threadAtom,
+      target: resolveRewindTargets(before).get("m2" as MessageId)!,
+      restoreFiles: false,
+      commandId,
+      revertCheckpoint: async () =>
+        answer === "ok"
+          ? AsyncResult.success(undefined)
+          : AsyncResult.failure(
+              Cause.fail(
+                Object.assign(new Error(answer), {
+                  _tag: answer === "lost" ? "RpcClientError" : "OrchestrationDispatchCommandError",
+                }),
+              ),
+            ),
+    });
+    const report = (thread: object, status: string) =>
+      registry.set(threadAtom, {
+        projection: {
+          ...before,
+          thread: { ...before.thread, rollbackRequestId: commandId, ...thread },
+          runs: before.runs.map((run) => (run.id === "r2" ? { ...run, status } : run)),
+        } as ThreadStructure,
+      });
+    return { outcome, report };
+  };
+
+  it.each(["ok", "lost"] as const)("waits for the thread itself (%s answer)", async (answer) => {
+    const { outcome, report } = setup(answer);
+    report({}, "completed");
+    report({ rollbackUnrestored: { requestId: commandId, repositories: ["docs"] } }, "rolled_back");
+    expect(await outcome).toEqual({ _tag: "Done", unrestored: ["docs"] });
+  });
+
+  it("reports a refusal and a failed rollback", async () => {
+    expect((await setup("refused").outcome)._tag).toBe("Failed");
+    const { outcome, report } = setup("ok");
+    report({ rollbackFailure: { requestId: commandId, message: "No" } }, "completed");
+    expect((await outcome)._tag).toBe("Failed");
+  });
 });

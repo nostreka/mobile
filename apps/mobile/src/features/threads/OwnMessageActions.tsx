@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { resolveRetryTarget, retryTurn } from "@t3tools/client-runtime/state/own-messages";
@@ -46,7 +47,34 @@ export function OwnMessageActions(props: OwnMessageProps) {
     environmentThreadDetails.retryMessageIdAtom(props.threadRef),
     (id) => id === props.messageId,
   );
-  return retryable ? <TryAgainButton {...props} /> : null;
+  const editable = useAtomValue(
+    environmentThreadDetails.rewindTargetsAtom(props.threadRef),
+    (targets) => targets.has(props.messageId),
+  );
+  return (
+    <>
+      {editable ? <EditFromHereButton {...props} /> : null}
+      {retryable ? <TryAgainButton {...props} /> : null}
+    </>
+  );
+}
+
+function EditFromHereButton({ threadRef, messageId, tintColor }: OwnMessageProps) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const { canOperate } = useThreadAccess(threadRef.environmentId);
+  if (!canOperate) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt`Edit from here`}
+      hitSlop={8}
+      className="size-7 items-center justify-center active:opacity-60"
+      onPress={() => navigation.navigate("ThreadEditFrom", { ...threadRef, messageId })}
+    >
+      <SymbolView name="pencil" size={14} tintColor={tintColor} type="monochrome" />
+    </Pressable>
+  );
 }
 
 /** Sends the message again as it was, with the model and permissions chosen now. */

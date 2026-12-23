@@ -1,4 +1,6 @@
 import {
+  type CheckpointId,
+  type CheckpointScopeId,
   CommandId,
   type EnvironmentId,
   MessageId,
@@ -8,16 +10,26 @@ import {
   type OrchestrationV2Run,
   type RunId,
   type RuntimeMode,
+  type ThreadId,
 } from "@t3tools/contracts";
+import { stripAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@t3tools/shared/usageLimits";
+import type { Atom, AtomRegistry } from "effect/reactivity";
 
-import type { SetThreadRuntimeModeInput, StartThreadTurnInput } from "../operations/index.ts";
-import type { ThreadStructure, ThreadStructureRuntime } from "./models.ts";
+import type {
+  RevertThreadCheckpointInput,
+  SetThreadRuntimeModeInput,
+  StartThreadTurnInput,
+} from "../operations/index.ts";
+import { withoutVoiceReferences } from "../userMessage.ts";
+import type { EnvironmentThreadShell, ThreadStructure, ThreadStructureRuntime } from "./models.ts";
 import { type AtomCommandResult, squashAtomCommandFailure } from "./runtime.ts";
 import { deriveThreadStructureRuntime } from "./threadExecution.ts";
+import { shouldRetryThreadOutboxDelivery } from "./threadOutbox.ts";
+import { repositoryCheckpointScopeIds, rewindFileRestore } from "./threadRepositories.ts";
 
 type Projection = ThreadStructure;
 
@@ -200,3 +212,184 @@ export async function retryTurn<E>(input: {
 
 const wasRejectedBefore = (error: unknown) =>
   error instanceof Error && error.message.includes(" was previously rejected: ");
+
+/** A sent message as a draft can hold it: without the text the app adds for its attachments. */
+export function messageForDraft(
+  message: Pick<OrchestrationV2ConversationMessage, "text" | "context" | "attachments">,
+) {
+  const written = stripAttachmentOnlyBootstrapPrompt(message.text);
+  return {
+    text: withoutVoiceReferences(written, message.context, message.attachments),
+    context: message.context,
+    attachments: message.attachments,
+  };
+}
+
+export interface RewindTarget {
+  readonly runId: RunId;
+  /** The last turn the rewind takes out, and the host does it for all of them at once. */
+  readonly latestRunId: RunId;
+  readonly message: OrchestrationV2ConversationMessage;
+  readonly checkpointId: CheckpointId;
+  readonly scopeId: CheckpointScopeId;
+  /** The files from before the message can be put back too. */
+  readonly files: boolean;
+}
+
+const NO_REWIND_TARGETS: ReadonlyMap<MessageId, RewindTarget> = new Map();
+
+/** The person's messages the thread can go back to, each to the turn that came before it. */
+export function resolveRewindTargets(projection: Projection): ReadonlyMap<MessageId, RewindTarget> {
+  const { thread, checkpoints } = projection;
+  const provider = projection.providerThreads.find(
+    ({ id }) => id === thread.activeProviderThreadId,
+  );
+  if (!provider?.providerSessionId || threadIsClosed(projection) || hasUnfinishedRun(projection))
+    return NO_REWIND_TARGETS;
+  const capabilities = projection.providerSessions.find(
+    ({ id }) => id === provider.providerSessionId,
+  )?.capabilities;
+  if (
+    !capabilities?.threads.canRollbackThread ||
+    !capabilities.checkpointing.providerRollbackReturnsSnapshot ||
+    !(
+      capabilities.checkpointing.providerCanRollbackConversation ||
+      capabilities.context.canConsumeHandoffSummaries
+    )
+  )
+    return NO_REWIND_TARGETS;
+  const repositories = repositoryCheckpointScopeIds(projection.checkpointScopes);
+  const boundaries = new Map(
+    checkpoints
+      .filter(
+        (checkpoint) =>
+          checkpoint.threadId === thread.id &&
+          checkpoint.status !== "stale" &&
+          !repositories.has(checkpoint.scopeId) &&
+          (checkpoint.appRunOrdinal !== null || checkpoint.ordinalWithinScope === 0),
+      )
+      .map((checkpoint) => [checkpoint.appRunOrdinal ?? 0, checkpoint]),
+  );
+  const providerAttempts = new Set(
+    projection.providerTurns
+      .filter((turn) => turn.providerThreadId === provider.id)
+      .map((turn) => turn.runAttemptId),
+  );
+  const messages = new Map(projection.messages.map((message) => [message.id, message]));
+  const targets = new Map<MessageId, RewindTarget>();
+  const runs = conversationRuns(projection);
+  const latestRunId = runs.at(-1)?.id;
+  let previous: OrchestrationV2Run | undefined;
+  for (const run of runs) {
+    const checkpoint = boundaries.get(previous?.ordinal ?? 0);
+    const message = messages.get(run.userMessageId);
+    if (
+      latestRunId !== undefined &&
+      checkpoint !== undefined &&
+      run.providerThreadId === provider.id &&
+      (previous === undefined || providerAttempts.has(previous.activeAttemptId)) &&
+      startsWithOwnMessage(run, message)
+    ) {
+      targets.set(message.id, {
+        runId: run.id,
+        latestRunId,
+        message,
+        checkpointId: checkpoint.id,
+        scopeId: checkpoint.scopeId,
+        files:
+          thread.worktreePath !== null &&
+          rewindFileRestore({ projection, checkpoint, taskFolder: null }) === "files",
+      });
+    }
+    previous = run;
+  }
+  return targets;
+}
+
+/** Another thread works in the same folder, so the host will not put its files back. */
+export function sharesWorktree(
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "id" | "worktreePath">,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): boolean {
+  return threads.some(
+    (other) =>
+      other.environmentId === thread.environmentId &&
+      other.id !== thread.id &&
+      other.worktreePath === thread.worktreePath &&
+      // The host allows these two while they are idle, and says so when it does not.
+      other.lineage.relationshipToParent !== "subagent" &&
+      other.lineage.sideChat !== true,
+  );
+}
+
+export type RewindOutcome =
+  | { readonly _tag: "Done"; readonly unrestored: ReadonlyArray<string> }
+  | { readonly _tag: "Failed"; readonly error: unknown }
+  /** No answer in time: the thread may still go back. */
+  | { readonly _tag: "Unconfirmed" };
+
+const REWIND_TIMEOUT_MS = 60_000;
+
+/** Takes the thread back to just before the message. The caller has already saved its draft. */
+export function rewindThread<E>(input: {
+  readonly registry: AtomRegistry.AtomRegistry;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly threadAtom: Atom.Atom<{ readonly projection: Projection } | null>;
+  readonly target: RewindTarget;
+  readonly restoreFiles: boolean;
+  readonly commandId: CommandId;
+  readonly revertCheckpoint: Command<RevertThreadCheckpointInput, E>;
+}): Promise<RewindOutcome> {
+  const { registry, threadAtom, target, commandId, threadId } = input;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (outcome: RewindOutcome) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(outcome);
+    };
+    // The host only acknowledges the request. What became of it arrives with the thread.
+    const inspect = () => {
+      const projection = registry.get(threadAtom)?.projection;
+      if (!projection) return;
+      const { rollbackFailure, rollbackRequestId, rollbackUnrestored } = projection.thread;
+      if (rollbackFailure?.requestId === commandId) {
+        finish({ _tag: "Failed", error: new Error(rollbackFailure.message) });
+      } else if (
+        rollbackRequestId === commandId &&
+        !projection.runs.some(
+          ({ id, status }) => id === target.latestRunId && status !== "rolled_back",
+        )
+      ) {
+        finish({
+          _tag: "Done",
+          unrestored:
+            rollbackUnrestored?.requestId === commandId ? rollbackUnrestored.repositories : [],
+        });
+      }
+    };
+    // oxlint-disable-next-line effecttsgo/global-timers -- Both apps call this outside an Effect runtime.
+    const timer = setTimeout(() => finish({ _tag: "Unconfirmed" }), REWIND_TIMEOUT_MS);
+    const unsubscribe = registry.subscribe(threadAtom, inspect);
+    void input
+      .revertCheckpoint({
+        environmentId: input.environmentId,
+        input: {
+          commandId,
+          threadId,
+          scopeId: target.scopeId,
+          checkpointId: target.checkpointId,
+          restoreFiles: input.restoreFiles,
+        },
+      })
+      .then((result) => {
+        if (result._tag === "Success") return inspect();
+        const error = squashAtomCommandFailure(result);
+        // A lost answer says nothing about the request, so the thread decides.
+        if (!shouldRetryThreadOutboxDelivery(error)) finish({ _tag: "Failed", error });
+      });
+  });
+}

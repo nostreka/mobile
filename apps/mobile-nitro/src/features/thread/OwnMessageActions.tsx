@@ -13,9 +13,11 @@ import {
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { useState } from "react";
+import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import type { DetailRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
 import {
@@ -43,7 +45,30 @@ export function OwnMessageActions(props: OwnMessageProps) {
     environmentThreadDetails.retryMessageIdAtom(props.threadRef),
     (id) => id === props.messageId,
   );
-  return canOperate && retryable ? <TryAgainButton {...props} /> : null;
+  const editable = useAtomValue(
+    environmentThreadDetails.rewindTargetsAtom(props.threadRef),
+    (targets) => targets.has(props.messageId),
+  );
+  if (!canOperate) return null;
+  return (
+    <>
+      {editable ? <EditFromHereButton {...props} /> : null}
+      {retryable ? <TryAgainButton {...props} /> : null}
+    </>
+  );
+}
+
+function EditFromHereButton({ threadRef, messageId }: OwnMessageProps) {
+  const theme = useTheme();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  return (
+    <Pressable
+      onPress={() => navigation.push("ThreadEditFrom", { ...threadRef, messageId })}
+      layout={{ width: 30, height: 30, alignItems: "center", justifyContent: "center" }}
+    >
+      <Icon name="pencil" size={13} color={theme.iconSubtle} />
+    </Pressable>
+  );
 }
 
 const quiet = { reportFailure: false } as const;
