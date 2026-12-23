@@ -225,13 +225,13 @@ export function Landscape({
   panorama,
   draft,
 }: {
-  scroll: SharedValue<number>;
+  scroll?: SharedValue<number>;
   children: ReactNode;
   bottom?: ReactNode;
   panorama?: { progress: SharedValue<number>; room: SharedValue<number> } | null;
   draft?: boolean;
 }) {
-  const scroll = useDerivedValue(() => Math.min(TRAVEL, Math.max(0, offset.get())));
+  const scroll = useDerivedValue(() => Math.min(TRAVEL, Math.max(0, offset?.get() ?? TRAVEL)));
   const { top } = useSafeAreaInsets();
   const { paper } = useLandscapeColors();
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: -scroll.get() }] }));

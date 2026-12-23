@@ -3,18 +3,14 @@ import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
 import { part, plural, useGT } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
-import Animated, {
-  useAnimatedRef,
-  useAnimatedScrollHandler,
-  useSharedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedRef } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading } from "../components/brandAssets";
 import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { Landscape, TRAVEL, useLandscapeColors } from "./Landscape";
+import { Landscape, useLandscapeColors } from "./Landscape";
 import {
   callStatus,
   changeReminder,
@@ -483,10 +479,6 @@ export function TetRemindersScreen({
   const expired = useOfflineWindow().session.expired;
   const cacheLabel = useCacheLabel(state.loadedAt);
   const [editing, setEditing] = useState<TetReminder | null>(null);
-  const scroll = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scroll.set(event.contentOffset.y);
-  });
   const list = useAnimatedRef<Animated.ScrollView>();
   const shown = useRef(false);
   const linked = grant !== "none";
@@ -517,7 +509,7 @@ export function TetRemindersScreen({
     <View
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
     >
-      <Landscape scroll={scroll}>
+      <Landscape>
         <Pressable
           style={styles.action}
           accessibilityLabel={gt`Back`}
@@ -545,12 +537,10 @@ export function TetRemindersScreen({
       </Landscape>
       <Animated.ScrollView
         ref={list}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: TRAVEL + 14,
+          paddingTop: 14,
           paddingBottom: Math.max(bottom, 12) + 12,
         }}
       >
@@ -590,7 +580,7 @@ export function TetRemindersScreen({
               if (route.params?.section !== "quiet-hours" || shown.current) return;
               shown.current = true;
               list.current?.scrollTo({
-                y: Math.max(0, event.nativeEvent.layout.y - TRAVEL),
+                y: event.nativeEvent.layout.y,
                 animated: false,
               });
             }}

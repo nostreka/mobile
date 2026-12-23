@@ -5,7 +5,6 @@ import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -18,7 +17,7 @@ import { writeStreamedAttachmentFile, type AttachmentPreviewFile } from "../lib/
 import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
-import { TRAVEL, useLandscapeColors } from "./Landscape";
+import { useLandscapeColors } from "./Landscape";
 import {
   CompareCopies,
   FileSheet,
@@ -158,7 +157,6 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
-  const scroll = useSharedValue(0);
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const space = catalog?.spaces.find((row) => row.id === spaceId);
@@ -446,7 +444,6 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   return (
     <TetFrame
       title={folders.at(-1) ?? spaceName}
-      scroll={scroll}
       action={
         writable && !blocked ? (
           <IconMenu
@@ -490,9 +487,8 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingTop: TRAVEL + 14, paddingBottom: bottom + 24 }}
+        contentContainerStyle={{ paddingTop: 14, paddingBottom: bottom + 24 }}
         style={{ flex: 1 }}
-        sharedValues={{ scrollOffset: scroll }}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {folders.length ? (

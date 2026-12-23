@@ -1,6 +1,6 @@
 import { TetTaskScreen, TetProjectScreen, TetDocumentScreen } from "./nostreka/TetProject";
 import { TetMemoryScreen } from "./nostreka/TetMemory";
-import { SpaceFilesScreen } from "./nostreka/SpaceFiles";
+import { SpaceFilesScreen } from "./nostreka/SpaceFiles.tsx";
 import {
   TetIntegrationAddScreen,
   TetIntegrationScreen,

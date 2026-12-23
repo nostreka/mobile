@@ -43,7 +43,7 @@ import {
   useThreadSpaces,
 } from "./useReading";
 import { HistorySearch, SearchTabs, type SearchScope } from "./TetHistory";
-import { FilesLink } from "./SpaceFiles";
+import { FilesLink } from "./SpaceFiles.tsx";
 import { ProjectLink } from "./TetProject";
 import { Menu } from "../components/ui/Menu";
 import { useNavigation } from "@react-navigation/native";
