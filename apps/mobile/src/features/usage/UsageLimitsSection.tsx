@@ -392,6 +392,17 @@ export function useRefreshLimits(
   };
 }
 
+export function useQuotaLabel() {
+  const gt = useGT();
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
+  return (window: ServerProviderUsageWindow) => {
+    const remaining = remainingPercent(window);
+    return showUsed
+      ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+      : gt`${{ remaining }}% left`;
+  };
+}
+
 export function resetLabels(
   window: ServerProviderUsageWindow,
   now: number,

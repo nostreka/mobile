@@ -258,6 +258,7 @@ const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
 );
 
 export interface SettingsSearchRow {
+  readonly value?: string;
   readonly id: string;
   readonly label: string;
 }
@@ -286,6 +287,7 @@ export function filterSettingsSections<
             normalizedQuery,
             [
               row.label,
+              ...(row.value ? [row.value] : []),
               ...(section ? [section] : []),
               ...(termsById.get(row.id) ?? []).map((term) => resolve(term)),
             ],

@@ -1,3 +1,4 @@
+import { ComputerSettingsRouteScreen } from "./features/settings/ComputerSettingsRouteScreen";
 import { TetTaskScreen, TetProjectScreen, TetDocumentScreen } from "./nostreka/TetProject";
 import { TetMemoryScreen } from "./nostreka/TetMemory";
 import { SpaceFilesScreen } from "./nostreka/SpaceFiles.tsx";
@@ -461,6 +462,10 @@ const SETTINGS_SCREENS = {
   SettingsOpenSourceLicense: createNativeStackScreen({
     screen: SettingsOpenSourceLicenseRouteScreen,
     linking: "settings/open-source-licenses/:entryKey",
+    options: settingsPage(),
+  }),
+  SettingsComputer: createNativeStackScreen({
+    screen: ComputerSettingsRouteScreen,
     options: settingsPage(),
   }),
   SettingsUsage: createNativeStackScreen({
