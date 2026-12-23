@@ -1,7 +1,7 @@
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Button } from "../components/ui/Button";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
@@ -52,12 +52,13 @@ function MailDraft({ args }: Pick<TetIntegrationAction, "args">) {
         ) : null,
       )}
       <View style={{ borderTopWidth: 1, borderTopColor: colors.rim, paddingTop: 10 }}>
-        <View style={{ maxHeight: expanded ? undefined : limit, overflow: "hidden" }}>
-          <Text
-            selectable
-            style={{ color: colors.text, lineHeight: 21, flexShrink: 0 }}
-            onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
-          >
+        {/* Only a scroll view reports the full height of clipped text. */}
+        <ScrollView
+          scrollEnabled={false}
+          style={{ maxHeight: expanded ? undefined : limit }}
+          onContentSizeChange={(_, full) => setHeight(full)}
+        >
+          <Text selectable style={{ color: colors.text, lineHeight: 21 }}>
             {String(args.body)}
             {typeof args.htmlText === "string" ? (
               <Text>
@@ -70,7 +71,7 @@ function MailDraft({ args }: Pick<TetIntegrationAction, "args">) {
               </Text>
             ) : null}
           </Text>
-        </View>
+        </ScrollView>
         {!expanded && height > limit ? (
           <Button
             tone="text"
