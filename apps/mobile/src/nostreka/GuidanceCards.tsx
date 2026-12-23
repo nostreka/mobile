@@ -40,10 +40,10 @@ function Entry({ label, entry }: { label: string; entry: GuidanceEntry }) {
         </Text>
       ) : null}
       {Object.entries(entry.files ?? {}).map(([path, text]) => (
-        <View key={path}>
+        <View key={path} style={{ alignItems: "flex-start", marginStart: -8 }}>
           <Action label={path} onPress={() => setFile(file === path ? undefined : path)} />
           {file === path ? (
-            <Text selectable style={{ color: colors.text }}>
+            <Text selectable style={{ color: colors.text, marginStart: 8 }}>
               {text}
             </Text>
           ) : null}
@@ -122,10 +122,12 @@ function GuidanceCard({ row, children }: { row: GuidanceChange | Proposal; child
         </Text>
       ) : null}
       {fold ? (
-        <Action
-          label={expanded ? gt`Show less` : gt`Show changes`}
-          onPress={() => setExpanded(!expanded)}
-        />
+        <View style={{ alignItems: "flex-start", marginStart: -8 }}>
+          <Action
+            label={expanded ? gt`Show less` : gt`Show changes`}
+            onPress={() => setExpanded(!expanded)}
+          />
+        </View>
       ) : null}
       {toggle ? (
         proposed ? (
@@ -148,6 +150,7 @@ function GuidanceCard({ row, children }: { row: GuidanceChange | Proposal; child
         style={{
           flexDirection: "row",
           justifyContent: proposed ? "flex-end" : "flex-start",
+          marginHorizontal: -8,
           gap: 8,
         }}
       >

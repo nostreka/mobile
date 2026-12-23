@@ -109,6 +109,7 @@ function ReviewIntegration({ id }: { id: string }) {
 
 function PeerBody({ text }: { text: string }) {
   const gt = useGT();
+  const colors = useLandscapeColors();
   const {
     nativeTextStyle: { lineHeight },
   } = useMarkdownPreviewStyles();
@@ -126,9 +127,22 @@ function PeerBody({ text }: { text: string }) {
         >
           <TetMarkdown text={text} user />
         </View>
+        {folded ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: lineHeight,
+              experimental_backgroundImage: `linear-gradient(to bottom, ${colors.quiet}00, ${colors.quiet})`,
+            }}
+          />
+        ) : null}
       </View>
       {long ? (
-        <View style={{ alignItems: "flex-start" }}>
+        <View style={{ alignItems: "flex-start", marginStart: -8 }}>
           <Action
             label={
               expanded
@@ -220,40 +234,50 @@ export function TetMessage({
   if (message.agent) {
     const { agentRef, author } = message;
     return (
-      <TetCard>
-        <View
-          style={{ borderStartWidth: 3, borderStartColor: colors.rim, paddingStart: 12, gap: 6 }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <SymbolView name="bubble.left.and.bubble.right" size={16} tintColor={colors.muted} />
-            <Text
-              numberOfLines={1}
-              accessibilityRole={agentRef ? "link" : undefined}
-              onPress={agentRef ? () => openThread(agentRef) : undefined}
-              style={{
-                flexShrink: 1,
-                paddingVertical: 8,
-                color: agentRef ? colors.accent : colors.text,
-                fontWeight: "600",
-              }}
-            >
-              {author}
-            </Text>
-            <TetTime at={createdAt} />
-          </View>
-          {attachments}
-          {text ? (
-            <>
-              <PeerBody key={message.id} text={text} />
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <TetCopy text={text} />
-                <TetSave text={text} />
-              </View>
-            </>
-          ) : null}
-          {children}
+      <View
+        style={[
+          styles.card,
+          {
+            marginHorizontal: 0,
+            marginBottom: 14,
+            paddingVertical: 8,
+            gap: 4,
+            backgroundColor: colors.quiet,
+            borderWidth: 1,
+            borderStartWidth: 4,
+            borderColor: colors.rim,
+          },
+        ]}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <SymbolView name="bubble.left.and.bubble.right" size={16} tintColor={colors.muted} />
+          <Text
+            numberOfLines={1}
+            accessibilityRole={agentRef ? "link" : undefined}
+            onPress={agentRef ? () => openThread(agentRef) : undefined}
+            style={{
+              flexShrink: 1,
+              paddingVertical: 8,
+              color: agentRef ? colors.accent : colors.text,
+              fontWeight: "600",
+            }}
+          >
+            {author}
+          </Text>
+          <TetTime at={createdAt} />
         </View>
-      </TetCard>
+        {attachments}
+        {text ? (
+          <>
+            <PeerBody key={message.id} text={text} />
+            <View style={{ flexDirection: "row", alignItems: "center", marginStart: -15 }}>
+              <TetCopy text={text} />
+              <TetSave text={text} />
+            </View>
+          </>
+        ) : null}
+        {children}
+      </View>
     );
   }
   if (message.role === "user") {
