@@ -69,6 +69,10 @@ public final class T3NativeControlsModule: Module {
       try T3DpopKeys.sign(privateKey: privateKey, signingInput: signingInput)
     }
 
+    AsyncFunction("presentSignInBrowser") { (url: URL, promise: Promise) in
+      self.presentSignInBrowser(url, promise: promise)
+    }.runOnQueue(.main)
+
     AsyncFunction("presentVideo") { (url: URL, title: String, sourceIdentifier: String, identifier: String, promise: Promise) in
       try self.presentVideo(
         url: url,

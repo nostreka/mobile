@@ -6,8 +6,8 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { openBrowserAsync, WebBrowserResultType } from "expo-web-browser";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
+import { openSignInBrowser } from "../../lib/openSignInBrowser";
 import type { ComputerManagement } from "../../nostreka/computerManagement";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -77,11 +77,7 @@ async function openInApp(url: string) {
     const target = new URL(url);
     if (!["http:", "https:"].includes(target.protocol) || target.username || target.password)
       return false;
-    // Expo resolves on presentation on Android and on dismissal of the Safari sheet on iOS.
-    const result = await openBrowserAsync(target.href);
-    return (
-      result.type === WebBrowserResultType.OPENED || result.type === WebBrowserResultType.CANCEL
-    );
+    return await openSignInBrowser(target.href);
   } catch {
     return false;
   } finally {
