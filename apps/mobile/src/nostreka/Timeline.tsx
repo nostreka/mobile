@@ -78,9 +78,12 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const name = "Tet";
   const gt = useGT();
   const now = useNowMinuteMs(true);
-  // Tasks and requests from private Spaces are not in the conversation this opens.
+  // Tasks, sign-ins and requests from private Spaces are not in the conversation this opens.
   const waiting = tetWaiting(snapshot, now).filter(
-    (item) => item.kind !== "decision" && !(item.kind === "action" && item.masked),
+    (item) =>
+      item.kind !== "decision" &&
+      item.kind !== "signIn" &&
+      !(item.kind === "action" && item.masked),
   ).length;
   const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
   const down = snapshot.grant === "offline";
@@ -247,16 +250,20 @@ export function Timeline({
     isPrivate,
     tetWaiting(tet, now).filter((item) => !spaceIds.length || spaceIds.includes(item.spaceId)),
   );
+  const navigation = useNavigation();
   const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
   const openWaiting = (item: TetWaitingItem) => {
     if (item.kind === "decision") {
       setDecision(item);
       return;
     }
+    if (item.kind === "signIn") {
+      navigation.navigate("TetIntegration", { id: item.integration });
+      return;
+    }
     if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
     select({ name: "Tet", params: undefined });
   };
-  const navigation = useNavigation();
   const actions = useThreadListActions();
   const labels = {
     all: gt`All`,

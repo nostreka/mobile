@@ -318,6 +318,10 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
           },
         ],
         decisions: [{ spaceId: "secret", issue: "ab12", title: "Leaked" }],
+        integrationSignIns: [
+          { id: "mail", spaceId: "personal", name: "Mail" },
+          { id: "bank", spaceId: "secret" },
+        ],
       },
     },
     Date.parse("2026-01-01T00:30:00Z"),
@@ -331,9 +335,11 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
     ["helper", "secret", true, undefined],
     ["action", "secret", true, undefined],
     ["decision", "secret", true, undefined],
+    ["signIn", "personal", false, "Mail"],
+    ["signIn", "secret", true, undefined],
   ]);
   // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
-  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(4);
+  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(6);
 });
 
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {
