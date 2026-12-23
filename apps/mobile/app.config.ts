@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { permissionLocales, permissionTexts } from "./permissionTexts.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -182,8 +183,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
-const microphonePermission =
-  "Allow Nostreka AI to use your microphone for voice input and video recording.";
+const microphonePermission = permissionTexts.NSMicrophoneUsageDescription;
 
 const config: ExpoConfig = {
   name: variant.appName,
@@ -195,6 +195,7 @@ const config: ExpoConfig = {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
   },
+  locales: permissionLocales,
   orientation: "portrait",
   icon: "./assets/nostreka.png",
   userInterfaceStyle: "automatic",
@@ -237,12 +238,10 @@ const config: ExpoConfig = {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
       },
-      NSLocalNetworkUsageDescription:
-        "Allow Nostreka AI to connect to Nostreka AI servers on your local network or tailnet.",
+      NSLocalNetworkUsageDescription: permissionTexts.NSLocalNetworkUsageDescription,
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
-      NSPhotoLibraryAddUsageDescription:
-        "Allow Nostreka AI to save images and videos to your photo library.",
+      NSPhotoLibraryAddUsageDescription: permissionTexts.NSPhotoLibraryAddUsageDescription,
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -335,7 +334,7 @@ const config: ExpoConfig = {
         },
       },
     ],
-    "expo-secure-store",
+    ["expo-secure-store", { faceIDPermission: permissionTexts.NSFaceIDUsageDescription }],
     "expo-sqlite",
     ...(iosExtensionsEnabled
       ? ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]
@@ -376,8 +375,7 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission:
-          "Allow Nostreka AI to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        cameraPermission: permissionTexts.NSCameraUsageDescription,
         microphonePermission,
         barcodeScannerEnabled: true,
         recordAudioAndroid: true,
