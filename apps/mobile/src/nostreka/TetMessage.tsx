@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -8,35 +8,15 @@ import { useMessageTimeFormatter } from "../features/threads/useMessageTimeForma
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
-import { tryOpenWebLink } from "../lib/openExternalUrl";
-import { SelectableMarkdownText } from "../native/SelectableMarkdownText";
 import { useLandscapeColors } from "./Landscape";
 import { SaveToSpace } from "./SaveToSpace";
+import { TetMarkdown } from "./TetMarkdown";
 import { TetAttachment } from "./TetAttachment";
 import { Action, styles } from "./TetControls";
 import { noteName } from "./spaceFiles";
-import type { TetContactMessage, TetWorkFile } from "./tetClient";
+import type { TetContactMessage, TetThreadRef, TetWorkFile } from "./tetClient";
 
-export function TetMarkdown({ text, user = false }: { text: string; user?: boolean }) {
-  const colors = useLandscapeColors();
-  const { nativeTextStyle } = useMarkdownPreviewStyles();
-  return (
-    <SelectableMarkdownText
-      markdown={text}
-      userMessage={user}
-      preserveSoftBreaks={user}
-      textStyle={{
-        ...nativeTextStyle,
-        color: colors.text,
-        strongColor: colors.text,
-        linkColor: colors.accent,
-        codeBackgroundColor: colors.surface,
-        codeBlockBackgroundColor: colors.surface,
-      }}
-      onLinkPress={(href) => void tryOpenWebLink(href)}
-    />
-  );
-}
+export { TetMarkdown };
 
 export function TetTime({ at }: { at: string | number }) {
   const colors = useLandscapeColors();
@@ -127,13 +107,51 @@ function ReviewIntegration({ id }: { id: string }) {
   );
 }
 
+function PeerBody({ text }: { text: string }) {
+  const gt = useGT();
+  const {
+    nativeTextStyle: { lineHeight },
+  } = useMarkdownPreviewStyles();
+  const [long, setLong] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const folded = long && !expanded;
+  const count = text.match(/\S+/gu)?.length ?? 0;
+  return (
+    <>
+      <View style={folded ? { maxHeight: lineHeight * 3, overflow: "hidden" } : undefined}>
+        <View
+          onLayout={(event) => {
+            if (!folded) setLong(event.nativeEvent.layout.height > lineHeight * 5 + 1);
+          }}
+        >
+          <TetMarkdown text={text} user />
+        </View>
+      </View>
+      {long ? (
+        <View style={{ alignItems: "flex-start" }}>
+          <Action
+            label={
+              expanded
+                ? gt`Show less`
+                : gt`Show full message · ${plural({ count }, { one: part`${{ count }} word`, other: part`${{ count }} words` })}`
+            }
+            onPress={() => setExpanded(!expanded)}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 export function TetMessage({
+  openThread,
   message,
   files,
   live,
   children,
 }: {
   message: TetContactMessage;
+  openThread: (ref: TetThreadRef) => void;
   /** Files the home keeps for this notification, instead of the message's own. */
   files?: ReadonlyArray<TetWorkFile> | undefined;
   live: boolean;
@@ -196,6 +214,45 @@ export function TetMessage({
         <Text selectable style={body}>
           {text.slice(split + 1)}
         </Text>
+      </TetCard>
+    );
+  }
+  if (message.agent) {
+    const { agentRef, author } = message;
+    return (
+      <TetCard>
+        <View
+          style={{ borderStartWidth: 3, borderStartColor: colors.rim, paddingStart: 12, gap: 6 }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <SymbolView name="bubble.left.and.bubble.right" size={16} tintColor={colors.muted} />
+            <Text
+              numberOfLines={1}
+              accessibilityRole={agentRef ? "link" : undefined}
+              onPress={agentRef ? () => openThread(agentRef) : undefined}
+              style={{
+                flexShrink: 1,
+                paddingVertical: 8,
+                color: agentRef ? colors.accent : colors.text,
+                fontWeight: "600",
+              }}
+            >
+              {author}
+            </Text>
+            <TetTime at={createdAt} />
+          </View>
+          {attachments}
+          {text ? (
+            <>
+              <PeerBody key={message.id} text={text} />
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <TetCopy text={text} />
+                <TetSave text={text} />
+              </View>
+            </>
+          ) : null}
+          {children}
+        </View>
       </TetCard>
     );
   }

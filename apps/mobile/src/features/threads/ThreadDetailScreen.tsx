@@ -1772,6 +1772,9 @@ function ThreadDetailBody(
   };
 
   const feedProps = {
+    guidanceDriver: props.serverConfig?.providers.find(
+      (provider) => provider.instanceId === props.selectedThread.modelSelection.instanceId,
+    )?.driver,
     toolCallVisibility,
     windowsHost: props.serverConfig?.environment.platform.os === "windows",
     environmentId: props.environmentId,

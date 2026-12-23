@@ -227,6 +227,7 @@ import {
   downloadAndShareAttachment,
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
+import { useGuidanceCards } from "../../nostreka/GuidanceCards";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { noteName, type SpaceSave } from "../../nostreka/spaceFiles";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -478,6 +479,7 @@ export interface ThreadFeedHistoryControls {
 }
 
 export interface ThreadFeedProps {
+  readonly guidanceDriver?: string | undefined;
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
@@ -4662,6 +4664,32 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     workflowOpeningMessageId: workflowOpening?.messageId,
     setupAnchorIndex: props.worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
   });
+  const { terminalAssistantMessageIds, messageCount } = (() => {
+    const terminalIdsByTurn = new Map<RunId, string>();
+    let messageCount = 0;
+    for (const entry of props.feed) {
+      if (entry.type !== "message") continue;
+      messageCount++;
+      if (entry.message.role === "assistant" && entry.message.runId) {
+        terminalIdsByTurn.set(entry.message.runId, entry.message.id);
+      }
+    }
+    return { terminalAssistantMessageIds: new Set(terminalIdsByTurn.values()), messageCount };
+  })();
+  const guidance = useGuidanceCards({
+    messageCount,
+    environmentId: props.environmentId,
+    threadId: props.threadId,
+    driver: props.guidanceDriver,
+    feed: props.feed,
+    running: unsettledTurnId !== null,
+  });
+  const feedWithCards = guidance.cards.size
+    ? groupedFeed.map((row) => {
+        const cards = row.type === "message" && guidance.cards.get(row.message.id);
+        return cards ? { ...row, cards } : row;
+      })
+    : groupedFeed;
   const gapSeamsByRow = historyGapSeamsByRow(
     props.historyControls?.gaps,
     groupedFeed,
@@ -4963,15 +4991,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLeadingItemId,
     historyLoading,
   ]);
-  const terminalAssistantMessageIds = (() => {
-    const terminalIdsByTurn = new Map<RunId, string>();
-    for (const entry of props.feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
-        terminalIdsByTurn.set(entry.message.runId, entry.message.id);
-      }
-    }
-    return new Set(terminalIdsByTurn.values());
-  })();
   // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);
   if (previousLatestRun !== props.latestRun) {
@@ -5342,7 +5361,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
-  const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
+  const renderItem = (info: {
+    item: GroupedThreadFeedRow & { cards?: ReactNode[] };
+    index: number;
+  }) => (
     <DisclosureRow
       key={info.item.id}
       itemKey={info.item.id}
@@ -5439,6 +5461,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             workspaceRoot: props.workspaceRoot,
             workflowOpening,
           })}
+          {info.item.cards}
           {props.worktreeSetup && info.index === setupAnchorIndex ? (
             <WorktreeSetupCard
               key={props.threadId}
@@ -5505,7 +5528,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
             maintainVisibleContentPosition
-            data={groupedFeed}
+            data={feedWithCards}
             extraData={listExtraData}
             renderItem={renderItem}
             viewabilityConfig={THREAD_MEDIA_VIEWABILITY_CONFIG}
@@ -5600,6 +5623,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               props.pendingHandoff ||
               props.statusLines?.length ||
               gapSeamsByRow.has(null) ||
+              guidance.proposals ||
               props.footer ? (
                 <>
                   {gapControls(null)}
@@ -5615,6 +5639,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   {props.statusLines?.map((line) => (
                     <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
                   ))}
+                  {guidance.proposals}
                   {props.footer}
                 </>
               ) : null

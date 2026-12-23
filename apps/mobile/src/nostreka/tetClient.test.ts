@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { canUndo } from "./guidance";
 import type { ConnectSessionSnapshot } from "./connectSession";
 import type { NostrekaHostRouter } from "./hostRouter";
 import type { SandboxJsonStore } from "./sandboxStore";
@@ -914,6 +915,7 @@ describe("NostrekaTetClient", () => {
     const at = (minute: number) => Date.parse("2026-12-18T08:00:00.000Z") + minute * 60_000;
     const { messages } = page("v1", ["before", "after"], false);
     const conversation = {
+      ref: CONTACT,
       hasOlder: false,
       messages: messages.map((message, index) => ({
         ...message,
@@ -1011,10 +1013,30 @@ describe("NostrekaTetClient", () => {
     ]);
     expect(rows[1]).toEqual({ id: "job/search", consultation: job });
     expect(backgroundConsultations(conversation, [pending, current, hidden])).toEqual([pending]);
+    const peer = { ...conversation.messages[1]!, id: "peer", agent: true };
+    expect(
+      backgroundConsultations({ ...conversation, messages: [...conversation.messages, peer] }, [
+        pending,
+        current,
+      ]),
+    ).toEqual([pending]);
     expect(backgroundConsultations(conversation, [job, { ...pending, added: true }])).toEqual([]);
     expect(conversationRows(conversation, [{ ...job, added: true }])[1]).toMatchObject({
       id: "job/search",
       reply: undefined,
     });
   });
+});
+
+it("does not undo a newer change from an old receipt, even for the same entry", () => {
+  const row = {
+    kind: "skill",
+    name: "notes",
+    status: "saved",
+    revision: 1,
+    undoRevision: 1,
+  } as const;
+  expect(canUndo({ revision: 1, change: row }, row)).toBe(true);
+  expect(canUndo({ revision: 2, change: { ...row, revision: 2 } }, row)).toBe(false);
+  expect(canUndo({ revision: 1, change: { ...row, name: "other" } }, row)).toBe(false);
 });
