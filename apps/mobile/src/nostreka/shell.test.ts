@@ -15,6 +15,8 @@ import * as DateTime from "effect/DateTime";
 import { it, expect } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
 import {
+  handoffAbandoned,
+  handoffArrived,
   draftDestination,
   liveSearchHosts,
   timelineOfflineNotice,
@@ -361,4 +363,44 @@ it("groups child tasks by Space without exposing private links or crossing isola
   expect([...groups.keys()]).toEqual(["own", "shared"]);
   expect(groups.get("own")).toEqual([first, child]);
   expect([...linkedTasks(links, { id: "own", seesOthers: false }, ids).keys()]).toEqual(["own"]);
+});
+
+it("ends a reservation only for its own move, never while the outcome is open", () => {
+  const reservation = { handoffId: "a".repeat(32), environmentId: "laptop", threadId: "moved" };
+  type Handoff = NonNullable<Parameters<typeof handoffArrived>[0]>;
+  const move = (state: Handoff["state"], patch = {}) =>
+    ({ ...reservation, label: "Laptop", state, ...patch }) as unknown as Handoff;
+  const arrived = (handoff: Handoff | null | undefined) => handoffArrived(handoff, reservation);
+  expect(arrived(move("departed"))).toBe(true);
+  expect(arrived(move("failed"))).toBe(false);
+  expect(arrived(move("pending"))).toBe(undefined);
+  expect(arrived(move("departing"))).toBe(undefined);
+  expect(arrived(null)).toBe(undefined);
+  // An earlier attempt that failed says nothing about this one.
+  expect(arrived(move("failed", { handoffId: "b".repeat(32) }))).toBe(undefined);
+});
+
+// Guessing here either drops an arrived thread's Space or keeps a dead reservation for good.
+it("ends an abandoned reservation only on proof", () => {
+  const reservation = {
+    handoffId: "a".repeat(32),
+    environmentId: "laptop",
+    threadId: "moved",
+    expires: 100,
+  };
+  const waiting = { handoff: { ...reservation, label: "Laptop", state: "pending" } } as never;
+  const abandoned = (
+    source: Parameters<typeof handoffAbandoned>[0],
+    wasPending: boolean,
+    now: number,
+    has?: boolean,
+  ) => handoffAbandoned(source, reservation, wasPending, now, () => has);
+  expect(abandoned({}, true, 0)).toBe(false);
+  expect(abandoned({}, false, 99, false)).toBe(undefined);
+  expect(abandoned({}, false, 100, true)).toBe(true);
+  expect(abandoned({}, false, 100, false)).toBe(false);
+  // Either computer is away, or the move is still there.
+  expect(abandoned({}, false, 100)).toBe(undefined);
+  expect(abandoned(undefined, true, 100, false)).toBe(undefined);
+  expect(abandoned(waiting, true, 100, false)).toBe(undefined);
 });

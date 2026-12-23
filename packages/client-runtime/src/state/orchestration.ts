@@ -7,6 +7,7 @@ import {
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationGetTurnDiffResult,
   type OrchestrationV2GetTurnItemInput,
+  type BackgroundCommandInput,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -33,7 +34,7 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ManagedRelayDpopSigner from "../relay/managedRelay.ts";
-import { EnvironmentRpcUnavailableError, request } from "../rpc/client.ts";
+import { EnvironmentRpcUnavailableError, request, requestGuarded } from "../rpc/client.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { fetchEnvironmentThreadTranscript } from "./threadTranscriptHttp.ts";
 
@@ -203,6 +204,21 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
     stopWorkflow: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:stop-workflow",
       tag: ORCHESTRATION_V2_WS_METHODS.stopWorkflow,
+    }),
+    /** Whether one command still runs. Asking changes nothing. */
+    backgroundCommandState: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:background-command-state",
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      execute: (input: Omit<BackgroundCommandInput, "action">) =>
+        requestGuarded(ORCHESTRATION_V2_WS_METHODS.backgroundCommand, {
+          ...input,
+          action: "inspect",
+        }),
+    }),
+    backgroundCommand: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:orchestration:background-command",
+      tag: ORCHESTRATION_V2_WS_METHODS.backgroundCommand,
     }),
     forceStopThread: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:force-stop-thread",

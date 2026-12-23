@@ -23,8 +23,9 @@ import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useLandscapeColors } from "./Landscape";
 import { ThreadSwipe } from "./ThreadSwipe";
+import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
 import { isTetConflict, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
-import { useIsPersonalThread, useThreadSpaces } from "./useReading";
+import { useThreadSpaces } from "./useReading";
 
 interface ThreadMenuProps {
   readonly thread: EnvironmentThreadShell;
@@ -107,15 +108,26 @@ function useThreadMenu({
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const move = useMoveThread(thread, spaceId);
   const navigation = useNavigation();
-  const personal = useIsPersonalThread(environmentId, threadId);
-  const canContinueElsewhere = useCanMoveThreads(environmentId) && personal && live;
+  const canContinueElsewhere = useCanMoveThreads(environmentId) && live;
   const movable = useSyncExternalStore(
     tet.subscribe,
     () => tet.getSnapshot().grant === "online" && !tet.isTetContactThread(environmentId, threadId),
   );
   // A subagent's thread follows its parent.
   const own = thread.lineage.relationshipToParent !== "subagent";
-  const items: AppBarMenuItem[] = [...triage];
+  const commands = thread.pendingBackgroundTasks.filter((task) =>
+    isOwnBackgroundCommand(task, threadId),
+  );
+  const items: AppBarMenuItem[] = [];
+  if (commands.length > 0 && !masked) {
+    items.push({
+      id: "background-commands",
+      title: gt`Background commands (${{ count: commands.length }})`,
+      icon: "terminal",
+      onPress: () => navigation.navigate("ThreadBackgroundWork", { environmentId, threadId }),
+    });
+  }
+  items.push(...triage);
   if (operate && own && !masked) {
     items.push({
       id: "rename",
@@ -166,7 +178,13 @@ function useThreadMenu({
         })),
     });
   }
-  if (canContinueElsewhere && own && !thread.archivedAt && threadCanStartHandoff(thread.handoff)) {
+  if (
+    canContinueElsewhere &&
+    !tet.isTetContactThread(environmentId, threadId) &&
+    own &&
+    !thread.archivedAt &&
+    threadCanStartHandoff(thread.handoff)
+  ) {
     const working = !threadCanArchive(thread.runtime);
     const subagents = thread.pendingBackgroundTasks?.some((task) => task.kind === "subagent");
     items.push({

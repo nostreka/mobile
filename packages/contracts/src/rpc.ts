@@ -335,6 +335,7 @@ import {
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadHandoff,
+  ThreadHandoffNewProject,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
 import {
@@ -1084,7 +1085,11 @@ const ThreadHandoffOption = Schema.Struct({
   label: Schema.String,
   projectId: Schema.NullOr(ProjectId),
   reason: Schema.NullOr(Schema.String),
+  /** Stable key for a translated reason. Unknown values fall back to `reason`. */
+  reasonCode: Schema.optionalKey(Schema.String),
   projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
+  /** Send this back to add the missing project as part of the move. */
+  addProject: Schema.optionalKey(ThreadHandoffNewProject),
   projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
 });
 export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
@@ -1100,6 +1105,10 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     threadId: ThreadId,
     environmentId: EnvironmentId,
     projectId: Schema.optional(ProjectId),
+    addProject: Schema.optional(ThreadHandoffNewProject),
+    /** A fresh reservation for this source and destination, never a destination thread ID. */
+    handoffId: Schema.optional(Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/))),
+    excludePersonalGuidance: Schema.optional(Schema.Literal(true)),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
   }),
@@ -2483,6 +2492,12 @@ const WsOrchestrationV2StopWorkflowRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.st
   error: Schema.Union([OrchestrationV2StopWorkflowError, EnvironmentAuthorizationError]),
 });
 
+const WsBackgroundCommandRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.backgroundCommand, {
+  payload: OrchestrationV2RpcSchemas.backgroundCommand.input,
+  success: OrchestrationV2RpcSchemas.backgroundCommand.output,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsOrchestrationV2ForceStopThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.forceStopThread, {
   payload: OrchestrationV2RpcSchemas.forceStopThread.input,
   success: OrchestrationV2RpcSchemas.forceStopThread.output,
@@ -3091,6 +3106,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetNativeChildWorkRpc,
   WsOrchestrationV2StopWorkflowRpc,
   WsOrchestrationV2ForceStopThreadRpc,
+  WsBackgroundCommandRpc,
   WsOrchestrationV2GetTurnItemRpc,
   WsOrchestrationV2GetTurnDiffRpc,
   WsOrchestrationV2GetFullThreadDiffRpc,

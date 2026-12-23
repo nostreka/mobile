@@ -87,7 +87,7 @@ import { cn } from "../../lib/cn";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { waitForHandoffClone } from "../../state/projectClones";
-import { threadHandoffEnvironment } from "../../state/threadHandoff";
+import { useStartHandoff } from "../../nostreka/threadHandoff";
 import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { projectEnvironment } from "../../state/projects";
@@ -1642,7 +1642,7 @@ export function AddProjectDestinationScreen(props: {
   readonly subdirectory?: string;
 }) {
   const openNewTaskDraft = useOpenNewTaskDraft();
-  const startHandoff = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
+  const startHandoff = useStartHandoff();
   const [clonedProject, setClonedProject] = useState<ProjectId | null>(null);
   const startProjectClone = useAtomCommand(sourceControlEnvironment.startProjectClone, {
     reportFailure: false,

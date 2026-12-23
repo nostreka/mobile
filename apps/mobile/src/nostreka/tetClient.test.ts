@@ -9,8 +9,8 @@ import {
   conversationRows,
   matterDraftKey,
   canOpenWorkThread,
-  isPersonalThread,
   NostrekaTetClient,
+  threadSpaceId,
   type TetContactPage,
 } from "./tetClient";
 
@@ -223,25 +223,44 @@ describe("NostrekaTetClient", () => {
     expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(true);
   });
 
-  it("offers a move only for threads that are certainly Personal", () => {
+  it("never takes a thread whose Space is unknown for a Personal one", () => {
     const work = { environmentId: HOME, threadId: "work" };
-    const placed = (spaceId: string) =>
-      ({
-        grant: "online",
-        placementReady: true,
-        contactThreadsReady: true,
-        contactThreads: [CONTACT],
-        catalog: { spaces: [], assignments: [{ ref: work, spaceId }] },
-      }) as unknown as Parameters<typeof isPersonalThread>[0];
-    const personal = (snapshot: ReturnType<typeof placed>, threadId = "work") =>
-      isPersonalThread(snapshot, HOME, threadId);
-    expect(personal(placed("personal"))).toBe(true);
-    expect(personal(placed("garden"))).toBe(false);
-    expect(personal(placed("garden"), "unplaced")).toBe(true);
-    expect(personal(placed("personal"), CONTACT.threadId)).toBe(false);
-    expect(personal({ ...placed("personal"), grant: "offline" })).toBe(false);
-    expect(personal({ ...placed("personal"), placementReady: false })).toBe(false);
-    expect(personal({ ...placed("personal"), grant: "none", catalog: null })).toBe(true);
+    const online = {
+      grant: "online",
+      placementReady: true,
+      catalog: { spaces: [], assignments: [{ ref: work, spaceId: "garden" }] },
+    } as unknown as Parameters<typeof threadSpaceId>[0];
+    expect(threadSpaceId(online, HOME, "work")).toBe("garden");
+    expect(threadSpaceId(online, HOME, "unplaced")).toBe("personal");
+    expect(threadSpaceId({ ...online, grant: "offline" }, HOME, "work")).toBe(null);
+    expect(threadSpaceId({ ...online, placementReady: false }, HOME, "work")).toBe(null);
+    expect(threadSpaceId({ ...online, grant: "none", catalog: null }, HOME, "work")).toBe(
+      "personal",
+    );
+  });
+
+  it("does not take a plain reservation from an older home for a place in the Space", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ phase: "idle", tetGrant: null }),
+      storage: makeMemoryStorage().store,
+    });
+    const from = { environmentId: HOME, threadId: "work" };
+    const ask = async (value: object) => {
+      const reserved = client.reserveHandoff("garden", "laptop", from);
+      const call = await tet.next();
+      expect(call.params).toEqual({ environmentId: "laptop", handoffFrom: from });
+      call.answer(200, { value });
+      return reserved;
+    };
+    const place = { environmentId: "laptop", threadId: "moved" };
+    expect(await ask(place)).toBe(null);
+    expect(await ask({ ...place, handoffId: "a".repeat(32) })).toMatchObject({
+      ...place,
+      handoffId: "a".repeat(32),
+      handoffFrom: from,
+    });
   });
 
   it("sends the queue in order, once each, across lost answers and a restart", async () => {

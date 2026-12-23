@@ -84,7 +84,7 @@ class NostrekaCryptoModule : Module() {
       }
     }
 
-    AsyncFunction("ecdhGenerateKeyPair").Coroutine {
+    AsyncFunction("ecdhGenerateKeyPair").Coroutine { ->
       withContext(Dispatchers.Default) {
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(ECGenParameterSpec("secp256r1"))
