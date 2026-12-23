@@ -186,9 +186,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
                   : "rounded-xl border border-subtle-strong p-3"
               }
             >
-              <Text className="font-t3-medium">
-                <T>No project</T>
-              </Text>
+              <Text className="font-t3-medium">{gt`No project`}</Text>
             </Pressable>
           ) : null}
         </View>

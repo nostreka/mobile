@@ -511,7 +511,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
             {childProjects.length ? (
               <View style={{ alignItems: "flex-start", marginStart: -8 }}>
                 <Action
-                  label={gt`Projects`}
+                  label={gt({ context: "projects inside a Space" })`Projects`}
                   onPress={() => navigation.navigate("TetProject", { spaceId })}
                 />
               </View>

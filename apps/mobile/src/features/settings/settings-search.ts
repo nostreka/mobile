@@ -74,6 +74,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`branch`,
     msg({ context: "settings search keyword" })`worktree`,
     msg({ context: "settings search keyword" })`project name`,
+    msg({ context: "settings search keyword" })`folder`,
     msg({ context: "settings search keyword" })`environment`,
     msg({ context: "settings search keyword" })`machine`,
     msg({ context: "settings search keyword" })`pull request`,
@@ -124,6 +125,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsProjectOverview: [
     msg({ context: "settings search keyword" })`project`,
+    msg({ context: "settings search keyword" })`folder`,
     msg({ context: "settings search keyword" })`overview`,
     msg({ context: "settings search keyword" })`checkouts`,
     msg({ context: "settings search keyword" })`delete project`,
@@ -142,6 +144,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`working section`,
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`last project`,
+    msg({ context: "settings search keyword" })`folder`,
   ],
   SettingsLanguage: [
     msg({ context: "settings search keyword" })`locale`,
@@ -229,6 +232,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`boring sidebar`,
     msg({ context: "settings search keyword" })`group by project`,
     msg({ context: "settings search keyword" })`project folders`,
+    msg({ context: "settings search keyword" })`folder`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
     msg({ context: "settings search keyword" })`background compaction`,

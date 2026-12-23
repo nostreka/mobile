@@ -12253,6 +12253,8 @@
   "dfabc4c20ab78d41": "Aucune licence ne correspond à cette recherche.",
   "3cb585534932b731": "Cette mention de licence n’est pas disponible.",
   "df2361ee48971150": "Source du projet",
+  "528662092f59a7f0": "Choisissez un projet avec le filtre ci-dessus pour gérer son nom, ses checkouts et sa suppression.",
+  "7e4852900c796281": "Ce projet n’a aucun checkout dans les environnements connectés sélectionnés. Modifiez le filtre ci-dessus.",
   "29a061fbe49d10e2": "Échec de la mise à jour du projet",
   "968bcc4426330d6d": "Cette connexion ne peut plus le modifier.",
   "0a024541e6199e37": ["Échec de la mise à jour de « ", ["project"], " »"],
@@ -12268,7 +12270,6 @@
   "728196a992e71c49": "Supprimer ce projet partout",
   "d179fae673996bf1": "Supprime l’entrée du projet et ses fils. Les fichiers sur le disque ne sont pas touchés.",
   "f6847180c0cc3391": ["Supprimer le checkout ", ["path"]],
-  "82c158f932fbb0db": "Choisissez un projet avec le filtre ci-dessus pour gérer son nom, ses checkouts et sa suppression.",
   "4614a422f1430cd7": "Nom",
   "89c5ab924f851b78": "Supprimer le checkout",
   "e127a4080352792f": "Connectez-vous pour charger les modèles",
@@ -12442,6 +12443,7 @@
   "fd51ab16d2e59566": "commandes modifications recherches",
   "e80fbd234b8cb902": "journal de travail",
   "3f9292c8eec80d91": "réponses finales uniquement",
+  "8ed124b99d896948": "dossier",
   "6bf89f76f3c14957": "onglets",
   "7dfe676a6cb0b4da": "réordonner",
   "de082c52595ec918": "masquer les onglets",
@@ -12744,10 +12746,6 @@
   "c8167d85aa7c6334": "Impossible de changer de projet",
   "37f13f7bf80e0cb6": "La réservation du contenu partagé n’a pas pu être mise à jour.",
   "65981672e5826f72": "Les brouillons enregistrés n’ont pas pu être chargés. Réessayez.",
-  "cf13d3cec58613fb": "Aucun projet",
-  "f2114d3e53c54952": "Démarrer une tâche sans projet",
-  "7299e21472c048ce": "Aucun projet correspondant",
-  "d99c1065f27bc4be": "Essayez un autre nom de projet ou chemin d’espace de travail.",
   "bb83060b761c8f25": "Toujours autoriser",
   "bf587ec07350b1ba": "Toujours autoriser pendant cette session",
   "53ba69bbc26f9ad6": "Autoriser pour ce fil",
@@ -12826,9 +12824,9 @@
   "3731005840e1f431": "Arrêter l’agent",
   "80391d61ed9e0839": "Reprendre le fil",
   "c19358bac32e58e8": "Cette connexion ne peut pas contrôler cette tâche. Vous pouvez toujours modifier votre brouillon.",
+  "c197dcc48c60c3c4": "Votre prompt a été conservé dans le brouillon du projet.",
   "9c285087ff3b7120": "Modifier la tâche",
   "2269639b96d04225": "Impossible de démarrer la tâche",
-  "63163a401eaea6cc": "Votre prompt a été conservé dans le brouillon du projet.",
   "ad38faa02e661207": "Tour arrêté ; l’agent est encore en train de s’arrêter",
   "2340ea100bf80a50": "Tour arrêté ; le processus de l’agent continue de tourner",
   "411fb2e2b165a38c": [
@@ -14686,6 +14684,7 @@
   "0e70b238665d35f3": "Ajouter des fichiers",
   "3dfd033571ab96a9": "Envoyer des photos",
   "6e3d04009c3db4c5": "Envoyer des fichiers",
+  "96f7af84a1c5fd09": "Projets",
   "88e9bcc48e0e7c11": "Filtrer les fichiers",
   "0e1bec1135993af8": "Conflit de synchronisation",
   "ebe2fff8a6e26f9b": "Comparer",
@@ -15052,6 +15051,18 @@
   "214e2299ce62da2b": "Cet ordinateur ne propose pas la dictée.",
   "3b21ccc1f9542304": "Impossible de joindre cet ordinateur. Vérifiez la connexion et réessayez.",
   "82be09efad33cd39": "Cet enregistrement est trop long. Vous pouvez dicter jusqu’à 5 minutes à la fois.",
+  "7b6e57f918c86e40": [
+    "Choisissez un ou plusieurs teams ",
+    ["tracker"],
+    " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans le premier, sauf si vous leur indiquez une autre destination."
+  ],
+  "a2e06a314ece9226": [
+    "Choisissez un ou plusieurs projects ",
+    ["tracker"],
+    " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans le premier, sauf si vous leur indiquez une autre destination."
+  ],
+  "22cedacf442405d0": ["team ", ["tracker"], " pour ", ["project"]],
+  "bdbd6d9943ad7d01": ["project ", ["tracker"], " pour ", ["project"]],
   "67d2a63f7e9cb961": "En cours d’exécution",
   "c51632ecd6bb3923": "En attente de son fil",
   "0564703736dd0c4e": "Jamais exécutée",
@@ -15383,7 +15394,6 @@
       }
     ]
   ],
-  "a516193290005bc5": "Ce projet n’a aucun checkout dans les environnements connectés sélectionnés. Modifiez le filtre ci-dessus.",
   "dd7c26c634c88ee9": "Sélectionnez un environnement connecté.",
   "e89ccc323ff11c25": "Sélectionnez un projet qui a un checkout dans un environnement connecté.",
   "cdd4f8b741121e08": "Utilisez le filtre ci-dessus pour sélectionner un environnement connecté.",
@@ -15415,6 +15425,7 @@
   "074c7bf745b814f3": ["Associer ", ["target"], " à cet environnement"],
   "7a1ad91e423240bb": "Choisir une machine…",
   "6aea3a915b01739c": "Associez une machine que cette app ne connaît pas, par son adresse https ou Tailscale.",
+  "7e33bc7f825a154a": "Un agent d’ici n’obtient jamais non plus là-bas plus que son propre mode ici. Les fils qu’il y démarre ne peuvent pas modifier les fils, projets ou paramètres propres à cet environnement.",
   "2fef4c4be597fff4": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cette machine, où elle peut être révoquée.",
   "d9147bdf11f2d362": "Cette app ne peut pas confirmer qu’il s’agit de l’une de vos machines. Le code d’appairage que vous collez y est envoyé.",
   "5a36771a833564fc": [
@@ -15434,7 +15445,6 @@
     ". L’agent peut utiliser cette association telle quelle ; modifiez son accès dans Paramètres → Environnements."
   ],
   "7f026dd78b65ef90": "Créez un lien sur une machine : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici.",
-  "96b91cc979f51c85": "Un agent d’ici n’obtient jamais non plus là-bas plus que son propre mode ici. Les fils qu’il y démarre ne peuvent pas modifier les fils, projets ou paramètres propres à cet environnement.",
   "799fd3557bbad3c3": "Les applications MCP nécessitent une connexion directe à cet environnement.",
   "f42734c2061f1300": [
     "L’app ",

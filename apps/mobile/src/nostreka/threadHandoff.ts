@@ -72,6 +72,7 @@ export function useHandoffBlocked(environmentId: string, threadId: string): stri
 /** Why a computer cannot take the thread as it is, in the app's language when the host names it. */
 export function useHandoffReason() {
   const gt = useGT();
+  const needsFullAccess = gt`Adding the project needs a full-access link.`;
   const reasons = new Map([
     ["link_expired", gt`The link to this computer expired.`],
     ["not_answering", gt`Not answering right now.`],
@@ -82,11 +83,13 @@ export function useHandoffReason() {
     ],
     ["project_missing", gt`This thread's project is not there yet.`],
     ["several_projects", gt`Several projects there have this repository. Choose one.`],
-    ["full_access_required", gt`Adding the project needs a full-access link.`],
+    ["full_access_required", needsFullAccess],
+    // The same reason from a host that sends no code.
+    ["Adding a project requires a full-access link.", needsFullAccess],
     ["choose_project", gt`Choose the destination project for this thread.`],
   ]);
   return ({ reason, reasonCode }: Pick<ThreadHandoffOption, "reason" | "reasonCode">) =>
-    reason === null ? null : (reasons.get(reasonCode ?? "") ?? reason);
+    reason === null ? null : (reasons.get(reasonCode ?? reason) ?? reason);
 }
 
 const finishing = new Set<string>();

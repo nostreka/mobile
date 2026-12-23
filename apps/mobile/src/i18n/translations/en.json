@@ -12015,6 +12015,8 @@
   "dfabc4c20ab78d41": "No licenses match that search.",
   "3cb585534932b731": "This license notice is unavailable.",
   "df2361ee48971150": "Project source",
+  "528662092f59a7f0": "Choose a project with the filter above to manage its name, checkouts and removal.",
+  "7e4852900c796281": "This project has no checkout on the selected connected computers. Change the filter above.",
   "29a061fbe49d10e2": "Failed to update project",
   "968bcc4426330d6d": "This connection can no longer change it.",
   "0a024541e6199e37": ["Failed to update \"", ["project"], "\""],
@@ -12026,7 +12028,6 @@
   "728196a992e71c49": "Remove this project everywhere",
   "d179fae673996bf1": "Deletes the project entry and its threads. Files on disk are not touched.",
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
-  "82c158f932fbb0db": "Choose a project with the filter above to manage its name, checkouts and removal.",
   "4614a422f1430cd7": "Name",
   "89c5ab924f851b78": "Remove checkout",
   "e127a4080352792f": "Connect to load models",
@@ -12200,6 +12201,7 @@
   "fd51ab16d2e59566": "commands edits searches",
   "e80fbd234b8cb902": "work log",
   "3f9292c8eec80d91": "final answers only",
+  "8ed124b99d896948": "folder",
   "6bf89f76f3c14957": "tabs",
   "7dfe676a6cb0b4da": "reorder",
   "de082c52595ec918": "hide tabs",
@@ -12499,10 +12501,6 @@
   "c8167d85aa7c6334": "Could not change project",
   "37f13f7bf80e0cb6": "The shared content reservation could not be updated.",
   "65981672e5826f72": "Saved drafts could not be loaded. Try again.",
-  "cf13d3cec58613fb": "No project",
-  "f2114d3e53c54952": "Start a task without a project",
-  "7299e21472c048ce": "No matching projects",
-  "d99c1065f27bc4be": "Try a different project name or workspace path.",
   "bb83060b761c8f25": "Always allow",
   "bf587ec07350b1ba": "Always allow this session",
   "53ba69bbc26f9ad6": "Allow for this thread",
@@ -12580,9 +12578,9 @@
   "3731005840e1f431": "Stop agent",
   "80391d61ed9e0839": "Resume thread",
   "c19358bac32e58e8": "This connection cannot control this task. You can still edit your draft.",
+  "c197dcc48c60c3c4": "Your prompt was kept in the project draft.",
   "9c285087ff3b7120": "Edit task",
   "2269639b96d04225": "Could not start task",
-  "63163a401eaea6cc": "Your prompt was kept in the project draft.",
   "ad38faa02e661207": "Turn stopped; the agent is still shutting down",
   "2340ea100bf80a50": "Turn stopped; the agent process kept running",
   "411fb2e2b165a38c": [
@@ -14414,6 +14412,7 @@
   "0e70b238665d35f3": "Add files",
   "3dfd033571ab96a9": "Upload photos",
   "6e3d04009c3db4c5": "Upload files",
+  "96f7af84a1c5fd09": "Projects",
   "88e9bcc48e0e7c11": "Filter files",
   "0e1bec1135993af8": "Sync conflict",
   "ebe2fff8a6e26f9b": "Compare",
@@ -14776,6 +14775,18 @@
   "214e2299ce62da2b": "This computer doesn’t offer dictation.",
   "3b21ccc1f9542304": "Couldn’t reach this computer. Check the connection and try again.",
   "82be09efad33cd39": "This recording is too long. You can dictate up to 5 minutes at a time.",
+  "7b6e57f918c86e40": [
+    "Pick one or more ",
+    ["tracker"],
+    " teams for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "a2e06a314ece9226": [
+    "Pick one or more ",
+    ["tracker"],
+    " projects for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "22cedacf442405d0": [["tracker"], " team for ", ["project"]],
+  "bdbd6d9943ad7d01": [["tracker"], " project for ", ["project"]],
   "67d2a63f7e9cb961": "Running now",
   "c51632ecd6bb3923": "Waiting for its thread",
   "0564703736dd0c4e": "Hasn’t run yet",
@@ -15080,7 +15091,6 @@
       }
     ]
   ],
-  "a516193290005bc5": "This project has no checkout on the selected connected computers. Change the filter above.",
   "dd7c26c634c88ee9": "Select a connected computer.",
   "e89ccc323ff11c25": "Select a project with a checkout on a connected computer.",
   "cdd4f8b741121e08": "Use the filter above to select a connected computer.",
@@ -15112,6 +15122,7 @@
   "074c7bf745b814f3": ["Link ", ["target"], " to this computer"],
   "7a1ad91e423240bb": "Choose computer…",
   "6aea3a915b01739c": "Link a computer this app does not know, by its https or Tailscale address.",
+  "7e33bc7f825a154a": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that computer's own threads, projects or settings.",
   "2fef4c4be597fff4": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that computer's Sharing & access, where it can be revoked.",
   "d9147bdf11f2d362": "This app cannot confirm it is one of your computers. The pairing code you paste is sent there.",
   "5a36771a833564fc": [
@@ -15131,7 +15142,6 @@
     ". The agent can use that link as it is; change its access in Settings → Computers."
   ],
   "7f026dd78b65ef90": "Create a link on a computer: Settings → Sharing & access → Authorized clients → Create link, then paste its code here.",
-  "96b91cc979f51c85": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that computer's own threads, projects or settings.",
   "799fd3557bbad3c3": "MCP apps need a direct connection to this computer.",
   "f42734c2061f1300": [
     "The ",
