@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   type ComposerContextRecord,
+  EnvironmentId,
   OrchestrationMessageContext,
   type RunId,
 } from "@t3tools/contracts";
@@ -13,12 +14,13 @@ import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 
 import { t3Platform } from "../platform/native.ts";
+import { discardAttachmentFiles, DraftAttachment } from "./draftAttachment.ts";
 import { appAtomRegistry } from "./registry.ts";
 
 /**
  * apps/mobile's composer drafts: each composer's unsent text and the context records its mention
  * chips name, kept as a file beside the environment caches so a draft survives leaving the thread
- * and relaunching. Attachments stay in `composerAttachments.ts`.
+ * and relaunching. Its attachments are saved with it; `composerAttachments.ts` works on them.
  */
 const DRAFTS_FILE = "composer-drafts.json";
 const SAVE_DELAY_MS = 300;
@@ -37,6 +39,11 @@ export function queuedEditDraftKey(threadKey: string, runId: string): string {
   return `${threadKey}${QUEUED_EDIT_MARKER}${runId}`;
 }
 
+export interface AttachmentDraft {
+  readonly environmentId: EnvironmentId;
+  readonly attachments: ReadonlyArray<DraftAttachment>;
+}
+
 const isEmptyDraft = (draft: ComposerDraft | undefined) =>
   draft === undefined || (draft.text.trim() === "" && draft.records.length === 0);
 
@@ -44,11 +51,25 @@ const DraftsDocument = Schema.Struct({
   version: Schema.Literal(1),
   drafts: Schema.Record(
     Schema.String,
-    Schema.Struct({ text: Schema.String, context: Schema.optional(OrchestrationMessageContext) }),
+    Schema.Struct({
+      text: Schema.String,
+      context: Schema.optional(OrchestrationMessageContext),
+      files: Schema.optional(
+        Schema.Struct({
+          environmentId: EnvironmentId,
+          attachments: Schema.Array(DraftAttachment),
+        }),
+      ),
+    }),
   ),
 });
 const decodeDocument = Schema.decodeUnknownOption(Schema.fromJsonString(DraftsDocument));
 const encodeDocument = Schema.encodeUnknownSync(Schema.fromJsonString(DraftsDocument));
+
+export const attachmentDraftsAtom = Atom.make<Readonly<Record<string, AttachmentDraft>>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("nitro:attachment-drafts"),
+);
 
 const state = Atom.make<{
   readonly drafts: Readonly<Record<string, ComposerDraft>>;
@@ -66,21 +87,31 @@ function load() {
     .then((raw) => {
       const document = raw === undefined ? undefined : decodeDocument(raw);
       const saved: Record<string, ComposerDraft> = {};
+      const savedFiles: Record<string, AttachmentDraft> = {};
       if (document?._tag === "Some") {
         for (const [key, draft] of Object.entries(document.value.drafts)) {
           saved[key] = { text: draft.text, records: draft.context?.records ?? [] };
+          if (draft.files) savedFiles[key] = draft.files;
         }
       }
       // Edits made before the file was read win over what it holds.
       const current = appAtomRegistry.get(state).drafts;
       const drafts = { ...saved, ...current };
+      const currentFiles = appAtomRegistry.get(attachmentDraftsAtom);
+      const files = { ...savedFiles, ...currentFiles };
       // An edit of a queued message ends with the app, so the draft it left goes back to its
       // thread's composer when that is empty and is dropped otherwise.
       for (const [key, draft] of Object.entries(saved)) {
         const marker = key.indexOf(QUEUED_EDIT_MARKER);
-        if (marker === -1 || key in current) continue;
+        if (marker === -1 || key in current || key in currentFiles) continue;
         delete drafts[key];
+        delete files[key];
         const threadKey = key.slice(0, marker);
+        const added = savedFiles[key];
+        if (!isEmptyDraft(drafts[threadKey]) || files[threadKey]?.attachments.length) {
+          if (added) discardAttachmentFiles(added.attachments);
+          continue;
+        }
         // Attachment chips with no record are the queued message's own, which stay with it.
         const recordIds = new Set(draft.records.map((record) => record.contextId));
         const text = replaceComposerContextReferences(draft.text, (reference) =>
@@ -89,30 +120,37 @@ function load() {
             ? ""
             : reference.source,
         );
-        if (isEmptyDraft(drafts[threadKey])) drafts[threadKey] = { ...draft, text };
+        drafts[threadKey] = { ...draft, text };
+        if (added) files[threadKey] = added;
       }
+      appAtomRegistry.set(attachmentDraftsAtom, files);
       appAtomRegistry.set(state, { drafts, ready: true });
     });
   return loading;
 }
 
 async function writeDrafts() {
+  const texts = appAtomRegistry.get(state).drafts;
+  const files = appAtomRegistry.get(attachmentDraftsAtom);
   const drafts = Object.fromEntries(
-    Object.entries(appAtomRegistry.get(state).drafts).flatMap(([key, draft]) =>
-      isEmptyDraft(draft)
-        ? []
-        : [
-            [
-              key,
-              {
-                text: draft.text,
-                ...(draft.records.length > 0
-                  ? { context: { version: 1 as const, records: draft.records } }
-                  : {}),
-              },
-            ] as const,
-          ],
-    ),
+    [...new Set([...Object.keys(texts), ...Object.keys(files)])].flatMap((key) => {
+      const draft = texts[key] ?? EMPTY_DRAFT;
+      const held = files[key];
+      const hasFiles = held !== undefined && held.attachments.length > 0;
+      if (isEmptyDraft(draft) && !hasFiles) return [];
+      return [
+        [
+          key,
+          {
+            text: draft.text,
+            ...(draft.records.length > 0
+              ? { context: { version: 1 as const, records: draft.records } }
+              : {}),
+            ...(hasFiles ? { files: held } : {}),
+          },
+        ] as const,
+      ];
+    }),
   );
   await t3Platform().writeCacheFile(DRAFTS_FILE, encodeDocument({ version: 1, drafts }));
 }
@@ -138,6 +176,16 @@ function update(key: string, transform: (draft: ComposerDraft) => ComposerDraft)
   appAtomRegistry.set(state, {
     ...current,
     drafts: { ...current.drafts, [key]: transform(current.drafts[key] ?? EMPTY_DRAFT) },
+  });
+  scheduleSave();
+}
+
+/** An emptied draft keeps its entry, so a file read later does not bring its attachments back. */
+export function setAttachmentDraft(key: string, draft: AttachmentDraft): void {
+  void load();
+  appAtomRegistry.set(attachmentDraftsAtom, {
+    ...appAtomRegistry.get(attachmentDraftsAtom),
+    [key]: draft,
   });
   scheduleSave();
 }

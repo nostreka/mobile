@@ -6,6 +6,23 @@ import {
 import { AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
+const { written, removed } = vi.hoisted(() => ({
+  written: { current: "", fails: false },
+  removed: [] as string[],
+}));
+const attachment = (id: string) => ({
+  id,
+  kind: "file",
+  path: `composer-attachments/${id}`,
+  name: `${id}.pdf`,
+  mimeType: "application/pdf",
+  sizeBytes: 1,
+  width: 0,
+  height: 0,
+  thumbnailPath: "",
+});
+const files = (id: string) => ({ environmentId: "env", attachments: [attachment(id)] });
+
 vi.mock("../platform/native.ts", () => ({
   t3Platform: () => ({
     readCacheFile: async () =>
@@ -16,23 +33,38 @@ vi.mock("../platform/native.ts", () => ({
             text: "Unsaved edit [notes.txt](t3-context://v1/file/att-1)",
           },
           "env:typing": { text: "Unsent draft" },
-          "env:typing~queued-edit~run-2": { text: "Other unsaved edit" },
+          "env:typing~queued-edit~run-2": { text: "Other unsaved edit", files: files("dropped") },
+          "env:file-only": { text: "", files: files("kept") },
+          "env:file-edit~queued-edit~run-3": { text: "", files: files("returned") },
+          "env:file-only~queued-edit~run-4": { text: "Edit", files: files("late") },
         },
       }),
-    writeCacheFile: async () => {},
+    writeCacheFile: async (_path: string, contents: string) => {
+      if (written.fails) throw new Error("disk full");
+      written.current = contents;
+    },
+    removeCacheFiles: async (path: string) => {
+      removed.push(path);
+    },
   }),
 }));
 vi.mock("./registry.ts", () => ({ appAtomRegistry: AtomRegistry.make() }));
 
 const {
   addComposerDraftRecord,
+  attachmentDraftsAtom,
   clearComposerDraft,
   composerDraftContext,
+  flushComposerDrafts,
   readComposerDraft,
   restoreComposerDraft,
+  setAttachmentDraft,
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } = await import("./composerDrafts.ts");
+const { appAtomRegistry } = await import("./registry.ts");
+const heldFiles = (key: string) =>
+  (appAtomRegistry.get(attachmentDraftsAtom)[key]?.attachments ?? []).map(({ id }) => id);
 
 const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
 
@@ -73,4 +105,31 @@ it("returns an edit left open at quit to its thread's composer only when that is
   expect(readComposerDraft("env:idle~queued-edit~run-1").text).toBe("");
   expect(readComposerDraft("env:typing").text).toBe("Unsent draft");
   expect(readComposerDraft("env:typing~queued-edit~run-2").text).toBe("");
+});
+
+it("brings a draft's files back after a restart, a file-only one too", async () => {
+  await waitForComposerDraftsLoaded();
+
+  expect(heldFiles("env:file-only")).toEqual(["kept"]);
+  // A queued message's edit ends with the app; what was added to it follows its text.
+  expect(heldFiles("env:file-edit")).toEqual(["returned"]);
+  expect(heldFiles("env:file-edit~queued-edit~run-3")).toEqual([]);
+  expect(readComposerDraft("env:file-only").text).toBe("");
+  expect(removed.sort()).toEqual(["composer-attachments/dropped", "composer-attachments/late"]);
+});
+
+it("saves a file-only draft, and says when it could not", async () => {
+  const environmentId = EnvironmentId.make("env");
+  const held = { ...attachment("new"), kind: "file" as const };
+  setAttachmentDraft("env:new", { environmentId, attachments: [held] });
+  await flushComposerDrafts();
+  expect(JSON.parse(written.current).drafts["env:new"]).toEqual({ text: "", files: files("new") });
+
+  written.fails = true;
+  await expect(flushComposerDrafts()).rejects.toThrow("disk full");
+  written.fails = false;
+
+  setAttachmentDraft("env:new", { environmentId, attachments: [] });
+  await flushComposerDrafts();
+  expect(JSON.parse(written.current).drafts["env:new"]).toBeUndefined();
 });
