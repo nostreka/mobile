@@ -1,6 +1,7 @@
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { Button } from "../components/ui/Button";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
@@ -8,6 +9,80 @@ import { useLandscapeColors } from "./Landscape";
 import { styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import { isTetRejection, nostrekaTetClient as tet, type TetIntegrationAction } from "./tetClient";
+
+function addresses(value: unknown) {
+  if (!Array.isArray(value)) return "";
+  return value.map(({ name, email }) => (name ? name + " <" + email + ">" : email)).join(", ");
+}
+
+function MailDraft({ args }: Pick<TetIntegrationAction, "args">) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [expanded, setExpanded] = useState(false);
+  const [height, setHeight] = useState(0);
+  const limit = 8 * Math.ceil(21 * useWindowDimensions().fontScale);
+  const files = Array.isArray(args.attachments)
+    ? args.attachments
+        .map(({ name, size }) =>
+          [name || gt`Attachment`, typeof size === "number" && formatBytes(size)]
+            .filter(Boolean)
+            .join(" · "),
+        )
+        .join("\n")
+    : "";
+  const fields = [
+    [gt`From`, addresses(args.from)],
+    [gt`To`, addresses(args.to)],
+    [gt`Cc`, addresses(args.cc)],
+    [gt`Bcc`, addresses(args.bcc)],
+    [gt`Subject`, String(args.subject || gt`No subject`)],
+    [gt`Attachments`, files],
+  ];
+  return (
+    <View style={{ gap: 6 }}>
+      {fields.map(([label, value]) =>
+        value ? (
+          <Text key={label} selectable style={{ color: colors.text, lineHeight: 20 }}>
+            <Text style={{ color: colors.muted }}>
+              {label}
+              {": "}
+            </Text>
+            {value}
+          </Text>
+        ) : null,
+      )}
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.rim, paddingTop: 10 }}>
+        {/* Only a scroll view reports the full height of clipped text. */}
+        <ScrollView
+          scrollEnabled={false}
+          style={{ maxHeight: expanded ? undefined : limit }}
+          onContentSizeChange={(_, full) => setHeight(full)}
+        >
+          <Text selectable style={{ color: colors.text, lineHeight: 21 }}>
+            {String(args.body)}
+            {typeof args.htmlText === "string" ? (
+              <Text>
+                {"\n\n"}
+                <Text
+                  style={{ color: colors.question }}
+                >{gt`The HTML version has different text.`}</Text>
+                {"\n"}
+                {args.htmlText}
+              </Text>
+            ) : null}
+          </Text>
+        </ScrollView>
+        {!expanded && height > limit ? (
+          <Button
+            tone="text"
+            label={gt({ context: "expand the whole email draft" })`Show all`}
+            onPress={() => setExpanded(true)}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
 
 /** An integration's call that waits for the person, with everything it would send. */
 export function TetIntegrationCard({
@@ -45,7 +120,11 @@ export function TetIntegrationCard({
     status === "unknown"
       ? gt`Check what happened before asking again.`
       : outcome?.error || outcome?.text;
-  const yes = gt`Yes`;
+  const draft =
+    action.tool === "send_mail" &&
+    typeof action.args.body === "string" &&
+    Array.isArray(action.args.from);
+  const yes = draft ? gt`Send` : gt`Yes`;
   const no = gt`No`;
   const choices = input
     ? input.choices.map(({ label, value }) => ({
@@ -87,19 +166,25 @@ export function TetIntegrationCard({
         <Text style={{ color: colors.text, fontWeight: "600", flexShrink: 1 }}>{name}</Text>
         <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{labels[status]}</Text>
       </View>
-      <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
-        {title}
-      </Text>
-      <View style={{ borderStartWidth: 2, borderColor: colors.rim, paddingStart: 10 }}>
-        <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-          {[
-            `${action.integration} · ${action.tool}`,
-            ...Object.entries(action.args).map(
-              ([key, value]) => `${key}: ${JSON.stringify(value)}`,
-            ),
-          ].join("\n")}
-        </Text>
-      </View>
+      {draft ? (
+        <MailDraft args={action.args} />
+      ) : (
+        <>
+          <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
+            {title}
+          </Text>
+          <View style={{ borderStartWidth: 2, borderColor: colors.rim, paddingStart: 10 }}>
+            <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+              {[
+                `${action.integration} · ${action.tool}`,
+                ...Object.entries(action.args).map(
+                  ([key, value]) => `${key}: ${JSON.stringify(value)}`,
+                ),
+              ].join("\n")}
+            </Text>
+          </View>
+        </>
+      )}
       {input ? (
         <>
           <Text
