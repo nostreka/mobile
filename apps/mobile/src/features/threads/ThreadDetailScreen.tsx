@@ -252,6 +252,7 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -2145,6 +2146,10 @@ function ThreadDetailBody(
                         policy={props.serverConfig?.managedPolicy}
                       />
                     ) : null}
+                    <WithdrawnMessageNotice
+                      environmentId={props.environmentId}
+                      threadId={props.selectedThread.id}
+                    />
                     {composerError !== null ? (
                       <Animated.View
                         className="shrink-0"

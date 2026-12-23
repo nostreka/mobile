@@ -11,6 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { isOwnMessage } from "@t3tools/client-runtime/state/own-messages";
 import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
@@ -56,11 +57,13 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { offerWithdrawnMessage } from "../../state/withdrawn-message";
 import {
   REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
   buildCancelQueuedRunCommand,
   resolveThreadQueueRowControls,
 } from "./threadQueueControlPresentation";
+import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice";
 
 const REMOVE_ACTION_WIDTH = 76;
 const THUMBNAIL_LIMIT = 3;
@@ -268,6 +271,12 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
               : null;
     busyRef.current = false;
     setBusyRunId(null);
+    if (action === "remove" && result?._tag === "Success") {
+      const { message, text, context, attachments } = queuedRuns[index]!;
+      // Someone else's words are not the person's to send.
+      if (message && isOwnMessage(message))
+        offerWithdrawnMessage(threadKey, { text, context, attachments });
+    }
     if (action !== "remove" && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
@@ -477,6 +486,11 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
   return (
     <>
       <ScreenContent>{content}</ScreenContent>
+      <WithdrawnMessageNotice
+        {...target}
+        bottomInset={Math.max(insets.bottom, 16)}
+        onUndone={() => navigation.goBack()}
+      />
       <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
     </>
   );

@@ -1,6 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
+import { isOwnMessage } from "@t3tools/client-runtime/state/own-messages";
 import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
@@ -44,6 +46,7 @@ import {
   useQueuedRunEdit,
 } from "../../state/threadRun.ts";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads.ts";
+import { offerWithdrawnMessage } from "../../state/withdrawnMessages.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GlassSurface } from "../../ui/GlassSurface.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -52,6 +55,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { useMissingWorkspace } from "./useThreadWorkspace.ts";
+import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice.tsx";
 
 type QueueTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
@@ -176,6 +180,12 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
           ? await removeQueuedRun(target, runId)
           : await sendQueuedRunNow(target, runId);
     setBusyRunId(null);
+    if (action === "remove" && result?._tag === "Success") {
+      const { message, text, context, attachments } = entry;
+      // Someone else's words are not the person's to send.
+      if (message && isOwnMessage(message))
+        offerWithdrawnMessage(scopedThreadKey(target), { text, context, attachments });
+    }
     if (action !== "remove" && result?._tag === "Failure") {
       const reason = Cause.pretty(result.cause).split("\n")[0] ?? mNow(msg("Try again."));
       setFailure({ reason, move: beforeRunId !== undefined });
@@ -214,6 +224,11 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
             : m(msg`Could not send queued message. ${{ reason: failure.reason }}`)}
         </Text>
       )}
+      <WithdrawnMessageNotice
+        key="withdrawn"
+        threadRef={target}
+        onUndone={() => uikit().dismissSheet()}
+      />
       {editBlockedReason !== null && queuedRuns.length > 0 ? (
         <Text
           key="blocked"

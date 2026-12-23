@@ -173,6 +173,7 @@ import {
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow.tsx";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet.tsx";
 import { useCanMoveThreadWorkspace, useMissingWorkspace } from "./useThreadWorkspace.ts";
+import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice.tsx";
 import {
   createRunFoldExpansionController,
   INITIAL_RUN_FOLD_EXPANSION_STATE,
@@ -1270,6 +1271,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           queuedCount={runControls.queuedCount}
           onOpenAgents={canUseInspectorColumn ? toggleAgentsInspector : undefined}
         />
+        <WithdrawnMessageNotice threadRef={threadRef} />
         <PendingReviewComments threadRef={threadRef} onOpenReview={openThreadReview} />
         {approval ? (
           <PendingApprovalCard

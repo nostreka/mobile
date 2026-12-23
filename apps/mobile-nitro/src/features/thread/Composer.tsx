@@ -144,6 +144,7 @@ import {
 } from "../../state/threadRun.ts";
 import { pendingReviewCommentsAtom, takeReviewComments } from "../../state/reviewComments.ts";
 import { sendMessage } from "../../state/threads.ts";
+import { forgetWithdrawnMessage } from "../../state/withdrawnMessages.ts";
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -1216,6 +1217,7 @@ export const Composer = memo(function Composer(props: {
       approvals.length === 0 &&
       followUp === undefined &&
       compaction.compactsOnSend(reviewComments.text);
+    forgetWithdrawnMessage(composerKey);
     setSentOverSuggestion(composerKey, props.run?.promptSuggestion?.runId ?? null);
     const result = await sendMessage({
       ...props.threadRef,
