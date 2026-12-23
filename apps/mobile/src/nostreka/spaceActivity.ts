@@ -1,11 +1,19 @@
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type {
-  PendingThreadRequests,
-  ThreadPendingUserInput,
+import {
+  threadRuntimeIsActive,
+  type EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
+import {
+  derivePendingThreadRequests,
+  type ThreadPendingApproval,
+  type ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import type { TimelineRow } from "./shell";
+import type { TetSpace } from "./tetClient";
 
 export interface ProjectTask {
   readonly ref: string;
@@ -23,7 +31,8 @@ export type ProjectTasks = Readonly<Record<TaskTab, readonly ProjectTask[]>> & {
 export type SpaceProjectTasks = ProjectTasks & {
   readonly id: string;
   readonly name: string;
-  readonly open: number;
+  /** Missing for a project read from a home that does not count them. */
+  readonly open?: number;
 };
 export interface SpaceTasks {
   readonly projects: readonly SpaceProjectTasks[];
@@ -39,13 +48,18 @@ export interface SpaceDocuments {
   readonly partial: boolean;
 }
 
-/** Each thread of a Space once: asking first, then at work, and the rest while it is open. */
-export function spaceThreads(rows: readonly TimelineRow[], now: string) {
+/**
+ * The threads on a Space's page, in the sections and the order every client shows. Follows
+ * `spaceActivity` in nostreka/nostreka's client/view/integration.js. `rows` come newest first.
+ */
+export function spaceThreads(rows: readonly TimelineRow[]) {
   const asking: TimelineRow[] = [];
-  const working: TimelineRow[] = [];
   const failed: TimelineRow[] = [];
+  const limited: TimelineRow[] = [];
   const unread: TimelineRow[] = [];
   const done: TimelineRow[] = [];
+  const background: TimelineRow[] = [];
+  const running: TimelineRow[] = [];
   for (const row of rows) {
     const { thread, value } = row;
     if (row.questions) asking.push(row);
@@ -55,14 +69,50 @@ export function spaceThreads(rows: readonly TimelineRow[], now: string) {
       // Its computer went away in the middle of the work, so nobody can call it finished.
       (row.offline && threadRuntimeIsActive(thread.runtime))
     )
-      working.push(row);
-    else if (thread.settledOverride === "settled" || effectiveSnoozed(thread, { now })) continue;
-    else if (value === "failed" || value === "limited") failed.push(row);
+      (inBackground(thread) ? background : running).push(row);
+    else if (thread.settledOverride === "settled") continue;
+    else if (value === "failed") failed.push(row);
+    else if (value === "limited" && hasUnseenRunFailure(thread)) limited.push(row);
     else if (value === "unread") unread.push(row);
     else done.push(row);
   }
-  // The oldest question first: a new one must not push its answers under a finger about to tap.
-  return { asking: asking.reverse(), working, finished: [...failed, ...unread, ...done] };
+  return {
+    asking,
+    finished: [...failed, ...limited, ...unread, ...done],
+    working: [...background, ...running],
+  };
+}
+
+/** Whether a thread at work only waits for something it left running. */
+export const inBackground = (thread: EnvironmentThreadShell) =>
+  resolveThreadListStatus({ ...thread, connectionPhase: "connected" }) === "waiting" &&
+  !thread.runningSubagentCount;
+
+/**
+ * Projects with open tasks, the most first, and the quiet ones to fold away. Until the tasks
+ * arrive, a project counts as busy when a thread or a decision touches it.
+ */
+export function splitProjects(
+  projects: readonly TetSpace[],
+  open: ReadonlyMap<string, number | undefined> | null,
+  touched: ReadonlySet<string>,
+  compare: (a: string, b: string) => number,
+) {
+  const isBusy = ({ id, archived }: TetSpace) => {
+    if (archived) return false;
+    // A project whose tasks could not be read is not known to be quiet.
+    return open ? open.get(id) !== 0 : touched.has(id);
+  };
+  const sorted = [...projects].sort(
+    (a, b) =>
+      Number(a.archived ?? false) - Number(b.archived ?? false) ||
+      (open?.get(b.id) ?? 0) - (open?.get(a.id) ?? 0) ||
+      compare(a.name ?? a.id, b.name ?? b.id),
+  );
+  return {
+    busy: sorted.filter(isBusy),
+    quiet: sorted.filter((project) => !isBusy(project)),
+  };
 }
 
 /** One tab of several projects. The projects take turns, so a large one does not hide the others. */
@@ -76,34 +126,63 @@ export function mixTasks(projects: readonly SpaceProjectTasks[], tab: TaskTab) {
   ).flat();
 }
 
-/** The first line of a message that says something, without its Markdown. */
-export function firstLine(markdown: string) {
-  const line = markdown.split("\n").find((row) => /[\p{L}\p{N}]/u.test(row)) ?? "";
-  return line
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)+/, "")
-    .replace(/\*\*|__|`/g, "")
+/** A message as one line, without its Markdown. */
+export const plainLine = (markdown: string) =>
+  markdown
+    .replace(/\*\*|`|^\s*(?:#+|>|[-*])\s+/gm, "")
+    .replace(/\s+/g, " ")
     .trim();
+
+export interface ThreadPeek {
+  /** What the thread is doing, or how it ended. */
+  readonly line: string;
+  /** The request it waits on, the oldest first. */
+  readonly request:
+    | { readonly kind: "question"; readonly question: ThreadPendingUserInput }
+    | { readonly kind: "approval"; readonly approval: ThreadPendingApproval }
+    | null;
 }
 
-/**
- * What a thread is about right now: the agent's latest words, or the person's request it has yet
- * to say something about. An answer to an earlier request would mislead.
- */
-export function activityLine(items: OrchestrationV2ThreadProjection["visibleTurnItems"]) {
-  for (let index = items.length - 1; index >= 0; index--) {
-    const { item } = items[index]!;
-    const said =
-      item.type === "assistant_message" ||
-      (item.type === "user_message" && item.createdBy === "user");
-    const line = said ? firstLine(item.text) : "";
-    if (line) return line;
-  }
-  return "";
+/** Follows `peekThread` in nostreka/nostreka's client/notices.mjs, so all clients say the same. */
+export function peekThread(
+  projection: Pick<
+    OrchestrationV2ThreadProjection,
+    "runs" | "turnItems" | "messages" | "runtimeRequests"
+  >,
+  threadId: ThreadId,
+): ThreadPeek {
+  const run = projection.runs.findLast(
+    (row) => row.threadId === threadId && row.status !== "queued",
+  );
+  const items = projection.turnItems.filter(
+    (item) => item.threadId === threadId && run && item.runId === run.id,
+  );
+  const said = projection.messages.findLast(
+    (row) => row.threadId === threadId && row.role === "assistant" && row.text.trim(),
+  );
+  const answered = said && !(run && DateTime.isLessThan(said.createdAt, run.requestedAt));
+  const failed = run?.status === "failed" && items.findLast((item) => item.type === "error");
+  const failure = failed && failed.type === "error" ? failed.failure.message : "";
+  // An agent that has not said anything in this run yet is best described by its last command.
+  const ran = items.findLast((item) => item.type === "command_execution" && item.input?.trim());
+  const command = ran?.type === "command_execution" ? ran.input : undefined;
+  const line = failure || (answered || !command ? said?.text : commandDisplayText(command)) || "";
+  const { approvals, userInputs } = derivePendingThreadRequests(projection);
+  const [question] = userInputs;
+  const [approval] = approvals;
+  return {
+    line: plainLine(line).slice(0, 300),
+    request:
+      question && !(approval && approval.createdAt < question.createdAt)
+        ? { kind: "question", question }
+        : approval
+          ? { kind: "approval", approval }
+          : null,
+  };
 }
 
 /** The question that one tap answers, or null when the person needs the thread to answer. */
-export function readyQuestion(request: ThreadPendingUserInput | undefined) {
+export function readyQuestion(request: ThreadPendingUserInput | null) {
   const question = request?.questions[0];
   if (
     !request ||
@@ -117,7 +196,3 @@ export function readyQuestion(request: ThreadPendingUserInput | undefined) {
     return null;
   return question;
 }
-
-export const firstQuestion = (requests: PendingThreadRequests | null) =>
-  // An approval of the same thread comes first there, so it does here too.
-  requests && !requests.approvals.length ? requests.userInputs[0] : undefined;

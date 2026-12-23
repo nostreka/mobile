@@ -26,7 +26,7 @@ import {
 } from "./SpaceLists";
 import { SpacePage } from "./SpacePage";
 import type { ProjectTask, ProjectTasks } from "./spaceActivity";
-import { Heading, Row, TetFrame, TetPage, useTetRead } from "./TetPage";
+import { Heading, LoadFailed, Row, TetFrame, TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from "./tetClient";
 import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
@@ -240,6 +240,13 @@ export function TetProjectScreen({
   return <ProjectPage spaceId={spaceId} />;
 }
 
+const NO_TASKS: ProjectTasks & { open?: number } = {
+  inProgress: [],
+  ready: [],
+  closed: [],
+  truncated: false,
+};
+
 /** A project keeps only its own tasks and documents, and leads back to its Space. */
 function ProjectPage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
@@ -248,9 +255,14 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const { findSpace, projectsOf } = useThreadSpaces();
   const project = findSpace(spaceId);
   const holder = project?.parentId ? findSpace(project.parentId) : undefined;
+  const archived = project?.archived === true;
   const readTasks = useCallback(
-    (signal: AbortSignal) => tet.call<ProjectTasks>("projectTasks", spaceId, {}, signal),
-    [spaceId],
+    async (signal: AbortSignal) =>
+      // The home keeps the tasks of an archived project out of reach.
+      archived
+        ? NO_TASKS
+        : tet.call<ProjectTasks & { open?: number }>("projectTasks", spaceId, {}, signal),
+    [archived, spaceId],
   );
   const readDocuments = useCallback(
     (signal: AbortSignal) => tet.call<DocumentRef[]>("projectDocuments", spaceId, {}, signal),
@@ -260,14 +272,23 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const documents = useTetRead(readDocuments, true);
   const name = project?.name ?? gt`Tasks and documents`;
   const data = tasks.last;
-  const status = tasks.last && documents.last ? null : (tasks.status ?? documents.status);
-  const failed = tasks.error !== undefined || documents.error !== undefined;
-  const settled = failed || tet.getSnapshot().grant !== "online";
+  const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
+  const failed = tasks.lastError !== undefined || documents.lastError !== undefined;
+  const settled = failed || grant !== "online";
+  const status = failed ? (
+    <LoadFailed
+      onRetry={() => {
+        tasks.reload();
+        documents.reload();
+      }}
+    />
+  ) : tasks.last && documents.last ? null : (
+    tasks.status
+  );
   const taskList = useTaskList({
-    projects: data ? [{ ...data, id: spaceId, name, open: 0 }] : null,
+    projects: data ? [{ ...data, id: spaceId, name }] : null,
     loading: !settled,
     incomplete: data?.truncated === true,
-    counted: false,
   });
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({
@@ -345,6 +366,8 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
               </Pressable>
             ) : null}
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              {archived ? gt`Archived.` : null}
+              {archived ? " " : null}
               {gt`The project where agents keep the tasks and documents of its repositories.`}
             </Text>
           </View>

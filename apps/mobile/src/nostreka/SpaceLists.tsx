@@ -193,15 +193,12 @@ export function useTaskList({
   projects,
   loading,
   incomplete,
-  counted = true,
 }: {
   /** Null while there is nothing to show, not even an older answer. */
   projects: readonly SpaceProjectTasks[] | null;
   /** Whether the first answer is still on its way. */
   loading: boolean;
   incomplete: boolean;
-  /** False when `open` is not known. */
-  counted?: boolean;
 }): PageItem[] {
   const gt = useGT();
   const openCount = useOpenCount();
@@ -246,15 +243,16 @@ export function useTaskList({
     ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
     : [];
   if (!filled) return missing;
-  const count = from.reduce((sum, project) => sum + project.open, 0);
+  const counts = from.flatMap((project) => project.open ?? []);
+  const count = counts.reduce((sum, open) => sum + open, 0);
   const rows = mixTasks(from, tab);
   const empty = {
-    inProgress: gt`Nobody is working on anything right now.`,
+    inProgress: gt`Nobody is working on a task right now.`,
     ready: gt`Nothing is waiting for an agent.`,
-    closed: gt`Nothing was closed lately.`,
+    closed: gt`Nothing was closed in the last 30 days.`,
   };
   return [
-    ...heading(counted ? openCount(count) : undefined),
+    ...heading(counts.length ? openCount(count) : undefined),
     ...(rows.length ? [] : [noteItem("tasks/empty", <Muted>{empty[tab]}</Muted>)]),
     ...rows.slice(0, all ? undefined : SHOWN).map(({ task, project }) => ({
       key: `task/${project.id}/${task.ref}`,
@@ -284,15 +282,38 @@ export function useTaskList({
   ];
 }
 
-export function MoreRow({ label, onPress }: { label: string; onPress: () => void }) {
+export function MoreRow({
+  label,
+  expanded,
+  onPress,
+}: {
+  label: string;
+  /** Set for a row that shows and hides the rows after it. */
+  expanded?: boolean;
+  onPress: () => void;
+}) {
   const colors = useLandscapeColors();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
-      style={{ minHeight: 46, marginHorizontal: 16, justifyContent: "center" }}
+      style={{
+        minHeight: 46,
+        marginHorizontal: 16,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+      }}
     >
-      <Text style={{ color: colors.accent, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: colors.accent, fontWeight: "600", flexShrink: 1 }}>{label}</Text>
+      {expanded === undefined ? null : (
+        <SymbolView
+          name={expanded ? "chevron.up" : "chevron.down"}
+          size={12}
+          tintColor={colors.accent}
+        />
+      )}
     </Pressable>
   );
 }

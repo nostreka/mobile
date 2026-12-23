@@ -1,11 +1,12 @@
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { Keyboard, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
+import { useFormattingLocale } from "../i18n/formattingLocale";
 import { displaySpaceName } from "../i18n/spaceName";
 import { useNowMinuteMs } from "../lib/clock";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
@@ -24,18 +25,19 @@ import {
   useTaskList,
   type PageItem,
 } from "./SpaceLists";
-import { spaceThreads, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
-import { AskingThread, WorkingThread } from "./SpaceThread";
-import { TetFrame, useTetRead } from "./TetPage";
+import { spaceThreads, splitProjects, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
+import { AskingThread, SpaceThread } from "./SpaceThread";
+import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
 import {
   isTetCallError,
   nostrekaTetClient as tet,
   tetWaiting,
+  type TetSpace,
   type TetWaitingItem,
 } from "./tetClient";
 import { useDraftedThreads } from "./threadDrafts";
-import { computerName, ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
+import { useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
@@ -50,6 +52,7 @@ export function SpacePageScreen({ route }: StaticScreenProps<{ spaceId: string }
 
 export function SpacePage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
   const visible = useIsFocused();
@@ -82,7 +85,11 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     useLaunchingThreads(useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible)),
     useHiddenTetThreads(),
     state,
-  ).filter((thread) => (spaceOf(thread.environmentId, thread.id)?.id ?? "personal") === spaceId);
+  ).filter((thread) => {
+    // Without one, the thread has left for a Space the home has yet to name.
+    const at = spaceOf(thread.environmentId, thread.id);
+    return at && owningSpaceOf(at.id) === spaceId;
+  });
   const list = timeline(
     threads,
     "all",
@@ -92,14 +99,15 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       (item) => owningSpaceOf(item.spaceId) === spaceId,
     ),
   );
-  const { asking, working, finished } = spaceThreads(list.rows, new Date(now).toISOString());
+  const { asking, working, finished } = spaceThreads(list.rows);
   const questions = list.waiting.filter((item) => item.kind !== "decision");
   const decisions = list.waiting.filter((item) => item.kind === "decision");
   const yours = asking.length + list.waiting.length + finished.length;
 
-  // What agents do to tasks reaches the catalog, so a change there reads the lists again.
+  // A change in the catalog reads the lists again. It misses tasks without a thread, so time does too.
   const inside = new Set([spaceId, ...projects.map((project) => project.id)]);
   const revision = JSON.stringify([
+    now,
     [...inside],
     catalog?.taskLinks?.filter((link) => inside.has(link.spaceId)),
     decisions.map((item) => item.id),
@@ -114,14 +122,17 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   );
   const tasks = useTetRead(readTasks, true, revision);
   const documents = useTetRead(readDocuments, true, revision);
-  const outdated = isUnknownMethod(tasks.error) || isUnknownMethod(documents.error);
+  const failed = tasks.lastError ?? documents.lastError;
   // One line is enough, whichever of the two reads has something to say.
-  const status = outdated ? (
+  const status = isUnknownMethod(failed) ? (
     <Muted>{gt`Update Nostreka AI on the computer where Tet runs to see tasks and recent documents here.`}</Muted>
-  ) : tasks.error !== undefined ? (
-    tasks.status
-  ) : documents.error !== undefined ? (
-    documents.status
+  ) : failed !== undefined ? (
+    <LoadFailed
+      onRetry={() => {
+        tasks.reload();
+        documents.reload();
+      }}
+    />
   ) : grant !== "online" && !(tasks.last && documents.last) ? (
     tasks.status
   ) : null;
@@ -168,9 +179,39 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   };
   const recent = documents.last?.documents.slice(0, 5) ?? [];
   const formatOpen = useOpenCount();
-  const openCount = (id: string) => {
-    const count = tasks.last?.projects.find((project) => project.id === id)?.open;
-    return count === undefined ? undefined : formatOpen(count);
+  const [showQuiet, setShowQuiet] = useState(false);
+  const counts = new Map(tasks.last?.projects.map((project) => [project.id, project.open]));
+  // Until the tasks arrive, a project counts as busy when a thread or a decision touches it.
+  const touched = new Set([
+    ...(catalog?.taskLinks ?? []).flatMap((link) => (link.closed ? [] : [link.spaceId])),
+    ...decisions.map((item) => item.spaceId),
+  ]);
+  const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+  const held = splitProjects(
+    catalog?.spaces.filter((entry) => entry.parentId === spaceId) ?? [],
+    tasks.last ? counts : null,
+    touched,
+    names.compare,
+  );
+  const projectItem = (project: TetSpace): PageItem => {
+    const count = counts.get(project.id);
+    return {
+      key: `project/${project.id}`,
+      kind: "row",
+      render: () => (
+        <PageRow
+          title={project.name ?? project.id}
+          trailing={
+            project.archived
+              ? gt({ context: "an archived project" })`Archived`
+              : count
+                ? formatOpen(count)
+                : undefined
+          }
+          onPress={() => navigation.navigate("TetProject", { spaceId: project.id })}
+        />
+      ),
+    };
   };
 
   const items: PageItem[] = [
@@ -193,25 +234,20 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       : []),
     ...finished.map((row) =>
       threadItem(row, () => (
-        <ThreadRow
-          {...context}
+        <SpaceThread
           row={row}
           time={rowTime(row)}
-          first
-          last
-          detail={
-            (!row.masked && row.value === "failed" && row.thread.runtime?.lastError) ||
-            computerName(row, context)
-          }
+          context={context}
+          visible={visible}
           onSettle={() => void context.actions.settleThread(row.thread)}
-          onPress={openThread}
+          onOpen={openThread}
         />
       )),
     ),
     ...(working.length ? [heading("working", gt`Agents at work`, working.length)] : []),
     ...working.map((row) =>
       threadItem(row, () => (
-        <WorkingThread
+        <SpaceThread
           row={row}
           time={rowTime(row)}
           context={context}
@@ -254,20 +290,30 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     ...(documents.last?.partial
       ? [noteItem("documents/incomplete", <Muted>{gt`Some documents may be missing.`}</Muted>)]
       : []),
-    ...(projects.length
+    ...(held.busy.length || held.quiet.length
       ? [heading("projects", gt({ context: "projects inside a Space" })`Projects`)]
       : []),
-    ...projects.map((project) => ({
-      key: `project/${project.id}`,
-      kind: "row",
-      render: () => (
-        <PageRow
-          title={project.name ?? project.id}
-          trailing={openCount(project.id)}
-          onPress={() => navigation.navigate("TetProject", { spaceId: project.id })}
-        />
-      ),
-    })),
+    ...held.busy.map(projectItem),
+    ...(held.quiet.length
+      ? [
+          {
+            key: "projects/quiet",
+            kind: "more",
+            render: () => (
+              <MoreRow
+                label={
+                  held.quiet.some((project) => project.archived)
+                    ? gt`Quiet and archived projects (${{ count: held.quiet.length }})`
+                    : gt`Quiet projects (${{ count: held.quiet.length }})`
+                }
+                expanded={showQuiet}
+                onPress={() => setShowQuiet(!showQuiet)}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(showQuiet ? held.quiet.map(projectItem) : []),
   ];
   return (
     <TetFrame title={name ?? gt`Spaces`}>

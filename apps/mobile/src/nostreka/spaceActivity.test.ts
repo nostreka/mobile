@@ -1,18 +1,13 @@
-import {
-  EnvironmentId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
+import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import { draftSpaceId, isProjectlessDraftKey, spaceDraftKey } from "../state/new-task-draft-key";
 import { makeThreadShellFixture } from "../test-fixtures";
 import { timeline } from "./shell";
 import {
-  activityLine,
   mixTasks,
+  peekThread,
   readyQuestion,
   spaceThreads,
   type SpaceProjectTasks,
@@ -20,8 +15,9 @@ import {
 
 const NOW = "2026-01-02T00:00:00Z";
 
-it("puts each thread in one section and calls nothing finished that may still run", () => {
+it("puts each thread in the section and order the other clients use", () => {
   const at = "2026-01-01T10:00:00Z";
+  const before = "2026-01-01T09:00:00Z";
   const fixture = makeThreadShellFixture();
   const run = {
     runId: RunId.make("run"),
@@ -31,7 +27,7 @@ it("puts each thread in one section and calls nothing finished that may still ru
     completedAt: at,
     assistantMessageId: null,
   };
-  const running = {
+  const runtime = {
     status: "running" as const,
     activeRunId: null,
     providerInstanceId: fixture.providerInstanceId,
@@ -39,57 +35,86 @@ it("puts each thread in one section and calls nothing finished that may still ru
     lastError: null,
     updatedAt: at,
   };
-  const failed = { ...run, status: "failed" as const };
+  const failed = {
+    latestRun: { ...run, status: "failed" as const },
+    runtime: { ...runtime, status: "failed" as const },
+    lastVisitedAt: before,
+  };
   const thread = (id: string, over: Partial<typeof fixture>, host = "awake") =>
     makeThreadShellFixture({
       id: ThreadId.make(id),
       environmentId: EnvironmentId.make(host),
       ...over,
     });
+  const limited = { ...failed.runtime, lastErrorClass: "usage_limit" as const };
   const rows = timeline(
     [
-      thread("read", { latestRun: run }),
-      thread("unread", { latestRun: run, lastVisitedAt: "2026-01-01T09:00:00Z" }),
-      thread("failed", { latestRun: failed, runtime: { ...running, status: "failed" } }),
-      thread("asks now", {
-        remoteWorking: true,
-        hasPendingUserInput: true,
-        latestUserMessageAt: "2026-01-01T12:00:00Z",
-      }),
-      thread("asked when settled", {
+      thread("read", { latestRun: run, latestUserMessageAt: "2026-01-01T13:00:00Z" }),
+      thread("limit seen", { ...failed, runtime: limited, lastVisitedAt: NOW }),
+      thread("unread", { latestRun: run, lastVisitedAt: before }),
+      thread("limit", { ...failed, runtime: limited }),
+      thread("failed", failed),
+      thread("asked first", {
         settledOverride: "settled",
         hasPendingApprovals: true,
         latestUserMessageAt: "2026-01-01T11:00:00Z",
       }),
-      thread("running", { runtime: running }),
-      thread("asleep mid-run", { runtime: running }, "asleep"),
-      thread("settled", { latestRun: run, settledOverride: "settled" }),
-      thread("snoozed", { latestRun: run, snoozedUntil: "2026-02-01T00:00:00Z" }),
+      thread("asked last", {
+        remoteWorking: true,
+        hasPendingUserInput: true,
+        latestUserMessageAt: "2026-01-01T12:00:00Z",
+      }),
+      thread("running", { runtime }),
+      thread("subagent runs", {
+        runtime: { ...runtime, status: "idle" },
+        runningSubagentCount: 1,
+      }),
+      thread("in background", { runtime: { ...runtime, status: "idle" } }),
+      thread("asleep mid-run", { runtime }, "asleep"),
+      thread("settled failure", { ...failed, settledOverride: "settled" }),
     ],
     "all",
     (id) => (id === "asleep" ? "cached" : "live"),
   ).rows;
-  const sections = spaceThreads(rows, NOW);
+  const sections = spaceThreads(rows);
   const ids = (key: keyof typeof sections) => sections[key].map((row) => String(row.thread.id));
-  expect(ids("asking")).toEqual(["asked when settled", "asks now"]);
-  expect(ids("working").sort()).toEqual(["asleep mid-run", "running"]);
-  expect(ids("finished")).toEqual(["failed", "unread", "read"]);
+  expect(ids("asking")).toEqual(["asked last", "asked first"]);
+  expect(ids("finished")).toEqual(["failed", "limit", "unread", "read", "limit seen"]);
+  expect(ids("working")[0]).toBe("in background");
+  expect(ids("working").slice(1).sort()).toEqual(["asleep mid-run", "running", "subagent runs"]);
 });
 
-it("says what a thread does now, not how it answered the request before", () => {
-  const items = (...said: Array<readonly ["user" | "agent" | "assistant", string]>) =>
-    said.map(([by, text]) => ({
-      item:
-        by === "assistant"
-          ? { type: "assistant_message", text }
-          : { type: "user_message", createdBy: by, text },
-    })) as unknown as OrchestrationV2ThreadProjection["visibleTurnItems"];
-  const answered = [
-    ["user", "Which icon?"],
-    ["assistant", "## The **old** one\n\nIt reads better."],
-  ] as const;
-  expect(activityLine(items(...answered, ["agent", "<wake>"]))).toBe("The old one");
-  expect(activityLine(items(...answered, ["user", "Move the icons"]))).toBe("Move the icons");
+it("describes the current run: how it failed, what was said in it, or its last command", () => {
+  const threadId = ThreadId.make("thread");
+  const time = (iso: string) => DateTime.makeUnsafe(iso);
+  type Projection = Parameters<typeof peekThread>[0];
+  const peek = (status: string, items: object[] = [], said = "2026-01-01T09:00:00Z") =>
+    peekThread(
+      {
+        runs: [
+          { id: "run", threadId, status, requestedAt: time("2026-01-01T10:00:00Z") },
+          { id: "next", threadId, status: "queued", requestedAt: time("2026-01-01T11:00:00Z") },
+        ],
+        turnItems: items.map((item) => ({ threadId, runId: "run", ...item })),
+        messages: [
+          {
+            threadId,
+            role: "assistant",
+            text: "## Done\n\n- The **old** one",
+            createdAt: time(said),
+          },
+          { threadId: "other", role: "assistant", text: "Elsewhere", createdAt: time(NOW) },
+        ],
+        runtimeRequests: [],
+      } as unknown as Projection,
+      threadId,
+    ).line;
+  const command = { type: "command_execution", input: "bash -lc 'npm test'" };
+  expect(peek("running", [command])).toBe("npm test");
+  expect(peek("running", [command], "2026-01-01T10:30:00Z")).toBe("Done The old one");
+  expect(peek("failed", [command, { type: "error", failure: { message: "No disk" } }])).toBe(
+    "No disk",
+  );
 });
 
 it("offers answers on the page only when one tap answers the whole request", () => {

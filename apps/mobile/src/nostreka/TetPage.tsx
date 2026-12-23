@@ -116,9 +116,24 @@ export function Heading({ children }: { children: ReactNode }) {
   );
 }
 
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  return (
+    <View>
+      <Text
+        accessibilityRole="alert"
+        style={{ color: colors.danger }}
+      >{gt`Could not load data.`}</Text>
+      <Action label={gt`Try again`} onPress={onRetry} />
+    </View>
+  );
+}
+
 /**
  * `keep` shows the previous answer while `reload` fetches a new one, and so does a new `revision`.
- * `last` also stays while Tet is offline and after a read that failed.
+ * `last` also stays while Tet is offline and after a read that failed. `lastError` is how the
+ * latest finished read failed, and stays until another one finishes.
  */
 export function useTetRead<T>(
   load: (signal: AbortSignal) => Promise<T>,
@@ -170,14 +185,15 @@ export function useTetRead<T>(
     ) : !current ? (
       <Text style={{ color: colors.muted }}>{gt`Loading…`}</Text>
     ) : current.data === undefined ? (
-      <View>
-        <Text
-          accessibilityRole="alert"
-          style={{ color: colors.danger }}
-        >{gt`Could not load data.`}</Text>
-        <Action label={gt`Try again`} onPress={reload} />
-      </View>
+      <LoadFailed onRetry={reload} />
     ) : null;
   const last = grant !== "none" && result?.load === load ? result.last : undefined;
-  return { data: current?.data, error: current?.error, last, status, reload };
+  return {
+    data: current?.data,
+    error: current?.error,
+    last,
+    lastError: own?.error,
+    status,
+    reload,
+  };
 }

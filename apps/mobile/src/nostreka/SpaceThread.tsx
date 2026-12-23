@@ -5,13 +5,12 @@ import {
 } from "@t3tools/client-runtime/state/pending-user-input";
 import {
   questionAnswerModel,
-  type PendingThreadRequests,
   type ThreadPendingUserInput,
   type ThreadUserInputQuestion,
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import { Atom } from "effect/reactivity";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -19,24 +18,16 @@ import { useAtomValueWhileVisible } from "../features/home/home-route-visibility
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "../state/atom-registry";
 import { questionAttachmentDraftPrefix } from "../state/question-attachments";
-import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { composerDraftsAtom, questionAttachmentDraftsAtom } from "../state/use-composer-drafts";
 import { collectAnsweredRequestDrafts } from "../state/use-selected-thread-requests";
 import { useLandscapeColors } from "./Landscape";
 import type { TimelineRow } from "./shell";
-import { activityLine, firstLine, firstQuestion, readyQuestion } from "./spaceActivity";
+import { inBackground, plainLine, readyQuestion, type ThreadPeek } from "./spaceActivity";
+import { threadPeekAtom } from "./threadPeek";
 import { computerName, ThreadRow, type ThreadRowContext } from "./ThreadRow";
 import { useThreadAccess } from "./useReading";
-
-// The list of threads carries no text, so these rows read their threads while they are on screen.
-const activityLineAtom = Atom.family((key: string) =>
-  Atom.make((get) =>
-    activityLine(get(environmentThreadDetails.visibleTurnItemsAtom(parseThreadKey(key)))),
-  ).pipe(Atom.setIdleTTL(0)),
-);
-const NO_LINE = Atom.make("");
-const NO_REQUESTS = Atom.make<PendingThreadRequests | null>(null);
 
 interface SpaceThreadProps {
   readonly row: TimelineRow;
@@ -47,13 +38,28 @@ interface SpaceThreadProps {
   readonly onOpen: (thread: EnvironmentThreadShell) => void;
 }
 
-/** A thread at work, with a line about what it is doing. */
-export function WorkingThread({ row, time, context, visible, onOpen }: SpaceThreadProps) {
-  const { thread, masked, value } = row;
-  const readable = !masked && value !== "pending" && context.live(thread.environmentId);
-  const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-  const line = useAtomValueWhileVisible(readable ? activityLineAtom(key) : NO_LINE, visible);
-  const background = thread.pendingBackgroundTasks.find((task) => task.description)?.description;
+const UNREAD = Atom.make(AsyncResult.initial<ThreadPeek>());
+
+function useThreadPeek({ row, context, visible }: SpaceThreadProps) {
+  const { environmentId, id: threadId } = row.thread;
+  const readable = !row.masked && row.value !== "pending" && context.live(environmentId);
+  const result = useAtomValueWhileVisible(
+    readable ? threadPeekAtom({ environmentId, input: { threadId } }) : UNREAD,
+    visible,
+  );
+  return readable ? Option.getOrNull(AsyncResult.value(result)) : null;
+}
+
+/** A thread at work or finished, with a line about what it is doing or how it ended. */
+export function SpaceThread(props: SpaceThreadProps & { readonly onSettle?: () => void }) {
+  const { row, time, context, onOpen, onSettle } = props;
+  const { thread, masked } = row;
+  const line = useThreadPeek(props)?.line;
+  const background = inBackground(thread)
+    ? thread.pendingBackgroundTasks.find((task) => task.kind !== "command" && task.description)
+        ?.description
+    : undefined;
+  const failure = row.value === "failed" ? thread.runtime?.lastError : undefined;
   return (
     <ThreadRow
       {...context}
@@ -61,25 +67,29 @@ export function WorkingThread({ row, time, context, visible, onOpen }: SpaceThre
       time={time}
       first
       last
-      detail={(!masked && (line || background)) || computerName(row, context)}
+      detail={(!masked && (background || line || failure)) || computerName(row, context)}
+      onSettle={onSettle}
       onPress={onOpen}
     />
   );
 }
 
 /** A thread that asks. A question with ready answers is answered here, others in the thread. */
-export function AskingThread({ row, time, context, visible, onOpen }: SpaceThreadProps) {
-  const { thread, masked } = row;
+export function AskingThread(props: SpaceThreadProps) {
+  const { row, time, context, onOpen } = props;
+  const { thread } = row;
   const { environmentId, id: threadId } = thread;
-  const readable = !masked && thread.hasPendingUserInput && context.live(environmentId);
-  const request = firstQuestion(
-    useAtomValueWhileVisible(
-      readable
-        ? environmentThreadDetails.pendingRequestsAtom({ environmentId, threadId })
-        : NO_REQUESTS,
-      visible,
-    ),
-  );
+  const peek = useThreadPeek(props);
+  const pending = thread.source.pendingRuntimeRequest?.id;
+  // Read for an earlier request, it would offer answers to a question that is gone.
+  const question =
+    peek?.request?.kind === "question" && peek.request.question.requestId === pending
+      ? peek.request.question
+      : null;
+  const approval =
+    peek?.request?.kind === "approval" && peek.request.approval.requestId === pending
+      ? peek.request.approval
+      : null;
   const drafts = useAtomValue(
     questionAttachmentDraftsAtom(questionAttachmentDraftPrefix(environmentId, threadId)),
   );
@@ -92,8 +102,10 @@ export function AskingThread({ row, time, context, visible, onOpen }: SpaceThrea
       ),
   );
   const { canOperate } = useThreadAccess(environmentId);
-  const ready = canOperate && !begun ? readyQuestion(request) : null;
-  const asked = request?.questions[0]?.question;
+  const ready = canOperate && !begun ? readyQuestion(question) : null;
+  const asked = plainLine(
+    question?.questions[0]?.question ?? approval?.detail ?? approval?.reason ?? "",
+  );
   return (
     <View>
       <ThreadRow
@@ -102,12 +114,17 @@ export function AskingThread({ row, time, context, visible, onOpen }: SpaceThrea
         time={time}
         first
         last
-        title={ready ? ready.question : asked && firstLine(asked)}
+        title={ready ? asked : asked.slice(0, 300) || undefined}
         detail={asked ? thread.title : computerName(row, context)}
         onPress={onOpen}
       />
-      {request && ready ? (
-        <ReadyAnswers key={request.requestId} thread={thread} request={request} question={ready} />
+      {question && ready ? (
+        <ReadyAnswers
+          key={question.requestId}
+          thread={thread}
+          request={question}
+          question={ready}
+        />
       ) : null}
     </View>
   );
