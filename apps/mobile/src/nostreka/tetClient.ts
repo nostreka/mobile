@@ -113,6 +113,12 @@ export interface TetCatalog {
     readonly title?: string;
   }>;
   readonly decisionsPartial?: boolean;
+  /** Integrations that lost their sign-in; one used only in hidden Spaces has no name. */
+  readonly integrationSignIns?: ReadonlyArray<{
+    readonly id: string;
+    readonly spaceId: string;
+    readonly name?: string;
+  }>;
   readonly assignments?: ReadonlyArray<{
     readonly ref: TetThreadRef;
     readonly spaceId: string;
@@ -462,6 +468,7 @@ export type TetWaitingItem = {
   | { readonly kind: "question" }
   | { readonly kind: "helper"; readonly thread?: TetThreadRef }
   | { readonly kind: "decision"; readonly issue: string }
+  | { readonly kind: "signIn"; readonly integration: string }
   | {
       readonly kind: "action";
       readonly masked: false;
@@ -525,6 +532,17 @@ export function tetWaiting(
   for (const { spaceId, issue, title } of catalog?.decisions ?? []) {
     const id = `decision/${JSON.stringify([spaceId, issue])}`;
     items.push({ kind: "decision", id, spaceId, issue, ...content(spaceId, title) });
+  }
+
+  for (const { id, spaceId, name } of catalog?.integrationSignIns ?? []) {
+    items.push({
+      kind: "signIn",
+      id: `sign-in/${id}`,
+      spaceId,
+      integration: id,
+      // Named also when `spaceId` is hidden, if a visible Space uses the integration too.
+      ...(name === undefined ? { masked: true } : { masked: false, title: name }),
+    });
   }
   return items;
 }

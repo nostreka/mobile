@@ -29,8 +29,12 @@ export function TetWaitingRow({
   // A hidden Space's request came without its content, so there is nothing to answer here.
   const elsewhere = item.kind === "action";
   const title = item.masked
-    ? gt`Waiting for your answer`
-    : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
+    ? item.kind === "signIn"
+      ? gt`Something is waiting for you`
+      : gt`Waiting for your answer`
+    : item.kind === "signIn"
+      ? gt`${{ name: item.title }} needs you to sign in`
+      : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
   const source = item.masked
     ? elsewhere
       ? gt`Private · Open this Space on a computer to answer.`
@@ -42,8 +46,11 @@ export function TetWaitingRow({
             ? gt`Tet’s helper`
             : item.kind === "decision"
               ? `#${item.issue}`
-              : null,
-        space,
+              : item.kind === "signIn"
+                ? gt`Integration`
+                : null,
+        // An integration can serve several Spaces, and the home names only one.
+        item.kind === "signIn" ? null : space,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -77,7 +84,9 @@ export function TetWaitingRow({
               {" · "}
               {item.kind === "decision"
                 ? gt({ context: "a task that needs the person's decision" })`Decision`
-                : gt`Question`}
+                : item.kind === "signIn"
+                  ? gt({ context: "an integration that waits for the person to sign in" })`Sign-in`
+                  : gt`Question`}
             </Text>
           )}
         </Text>
