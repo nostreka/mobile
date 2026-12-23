@@ -285,6 +285,8 @@ export interface TetMatter {
   readonly brief?: string;
   readonly replyPending?: boolean;
   readonly canStop: boolean;
+  /** A question left open by an earlier run, which Stop no longer reaches. Older homes never set it. */
+  readonly canDismiss?: boolean;
   readonly thread?: TetThreadRef;
   readonly title?: string;
   /** Chosen by Tet for what the work is about. */
@@ -319,6 +321,7 @@ export interface TetMatter {
 const MatterAction = Schema.Union([
   Schema.Struct({ stop: Schema.Literal(true) }),
   Schema.Struct({ decision: Schema.Literals(["accept", "decline"]) }),
+  Schema.Struct({ dismiss: Schema.Literal(true) }),
   Schema.Struct({ addToChats: Schema.Literal(true) }),
   Schema.Struct({
     text: Schema.String,
@@ -1420,7 +1423,7 @@ export class NostrekaTetClient {
     } catch (error) {
       if (
         draft.pendingMatter &&
-        "decision" in payload &&
+        ("decision" in payload || "dismiss" in payload) &&
         isTetCallError(error) &&
         error.status === 409
       ) {
@@ -1433,7 +1436,9 @@ export class NostrekaTetClient {
         );
         if (
           card &&
-          (card.state !== "approval" || (card.request && card.request.id !== pending.requestId))
+          ("dismiss" in payload
+            ? card.request?.id !== pending.requestId
+            : card.state !== "approval" || (card.request && card.request.id !== pending.requestId))
         ) {
           await this.discardMatterAction(key, pending).catch(() => undefined);
           return;
