@@ -1,6 +1,9 @@
 import type { ComputerManagement } from "./computerManagement";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { environmentPresentations } from "../state/presentation";
 import { useSavedRemoteConnection } from "../state/use-remote-environment-registry";
 import { nostrekaConnectSession } from "./connectSession";
 import { isNostrekaRemoteUrl } from "./hostRouter";
@@ -16,6 +19,21 @@ export function useConnectSession() {
 export function useIsConnectHost(environmentId: EnvironmentId): boolean {
   const connection = useSavedRemoteConnection(environmentId);
   return connection !== null && isNostrekaRemoteUrl(connection.httpBaseUrl);
+}
+
+const noPresentation = Atom.make(null);
+
+/** The Connect host that transcribes for this environment, or null when it doesn't offer it here. */
+export function useDictationHost(environmentId: EnvironmentId | null) {
+  const { authorizedHosts } = useConnectSession();
+  const environment = useAtomValue(
+    environmentId === null
+      ? noPresentation
+      : environmentPresentations.presentationAtom(environmentId),
+  );
+  if (environment?.serverConfig?.environment.capabilities.dictationChoice !== true) return null;
+  const host = authorizedHosts.find((row) => row.environmentId === environmentId);
+  return host?.dictation === true ? host : null;
 }
 
 export function useComputerRead<T>(

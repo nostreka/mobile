@@ -127,7 +127,7 @@ export type VoiceInputControllerDependencies = {
   readonly releaseRecording: () => Promise<void>;
   readonly deleteRecording: (uri: string) => void;
   /** Keep a recording whose transcription failed so the next start retries it without recording again. */
-  readonly retryFailedRecording?: boolean;
+  readonly retryFailedRecording?: boolean | (() => boolean);
   /**
    * Optional cleanup of the transcript before insertion. Returning null skips it for this
    * recording; a failure falls back to the raw transcript.
@@ -405,6 +405,16 @@ export class VoiceInputController {
     return this.state;
   }
 
+  /** A failed recording is waiting; the next start sends it again. */
+  get hasFailedRecording(): boolean {
+    return this.retryRecording !== null;
+  }
+
+  private keepsFailedRecording(): boolean {
+    const keep = this.dependencies.retryFailedRecording;
+    return typeof keep === "function" ? keep() : keep === true;
+  }
+
   async start(): Promise<void> {
     if (this.state.phase !== "idle" && this.state.phase !== "error") return;
     const initiatingDraft = this.dependencies.readDraft();
@@ -454,10 +464,23 @@ export class VoiceInputController {
         await this.finishRecording(true, this.recordingUri);
         return;
       }
-      const transcriber = this.recordingHandler ? null : this.dependencies.getTranscriber();
+      let transcriber = this.recordingHandler ? null : this.dependencies.getTranscriber();
       if (!transcriber && !this.recordingHandler) {
         this.setError(msg("Voice transcription is not available."), null, "unavailable");
         return;
+      }
+
+      if (transcriber?.check) {
+        let checked: boolean | VoiceTranscriber;
+        try {
+          checked = await transcriber.check({ signal: abortController.signal });
+        } catch (error) {
+          if (this.isCurrent(operationToken)) this.setFailure(preparationFailure(error), "retry");
+          return;
+        }
+        if (!this.isCurrent(operationToken)) return;
+        if (checked === false) return this.cancel();
+        if (checked !== true) transcriber = checked;
       }
 
       const permission = await this.dependencies.requestPermission();
@@ -473,9 +496,10 @@ export class VoiceInputController {
       }
 
       try {
-        if (transcriber)
+        const chosen = transcriber;
+        if (chosen)
           this.transcription = await runTranscriptionOperation(() =>
-            transcriber.prepare({ signal: abortController.signal }),
+            chosen.prepare({ signal: abortController.signal }),
           );
       } catch (error) {
         if (this.isCurrent(operationToken)) this.setFailure(preparationFailure(error), "retry");
@@ -693,7 +717,7 @@ export class VoiceInputController {
       } catch (error) {
         if (this.isCurrent(operationToken)) {
           if (
-            this.dependencies.retryFailedRecording &&
+            this.keepsFailedRecording() &&
             errorCode(error) !== "preparation-failed" &&
             !this.liveTranscription &&
             !transcription.streaming &&

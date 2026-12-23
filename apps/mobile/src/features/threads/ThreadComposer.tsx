@@ -149,6 +149,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
@@ -530,6 +531,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
     ownerKey: composerDraftKey,
+    environmentId: props.environmentId,
     recordingHandler:
       acceptsAudio && rawAudioEnabled
         ? (uri, { signal }) =>
@@ -632,8 +634,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         floating={!showsCommandMenu}
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
+        action={voiceInput.errorAction}
         onDismiss={voiceInput.cancel}
       />
+    ) : voiceInput.notice ? (
+      <ComposerDictationNotice floating={!showsCommandMenu} notice={voiceInput.notice} />
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
@@ -1007,7 +1012,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 />
               ) : null}
               {showDictationLevel ? (
-                <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
+                <ComposerDictationLevelPill
+                  audioLevels={voiceInput.audioLevels}
+                  secondsLeft={voiceInput.secondsLeft}
+                />
               ) : null}
             </View>
           </ComposerPopoverAnchor>

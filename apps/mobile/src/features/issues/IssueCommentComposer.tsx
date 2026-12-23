@@ -32,6 +32,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
   VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
@@ -86,6 +87,7 @@ export function IssueCommentComposer(props: {
   );
   const voiceInput = useVoiceInputController({
     ownerKey: props.ownerKey,
+    environmentId: props.environmentId,
     label: props.label,
     readDraftMessage: () => registry.get(draftAtom).body,
     selection,
@@ -266,7 +268,10 @@ export function IssueCommentComposer(props: {
       <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
         {dictationLevelFloats ? (
           <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-2">
-            <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
+            <ComposerDictationLevelPill
+              audioLevels={voiceInput.audioLevels}
+              secondsLeft={voiceInput.secondsLeft}
+            />
           </View>
         ) : null}
         <ComposerSurface
@@ -296,8 +301,10 @@ export function IssueCommentComposer(props: {
               <ComposerDictationError
                 error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
                 code={voiceInput.state.errorCode}
+                action={voiceInput.errorAction}
                 onDismiss={voiceInput.cancel}
               />
+              <ComposerDictationNotice notice={voiceInput.notice} />
               {props.audiences ? (
                 <View>
                   <View className="px-3.5 pt-3 pb-1">

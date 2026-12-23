@@ -13,6 +13,7 @@ import type { ComputerManagement } from "../../nostreka/computerManagement";
 import { UsageScreen } from "../usage/UsageRouteScreen";
 import { ComputerPage, Field } from "./computerSettings";
 import { SettingsSection } from "./components/SettingsSection";
+import { ComputerDictation } from "./ComputerDictation";
 import { ComputerProviders } from "./ComputerProviders";
 import { ComputerStorage } from "./ComputerStorage";
 import { ComputerTools } from "./ComputerTools";
@@ -22,6 +23,7 @@ const services = {
   usage: "getUsageLimits",
   tools: "tools.agentMcpServers",
   storage: "server.getDatabaseStorage",
+  dictation: "dictation.state",
 } as const;
 type Page = keyof typeof services;
 type Action = (panel: ComputerManagement) => Promise<void>;
@@ -40,6 +42,7 @@ export function ComputerSettingsRouteScreen({
     usage: gt`Limits & usage`,
     tools: gt`MCP & Tools`,
     storage: gt`Threads & storage`,
+    dictation: gt`Dictation`,
   };
   const title = page ? titles[page] : (computer?.name ?? gt`Computer settings`);
   const notice = interrupted ? (
@@ -273,6 +276,8 @@ function Connected({
         />
       ) : page === "tools" ? (
         <ComputerTools panel={panel} onInterrupted={onInterrupted} />
+      ) : page === "dictation" ? (
+        <ComputerDictation panel={panel} />
       ) : (
         <ComputerStorage panel={panel} />
       )}

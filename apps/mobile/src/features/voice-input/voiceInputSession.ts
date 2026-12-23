@@ -6,15 +6,35 @@ import {
   type VoiceRecordingHandler,
   type VoiceInputPhase,
   type VoiceInputState,
+  type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 
 import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
 
 const VOICE_METERING_INTERVAL_MS = 80;
+/** Long enough to read once the text is in the draft. */
+const NOTICE_MS = 10_000;
 const NO_SPEECH_NOTE_MS = 2_500;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
+
+export type ComputerVoice = {
+  readonly hostId: string;
+  readonly name: string;
+  readonly transcriber: VoiceTranscriber;
+  /** What the computer would transcribe with now, or null while it can't. */
+  readonly readEngine: (options: { readonly signal: AbortSignal }) => Promise<string | null>;
+  readonly maxSeconds: number;
+  readonly openSetup: () => void;
+};
+
+/** Tells once where dictation goes when it first leaves the phone for this computer and engine. */
+export type VoiceDestinationNotice = {
+  readonly key: string;
+  readonly computer: string;
+  readonly engine: string;
+};
 
 export type VoiceInputTarget = {
   readonly ownerKey: string;
@@ -27,6 +47,8 @@ export type VoiceInputTarget = {
   readonly readResetGeneration?: (() => number) | undefined;
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
   readonly recordingHandler?: VoiceRecordingHandler | null;
+  /** The conversation's own computer transcribes, whatever the phone's voice settings say. */
+  readonly computer?: ComputerVoice | null;
 };
 
 export type VoiceInputSnapshot = {
@@ -40,6 +62,12 @@ export type VoiceInputSnapshot = {
   /** The draft already held text when this recording began, so its meter must not cover it. */
   readonly draftHadText: boolean;
   readonly rawAudio: boolean;
+  readonly usesComputer: boolean;
+  /** Seconds until a computer's length limit ends the recording. */
+  readonly secondsLeft: number | null;
+  /** The failed recording is still on the phone and can be sent again. */
+  readonly keepsRecording: boolean;
+  readonly notice: VoiceDestinationNotice | null;
 };
 
 export type VoiceRecordingSample = {
@@ -56,8 +84,12 @@ export type VoiceInputSessionDependencies = Omit<
   | "onStateChange"
   | "getRecordingHandler"
   | "canStart"
+  | "retryFailedRecording"
 > & {
-  readonly canStart: (rawAudio: boolean) => boolean;
+  readonly canStart: (destination: "raw-audio" | "computer" | "phone") => boolean;
+  /** Notices shown before, by key. */
+  readonly noticeSeen: (key: string) => boolean;
+  readonly rememberNotice: (key: string) => void;
   /** Reads the live recorder, or null when it is not capturing. */
   readonly sampleRecording: () => VoiceRecordingSample | null;
   /** Levels change every metering tick, so they bypass React state. */
@@ -116,18 +148,29 @@ export class VoiceInputSession {
     pendingSendOwnerKey: null,
     draftHadText: false,
     rawAudio: false,
+    usesComputer: false,
+    secondsLeft: null,
+    keepsRecording: false,
+    notice: null,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
   private releaseKeepAwake: (() => void) | null = null;
   private meteringInterval: ReturnType<typeof setInterval> | null = null;
+  private held = false;
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(dependencies: VoiceInputSessionDependencies) {
     this.dependencies = dependencies;
     this.controller = new VoiceInputController({
       ...dependencies,
-      canStart: () => dependencies.canStart(this.snapshot.rawAudio),
+      canStart: () => dependencies.canStart(this.destination),
+      getTranscriber: () =>
+        this.target?.computer
+          ? this.computerTranscriber(this.target.computer)
+          : dependencies.getTranscriber(),
+      retryFailedRecording: () => this.destination === "computer",
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
       onStateChange: (state) => this.handleStateChange(state),
       waitForDraft: (signal) => this.target?.waitForDraft?.(signal),
@@ -187,6 +230,71 @@ export class VoiceInputSession {
     };
   }
 
+  private get destination() {
+    if (this.target?.recordingHandler) return "raw-audio";
+    return this.target?.computer ? "computer" : "phone";
+  }
+
+  /** The phone steps in where the computer can't transcribe. Only when neither can is setup opened. */
+  private computerTranscriber(computer: ComputerVoice): VoiceTranscriber {
+    return {
+      prepare: (options) => computer.transcriber.prepare(options),
+      check: async (options) => {
+        const { target } = this;
+        const answer = await computer.readEngine(options).then(
+          (engine) => ({ engine }),
+          (error: unknown) => ({ error }),
+        );
+        if (!target || this.target !== target || options.signal.aborted) return false;
+        if ("engine" in answer && answer.engine !== null) {
+          const { engine } = answer;
+          const key = `${computer.hostId}:${engine}`;
+          if (!this.dependencies.noticeSeen(key))
+            this.publish({ ...this.snapshot, notice: { key, computer: computer.name, engine } });
+          return true;
+        }
+        const phone = this.dependencies.canStart("phone")
+          ? this.dependencies.getTranscriber()
+          : null;
+        if (phone) {
+          this.target = { ...target, computer: null };
+          this.publish({ ...this.snapshot, usesComputer: false });
+          return phone;
+        }
+        if ("error" in answer) throw answer.error;
+        computer.openSetup();
+        return false;
+      },
+    };
+  }
+
+  dismissNotice(): void {
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = undefined;
+    if (this.snapshot.notice) this.publish({ ...this.snapshot, notice: null });
+  }
+
+  /** The recording just started lasts only as long as the finger stays down. */
+  hold(): void {
+    this.held = capturesAudio(this.controller.currentState.phase);
+  }
+
+  /** Safe to call whenever the finger may be gone. A recording started with a tap goes on. */
+  endHold(): void {
+    if (!this.held) return;
+    this.held = false;
+    // Released before the microphone was on: nothing was said yet.
+    if (this.controller.currentState.phase === "preparing") this.controller.cancel();
+    else void this.controller.stop();
+  }
+
+  /** What was dictated for a computer is sent; the microphone stops either way. */
+  appMovedToBackground(): Promise<void> | void {
+    return this.destination === "computer" && this.controller.currentState.phase === "recording"
+      ? this.controller.stop()
+      : this.controller.appMovedToBackground();
+  }
+
   get ownerKey(): string | null {
     return this.target?.ownerKey ?? null;
   }
@@ -208,6 +316,7 @@ export class VoiceInputSession {
 
   setOwnerFocused(ownerKey: string, focused: boolean): void {
     // A draft the user left never sends on its own; its transcript still lands in it.
+    if (!focused && this.ownerKey === ownerKey) this.endHold();
     const dropsSend = !focused && this.pendingSend?.ownerKey === ownerKey;
     if (dropsSend) this.pendingSend = null;
     if (this.snapshot.focusedOwners.has(ownerKey) === focused && !dropsSend) return;
@@ -261,8 +370,11 @@ export class VoiceInputSession {
 
   start(target: VoiceInputTarget): Promise<void> {
     const rawAudio = Boolean(target.recordingHandler);
-    if (!this.dependencies.canStart(rawAudio)) return Promise.resolve();
+    const usesComputer = !rawAudio && Boolean(target.computer);
+    if (!this.dependencies.canStart(rawAudio ? "raw-audio" : usesComputer ? "computer" : "phone"))
+      return Promise.resolve();
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
+    this.dismissNotice();
     this.pendingSend = null;
     this.transcript = null;
     this.target = target;
@@ -271,6 +383,7 @@ export class VoiceInputSession {
     this.publish({
       ...this.snapshot,
       rawAudio,
+      usesComputer,
       draftHadText: (draft?.text.trim().length ?? 0) > 0,
     });
     return this.controller.start();
@@ -278,6 +391,7 @@ export class VoiceInputSession {
 
   dispose(): void {
     clearTimeout(this.silenceTimer);
+    clearTimeout(this.noticeTimer);
     this.pendingSend = null;
     this.controller.dispose();
     this.stopRecordingActivity();
@@ -290,6 +404,14 @@ export class VoiceInputSession {
       this.silenceTimer = undefined;
     }
     const previousPhase = this.snapshot.state.phase;
+    if (!capturesAudio(state.phase)) this.held = false;
+    const { notice } = this.snapshot;
+    if (notice && state.phase === "transcribing") this.dependencies.rememberNotice(notice.key);
+    const delivered = previousPhase === "transcribing" || previousPhase === "post-processing";
+    if (notice && state.phase === "idle" && delivered) {
+      clearTimeout(this.noticeTimer);
+      this.noticeTimer = setTimeout(() => this.dismissNotice(), NOTICE_MS);
+    }
     let elapsedSeconds = this.snapshot.elapsedSeconds;
     if (state.phase !== previousPhase) {
       if (previousPhase === "recording") this.stopRecordingActivity();
@@ -312,6 +434,10 @@ export class VoiceInputSession {
       ...this.snapshot,
       state,
       rawAudio: Boolean(this.target?.recordingHandler),
+      usesComputer: this.destination === "computer",
+      secondsLeft: null,
+      keepsRecording: this.controller.hasFailedRecording,
+      notice: state.phase === "idle" && !delivered ? null : notice,
       ownerKey: this.ownerKey,
       label: this.label,
       elapsedSeconds,
@@ -348,7 +474,10 @@ export class VoiceInputSession {
 
     const elapsedSeconds = Math.max(0, Math.floor(sample.durationMillis / 1_000));
     if (elapsedSeconds !== this.snapshot.elapsedSeconds) {
-      this.publish({ ...this.snapshot, elapsedSeconds });
+      const limit = this.destination === "computer" ? this.target?.computer?.maxSeconds : undefined;
+      const secondsLeft = limit === undefined ? null : Math.max(0, limit - elapsedSeconds);
+      this.publish({ ...this.snapshot, elapsedSeconds, secondsLeft });
+      if (secondsLeft === 0) void this.controller.stop();
     }
   }
 

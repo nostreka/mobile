@@ -50,6 +50,8 @@ function createSession(
   const session = new VoiceInputSession({
     recorder,
     canStart: () => true,
+    noticeSeen: () => true,
+    rememberNotice: () => {},
     getTranscriber: () => ({ prepare }),
     requestPermission: async () => ({ granted: true, canAskAgain: true }),
     configureRecording: async () => {},
@@ -483,4 +485,40 @@ describe("global voice input", () => {
       vi.useRealTimers();
     }
   });
+});
+
+it("ends a held recording when its composer loses the screen, but not a tapped one", async () => {
+  resetVoiceInputGlobalsForTests();
+  const { session } = createSession();
+  let draft = "";
+  const target: VoiceInputTarget = {
+    ...createVoiceInputTarget(
+      "thread",
+      () => draft,
+      (text) => {
+        draft = text;
+      },
+      () => ({ start: draft.length, end: draft.length }),
+    ),
+    label: "Thread",
+  };
+  session.setOwnerFocused("thread", true);
+  await session.start(target);
+  session.endHold();
+  session.setOwnerFocused("thread", false);
+  expect(session.getSnapshot().state.phase).toBe("recording");
+  await session.controller.stop();
+
+  session.setOwnerFocused("thread", true);
+  const starting = session.start(target);
+  session.hold();
+  await starting;
+  session.setOwnerFocused("thread", false);
+  await vi.waitFor(() => expect(draft).toBe("spoken text spoken text"));
+
+  const released = session.start(target);
+  session.hold();
+  session.endHold();
+  await released;
+  expect(session.getSnapshot().state.phase).toBe("idle");
 });

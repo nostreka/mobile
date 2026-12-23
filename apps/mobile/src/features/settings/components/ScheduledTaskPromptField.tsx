@@ -7,6 +7,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
   VoiceWaveform,
 } from "../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../voice-input/useVoiceInputController";
@@ -43,7 +44,10 @@ export function ScheduledTaskPromptField(props: {
       <View className="flex-row items-end">
         {dictationLevelFloats ? (
           <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-1">
-            <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+            <ComposerDictationLevelPill
+              audioLevels={voice.audioLevels}
+              secondsLeft={voice.secondsLeft}
+            />
           </View>
         ) : null}
         <View className="min-w-0 flex-1">
@@ -90,8 +94,10 @@ export function ScheduledTaskPromptField(props: {
       <ComposerDictationError
         error={phase === "error" ? voice.state.error : null}
         code={voice.state.errorCode}
+        action={voice.errorAction}
         onDismiss={voice.cancel}
       />
+      <ComposerDictationNotice notice={voice.notice} />
     </View>
   );
 }

@@ -82,6 +82,8 @@ export interface AuthorizedConnectHost {
   readonly path: "direct" | "relay" | null;
   /** Set while Connect refuses to relay; `until` is null when it gave no time. */
   readonly relayLimit: { readonly until: number | null } | null;
+  /** Whether the computer takes dictation from this person, as it said when last connected. */
+  readonly dictation: boolean;
 }
 
 export interface AuthorizedTetGrant {
@@ -389,6 +391,7 @@ export class NostrekaConnectSession {
   readonly #management = new Map<string, RegisteredRouteSlot & { abort: AbortController }>();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #hostPaths = new Map<string, "direct" | "relay">();
+  #dictationHosts = new Set<string>();
   #relayLimits = new Map<string, { readonly until: number | null }>();
   #registeredHostSlots = new Map<string, RegisteredRouteSlot>();
   #registeredTetSlot: RegisteredRouteSlot | null = null;
@@ -1158,6 +1161,8 @@ export class NostrekaConnectSession {
           name: client.name,
         });
         this.#hostTokens.set(route.host, randomId());
+        if (client.dictation) this.#dictationHosts.add(route.host);
+        else this.#dictationHosts.delete(route.host);
         if (changed) {
           void this.#persistActiveProfile();
         }
@@ -1343,6 +1348,7 @@ export class NostrekaConnectSession {
         wsBaseUrl,
         online: route.mode === "control",
         ...this.#hostConnection(route.host),
+        dictation: this.#dictationHosts.has(route.host),
       });
 
       if (environmentId !== null) {
@@ -1560,6 +1566,7 @@ export class NostrekaConnectSession {
     this.#activeClient = retain;
     this.#activeRoutes.clear();
     this.#hostPaths.clear();
+    this.#dictationHosts.clear();
     this.#relayLimits.clear();
     this.#registeredHostSlots.clear();
     this.#registeredTetSlot = null;

@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts";
 import { useMessages, useGT } from "gt-react-native";
 import { useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Platform, View } from "react-native";
@@ -24,11 +25,13 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
 } from "../features/voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../features/voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../features/voice-input/voiceInputPresentation";
 import type { ComposerMediaSource } from "../lib/composerImages";
 import { nostrekaTetClient as tet } from "./tetClient";
+import { useConnectSession } from "./useConnectSession";
 
 /** The thread composer's layout and controls, on Tet's own draft and queue. */
 export function TetComposer({
@@ -75,9 +78,12 @@ export function TetComposer({
     true,
   );
   const name = "Tet";
+  // Tet lives on one computer, so that one transcribes what is said to it.
+  const home = useConnectSession().tetGrant?.homeEnvironmentId;
   const voice = useVoiceInputController({
     ownerKey: "tet",
     label: name,
+    environmentId: home ? EnvironmentId.make(home) : null,
     readDraftMessage: () => tet.getDraft().text,
     readResetGeneration: tet.draftResets,
     selection,
@@ -123,7 +129,10 @@ export function TetComposer({
     >
       {recording || voice.state.phase === "transcribing" ? (
         <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-2">
-          <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+          <ComposerDictationLevelPill
+            audioLevels={voice.audioLevels}
+            secondsLeft={voice.secondsLeft}
+          />
         </View>
       ) : null}
       <ComposerSurface
@@ -138,8 +147,10 @@ export function TetComposer({
         <ComposerDictationError
           error={voice.state.phase === "error" ? voice.state.error : null}
           code={voice.state.errorCode}
+          action={voice.errorAction}
           onDismiss={voice.cancel}
         />
+        <ComposerDictationNotice notice={voice.notice} />
         {attachments.length ? (
           <View className="px-[14px] pb-2.5 pt-2">
             <ComposerAttachmentStrip

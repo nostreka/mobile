@@ -21,7 +21,10 @@ import {
   VoiceTranscriptionError,
 } from "@t3tools/client-runtime/voice-input";
 import { FetchHttpClient, type HttpClient } from "effect/http";
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import {
+  connectionCatalogDisplayUrl,
+  type PreparedConnection,
+} from "@t3tools/client-runtime/connection";
 import { effectiveSpeechLanguage } from "@t3tools/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -42,8 +45,14 @@ const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAliv
 const choice = Atom.make<VoiceGrant | null | undefined>(undefined).pipe(Atom.keepAlive);
 export const voiceGrantAtom = Atom.make((get) => {
   const chosen = get(choice);
-  if (chosen !== undefined) return chosen;
-  return AsyncResult.getOrElse(get(storedGrant), () => null);
+  const grant = chosen !== undefined ? chosen : AsyncResult.getOrElse(get(storedGrant), () => null);
+  if (!grant) return null;
+  // Connect refuses this route, so such a choice only ever failed.
+  const environment = get(
+    environmentPresentations.presentationAtom(grant.destination.environmentId),
+  );
+  const url = environment?.entry && connectionCatalogDisplayUrl(environment.entry);
+  return url && isNostrekaRemoteUrl(url) ? null : grant;
 });
 
 let choiceRevision = 0;
