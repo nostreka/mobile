@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { CLOUD_SPEECH_PROVIDER_NAMES, type CloudSpeechProvider } from "@t3tools/contracts";
 import { formatBytes } from "@t3tools/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
 import { useGT, useLocale } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
 import { View } from "react-native";
@@ -16,7 +15,7 @@ import type {
 } from "../../nostreka/computerManagement";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { localVoiceTranscriberAtom } from "../voice-input/VoiceInputProvider";
+import { dictatesOnPhoneAtom, localVoiceTranscriberAtom } from "../voice-input/VoiceInputProvider";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { Field, LinkRow, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
@@ -283,8 +282,8 @@ function OnThisPhone() {
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const save = useAtomCommand(saveMobilePreferences);
-  if (!AsyncResult.isSuccess(preferences)) return null;
-  const dictateOnPhone = preferences.value.dictateOnPhone === true;
+  const dictateOnPhone = useAtomValue(dictatesOnPhoneAtom);
+  if (dictateOnPhone === null) return null;
   if (!dictateOnPhone && (transcriber === null || transcriber === "checking")) return null;
   return (
     <SettingsSection>

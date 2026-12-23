@@ -13416,6 +13416,16 @@
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " transkribiert das mit ",
+    ["provider"],
+    ". Du kannst das in den Spracheinstellungen ändern."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " transkribiert das mit dem lokalen Modell. Du kannst das in den Spracheinstellungen ändern."
+  ],
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "5609160185fd6322": [
     "gefragt",
@@ -15316,7 +15326,7 @@
   "99fd261fcb7684f5": "Fertige Aufnahmen an diese Umgebung senden.",
   "a4089cecb64c06a1": "Umgebung verwenden",
   "7ae96fed09390685": "Der Computer der Unterhaltung",
-  "9a89bd516b9e6bcc": "Er nutzt das Modell oder den Dienst aus seinen Einstellungen. Bietet ein Computer das nicht an, transkribiert dieses Gerät.",
+  "9761cfb9a32f9342": "Der Computer transkribiert, wenn Diktieren dort eingerichtet und er erreichbar ist, sonst übernimmt es dieses Gerät.",
   "11cdf67770eaf8dc": "Zuvor ausgewählte Umgebung",
   "411a5450a08ffdb7": "Manche wirken sich auf deine Threads und Rechner aus, also rechne mit Ecken und Kanten.",
   "377416e96b12f79d": "In dieser Umgebung nicht verfügbar",

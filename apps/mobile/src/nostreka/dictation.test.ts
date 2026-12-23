@@ -8,9 +8,10 @@ import { createComputerTranscriber } from "./dictation";
 
 const host = { state: vi.fn(), transcribe: vi.fn() };
 const URI = "file:///voice.m4a";
-function dictate() {
+function dictate(phoneCanTranscribe = false) {
   const openSetup = vi.fn();
-  const phoneTranscriber = vi.fn(() => null);
+  const phoneTranscribe = vi.fn(async () => "Heard by the phone");
+  const rememberNotice = vi.fn();
   const requestPermission = vi.fn(async () => ({ granted: true, canAskAgain: true }));
   const deleteRecording = vi.fn();
   const session = new VoiceInputSession({
@@ -20,8 +21,12 @@ function dictate() {
       record: () => {},
       stop: async () => {},
     },
-    canStart: () => true,
-    getTranscriber: phoneTranscriber,
+    canStart: (destination) => destination !== "phone" || phoneCanTranscribe,
+    getTranscriber: () => ({
+      prepare: async () => ({ locale: "en", transcribe: phoneTranscribe }),
+    }),
+    noticeSeen: () => false,
+    rememberNotice,
     requestPermission,
     configureRecording: async () => {},
     releaseRecording: async () => {},
@@ -31,6 +36,10 @@ function dictate() {
     keepAwake: () => () => {},
   });
   let draft = "";
+  const transcriber = createComputerTranscriber({
+    connect: async () => host,
+    decode: async () => new Uint8Array([1, 2, 3, 4]),
+  });
   const target = {
     ...createVoiceInputTarget(
       "thread",
@@ -42,11 +51,11 @@ function dictate() {
     ),
     label: "Thread",
     computer: {
-      transcriber: createComputerTranscriber({
-        connect: async () => host,
-        decode: async () => new Uint8Array([1, 2, 3, 4]),
-        openSetup,
-      }),
+      hostId: "laptop",
+      name: "Laptop",
+      transcriber,
+      readEngine: transcriber.readEngine,
+      openSetup,
       maxSeconds: 300,
     },
   };
@@ -55,7 +64,8 @@ function dictate() {
     start: () => session.start(target),
     draft: () => draft,
     openSetup,
-    phoneTranscriber,
+    phoneTranscribe,
+    rememberNotice,
     requestPermission,
     deleteRecording,
   };
@@ -67,7 +77,7 @@ beforeEach(() => {
   host.transcribe.mockReset();
 });
 
-it("opens the computer's settings before asking for the microphone when nothing is set up there", async () => {
+it("opens the computer's settings before asking for the microphone when neither it nor the phone can transcribe", async () => {
   host.state.mockResolvedValue({ engine: null, ready: false });
   const test = dictate();
   await test.start();
@@ -76,15 +86,32 @@ it("opens the computer's settings before asking for the microphone when nothing 
   expect(test.session.getSnapshot().state.phase).toBe("idle");
 });
 
+it.each([
+  ["nothing is set up there", () => host.state.mockResolvedValue({ engine: null, ready: false })],
+  ["it can't be reached", () => host.state.mockRejectedValue(new Error("closed"))],
+])("lets the phone transcribe without a detour when %s", async (_case, arrange) => {
+  arrange();
+  const test = dictate(true);
+  await test.start();
+  expect(test.session.getSnapshot()).toMatchObject({ usesComputer: false, notice: null });
+  await test.session.controller.stop();
+  expect(test.draft()).toBe("Heard by the phone");
+  expect(test.openSetup).not.toHaveBeenCalled();
+  expect(host.transcribe).not.toHaveBeenCalled();
+});
+
 it("keeps a refused recording for another try, sends it nowhere else and then deletes it", async () => {
   host.transcribe.mockResolvedValueOnce({ problem: "rejected-key" });
   const test = dictate();
   await test.start();
+  expect(test.session.getSnapshot().notice).toMatchObject({ computer: "Laptop", engine: "openai" });
+  expect(test.rememberNotice).not.toHaveBeenCalled();
   await test.session.appMovedToBackground();
   expect(test.session.getSnapshot()).toMatchObject({
     keepsRecording: true,
     state: { phase: "error", error: "OpenAI rejected the API key." },
   });
+  expect(test.rememberNotice).toHaveBeenCalledWith("laptop:openai");
   expect(test.deleteRecording).not.toHaveBeenCalled();
 
   host.transcribe.mockResolvedValueOnce({ text: "Hello there" });
@@ -95,6 +122,6 @@ it("keeps a refused recording for another try, sends it nowhere else and then de
     [1, 2, 3, 4],
   ]);
   expect(test.requestPermission).toHaveBeenCalledOnce();
-  expect(test.phoneTranscriber).not.toHaveBeenCalled();
+  expect(test.phoneTranscribe).not.toHaveBeenCalled();
   expect(test.deleteRecording).toHaveBeenCalledWith(URI);
 });

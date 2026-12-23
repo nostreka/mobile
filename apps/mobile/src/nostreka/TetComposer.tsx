@@ -25,6 +25,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
 } from "../features/voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../features/voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../features/voice-input/voiceInputPresentation";
@@ -149,6 +150,7 @@ export function TetComposer({
           action={voice.errorAction}
           onDismiss={voice.cancel}
         />
+        <ComposerDictationNotice notice={voice.notice} />
         {attachments.length ? (
           <View className="px-[14px] pb-2.5 pt-2">
             <ComposerAttachmentStrip

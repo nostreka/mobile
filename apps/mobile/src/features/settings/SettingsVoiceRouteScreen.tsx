@@ -49,6 +49,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
   deviceMicrophoneOrder,
+  dictatesOnPhoneAtom,
   localVoiceTranscriberAtom,
 } from "../voice-input/VoiceInputProvider";
 
@@ -243,22 +244,13 @@ export function SettingsVoiceRouteScreen() {
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const {
-    grant: storedGrant,
-    environments: allEnvironments,
-    isReady,
-    grantEnvironment: storedEnvironment,
-  } = useGrantEnvironment();
+  const { grant, environments: allEnvironments, isReady, grantEnvironment } = useGrantEnvironment();
   // Connect carries no audio for this list's choices. Those computers transcribe their own conversations.
-  const isConnect = (environment: EnvironmentPresentation) =>
-    environment.displayUrl !== null && isNostrekaRemoteUrl(environment.displayUrl);
-  const environments = allEnvironments.filter((environment) => !isConnect(environment));
-  const connectGrant = storedEnvironment !== undefined && isConnect(storedEnvironment);
-  const grant = connectGrant ? null : storedGrant;
-  const grantEnvironment = connectGrant ? undefined : storedEnvironment;
+  const environments = allEnvironments.filter(
+    ({ displayUrl }) => displayUrl === null || !isNostrekaRemoteUrl(displayUrl),
+  );
   const connected = useConnectSession().authorizedHosts.length > 0 && hasEnvironmentVoiceCapture;
-  const dictateOnPhone =
-    AsyncResult.isSuccess(preferences) && preferences.value.dictateOnPhone === true;
+  const dictateOnPhone = useAtomValue(dictatesOnPhoneAtom);
   // An environment whose cloud sheet is open; it may not hold the grant yet.
   const [cloudSheet, setCloudSheet] = useState<EnvironmentId | null>(null);
   // A sheet whose environment lost cloud transcription is gone, so its pending choice is too.
@@ -314,8 +306,8 @@ export function SettingsVoiceRouteScreen() {
           {connected ? (
             <ListChoiceRow
               label={gt`The conversation’s computer`}
-              description={gt`It uses the model or service chosen in that computer’s settings. Where a computer doesn’t offer this, this device transcribes.`}
-              selected={!grant && !sheetEnvironment && !dictateOnPhone}
+              description={gt`The computer transcribes when dictation is set up and it can be reached, and otherwise this device does.`}
+              selected={!grant && !sheetEnvironment && dictateOnPhone === false}
               onPress={() => {
                 setCloudSheet(null);
                 saveDestination(null, m);
@@ -326,7 +318,7 @@ export function SettingsVoiceRouteScreen() {
           <ListChoiceRow
             label={gt`This device`}
             description={gt`Audio stays on this device and is transcribed here.`}
-            selected={!grant && !sheetEnvironment && (!connected || dictateOnPhone)}
+            selected={!grant && !sheetEnvironment && (!connected || dictateOnPhone === true)}
             separated={connected}
             onPress={() => {
               setCloudSheet(null);

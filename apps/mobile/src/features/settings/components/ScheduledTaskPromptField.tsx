@@ -7,6 +7,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
   VoiceWaveform,
 } from "../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../voice-input/useVoiceInputController";
@@ -96,6 +97,7 @@ export function ScheduledTaskPromptField(props: {
         action={voice.errorAction}
         onDismiss={voice.cancel}
       />
+      <ComposerDictationNotice notice={voice.notice} />
     </View>
   );
 }

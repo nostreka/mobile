@@ -13376,6 +13376,16 @@
   "7b24d6356be51736": "Iniciar dictado",
   "6cd19936ba9f9f89": "Reintentar dictado",
   "136e886dfbe5951a": "La grabadora de voz no está lista. Inténtalo de nuevo.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " transcribe esto con ",
+    ["provider"],
+    ". Puedes cambiarlo en los ajustes de voz."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " transcribe esto con su modelo local. Puedes cambiarlo en los ajustes de voz."
+  ],
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
   "5609160185fd6322": [
     "preguntó",
@@ -15270,7 +15280,7 @@
   "99fd261fcb7684f5": "Envía las grabaciones terminadas a este entorno.",
   "a4089cecb64c06a1": "Usar entorno",
   "7ae96fed09390685": "El ordenador de la conversación",
-  "9a89bd516b9e6bcc": "Usa el modelo o servicio elegido en los ajustes de ese ordenador. Si un ordenador no lo ofrece, transcribe este dispositivo.",
+  "9761cfb9a32f9342": "El ordenador transcribe cuando el dictado está configurado y se puede acceder a él; si no, lo hace este dispositivo.",
   "11cdf67770eaf8dc": "Entorno seleccionado anteriormente",
   "411a5450a08ffdb7": "Algunas actúan sobre tus hilos y máquinas, así que espera algún que otro fallo.",
   "377416e96b12f79d": "No disponible en este entorno",

@@ -13366,6 +13366,16 @@
   "7b24d6356be51736": "Iniciar ditado",
   "6cd19936ba9f9f89": "Tentar o ditado novamente",
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " transcreve isto com ",
+    ["provider"],
+    ". Você pode mudar isso nos ajustes de voz."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " transcreve isto com o modelo local. Você pode mudar isso nos ajustes de voz."
+  ],
   "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
   "5609160185fd6322": [
     "perguntou",
@@ -15248,7 +15258,7 @@
   "99fd261fcb7684f5": "Envia as gravações concluídas a este ambiente.",
   "a4089cecb64c06a1": "Usar ambiente",
   "7ae96fed09390685": "O computador da conversa",
-  "9a89bd516b9e6bcc": "Ele usa o modelo ou serviço escolhido nos ajustes desse computador. Se um computador não oferecer isso, este dispositivo transcreve.",
+  "9761cfb9a32f9342": "O computador transcreve quando o ditado está configurado e ele pode ser acessado; caso contrário, este dispositivo transcreve.",
   "11cdf67770eaf8dc": "Ambiente selecionado anteriormente",
   "411a5450a08ffdb7": "Alguns agem sobre suas threads e máquinas, então espere algumas arestas.",
   "377416e96b12f79d": "Não disponível neste ambiente",

@@ -13,9 +13,28 @@ import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voic
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
 
 const VOICE_METERING_INTERVAL_MS = 80;
+/** Long enough to read once the text is in the draft. */
+const NOTICE_MS = 10_000;
 const NO_SPEECH_NOTE_MS = 2_500;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0);
+
+export type ComputerVoice = {
+  readonly hostId: string;
+  readonly name: string;
+  readonly transcriber: VoiceTranscriber;
+  /** What the computer would transcribe with now, or null while it can't. */
+  readonly readEngine: (options: { readonly signal: AbortSignal }) => Promise<string | null>;
+  readonly maxSeconds: number;
+  readonly openSetup: () => void;
+};
+
+/** Tells once where dictation goes when it first leaves the phone for this computer and engine. */
+export type VoiceDestinationNotice = {
+  readonly key: string;
+  readonly computer: string;
+  readonly engine: string;
+};
 
 export type VoiceInputTarget = {
   readonly ownerKey: string;
@@ -29,10 +48,7 @@ export type VoiceInputTarget = {
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
   readonly recordingHandler?: VoiceRecordingHandler | null;
   /** The conversation's own computer transcribes, whatever the phone's voice settings say. */
-  readonly computer?: {
-    readonly transcriber: VoiceTranscriber;
-    readonly maxSeconds: number;
-  } | null;
+  readonly computer?: ComputerVoice | null;
 };
 
 export type VoiceInputSnapshot = {
@@ -51,6 +67,7 @@ export type VoiceInputSnapshot = {
   readonly secondsLeft: number | null;
   /** The failed recording is still on the phone and can be sent again. */
   readonly keepsRecording: boolean;
+  readonly notice: VoiceDestinationNotice | null;
 };
 
 export type VoiceRecordingSample = {
@@ -70,6 +87,9 @@ export type VoiceInputSessionDependencies = Omit<
   | "retryFailedRecording"
 > & {
   readonly canStart: (destination: "raw-audio" | "computer" | "phone") => boolean;
+  /** Notices shown before, by key. */
+  readonly noticeSeen: (key: string) => boolean;
+  readonly rememberNotice: (key: string) => void;
   /** Reads the live recorder, or null when it is not capturing. */
   readonly sampleRecording: () => VoiceRecordingSample | null;
   /** Levels change every metering tick, so they bypass React state. */
@@ -131,11 +151,13 @@ export class VoiceInputSession {
     usesComputer: false,
     secondsLeft: null,
     keepsRecording: false,
+    notice: null,
   };
   private readonly listeners = new Set<() => void>();
   private audioLevels = SILENT_LEVELS;
   private releaseKeepAwake: (() => void) | null = null;
   private meteringInterval: ReturnType<typeof setInterval> | null = null;
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(dependencies: VoiceInputSessionDependencies) {
@@ -143,7 +165,10 @@ export class VoiceInputSession {
     this.controller = new VoiceInputController({
       ...dependencies,
       canStart: () => dependencies.canStart(this.destination),
-      getTranscriber: () => this.target?.computer?.transcriber ?? dependencies.getTranscriber(),
+      getTranscriber: () =>
+        this.target?.computer
+          ? this.computerTranscriber(this.target.computer)
+          : dependencies.getTranscriber(),
       retryFailedRecording: () => this.destination === "computer",
       getRecordingHandler: () => this.target?.recordingHandler ?? null,
       onStateChange: (state) => this.handleStateChange(state),
@@ -207,6 +232,45 @@ export class VoiceInputSession {
   private get destination() {
     if (this.target?.recordingHandler) return "raw-audio";
     return this.target?.computer ? "computer" : "phone";
+  }
+
+  /** The phone steps in where the computer can't transcribe. Only when neither can is setup opened. */
+  private computerTranscriber(computer: ComputerVoice): VoiceTranscriber {
+    return {
+      prepare: (options) => computer.transcriber.prepare(options),
+      check: async (options) => {
+        const { target } = this;
+        const answer = await computer.readEngine(options).then(
+          (engine) => ({ engine }),
+          (error: unknown) => ({ error }),
+        );
+        if (!target || this.target !== target || options.signal.aborted) return false;
+        if ("engine" in answer && answer.engine !== null) {
+          const { engine } = answer;
+          const key = `${computer.hostId}:${engine}`;
+          if (!this.dependencies.noticeSeen(key))
+            this.publish({ ...this.snapshot, notice: { key, computer: computer.name, engine } });
+          return true;
+        }
+        const phone = this.dependencies.canStart("phone")
+          ? this.dependencies.getTranscriber()
+          : null;
+        if (phone) {
+          this.target = { ...target, computer: null };
+          this.publish({ ...this.snapshot, usesComputer: false });
+          return phone;
+        }
+        if ("error" in answer) throw answer.error;
+        computer.openSetup();
+        return false;
+      },
+    };
+  }
+
+  dismissNotice(): void {
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = undefined;
+    if (this.snapshot.notice) this.publish({ ...this.snapshot, notice: null });
   }
 
   /** What was dictated for a computer is sent; the microphone stops either way. */
@@ -294,6 +358,7 @@ export class VoiceInputSession {
     if (!this.dependencies.canStart(rawAudio ? "raw-audio" : usesComputer ? "computer" : "phone"))
       return Promise.resolve();
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
+    this.dismissNotice();
     this.pendingSend = null;
     this.transcript = null;
     this.target = target;
@@ -310,6 +375,7 @@ export class VoiceInputSession {
 
   dispose(): void {
     clearTimeout(this.silenceTimer);
+    clearTimeout(this.noticeTimer);
     this.pendingSend = null;
     this.controller.dispose();
     this.stopRecordingActivity();
@@ -322,6 +388,13 @@ export class VoiceInputSession {
       this.silenceTimer = undefined;
     }
     const previousPhase = this.snapshot.state.phase;
+    const { notice } = this.snapshot;
+    if (notice && state.phase === "transcribing") this.dependencies.rememberNotice(notice.key);
+    const delivered = previousPhase === "transcribing" || previousPhase === "post-processing";
+    if (notice && state.phase === "idle" && delivered) {
+      clearTimeout(this.noticeTimer);
+      this.noticeTimer = setTimeout(() => this.dismissNotice(), NOTICE_MS);
+    }
     let elapsedSeconds = this.snapshot.elapsedSeconds;
     if (state.phase !== previousPhase) {
       if (previousPhase === "recording") this.stopRecordingActivity();
@@ -347,6 +420,7 @@ export class VoiceInputSession {
       usesComputer: this.destination === "computer",
       secondsLeft: null,
       keepsRecording: this.controller.hasFailedRecording,
+      notice: state.phase === "idle" && !delivered ? null : notice,
       ownerKey: this.ownerKey,
       label: this.label,
       elapsedSeconds,

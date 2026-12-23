@@ -3,7 +3,7 @@ import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { chooseVoiceDestination, voiceGrantAtom, voiceRouteAtom } from "./voiceDestination";
-import { readVoiceGrant } from "./voiceGrantStorage";
+import { readThisDeviceChoice, readVoiceGrant } from "./voiceGrantStorage";
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn<() => Promise<string | null>>(async () => null),
@@ -20,6 +20,9 @@ vi.mock("expo/fetch", () => ({ fetch: mocks.fetch }));
 vi.mock("expo-file-system", () => ({
   Paths: { document: "file:///app/" },
   File: class {
+    get exists() {
+      return mocks.markerRead() !== undefined;
+    }
     textSync = mocks.markerRead;
     writeSync = mocks.markerWrite;
     write(id: string) {
@@ -229,4 +232,11 @@ it("keeps local as the default and never reuses consent for an offline or resele
     unmount();
     appAtomRegistry.reset();
   }
+});
+
+it("tells a person who chose This device from one who never chose", async () => {
+  mocks.markerRead.mockReturnValue("");
+  expect(await readThisDeviceChoice()).toBe(true);
+  mocks.markerRead.mockReturnValue(undefined as never);
+  expect(await readThisDeviceChoice()).toBe(false);
 });

@@ -26,6 +26,17 @@ export async function readVoiceGrant() {
   }
 }
 
+/** Choosing "This device" leaves the marker empty. Someone who never chose has no marker. */
+export async function readThisDeviceChoice() {
+  await whenProtectedDataAvailable();
+  try {
+    const marker = markerFile();
+    return marker.exists && marker.textSync() === "";
+  } catch {
+    return true;
+  }
+}
+
 export function writeVoiceGrant(grant: VoiceGrant | null) {
   try {
     markerFile().writeSync(grant?.id ?? "");

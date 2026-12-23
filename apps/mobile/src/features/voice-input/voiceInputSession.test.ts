@@ -50,6 +50,8 @@ function createSession(
   const session = new VoiceInputSession({
     recorder,
     canStart: () => true,
+    noticeSeen: () => true,
+    rememberNotice: () => {},
     getTranscriber: () => ({ prepare }),
     requestPermission: async () => ({ granted: true, canAskAgain: true }),
     configureRecording: async () => {},

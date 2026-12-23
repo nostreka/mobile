@@ -13421,6 +13421,16 @@
   "7b24d6356be51736": "Démarrer la dictée",
   "6cd19936ba9f9f89": "Relancer la dictée",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " transcrit ceci avec ",
+    ["provider"],
+    ". Vous pouvez modifier ce choix dans les réglages de la voix."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " transcrit ceci avec son modèle local. Vous pouvez modifier ce choix dans les réglages de la voix."
+  ],
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "5609160185fd6322": [
     "question posée",
@@ -15317,7 +15327,7 @@
   "99fd261fcb7684f5": "Envoie les enregistrements terminés à cet environnement.",
   "a4089cecb64c06a1": "Utiliser l’environnement",
   "7ae96fed09390685": "L’ordinateur de la conversation",
-  "9a89bd516b9e6bcc": "Il utilise le modèle ou le service choisi dans ses réglages. Si un ordinateur ne le propose pas, cet appareil transcrit.",
+  "9761cfb9a32f9342": "L’ordinateur transcrit quand la dictée y est configurée et qu’il est joignable, sinon cet appareil s’en charge.",
   "11cdf67770eaf8dc": "Environnement sélectionné précédemment",
   "411a5450a08ffdb7": "Certaines agissent sur vos fils et vos machines : attendez-vous à quelques imperfections.",
   "377416e96b12f79d": "Non disponible dans cet environnement",

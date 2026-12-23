@@ -13164,6 +13164,16 @@
   "7b24d6356be51736": "Start dictation",
   "6cd19936ba9f9f89": "Retry dictation",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " transcribes this with ",
+    ["provider"],
+    ". Change it in Voice settings."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " transcribes this with its local model. Change it in Voice settings."
+  ],
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "5609160185fd6322": [
     "asked",
@@ -15017,7 +15027,7 @@
   "99fd261fcb7684f5": "Send finished recordings to this computer.",
   "a4089cecb64c06a1": "Use computer",
   "7ae96fed09390685": "The conversation’s computer",
-  "9a89bd516b9e6bcc": "It uses the model or service chosen in that computer’s settings. Where a computer doesn’t offer this, this device transcribes.",
+  "9761cfb9a32f9342": "The computer transcribes when dictation is set up and it can be reached, and otherwise this device does.",
   "11cdf67770eaf8dc": "Previously selected computer",
   "411a5450a08ffdb7": "Some act on your threads and computers, so expect rough edges.",
   "377416e96b12f79d": "Not available on this computer",

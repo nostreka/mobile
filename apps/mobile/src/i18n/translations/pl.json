@@ -14446,6 +14446,16 @@
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " zamienia to na tekst przez ",
+    ["provider"],
+    ". Zmienisz to w ustawieniach głosu."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " zamienia to na tekst modelem lokalnym. Zmienisz to w ustawieniach głosu."
+  ],
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "5609160185fd6322": [
     "zapytano",
@@ -16461,7 +16471,7 @@
   "99fd261fcb7684f5": "Wysyłaj ukończone nagrania do tego komputera.",
   "a4089cecb64c06a1": "Użyj komputera",
   "7ae96fed09390685": "Komputer, na którym jest rozmowa",
-  "9a89bd516b9e6bcc": "Używa modelu lub usługi wybranej w ustawieniach tego komputera. Gdy komputer tego nie oferuje, transkrybuje to urządzenie.",
+  "9761cfb9a32f9342": "Komputer transkrybuje, gdy dyktowanie jest na nim skonfigurowane i można się z nim połączyć, a w pozostałych przypadkach robi to to urządzenie.",
   "11cdf67770eaf8dc": "Wcześniej wybrany komputer",
   "411a5450a08ffdb7": "Niektóre działają na Twoich wątkach i komputerach, więc licz się z niedoróbkami.",
   "377416e96b12f79d": "Niedostępne na tym komputerze",

@@ -16,7 +16,7 @@ export function useConnectSession() {
 }
 
 /** Whether the route in use goes through Connect rather than straight to the computer. */
-export function useIsConnectHost(environmentId: EnvironmentId | null): boolean {
+export function useIsConnectHost(environmentId: EnvironmentId): boolean {
   const connection = useSavedRemoteConnection(environmentId);
   return connection !== null && isNostrekaRemoteUrl(connection.httpBaseUrl);
 }
@@ -24,7 +24,7 @@ export function useIsConnectHost(environmentId: EnvironmentId | null): boolean {
 const noPresentation = Atom.make(null);
 
 /** The Connect host that transcribes for this environment, or null when it doesn't offer it here. */
-export function useDictationHost(environmentId: EnvironmentId | null): string | null {
+export function useDictationHost(environmentId: EnvironmentId | null) {
   const { authorizedHosts } = useConnectSession();
   const environment = useAtomValue(
     environmentId === null
@@ -33,7 +33,7 @@ export function useDictationHost(environmentId: EnvironmentId | null): string | 
   );
   if (environment?.serverConfig?.environment.capabilities.dictationChoice !== true) return null;
   const host = authorizedHosts.find((row) => row.environmentId === environmentId);
-  return host?.dictation === true ? host.hostId : null;
+  return host?.dictation === true ? host : null;
 }
 
 export function useComputerRead<T>(

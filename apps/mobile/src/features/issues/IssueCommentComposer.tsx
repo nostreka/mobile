@@ -32,6 +32,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
   VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
@@ -303,6 +304,7 @@ export function IssueCommentComposer(props: {
                 action={voiceInput.errorAction}
                 onDismiss={voiceInput.cancel}
               />
+              <ComposerDictationNotice notice={voiceInput.notice} />
               {props.audiences ? (
                 <View>
                   <View className="px-3.5 pt-3 pb-1">

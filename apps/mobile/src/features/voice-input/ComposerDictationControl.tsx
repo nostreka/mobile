@@ -312,6 +312,52 @@ export function ComposerDictationError(props: {
   );
 }
 
+export type DictationNotice = {
+  readonly text: string;
+  readonly onPress: () => void;
+  readonly onDismiss: () => void;
+};
+
+/** Says where dictation goes, without holding it up. Tapping it opens the choice. */
+export function ComposerDictationNotice(props: {
+  readonly notice: DictationNotice | null;
+  readonly floating?: boolean;
+}) {
+  const gt = useGT();
+  if (!props.notice) return null;
+  return (
+    <View
+      className={cn(
+        "min-w-0 flex-row items-center gap-2 px-4 py-3",
+        props.floating && "rounded-3xl border border-border bg-card",
+      )}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLiveRegion="polite"
+        className="min-w-0 flex-1 active:opacity-70"
+        onPress={props.notice.onPress}
+      >
+        <Text className="text-sm text-foreground-muted">{props.notice.text}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityLabel={gt`Dismiss`}
+        accessibilityRole="button"
+        className="size-7 items-center justify-center active:opacity-70"
+        hitSlop={8}
+        onPress={props.notice.onDismiss}
+      >
+        <SymbolView
+          name="xmark"
+          size={12}
+          tintColorClassName="accent-icon-muted"
+          type="monochrome"
+        />
+      </Pressable>
+    </View>
+  );
+}
+
 /**
  * Single-slot dictation button: mic when idle or errored, stop while recording,
  * and a non-tappable spinner while preparing or finishing. Tap to start and stop, or hold to

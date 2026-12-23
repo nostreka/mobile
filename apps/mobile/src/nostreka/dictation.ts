@@ -8,6 +8,7 @@ import { CLOUD_SPEECH_PROVIDER_NAMES } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-react-native";
 
+import type { ComputerVoice } from "../features/voice-input/voiceInputSession";
 import { nostrekaConnectSession } from "./connectSession";
 import { nostrekaHostRouter } from "./hostRouter";
 import type { RemoteHostClient } from "./remoteClient";
@@ -16,7 +17,7 @@ import type { RemoteHostClient } from "./remoteClient";
 export const MAX_DICTATION_SECONDS = 5 * 60;
 const BYTES_PER_SECOND = 32_000;
 const MAX_BYTES = MAX_DICTATION_SECONDS * BYTES_PER_SECOND;
-const STATE_TIMEOUT_MS = 20_000;
+const STATE_TIMEOUT_MS = 10_000;
 // Longer than the computer's own limit, so its answer wins.
 const TRANSCRIBE_TIMEOUT_MS = 200_000;
 
@@ -35,11 +36,15 @@ function failure(code: VoiceTranscriptionErrorCode, message: string | Msg) {
   return new VoiceTranscriptionError({ code, ...translatableMessage(message) });
 }
 
+/** The online service behind an engine, or null for the local model. */
+export function serviceName(engine: string | null) {
+  return engine !== null && Object.hasOwn(CLOUD_SPEECH_PROVIDER_NAMES, engine)
+    ? CLOUD_SPEECH_PROVIDER_NAMES[engine as keyof typeof CLOUD_SPEECH_PROVIDER_NAMES]
+    : null;
+}
+
 function explain(problem: string | undefined, engine: string | null) {
-  const name =
-    engine !== null && Object.hasOwn(CLOUD_SPEECH_PROVIDER_NAMES, engine)
-      ? CLOUD_SPEECH_PROVIDER_NAMES[engine as keyof typeof CLOUD_SPEECH_PROVIDER_NAMES]
-      : null;
+  const name = serviceName(engine);
   switch (problem) {
     case "setup":
       return msg("Dictation isn’t set up on this computer.");
@@ -110,21 +115,17 @@ async function limited<T>(
 export function createComputerTranscriber(input: {
   readonly connect: (signal: AbortSignal) => Promise<Dictation>;
   readonly decode: (uri: string) => Promise<Uint8Array>;
-  /** Opens the computer's dictation settings. */
-  readonly openSetup: () => void;
-}): VoiceTranscriber {
+}): VoiceTranscriber & Pick<ComputerVoice, "readEngine"> {
   let engine: string | null = null;
   return {
-    async check({ signal }) {
+    async readEngine({ signal }) {
       const state = decodeState(
         await limited(STATE_TIMEOUT_MS, signal, async (stop) =>
           (await input.connect(stop)).state(stop),
         ),
       );
       engine = state.engine;
-      if (state.ready) return true;
-      input.openSetup();
-      return false;
+      return state.ready ? engine : null;
     },
     prepare: async () => ({
       locale: "auto",

@@ -149,6 +149,7 @@ import {
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
+  ComposerDictationNotice,
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
@@ -636,6 +637,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         action={voiceInput.errorAction}
         onDismiss={voiceInput.cancel}
       />
+    ) : voiceInput.notice ? (
+      <ComposerDictationNotice floating={!showsCommandMenu} notice={voiceInput.notice} />
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;

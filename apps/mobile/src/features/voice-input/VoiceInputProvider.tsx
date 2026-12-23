@@ -27,6 +27,7 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
+import { readThisDeviceChoice } from "./voiceGrantStorage";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import {
@@ -82,6 +83,16 @@ export const rawAudioChoiceAtom = Atom.make((get) => {
     : false;
 });
 
+const choseThisDevice = Atom.make(Effect.promise(readThisDeviceChoice)).pipe(Atom.keepAlive);
+/** True when the person asked for dictation to stay on this phone; null until that is known. */
+export const dictatesOnPhoneAtom = Atom.make((get): boolean | null => {
+  const preferences = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences)) return null;
+  return (
+    preferences.value.dictateOnPhone ?? AsyncResult.getOrElse(get(choseThisDevice), () => null)
+  );
+});
+
 /** Whether the conversation's computer transcribes when it offers to; false keeps audio on the phone. */
 export const computerDictationAllowedAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
@@ -89,7 +100,7 @@ export const computerDictationAllowedAtom = Atom.make((get) => {
     hasEnvironmentVoiceCapture &&
     AsyncResult.isSuccess(preferences) &&
     preferences.value.dictationEnabled !== false &&
-    preferences.value.dictateOnPhone !== true
+    get(dictatesOnPhoneAtom) === false
   );
 });
 
@@ -139,6 +150,7 @@ export const voiceInputAtom = Atom.make((get) => {
   let recordingMicrophoneOrder: ReadonlyArray<MicrophoneEntry> | null = null;
   // An app closed in the middle of a recording never got to delete it.
   try {
+    // Only expo-audio's recorder writes here. A recording kept in a draft is copied to documents.
     const recordings = new Directory(
       Paths.cache,
       Platform.OS === "android" ? "Audio" : "ExpoAudio",
@@ -195,6 +207,18 @@ export const voiceInputAtom = Atom.make((get) => {
       const transcriber = registry.get(localVoiceTranscriberAtom);
       return transcriber === "checking" ? null : transcriber;
     },
+    noticeSeen: (key) => {
+      const preferences = registry.get(mobilePreferencesAtom);
+      return (
+        AsyncResult.isSuccess(preferences) &&
+        preferences.value.dictationNoticesSeen?.includes(key) === true
+      );
+    },
+    rememberNotice: (key) =>
+      void runAtomCommand(registry, saveMobilePreferences, {
+        transform: ({ dictationNoticesSeen: seen = [] }) =>
+          seen.includes(key) ? {} : { dictationNoticesSeen: [...seen, key] },
+      }),
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
       const token = acquireAudioSession("recording");

@@ -13254,6 +13254,16 @@
   "7b24d6356be51736": "Starta diktering",
   "6cd19936ba9f9f89": "Försök diktera igen",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
+  "e628c790ff49523c": [
+    ["computer"],
+    " transkriberar det här med ",
+    ["provider"],
+    ". Du kan ändra det i röstinställningarna."
+  ],
+  "bf753b129bb9d157": [
+    ["computer"],
+    " transkriberar det här med sin lokala modell. Du kan ändra det i röstinställningarna."
+  ],
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "5609160185fd6322": [
     "frågade",
@@ -15108,7 +15118,7 @@
   "99fd261fcb7684f5": "Skicka färdiga inspelningar till den här miljön.",
   "a4089cecb64c06a1": "Använd miljö",
   "7ae96fed09390685": "Konversationens dator",
-  "9a89bd516b9e6bcc": "Den använder modellen eller tjänsten som valts i datorns inställningar. Om en dator inte erbjuder det transkriberar den här enheten.",
+  "9761cfb9a32f9342": "Datorn transkriberar när diktering är konfigurerad och den går att nå, annars gör den här enheten det.",
   "11cdf67770eaf8dc": "Tidigare vald miljö",
   "411a5450a08ffdb7": "Vissa påverkar dina trådar och datorer, så räkna med en del skavanker.",
   "377416e96b12f79d": "Inte tillgänglig i den här miljön",
