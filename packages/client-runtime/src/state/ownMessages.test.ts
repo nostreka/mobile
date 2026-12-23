@@ -9,12 +9,13 @@ import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ThreadStructure } from "./models.ts";
+import type { EnvironmentThreadShell, ThreadStructure } from "./models.ts";
 import {
   resolveRetryTarget,
   resolveRewindTargets,
   retryTurn,
   rewindThread,
+  sharesWorktree,
 } from "./ownMessages.ts";
 import { v2MessageRow, v2Now, v2Projection } from "./orchestrationV2TestFixtures.ts";
 
@@ -208,6 +209,40 @@ describe("resolveRewindTargets", () => {
         checkpoints: projection.checkpoints.map((each) => ({ ...each, status: "missing" })),
       }),
     ).toBe(false);
+  });
+});
+
+describe("sharesWorktree", () => {
+  const shell = (id: string, extra: object = {}) =>
+    ({
+      environmentId: "env",
+      id,
+      worktreePath: "/worktree",
+      lineage: { relationshipToParent: null },
+      runtime: null,
+      latestRun: null,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      pendingBackgroundTasks: [],
+      ...extra,
+    }) as unknown as EnvironmentThreadShell;
+  const subagent = { lineage: { relationshipToParent: "subagent" } };
+  const sideChat = { lineage: { relationshipToParent: null, sideChat: true } };
+
+  it.each([
+    ["no other thread", [], false],
+    ["a fork", [shell("fork")], true],
+    ["a thread elsewhere", [shell("other", { worktreePath: "/other" })], false],
+    ["an idle subagent and side chat", [shell("a", subagent), shell("b", sideChat)], false],
+    ["a running subagent", [shell("a", { ...subagent, latestRun: { status: "running" } })], true],
+    ["a side chat that asks", [shell("b", { ...sideChat, hasPendingApprovals: true })], true],
+    [
+      "a subagent with a background command",
+      [shell("a", { ...subagent, pendingBackgroundTasks: [{ taskId: "task" }] })],
+      true,
+    ],
+  ])("%s", (_, others, expected) => {
+    expect(sharesWorktree(shell("thread"), [shell("thread"), ...others])).toBe(expected);
   });
 });
 

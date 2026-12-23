@@ -25,7 +25,12 @@ import type {
   StartThreadTurnInput,
 } from "../operations/index.ts";
 import { withoutVoiceReferences } from "../userMessage.ts";
-import type { EnvironmentThreadShell, ThreadStructure, ThreadStructureRuntime } from "./models.ts";
+import {
+  type EnvironmentThreadShell,
+  type ThreadStructure,
+  type ThreadStructureRuntime,
+  threadRuntimeIsActive,
+} from "./models.ts";
 import { type AtomCommandResult, squashAtomCommandFailure } from "./runtime.ts";
 import { deriveThreadStructureRuntime } from "./threadExecution.ts";
 import { shouldRetryThreadOutboxDelivery } from "./threadOutbox.ts";
@@ -309,6 +314,13 @@ export function resolveRewindTargets(projection: Projection): ReadonlyMap<Messag
   return targets;
 }
 
+const isWorking = (thread: EnvironmentThreadShell) =>
+  threadRuntimeIsActive(thread.runtime) ||
+  UNFINISHED_RUN_STATUSES.has(thread.latestRun?.status ?? "") ||
+  thread.hasPendingApprovals ||
+  thread.hasPendingUserInput ||
+  thread.pendingBackgroundTasks.length > 0;
+
 /** Another thread works in the same folder, so the host will not put its files back. */
 export function sharesWorktree(
   thread: Pick<EnvironmentThreadShell, "environmentId" | "id" | "worktreePath">,
@@ -319,9 +331,9 @@ export function sharesWorktree(
       other.environmentId === thread.environmentId &&
       other.id !== thread.id &&
       other.worktreePath === thread.worktreePath &&
-      // The host allows these two while they are idle, and says so when it does not.
-      other.lineage.relationshipToParent !== "subagent" &&
-      other.lineage.sideChat !== true,
+      // The host allows these two while they are idle.
+      ((other.lineage.relationshipToParent !== "subagent" && other.lineage.sideChat !== true) ||
+        isWorking(other)),
   );
 }
 
