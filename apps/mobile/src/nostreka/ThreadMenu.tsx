@@ -22,6 +22,7 @@ import { useCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useLandscapeColors } from "./Landscape";
+import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
 import { isTetConflict, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 import { useIsPersonalThread, useThreadSpaces } from "./useReading";
 
@@ -114,7 +115,19 @@ function useThreadMenu({
   );
   // A subagent's thread follows its parent.
   const own = thread.lineage.relationshipToParent !== "subagent";
-  const items: AppBarMenuItem[] = [...triage];
+  const commands = thread.pendingBackgroundTasks.filter((task) =>
+    isOwnBackgroundCommand(task, threadId),
+  );
+  const items: AppBarMenuItem[] = [];
+  if (commands.length > 0 && !masked) {
+    items.push({
+      id: "background-commands",
+      title: gt`Background commands (${{ count: commands.length }})`,
+      icon: "terminal",
+      onPress: () => navigation.navigate("ThreadBackgroundWork", { environmentId, threadId }),
+    });
+  }
+  items.push(...triage);
   if (operate && own && !masked) {
     items.push({
       id: "rename",
