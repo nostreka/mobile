@@ -6,6 +6,7 @@ import { Atom } from "effect/reactivity";
 import { environmentPresentations } from "../state/presentation";
 import { useSavedRemoteConnection } from "../state/use-remote-environment-registry";
 import { nostrekaConnectSession } from "./connectSession";
+import { lastTetHostAtom, tetDictationHosts } from "./dictation";
 import { isNostrekaRemoteUrl } from "./hostRouter";
 
 const subscribe = (notify: () => void) => nostrekaConnectSession.subscribe(notify);
@@ -34,6 +35,26 @@ export function useDictationHost(environmentId: EnvironmentId | null) {
   if (environment?.serverConfig?.environment.capabilities.dictationChoice !== true) return null;
   const host = authorizedHosts.find((row) => row.environmentId === environmentId);
   return host?.dictation === true ? host : null;
+}
+
+const setUpAtom = Atom.make((get) =>
+  // A string, so the message box renders again only when the list changes.
+  [...get(environmentPresentations.presentationsAtom)]
+    .filter(
+      ([, { serverConfig }]) =>
+        serverConfig?.environment.capabilities.dictationChoice === true &&
+        serverConfig.settings.dictationEngine != null,
+    )
+    .map(([id]) => id)
+    .join(" "),
+);
+
+/** The person's own computers that can transcribe what they say to Tet, best first. */
+export function useTetDictationHosts(home: string | null) {
+  const { authorizedHosts } = useConnectSession();
+  const setUp = useAtomValue(setUpAtom);
+  const last = useAtomValue(lastTetHostAtom);
+  return tetDictationHosts(authorizedHosts, setUp.split(" "), home, last);
 }
 
 export function useComputerRead<T>(
