@@ -79,22 +79,24 @@ export const LINK_ACCESS_CHOICES: ReadonlyArray<{
   {
     access: "approval-required",
     label: msg("Supervised"),
-    description: msg("Ask before commands and file changes."),
+    description: msg("Agents ask before sensitive actions."),
   },
   {
     access: "auto-accept-edits",
     label: msg("Auto-accept edits"),
-    description: msg("Auto-approve edits, ask before other actions."),
+    description: msg("Agents edit files without asking."),
   },
   {
     access: "auto",
     label: msg("Auto"),
-    description: msg("Supported providers approve routine actions; others still ask."),
+    description: msg("The computer approves safe actions and asks about the rest."),
   },
   {
     access: "full-access",
     label: msg("Full access"),
-    description: msg("Allow commands and edits without prompts."),
+    description: msg(
+      "Agents can run any command and change any file your account can, without asking.",
+    ),
   },
 ];
 

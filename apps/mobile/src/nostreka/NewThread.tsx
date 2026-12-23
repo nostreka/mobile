@@ -50,12 +50,15 @@ import {
   retargetNewTaskDraft,
   scheduleUnusedComposerAttachmentCleanup,
   setComposerDraftText,
+  updateComposerDraftSettings,
   useComposerDraft,
 } from "../state/use-composer-drafts";
 import { ComputerPicker } from "./ComputerPicker";
 import { ConversationContext } from "./conversationContext";
 import { ConversationHeader } from "./ConversationHeader";
 import { useLandscapeColors } from "./Landscape";
+import { DraftPermissions } from "./DraftPermissions";
+import { pickerStyle } from "./pickerStyle";
 import { draftDestination } from "./shell";
 import { nostrekaTetClient } from "./tetClient";
 import { useReading, useThreadSpaces } from "./useReading";
@@ -99,18 +102,6 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
     </View>
   );
 }
-
-const pickerStyle = {
-  paddingHorizontal: 14,
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 8,
-  minHeight: 44,
-  justifyContent: "center",
-  borderRadius: 23,
-  borderWidth: 1,
-  flexShrink: 1,
-} as const;
 
 export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const [metadata] = useState(makeTurnCommandMetadata);
@@ -236,9 +227,18 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     ) : null;
   const pickers = (
     <View style={{ gap: 8, marginBottom: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         {computerPicker}
         {spacePicker}
+        {mode ? (
+          <DraftPermissions
+            mode={mode}
+            model={model}
+            config={config}
+            disabled={sending || !loaded}
+            onChange={(runtimeMode) => updateComposerDraftSettings(draftKey, { runtimeMode })}
+          />
+        ) : null}
       </View>
       {!hosts.length ? (
         <Pressable
