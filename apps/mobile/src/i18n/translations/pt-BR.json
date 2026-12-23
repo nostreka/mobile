@@ -12161,6 +12161,8 @@
   "dfabc4c20ab78d41": "Nenhuma licença corresponde a essa pesquisa.",
   "3cb585534932b731": "Este aviso de licença não está disponível.",
   "df2361ee48971150": "Código-fonte do projeto",
+  "528662092f59a7f0": "Escolha um projeto com o filtro acima para gerenciar o nome, os checkouts e a remoção dele.",
+  "7e4852900c796281": "Este projeto não tem checkout nos ambientes conectados selecionados. Altere o filtro acima.",
   "29a061fbe49d10e2": "Falha ao atualizar o projeto",
   "968bcc4426330d6d": "Esta conexão não pode mais alterá-lo.",
   "0a024541e6199e37": ["Falha ao atualizar \"", ["project"], "\""],
@@ -12172,7 +12174,6 @@
   "728196a992e71c49": "Remover este projeto de todos os lugares",
   "d179fae673996bf1": "Exclui a entrada do projeto e as threads dela. Os arquivos no disco não são afetados.",
   "f6847180c0cc3391": ["Remover o checkout ", ["path"]],
-  "82c158f932fbb0db": "Escolha um projeto com o filtro acima para gerenciar o nome, os checkouts e a remoção dele.",
   "4614a422f1430cd7": "Nome",
   "89c5ab924f851b78": "Remover checkout",
   "e127a4080352792f": "Conecte para carregar os modelos",
@@ -12652,10 +12653,6 @@
   "c8167d85aa7c6334": "Não foi possível trocar de projeto",
   "37f13f7bf80e0cb6": "Não foi possível atualizar a reserva do conteúdo compartilhado.",
   "65981672e5826f72": "Não foi possível carregar os rascunhos salvos. Tente novamente.",
-  "cf13d3cec58613fb": "Nenhum projeto",
-  "f2114d3e53c54952": "Iniciar uma tarefa sem projeto",
-  "7299e21472c048ce": "Nenhum projeto correspondente",
-  "d99c1065f27bc4be": "Tente outro nome de projeto ou caminho de workspace.",
   "bb83060b761c8f25": "Sempre permitir",
   "bf587ec07350b1ba": "Sempre permitir nesta sessão",
   "53ba69bbc26f9ad6": "Permitir nesta conversa",
@@ -12737,9 +12734,9 @@
   "3731005840e1f431": "Parar agente",
   "80391d61ed9e0839": "Retomar thread",
   "c19358bac32e58e8": "Esta conexão não pode controlar esta tarefa. Você ainda pode editar seu rascunho.",
+  "c197dcc48c60c3c4": "Seu prompt foi mantido no rascunho do projeto.",
   "9c285087ff3b7120": "Editar tarefa",
   "2269639b96d04225": "Não foi possível iniciar a tarefa",
-  "63163a401eaea6cc": "Seu prompt foi mantido no rascunho do projeto.",
   "ad38faa02e661207": "Turno parado; o agente ainda está encerrando",
   "2340ea100bf80a50": "Turno parado; o processo do agente continuou em execução",
   "411fb2e2b165a38c": [
@@ -14574,6 +14571,7 @@
   "0e70b238665d35f3": "Adicionar arquivos",
   "3dfd033571ab96a9": "Enviar fotos",
   "6e3d04009c3db4c5": "Enviar arquivos",
+  "96f7af84a1c5fd09": "Projetos",
   "88e9bcc48e0e7c11": "Filtrar arquivos",
   "0e1bec1135993af8": "Conflito de sincronização",
   "ebe2fff8a6e26f9b": "Comparar",
@@ -15265,7 +15263,6 @@
       }
     ]
   ],
-  "a516193290005bc5": "Este projeto não tem checkout nos ambientes conectados selecionados. Altere o filtro acima.",
   "dd7c26c634c88ee9": "Selecione um ambiente conectado.",
   "e89ccc323ff11c25": "Selecione um projeto com checkout em um ambiente conectado.",
   "cdd4f8b741121e08": "Use o filtro acima para selecionar um ambiente conectado.",
@@ -15297,6 +15294,7 @@
   "074c7bf745b814f3": ["Vincular ", ["target"], " a este ambiente"],
   "7a1ad91e423240bb": "Escolher máquina…",
   "6aea3a915b01739c": "Vincule uma máquina que este app não conhece pelo endereço https ou Tailscale dela.",
+  "7e33bc7f825a154a": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "2fef4c4be597fff4": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquela máquina, onde pode ser revogado.",
   "d9147bdf11f2d362": "Este app não pode confirmar que esta é uma das suas máquinas. O código de pareamento que você colar será enviado para lá.",
   "5a36771a833564fc": [
@@ -15316,7 +15314,6 @@
     ". O agente pode usar esse vínculo como está; altere o acesso em Configurações → Ambientes."
   ],
   "7f026dd78b65ef90": "Crie um link em uma máquina: Configurações → Compartilhamento e acesso → Clientes autorizados → Criar link e cole o código aqui.",
-  "96b91cc979f51c85": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "799fd3557bbad3c3": "Os apps MCP precisam de uma conexão direta com este ambiente.",
   "f42734c2061f1300": [
     "O app ",

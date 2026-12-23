@@ -488,10 +488,7 @@ function LinkRequestSheet(props: {
               ))}
             </SettingsSection>
             <Text className="font-sans text-xs text-foreground-muted">
-              <T>
-                An agent here never gets more there than its own mode here either. Threads it starts
-                there cannot change that computer's own threads, projects or settings.
-              </T>
+              {gt`An agent here never gets more there than its own mode here either. Threads it starts there cannot change that computer's own threads, projects or settings.`}
             </Text>
           </>
         )}

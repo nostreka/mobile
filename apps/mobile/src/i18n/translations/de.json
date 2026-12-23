@@ -12202,6 +12202,8 @@
   "dfabc4c20ab78d41": "Keine Lizenzen entsprechen dieser Suche.",
   "3cb585534932b731": "Dieser Lizenzhinweis ist nicht verfügbar.",
   "df2361ee48971150": "Projektquelle",
+  "528662092f59a7f0": "Wähle mit dem Filter oben ein Projekt, um Name, Checkouts und Entfernen zu verwalten.",
+  "7e4852900c796281": "Dieses Projekt hat keinen Checkout in den ausgewählten verbundenen Umgebungen. Ändere den Filter oben.",
   "29a061fbe49d10e2": "Projekt konnte nicht aktualisiert werden",
   "968bcc4426330d6d": "Diese Verbindung kann es nicht mehr ändern.",
   "0a024541e6199e37": ["„", ["project"], "“ konnte nicht aktualisiert werden"],
@@ -12213,7 +12215,6 @@
   "728196a992e71c49": "Dieses Projekt überall entfernen",
   "d179fae673996bf1": "Löscht den Projekteintrag und seine Threads. Dateien auf der Festplatte bleiben unberührt.",
   "f6847180c0cc3391": ["Checkout ", ["path"], " entfernen"],
-  "82c158f932fbb0db": "Wähle mit dem Filter oben ein Projekt, um Name, Checkouts und Entfernen zu verwalten.",
   "4614a422f1430cd7": "Name",
   "89c5ab924f851b78": "Checkout entfernen",
   "e127a4080352792f": "Verbinden, um Modelle zu laden",
@@ -12694,10 +12695,6 @@
   "c8167d85aa7c6334": "Projekt konnte nicht gewechselt werden",
   "37f13f7bf80e0cb6": "Die Reservierung der geteilten Inhalte konnte nicht aktualisiert werden.",
   "65981672e5826f72": "Gespeicherte Entwürfe konnten nicht geladen werden. Versuch es erneut.",
-  "cf13d3cec58613fb": "Kein Projekt",
-  "f2114d3e53c54952": "Aufgabe ohne Projekt starten",
-  "7299e21472c048ce": "Keine passenden Projekte",
-  "d99c1065f27bc4be": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
   "bb83060b761c8f25": "Immer erlauben",
   "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
   "53ba69bbc26f9ad6": "Für diesen Thread erlauben",
@@ -12786,9 +12783,9 @@
   "3731005840e1f431": "Agent stoppen",
   "80391d61ed9e0839": "Thread fortsetzen",
   "c19358bac32e58e8": "Diese Verbindung kann diese Aufgabe nicht steuern. Du kannst deinen Entwurf weiterhin bearbeiten.",
+  "c197dcc48c60c3c4": "Dein Prompt wurde im Projektentwurf behalten.",
   "9c285087ff3b7120": "Aufgabe bearbeiten",
   "2269639b96d04225": "Aufgabe konnte nicht gestartet werden",
-  "63163a401eaea6cc": "Dein Prompt wurde im Projektentwurf behalten.",
   "ad38faa02e661207": "Runde gestoppt; der Agent wird noch beendet",
   "2340ea100bf80a50": "Runde gestoppt; der Agentenprozess läuft weiter",
   "411fb2e2b165a38c": [
@@ -14627,6 +14624,7 @@
   "0e70b238665d35f3": "Dateien hinzufügen",
   "3dfd033571ab96a9": "Fotos hochladen",
   "6e3d04009c3db4c5": "Dateien hochladen",
+  "96f7af84a1c5fd09": "Projekte",
   "88e9bcc48e0e7c11": "Dateien filtern",
   "0e1bec1135993af8": "Synchronisierungskonflikt",
   "ebe2fff8a6e26f9b": "Vergleichen",
@@ -15333,7 +15331,6 @@
       }
     ]
   ],
-  "a516193290005bc5": "Dieses Projekt hat keinen Checkout in den ausgewählten verbundenen Umgebungen. Ändere den Filter oben.",
   "dd7c26c634c88ee9": "Wähle eine verbundene Umgebung.",
   "e89ccc323ff11c25": "Wähle ein Projekt mit einem Checkout in einer verbundenen Umgebung.",
   "cdd4f8b741121e08": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
@@ -15365,6 +15362,7 @@
   "074c7bf745b814f3": [["target"], " mit dieser Umgebung verknüpfen"],
   "7a1ad91e423240bb": "Rechner wählen…",
   "6aea3a915b01739c": "Verknüpfe einen Rechner, den diese App nicht kennt, über seine https- oder Tailscale-Adresse.",
+  "7e33bc7f825a154a": "Ein Agent von hier bekommt dort ebenfalls nie mehr als seinen eigenen Modus hier. Threads, die er dort startet, können die eigenen Threads, Projekte oder Einstellungen dieser Umgebung nicht ändern.",
   "2fef4c4be597fff4": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Rechners und kann dort widerrufen werden.",
   "d9147bdf11f2d362": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
   "5a36771a833564fc": [
@@ -15384,7 +15382,6 @@
     " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Umgebungen."
   ],
   "7f026dd78b65ef90": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge dann seinen Code hier ein.",
-  "96b91cc979f51c85": "Ein Agent von hier bekommt dort ebenfalls nie mehr als seinen eigenen Modus hier. Threads, die er dort startet, können die eigenen Threads, Projekte oder Einstellungen dieser Umgebung nicht ändern.",
   "799fd3557bbad3c3": "MCP-Apps benötigen eine direkte Verbindung zu dieser Umgebung.",
   "f42734c2061f1300": [
     "Die App ",

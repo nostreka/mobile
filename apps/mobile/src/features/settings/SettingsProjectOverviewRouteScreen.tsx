@@ -102,14 +102,11 @@ export function SettingsProjectOverviewRouteScreen() {
       >
         {selectedProjectKey === null ? (
           <Text className="px-2 text-base text-foreground-muted">
-            <T>Choose a project with the filter above to manage its name, checkouts and removal.</T>
+            {gt`Choose a project with the filter above to manage its name, checkouts and removal.`}
           </Text>
         ) : !group || members.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
-            <T>
-              This project has no checkout on the selected connected computers. Change the filter
-              above.
-            </T>
+            {gt`This project has no checkout on the selected connected computers. Change the filter above.`}
           </Text>
         ) : (
           <ProjectOverviewContent

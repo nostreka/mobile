@@ -12180,6 +12180,8 @@
   "dfabc4c20ab78d41": "Ninguna licencia coincide con esa búsqueda.",
   "3cb585534932b731": "Este aviso de licencia no está disponible.",
   "df2361ee48971150": "Código fuente del proyecto",
+  "528662092f59a7f0": "Elige un proyecto con el filtro de arriba para gestionar su nombre, sus checkouts y su eliminación.",
+  "7e4852900c796281": "Este proyecto no tiene checkout en los entornos conectados seleccionados. Cambia el filtro de arriba.",
   "29a061fbe49d10e2": "No se pudo actualizar el proyecto",
   "968bcc4426330d6d": "Esta conexión ya no puede cambiarlo.",
   "0a024541e6199e37": ["No se pudo actualizar \"", ["project"], "\""],
@@ -12191,7 +12193,6 @@
   "728196a992e71c49": "Quitar este proyecto en todas partes",
   "d179fae673996bf1": "Elimina la entrada del proyecto y sus hilos. No se tocan los archivos en disco.",
   "f6847180c0cc3391": ["Quitar el checkout ", ["path"]],
-  "82c158f932fbb0db": "Elige un proyecto con el filtro de arriba para gestionar su nombre, sus checkouts y su eliminación.",
   "4614a422f1430cd7": "Nombre",
   "89c5ab924f851b78": "Quitar checkout",
   "e127a4080352792f": "Conéctate para cargar los modelos",
@@ -12670,10 +12671,6 @@
   "c8167d85aa7c6334": "No se pudo cambiar de proyecto",
   "37f13f7bf80e0cb6": "No se pudo actualizar la reserva del contenido compartido.",
   "65981672e5826f72": "No se pudieron cargar los borradores guardados. Inténtalo de nuevo.",
-  "cf13d3cec58613fb": "Sin proyecto",
-  "f2114d3e53c54952": "Iniciar una tarea sin proyecto",
-  "7299e21472c048ce": "No hay proyectos coincidentes",
-  "d99c1065f27bc4be": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
   "bb83060b761c8f25": "Permitir siempre",
   "bf587ec07350b1ba": "Permitir siempre en esta sesión",
   "53ba69bbc26f9ad6": "Permitir en este hilo",
@@ -12752,9 +12749,9 @@
   "3731005840e1f431": "Detener agente",
   "80391d61ed9e0839": "Reanudar hilo",
   "c19358bac32e58e8": "Esta conexión no puede controlar esta tarea. Aún puedes editar tu borrador.",
+  "c197dcc48c60c3c4": "Tu prompt se conservó en el borrador del proyecto.",
   "9c285087ff3b7120": "Editar tarea",
   "2269639b96d04225": "No se pudo iniciar la tarea",
-  "63163a401eaea6cc": "Tu prompt se conservó en el borrador del proyecto.",
   "ad38faa02e661207": "Turno detenido; el agente aún se está cerrando",
   "2340ea100bf80a50": "Turno detenido; el proceso del agente siguió ejecutándose",
   "411fb2e2b165a38c": [
@@ -14584,6 +14581,7 @@
   "0e70b238665d35f3": "Añadir archivos",
   "3dfd033571ab96a9": "Subir fotos",
   "6e3d04009c3db4c5": "Subir archivos",
+  "96f7af84a1c5fd09": "Proyectos",
   "88e9bcc48e0e7c11": "Filtrar archivos",
   "0e1bec1135993af8": "Conflicto de sincronización",
   "ebe2fff8a6e26f9b": "Comparar",
@@ -15287,7 +15285,6 @@
       }
     ]
   ],
-  "a516193290005bc5": "Este proyecto no tiene checkout en los entornos conectados seleccionados. Cambia el filtro de arriba.",
   "dd7c26c634c88ee9": "Selecciona un entorno conectado.",
   "e89ccc323ff11c25": "Selecciona un proyecto con un checkout en un entorno conectado.",
   "cdd4f8b741121e08": "Usa el filtro de arriba para seleccionar un entorno conectado.",
@@ -15319,6 +15316,7 @@
   "074c7bf745b814f3": ["Vincular ", ["target"], " a este entorno"],
   "7a1ad91e423240bb": "Elegir máquina…",
   "6aea3a915b01739c": "Vincula una máquina que esta app no conoce mediante su dirección https o de Tailscale.",
+  "7e33bc7f825a154a": "Un agente de aquí tampoco tiene allí nunca más acceso que su propio modo aquí. Los hilos que inicia allí no pueden cambiar los hilos, proyectos ni ajustes propios de ese entorno.",
   "2fef4c4be597fff4": "Así los agentes de aquí podrán iniciar hilos allí, enviarles mensajes y esperarlos. Aparece en Clientes autorizados, en Compartir y acceso de esa máquina, donde se puede revocar.",
   "d9147bdf11f2d362": "Esta app no puede confirmar que sea una de tus máquinas. El código de emparejamiento que pegues se envía allí.",
   "5a36771a833564fc": [
@@ -15338,7 +15336,6 @@
     ". El agente puede usar ese vínculo tal cual; cambia su acceso en Ajustes → Entornos."
   ],
   "7f026dd78b65ef90": "Crea un enlace en una máquina: Ajustes → Compartir y acceso → Clientes autorizados → Crear enlace, y pega aquí su código.",
-  "96b91cc979f51c85": "Un agente de aquí tampoco tiene allí nunca más acceso que su propio modo aquí. Los hilos que inicia allí no pueden cambiar los hilos, proyectos ni ajustes propios de ese entorno.",
   "799fd3557bbad3c3": "Las aplicaciones MCP necesitan una conexión directa a este entorno.",
   "f42734c2061f1300": [
     "La app ",
