@@ -111,16 +111,18 @@ export function FleetConfirmation(props: { onSuccess: () => void; onCancel: () =
   const gt = useGT();
   return (
     <Modal visible presentationStyle="pageSheet" onRequestClose={props.onCancel}>
-      <SafeAreaView className="flex-1 bg-sheet">
-        <View className="gap-4 px-5 pt-6">
-          <AppText
-            accessibilityRole="header"
-            textRole="headline"
-            className="text-center font-t3-semibold"
-          >{gt`Refresh Fleet access`}</AppText>
-          <Confirmation {...props} />
-        </View>
-      </SafeAreaView>
+      <View className="flex-1 bg-sheet">
+        <SafeAreaView>
+          <View className="gap-4 px-5 pt-6">
+            <AppText
+              accessibilityRole="header"
+              textRole="headline"
+              className="text-center font-t3-semibold"
+            >{gt`Refresh Fleet access`}</AppText>
+            <Confirmation {...props} />
+          </View>
+        </SafeAreaView>
+      </View>
     </Modal>
   );
 }
