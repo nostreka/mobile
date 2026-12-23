@@ -1127,7 +1127,7 @@ function ThreadDetailBody(
     queuedCount > 0 ||
     agentsSegment !== null ||
     (pro && devicePreviewCount > 0) ||
-    (pro && browserTabCount > 0);
+    browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const quietVisibleTurnItems = useQuietVisibleTurnItems(
     selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null,
@@ -2063,7 +2063,7 @@ function ThreadDetailBody(
                         : null
                     }
                     browserPreview={
-                      pro && browserTabCount > 0
+                      browserTabCount > 0
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                         : null
                     }

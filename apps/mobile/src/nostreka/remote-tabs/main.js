@@ -983,15 +983,16 @@ view.addEventListener("pointerup", (e) => {
 });
 // A held finger has no menu here yet, and it must not press what lies under it.
 const HOLD_MS = 500;
+// When the last touch began, or 0 after a mouse. WebKit on iOS calls the click of a tap a mouse's.
 let touched = 0;
 view.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "touch") touched = e.timeStamp;
+  touched = e.pointerType === "touch" ? e.timeStamp : 0;
 });
 view.addEventListener("contextmenu", (e) => {
   if (e.target !== editor.el) e.preventDefault();
 });
 view.addEventListener("click", (e) => {
-  if (!canPoint() || e.pointerType !== "touch" || e.target === editor.el) return;
+  if (!canPoint() || !touched || e.target === editor.el) return;
   track(e);
   const target = aim();
   if (!target?.field && e.timeStamp - touched > HOLD_MS) return;
@@ -1009,7 +1010,7 @@ async function explain() {
   if (hit?.blocked && (hit.card || hit.login)) report(label("private"), true);
 }
 view.addEventListener("dblclick", (e) => {
-  if (!canPoint() || e.button !== 0 || e.target === editor.el || e.pointerType === "touch") return;
+  if (!canPoint() || e.button !== 0 || e.target === editor.el || touched) return;
   const { x, v } = surface.location(e);
   const target = surface.target(x, v);
   const rich = target?.rich || exact?.rich;
