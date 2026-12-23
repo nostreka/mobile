@@ -15002,6 +15002,18 @@
   "214e2299ce62da2b": "Cet ordinateur ne propose pas la dictée.",
   "3b21ccc1f9542304": "Impossible de joindre cet ordinateur. Vérifiez la connexion et réessayez.",
   "82be09efad33cd39": "Cet enregistrement est trop long. Vous pouvez dicter jusqu’à 5 minutes à la fois.",
+  "7b6e57f918c86e40": [
+    "Choisissez un ou plusieurs teams ",
+    ["tracker"],
+    " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans le premier, sauf si vous leur indiquez une autre destination."
+  ],
+  "a2e06a314ece9226": [
+    "Choisissez un ou plusieurs projects ",
+    ["tracker"],
+    " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans le premier, sauf si vous leur indiquez une autre destination."
+  ],
+  "22cedacf442405d0": ["team ", ["tracker"], " pour ", ["project"]],
+  "bdbd6d9943ad7d01": ["project ", ["tracker"], " pour ", ["project"]],
   "67d2a63f7e9cb961": "En cours d’exécution",
   "c51632ecd6bb3923": "En attente de son fil",
   "0564703736dd0c4e": "Jamais exécutée",

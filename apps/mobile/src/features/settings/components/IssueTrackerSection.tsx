@@ -1,3 +1,5 @@
+import { resolveProjectTitle } from "../../../i18n/projectTitle";
+import { trackerScopeMenuTitle } from "../../../nostreka/issueTrackerCopy";
 import {
   boundIssueTrackerScopes,
   issueTrackerBindInput,
@@ -273,6 +275,7 @@ export function IssueTrackerProjectRows(props: {
   readonly disabled: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { environmentId, tracker } = props;
   const bind = useAtomCommand(issueTrackerEnvironment.bindProject, {
     label: `bind project to ${tracker.displayName}`,
@@ -315,7 +318,7 @@ export function IssueTrackerProjectRows(props: {
     return (
       <Menu
         key={project.id}
-        title={gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`}
+        title={trackerScopeMenuTitle(tracker, resolveProjectTitle(project, m), m)}
         actions={[
           {
             id: UNBOUND,
@@ -334,7 +337,7 @@ export function IssueTrackerProjectRows(props: {
       >
         <SettingsRow
           icon="folder"
-          label={project.title}
+          label={resolveProjectTitle(project, m)}
           valuePosition="trailing"
           value={
             value.length === 0

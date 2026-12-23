@@ -14811,6 +14811,18 @@
   "214e2299ce62da2b": "Den här datorn erbjuder inte diktering.",
   "3b21ccc1f9542304": "Det gick inte att nå den här datorn. Kontrollera anslutningen och försök igen.",
   "82be09efad33cd39": "Inspelningen är för lång. Du kan diktera upp till 5 minuter åt gången.",
+  "7b6e57f918c86e40": [
+    "Välj en eller flera team i ",
+    ["tracker"],
+    " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
+  ],
+  "a2e06a314ece9226": [
+    "Välj en eller flera project i ",
+    ["tracker"],
+    " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
+  ],
+  "22cedacf442405d0": ["team i ", ["tracker"], " för ", ["project"]],
+  "bdbd6d9943ad7d01": ["project i ", ["tracker"], " för ", ["project"]],
   "67d2a63f7e9cb961": "Körs nu",
   "c51632ecd6bb3923": "Väntar på sin tråd",
   "0564703736dd0c4e": "Har inte körts ännu",

@@ -3203,10 +3203,11 @@
   "08cbda46f4044edb": "Niepowiązane",
   "15c195c21d74e854": [["tracker"], " ", ["scope"], " dla ", ["project"]],
   "0aa4351f9b03a0f4": [
-    "Wybierz jeden lub więcej ",
-    ["scope"],
-    "s ",
+    "Wybierz co najmniej jeden zakres ",
     ["tracker"],
+    " (",
+    ["scope"],
+    ")",
     " dla każdego folderu. Ich zgłoszenia wyświetlają się obok zgłoszeń samego repozytorium, a agenci zakładają nowe zgłoszenia w pierwszym z nich, chyba że poprosisz o inny."
   ],
   "e6c774f715d65012": "Data połączenia niedostępna",
@@ -16097,6 +16098,18 @@
   "214e2299ce62da2b": "Ten komputer nie oferuje dyktowania.",
   "3b21ccc1f9542304": "Nie udało się połączyć z tym komputerem. Sprawdź połączenie i spróbuj ponownie.",
   "82be09efad33cd39": "To nagranie jest za długie. Jednorazowo możesz dyktować do 5 minut.",
+  "7b6e57f918c86e40": [
+    "Wybierz jeden lub więcej zespołów ",
+    ["tracker"],
+    " dla każdego folderu. Ich zgłoszenia wyświetlają się obok zgłoszeń samego repozytorium, a agenci zakładają nowe zgłoszenia w pierwszym z nich, chyba że poprosisz o inny."
+  ],
+  "a2e06a314ece9226": [
+    "Wybierz jeden lub więcej projektów ",
+    ["tracker"],
+    " dla każdego folderu. Ich zgłoszenia wyświetlają się obok zgłoszeń samego repozytorium, a agenci zakładają nowe zgłoszenia w pierwszym z nich, chyba że poprosisz o inny."
+  ],
+  "22cedacf442405d0": ["Zespół ", ["tracker"], " dla ", ["project"]],
+  "bdbd6d9943ad7d01": ["Projekt ", ["tracker"], " dla ", ["project"]],
   "67d2a63f7e9cb961": "Działa teraz",
   "c51632ecd6bb3923": "Czeka na swój wątek",
   "0564703736dd0c4e": "Jeszcze nie działało",
@@ -16620,7 +16633,7 @@
     ]
   ],
   "80a366da1a044501": "Wszystkie połączone komputery",
-  "81237dab086bed84": "Użyj domyślnych komputera dla tego folderu",
+  "81237dab086bed84": "Użyj domyślnych ustawień komputera dla tego folderu",
   "49311843e532b27c": "Wywołania narzędzi w wątkach",
   "4a7cddbab097f0d4": ["Nie udało się wczytać komputerów ", ["product"]],
   "22dea782620972d7": "Pozostałe komputery",

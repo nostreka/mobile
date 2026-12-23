@@ -14729,6 +14729,18 @@
   "214e2299ce62da2b": "This computer doesn’t offer dictation.",
   "3b21ccc1f9542304": "Couldn’t reach this computer. Check the connection and try again.",
   "82be09efad33cd39": "This recording is too long. You can dictate up to 5 minutes at a time.",
+  "7b6e57f918c86e40": [
+    "Pick one or more ",
+    ["tracker"],
+    " teams for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "a2e06a314ece9226": [
+    "Pick one or more ",
+    ["tracker"],
+    " projects for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "22cedacf442405d0": [["tracker"], " team for ", ["project"]],
+  "bdbd6d9943ad7d01": [["tracker"], " project for ", ["project"]],
   "67d2a63f7e9cb961": "Running now",
   "c51632ecd6bb3923": "Waiting for its thread",
   "0564703736dd0c4e": "Hasn’t run yet",

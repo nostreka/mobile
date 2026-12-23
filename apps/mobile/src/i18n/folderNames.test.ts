@@ -29,6 +29,9 @@ const STAYS = new Set([
   "d9de4536f5f3e2f0",
   // "Link one to a Jira project". The rest of the message says folder.
   "020ad88a80ac8aa5",
+  // Jira's own projects, which a folder is linked to.
+  "a2e06a314ece9226",
+  "bdbd6d9943ad7d01",
 ]);
 
 /** A message's words, without the names of its values. */

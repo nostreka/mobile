@@ -422,6 +422,16 @@
   "675ace56292fd9f2": "Filter by folder",
   "200b4b8a0e780bff": "That folder didn't load. Check that its environment is connected.",
   "62fbb03140bb2a52": "T3 Code couldn't read the folder's branches. Try again.",
+  "7b6e57f918c86e40": [
+    "Pick one or more ",
+    ["tracker"],
+    " teams for each folder. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "a2e06a314ece9226": [
+    "Pick one or more ",
+    ["tracker"],
+    " projects for each folder. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
   "2b90687e3d324024": "Computer-wide setting. Select All folders to change it.",
   "5aaabaee0ea1ba9b": "Add a computer to load folders and start coding sessions.",
   "83eb9547302a95ac": "Start or reconnect a computer before adding a folder.",

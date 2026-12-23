@@ -15004,6 +15004,18 @@
   "214e2299ce62da2b": "Dieser Computer bietet kein Diktieren an.",
   "3b21ccc1f9542304": "Dieser Computer ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
   "82be09efad33cd39": "Diese Aufnahme ist zu lang. Du kannst bis zu 5 Minuten am Stück diktieren.",
+  "7b6e57f918c86e40": [
+    "Wähle für jedes Projekt ein oder mehrere teams in ",
+    ["tracker"],
+    ". Ihre Issues erscheinen neben denen des Repositorys, und Agenten legen neue Issues im ersten an, sofern kein anderes verlangt wird."
+  ],
+  "a2e06a314ece9226": [
+    "Wähle für jedes Projekt ein oder mehrere projects in ",
+    ["tracker"],
+    ". Ihre Issues erscheinen neben denen des Repositorys, und Agenten legen neue Issues im ersten an, sofern kein anderes verlangt wird."
+  ],
+  "22cedacf442405d0": [["tracker"], " team für ", ["project"]],
+  "bdbd6d9943ad7d01": [["tracker"], " project für ", ["project"]],
   "67d2a63f7e9cb961": "Läuft gerade",
   "c51632ecd6bb3923": "Wartet auf ihren Thread",
   "0564703736dd0c4e": "Noch nie ausgeführt",
