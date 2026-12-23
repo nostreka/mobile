@@ -733,6 +733,29 @@ export function canOpenWorkThread(
   );
 }
 
+/**
+ * Whether a thread certainly belongs to Personal. A moved thread starts its next turn at once and
+ * as Personal, so moving one from another Space, or one whose Space is unknown, is not offered.
+ */
+export function isPersonalThread(
+  snapshot: Pick<
+    NostrekaTetSnapshot,
+    "grant" | "catalog" | "placementReady" | "contactThreads" | "contactThreadsReady"
+  >,
+  environmentId: string,
+  threadId: string,
+): boolean {
+  const { grant, catalog, placementReady, contactThreads, contactThreadsReady } = snapshot;
+  if (!contactThreadsReady || isTetContactThreadIn(contactThreads, environmentId, threadId))
+    return false;
+  if (grant === "none") return true;
+  if (grant !== "online" || !placementReady || !catalog?.assignments) return false;
+  const placed = catalog.assignments.find(
+    ({ ref }) => ref.environmentId === environmentId && ref.threadId === threadId,
+  );
+  return placed === undefined || placed.spaceId === "personal";
+}
+
 const IDLE_CONTACT: TetContactState = {
   status: "idle",
   spaceId: null,

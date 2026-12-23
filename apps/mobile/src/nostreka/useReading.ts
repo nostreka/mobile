@@ -17,7 +17,7 @@ import { useNowMinuteMs } from "../lib/clock";
 import { relativeTime } from "../lib/time";
 import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
-import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
+import { isPersonalThread, nostrekaTetClient, type TetThreadRef } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
 export function useOfflineWindow() {
@@ -82,6 +82,16 @@ export function useThreadSpaces() {
     isPrivate: (environmentId: string, threadId: string) =>
       masked.has(placementKey(environmentId, threadId)),
   };
+}
+
+export function useIsPersonalThread(environmentId: string | null, threadId: string | null) {
+  return useSyncExternalStore(
+    nostrekaTetClient.subscribe,
+    () =>
+      environmentId !== null &&
+      threadId !== null &&
+      isPersonalThread(nostrekaTetClient.getSnapshot(), environmentId, threadId),
+  );
 }
 
 const hostConnections = Atom.make((get) => {

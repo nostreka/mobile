@@ -1,4 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { useNavigation } from "@react-navigation/native";
+import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
@@ -16,11 +18,12 @@ import { useThreadListActions } from "../features/home/useThreadListActions";
 import { useThreadTitleMenu } from "../features/threads/useThreadTitleMenu";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { useEnvironmentScope } from "../state/session";
+import { useCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useLandscapeColors } from "./Landscape";
 import { isTetConflict, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
-import { useThreadSpaces } from "./useReading";
+import { useIsPersonalThread, useThreadSpaces } from "./useReading";
 
 interface ThreadMenuProps {
   readonly thread: EnvironmentThreadShell;
@@ -102,6 +105,9 @@ function useThreadMenu({
   const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && live;
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const move = useMoveThread(thread, spaceId);
+  const navigation = useNavigation();
+  const personal = useIsPersonalThread(environmentId, threadId);
+  const canContinueElsewhere = useCanMoveThreads(environmentId) && personal && live;
   const movable = useSyncExternalStore(
     tet.subscribe,
     () => tet.getSnapshot().grant === "online" && !tet.isTetContactThread(environmentId, threadId),
@@ -157,6 +163,22 @@ function useThreadMenu({
           title: space.name ?? space.id,
           onPress: () => void move(space),
         })),
+    });
+  }
+  if (canContinueElsewhere && own && !thread.archivedAt && threadCanStartHandoff(thread.handoff)) {
+    const working = !threadCanArchive(thread.runtime);
+    const subagents = thread.pendingBackgroundTasks?.some((task) => task.kind === "subagent");
+    items.push({
+      id: "continue-elsewhere",
+      title: gt`Continue on another machine`,
+      icon: "desktopcomputer",
+      disabled: working || subagents,
+      subtitle: working
+        ? gt`Wait for the turn to finish`
+        : subagents
+          ? gt`Wait for its subagents to finish`
+          : undefined,
+      onPress: () => navigation.navigate("ThreadHandoff", { environmentId, threadId }),
     });
   }
   if (operate && own && !thread.archivedAt) {

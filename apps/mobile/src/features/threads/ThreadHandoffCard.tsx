@@ -16,10 +16,12 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { environmentCatalog } from "../../connection/catalog";
 import { cn } from "../../lib/cn";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useEnvironments } from "../../state/environments";
 import { useConnectLinkedEnvironment } from "../../state/linkedThread";
 import { threadHandoffEnvironment, useCanMoveThreads } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { moveComposerDraftContent } from "../../state/use-composer-drafts";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 /** Machines an unasked connect was tried for; a failed one leaves the card's button after that. */
@@ -106,10 +108,17 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   const screenFocused = useIsFocused();
   // A machine the user switched off is not followed; this copy stays.
   const turnedOff = moved !== null && environmentTurnedOff(catalog, moved.environmentId);
+  const carryDraft = (target: NonNullable<typeof moved>) =>
+    void moveComposerDraftContent(
+      scopedThreadKey(thread.environmentId, thread.id),
+      scopedThreadKey(target.environmentId, target.threadId),
+      target.environmentId,
+    );
   const follow = useEffectEvent((reachable: boolean, focused: boolean, off: boolean) => {
     // Another screen the user opened on top is theirs to keep; coming back follows then.
     if (moved === null || !focused || off) return;
     if (reachable) {
+      carryDraft(moved);
       navigation.dispatch(
         StackActions.replace("Thread", {
           environmentId: moved.environmentId,
@@ -152,6 +161,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   const openThere = () => {
     if (handoff.state !== "departed") return;
     if (presentationById.get(handoff.environmentId)?.connection.phase === "connected") {
+      carryDraft(handoff);
       openThread({ environmentId: handoff.environmentId, threadId: handoff.threadId });
       return;
     }
