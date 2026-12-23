@@ -170,6 +170,7 @@ import {
   type LayoutVariant,
 } from "../../lib/layout";
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
+import { currentOutboxMessage } from "../../state/use-thread-outbox";
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
@@ -252,6 +253,7 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import { messageArrived, UnconfirmedMessageNotice } from "./UnconfirmedMessageNotice";
 import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
@@ -1660,8 +1662,26 @@ function ThreadDetailBody(
     return messageId;
   };
 
-  const handleEditPendingMessage = async (message: QueuedThreadMessage) => {
+  const handleEditPendingMessage = (message: QueuedThreadMessage) => {
     if (pendingMessageEditBlocked) return;
+    if (!message.unconfirmed) {
+      void editPendingMessage(message);
+      return;
+    }
+    if (messageArrived(message, message.messageId)) return;
+    void Dialog.confirm({
+      title: gt`Edit this message?`,
+      message: gt`The computer may already have it. If you send the edited message, both can arrive.`,
+      confirmText: gt({ context: "verb, takes an unsent message back to change it" })`Edit`,
+      onConfirm: () => {
+        // It may have arrived, or gone out again, while the question was up.
+        const current = currentOutboxMessage(message);
+        if (current && !messageArrived(current, current.messageId))
+          void editPendingMessage(current);
+      },
+    });
+  };
+  const editPendingMessage = async (message: QueuedThreadMessage) => {
     const scope = threadScope.current.signal;
     const edited = await settlePromise(() => editPendingThreadMessage(message));
     if (AsyncResult.isFailure(edited)) {
@@ -2146,6 +2166,9 @@ function ThreadDetailBody(
                         }
                         policy={props.serverConfig?.managedPolicy}
                       />
+                    ) : null}
+                    {props.selectedThreadDetailRef ? (
+                      <UnconfirmedMessageNotice threadRef={props.selectedThreadDetailRef} />
                     ) : null}
                     <WithdrawnMessageNotice
                       environmentId={props.environmentId}

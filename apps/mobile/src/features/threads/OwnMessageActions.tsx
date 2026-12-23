@@ -2,7 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
-import { resolveRetryTarget, retryTurn } from "@t3tools/client-runtime/state/own-messages";
+import {
+  isUnconfirmedSend,
+  resolveRetryTarget,
+  retryTurn,
+} from "@t3tools/client-runtime/state/own-messages";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -132,9 +136,17 @@ function TryAgainButton({ threadRef, tintColor }: OwnMessageProps) {
     });
     setBusy(false);
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+    const error = squashAtomCommandFailure(result);
+    if (isUnconfirmedSend(error)) {
+      Dialog.alert(
+        gt`No confirmation received`,
+        gt`If the message does not show up, try again. It will not arrive twice.`,
+      );
+      return;
+    }
     Dialog.alert(
       gt`Could not send the message again`,
-      errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`Try again.`,
+      errorDisplayMessage(error, m) ?? gt`Try again.`,
     );
   };
 

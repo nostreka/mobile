@@ -3051,7 +3051,10 @@ function renderFeedEntry(
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
                 entry.id !== props.pendingFoldMessageId
-                  ? m(msg({ context: "message not yet sent" })`Pending`)
+                  ? entry.pendingMessage.unconfirmed &&
+                    entry.pendingMessage.messageId !== props.dispatchingMessageId
+                    ? m(msg("Delivery unconfirmed"))
+                    : m(msg({ context: "message not yet sent" })`Pending`)
                   : props.formatMessageTime(message.createdAt)}
               </Text>
             ) : null}

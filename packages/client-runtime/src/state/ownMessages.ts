@@ -210,6 +210,9 @@ export async function retryTurn<E>(input: {
   return result;
 }
 
+/** The answer was lost, so the message may be there. Trying again is safe either way. */
+export const isUnconfirmedSend = shouldRetryThreadOutboxDelivery;
+
 const wasRejectedBefore = (error: unknown) =>
   error instanceof Error && error.message.includes(" was previously rejected: ");
 
