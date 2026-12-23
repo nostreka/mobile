@@ -183,7 +183,7 @@ export function ConnectOnboardingRouteScreen() {
                   {[0, 1, 2, 3].map((step) => (
                     <View
                       key={step}
-                      className="h-1 flex-1 rounded-full bg-icon-muted"
+                      className="h-1 flex-1 rounded-full bg-border"
                       style={
                         step <= (setup ? 0 : signingIn ? 1 : unlocking ? 2 : 3)
                           ? { backgroundColor: dark ? "#90b3ff" : "#245aea" }
@@ -211,14 +211,7 @@ export function ConnectOnboardingRouteScreen() {
                       onChangeText={setServer}
                       editable={!busy}
                     />
-                  ) : (
-                    <Button
-                      tone="text"
-                      label={gt`Another server`}
-                      disabled={busy}
-                      onPress={() => setCustomServer(true)}
-                    />
-                  )}
+                  ) : null}
                   <Field
                     label={gt`Device name`}
                     value={device}
@@ -284,7 +277,17 @@ export function ConnectOnboardingRouteScreen() {
                   }
                 />
               )}
-              <Button fullWidth label={gt`Cancel`} tone="text" onPress={close} />
+              {setup && !customServer ? (
+                <Button
+                  fullWidth
+                  tone="text"
+                  label={gt`Another server`}
+                  disabled={busy}
+                  onPress={() => setCustomServer(true)}
+                />
+              ) : (
+                <Button fullWidth label={gt`Cancel`} tone="text" onPress={close} />
+              )}
             </>
           ) : (
             <ConnectStatus />
