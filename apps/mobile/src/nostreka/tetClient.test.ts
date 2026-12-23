@@ -1009,6 +1009,38 @@ describe("NostrekaTetClient", () => {
     expect(client.getSnapshot().privateThreads).toEqual([ref]);
   });
 
+  it("keeps a thread out of the Space it has left until a newer catalog places it", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({}),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    const thread = { environmentId: "work", threadId: "plan" };
+    const catalog = {
+      value: { homeEnvironmentId: HOME, available: true, spaces: [{ id: "personal" }] },
+    };
+    const older = client.refreshCatalog();
+    const olderRead = await tet.next();
+    const refused = client.previewMove(thread, "personal", "other").catch(() => "refused");
+    (await tet.next()).answer(404, { error: "Not found" });
+    expect(await refused).toBe("refused");
+    olderRead.answer(200, catalog);
+    await older;
+    expect(client.getSnapshot().unplacedThreads).toEqual([thread]);
+    const newerRead = await tet.next();
+    const placed = new Promise<void>((resolve) => {
+      const stop = client.subscribe(() => {
+        if (client.getSnapshot().unplacedThreads.length) return;
+        stop();
+        resolve();
+      });
+    });
+    newerRead.answer(200, catalog);
+    await placed;
+  });
+
   it("puts a helper's first answer and an integration's question where they arrived", () => {
     const at = (minute: number) => Date.parse("2026-12-18T08:00:00.000Z") + minute * 60_000;
     const { messages } = page("v1", ["before", "after"], false);

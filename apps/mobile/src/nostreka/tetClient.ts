@@ -296,6 +296,8 @@ export interface NostrekaTetSnapshot {
   readonly helperThreads: ReadonlyArray<TetThreadRef>;
   /** Threads of private Spaces, saved so their titles never show before the first catalog. */
   readonly privateThreads: ReadonlyArray<TetThreadRef>;
+  /** Threads known to have left their Space, until a newer catalog says where they are. */
+  readonly unplacedThreads: ReadonlyArray<TetThreadRef>;
   /** Threads whose messages leave the person's own rules out; saved for sending without Tet. */
   readonly isolatedThreads: ReadonlyArray<TetThreadRef>;
   readonly contact: TetContactState;
@@ -634,6 +636,9 @@ export const isTetOutage = (error: unknown) =>
 /** The home refused because something changed since it was shown. */
 export const isTetConflict = (error: unknown) => isTetCallError(error) && error.status === 409;
 
+/** The home was asked about a thread in a Space that no longer holds it. */
+const isThreadElsewhere = (error: unknown) => isTetCallError(error) && error.status === 404;
+
 export function isTetRejection(error: unknown) {
   if (!isTetCallError(error) || error.status === null || isAccessDenied(error)) return false;
   return (
@@ -921,6 +926,7 @@ export class NostrekaTetClient {
     placementReady: false,
     helperThreads: [],
     privateThreads: [],
+    unplacedThreads: [],
     isolatedThreads: [],
     contact: IDLE_CONTACT,
   };
@@ -1381,10 +1387,13 @@ export class NostrekaTetClient {
 
   async refreshCatalog(signal?: AbortSignal): Promise<TetCatalog> {
     const generation = this.#generation;
+    const { unplacedThreads: asked } = this.#snapshot;
     const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal, false);
     if (generation !== this.#generation) return catalog;
     const contact = threadRef(catalog.contact);
-    this.#update({ catalog, placementReady: true });
+    // This answer may be older than a thread that got lost while it was on its way.
+    const unplacedThreads = this.#snapshot.unplacedThreads.filter((ref) => !asked.includes(ref));
+    this.#update({ catalog, placementReady: true, unplacedThreads });
     this.#setThreads(contact === null ? [] : [contact], threadPlacement(catalog));
     return catalog;
   }
@@ -1718,13 +1727,18 @@ export class NostrekaTetClient {
    * `readers` are the Spaces that would gain the conversation, `unavailable` the saved items it would
    * lose. `moveThread` takes the `preview` the person agreed to.
    */
-  previewMove({ environmentId, threadId }: TetThreadRef, from: string, to: string) {
+  async previewMove({ environmentId, threadId }: TetThreadRef, from: string, to: string) {
     const ref = { source: "seszat", environmentId, threadId };
-    return this.call<{
-      readonly readers: readonly string[];
-      readonly unavailable: readonly string[];
-      readonly preview: string;
-    }>("previewMove", from, { ref, to });
+    try {
+      return await this.call<{
+        readonly readers: readonly string[];
+        readonly unavailable: readonly string[];
+        readonly preview: string;
+      }>("previewMove", from, { ref, to });
+    } catch (error) {
+      if (isThreadElsewhere(error)) this.#unplace({ environmentId, threadId });
+      throw error;
+    }
   }
 
   async moveThread(
@@ -1734,9 +1748,21 @@ export class NostrekaTetClient {
     preview: string,
   ) {
     const ref = { source: "seszat", environmentId, threadId };
-    await this.call("move", from, { ref, to, preview });
+    try {
+      await this.call("move", from, { ref, to, preview });
+    } catch (error) {
+      if (isThreadElsewhere(error) || isTetOutage(error))
+        this.#unplace({ environmentId, threadId });
+      throw error;
+    }
     // Lists hide a private Space's titles by the catalog, so it must follow at once.
-    await this.refreshCatalog().catch(() => undefined);
+    await this.refreshCatalog().catch(() => this.#unplace({ environmentId, threadId }));
+  }
+
+  /** Keeps a thread out of the Space it has left, and reads where it is now. */
+  #unplace(ref: TetThreadRef) {
+    this.#update({ unplacedThreads: [...this.#snapshot.unplacedThreads, ref] });
+    void this.refreshCatalog().catch(() => undefined);
   }
 
   task(spaceId: string, issue: string, signal: AbortSignal) {
@@ -1964,6 +1990,7 @@ export class NostrekaTetClient {
         contactThreads: [],
         helperThreads: [],
         privateThreads: [],
+        unplacedThreads: [],
         isolatedThreads: [],
         contactThreadsReady: true,
         contact: IDLE_CONTACT,
