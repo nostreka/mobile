@@ -150,10 +150,10 @@ function liveThread(thread: EnvironmentThreadShell): EnvironmentThreadShell {
 
 /** Withdraws the Undo of a settled thread that is active again, so it cannot reopen it later. */
 function endUndoWhenActive(
-  { environmentId, id: threadId }: EnvironmentThreadShell,
+  { environmentId, id: threadId, runtime }: EnvironmentThreadShell,
   claim: ReturnType<typeof ThreadUndo.begin>,
 ) {
-  if (!claim.isCurrent()) return;
+  const wasActive = threadRuntimeIsActive(runtime);
   let settled = false;
   const stopWatching = appAtomRegistry.subscribe(
     environmentThreadShells.threadShellsAtom,
@@ -161,12 +161,14 @@ function endUndoWhenActive(
       const shell = shells.find(
         (row) => row.id === threadId && row.environmentId === environmentId,
       );
-      const rests = shell?.settledOverride === "settled" && !threadRuntimeIsActive(shell.runtime);
-      if (settled && !rests) claim.finish();
+      const active = threadRuntimeIsActive(shell?.runtime);
+      const rests = shell?.settledOverride === "settled" && !active;
+      if (settled ? !rests : active && !wasActive) claim.finish();
       settled ||= rests;
     },
     { immediate: true },
   );
+  if (!claim.isCurrent()) return stopWatching();
   const stopListening = ThreadUndo.subscribe(() => {
     if (claim.isCurrent()) return;
     stopWatching();
@@ -517,12 +519,12 @@ export function useThreadListActions(): {
       ThreadUndo.invalidate("pin", key);
       ThreadUndo.invalidate("snooze", key);
       claim = ThreadUndo.begin("settle", key);
+      // Watched from here, because it can come back before the answer does.
+      endUndoWhenActive(thread, claim);
     });
     if (claim) {
-      if (succeeded) {
-        offerUndo(thread, "Settled", claim, plan, sequence);
-        endUndoWhenActive(thread, claim);
-      } else claim.finish();
+      if (!succeeded) claim.finish();
+      else if (claim.isCurrent()) offerUndo(thread, "Settled", claim, plan, sequence);
     }
     return succeeded;
   };

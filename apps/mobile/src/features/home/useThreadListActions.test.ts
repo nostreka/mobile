@@ -435,6 +435,28 @@ describe("thread action undo", () => {
     expect(state.shellListeners.size).toBe(0);
   });
 
+  it("offers no undo when the thread came back before the settle was answered", async () => {
+    const thread = makeThread();
+    const show = (over: Partial<EnvironmentThreadShell>) => {
+      state.shells = [{ ...thread, ...over }];
+      for (const listener of state.shellListeners) listener();
+    };
+    const running = { ...thread.runtime!, status: "running" as const };
+    for (const comeBack of [
+      () => show({ runtime: running }),
+      () => {
+        show({ settledOverride: "settled" });
+        show({ settledOverride: null });
+      },
+    ]) {
+      state.shells = [thread];
+      state.afterRequest = comeBack;
+      await useThreadListActions().settleThread(thread);
+      expect(readThreadUndoNotice()).toBeNull();
+      expect(state.shellListeners.size).toBe(0);
+    }
+  });
+
   // regression: #21401 restore archive and thread action undo
   it("wakes a snoozed thread through the undo action", async () => {
     const thread = makeThread();
