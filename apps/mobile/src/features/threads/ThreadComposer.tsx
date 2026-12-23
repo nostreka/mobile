@@ -530,6 +530,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
     ownerKey: composerDraftKey,
+    environmentId: props.environmentId,
     recordingHandler:
       acceptsAudio && rawAudioEnabled
         ? (uri, { signal }) =>
@@ -632,6 +633,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         floating={!showsCommandMenu}
         error={voiceInput.state.error}
         code={voiceInput.state.errorCode}
+        action={voiceInput.errorAction}
         onDismiss={voiceInput.cancel}
       />
     ) : null;
@@ -1007,7 +1009,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 />
               ) : null}
               {showDictationLevel ? (
-                <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
+                <ComposerDictationLevelPill
+                  audioLevels={voiceInput.audioLevels}
+                  secondsLeft={voiceInput.secondsLeft}
+                />
               ) : null}
             </View>
           </ComposerPopoverAnchor>

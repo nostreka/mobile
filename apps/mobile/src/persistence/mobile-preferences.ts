@@ -183,6 +183,8 @@ export interface Preferences {
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
   readonly rawAudioEnabled?: boolean;
+  /** Dictation stays on this phone even where the conversation's computer could transcribe it. */
+  readonly dictateOnPhone?: boolean;
   readonly projectGroupingEnabled?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
   readonly autoTier?: "standard" | "complex" | "all_in";
@@ -307,6 +309,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     microphones?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
     rawAudioEnabled?: boolean;
+    dictateOnPhone?: boolean;
     projectGroupingEnabled?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
     autoTier?: Preferences["autoTier"];
@@ -484,6 +487,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.rawAudioEnabled === "boolean") {
     preferences.rawAudioEnabled = parsed.rawAudioEnabled;
+  }
+  if (typeof parsed.dictateOnPhone === "boolean") {
+    preferences.dictateOnPhone = parsed.dictateOnPhone;
   }
   if (Array.isArray(parsed.microphones)) {
     preferences.microphones = parsed.microphones.flatMap((entry): MicrophoneEntry[] => {

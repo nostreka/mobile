@@ -39,6 +39,8 @@ import { EnvironmentVoiceStatus, LocalModelChoice, VoiceStatusRow } from "./Voic
 import { CloudVoiceChoice, CloudVoiceSheet, CloudVoiceStatus } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
+import { useConnectSession } from "../../nostreka/useConnectSession";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -241,7 +243,22 @@ export function SettingsVoiceRouteScreen() {
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const { grant, environments, isReady, grantEnvironment } = useGrantEnvironment();
+  const {
+    grant: storedGrant,
+    environments: allEnvironments,
+    isReady,
+    grantEnvironment: storedEnvironment,
+  } = useGrantEnvironment();
+  // Connect carries no audio for this list's choices. Those computers transcribe their own conversations.
+  const isConnect = (environment: EnvironmentPresentation) =>
+    environment.displayUrl !== null && isNostrekaRemoteUrl(environment.displayUrl);
+  const environments = allEnvironments.filter((environment) => !isConnect(environment));
+  const connectGrant = storedEnvironment !== undefined && isConnect(storedEnvironment);
+  const grant = connectGrant ? null : storedGrant;
+  const grantEnvironment = connectGrant ? undefined : storedEnvironment;
+  const connected = useConnectSession().authorizedHosts.length > 0 && hasEnvironmentVoiceCapture;
+  const dictateOnPhone =
+    AsyncResult.isSuccess(preferences) && preferences.value.dictateOnPhone === true;
   // An environment whose cloud sheet is open; it may not hold the grant yet.
   const [cloudSheet, setCloudSheet] = useState<EnvironmentId | null>(null);
   // A sheet whose environment lost cloud transcription is gone, so its pending choice is too.
@@ -294,13 +311,27 @@ export function SettingsVoiceRouteScreen() {
           />
         </SettingsSection>
         <SettingsSection title={gt`Transcribe on`}>
+          {connected ? (
+            <ListChoiceRow
+              label={gt`The conversation’s computer`}
+              description={gt`It uses the model or service chosen in that computer’s settings. Where a computer doesn’t offer this, this device transcribes.`}
+              selected={!grant && !sheetEnvironment && !dictateOnPhone}
+              onPress={() => {
+                setCloudSheet(null);
+                saveDestination(null, m);
+                void savePreferences({ dictateOnPhone: false });
+              }}
+            />
+          ) : null}
           <ListChoiceRow
             label={gt`This device`}
             description={gt`Audio stays on this device and is transcribed here.`}
-            selected={!grant && !sheetEnvironment}
+            selected={!grant && !sheetEnvironment && (!connected || dictateOnPhone)}
+            separated={connected}
             onPress={() => {
               setCloudSheet(null);
               saveDestination(null, m);
+              void savePreferences({ dictateOnPhone: true });
             }}
           />
           {hasEnvironmentVoiceCapture &&

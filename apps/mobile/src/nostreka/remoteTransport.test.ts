@@ -1113,7 +1113,11 @@ describe("connectWebSocket adapter and control.mjs bufferedAmount guard", () => 
 });
 
 /** The parts of `serveRemote` that answer `media` and `screenshot`. */
-async function connectMediaHost(capabilities: { readonly media?: boolean } = { media: true }) {
+async function connectMediaHost(
+  capabilities: { readonly media?: boolean; readonly dictation?: boolean } = {
+    media: true,
+  },
+) {
   const { device, host } = await createPairedEncryptedChannels();
   const received: Array<Record<string, unknown>> = [];
   const waiting: Array<() => void> = [];
@@ -1347,4 +1351,22 @@ describe("previews over the media channel", () => {
       vi.useRealTimers();
     }
   });
+});
+
+it("sends a dictated recording's exact bytes to the host and returns its answer", async () => {
+  const { host, router, next } = await connectMediaHost({ dictation: true });
+  const { dictation } = await router.ensureHostClient("media");
+  const samples = crypto.getRandomValues(new Uint8Array(50_000));
+  const pieces: Uint8Array[] = [];
+  host.onbinary = (_id, bytes) => {
+    pieces.push(bytes.slice());
+  };
+  const answer = dictation!.transcribe(samples, new AbortController().signal);
+  const { id, transcribe } = await next();
+  expect(transcribe).toEqual({ size: samples.byteLength });
+  expect(await next()).toEqual({ id, end: true });
+  expect(Buffer.concat(pieces).equals(samples)).toBe(true);
+  host.send({ id, value: { problem: "busy" } });
+  await expect(answer).resolves.toEqual({ problem: "busy" });
+  router.clearHosts();
 });

@@ -3,6 +3,7 @@ import type {
   AcpRegistryAcceptUrlAuthResult,
   AcpRegistrySearchResult,
   AgentMcpServers,
+  CloudSpeechProvider,
   DatabaseStorageStatus,
   IdleCompactionMode,
   McpServerConfig,
@@ -97,6 +98,22 @@ type Preview = {
     removable: { bytes: number; bytesComplete: boolean };
   }>;
 };
+export type DictationEngine = "local" | CloudSpeechProvider;
+/** `prefer` is the person's language. It picks the local model while recognition is automatic. */
+type Prefer = { prefer: string };
+export type ComputerDictationSettings = {
+  engine: DictationEngine | null;
+  language: string;
+  keys: Record<CloudSpeechProvider, boolean>;
+  model: {
+    id: string;
+    name: string;
+    size: number;
+    state: "downloadable" | "downloading" | "verifying" | "installed";
+    downloaded?: number;
+    failed: boolean;
+  };
+};
 type Install = Omit<ProviderInstallState, "canRemove" | "executablePath" | "source">;
 type Methods = {
   listProviders: [{ refresh?: boolean }, ManagedProvider[]];
@@ -143,6 +160,15 @@ type Methods = {
   "server.getDatabaseStorage": [undefined, DatabaseStorageStatus | null];
   "server.previewStorageCleanup": [{ storageCleanup: Retention }, Preview];
   "server.runStorageCleanup": [{ storageCleanup: Retention }, StorageCleanupReport];
+  "dictation.state": [Prefer, ComputerDictationSettings];
+  "dictation.choose": [
+    Prefer & { engine?: DictationEngine | null; language?: string },
+    ComputerDictationSettings,
+  ];
+  "dictation.download": [Prefer, true];
+  "dictation.cancel": [Prefer, true];
+  "dictation.remove": [Prefer, true];
+  "dictation.setKey": [{ provider: CloudSpeechProvider; key: string | null }, true];
 };
 type Method = keyof Methods;
 type Capabilities = { methods: string[]; challenge?: string; criticalUntil?: number };

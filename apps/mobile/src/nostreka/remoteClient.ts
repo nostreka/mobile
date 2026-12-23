@@ -213,6 +213,7 @@ export interface RemoteHostHello {
   readonly environmentId: string;
   readonly name: string;
   readonly threadRead?: boolean;
+  readonly dictation?: boolean;
   readonly media?: boolean;
   readonly person?: { readonly subject: string; readonly expiresAt?: number };
 }
@@ -274,6 +275,15 @@ export interface RemoteHostClient extends NotificationSource {
     input: { readonly threadId: string; readonly kind: "search"; readonly query: string },
     signal?: AbortSignal,
   ) => Promise<unknown>;
+  /** Absent for anyone but the computer's owner, and on hosts without it. Decoded by dictation.ts. */
+  readonly dictation?: {
+    readonly state: (signal: AbortSignal) => Promise<unknown>;
+    /** 16 kHz mono 16-bit samples. */
+    readonly transcribe: (
+      samples: Uint8Array<ArrayBuffer>,
+      signal: AbortSignal,
+    ) => Promise<unknown>;
+  };
   readonly close: () => void;
 }
 
@@ -916,6 +926,15 @@ export async function createRemoteClient(
       ? {
           readThreadResource: async (input, signal) =>
             (await exchange({ readThreadResource: input }, signal)).value,
+        }
+      : {}),
+    ...(hello.host.dictation === true
+      ? {
+          dictation: {
+            state: async (signal) => (await exchange({ dictation: true }, signal)).value,
+            transcribe: async (samples, signal) =>
+              (await exchange({ transcribe: { size: samples.byteLength } }, signal, samples)).value,
+          },
         }
       : {}),
     close: () => channel.close(),

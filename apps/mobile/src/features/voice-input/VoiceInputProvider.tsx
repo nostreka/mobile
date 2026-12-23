@@ -2,7 +2,7 @@ import { useMessages } from "gt-react-native";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
-import { File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -31,6 +31,7 @@ import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import {
   cloudVoiceKeysAtom,
+  hasEnvironmentVoiceCapture,
   voiceGrantAtom,
   voiceRouteAtom,
   voiceSpeechStatusAtom,
@@ -81,6 +82,17 @@ export const rawAudioChoiceAtom = Atom.make((get) => {
     : false;
 });
 
+/** Whether the conversation's computer transcribes when it offers to; false keeps audio on the phone. */
+export const computerDictationAllowedAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  return (
+    hasEnvironmentVoiceCapture &&
+    AsyncResult.isSuccess(preferences) &&
+    preferences.value.dictationEnabled !== false &&
+    preferences.value.dictateOnPhone !== true
+  );
+});
+
 const dictationEnabledAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
   if (!AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled === false)
@@ -125,12 +137,22 @@ export const voiceInputAtom = Atom.make((get) => {
   let keepAwakeSequence = 0;
   let audioToken: ReturnType<typeof acquireAudioSession> | null = null;
   let recordingMicrophoneOrder: ReadonlyArray<MicrophoneEntry> | null = null;
+  // An app closed in the middle of a recording never got to delete it.
+  try {
+    const recordings = new Directory(
+      Paths.cache,
+      Platform.OS === "android" ? "Audio" : "ExpoAudio",
+    );
+    if (recordings.exists) recordings.delete();
+  } catch {}
   const permission = createVoiceRecordingPermission(() => {
-    void session.controller.appMovedToBackground();
+    void session.appMovedToBackground();
   });
   const recorder = createLazyVoiceRecorder({
     getDestination: () =>
-      session.getSnapshot().rawAudio || registry.get(voiceRouteAtom) !== null
+      session.getSnapshot().rawAudio ||
+      session.getSnapshot().usesComputer ||
+      registry.get(voiceRouteAtom) !== null
         ? "environment"
         : "local",
     create: (destination) =>
@@ -161,8 +183,12 @@ export const voiceInputAtom = Atom.make((get) => {
   });
   const session: VoiceInputSession = new VoiceInputSession({
     recorder,
-    canStart: (rawAudio) =>
-      rawAudio ? registry.get(rawAudioChoiceAtom) === true : registry.get(voiceInputAvailableAtom),
+    canStart: (destination) =>
+      destination === "raw-audio"
+        ? registry.get(rawAudioChoiceAtom) === true
+        : registry.get(
+            destination === "computer" ? computerDictationAllowedAtom : voiceInputAvailableAtom,
+          ),
     getTranscriber: () => {
       const route = registry.get(voiceRouteAtom);
       if (route) return route.transcriber;
@@ -212,7 +238,11 @@ export const voiceInputAtom = Atom.make((get) => {
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),
   });
   get.subscribe(voiceRouteAtom, () => {
-    if (!session.getSnapshot().rawAudio) session.controller.cancel();
+    const { rawAudio, usesComputer } = session.getSnapshot();
+    if (!rawAudio && !usesComputer) session.controller.cancel();
+  });
+  get.subscribe(computerDictationAllowedAtom, (allowed) => {
+    if (!allowed && session.getSnapshot().usesComputer) session.controller.cancel();
   });
   get.subscribe(rawAudioChoiceAtom, (enabled) => {
     const { rawAudio, state } = session.getSnapshot();
@@ -224,6 +254,7 @@ export const voiceInputAtom = Atom.make((get) => {
     if (
       !available &&
       !session.getSnapshot().rawAudio &&
+      !session.getSnapshot().usesComputer &&
       session.controller.currentState.phase === "preparing"
     ) {
       session.controller.cancel();
@@ -247,7 +278,7 @@ export function useGlobalVoiceInput() {
     state: resolveVoiceInputState(snapshot.state, m),
     ownerFocused: snapshot.ownerKey !== null && snapshot.focusedOwners.has(snapshot.ownerKey),
     isAvailable: isTranscriberAvailable,
-    canRetry: !snapshot.rawAudio && isTranscriberAvailable,
+    canRetry: !snapshot.rawAudio && (snapshot.usesComputer || isTranscriberAvailable),
     audioLevels,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,

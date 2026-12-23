@@ -139,6 +139,8 @@ const LEVEL_PILL_BAR_HEIGHT = 20;
 
 export function ComposerDictationLevelPill(props: {
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
+  /** Shown while a length limit is close. */
+  readonly secondsLeft?: number | null;
 }) {
   return (
     <View
@@ -153,6 +155,11 @@ export function ComposerDictationLevelPill(props: {
       >
         <View className="h-9 flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
           <VoiceWaveform audioLevels={props.audioLevels} height={LEVEL_PILL_BAR_HEIGHT} />
+          {props.secondsLeft == null ? null : (
+            <Text className="pl-2 text-xs tabular-nums text-foreground-muted">
+              {`0:${String(props.secondsLeft).padStart(2, "0")}`}
+            </Text>
+          )}
         </View>
       </ComposerSurface>
     </View>
@@ -167,11 +174,20 @@ function VoiceActionButton(props: {
   readonly loading?: boolean;
   readonly onPress: () => void;
   readonly onCancel?: (() => void) | undefined;
+  /** Called when a press is held, and again when it ends. */
+  readonly onHold?: ((held: boolean) => void) | undefined;
 }) {
   const { scale } = useAndroidControlSizing();
   const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
+  const held = useRef(false);
+  // Follows the finger rather than the press, so drifting off the button keeps recording.
+  const release = () => {
+    if (!held.current) return;
+    held.current = false;
+    props.onHold?.(false);
+  };
   const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
 
   return (
@@ -189,11 +205,21 @@ function VoiceActionButton(props: {
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === "cancel") props.onCancel?.();
       }}
-      onLongPress={props.onCancel}
+      onLongPress={
+        props.onCancel ??
+        (props.disabled || !props.onHold
+          ? undefined
+          : () => {
+              held.current = true;
+              props.onHold?.(true);
+            })
+      }
       disabled={props.disabled && !loading}
       onTouchStart={() => {
         touchIcon.current = props.disabled ? null : props.icon;
       }}
+      onTouchEnd={release}
+      onTouchCancel={release}
       onPress={(event) => {
         // Keep the native button focused, but never let a cancelled Stop gesture start the mic.
         if (typeof event.nativeEvent.identifier === "number" && touchIcon.current !== props.icon)
@@ -224,6 +250,8 @@ export function ComposerDictationError(props: {
   readonly error: string | null;
   readonly code?: VoiceInputErrorCode | undefined;
   readonly floating?: boolean;
+  /** A way out of the failure, such as the system settings or another try. */
+  readonly action?: { readonly label: string; readonly onPress: () => void } | null;
   readonly onDismiss: () => void;
 }) {
   const gt = useGT();
@@ -254,6 +282,16 @@ export function ComposerDictationError(props: {
       >
         {props.error}
       </Text>
+      {props.action && !heardNothing ? (
+        <Pressable
+          accessibilityRole="button"
+          className="min-h-7 justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={props.action.onPress}
+        >
+          <Text className="text-sm font-t3-medium text-primary-text">{props.action.label}</Text>
+        </Pressable>
+      ) : null}
       {heardNothing ? null : (
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}
@@ -276,7 +314,8 @@ export function ComposerDictationError(props: {
 
 /**
  * Single-slot dictation button: mic when idle or errored, stop while recording,
- * and a non-tappable spinner while preparing or finishing.
+ * and a non-tappable spinner while preparing or finishing. Tap to start and stop, or hold to
+ * record until release.
  */
 export function ComposerDictationButton(props: {
   readonly size?: "regular" | "large";
@@ -328,6 +367,16 @@ export function ComposerDictationButton(props: {
       icon={recording ? "stop.fill" : "mic"}
       loading={busy}
       onCancel={busy || recording ? props.onCancel : undefined}
+      onHold={
+        openSettings
+          ? undefined
+          : (held) => {
+              if (held) props.onStart();
+              else if (recording) props.onStop();
+              // Released before the microphone was on: nothing was said yet.
+              else if (phase === "preparing") props.onCancel();
+            }
+      }
       onPress={
         recording
           ? props.onStop

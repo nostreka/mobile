@@ -25,6 +25,11 @@ export type PreparedVoiceTranscription = {
 };
 
 export type VoiceTranscriber = {
+  /**
+   * Runs before the microphone permission is asked for. False ends the attempt without an error,
+   * because the person was sent to set transcription up first.
+   */
+  readonly check?: (options: VoiceTranscriptionOptions) => Promise<boolean>;
   readonly prepare: (options: VoiceTranscriptionOptions) => Promise<PreparedVoiceTranscription>;
 };
 

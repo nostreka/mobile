@@ -1,6 +1,9 @@
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useGT } from "gt-react-native";
+import { use, useCallback, useEffect, useRef } from "react";
+import { Linking } from "react-native";
+import type { EnvironmentId } from "@t3tools/contracts";
 import {
   voiceInputBlocksSubmission,
   type VoiceInputState,
@@ -11,15 +14,35 @@ import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
-import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
+import {
+  connectDictation,
+  createComputerTranscriber,
+  MAX_DICTATION_SECONDS,
+} from "../../nostreka/dictation";
+import { useDictationHost, useIsConnectHost } from "../../nostreka/useConnectSession";
+import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
+import {
+  computerDictationAllowedAtom,
+  useGlobalVoiceInput,
+  voiceInputAvailableAtom,
+} from "./VoiceInputProvider";
+import {
+  decodeRecording,
+  prewarmVoiceDestination,
+  voiceGrantAtom,
+  voicePrewarmConnectionAtom,
+} from "./voiceDestination";
 import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
 
+/** The last seconds before a computer's limit are worth showing. */
+const COUNTDOWN_SECONDS = 30;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
   readonly label: string;
+  /** The computer the text is for. It transcribes when its owner lets it. */
+  readonly environmentId?: EnvironmentId | null | undefined;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly readResetGeneration?: () => number;
@@ -34,6 +57,15 @@ export function useVoiceInputController(input: {
   const global = useGlobalVoiceInput();
   const { session } = global;
   const route = useRoute();
+  const gt = useGT();
+  const closeInspectorSheet = use(InspectorSheetContext);
+  const dictationHost = useDictationHost(input.environmentId ?? null);
+  const computerAllowed = useAtomValue(computerDictationAllowedAtom);
+  // A computer picked in the phone's voice settings is a choice about every conversation.
+  const grant = useAtomValue(voiceGrantAtom);
+  const grantUsesConnect = useIsConnectHost(grant?.destination.environmentId ?? null);
+  const chosenElsewhere = grant !== null && !grantUsesConnect;
+  const hostId = computerAllowed && !chosenElsewhere ? dictationHost : null;
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -68,6 +100,14 @@ export function useVoiceInputController(input: {
     )
       return;
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
+    const openSetup = () => {
+      const open = () =>
+        rootNavigationRef.dispatch(
+          StackActions.push("SettingsComputer", { hostId, page: "dictation" }),
+        );
+      if (closeInspectorSheet) closeInspectorSheet(open);
+      else open();
+    };
     void session.start({
       ...createVoiceInputTarget(
         ownerKey,
@@ -85,6 +125,17 @@ export function useVoiceInputController(input: {
       waitForDraft: captured.waitForDraft,
       label: captured.label,
       recordingHandler: captured.recordingHandler ?? null,
+      computer:
+        hostId === null
+          ? null
+          : {
+              transcriber: createComputerTranscriber({
+                connect: (signal) => connectDictation(hostId, signal),
+                decode: decodeRecording,
+                openSetup,
+              }),
+              maxSeconds: MAX_DICTATION_SECONDS,
+            },
       open: () => {
         // The inspector's private stack can still report its thread after the pane closes.
         const root = rootNavigationRef.getRootState();
@@ -121,7 +172,7 @@ export function useVoiceInputController(input: {
         rootNavigationRef.dispatch(StackActions.push(route.name, params));
       },
     });
-  }, [input.ownerKey, route.key, route.name, route.params, session]);
+  }, [closeInspectorSheet, hostId, input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
@@ -129,9 +180,15 @@ export function useVoiceInputController(input: {
   const sendPending =
     global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey;
   const isAvailable =
-    isBusy || ((global.isAvailable || !!input.recordingHandler) && !global.isBusy);
+    isBusy ||
+    ((hostId !== null || global.isAvailable || !!input.recordingHandler) && !global.isBusy);
   const micVisible =
-    isAvailable && !isBusy && input.ownerKey !== null && !input.hidden && !input.recordingHandler;
+    isAvailable &&
+    !isBusy &&
+    hostId === null &&
+    input.ownerKey !== null &&
+    !input.hidden &&
+    !input.recordingHandler;
   const prewarmConnection = useAtomValue(voicePrewarmConnectionAtom);
   useFocusEffect(
     useCallback(() => {
@@ -142,7 +199,26 @@ export function useVoiceInputController(input: {
       }
     }, [micVisible, prewarmConnection]),
   );
+  const errorAction =
+    state.phase !== "error"
+      ? null
+      : state.errorAction === "settings"
+        ? {
+            label: gt`Open Settings`,
+            onPress: () => {
+              global.cancel();
+              void Linking.openSettings();
+            },
+          }
+        : global.keepsRecording
+          ? { label: gt`Try again`, onPress: start }
+          : null;
   return {
+    errorAction,
+    secondsLeft:
+      owns && global.secondsLeft !== null && global.secondsLeft <= COUNTDOWN_SECONDS
+        ? global.secondsLeft
+        : null,
     dictationEdit: session.dictationEditFor(input.ownerKey),
     isAvailable,
     state,
