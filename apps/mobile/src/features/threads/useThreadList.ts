@@ -19,6 +19,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
+import type { SimilarThreads } from "../../nostreka/useSimilarThreads";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListItems,
@@ -172,6 +173,7 @@ export function useThreadList(input: {
   readonly searchQuery: string;
   /** Threads that match the search by content, keyed like `threadSearchMatchKey`. */
   readonly searchMatches: ReadonlyMap<string, unknown>;
+  readonly similarThreads?: SimilarThreads;
   readonly projectTitleByKey?: LayoutInput["projectTitleByKey"];
   readonly environmentLabelById?: LayoutInput["environmentLabelById"];
   readonly settlementEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -297,6 +299,7 @@ export function useThreadList(input: {
         projectRefs: input.projectRefs,
         searchQuery: input.searchQuery,
         matchedThreadKeys: new Set(input.searchMatches.keys()),
+        similarThreadKeys: [...(input.similarThreads?.keys() ?? [])],
         ...(input.projectTitleByKey === undefined
           ? {}
           : { projectTitleByKey: input.projectTitleByKey }),
@@ -336,6 +339,7 @@ export function useThreadList(input: {
       input.projectRefs,
       input.searchQuery,
       input.searchMatches,
+      input.similarThreads,
       input.projectTitleByKey,
       input.environmentLabelById,
       input.queuedThreadKeys,
@@ -360,6 +364,7 @@ export function useThreadList(input: {
     layout.listedSettledThreads,
   );
   const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
+  const similarThreadKeys = useKeySet([...layout.similarThreadKeys].join("\n"));
   const pendingTasks = useMemo(() => {
     const scopedProjectKeys =
       input.projectRefs == null
@@ -411,6 +416,7 @@ export function useThreadList(input: {
       moveAvailability,
       shelfPreferencesLoading: !input.shelfPreferencesLoaded,
       groupHeadings: layout.groupHeadings,
+      similarCount: layout.similarThreadKeys.size,
       resolve: messages,
     });
   }, [
@@ -428,7 +434,14 @@ export function useThreadList(input: {
     input.shelfPreferencesLoaded,
     messages,
   ]);
-  return { layout, items, contentOnlyThreadKeys, olderSettledShelf, olderSettledFailed };
+  return {
+    layout,
+    items,
+    contentOnlyThreadKeys,
+    similarThreadKeys,
+    olderSettledShelf,
+    olderSettledFailed,
+  };
 }
 
 const EMPTY_PROJECT_SCOPES: ReadonlyMap<string, HomeProjectScope> = new Map();

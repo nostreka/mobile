@@ -91,6 +91,7 @@ import {
   ThreadListRow,
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
+  ThreadListSimilarHeading,
   ThreadListSnoozedShelfHeader,
   ThreadListWorkingShelfHeader,
 } from "./thread-list-items";
@@ -288,6 +289,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const {
     search: threadSearch,
     searchMatches: threadSearchMatchByKey,
+    similarThreads,
     projectTitleByKey: searchProjectTitleByKey,
     environmentLabelById: searchEnvironmentLabelById,
   } = useThreadListSearchMatches({
@@ -377,6 +379,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     layout: threadListLayout,
     items: threadListItems,
     contentOnlyThreadKeys,
+    similarThreadKeys,
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
@@ -386,6 +389,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
+    similarThreads,
     projectTitleByKey: searchProjectTitleByKey,
     ...(searchEnvironmentLabelById === undefined
       ? {}
@@ -484,13 +488,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   };
   // Destructure callback props; capturing all props would invalidate these row-closing handlers on unrelated changes.
   const { onSelectThread, onOpenThreadPullRequests, onNewThreadInProject, searchQuery } = props;
-  // A row listed for a message match opens the thread at that message, by
+  // A row listed for a message match or for its meaning opens the thread at that message, by
   // tap or by shortcut.
   const handleSelectThread = (thread: EnvironmentThreadShell) => {
     const key = threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id });
     const messageId = contentOnlyThreadKeys.has(key)
       ? threadSearchMatchByKey.get(key)?.messageId
-      : undefined;
+      : similarThreadKeys.has(key)
+        ? similarThreads.get(key)
+        : undefined;
     if (messageId) {
       requestThreadMessageJump(scopedThreadKey(thread.environmentId, thread.id), messageId);
     }
@@ -536,6 +542,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     snoozePresetsByEnvironmentId,
     rowPermissionsByEnvironmentId,
     threadSearchMatchByKey,
+    similarThreads,
     rowLayout,
     threadSwipes,
     listedThreadGroups,
@@ -747,6 +754,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
+      case "list-similar-heading":
+        return <ThreadListSimilarHeading pane="sidebar" />;
       case "list-show-more":
         return (
           <ThreadListShowMoreRow

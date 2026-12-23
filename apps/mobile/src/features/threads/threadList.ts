@@ -358,6 +358,8 @@ export interface ThreadListLayout {
   readonly nextSnoozeWakeAt: string | null;
   /** Threads listed only because their messages match the search. */
   readonly contentOnlyThreadKeys: ReadonlySet<string>;
+  /** Threads listed last, only because they are close to the search in meaning. */
+  readonly similarThreadKeys: ReadonlySet<string>;
   /** In list order. */
   readonly groupHeadings?: ReadonlyArray<ThreadListGroupHeadingPlacement>;
 }
@@ -410,6 +412,11 @@ export interface ThreadListSettledShelfListItem {
   readonly disabled: boolean;
 }
 
+export interface ThreadListSimilarHeadingItem {
+  readonly type: "list-similar-heading";
+  readonly key: "list-similar-heading";
+}
+
 export type ThreadListRowItem =
   | ThreadListThreadRow
   | ThreadListGroupListItem
@@ -418,7 +425,8 @@ export type ThreadListRowItem =
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
   | ThreadListSnoozedShelfListItem
-  | ThreadListSettledShelfListItem;
+  | ThreadListSettledShelfListItem
+  | ThreadListSimilarHeadingItem;
 
 export function isThreadListRowItem(value: { readonly type: string }): value is ThreadListRowItem {
   return (
@@ -429,7 +437,8 @@ export function isThreadListRowItem(value: { readonly type: string }): value is 
     value.type === "list-project-folder-more" ||
     value.type === "list-working-shelf" ||
     value.type === "list-snoozed-shelf" ||
-    value.type === "list-settled-shelf"
+    value.type === "list-settled-shelf" ||
+    value.type === "list-similar-heading"
   );
 }
 
@@ -498,6 +507,8 @@ export function threadListRowsAreEqual(
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
       );
+    case "list-similar-heading":
+      return previous.type === "list-similar-heading";
   }
 }
 
@@ -546,6 +557,8 @@ export function buildThreadListRowItems(input: {
   readonly moveAvailability?: ReadonlyMap<string, ThreadMoveAvailability>;
   readonly shelfPreferencesLoading?: boolean;
   readonly groupHeadings?: ThreadListLayout["groupHeadings"];
+  /** How many of the last items are listed for their meaning. */
+  readonly similarCount?: number;
   readonly resolve?: MessageResolver;
 }): ThreadListRowItem[] {
   const resolve = input.resolve ?? mSource;
@@ -609,7 +622,8 @@ export function buildThreadListRowItems(input: {
   const snoozedShelfHeaderIndex = input.snoozedShelfHeaderIndex ?? null;
   const settledCount = input.settledCount ?? 0;
   const settledShelfHeaderIndex = input.settledShelfHeaderIndex ?? null;
-  const snoozedEnd = settledShelfHeaderIndex ?? threadItems.length;
+  const similarStart = threadItems.length - (input.similarCount ?? 0);
+  const snoozedEnd = settledShelfHeaderIndex ?? similarStart;
   const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
   const shelfDisabled = input.shelfPreferencesLoading === true;
@@ -666,7 +680,13 @@ export function buildThreadListRowItems(input: {
       expanded: input.settledShelfExpanded !== false,
       disabled: shelfDisabled,
     });
-    result.push(...section(settledShelfHeaderIndex, threadItems.length, ["settled"]));
+    result.push(...section(settledShelfHeaderIndex, similarStart, ["settled"]));
+  }
+  if (similarStart < threadItems.length) {
+    result.push(
+      { type: "list-similar-heading", key: "list-similar-heading" },
+      ...threadItems.slice(similarStart),
+    );
   }
   return result.map((entry, index) => {
     if (entry.type !== "list-thread" && entry.type !== "list-pending") return entry;
@@ -678,6 +698,8 @@ export function buildThreadListRowItems(input: {
       : { ...entry, showTrailingDivider };
   });
 }
+
+const SIMILAR_THREAD_LIMIT = 5;
 
 const sortSettledThreadsReusingLast = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
 
@@ -692,6 +714,8 @@ export function buildThreadListItems(input: {
   readonly delegatedUnderParent?: ReadonlySet<string>;
   readonly searchQuery: string;
   readonly matchedThreadKeys?: ReadonlySet<string>;
+  /** Threads close to the search in meaning, best first. */
+  readonly similarThreadKeys?: ReadonlyArray<string>;
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
   readonly settledLimit?: number;
@@ -747,8 +771,9 @@ export function buildThreadListItems(input: {
     // Searching lists every match by rank across shelves, as the palette and
     // the web sidebar do, then threads listed for their messages in the
     // server's order. Each row keeps its shelf's look.
+    const searchable = filterSearchableThreads(partition.searchableThreads);
     const { titleMatches, contentMatches } = searchThreadList(
-      filterSearchableThreads(partition.searchableThreads),
+      searchable,
       input.searchQuery,
       input.matchedThreadKeys,
       Date.parse(now),
@@ -775,7 +800,25 @@ export function buildThreadListItems(input: {
     const slim = new Set([...partition.snoozedThreads, ...partition.settledThreads]);
     const snoozedThreads = new Set(partition.snoozedThreads);
     const pinnedThreads = new Set(partition.pinnedThreads);
-    const results = [...titleMatches, ...contentMatches];
+    const matches = [...titleMatches, ...contentMatches];
+    const matched = new Set(matches);
+    const unmatchedByKey = new Map(
+      input.similarThreadKeys?.length
+        ? searchable
+            .filter((thread) => !matched.has(thread))
+            .map((thread) => [
+              threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+              thread,
+            ])
+        : [],
+    );
+    const similar = (input.similarThreadKeys ?? [])
+      .flatMap((key) => {
+        const thread = unmatchedByKey.get(key);
+        return thread ? [[key, thread] as const] : [];
+      })
+      .slice(0, SIMILAR_THREAD_LIMIT);
+    const results = [...matches, ...similar.map(([, thread]) => thread)];
     return {
       items: results.map((thread, index) => ({
         thread,
@@ -795,6 +838,7 @@ export function buildThreadListItems(input: {
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
       contentOnlyThreadKeys,
+      similarThreadKeys: new Set(similar.map(([key]) => key)),
     };
   }
 
@@ -923,6 +967,7 @@ export function buildThreadListItems(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: new Set<string>(),
+    similarThreadKeys: new Set<string>(),
     groupHeadings,
   };
 }
