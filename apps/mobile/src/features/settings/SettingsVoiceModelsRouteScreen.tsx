@@ -15,12 +15,8 @@ import { cn } from "../../lib/cn";
 import { useEnvironments } from "../../state/environments";
 import { voiceSpeechBenchmarksAtom } from "../voice-input/voiceDestination";
 import { PullRequestSearchSheet } from "../pull-requests/PullRequestSearchSheet";
-import {
-  deviceSpeechLanguage,
-  languageLabel,
-  useVoiceModels,
-  VoiceModelRow,
-} from "./VoiceModelSection";
+import { deviceSpeechLanguage, useVoiceModels, VoiceModelRow } from "./VoiceModelSection";
+import { languageLabel } from "../../i18n/languageLabel";
 
 export function SettingsVoiceModelsRouteScreen({
   route,
