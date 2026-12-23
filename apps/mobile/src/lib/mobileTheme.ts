@@ -62,7 +62,7 @@ export function getMobileThemeVariables(...args: Parameters<typeof sharedVariabl
   if (id !== DEFAULT_MOBILE_THEME_ID) return sharedVariables(...args);
   const c = getMobileThemeColors(id, appearance);
   return {
-    ...createMobileThemeVariables(c, appearance, c.secondary, [
+    ...createMobileThemeVariables(c, appearance, c.surface, [
       c.messageAction,
       c.messageActionForeground,
     ]),
