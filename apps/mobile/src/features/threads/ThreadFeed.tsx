@@ -65,7 +65,12 @@ import {
   type ThreadOpening,
 } from "@t3tools/client-runtime/state/thread-opening";
 import { JumpToNewButton, NewMessagesLine } from "./NewMessages";
-import { rememberThreadPlace, threadLeftPlace } from "./threadLeftPlaces";
+import {
+  leavePlaceAtSentMessage,
+  rememberThreadPlace,
+  scrollFromSentMessage,
+  threadLeftPlace,
+} from "./threadLeftPlaces";
 import { useNewSinceVisit } from "./useNewSinceVisit";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
@@ -2335,6 +2340,7 @@ function renderFeedEntry(
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
+    readonly onMessageSent: () => void;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
@@ -3116,6 +3122,7 @@ function renderFeedEntry(
                 threadRef={props.detailRef}
                 messageId={message.id}
                 tintColor={iconSubtleColor}
+                onSent={props.onMessageSent}
               />
             ) : null}
             {!entry.pendingMessage || entry.acknowledged ? (
@@ -4782,7 +4789,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (jumpsToOpenAnchor) {
         setOpenAnchor(null);
         setLandedListKey(feedThreadKey);
-      } else props.onJumpedToMessage?.();
+      } else {
+        scrollFromSentMessage(feedThreadKey);
+        props.onJumpedToMessage?.();
+      }
     });
     return () => {
       cancelled = true;
@@ -4818,12 +4828,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     void Haptics.selectionAsync();
     setReachedNews(newsRowId);
     setPositionTaken(true);
+    scrollFromSentMessage(feedThreadKey);
     void listRef.current?.scrollToIndex({
       index,
       viewPosition: 0,
       viewOffset: (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
       animated: !reduceMotion,
     });
+  };
+
+  const followSentMessage = () => {
+    setPositionTaken(true);
+    landingRef.current = null;
+    leavePlaceAtSentMessage(feedThreadKey);
+    void listRef.current?.scrollToEnd({ animated: !reduceMotion });
   };
 
   const viewportRef = useRef<ViewInstance>(null);
@@ -5481,6 +5499,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,
             onEditPendingMessage: props.onEditPendingMessage,
+            onMessageSent: followSentMessage,
             onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             onCiteAssistantText: props.onCiteAssistantText,
@@ -5656,6 +5675,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
               landingRef.current = null;
+              scrollFromSentMessage(feedThreadKey);
               keyboardDismissDragOriginRef.current =
                 Platform.OS === "ios" && KeyboardController.isVisible()
                   ? event.nativeEvent.contentOffset.y

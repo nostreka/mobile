@@ -1,6 +1,7 @@
 import {
   type ActiveTurnComposerAction,
   resolveComposerDispatchMode,
+  sendEntersTimeline,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -362,6 +363,17 @@ const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([
  * Sends `text` into an existing thread with the composer's picks, else the thread's own; a busy
  * thread gets the follow-up setting (queue or steer).
  */
+const sentMessageFamily = Atom.family((_key: string) =>
+  Atom.make<MessageId | null>(null).pipe(Atom.keepAlive),
+);
+
+/** The last message sent from here that shows up in its thread right away. */
+export const sentMessageAtom = (ref: ThreadRef) => sentMessageFamily(scopedThreadKey(ref));
+
+export function followSentMessage(ref: ThreadRef, messageId: MessageId): void {
+  appAtomRegistry.set(sentMessageAtom(ref), messageId);
+}
+
 export function sendMessage(
   input: ThreadRef & {
     readonly text: string;
@@ -400,6 +412,9 @@ export function sendMessage(
           activeTurnDefault: readPreferences().followUpBehavior,
           ...(input.canSteer === undefined ? {} : { canSteer: input.canSteer }),
         });
+  const messageId = input.messageId ?? MessageId.make(randomUUID());
+  if (sendEntersTimeline({ running, dispatchMode, isConnected: true }))
+    followSentMessage(input, messageId);
   const runtimeMode = settings.runtimeMode ?? thread.projection.thread.runtimeMode;
   const interactionMode = thread.projection.thread.interactionMode;
   const compaction = input.compactFirst
@@ -427,7 +442,7 @@ export function sendMessage(
       input: {
         threadId: input.threadId,
         message: {
-          messageId: input.messageId ?? MessageId.make(randomUUID()),
+          messageId,
           role: "user",
           text: restoreAttachmentOnlyBootstrapPrompt(
             input.text,

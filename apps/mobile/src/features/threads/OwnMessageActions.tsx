@@ -43,6 +43,8 @@ interface OwnMessageProps {
   readonly threadRef: ScopedThreadRef;
   readonly messageId: MessageId;
   readonly tintColor: ColorValue;
+  /** The message went out once more and shows up at the end. */
+  readonly onSent: () => void;
 }
 
 /** What the person can do with their own sent message, under its bubble. */
@@ -82,7 +84,7 @@ function EditFromHereButton({ threadRef, messageId, tintColor }: OwnMessageProps
 }
 
 /** Sends the message again as it was, with the model and permissions chosen now. */
-function TryAgainButton({ threadRef, tintColor }: OwnMessageProps) {
+function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
   const gt = useGT();
   const m = useMessages();
   const { canOperate } = useThreadAccess(threadRef.environmentId);
@@ -135,6 +137,7 @@ function TryAgainButton({ threadRef, tintColor }: OwnMessageProps) {
       startTurn,
     });
     setBusy(false);
+    if (result._tag === "Success") onSent();
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);
     if (isUnconfirmedSend(error)) {

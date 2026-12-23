@@ -163,6 +163,10 @@ type Command<Input, E> = (request: {
 
 const MAX_REJECTED_RETRIES = 5;
 
+/** The copy that trying again sends. */
+export const retriedMessageId = (target: RetryTarget) =>
+  MessageId.make(`retried:${target.attempt}`);
+
 /** Sends the person's message again; resolves to the first failed command, or the sent turn. */
 export async function retryTurn<E>(input: {
   readonly environmentId: EnvironmentId;
@@ -194,7 +198,7 @@ export async function retryTurn<E>(input: {
         creationSource: "mobile",
         threadId: thread.id,
         message: {
-          messageId: MessageId.make(`retried:${target.attempt}`),
+          messageId: retriedMessageId(target),
           role: "user",
           text: target.message.text,
           attachments: target.message.attachments,

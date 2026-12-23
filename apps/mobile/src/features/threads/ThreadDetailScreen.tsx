@@ -97,6 +97,7 @@ import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/mod
 import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@t3tools/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
+import { leavePlaceAtSentMessage } from "./threadLeftPlaces";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
@@ -373,7 +374,7 @@ export interface ThreadDetailScreenProps {
       text: string,
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
-    onWillEnqueue?: () => void,
+    onWillEnqueue?: (entersTimeline: boolean) => void,
   ) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
@@ -1613,9 +1614,14 @@ function ThreadDetailBody(
           }
         : undefined;
     let dismissingKeyboard = false;
+    let entersTimeline = false;
     recordUse();
-    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
+    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, (enters) => {
+      entersTimeline = enters;
+      // Also for someone who leaves before the list can move.
+      if (enters) leavePlaceAtSentMessage(targetThreadKey);
       if (
+        !enters ||
         scope.aborted ||
         Platform.OS !== "ios" ||
         !hasUserMessage ||
@@ -1642,8 +1648,7 @@ function ThreadDetailBody(
     setAnchorMessageId(nextAnchorMessageId);
     if (!dismissingKeyboard) composerEditorRef.current?.blur();
     const followSubmission =
-      contentPresentationKind === "ready" &&
-      (dismissingKeyboard || nextAnchorMessageId === messageId);
+      contentPresentationKind === "ready" && (entersTimeline || nextAnchorMessageId === messageId);
     if (dismissingKeyboard || followSubmission) {
       // Commit the optimistic row before UIKit chooses the closing scroll offset.
       requestAnimationFrame(() => {

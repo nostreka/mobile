@@ -18,7 +18,6 @@ import {
   openingMessageId,
   type ThreadOpening,
 } from "@t3tools/client-runtime/state/thread-opening";
-import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -59,6 +58,7 @@ import {
   threadFeedRunIsUnsettled,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
+  type MessageId,
   AuthOrchestrationOperateScope,
   isProviderNativeSubagentThread,
   type RunId,
@@ -120,6 +120,7 @@ import {
   threadStateAtom,
   unconfirmedEnvironmentAtom,
   visitedThreadAtom,
+  sentMessageAtom,
   visitThread,
 } from "../../state/threads.ts";
 import { environmentPresentations } from "../../state/environments.ts";
@@ -1692,8 +1693,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     syncWorktreeSetupDetails(worktreeSetupProps);
   }, [worktreeSetupProps]);
 
-  // The person's last message, undefined until the live rows are here: only a later one is a send.
-  const followedOwnKey = useRef<string | null | undefined>(undefined);
+  // What was sent before this screen opened is not news to it.
+  const sentId = useAtomValue(sentMessageAtom(threadRef));
+  const followedSent = useRef(sentId);
   const prewarmedEntriesRef = useRef<{
     readonly environmentId: string;
     readonly threadId: string;
@@ -1838,13 +1840,13 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       });
     }
 
-    const lastOwnMessage = listed.findLast(
-      ({ data }) =>
-        "entry" in data &&
-        data.entry.type === "message" &&
-        data.entry.message.role === "user" &&
-        resolveUserMessagePresentation(data.entry.message).attribution === null,
-    );
+    const rowOf = (messageId: MessageId | null) => {
+      const row = listed.find(
+        ({ data }) =>
+          "entry" in data && data.entry.type === "message" && data.entry.message.id === messageId,
+      );
+      return row && { type: row.type as EntryCellType, key: row.key };
+    };
     // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
     const nextOpening =
       presented.length === 0
@@ -1859,29 +1861,20 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
             isLive,
             isTakenOver: positionTaken || newsAnchor !== null,
           });
-    const ownKey = lastOwnMessage?.key ?? null;
-    if (nextOpening !== null) {
-      if (nextOpening.isFinal) followedOwnKey.current = ownKey;
-      const row = listed.find(
-        ({ data }) =>
-          "entry" in data &&
-          data.entry.type === "message" &&
-          data.entry.message.id === nextOpening.messageId,
-      );
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows and its first live rows decide where it opens.
+    const sentRow = sentId === followedSent.current ? undefined : rowOf(sentId);
+    if (sentRow) {
+      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; a sent message takes the anchor with its row.
+      setPositionTaken(true);
+      followedSent.current = sentId;
+      setOpenAnchor(sentRow);
+      setNewsAnchor(null);
+    } else if (nextOpening !== null) {
+      const row = rowOf(nextOpening.messageId);
       setOpening(nextOpening);
       // The anchor reaches the list before the rows, so it never paints the end first.
       if (row && row.key !== openAnchor?.key) {
-        setOpenAnchor({ type: row.type as EntryCellType, key: row.key });
+        setOpenAnchor(row);
         return;
-      }
-    } else if (opening?.isFinal || isLive) {
-      // A message sent after opening takes the anchor, so its turn comes into view.
-      const isSent = followedOwnKey.current !== undefined && followedOwnKey.current !== ownKey;
-      followedOwnKey.current = ownKey;
-      if (isSent && ownKey !== null && openAnchor !== null) {
-        setOpenAnchor({ type: "user-message", key: ownKey });
-        setNewsAnchor(null);
       }
     }
     // Retaining row versions alone still queues a UIKit snapshot.
@@ -2010,6 +2003,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     isLive,
     openAnchor,
     opening,
+    sentId,
     positionTaken,
     openAtLastUserMessage,
     latestRun,

@@ -3,6 +3,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isUnconfirmedSend,
   resolveRetryTarget,
+  retriedMessageId,
   retryTurn,
 } from "@t3tools/client-runtime/state/own-messages";
 import {
@@ -27,6 +28,7 @@ import { useEnvironmentScope } from "../../state/server.ts";
 import {
   composerSettingsAtom,
   environmentThreadDetails,
+  followSentMessage,
   threadEnvironment,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -92,6 +94,7 @@ function TryAgainButton({ threadRef }: OwnMessageProps) {
     const settings = appAtomRegistry.get(composerSettingsAtom(threadRef));
     setBusy(true);
     impactHaptic();
+    followSentMessage(threadRef, retriedMessageId(target));
     const result = await retryTurn({
       environmentId: threadRef.environmentId,
       thread,
