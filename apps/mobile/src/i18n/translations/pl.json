@@ -16123,6 +16123,10 @@
   "0564703736dd0c4e": "Jeszcze nie działało",
   "219facabbd835412": ["Ostatnie uruchomienie nieudane · ", ["date"]],
   "d60afe014a15f00c": ["Ostatnie uruchomienie udane · ", ["date"]],
+  "adce2abb9de9112d": ["Jesteś offline · zapisano ", ["time"], " temu"],
+  "a81e4a88ae744357": "Jesteś offline",
+  "465e8077a8c8993a": [["computer"], " śpi · zapisano ", ["time"], " temu"],
+  "232332b174976f07": [["computer"], " śpi"],
   "beed55f0aeddeb10": "Wyczerpano limit transferu",
   "254fdf284fcc98e3": ["Wyczerpano limit transferu do ", ["time"]],
   "c5cb73cf301cea74": "Bezpośrednio",
@@ -16196,7 +16200,6 @@
   "fe84ec9b0299a2e9": "Wyślij do agenta",
   "4bffb36b35a74d00": "Wyślij do pomocnika",
   "36c258eec7481a28": "Komputer śpi",
-  "98a7d6cc921ac549": ["zapisano ", ["time"], " temu"],
   "b019cd43ab26c8be": ["Nic nie znaleziono w: ", ["space"]],
   "319986eaba54af67": "Połącz ponownie",
   "28d8001318e60084": "Część wątków to zapisane kopie.",
@@ -16204,7 +16207,5 @@
   "433b150a6fee4977": "Usunąć szkic?",
   "380e51464fa1ef66": ["Szukaj w: ", ["space"]],
   "f308027f3cb66bcf": "Nic nowego",
-  "827c122075400c43": "Szukaj we wszystkich Spaces",
-  "f772da37265065b9": "Wszystkie komputery są offline.",
-  "f494fe53a343f100": ["Offline · ", ["computers"]]
+  "827c122075400c43": "Szukaj we wszystkich Spaces"
 }

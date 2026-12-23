@@ -15036,6 +15036,10 @@
   "0564703736dd0c4e": "Jamais exécutée",
   "219facabbd835412": ["Échec de la dernière exécution · ", ["date"]],
   "d60afe014a15f00c": ["Dernière exécution réussie · ", ["date"]],
+  "adce2abb9de9112d": ["Vous êtes hors ligne · enregistré il y a ", ["time"]],
+  "a81e4a88ae744357": "Vous êtes hors ligne",
+  "465e8077a8c8993a": [["computer"], " est en veille · enregistré il y a ", ["time"]],
+  "232332b174976f07": [["computer"], " est en veille"],
   "beed55f0aeddeb10": "Limite du relais atteinte",
   "254fdf284fcc98e3": ["Limite du relais atteinte jusqu’à ", ["time"]],
   "c5cb73cf301cea74": "Directe",
@@ -15103,7 +15107,6 @@
   "fe84ec9b0299a2e9": "Envoyer à l’agent",
   "4bffb36b35a74d00": "Envoyer à l’assistant",
   "36c258eec7481a28": "Ordinateur en veille",
-  "98a7d6cc921ac549": ["enregistré il y a ", ["time"]],
   "b019cd43ab26c8be": ["Rien trouvé dans ", ["space"]],
   "319986eaba54af67": "Essayer de se reconnecter",
   "28d8001318e60084": "Certains fils sont des copies enregistrées.",
@@ -15111,7 +15114,5 @@
   "433b150a6fee4977": "Supprimer le brouillon ?",
   "380e51464fa1ef66": ["Rechercher dans ", ["space"]],
   "f308027f3cb66bcf": "Rien de nouveau",
-  "827c122075400c43": "Rechercher dans tous les Spaces",
-  "f772da37265065b9": "Tous les ordinateurs sont hors ligne.",
-  "f494fe53a343f100": ["Offline · ", ["computers"]]
+  "827c122075400c43": "Rechercher dans tous les Spaces"
 }

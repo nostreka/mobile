@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
+import { relativeTime } from "../lib/time";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
 import { isTetContactThreadIn, type TetThreadRef, type TetWaitingItem } from "./tetClient";
 
@@ -89,25 +90,40 @@ export function liveSearchHosts<Id extends string>(
   return ids.filter((id) => state(id) === "live");
 }
 
+/** One line for each computer that is away, or one for the phone when it reaches none. */
 export function timelineOfflineNotice(
   hosts: readonly { environmentId: string; environmentLabel: string; displayUrl: string }[],
   state: (id: string) => ReadingState,
+  /** Whether this device is online, so a missing computer is the one that is away. */
+  connected: boolean,
+  verifiedAt: (id: string) => number | null | undefined,
+  now: number,
   resolve: MessageResolver = mSource,
 ) {
   const offline = hosts.filter((host) => state(host.environmentId) !== "live");
   if (!offline.length) return null;
-  if (offline.length === hosts.length) return resolve(msg("All computers are offline."));
-  const computers = offline
+  const age = (verified: number) => relativeTime(new Date(verified).toISOString(), now, resolve);
+  if (!connected) {
+    const latest = Math.max(...offline.map((host) => verifiedAt(host.environmentId) ?? 0));
+    return latest
+      ? resolve(msg`You’re offline · saved ${{ time: age(latest) }} ago`)
+      : resolve(msg("You’re offline"));
+  }
+  return offline
     .map((host) => {
       const label = host.environmentLabel;
-      if (!label) return host.displayUrl || host.environmentId;
-      return host.displayUrl &&
-        hosts.some((other) => other !== host && other.environmentLabel === label)
-        ? `${label} (${host.displayUrl})`
-        : label;
+      const computer = !label
+        ? host.displayUrl || host.environmentId
+        : host.displayUrl &&
+            hosts.some((other) => other !== host && other.environmentLabel === label)
+          ? `${label} (${host.displayUrl})`
+          : label;
+      const verified = verifiedAt(host.environmentId);
+      return verified
+        ? resolve(msg`${{ computer }} is asleep · saved ${{ time: age(verified) }} ago`)
+        : resolve(msg`${{ computer }} is asleep`);
     })
-    .join(", ");
-  return resolve(msg`Offline · ${{ computers }}`);
+    .join("\n");
 }
 
 type TimelineThread = EnvironmentThreadShell & { readonly pendingSend?: boolean };
