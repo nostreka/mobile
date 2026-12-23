@@ -1,3 +1,4 @@
+import { ProviderInstanceId } from "@t3tools/contracts";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -7,7 +8,11 @@ import { describe, expect, vi } from "vite-plus/test";
 import type { PlatformConnectionRegistration } from "@t3tools/client-runtime/connection";
 
 import type { AttachControlOptions, ConnectAttachInfo } from "./connect/control.d.mts";
-import type { ConnectMobileProfile, ConnectStatusResponse } from "./connect/NostrekaConnect.d.mts";
+import {
+  Connect,
+  type ConnectMobileProfile,
+  type ConnectStatusResponse,
+} from "./connect/NostrekaConnect.mjs";
 import { encode as encodeBase64Url } from "./connect/transport.mjs";
 import type {
   ConnectChannelLike,
@@ -22,6 +27,7 @@ import {
   type PersistedMobileProfileRecord,
   type SecureProfileStore,
 } from "./connectSession";
+import { ComputerManagement } from "./computerManagement";
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
 import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
@@ -169,6 +175,9 @@ async function startApproval(store: SecureProfileStore) {
       syncAvailable: false,
     }),
     credentials: () => ({ ...profile.credentials, mobile }),
+    authorized: false,
+    managementProof: vi.fn(),
+    confirmMobile: vi.fn(),
     allowFleet: vi.fn(async () => {
       mobile = true;
       return client.status();
@@ -200,6 +209,153 @@ async function startApproval(store: SecureProfileStore) {
   await session.unlockFleet("test");
   return { session, client };
 }
+
+it("resumes only the saved computers after a refresh granted routes before saving its pins", async () => {
+  const origin = "https://connect.example.org";
+  const identity = async (name: string, owner?: string) => {
+    const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+      "deriveBits",
+    ]);
+    return Connect.restore(
+      {
+        origin,
+        name,
+        salt: origin,
+        pinnedOrigin: origin,
+        instance: "test",
+        publicKey: encodeBase64Url(
+          new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)),
+        ),
+        privateKey: encodeBase64Url(
+          new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)),
+        ),
+        access: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+        ...(owner && { owner, mobile: true, sealed: true }),
+      },
+      { originalOwner: !owner },
+    );
+  };
+  const owner = await identity("Owner");
+  const phone = await identity("Phone", owner.id);
+  const computers = await Promise.all([identity("First"), identity("Second")]);
+  const hosts = computers.map(({ id, name }) => ({ id, name, services: ["host" as const] }));
+  const devices = [owner, phone, ...computers].map((c) => ({
+    id: c.id,
+    publicKey: c.credentials().publicKey,
+    approvedBy: owner.id,
+    manager: c === owner,
+    sidebar: false,
+    session: c === phone,
+    operator: computers.includes(c),
+    services: ["host"],
+  }));
+  const routes: Record<string, unknown>[] = [];
+  let box: string | undefined;
+  const relay = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, string>;
+    switch (String(url)) {
+      case `${origin}/v1/vault`:
+        box = body.box ?? box;
+        return Response.json({ box });
+      case `${origin}/v1/grant`:
+        routes.push({
+          ...body,
+          box: body.deviceBox,
+          issuer: owner.id,
+          sender: owner.credentials().publicKey,
+          mode: "control",
+        });
+        return new Response(null, { status: 204 });
+      case `${origin}/v1/status`:
+        return Response.json({
+          status: "connected",
+          fleet: 1,
+          wire: 2,
+          sessionManage: 1,
+          instance: "test",
+          salt: origin,
+          manager:
+            new Headers(init?.headers).get("Authorization") ===
+            `Bearer ${owner.credentials().access}`,
+          devices,
+          routes,
+        });
+      default:
+        throw new Error("Unexpected relay request");
+    }
+  });
+  const phrase = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const signal = new AbortController().signal;
+  try {
+    await owner.createFleetVault(phrase, hosts, {
+      [phone.id]: { name: phone.name, kind: "mobile" },
+    });
+    const saved = { credentials: phone.credentials(), hosts: hosts.slice(0, 1) };
+    await phone.resumeMobile(saved.hosts);
+    await phone.confirmMobile(phrase, signal);
+    phone.lock();
+    const resumed = await Connect.restore(saved.credentials);
+    const status = await resumed.resumeMobile(saved.hosts);
+    const before = await resumed.routes(status);
+    expect(before.map((r) => [r.host, r.service])).toEqual([[hosts[0]!.id, "host"]]);
+    const swapped = routes.map((route) =>
+      route.host === hosts[1]!.id && route.service === "host"
+        ? { ...route, box: routes[0]!.box }
+        : route,
+    );
+    await expect(resumed.routes({ ...status, routes: swapped })).rejects.toThrow();
+    const after = await resumed.routes(await resumed.confirmMobile(phrase, signal));
+    expect(after.filter((r) => r.service === "manage").map((r) => r.host)).toEqual(
+      hosts.map((h) => h.id),
+    );
+    resumed.lock();
+  } finally {
+    relay.mockRestore();
+    phone.lock();
+    owner.lock();
+  }
+});
+
+it("proves one channel only and keeps reads available after the fixed provider deadline", async () => {
+  const channel = makeFakeHelloChannel({});
+  const until = 30 * 60_000;
+  const prove = vi.fn(async () => "proof");
+  const sent: Array<{ method: string; proof?: string }> = [];
+  channel.send = async (message) => {
+    const { id, method, proof } = message as { id: number; method: string; proof?: string };
+    sent.push({ method, proof });
+    const methods = ["provider.auth.logout", "getHostSettings"];
+    channel.onmessage?.({
+      id,
+      value:
+        method === "capabilities"
+          ? { methods, ...(proof ? { criticalUntil: until } : { challenge: "nonce" }) }
+          : true,
+    });
+  };
+  const panel = new ComputerManagement(channel);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+  try {
+    await panel.start(prove);
+    const provider = { instanceId: ProviderInstanceId.make("codex") };
+    await panel.request("provider.auth.logout", provider);
+    expect(prove).toHaveBeenCalledExactlyOnceWith("nonce");
+    clock.mockReturnValue(until);
+    await expect(panel.request("provider.auth.logout", provider)).rejects.toMatchObject({
+      code: "passphrase",
+    });
+    await panel.request("getHostSettings");
+    expect(sent).toEqual([
+      { method: "capabilities" },
+      { method: "capabilities", proof: "proof" },
+      { method: "provider.auth.logout" },
+      { method: "getHostSettings" },
+    ]);
+  } finally {
+    clock.mockRestore();
+    panel.close();
+  }
+});
 
 it("locks an empty Fleet and allows a fresh unlock without saving a partial profile", async () => {
   const store = makeMemoryProfileStore();
@@ -544,6 +700,14 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     () =>
       Effect.gen(function* () {
         const profile = sampleMobileProfile();
+        const manage = sampleRoute({
+          service: "manage",
+          sessionManage: 1,
+          session: true,
+          web: false,
+          host: "tet-only",
+        });
+        profile.hosts.push({ id: manage.host, name: "Home", services: ["tet"], manage: manage.id });
         const profileStore = makeMemoryProfileStore({ profile });
         const sentinelStore = makeMemorySentinelStore(true);
         const hostRoute = sampleRoute({ service: "host", host: "host-draugr" });
@@ -552,6 +716,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         const storage = sampleRoute({ service: "storage", host: "storage-only", mode: "offline" });
         let currentRoutes: Array<ConnectRouteRecord> = [
           hostRoute,
+          manage,
           tetRoute,
           sampleRoute({ service: "storage" }),
           storage,
@@ -561,6 +726,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
 
         const statusResponse: ConnectStatusResponse = {
           status: "connected",
+          sessionManage: 1,
           fleet: 1,
           wire: 2,
           instance: "inst-1",
@@ -598,6 +764,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
                 lock: () => {},
                 unlockFleet: vi.fn(),
                 credentials: () => profile.credentials,
+                authorized: false,
+                managementProof: vi.fn(),
+                confirmMobile: vi.fn(),
                 allowFleet: vi.fn(),
                 mobileProfile: () => profile,
                 cancel: vi.fn(),
@@ -624,6 +793,11 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
                   ? { ok: true, value: { storage: 1, hostId: "env-nas" } }
                   : { tet: { owner: "kacper", homeEnvironmentId: "env-athena" } },
             );
+            if (route.service === "manage")
+              ch.send = async (message) => {
+                const { id } = message as { id: number };
+                ch.onmessage?.({ id, value: { challenge: "nonce", methods: ["getHostSettings"] } });
+              };
             opened.push({ service: route.service, background: options?.background === true });
             queueMicrotask(() => options?.onopen?.(ch));
             return ch;
@@ -665,17 +839,31 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           online: true,
         });
 
+        expect(controlOptions?.sessionManage).toBe(1);
+        expect(session.getSnapshot().computers).toContainEqual({
+          hostId: manage.host,
+          name: "Home",
+          routeId: manage.id,
+          status: "online",
+        });
+        const panel = yield* Effect.promise(() =>
+          session.openManagement(manage.host, manage.id, new AbortController().signal),
+        );
+        expect(panel.active).toBe(true);
+        expect(panel.criticalUntil).toBe(0);
         // Transient control disconnect (4000) must NOT wipe profile
         controlOptions?.onlost?.(4000, {} as ConnectControlLike);
         yield* Effect.promise(() =>
           vi.waitFor(() => expect(session.getSnapshot().phase).toBe("offline")),
         );
+        expect(panel.active).toBe(false);
         expect(profileStore.deleteCount).toBe(0);
         expect(profileStore.current).not.toBeNull();
 
         yield* Effect.promise(() => session.reconnect());
         expect(opened).toEqual([
           { service: "host", background: true },
+          { service: "manage", background: true },
           { service: "host", background: true },
         ]);
         currentRoutes = [{ ...storage, mode: "control" }];
@@ -741,6 +929,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             lock: () => {},
             unlockFleet: vi.fn(),
             credentials: () => profile.credentials,
+            authorized: false,
+            managementProof: vi.fn(),
+            confirmMobile: vi.fn(),
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(),
@@ -840,6 +1031,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             lock: () => {},
             unlockFleet: vi.fn(),
             credentials: () => profile.credentials,
+            authorized: false,
+            managementProof: vi.fn(),
+            confirmMobile: vi.fn(),
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(),
@@ -982,6 +1176,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             lock: () => {},
             unlockFleet: vi.fn(),
             credentials: () => profile.credentials,
+            authorized: false,
+            managementProof: vi.fn(),
+            confirmMobile: vi.fn(),
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(async () => {}),

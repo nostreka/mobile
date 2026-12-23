@@ -16,7 +16,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
-import { use, useSyncExternalStore, type ComponentProps } from "react";
+import { use, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
@@ -28,6 +28,7 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 
+import { useConnectSession } from "../../nostreka/useConnectSession";
 import { isNostrekaRemoteUrl } from "../../nostreka/hostRouter";
 import { isLeftOut } from "../../nostreka/leftOut";
 import { push } from "../../nostreka/notifications";
@@ -42,6 +43,8 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
+import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
+import { openSettings } from "./settings-navigation";
 import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
@@ -233,10 +236,33 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         },
       ]
     : [...props.connections];
+  const { computers, phase } = useConnectSession();
+  const [unlock, setUnlock] = useState(false);
+  const canRefresh = phase === "connected" && computers?.some((c) => c.status !== "update");
+  const computerRows: SettingsListRow[] = [];
+  for (const { hostId, name, status } of computers ?? []) {
+    computerRows.push({
+      id: hostId,
+      label: name,
+      icon: "desktopcomputer",
+      value: status === "offline" ? gt`Offline` : gt`Providers, usage, MCP and storage`,
+      valuePosition: "below",
+      onPress: () => openSettings(navigation, "SettingsComputer", { hostId }),
+    });
+  }
+  if (canRefresh) {
+    computerRows.push({
+      id: "refresh-fleet",
+      label: gt`Refresh Fleet access`,
+      icon: "arrow.clockwise",
+      onPress: () => setUnlock(true),
+    });
+  }
   const sections = filterSettingsSections(
     [
       { rows: overflowRows },
       { title: gt`Connections`, rows: connections },
+      { title: gt`Computer settings`, rows: computerRows },
       ...indexSections.map((section) => ({
         ...section,
         rows: section.rows.filter((row) => !isLeftOut(row.id)),
@@ -248,6 +274,9 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 
   return (
     <View collapsable={false} className="flex-1">
+      {unlock && canRefresh ? (
+        <FleetConfirmation onCancel={() => setUnlock(false)} onSuccess={() => setUnlock(false)} />
+      ) : null}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"

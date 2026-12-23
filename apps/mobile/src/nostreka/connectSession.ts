@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import { ComputerManagement } from "./computerManagement";
 import { attachControl } from "./connect/control.mjs";
 import type {
   AttachControlOptions,
@@ -92,7 +93,15 @@ export interface AuthorizedTetGrant {
   readonly online: boolean;
 }
 
+export interface ManagedComputer {
+  readonly hostId: string;
+  readonly name: string;
+  readonly routeId?: string;
+  readonly status: "online" | "offline" | "confirm" | "withdrawn" | "update";
+}
+
 export interface ConnectSessionSnapshot {
+  readonly computers?: readonly ManagedComputer[];
   readonly phase: ConnectSessionPhase;
   readonly signIn: ConnectSignInInfo | null;
   readonly authorizedHosts: ReadonlyArray<AuthorizedConnectHost>;
@@ -135,6 +144,9 @@ export interface ConnectClientLike {
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  readonly authorized: boolean;
+  readonly managementProof: Connect["managementProof"];
+  readonly confirmMobile: Connect["confirmMobile"];
   readonly allowFleet: Connect["allowFleet"];
   credentials(): ConnectCredentials;
   mobileProfile(): ConnectMobileProfile;
@@ -373,6 +385,8 @@ export class NostrekaConnectSession {
   #activeProfile: PersistedMobileProfileRecord["profile"] | null = null;
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
   #hostTokens = new Map<string, string>();
+  #supportsManagement = false;
+  readonly #management = new Map<string, RegisteredRouteSlot & { abort: AbortController }>();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #hostPaths = new Map<string, "direct" | "relay">();
   #relayLimits = new Map<string, { readonly until: number | null }>();
@@ -807,7 +821,10 @@ export class NostrekaConnectSession {
   ): Promise<boolean> {
     const generation = ++this.#generation;
     this.#clearReconnectTimer();
-    this.#teardownLiveState();
+    // A transport reconnect can keep the same phone's original deadline, never extend it.
+    const live =
+      profile === this.#activeProfile && this.#activeClient?.authorized ? this.#activeClient : null;
+    this.#teardownLiveState(live);
     this.#activeProfile = profile;
     this.#setSnapshot({
       ...this.#snapshot,
@@ -817,7 +834,7 @@ export class NostrekaConnectSession {
     });
 
     try {
-      const client = await this.#connectFactory.restore(profile.credentials);
+      const client = live ?? (await this.#connectFactory.restore(profile.credentials));
       const status = await this.#resumeClient(client, profile, signal);
       if (generation !== this.#generation) return false;
       this.#activeClient = client;
@@ -854,6 +871,11 @@ export class NostrekaConnectSession {
     const retries = Math.min(2, Math.max(0, this.#reconnectAttempt - 1));
     const deadline = setTimeout(cancel, RETRY_REQUEST_TIMEOUT_MS * 2 ** retries);
     try {
+      if (client === this.#activeClient && client.authorized) {
+        const status = await client.status(request.signal);
+        if (status?.status !== "connected") throw new Error("Offline.");
+        return status;
+      }
       return await client.resumeMobile(profile.hosts, request.signal);
     } finally {
       clearTimeout(deadline);
@@ -886,6 +908,7 @@ export class NostrekaConnectSession {
     try {
       control = await this.#attachControl(client.origin, info, {
         WebSocket: wsCtor,
+        sessionManage: 1,
         signal: controlAbort.signal,
         onchange: () => {
           if (generation !== this.#generation) return;
@@ -916,7 +939,7 @@ export class NostrekaConnectSession {
 
     this.#connectPush();
     this.#connectedAt = Date.now();
-    this.#applyRoutes(routes, control, generation);
+    this.#applyRoutes(routes, control, generation, initialStatus.sessionManage === 1);
     this.#setSnapshot({
       ...this.#snapshot,
       phase: "connected",
@@ -951,7 +974,7 @@ export class NostrekaConnectSession {
           if (status.version !== undefined) {
             this.#lastAppliedVersion = status.version;
           }
-          this.#applyRoutes(routes, control, generation);
+          this.#applyRoutes(routes, control, generation, status.sessionManage === 1);
         } catch (error) {
           if (generation !== this.#generation) return;
           if (isBlockedDeviceError(error)) {
@@ -982,6 +1005,7 @@ export class NostrekaConnectSession {
   }
 
   async #handleControlLost(code: number | undefined, generation: number): Promise<void> {
+    this.#clearManagement();
     this.#control = null;
     this.#controlAbortController = null;
     if (code === 4003) {
@@ -991,6 +1015,7 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       ...this.#snapshot,
       phase: "offline",
+      computers: this.#snapshot.computers?.map((computer) => ({ ...computer, status: "offline" })),
       authorizedHosts: this.#snapshot.authorizedHosts.map((host) => ({ ...host, online: false })),
       tetGrant: this.#snapshot.tetGrant ? { ...this.#snapshot.tetGrant, online: false } : null,
       lastError: code !== undefined ? `Control channel disconnected (${String(code)}).` : null,
@@ -1003,7 +1028,31 @@ export class NostrekaConnectSession {
     routes: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
     generation: number,
+    supported: boolean,
   ): void {
+    this.#supportsManagement = supported;
+    const management = routes.filter(
+      (route) =>
+        supported &&
+        route.service === "manage" &&
+        this.#activeProfile?.hosts.some(
+          (pin) => pin.id === route.host && pin.manage === route.id,
+        ) &&
+        route.sessionManage === 1 &&
+        route.session &&
+        route.side === "device" &&
+        route.web === false,
+    );
+    for (const [id, slot] of this.#management) {
+      if (!management.some((route) => route.host === id && sameRouteSlot(slot, route, control))) {
+        slot.abort.abort();
+        this.#management.delete(id);
+      }
+    }
+    for (const route of management) {
+      if (!this.#management.has(route.host))
+        this.#management.set(route.host, { route, control, abort: new AbortController() });
+    }
     const hostRoutes = routes.filter((route) => route.service === "host");
     const tetRoute = routes.find((route) => route.service === "tet") ?? null;
 
@@ -1230,6 +1279,12 @@ export class NostrekaConnectSession {
   #handleRouteRevoked(route: ConnectRouteRecord, generation: number): void {
     if (generation !== this.#generation) return;
     this.#activeRoutes.delete(route.id);
+    if (route.service === "manage") {
+      const slot = this.#management.get(route.host);
+      if (slot?.route.id !== route.id) return;
+      this.#management.delete(route.host);
+      slot.abort.abort();
+    }
     if (route.service === "host") {
       this.#registeredHostSlots.delete(route.host);
       this.#router.unregisterHost(route.host);
@@ -1338,6 +1393,25 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       ...this.#snapshot,
       authorizedHosts,
+      computers: this.#activeProfile?.hosts
+        .filter((h) => h.manage || h.services.includes("host") || h.services.includes("tet"))
+        .map(({ id, name, manage }) => {
+          const route = this.#management.get(id)?.route;
+          return {
+            hostId: id,
+            name,
+            routeId: route?.id,
+            status: !this.#supportsManagement
+              ? "update"
+              : !manage
+                ? "confirm"
+                : !route
+                  ? "withdrawn"
+                  : route.mode === "control"
+                    ? "online"
+                    : "offline",
+          };
+        }),
       tetGrant,
     });
     this.#publishRegistrations(registrations);
@@ -1394,7 +1468,87 @@ export class NostrekaConnectSession {
     }
   }
 
-  #teardownLiveState(): void {
+  #clearManagement() {
+    for (const slot of this.#management.values()) slot.abort.abort();
+    this.#management.clear();
+  }
+
+  async confirmManagement(passphrase: string, signal: AbortSignal) {
+    const client = this.#activeClient;
+    const control = this.#control;
+    const generation = this.#generation;
+    if (!client || !control?.active) throw new Error("Offline.");
+    const status = await client.confirmMobile(passphrase, signal);
+    if (generation !== this.#generation || signal.aborted) throw new Error("Connection changed.");
+    this.#activeProfile = { ...client.mobileProfile(), pairingId: this.#activeProfile?.pairingId };
+    await this.#persistActiveProfile();
+    const routes = await client.routes(status);
+    if (
+      generation !== this.#generation ||
+      control !== this.#control ||
+      !control.active ||
+      signal.aborted
+    )
+      throw new Error("Connection changed.");
+    if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
+      await this.#handleDirectoryChange(client, generation);
+      return;
+    }
+    this.#lastAppliedVersion = status.version ?? this.#lastAppliedVersion;
+    this.#applyRoutes(routes, control, generation, true);
+  }
+
+  async openManagement(hostId: string, routeId: string, signal: AbortSignal) {
+    const slot = this.#management.get(hostId);
+    const client = this.#activeClient;
+    if (
+      !client ||
+      !slot ||
+      slot.route.id !== routeId ||
+      slot.route.mode !== "control" ||
+      !slot.control.active
+    )
+      throw new Error("Access ended.");
+    const opening = new AbortController();
+    const lost = slot.abort.signal;
+    let panel: ComputerManagement | undefined;
+    const close = () => {
+      opening.abort();
+      panel?.close();
+    };
+    signal.throwIfAborted();
+    signal.addEventListener("abort", close, { once: true });
+    lost.addEventListener("abort", close, { once: true });
+    const cleanup = () => {
+      signal.removeEventListener("abort", close);
+      lost.removeEventListener("abort", close);
+    };
+    try {
+      const channel = await this.#openRouteChannel(
+        slot.route,
+        slot.control,
+        this.#generation,
+        opening.signal,
+      );
+      panel = new ComputerManagement(channel);
+      panel.disconnected.addEventListener("abort", cleanup, { once: true });
+      opening.signal.throwIfAborted();
+      await panel.start(
+        client.authorized
+          ? (challenge) => client.managementProof(slot.route, challenge)
+          : undefined,
+      );
+      opening.signal.throwIfAborted();
+      return panel;
+    } catch (error) {
+      cleanup();
+      close();
+      throw error;
+    }
+  }
+
+  #teardownLiveState(retain: ConnectClientLike | null = null): void {
+    this.#clearManagement();
     this.#controlAbortController?.abort();
     this.#controlAbortController = null;
     this.#control?.close();
@@ -1402,8 +1556,8 @@ export class NostrekaConnectSession {
     this.#lastAppliedVersion = null;
     this.#directoryRefreshInFlight = false;
     this.#directoryRefreshDirty = false;
-    this.#activeClient?.lock();
-    this.#activeClient = null;
+    if (!retain) this.#activeClient?.lock();
+    this.#activeClient = retain;
     this.#activeRoutes.clear();
     this.#hostPaths.clear();
     this.#relayLimits.clear();

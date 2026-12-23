@@ -2,7 +2,9 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts";
-import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
+import { useConnectSession } from "../../nostreka/useConnectSession";
+import { ListRow } from "../../components/ui/ListRow";
+import { useNavigation, type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
 import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
 import {
   updatingProvidersLabel,
@@ -53,7 +55,8 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
-import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { ComputerLimits } from "../settings/ComputerLimits";
+import { useUsage, type UsageComputer, type EnvironmentUsageStatus } from "../../state/usage";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
@@ -120,13 +123,16 @@ export function UsageRouteScreen(props: {
   );
 }
 
-function UsageScreen(props: {
+export function UsageScreen(props: {
+  readonly computer?: UsageComputer;
   readonly workspace?: boolean;
   readonly headerTrailing?: ReactNode;
   readonly tabParam: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const navigation = useNavigation();
+  const { computers } = useConnectSession();
   const viewOptions = VIEW_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const windowOptions = WINDOW_OPTIONS.map((option) => ({
     ...option,
@@ -166,14 +172,15 @@ function UsageScreen(props: {
     selectedEnvironmentIds,
     hiddenProviders,
     !headerOnly,
+    props.computer,
   );
-  // Cost and tokens need diagnostics access, which a computer reached through Connect does not grant.
+  // A managed computer reads history through its separate diagnostics grant.
   const history = environments.some((environment) => environment.canReadDiagnostics);
   const view = history ? selection.view : "limits";
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
-    isFocused && view === "limits" && !headerOnly,
+    !props.computer && isFocused && view === "limits" && !headerOnly,
   );
   const sourceMessages = usageSourceMessages(
     selectedEnvironments.flatMap((environment) => environment.summary?.sources ?? []),
@@ -293,8 +300,16 @@ function UsageScreen(props: {
 
   return (
     <SettingsScreen
-      title={gt({ context: "screen title" })`Usage`}
-      menus={showEnvironmentFilter ? [filterMenu] : undefined}
+      title={props.computer?.name ?? gt({ context: "screen title" })`Usage`}
+      menus={
+        props.computer
+          ? showingLimits
+            ? undefined
+            : [{ ...filterMenu, items: [providerGroup] }]
+          : showEnvironmentFilter
+            ? [filterMenu]
+            : undefined
+      }
       trailing={props.headerTrailing}
       workspaceRoot={props.workspace}
     >
@@ -307,7 +322,7 @@ function UsageScreen(props: {
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           refreshControl={
-            showingLimits || canReadDiagnostics ? (
+            (showingLimits ? !props.computer : canReadDiagnostics) ? (
               <RefreshControl
                 refreshing={showingLimits ? limits.refreshing : refreshingUsage}
                 onRefresh={showingLimits ? () => void limits.refresh() : refreshWindow}
@@ -351,7 +366,28 @@ function UsageScreen(props: {
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
               className="gap-4"
             >
-              {accessPrompts.length > 0 ? (
+              {!props.computer && computers?.length ? (
+                <SettingsSection title={gt`Limits & usage`}>
+                  {computers.map(({ hostId, name, status }) => (
+                    <ListRow
+                      key={hostId}
+                      label={name}
+                      icon="desktopcomputer"
+                      detail={status === "offline" ? gt`Offline` : undefined}
+                      onPress={() =>
+                        navigation.navigate("SettingsComputer", { hostId, page: "usage" })
+                      }
+                    />
+                  ))}
+                </SettingsSection>
+              ) : null}
+              {props.computer && showingLimits ? (
+                <ComputerLimits
+                  panel={props.computer.panel}
+                  requests={accessPrompts}
+                  refresh={refresh}
+                />
+              ) : !props.computer && accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />
               ) : showingLimits ? (
                 <UsageLimitsSection
@@ -370,7 +406,10 @@ function UsageScreen(props: {
                       size="compact"
                     />
                   )}
-                  {hiddenProviders.has("codex") ? null : (
+                  {props.computer && selectedEnvironments[0]?.error ? (
+                    <Text className="text-foreground-muted">{selectedEnvironments[0].error}</Text>
+                  ) : null}
+                  {props.computer || hiddenProviders.has("codex") ? null : (
                     <ChatGptUsageSummary selectedEnvironmentIds={selectedEnvironmentIds} />
                   )}
                   {merged.duplicateSources.length > 0 ? (

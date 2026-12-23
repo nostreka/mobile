@@ -2,7 +2,7 @@ import {
   AuthProvidersManageScope,
   AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
+  EnvironmentId,
   type UsageAccessRequest,
   type UsageProviderKind,
   type UsageSummary,
@@ -22,6 +22,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
+import { useComputerRead } from "../nostreka/useConnectSession";
+import type { ComputerManagement } from "../nostreka/computerManagement";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
 import { appAtomRegistry } from "./atom-registry";
@@ -126,12 +128,19 @@ export interface UsageView {
   readonly refresh: (input?: UsageSummaryInput) => Promise<void>;
 }
 
+export interface UsageComputer {
+  readonly hostId: string;
+  readonly name: string;
+  readonly panel: ComputerManagement;
+}
+
 export function useUsage(
   input: UsageSummaryInput,
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
   hiddenProviders: ReadonlySet<UsageProviderKind>,
   /** Off, it lists the environments without loading their usage. */
   load = true,
+  computer?: UsageComputer,
 ): UsageView {
   const windowKey = useMemo(
     () =>
@@ -156,10 +165,15 @@ export function useUsage(
   // Reads each environment's config, which every provider check rewrites; a retained, hidden
   // Usage tab holds its last value until shown.
   const markedEnvironments = useAtomValueWhileVisible(
-    load ? usageByWindowAtom(windowKey) : usageEnvironmentsAtom,
+    load && !computer ? usageByWindowAtom(windowKey) : usageEnvironmentsAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
   );
-  const environments = useMemo(
+  const managed = useComputerRead(
+    load ? computer?.panel : undefined,
+    async () => computer?.panel.request("server.getUsageSummary", input),
+    windowKey,
+  );
+  const localEnvironments = useMemo(
     () =>
       markedEnvironments.map((environment) =>
         environment.error === null
@@ -168,6 +182,20 @@ export function useUsage(
       ),
     [markedEnvironments, messages],
   );
+  const environments: readonly EnvironmentUsageStatus[] = computer
+    ? [
+        {
+          environmentId: EnvironmentId.make(computer.hostId),
+          label: computer.name,
+          isPending: !managed.data && !managed.failed,
+          isConnected: computer.panel.active,
+          canReadDiagnostics: true,
+          error: managed.failed ? messages(msg("This computer could not report usage.")) : null,
+          accessRequests: managed.data?.accessRequests ?? [],
+          summary: managed.data ?? null,
+        },
+      ]
+    : localEnvironments;
   const selectedEnvironments = useMemo(
     () =>
       withoutUsageProviders(
@@ -226,6 +254,6 @@ export function useUsage(
     selectedEnvironments,
     isPending: answeredCount === 0 && stillReporting > 0,
     isPartial: answeredCount > 0 && stillReporting > 0,
-    refresh,
+    refresh: computer ? async () => managed.reload() : refresh,
   };
 }
