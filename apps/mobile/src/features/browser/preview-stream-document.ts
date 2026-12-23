@@ -82,8 +82,9 @@ export function previewStreamDocument(
   canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   video { pointer-events: none; }
   iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+  /* The page's frame joins the document later, so without a layer it would cover this. */
   .notice {
-    position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 12px 16px; border-radius: 12px;
+    position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 16px; padding: 12px 16px; border-radius: 12px;
     background: rgba(0,0,0,.78); color: #fff; font: 15px/1.35 system-ui; text-align: center; pointer-events: none;
   }
   .notice[hidden] { display: none; }

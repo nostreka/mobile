@@ -47,6 +47,7 @@ import { ThreadAgentsScreen } from "../features/thread/ThreadAgentsScreen.tsx";
 import { ThreadBackgroundWorkScreen } from "../features/thread/ThreadBackgroundWorkScreen.tsx";
 import { NativeChildWorkSheet } from "../features/thread/NativeChildWorkSheet.tsx";
 import { ThreadGuestShareScreen } from "../features/thread/ThreadGuestShareScreen.tsx";
+import { EditFromHereSheet } from "../features/thread/EditFromHereSheet.tsx";
 import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
@@ -306,6 +307,11 @@ export function detailScreens(m: MessageResolver) {
         name="ThreadHandoff"
         component={ThreadHandoffSheet}
         options={{ title: m(msg("Continue on another machine")) }}
+      />
+      <DetailStack.Screen
+        name="ThreadEditFrom"
+        component={EditFromHereSheet}
+        options={{ title: m(msg("Edit from here")) }}
       />
       <DetailStack.Screen
         name="ThreadWorkspace"

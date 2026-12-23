@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -2733,6 +2734,7 @@ export interface ThreadRowItemContent {
         "faviconPath" | "projectIcon" | "workspaceRoot"
       > & {
         readonly title: string;
+        readonly isScratch?: true;
       })
     | null;
   readonly projectIconFallbacks?: ComponentProps<typeof ProjectFavicon>["fallbackProjects"];
@@ -2827,7 +2829,7 @@ export function threadRowItemNode(
     case "projectName":
       return project ? (
         <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
-          {project.title}
+          {resolveProjectTitle(project, m)}
         </Text>
       ) : null;
     case "environment":

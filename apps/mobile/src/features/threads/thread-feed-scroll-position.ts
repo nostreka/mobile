@@ -34,6 +34,44 @@ export function resolveThreadFeedSubmissionAnchor<AnchorId>(input: {
   return input.queuedMessageCount > 0 ? null : input.submittedMessageId;
 }
 
+export interface ThreadFeedLanding {
+  readonly rowId: string;
+  /** From the row's position to the point the list was sent to. */
+  readonly offset: number;
+}
+
+type FeedListState = Pick<
+  ReturnType<LegendListRef["getState"]>,
+  "indexByKey" | "positionAtIndex" | "positionByKey" | "scroll" | "scrollLength" | "start"
+> & {
+  /** Undefined for a row that was never measured, though the list types it as a number. */
+  readonly sizeAtIndex: (index: number) => number | undefined;
+};
+
+/** A jump can resolve before the native list reports its new offset; until then it is the old one. */
+export function hasThreadFeedLanded(state: FeedListState, landing: ThreadFeedLanding): boolean {
+  const position = state.positionByKey(landing.rowId);
+  if (position === undefined) return true;
+  const point = position + landing.offset;
+  return point >= state.scroll - 2 && point < state.scroll + state.scrollLength;
+}
+
+/** Where the line stands from the reader, or null while row heights are still guessed. */
+export function resolveNewsPosition(
+  state: FeedListState,
+  news: { readonly rowId: string; readonly headerSize: number; readonly bottomInset: number },
+): "reached" | "below" | null {
+  const index = state.indexByKey(news.rowId);
+  const position = index === undefined ? undefined : state.positionAtIndex(index);
+  if (index === undefined || position === undefined || !Number.isFinite(position)) return null;
+  const bottom = state.scroll + state.scrollLength - news.bottomInset;
+  if (news.headerSize + position > bottom) return "below";
+  for (let row = Math.max(0, state.start); row <= index; row++) {
+    if (state.sizeAtIndex(row) === undefined) return null;
+  }
+  return "reached";
+}
+
 export interface ThreadFeedReflowAnchor {
   readonly key: string;
   /** How far into the row the reading line falls, as a fraction of its height. */

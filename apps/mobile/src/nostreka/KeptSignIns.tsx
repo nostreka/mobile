@@ -1,8 +1,9 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
 import * as Dialog from "../components/ui/Dialog";
+import { NoTabAccess } from "../features/browser/BrowserPreviewRouteScreen";
 import { nostrekaBrowserTabs } from "./browserTabs";
 import type { KeptSignIns as Kept, KeptSignInsAction } from "./connect/browser-page.mjs";
 import { useLandscapeColors } from "./Landscape";
@@ -10,10 +11,21 @@ import { Action, styles } from "./TetControls";
 import { Heading } from "./TetPage";
 import { Toggle } from "./TetReminderEditor";
 
+function AccessNotice({ children, action }: { children: string; action?: ReactNode }) {
+  const colors = useLandscapeColors();
+  return (
+    <View style={{ gap: 12 }}>
+      <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
+        {children}
+      </Text>
+      {action}
+    </View>
+  );
+}
+
 /** The sites the owner's Browser stays signed in to. The phone stores nothing of it. */
 export function KeptSignIns() {
   const gt = useGT();
-  const colors = useLandscapeColors();
   const browsers = useSyncExternalStore(
     nostrekaBrowserTabs.subscribe,
     nostrekaBrowserTabs.browsers,
@@ -23,9 +35,7 @@ export function KeptSignIns() {
     return (
       <View style={{ gap: 8 }}>
         <Heading>{gt`Kept sign-ins`}</Heading>
-        <Text style={{ color: colors.muted }}>
-          {gt`This device has no access to remote tabs. Turn it on in Fleet in Nostreka on a computer, or sign in here again.`}
-        </Text>
+        <NoTabAccess Notice={AccessNotice} />
       </View>
     );
   return browsers.map((id) => (

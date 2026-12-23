@@ -1,6 +1,7 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { isDraftThreadRoute } from "./thread-route-state";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
+import { msg, useGT, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { NavigationRow } from "../../components/ui/NavigationRow";
@@ -447,12 +448,12 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         draft: {
           environmentId: reservedDestinationProject.environmentId,
           projectId: reservedDestinationProject.id,
-          title: reservedDestinationProject.title,
+          title: resolveProjectTitle(reservedDestinationProject, m),
           incomingShareId: incomingShare.id,
         },
       },
     });
-  }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
+  }, [incomingShare, isFocused, m, reservedDestinationProject, selectDetail]);
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
@@ -521,11 +522,9 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     />
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className="text-base font-t3-bold leading-snug">
-                      <T>No project</T>
-                    </Text>
+                    <Text className="text-base font-t3-bold leading-snug">{gt`No project`}</Text>
                     <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
-                      <T>Start a task without a project</T>
+                      {gt`Start a task without a project`}
                     </Text>
                   </View>
                   <SymbolView
@@ -612,10 +611,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           ) : visibleScopes.length === 0 ? (
             <View className="items-center gap-2 px-6 py-8">
               <Text className="text-center text-lg font-t3-bold text-foreground">
-                <T>No matching projects</T>
+                {gt`No matching projects`}
               </Text>
               <Text className="text-center text-sm leading-normal text-foreground-muted">
-                <T>Try a different project name or workspace path.</T>
+                {gt`Try a different project name or workspace path.`}
               </Text>
             </View>
           ) : (

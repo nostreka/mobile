@@ -205,6 +205,7 @@ import {
   flushComposerDrafts,
   getComposerDraftSnapshot,
   mergeComposerDraftContentState,
+  withFileReferences,
   migrateLegacyNewTaskDraft,
   modelOptionMemoryAtom,
   releaseUnusedComposerAttachmentFiles,
@@ -1768,6 +1769,24 @@ describe("mobile composer drafts", () => {
 
     expect(merged.context?.records).toHaveLength(1);
     expect(composerContextSendBlockReason(merged.context)).toBeNull();
+  });
+
+  it("gives a sent document the chip its client never wrote, once", () => {
+    const document = {
+      id: "document",
+      type: "file" as const,
+      name: "report.xlsx",
+      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      sizeBytes: 42,
+      fileUri: "file:///report.xlsx",
+    };
+    const content = withFileReferences({ text: "", attachments: [document] });
+
+    expect(content.text).toContain("t3-context://");
+    expect(content.context?.records).toMatchObject([{ kind: "file", attachmentId: "document" }]);
+    expect(withFileReferences(content)).toEqual(content);
+    // What the composer shows is what the draft holds and will send.
+    expect(mergeComposerDraftContentState({}, "thread", content)["thread"]).toMatchObject(content);
   });
 
   it("removes only drafts owned by the selected environment", () => {

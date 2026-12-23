@@ -1,3 +1,4 @@
+import { displayProjectTitle } from "../../i18n/projectTitle";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
@@ -340,19 +341,21 @@ export function CommandPalette(props: {
     [search.matches],
   );
   const items = useMemo(() => {
+    // Folders were called projects before, and still are on the server.
+    const projectTerms = ["project", gt({ context: "settings search keyword" })`project`];
     const actions: CommandPaletteItem[] = [
       {
         key: "newTask",
         kind: "action",
         title: gt`New thread in…`,
-        searchTerms: ["new task", "chat", "create", "project"],
+        searchTerms: ["new task", "chat", "create", "folder", ...projectTerms],
         run: () => runCommand("newTask"),
       },
       {
         key: "addProject",
         kind: "action",
         title: gt`Add project`,
-        searchTerms: ["folder", "clone", "repository", "git"],
+        searchTerms: ["folder", ...projectTerms, "clone", "repository", "git"],
         run: () => navigation.navigate("AddProject"),
       },
       {
@@ -423,6 +426,7 @@ export function CommandPalette(props: {
           "toggle boring sidebar",
           "group by project",
           "project folders",
+          "group by folder",
           gt`Boring sidebar (group by project)`,
         ],
         run: () => void savePreferences({ boringSidebarEnabled: !boringSidebarEnabled }),
@@ -504,7 +508,7 @@ export function CommandPalette(props: {
           key: "moveWorkspace",
           kind: "action",
           title: gt`Move to project…`,
-          searchTerms: ["move", "project", "workspace", "folder"],
+          searchTerms: ["move", ...projectTerms, "workspace", "folder"],
           run: () =>
             navigation.navigate("ThreadWorkspace", { ...activeThreadRef, mode: "project" }),
         });
@@ -532,9 +536,9 @@ export function CommandPalette(props: {
           key: `project:${scopedProjectKey(project.environmentId, project.id)}`,
           kind: "project",
           project,
-          title: project.title,
+          title: displayProjectTitle(project, gt) ?? project.title,
           detail: gt`New thread · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
-          searchTerms: [...(pathTerm ? [pathTerm] : []), "new thread", "project"],
+          searchTerms: [...(pathTerm ? [pathTerm] : []), "new thread", "folder", ...projectTerms],
           run: () =>
             selectDetail({
               name: "Thread",
@@ -557,7 +561,7 @@ export function CommandPalette(props: {
         kind: "thread",
         title: thread.title || gt`Untitled thread`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
-        detail: [project?.title, environment]
+        detail: [displayProjectTitle(project, gt), environment]
           .filter(Boolean)
           .map((label) => `\u2068${label}\u2069`)
           .join(" · "),

@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import {
@@ -177,7 +178,9 @@ export function useReviewSections(input: {
           "working-tree": gitSectionState(fileAccess.isPending, workingTreePreview),
           "branch-range": gitSectionState(fileAccess.isPending, branchPreview),
         },
-        ...(selectedThreadProject ? { rootName: selectedThreadProject.title } : {}),
+        ...(selectedThreadProject
+          ? { rootName: resolveProjectTitle(selectedThreadProject, messages) }
+          : {}),
         resolve: messages,
       });
   const cachedSections = [

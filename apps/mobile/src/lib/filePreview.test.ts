@@ -146,6 +146,10 @@ vi.mock("expo-video", () => ({
   VideoView: () => null,
 }));
 vi.mock("../components/VideoThumbnailImage", () => ({ VideoThumbnailImage: () => null }));
+vi.mock("../components/ui/useBarInset", () => ({
+  useBarInset: () => 0,
+  useContentTopInset: () => 0,
+}));
 vi.mock("../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../components/MediaActionsMenu", () => ({
   MediaActionsMenu: ({ children }: { children?: ReactNode }) => children,
@@ -198,14 +202,30 @@ vi.mock("../state/session", () => ({
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
 }));
 vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
-vi.mock("../state/threads", () => ({ environmentThreadShells: {}, threadEnvironment: {} }));
+vi.mock("../state/threads", () => ({
+  environmentThreadDetails: {},
+  environmentThreadShells: {},
+  threadEnvironment: {},
+}));
 vi.mock("../features/threads/useThreadChipIcons", () => ({ useThreadChipIcons: () => new Map() }));
 vi.mock("../state/entities", () => ({
   useLiveThreadLinkLabels: (text: string) => text,
   useEnvironmentPreviewTunnelOff: () => false,
 }));
+vi.mock("../nostreka/GuidanceCards", () => ({
+  useGuidanceCards: () => ({ cards: new Map(), proposals: null }),
+}));
+vi.mock("../nostreka/useReconnect", () => ({
+  useReconnect: () => ({ trying: false, reconnect: vi.fn() }),
+}));
+vi.mock("../features/threads/NewMessages", () => ({
+  NewMessagesLine: () => null,
+  JumpToNewButton: () => null,
+}));
+vi.mock("../features/threads/OwnMessageActions", () => ({ OwnMessageActions: () => null }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
+vi.mock("../features/threads/FeedbackRequestCard", () => ({ FeedbackRequestCard: () => null }));
 vi.mock("../features/threads/HandoffRequestCard", () => ({ HandoffRequestCard: () => null }));
 vi.mock("../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThread: null }),
@@ -247,6 +267,7 @@ vi.mock("@legendapp/list/keyboard", () => ({
     ),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
+  useKeyboardState: () => false,
   KeyboardController: { dismiss: vi.fn() },
 }));
 vi.mock("react-native-nitro-modules", () => ({

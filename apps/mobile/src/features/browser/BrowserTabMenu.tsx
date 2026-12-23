@@ -61,6 +61,7 @@ export function BrowserTabMenu({
   gecko,
   onPaste,
   onReleaseControl,
+  onClosing,
 }: {
   readonly environmentId: EnvironmentId;
   readonly tab: PreviewSessionSnapshot;
@@ -69,6 +70,8 @@ export function BrowserTabMenu({
   readonly gecko: boolean;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
+  /** A remote tab is closing, or null once that failed. Its host lists it for a while longer. */
+  readonly onClosing: (tabId: string | null) => void;
 }) {
   const openLocalPreview = useOpenLocalPreview();
   const tunnelOff = useEnvironmentPreviewTunnelOff(environmentId);
@@ -168,7 +171,9 @@ export function BrowserTabMenu({
 
   const onAction = (id: string) => {
     if (id === "close" && tab.remoteBrowser && tab.remoteBrowserState !== "expired") {
+      onClosing(tab.tabId);
       nostrekaBrowserTabs.closeTab(tab.remoteBrowser, environmentId).catch(() => {
+        onClosing(null);
         Dialog.alert(resolveMessage(msg("Could not close this browser tab")));
       });
       return;

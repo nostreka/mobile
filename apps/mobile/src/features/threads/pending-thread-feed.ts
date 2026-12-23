@@ -1,5 +1,6 @@
 import {
   isCompactionCommandMessage,
+  type MessageId,
   type ThreadGuestMessage,
   type ThreadGuestShare,
 } from "@t3tools/contracts";
@@ -206,7 +207,10 @@ export function createPendingTurnAppender() {
   let activity: Extract<ThreadFeedEntry, { readonly type: "thinking" }> | null = null;
   return (
     feed: ReadonlyArray<PendingThreadFeedEntry>,
-    options: { readonly zen: boolean },
+    options: {
+      readonly zen: boolean;
+      readonly dispatchingMessageId?: MessageId | null | undefined;
+    },
     resolve: MessageResolver = mSource,
   ): ReadonlyArray<PendingThreadFeedEntry | PendingFoldFeedEntry> => {
     const last = feed.at(-1);
@@ -215,6 +219,10 @@ export function createPendingTurnAppender() {
       last.message.role !== "user" ||
       last.pendingMessage === undefined ||
       last.pendingMessage.creation !== undefined ||
+      // Its row says that delivery is unconfirmed until the next attempt goes out.
+      (last.pendingMessage.unconfirmed === true &&
+        !last.acknowledged &&
+        last.pendingMessage.messageId !== options.dispatchingMessageId) ||
       isCompactionCommandMessage(last.message) ||
       feed.some(
         (entry) =>

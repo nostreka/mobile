@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable unicorn/no-useless-spread -- The loops remove entries from the maps they read.
-// Vendored from nostreka/nostreka@6abcbea41589274ec0b9a7c3d74a633fed212542 (client/browser-page.mjs).
+// Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-page.mjs).
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.
 import { browserClient } from "./browser-protocol.mjs";

@@ -57,19 +57,20 @@ report();
 
 // Under this phone's control the page takes the size of the screen. Otherwise it keeps the size
 // that somebody else gave it, often 1280 px. In portrait such a page fills the height and scrolls
-// sideways, because fitting its width would make text and links too small to use. Only a turn of
-// the phone counts as a new screen: the keyboard must not zoom the field it opened for.
+// sideways, because fitting its width would make text and links too small to use. The keyboard
+// takes much more height than the app's own bars, and it must not zoom the field it opened for.
 let screen = { width: 0, height: 0 };
 const fit = () => {
-  if (window.innerWidth !== screen.width) {
+  if (window.innerWidth !== screen.width || window.innerHeight > 0.75 * screen.height) {
     screen = { width: window.innerWidth, height: window.innerHeight };
   }
   const { width, height } = screen;
   const { style } = document.documentElement;
   const full = height * (Number(style.getPropertyValue("--ratio")) || 1.6);
   const page = width < height ? Math.max(width, full) : Math.min(width, full);
+  const fits = Math.abs(Number.parseFloat(style.getPropertyValue("--w")) - width) < 1;
   // Rounding in Firefox leaves a page of this very screen a fraction off.
-  const value = `${Math.abs(page - width) < 4 ? width : page}px`;
+  const value = `${fits || Math.abs(page - width) < 4 ? width : page}px`;
   if (style.getPropertyValue("--page-width") !== value) style.setProperty("--page-width", value);
 };
 fit();
@@ -90,6 +91,8 @@ window.addEventListener("message", (event: MessageEvent<GeckoFrameCommand>) => {
   if (event.data?.type === "remote-tabs-labels") {
     element("view").setAttribute("aria-label", event.data.page);
     element("projection").setAttribute("aria-label", event.data.page);
+    element("upload").setAttribute("aria-label", event.data.page);
+    document.documentElement.lang = event.data.texts.language ?? "";
     setLabels(event.data.texts);
     element("answer").setAttribute("aria-label", event.data.texts.answer ?? "");
     return;

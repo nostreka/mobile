@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
-// Vendored from nostreka/nostreka@6abcbea41589274ec0b9a7c3d74a633fed212542 (client/browser-service.mjs).
+// Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-service.mjs).
 import { packet } from "./browser-protocol.mjs";
 
 // The web page runs this file too. See browser-page.mjs.

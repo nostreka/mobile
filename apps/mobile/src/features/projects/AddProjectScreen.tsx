@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { errorDisplayMessage, type MarkedText } from "@t3tools/client-runtime/errors";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -878,17 +879,16 @@ function useOpenExistingProject(environment: EnvironmentOption | null) {
           input: { projectId: existing.id, archived: false },
         })
       )._tag === "Success";
+    const title = resolveProjectTitle(existing, m);
     Dialog.alert(
       m(msg("Project already exists")),
-      unarchived
-        ? existing.title
-        : m(msg`${{ title: existing.title }} is still archived. Try again later.`),
+      unarchived ? title : m(msg`${{ title }} is still archived. Try again later.`),
     );
     void openNewTaskDraft(
       {
         environmentId: existing.environmentId,
         projectId: existing.id,
-        title: existing.title,
+        title,
         ...(prompt
           ? await draftWithPrompt(existing.environmentId, existing.id, prompt).then(
               (draftId) => ({ draftId }),

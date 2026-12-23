@@ -1,3 +1,4 @@
+import type { NewMessages } from "@t3tools/client-runtime/state/new-messages";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -102,6 +103,8 @@ import {
   openQuoteAssistantMessageSheet,
 } from "./AssistantCitationSheet.tsx";
 import { ForkButton } from "./ForkButton.tsx";
+import { NewMessagesLine } from "./NewMessages.tsx";
+import { OwnMessageActions } from "./OwnMessageActions.tsx";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
@@ -172,6 +175,8 @@ export interface TimelineRow {
   readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
   /** The cached entry can be out of date while the thread checks in. */
   readonly dimmed?: boolean;
+  /** Set on the first message that arrived while the person was away. */
+  readonly news?: NewMessages | undefined;
 }
 
 // toLocaleString builds a new ICU formatter per call, which is slow on Hermes.
@@ -864,6 +869,9 @@ const UserMessage = memo(function UserMessage(props: {
             {formatMessageTime(message.createdAt)}
           </Text>
           {text.length > 0 ? <CopyButton text={shown} /> : null}
+          {message.projectedItem ? (
+            <OwnMessageActions threadRef={threadRef} messageId={message.id} />
+          ) : null}
         </View>
       </View>
     </View>
@@ -1978,6 +1986,7 @@ export const TimelineEntry = memo(function TimelineEntry(props: { readonly row: 
   // Always wrapped, so a sync that starts or ends does not rebuild the cell.
   return (
     <View style={props.row.dimmed ? SYNC_DIMMED_STYLE : UNDIMMED_STYLE}>
+      {props.row.news ? <NewMessagesLine news={props.row.news} /> : null}
       <TimelineEntryContent row={props.row} />
     </View>
   );

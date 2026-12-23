@@ -45,6 +45,10 @@ function reminderDate(at: string, locale: string) {
   });
 }
 
+function startNotice(updated: Awaited<ReturnType<typeof changeReminder>>) {
+  return updated?.waiting ? "waiting" : "started";
+}
+
 function ReminderCard({
   row,
   disabled,
@@ -87,7 +91,7 @@ function ReminderCard({
     setNotice(null);
     try {
       const updated = await changeReminder(row, action);
-      if (action === "run") setNotice(updated?.waiting ? "waiting" : "started");
+      if (action === "run") setNotice(startNotice(updated));
     } catch (cause) {
       const status = callStatus(cause);
       setError(

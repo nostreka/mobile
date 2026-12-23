@@ -1,3 +1,4 @@
+import { displayProjectTitle } from "../../i18n/projectTitle";
 import { Conversation } from "../../nostreka/ConversationHeader";
 import { useProLocations } from "../../nostreka/ProTools";
 import { NewThread } from "../../nostreka/NewThread";
@@ -737,12 +738,15 @@ function ThreadRouteHeader(
     readonly originLabel: string | null;
   },
 ) {
+  const gt = useGT();
   const projects = useProjects();
   const projectGroupingSettings = useMobileProjectGroupingSettings();
   const { project, statusLabel, statusAccent, environmentLabel, originLabel, ...headerProps } =
     props;
   const projectTitle = project
-    ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
+    ? project.isScratch
+      ? displayProjectTitle(project, gt)
+      : resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
   const subtitle =
     statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
@@ -1079,7 +1083,7 @@ function ThreadRouteContent(
           <ThreadFileNavigatorPane
             cwd={selectedThreadCwd}
             environmentId={selectedThread.environmentId}
-            projectName={selectedThreadProject?.title ?? gt`Files`}
+            projectName={displayProjectTitle(selectedThreadProject, gt) ?? gt`Files`}
             selectedPath={null}
             onSelectFile={(path) =>
               closeInspectorSheet
@@ -1331,7 +1335,9 @@ function ThreadRouteContent(
           ...(creation.creation.projectId === null
             ? { projectless: true }
             : { projectId: String(creation.creation.projectId) }),
-          ...(selectedThreadProject ? { title: selectedThreadProject.title } : {}),
+          ...(selectedThreadProject
+            ? { title: displayProjectTitle(selectedThreadProject, gt) }
+            : {}),
         },
       }),
     );

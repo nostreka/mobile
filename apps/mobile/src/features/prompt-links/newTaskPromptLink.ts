@@ -1,3 +1,4 @@
+import { resolveProjectTitle } from "../../i18n/projectTitle";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -275,7 +276,7 @@ async function openProjectDraft(project: EnvironmentProject, request: LinkedDraf
         draftId: draftKey,
         title: request.pullRequest
           ? m(msg`PR #${{ number: request.pullRequest.number }}`)
-          : project.title,
+          : resolveProjectTitle(project, m),
       },
     }),
   );
