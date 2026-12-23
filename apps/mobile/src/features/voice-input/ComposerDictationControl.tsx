@@ -174,20 +174,17 @@ function VoiceActionButton(props: {
   readonly loading?: boolean;
   readonly onPress: () => void;
   readonly onCancel?: (() => void) | undefined;
-  /** Called when a press is held, and again when it ends. */
-  readonly onHold?: ((held: boolean) => void) | undefined;
+  /** Starts a recording that lasts until the finger lifts. */
+  readonly onHoldStart?: (() => void) | undefined;
 }) {
   const { scale } = useAndroidControlSizing();
   const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
-  const held = useRef(false);
-  // Follows the finger rather than the press, so drifting off the button keeps recording.
-  const release = () => {
-    if (!held.current) return;
-    held.current = false;
-    props.onHold?.(false);
-  };
+  const { session } = useAtomValue(voiceInputAtom);
+  // A button that goes away under the finger never hears it lift.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the microphone must not outlive the button being held
+  useEffect(() => () => session.endHold(), [session]);
   const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
 
   return (
@@ -207,19 +204,20 @@ function VoiceActionButton(props: {
       }}
       onLongPress={
         props.onCancel ??
-        (props.disabled || !props.onHold
+        (props.disabled || !props.onHoldStart
           ? undefined
           : () => {
-              held.current = true;
-              props.onHold?.(true);
+              props.onHoldStart?.();
+              session.hold();
             })
       }
       disabled={props.disabled && !loading}
       onTouchStart={() => {
         touchIcon.current = props.disabled ? null : props.icon;
       }}
-      onTouchEnd={release}
-      onTouchCancel={release}
+      // These follow the finger, not the press, so drifting off the button keeps recording.
+      onTouchEnd={() => session.endHold()}
+      onTouchCancel={() => session.endHold()}
       onPress={(event) => {
         // Keep the native button focused, but never let a cancelled Stop gesture start the mic.
         if (typeof event.nativeEvent.identifier === "number" && touchIcon.current !== props.icon)
@@ -228,16 +226,19 @@ function VoiceActionButton(props: {
       }}
       style={{ opacity: props.disabled && !props.loading ? 0.4 : 1 }}
     >
-      {props.loading ? (
-        <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
-      ) : (
-        <SymbolView
-          name={props.icon}
-          size={iconSize}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-        />
-      )}
+      {/* The icon changes during a hold, and a touch dies with the view it began on. */}
+      <View pointerEvents="none">
+        {props.loading ? (
+          <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
+        ) : (
+          <SymbolView
+            name={props.icon}
+            size={iconSize}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -413,16 +414,7 @@ export function ComposerDictationButton(props: {
       icon={recording ? "stop.fill" : "mic"}
       loading={busy}
       onCancel={busy || recording ? props.onCancel : undefined}
-      onHold={
-        openSettings
-          ? undefined
-          : (held) => {
-              if (held) props.onStart();
-              else if (recording) props.onStop();
-              // Released before the microphone was on: nothing was said yet.
-              else if (phase === "preparing") props.onCancel();
-            }
-      }
+      onHoldStart={openSettings ? undefined : props.onStart}
       onPress={
         recording
           ? props.onStop

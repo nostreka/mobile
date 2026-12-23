@@ -5,7 +5,7 @@ import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio"
 import { Directory, File, Paths } from "expo-file-system";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useSyncExternalStore } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { Effect } from "effect";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import { makeMutable } from "react-native-reanimated";
@@ -157,6 +157,16 @@ export const voiceInputAtom = Atom.make((get) => {
     );
     if (recordings.exists) recordings.delete();
   } catch {}
+  // A call, the notification shade or a system prompt can take the finger's touch without a word.
+  // Android reports windows opening over the app, such as alerts, only as blur.
+  const holdEnds = [
+    AppState.addEventListener("change", (state) => {
+      if (state !== "active") session.endHold();
+    }),
+    ...(Platform.OS === "android"
+      ? [AppState.addEventListener("blur", () => session.endHold())]
+      : []),
+  ];
   const permission = createVoiceRecordingPermission(() => {
     void session.appMovedToBackground();
   });
@@ -285,6 +295,7 @@ export const voiceInputAtom = Atom.make((get) => {
     }
   });
   get.addFinalizer(() => {
+    for (const subscription of holdEnds) subscription.remove();
     permission.dispose();
     session.dispose();
     recorder.release();

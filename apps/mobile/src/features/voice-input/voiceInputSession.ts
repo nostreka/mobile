@@ -157,6 +157,7 @@ export class VoiceInputSession {
   private audioLevels = SILENT_LEVELS;
   private releaseKeepAwake: (() => void) | null = null;
   private meteringInterval: ReturnType<typeof setInterval> | null = null;
+  private held = false;
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -273,6 +274,20 @@ export class VoiceInputSession {
     if (this.snapshot.notice) this.publish({ ...this.snapshot, notice: null });
   }
 
+  /** The recording just started lasts only as long as the finger stays down. */
+  hold(): void {
+    this.held = capturesAudio(this.controller.currentState.phase);
+  }
+
+  /** Safe to call whenever the finger may be gone. A recording started with a tap goes on. */
+  endHold(): void {
+    if (!this.held) return;
+    this.held = false;
+    // Released before the microphone was on: nothing was said yet.
+    if (this.controller.currentState.phase === "preparing") this.controller.cancel();
+    else void this.controller.stop();
+  }
+
   /** What was dictated for a computer is sent; the microphone stops either way. */
   appMovedToBackground(): Promise<void> | void {
     return this.destination === "computer" && this.controller.currentState.phase === "recording"
@@ -301,6 +316,7 @@ export class VoiceInputSession {
 
   setOwnerFocused(ownerKey: string, focused: boolean): void {
     // A draft the user left never sends on its own; its transcript still lands in it.
+    if (!focused && this.ownerKey === ownerKey) this.endHold();
     const dropsSend = !focused && this.pendingSend?.ownerKey === ownerKey;
     if (dropsSend) this.pendingSend = null;
     if (this.snapshot.focusedOwners.has(ownerKey) === focused && !dropsSend) return;
@@ -388,6 +404,7 @@ export class VoiceInputSession {
       this.silenceTimer = undefined;
     }
     const previousPhase = this.snapshot.state.phase;
+    if (!capturesAudio(state.phase)) this.held = false;
     const { notice } = this.snapshot;
     if (notice && state.phase === "transcribing") this.dependencies.rememberNotice(notice.key);
     const delivered = previousPhase === "transcribing" || previousPhase === "post-processing";
