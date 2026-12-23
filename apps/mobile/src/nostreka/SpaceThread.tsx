@@ -24,7 +24,13 @@ import { composerDraftsAtom, questionAttachmentDraftsAtom } from "../state/use-c
 import { collectAnsweredRequestDrafts } from "../state/use-selected-thread-requests";
 import { useLandscapeColors } from "./Landscape";
 import type { TimelineRow } from "./shell";
-import { inBackground, plainLine, readyQuestion, type ThreadPeek } from "./spaceActivity";
+import {
+  inBackground,
+  plainLine,
+  readyQuestion,
+  requestIdOf,
+  type ThreadPeek,
+} from "./spaceActivity";
 import { threadPeekAtom } from "./threadPeek";
 import { computerName, ThreadRow, type ThreadRowContext } from "./ThreadRow";
 import { useThreadAccess } from "./useReading";
@@ -80,16 +86,11 @@ export function AskingThread(props: SpaceThreadProps) {
   const { thread } = row;
   const { environmentId, id: threadId } = thread;
   const peek = useThreadPeek(props);
-  const pending = thread.source.pendingRuntimeRequest?.id;
   // Read for an earlier request, it would offer answers to a question that is gone.
-  const question =
-    peek?.request?.kind === "question" && peek.request.question.requestId === pending
-      ? peek.request.question
-      : null;
-  const approval =
-    peek?.request?.kind === "approval" && peek.request.approval.requestId === pending
-      ? peek.request.approval
-      : null;
+  const request =
+    peek && requestIdOf(peek) === thread.source.pendingRuntimeRequest?.id ? peek.request : null;
+  const question = request?.kind === "question" ? request.question : null;
+  const approval = request?.kind === "approval" ? request.approval : null;
   const drafts = useAtomValue(
     questionAttachmentDraftsAtom(questionAttachmentDraftPrefix(environmentId, threadId)),
   );

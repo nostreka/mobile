@@ -8,6 +8,7 @@ import { useAtomValueWhileVisible } from "../features/home/home-route-visibility
 import { useThreadListActions } from "../features/home/useThreadListActions";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { displaySpaceName } from "../i18n/spaceName";
+import { useAppForeground } from "../lib/appState";
 import { useNowMinuteMs } from "../lib/clock";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
@@ -55,7 +56,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const locale = useFormattingLocale();
   const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
-  const visible = useIsFocused();
+  const focused = useIsFocused();
+  const visible = useAppForeground() && focused;
   const open = useOpenFromPage();
   const waiting = useOpenWaiting(open);
   const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
@@ -63,7 +65,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const name = displaySpaceName(findSpace(spaceId), gt);
   const projects = projectsOf(spaceId);
 
-  useThreadListOnScreen(visible);
+  useThreadListOnScreen(focused);
   const now = useNowMinuteMs(visible);
   const { hosts, state, shownState } = useReading();
   const session = useConnectSession();
@@ -122,6 +124,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   );
   const tasks = useTetRead(readTasks, true, revision);
   const documents = useTetRead(readDocuments, true, revision);
+  // An answer can still name a project that has been archived or has left the Space since.
+  const taskProjects = tasks.last?.projects.filter((project) => inside.has(project.id));
   const failed = tasks.lastError ?? documents.lastError;
   // One line is enough, whichever of the two reads has something to say.
   const status = isUnknownMethod(failed) ? (
@@ -137,11 +141,10 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     tasks.status
   ) : null;
   const taskList = useTaskList({
-    projects: tasks.last?.projects ?? null,
+    projects: taskProjects ?? null,
     loading: projects.length > 0 && status === null,
     incomplete:
-      tasks.last !== undefined &&
-      (tasks.last.partial || tasks.last.projects.some((project) => project.truncated)),
+      tasks.last?.partial === true || taskProjects?.some((project) => project.truncated) === true,
   });
 
   const openThread = (thread: EnvironmentThreadShell) => {
@@ -177,7 +180,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       ? undefined
       : gt`A task in the project ${{ project }} is waiting for your decision.`;
   };
-  const recent = documents.last?.documents.slice(0, 5) ?? [];
+  const recent =
+    documents.last?.documents.filter((document) => inside.has(document.spaceId)).slice(0, 5) ?? [];
   const formatOpen = useOpenCount();
   const [showQuiet, setShowQuiet] = useState(false);
   const counts = new Map(tasks.last?.projects.map((project) => [project.id, project.open]));

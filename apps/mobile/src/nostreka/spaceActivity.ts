@@ -141,7 +141,14 @@ export interface ThreadPeek {
     | { readonly kind: "question"; readonly question: ThreadPendingUserInput }
     | { readonly kind: "approval"; readonly approval: ThreadPendingApproval }
     | null;
+  /** The latest read failed, and this is what an earlier one brought. */
+  readonly failed?: boolean;
 }
+
+export const requestIdOf = (peek: ThreadPeek | null) =>
+  peek?.request?.kind === "question"
+    ? peek.request.question.requestId
+    : peek?.request?.approval.requestId;
 
 /** Follows `peekThread` in nostreka/nostreka's client/notices.mjs, so all clients say the same. */
 export function peekThread(
