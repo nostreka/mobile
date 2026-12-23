@@ -4582,7 +4582,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [openPlace, setOpenPlace] = useState(() =>
     props.waitingForAnswer || props.openAtLatest ? null : threadLeftPlace(feedThreadKey),
   );
-  const [opening, setOpening] = useState<ThreadOpening | null>(null);
+  const [opening, setOpening] = useState<(ThreadOpening & { endRowId?: string }) | null>(null);
+  const [landedEndRowId, setLandedEndRowId] = useState<string>();
   const [openAnchor, setOpenAnchor] = useState<MessageId | "end" | null>(null);
   const current = useAtomValue(
     props.detailRef === null ? NO_DETAIL_ATOM : threadCurrentAtom(props.detailRef),
@@ -4606,9 +4607,23 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       isTakenOver: positionTaken,
     });
     if (next) {
-      setOpening(next);
-      setOpenAnchor(next.messageId ?? (opening?.messageId ? "end" : null));
+      const endRowId = props.feed.at(-1)?.id;
+      setOpening({ ...next, ...(endRowId ? { endRowId } : {}) });
+      // Placing the same rows again would cost a pass and move nothing.
+      if (next.messageId !== opening?.messageId || endRowId !== opening?.endRowId)
+        setOpenAnchor(next.messageId ?? (opening?.messageId ? "end" : null));
     }
+  }
+  // Live rows came while the list was still on its way: it shows first, then takes their height in.
+  if (
+    opening?.messageId &&
+    openAnchor === null &&
+    landedEndRowId !== undefined &&
+    landedEndRowId !== opening.endRowId &&
+    !positionTaken
+  ) {
+    setLandedEndRowId(opening.endRowId);
+    setOpenAnchor(opening.messageId);
   }
   const openAnchorMessageId = openAnchor === "end" ? null : openAnchor;
   // The feed must not return to the anchor after an explicit jump lands.
@@ -4789,7 +4804,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         // The row is gone or folded away; the thread opens as it would without a place.
         if (index === -1) return;
         setOpening({ messageId: null, isFinal: true });
-      }
+      } else if (jumpsToOpenAnchor) setLandedEndRowId(opening?.endRowId);
       if (jumpsToOpenAnchor) {
         setOpenAnchor(null);
         setLandedListKey(feedThreadKey);
@@ -4806,8 +4821,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the jump target after the commit that rendered its row
   useEffect(() => {
     if (jumpIndex !== null) return landJump(jumpIndex);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Jumping to a different message whose row index is unchanged must still land the jump, and the live rows below an unchanged opening message move where it can stand.
-  }, [jumpToMessageId, jumpIndex, opening]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Jumping to a different message whose row index is unchanged must still land the jump.
+  }, [jumpToMessageId, jumpIndex]);
 
   const opensAtEnd = openAnchor === "end" && loadedListKey === feedThreadKey;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cached rows placed the native list at a message, and the live ones say that a turn runs
