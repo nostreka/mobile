@@ -97,6 +97,7 @@ function BrowserPreviewScreen({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const resolveMessage = useMessages();
   const { themeVariables } = useAppearancePreferences();
   const prepared = usePreparedConnection(environmentId);
@@ -284,6 +285,7 @@ function BrowserPreviewScreen({
                 pdfUri={remote ? null : pdfUri}
                 remoteBrowser={remote}
                 onGone={() => setLostTabId(tab.tabId)}
+                onKeptSignIns={() => navigation.navigate("TetIntegrations")}
                 onFollow={(next) => {
                   setFollowedTabId(next);
                   setOpenerTabId(tab.tabId);
@@ -316,13 +318,12 @@ function BrowserPreviewScreen({
   );
 }
 
-function TabNotice({
-  children,
-  action,
-}: {
+interface NoticeProps {
   readonly children: string;
   readonly action?: ReactNode;
-}) {
+}
+
+function TabNotice({ children, action }: NoticeProps) {
   return (
     <View className="flex-1 items-center justify-center gap-4 px-6">
       <AppText
@@ -338,27 +339,31 @@ function TabNotice({
 }
 
 /** A device paired before remote tabs came to it gets them with the passphrase. One that was turned off does not. */
-function NoTabAccess() {
+export function NoTabAccess({
+  Notice = TabNotice,
+}: {
+  readonly Notice?: (props: NoticeProps) => ReactNode;
+}) {
   const gt = useGT();
   const { themeVariables } = useAppearancePreferences();
   const [state, setState] = useState<"idle" | "asking" | "waiting" | "off">("idle");
   if (state === "waiting") {
     return (
-      <View className="flex-1 items-center justify-center">
+      <View className="min-h-11 flex-1 items-center justify-center">
         <AppActivityIndicator color={themeVariables["--color-icon"]} />
       </View>
     );
   }
   if (state === "off") {
     return (
-      <TabNotice>
+      <Notice>
         {gt`Access to remote tabs is off for this device. Turn it on in Fleet in Nostreka on a computer.`}
-      </TabNotice>
+      </Notice>
     );
   }
   return (
     <>
-      <TabNotice
+      <Notice
         action={
           <Button
             label={gt`Refresh Fleet access`}
@@ -368,7 +373,7 @@ function NoTabAccess() {
         }
       >
         {gt`This device has no access to remote tabs yet. Enter the Fleet passphrase to get it.`}
-      </TabNotice>
+      </Notice>
       {state === "asking" ? (
         <FleetConfirmation
           onCancel={() => setState("idle")}

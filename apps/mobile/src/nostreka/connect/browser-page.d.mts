@@ -11,6 +11,15 @@ export interface BrowserMessage {
   readonly [field: string]: unknown;
 }
 
+/** What a Browser keeps. An older one has no `sites`, and is `available` only to stop sharing. */
+export interface KeptSignIns {
+  readonly available: boolean;
+  readonly kept: boolean;
+  readonly sites?: ReadonlyArray<string>;
+}
+
+export type KeptSignInsAction = "signIns" | "signOut" | "signOutAll" | "keepSignIns";
+
 export interface BrowserTabConnections {
   sync(routes: ReadonlyArray<ConnectRouteRecord>): void;
   close(): void;
@@ -25,6 +34,11 @@ export interface BrowserTabConnections {
     environmentId: string,
   ): Promise<void>;
   reopen(route: ConnectRouteRecord, remote: RemoteBrowserDescriptor): Promise<string>;
+  signIns(
+    route: ConnectRouteRecord,
+    action: KeptSignInsAction,
+    target?: { readonly site?: string; readonly keep?: boolean },
+  ): Promise<KeptSignIns>;
   call(method: "threadMediaClose", params: { readonly id: string }): Promise<void>;
   call(
     method: "threadMediaSend",

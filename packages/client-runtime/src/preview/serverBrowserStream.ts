@@ -24,6 +24,12 @@ export interface PreviewStreamControl {
   readonly generation: number;
   /** Only a tab in the owner's Browser says whether it is hidden from agents. */
   readonly private?: boolean;
+  /** Only a tab in the owner's Browser that can keep sign-ins says whether it does. */
+  readonly signIns?: {
+    readonly kept: boolean;
+    /** New tabs already use the sign-ins kept there. */
+    readonly shared: boolean;
+  };
   readonly dialog: null | {
     readonly dialogId?: string;
     readonly type: string;
@@ -65,6 +71,8 @@ const isPreviewStreamDialog = (value: unknown): value is PreviewStreamControl["d
 export type PreviewStreamInput =
   | { readonly type: "takeControl"; readonly private?: boolean }
   | { readonly type: "releaseControl" }
+  /** Keep the sign-ins made in this tab of the owner's Browser. */
+  | { readonly type: "stay" }
   | {
       readonly type: "dialog";
       readonly accept: boolean;
@@ -349,6 +357,9 @@ export function createPreviewStreamClient(
         controller,
         generation,
         private: hidden,
+        canStay,
+        loginScope,
+        newTabScope,
         dialog,
         text,
         id,
@@ -448,6 +459,9 @@ export function createPreviewStreamClient(
           controller,
           generation,
           ...(typeof hidden === "boolean" ? { private: hidden } : {}),
+          ...(canStay === true
+            ? { signIns: { kept: loginScope === "shared", shared: newTabScope === "shared" } }
+            : {}),
           dialog,
         };
         control = nextControl;

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable unicorn/no-useless-spread -- The loops remove entries from the maps they read.
-// Vendored from nostreka/nostreka@7ea127aac6a1e943fda114acd0e7252c8793b88f (client/browser-page.mjs).
+// Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-page.mjs).
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.
 import { browserClient } from "./browser-protocol.mjs";
-import { closeRemoteTab, remoteViewer, reopenRemoteTab } from "./browser-service.mjs";
+import { closeRemoteTab, keptSignIns, remoteViewer, reopenRemoteTab } from "./browser-service.mjs";
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const idleMs = 10_000;
@@ -130,6 +130,8 @@ export function browserTabs(dial) {
     end: (route, remote, environmentId) =>
       use(route, (service) => closeRemoteTab(service, remote, environmentId)),
     reopen: (route, remote) => use(route, (service) => reopenRemoteTab(service, remote)),
+    signIns: (route, action, target) =>
+      use(route, (service) => keptSignIns(service, action, target)),
     async call(method, { id, data }, signal) {
       const viewer = viewers.get(id);
       if (method === "threadMediaClose") return stop(id);
