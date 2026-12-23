@@ -3,6 +3,7 @@ import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
+import { Button } from "../components/ui/Button";
 import { useMarkdownPreviewStyles } from "../features/files/FileMarkdownPreview";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useFormattingLocale } from "../i18n/formattingLocale";
@@ -13,7 +14,7 @@ import { MessageFold } from "./MessageFold";
 import { SaveToSpace } from "./SaveToSpace";
 import { TetMarkdown } from "./TetMarkdown";
 import { TetAttachment } from "./TetAttachment";
-import { Action, styles } from "./TetControls";
+import { styles } from "./TetControls";
 import { noteName } from "./spaceFiles";
 import type { TetContactMessage, TetThreadRef, TetWorkFile } from "./tetClient";
 
@@ -99,8 +100,9 @@ function ReviewIntegration({ id }: { id: string }) {
   const gt = useGT();
   const navigation = useNavigation();
   return (
-    <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
-      <Action
+    <View style={styles.buttons}>
+      <Button
+        tone="primary"
         label={gt`Review and connect`}
         onPress={() => navigation.navigate("TetIntegration", { id })}
       />

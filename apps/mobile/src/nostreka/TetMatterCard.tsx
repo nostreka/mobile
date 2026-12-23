@@ -1,22 +1,14 @@
 import { useGT } from "gt-react-native";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
-import { uuidv4 } from "../lib/uuid";
+import { Button } from "../components/ui/Button";
 import { useLandscapeColors } from "./Landscape";
-import {
-  Action,
-  focusNotificationHeading,
-  isQuestion,
-  QuestionFields,
-  styles,
-  useQuestionDraft,
-} from "./TetControls";
+import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
+import { Action, focusNotificationHeading, styles } from "./TetControls";
 import { TetAttachment } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
 import {
-  isTetRejection,
-  matterDraftKey,
   matterNeedsReply,
   nostrekaTetClient as tet,
   type MatterAction,
@@ -24,23 +16,15 @@ import {
   type TetMatter,
   type TetThreadRef,
 } from "./tetClient";
+import { useMatterActions } from "./useMatterActions";
 
-function MatterQuestion({
-  request,
-  draftKey,
-  disabled,
-  send,
-}: {
-  request: TetContactQuestion;
-  draftKey: string;
-  disabled: boolean;
-  send: (action: MatterAction) => Promise<void>;
-}) {
-  const gt = useGT();
-  const { fields, setFields, answers, questions } = useQuestionDraft(request, draftKey);
-  const text = questions
+const answerText = (
+  questions: ReturnType<typeof useQuestionDraft>["questions"],
+  answers: NonNullable<ReturnType<typeof useQuestionDraft>["answers"]>,
+) =>
+  questions
     .flatMap((q) => {
-      const value = answers?.[q.id];
+      const value = answers[q.id];
       if (value === undefined) return [];
       return [
         (typeof value === "string" ? [value] : value)
@@ -49,46 +33,62 @@ function MatterQuestion({
       ];
     })
     .join("\n");
+
+function MatterQuestion({
+  request,
+  draftKey,
+  sendLabel,
+  disabled,
+  send,
+}: {
+  request: TetContactQuestion;
+  draftKey: string;
+  sendLabel: string;
+  disabled: boolean;
+  send: (action: MatterAction) => Promise<void>;
+}) {
+  const draft = useQuestionDraft(request, draftKey);
+  const { questions, answers } = draft;
   return (
-    <>
-      <QuestionFields request={request} fields={fields} setFields={setFields} disabled={disabled} />
-      <Action
-        label={gt`Answer`}
-        disabled={disabled || !text.trim()}
-        onPress={() => {
-          if (answers) void send({ text, answers });
-        }}
-      />
-    </>
+    <QuestionForm
+      request={request}
+      draft={draft}
+      disabled={disabled}
+      ready={!!answers && !!answerText(questions, answers).trim()}
+      sendLabel={sendLabel}
+      onSend={(answers) => {
+        const text = answerText(questions, answers);
+        if (text.trim()) void send({ text, answers });
+      }}
+    />
   );
 }
 
 export function useMatterStatus(matter: TetMatter) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { state, stopping } = matter;
-  const label = matter.replyPending
-    ? gt`Preparing a reply…`
-    : stopping && !["done", "failed", "cancelled"].includes(state)
-      ? gt`Stopping…`
-      : state === "approval"
-        ? gt`Approval required`
-        : state === "question"
-          ? gt`Waiting for an answer`
-          : state === "takeover"
-            ? gt`Waiting for you`
-            : state === "done"
-              ? gt`Done`
-              : state === "cancelled"
-                ? gt`Cancelled`
-                : state === "failed"
-                  ? gt`Failed`
-                  : matter.consultation
-                    ? gt`Checking details…`
-                    : gt`Working`;
-  const color =
-    state === "failed" ? colors.danger : matterNeedsReply(matter) ? colors.question : colors.accent;
-  return { label, color };
+  const { state } = matter;
+  if (matter.stopping && !["done", "failed", "cancelled"].includes(state))
+    return { label: gt`Stopping…`, color: colors.accent };
+  if (matterNeedsReply(matter)) return { label: gt`Waiting for you`, color: colors.question };
+  if (matter.replyPending) return { label: gt`Tet is preparing a reply`, color: colors.accent };
+  if (matter.missingReport) return { label: gt`No answer`, color: colors.danger };
+  if (state === "done")
+    return {
+      label: gt({ context: "state of a helper or a request" })`Done`,
+      color: colors.success,
+    };
+  if (state === "failed")
+    return {
+      label: gt({ context: "state of a helper or a request" })`Failed`,
+      color: colors.danger,
+    };
+  if (state === "cancelled")
+    return {
+      label: gt({ context: "state of a helper or a request" })`Interrupted`,
+      color: colors.muted,
+    };
+  return { label: gt`In progress`, color: colors.accent };
 }
 
 export function TetMatterCard({
@@ -109,45 +109,12 @@ export function TetMatterCard({
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { state, request, stopping, result, report } = matter;
-  const key = matterDraftKey(threadId, matter);
-  const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(key));
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { state, request, stopping, result, report, thread, adopted } = matter;
+  const { key, draft, blocked, send, delivery } = useMatterActions({ threadId, matter, disabled });
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const pending = draft.pendingMatter;
-  const { thread, adopted } = matter;
   // An unconfirmed action needs its Retry in sight.
-  const open = toggled ?? (expanded || !!pending);
-  const action = pending?.action;
-  const message =
-    !action || (!matter.thread && !("stop" in action))
-      ? null
-      : "text" in action
-        ? action.text
-        : "stop" in action
-          ? gt`Stop`
-          : "addToChats" in action
-            ? gt`Add to Threads`
-            : action.decision === "accept"
-              ? gt`Approve`
-              : gt`Decline`;
-  const blocked = disabled || sending || !!pending;
-  const send = async (action: MatterAction) => {
-    if (disabled || sending) return;
-    setSending(true);
-    setError(null);
-    try {
-      await tet.writeMatter(threadId, matter, action, uuidv4);
-    } catch (cause) {
-      setError(
-        isTetRejection(cause)
-          ? gt`Tet rejected this request.`
-          : gt`Could not confirm the action. Try again.`,
-      );
-    }
-    setSending(false);
-  };
+  const open = toggled ?? (expanded || !!draft.pendingMatter);
+  const sendLabel = adopted ? gt`Send to agent` : gt`Send to helper`;
   const { label, color } = useMatterStatus(matter);
   const body = { color: colors.text, fontSize: 15, lineHeight: 21 };
   const question = state === "question" && request?.kind === "question" ? request : null;
@@ -160,7 +127,11 @@ export function TetMatterCard({
           marginBottom: 14,
           backgroundColor: colors.quiet,
           borderWidth: 1,
-          borderColor: focused ? colors.accent : colors.rim,
+          borderColor: matterNeedsReply(matter)
+            ? colors.question
+            : focused
+              ? colors.accent
+              : colors.rim,
         },
       ]}
     >
@@ -239,15 +210,18 @@ export function TetMatterCard({
                   {request.detail}
                 </Text>
               ) : null}
-              <View style={styles.actions}>
-                {request.options.map(({ decision }) => (
-                  <Action
-                    key={decision}
-                    label={decision === "accept" ? gt`Approve` : gt`Decline`}
-                    disabled={blocked}
-                    onPress={() => void send({ decision })}
-                  />
-                ))}
+              <View style={styles.buttons}>
+                {(["accept", "decline"] as const)
+                  .filter((decision) => request.options.some((o) => o.decision === decision))
+                  .map((decision) => (
+                    <Button
+                      key={decision}
+                      tone={decision === "accept" ? "primary" : "secondary"}
+                      label={decision === "accept" ? gt`Yes` : gt`No`}
+                      disabled={blocked}
+                      onPress={() => void send({ decision })}
+                    />
+                  ))}
               </View>
             </>
           ) : null}
@@ -259,9 +233,16 @@ export function TetMatterCard({
           ) : null}
           {!stopping && state !== "cancelled" && (!matter.added || matterNeedsReply(matter)) ? (
             question ? (
-              <MatterQuestion draftKey={key} request={question} disabled={blocked} send={send} />
+              <MatterQuestion
+                key={question.id}
+                draftKey={key}
+                request={question}
+                sendLabel={sendLabel}
+                disabled={blocked}
+                send={send}
+              />
             ) : (
-              <View style={[styles.actions, { backgroundColor: colors.paper, borderRadius: 20 }]}>
+              <>
                 <TextInput
                   multiline
                   accessibilityLabel={matter.title || gt`Reply to the helper…`}
@@ -269,15 +250,18 @@ export function TetMatterCard({
                   value={draft.text}
                   placeholder={gt`Reply to the helper…`}
                   placeholderTextColor={colors.muted}
-                  style={[styles.input, { flex: 1, color: colors.text }]}
+                  style={[styles.input, { backgroundColor: colors.paper, color: colors.text }]}
                   onChangeText={(value) => tet.setText(value, key)}
                 />
-                <Action
-                  label={gt`Send`}
-                  disabled={blocked || !draft.text.trim()}
-                  onPress={() => void send({ text: draft.text.trim() })}
-                />
-              </View>
+                <View style={styles.buttons}>
+                  <Button
+                    tone="primary"
+                    label={sendLabel}
+                    disabled={blocked || !draft.text.trim()}
+                    onPress={() => void send({ text: draft.text.trim() })}
+                  />
+                </View>
+              </>
             )
           ) : null}
           <View style={[styles.actions, { flexWrap: "wrap" }]}>
@@ -292,34 +276,11 @@ export function TetMatterCard({
           </View>
         </>
       ) : null}
-      {pending && !sending ? (
-        <>
-          {message !== null ? (
-            <Text style={{ color: colors.muted }}>{gt`Delivery unconfirmed · ${{ message }}`}</Text>
-          ) : null}
-          <View style={styles.actions}>
-            {message !== null ? (
-              <Action
-                label={gt`Retry`}
-                disabled={disabled}
-                onPress={() => void send(pending.action)}
-              />
-            ) : null}
-            <Action
-              label={gt({ context: "verb, discards a draft" })`Discard`}
-              onPress={() => {
-                setError(null);
-                void tet
-                  .discardMatterAction(key, pending)
-                  .catch(() => setError(gt`Could not save the draft.`));
-              }}
-            />
-          </View>
-        </>
-      ) : null}
-      {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
+      {delivery}
       {matter.canStop ? (
-        <Action label={gt`Stop`} disabled={blocked} onPress={() => void send({ stop: true })} />
+        <View style={styles.buttons}>
+          <Button label={gt`Stop`} disabled={blocked} onPress={() => void send({ stop: true })} />
+        </View>
       ) : null}
     </View>
   );

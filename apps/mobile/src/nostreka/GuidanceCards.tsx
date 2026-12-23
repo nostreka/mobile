@@ -3,9 +3,10 @@ import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-fe
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Text, View } from "react-native";
+import { Button } from "../components/ui/Button";
 import * as Dialog from "../components/ui/Dialog";
 import { useLandscapeColors } from "./Landscape";
-import { Action } from "./TetControls";
+import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import {
   canUndo,
@@ -146,16 +147,7 @@ function GuidanceCard({ row, children }: { row: GuidanceChange | Proposal; child
           ) : null}
         </>
       ) : null}
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: proposed ? "flex-end" : "flex-start",
-          marginHorizontal: -8,
-          gap: 8,
-        }}
-      >
-        {children}
-      </View>
+      <View style={[styles.buttons, proposed ? null : { marginStart: -8 }]}>{children}</View>
     </TetCard>
   );
 }
@@ -298,8 +290,13 @@ export function useGuidanceCards(view: Conversation) {
     ?.filter((row) => row.threadId === threadId)
     .map((row) => (
       <GuidanceCard key={row.id} row={row}>
-        <Action label={gt`Skip`} disabled={disabled} onPress={() => void act(row, false)} />
-        <Action label={gt`Save`} disabled={disabled} onPress={() => void act(row, true)} />
+        <Button
+          tone="primary"
+          label={gt`Save`}
+          disabled={disabled}
+          onPress={() => void act(row, true)}
+        />
+        <Button label={gt`Skip`} disabled={disabled} onPress={() => void act(row, false)} />
       </GuidanceCard>
     ));
   return { cards, proposals: proposals?.length ? proposals : null };

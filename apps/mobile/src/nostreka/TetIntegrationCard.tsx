@@ -1,10 +1,11 @@
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { Button } from "../components/ui/Button";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
 import { useLandscapeColors } from "./Landscape";
-import { Action, styles } from "./TetControls";
+import { styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import { isTetRejection, nostrekaTetClient as tet, type TetIntegrationAction } from "./tetClient";
 
@@ -33,8 +34,8 @@ export function TetIntegrationCard({
   const labels = {
     pending: gt`Waiting for you`,
     running: gt`Running…`,
-    done: gt`Done`,
-    failed: gt`Failed`,
+    done: gt({ context: "state of a helper or a request" })`Done`,
+    failed: gt({ context: "state of a helper or a request" })`Failed`,
     declined: gt`Declined`,
     expired: gt({ context: "a request past its deadline" })`Expired`,
     continued: gt({ context: "a request that went on without an answer" })`Continued`,
@@ -70,24 +71,21 @@ export function TetIntegrationCard({
     setSending(false);
   };
   const blocked = disabled || sending;
+  const color =
+    status === "pending"
+      ? colors.question
+      : status === "done"
+        ? colors.success
+        : status === "failed"
+          ? colors.danger
+          : status === "declined" || status === "expired"
+            ? colors.muted
+            : colors.accent;
   return (
     <TetCard accent={status === "pending" ? colors.question : undefined}>
       <View style={[styles.actions, { gap: 8 }]}>
         <Text style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>{name}</Text>
-        <Text
-          style={{
-            color:
-              status === "pending"
-                ? colors.question
-                : status === "failed"
-                  ? colors.danger
-                  : colors.accent,
-            fontSize: 13,
-            fontWeight: "600",
-          }}
-        >
-          {labels[status]}
-        </Text>
+        <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{labels[status]}</Text>
       </View>
       <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
         {title}
@@ -118,20 +116,21 @@ export function TetIntegrationCard({
           <Text style={{ color: colors.muted, fontSize: 12 }}>
             {gt`Expires ${{ time: expires.toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }) }}`}
           </Text>
-          <View style={[styles.actions, { justifyContent: "flex-end", flexWrap: "wrap" }]}>
-            <Action
-              label={input ? gt`Decline` : no}
-              disabled={blocked}
-              onPress={() => void answer(false)}
-            />
+          <View style={styles.buttons}>
             {choices.map(({ key, label, choice }) => (
-              <Action
+              <Button
                 key={key}
+                tone="primary"
                 label={label}
                 disabled={blocked}
                 onPress={() => void answer(true, choice)}
               />
             ))}
+            <Button
+              label={input ? gt`Decline` : no}
+              disabled={blocked}
+              onPress={() => void answer(false)}
+            />
           </View>
         </>
       ) : null}

@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSharedValue } from "react-native-reanimated";
 import { brandHeading } from "../components/brandAssets";
 import { ComposerAttachmentStrip } from "../components/ComposerAttachmentStrip";
+import { Button } from "../components/ui/Button";
 import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { ComposerAttachmentButton } from "../features/threads/ComposerAttachmentButton";
@@ -43,7 +44,9 @@ import {
   type TetMatter,
   type TetThreadRef,
 } from "./tetClient";
-import { Action, QuestionFields, useQuestionDraft, styles } from "./TetControls";
+import { QuestionForm, useQuestionDraft } from "./QuestionForm";
+import { Action, styles } from "./TetControls";
+import { TetFollowUp } from "./TetFollowUp";
 import { TetConsultation, TetHelperReply } from "./TetHelperReply";
 import { TetHelpers } from "./TetHelpers";
 import { TetIntegrationCard } from "./TetIntegrationCard";
@@ -69,9 +72,10 @@ function TetQuestion({
   const [hidden, setHidden] = useState(false);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const { fields, setFields, answers } = useQuestionDraft(request);
+  const [dismissing, setDismissing] = useState(false);
+  const draft = useQuestionDraft(request);
   const respond = async (
-    response: { answers: NonNullable<typeof answers> } | { dismiss: true },
+    response: { answers: NonNullable<typeof draft.answers> } | { dismiss: true },
   ) => {
     if (sending || disabled) return;
     setSending(true);
@@ -92,38 +96,54 @@ function TetQuestion({
         styles.card,
         {
           backgroundColor: colors.quiet,
-          borderColor: focused ? colors.accent : colors.rim,
+          borderColor: colors.question,
           borderWidth: 1,
         },
       ]}
     >
-      <QuestionFields
-        request={request}
-        focused={focused}
-        fields={fields}
-        setFields={setFields}
-        disabled={disabled || sending}
-      />
+      {dismissing ? (
+        <>
+          <Text accessibilityRole="alert" style={{ color: colors.text, fontWeight: "600" }}>
+            {draft.questions.length > 1
+              ? gt`Dismiss all questions?`
+              : gt`Dismiss without answering?`}
+          </Text>
+          <View style={styles.buttons}>
+            <Button
+              tone="primary"
+              label={gt({ context: "returns to the question instead of dismissing it" })`Back`}
+              onPress={() => setDismissing(false)}
+            />
+            <Button
+              label={gt({ context: "dismisses a question without an answer" })`Dismiss`}
+              disabled={disabled || sending}
+              onPress={() => void respond({ dismiss: true })}
+            />
+          </View>
+        </>
+      ) : (
+        <QuestionForm
+          request={request}
+          draft={draft}
+          focused={focused}
+          disabled={disabled || sending}
+          ready={!!draft.answers}
+          sendLabel={gt`Send answer`}
+          onSend={(answers) => void respond({ answers })}
+        >
+          {request.dismissible ? (
+            <Button
+              label={gt`Dismiss question`}
+              disabled={disabled || sending}
+              onPress={() => setDismissing(true)}
+            />
+          ) : null}
+          <Action label={gt`Hide`} onPress={() => setHidden(true)} />
+        </QuestionForm>
+      )}
       {failed ? (
         <Text style={{ color: colors.danger }}>{gt`Could not send your answer.`}</Text>
       ) : null}
-      <View style={styles.actions}>
-        <Action label={gt`Hide`} onPress={() => setHidden(true)} />
-        {request.dismissible ? (
-          <Action
-            label={gt`Skip question`}
-            disabled={disabled || sending}
-            onPress={() => void respond({ dismiss: true })}
-          />
-        ) : null}
-        <Action
-          label={gt`Answer`}
-          disabled={disabled || sending || !answers}
-          onPress={() => {
-            if (answers) void respond({ answers });
-          }}
-        />
-      </View>
     </View>
   );
 }
@@ -226,6 +246,7 @@ export function TetScreen({
     focused?: boolean;
     background?: ReadonlySet<string>;
   } | null>(null);
+  const [followUp, setFollowUp] = useState<TetMatter | null>(null);
   const openThread = (thread: TetThreadRef) => {
     setHelpers(null);
     openLinkedThread(thread);
@@ -271,6 +292,7 @@ export function TetScreen({
   };
   const keepDraft = () => {
     setError(null);
+    setFollowUp(null);
     if (pending)
       void tet.dismissPending(pending).catch(() => setError(gt`Could not save the draft.`));
   };
@@ -292,6 +314,8 @@ export function TetScreen({
   const name = "Tet";
   const targetRun = page?.running ? page.steerRunId : null;
   const threadId = page?.ref?.threadId;
+  const helpersDisabled = disabled || !contact.workReady || !draftsReady;
+  const answering = threadId && followUp ? { threadId, matter: followUp } : null;
   const target = useAtomValue(notificationRequestAtom);
   const requestId =
     live &&
@@ -443,7 +467,14 @@ export function TetScreen({
         maintainScrollAtEnd
         maintainVisibleContentPosition
         ListFooterComponent={guidance.proposals ? <>{guidance.proposals}</> : null}
-        extraData={{ disabled, live, colors, guidance, eventFiles: contact.eventFiles }}
+        extraData={{
+          disabled,
+          helpersDisabled,
+          live,
+          colors,
+          guidance,
+          eventFiles: contact.eventFiles,
+        }}
         keyExtractor={(item) => item.id}
         data={rows}
         keyboardShouldPersistTaps="handled"
@@ -474,7 +505,10 @@ export function TetScreen({
           ) : "reply" in item ? (
             <TetHelperReply
               row={item}
-              disabled={!live}
+              threadId={threadId ?? ""}
+              offline={!live}
+              disabled={helpersDisabled}
+              followUp={() => setFollowUp(item.matter)}
               openThread={() => item.matter.thread && openThread(item.matter.thread)}
               showHelper={() => setHelpers({ target: item.matter.id })}
             />
@@ -523,7 +557,7 @@ export function TetScreen({
           target={helpers.target}
           focused={helpers.focused === true}
           threadId={threadId}
-          disabled={disabled || !contact.workReady || !draftsReady}
+          disabled={helpersDisabled}
           openThread={openThread}
           onClose={() => setHelpers(null)}
         />
@@ -628,7 +662,7 @@ export function TetScreen({
           </View>
         </View>
       ) : null}
-      {draftsReady && linked && !denied && attachments.length ? (
+      {draftsReady && linked && !denied && !answering && attachments.length ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
           <ComposerAttachmentStrip
             attachments={attachments}
@@ -636,7 +670,17 @@ export function TetScreen({
           />
         </View>
       ) : null}
-      {draftsReady && linked && !denied ? (
+      {draftsReady && linked && !denied && answering ? (
+        <TetFollowUp
+          key={answering.matter.id}
+          matter={answering.matter}
+          current={contact.matters.find((matter) => matter.id === answering.matter.id)}
+          threadId={answering.threadId}
+          disabled={helpersDisabled}
+          // The person may have opened another helper while this one was sending.
+          onClose={() => setFollowUp((open) => (open === answering.matter ? null : open))}
+        />
+      ) : draftsReady && linked && !denied ? (
         <View
           style={[
             styles.actions,
