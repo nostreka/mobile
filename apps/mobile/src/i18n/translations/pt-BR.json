@@ -11290,6 +11290,12 @@
   "78258a630e2c20fe": ["Vinculado a partir de ", ["environment"]],
   "795a90347cecb382": "Expirado. Vincule novamente com um novo código de pareamento.",
   "5b60debdda719afc": "Sem resposta no momento.",
+  "afe1882dbca7e073": "Este link é somente leitura, então nada pode ser movido por ele.",
+  "9ea26cfa7184f46d": "A pasta desta thread não é um repositório Git com um commit, então ela não pode ser movida.",
+  "9a111e9bff55841d": "O projeto desta thread ainda não está lá.",
+  "7fdaf303869712b2": "Vários projetos de lá têm este repositório. Escolha um.",
+  "1200057ad295f430": "Adicionar o projeto exige um link com acesso total.",
+  "9a9db5fc12d6f163": "Escolha o projeto de destino desta thread.",
   "03620c7b7897054d": [
     [
       "count",
@@ -13226,6 +13232,16 @@
   "c28d4acb59f3bc45": "mensagens na fila para envio",
   "c222cb94d9e147e5": "regenerando título",
   "2dc9aa6d357cd5bd": "Remover mensagem da fila",
+  "1d2c7abf14acf37f": ["“", ["project"], "” será adicionado em ", ["machine"], "."],
+  "6c0ec08a2f27e473": [
+    "“",
+    ["project"],
+    "” (",
+    ["repository"],
+    ") será adicionado em ",
+    ["machine"],
+    "."
+  ],
   "8354df41546ca2a0": [
     [
       "term",
@@ -14795,6 +14811,12 @@
   ],
   "d8072d71df885321": "Não foi possível concluir o login",
   "1392046079c7eb11": "Comece de novo em Integrações.",
+  "c3e174b8cb224854": "O Tet precisa estar online para que esta thread possa ser movida.",
+  "8385d41296bbfa29": "Esta thread está em um Space diferente de Pessoal. Atualize o Nostreka AI no computador dela para movê-la.",
+  "029209874f0cd1d8": "O link com este computador expirou.",
+  "d5844517e34fbba1": "O Space da thread mudou. Tente novamente.",
+  "ad5b5326c715e82e": "O Tet não conseguiu manter a thread no Space dela, por isso ela não foi movida. Tente novamente.",
+  "5873d8bcd89ada88": "Atualize o Nostreka AI no computador em que o Tet é executado para mover esta thread.",
   "08262e0f065292dc": "Não foi possível enviar a solicitação ao Tet",
   "d1d1a52cef61e4ec": "Padrão",
   "88cafa68ab0ac340": "Complexo",

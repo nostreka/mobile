@@ -81,7 +81,15 @@ type RedactedIntegrationAction = Pick<
 >;
 
 /** The `catalog` fields the phone uses; Tet sends more. */
+/** A place kept in a Space for a thread that moves to another computer. */
+export interface TetHandoff extends TetThreadRef {
+  readonly handoffId: string;
+  readonly handoffFrom: TetThreadRef;
+}
+
 export interface TetCatalog {
+  /** Moves whose end Tet does not know yet. */
+  readonly handoffs?: ReadonlyArray<TetHandoff>;
   readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
   readonly memoryRevisions?: Readonly<Record<string, number>>;
   readonly pageRevision?: string;
@@ -737,26 +745,21 @@ export function canOpenWorkThread(
 }
 
 /**
- * Whether a thread certainly belongs to Personal. A moved thread starts its next turn at once and
- * as Personal, so moving one from another Space, or one whose Space is unknown, is not offered.
+ * The Space a thread belongs to, or null when that is unknown. A moved thread starts its next turn
+ * at once, so an unknown Space must never pass for Personal.
  */
-export function isPersonalThread(
-  snapshot: Pick<
-    NostrekaTetSnapshot,
-    "grant" | "catalog" | "placementReady" | "contactThreads" | "contactThreadsReady"
-  >,
+export function threadSpaceId(
+  snapshot: Pick<NostrekaTetSnapshot, "grant" | "catalog" | "placementReady">,
   environmentId: string,
   threadId: string,
-): boolean {
-  const { grant, catalog, placementReady, contactThreads, contactThreadsReady } = snapshot;
-  if (!contactThreadsReady || isTetContactThreadIn(contactThreads, environmentId, threadId))
-    return false;
-  if (grant === "none") return true;
-  if (grant !== "online" || !placementReady || !catalog?.assignments) return false;
+): string | null {
+  const { grant, catalog, placementReady } = snapshot;
+  if (grant === "none") return "personal";
+  if (grant !== "online" || !placementReady || !catalog?.assignments) return null;
   const placed = catalog.assignments.find(
     ({ ref }) => ref.environmentId === environmentId && ref.threadId === threadId,
   );
-  return placed === undefined || placed.spaceId === "personal";
+  return placed?.spaceId ?? "personal";
 }
 
 const IDLE_CONTACT: TetContactState = {
@@ -855,20 +858,39 @@ export class NostrekaTetClient {
   async reserveThread(environmentId: string, spaceId: string) {
     const generation = this.#generation;
     const { threadId } = await this.call<TetSeszatRef>("reserve", spaceId, { environmentId });
-    if (generation !== this.#generation) return threadId;
+    if (generation === this.#generation) this.#place({ environmentId, threadId }, spaceId);
+    return threadId;
+  }
+
+  /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */
+  async reserveHandoff(spaceId: string, environmentId: string, handoffFrom: TetThreadRef) {
+    const generation = this.#generation;
+    const { threadId, handoffId, excludePersonalGuidance } = await this.call<
+      TetSeszatRef & { readonly handoffId?: string; readonly excludePersonalGuidance?: true }
+    >("reserve", spaceId, { environmentId, handoffFrom });
+    if (!handoffId) return null;
+    if (generation === this.#generation) this.#place({ environmentId, threadId }, spaceId);
+    return { environmentId, threadId, handoffId, handoffFrom, excludePersonalGuidance };
+  }
+
+  finishHandoff({ environmentId, threadId, handoffId, handoffFrom }: TetHandoff, arrived: boolean) {
+    const params = { environmentId, threadId, handoffId, handoffFrom, arrived };
+    return this.call("finishHandoff", "personal", params);
+  }
+
+  #place(ref: TetThreadRef, spaceId: string) {
     // The first message can leave before the home's catalog names this thread.
     const { catalog, contactThreads, helperThreads, privateThreads, isolatedThreads } =
       this.#snapshot;
     const placed = threadPlacement({
       spaces: catalog?.spaces ?? [],
-      assignments: [{ ref: { environmentId, threadId }, spaceId }],
+      assignments: [{ ref, spaceId }],
     });
     this.#setThreads(contactThreads, {
       helperThreads,
       privateThreads: [...privateThreads, ...placed.privateThreads],
       isolatedThreads: [...isolatedThreads, ...placed.isolatedThreads],
     });
-    return threadId;
   }
 
   /** Resolves once the saved exclusions are read, so nothing leaves before they apply. */

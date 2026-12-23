@@ -191,3 +191,26 @@ export function proWorkspace<
 }
 
 export const feedVisibility = (pro: boolean) => (pro ? "showAll" : "zen");
+
+/**
+ * How a reserved move ended, read from the thread it leaves. Undefined while it runs, and when
+ * the thread shows no move with this reservation's ID: that says nothing about how it went.
+ */
+export function handoffArrived(
+  handoff: EnvironmentThreadShell["handoff"] | undefined,
+  reservation: { readonly handoffId: string; readonly environmentId: string },
+): boolean | undefined {
+  if (
+    handoff?.handoffId !== reservation.handoffId ||
+    handoff.environmentId !== reservation.environmentId
+  )
+    return undefined;
+  if (handoff.state === "departed") return true;
+  return handoff.state === "failed" ? false : undefined;
+}
+
+/** What keeps a thread from moving with its Space, or null. */
+export function handoffBlock(spaceId: string | null, hostReserves: boolean) {
+  if (spaceId === null) return "tet-offline" as const;
+  return spaceId === "personal" || hostReserves ? null : ("host-update" as const);
+}

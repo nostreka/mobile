@@ -12286,6 +12286,12 @@
   "78258a630e2c20fe": ["Połączono z ", ["environment"]],
   "795a90347cecb382": "Wygasło. Połącz ją ponownie nowym kodem parowania.",
   "5b60debdda719afc": "Nie odpowiada w tej chwili.",
+  "afe1882dbca7e073": "Ten link jest tylko do odczytu, więc nie można nic przez niego przenieść.",
+  "9ea26cfa7184f46d": "Folder tego wątku nie jest repozytorium Git z commitem, więc wątku nie można przenieść.",
+  "9a111e9bff55841d": "Projektu tego wątku jeszcze tam nie ma.",
+  "7fdaf303869712b2": "Kilka projektów ma tam to repozytorium. Wybierz jeden.",
+  "1200057ad295f430": "Dodanie projektu wymaga linku z pełnym dostępem.",
+  "9a9db5fc12d6f163": "Wybierz docelowy projekt dla tego wątku.",
   "03620c7b7897054d": [
     [
       "count",
@@ -14301,6 +14307,16 @@
   "c28d4acb59f3bc45": "wiadomości w kolejce do wysłania",
   "c222cb94d9e147e5": "ponowne generowanie tytułu",
   "2dc9aa6d357cd5bd": "Usuń wiadomość z kolejki",
+  "1d2c7abf14acf37f": ["Projekt „", ["project"], "” zostanie dodany na ", ["machine"], "."],
+  "6c0ec08a2f27e473": [
+    "Projekt „",
+    ["project"],
+    "” (",
+    ["repository"],
+    ") zostanie dodany na ",
+    ["machine"],
+    "."
+  ],
   "8354df41546ca2a0": [
     [
       "term",
@@ -15935,6 +15951,12 @@
   ],
   "d8072d71df885321": "Nie udało się dokończyć logowania",
   "1392046079c7eb11": "Zacznij je od nowa w Integracjach.",
+  "c3e174b8cb224854": "Tet musi być online, zanim ten wątek będzie można przenieść.",
+  "8385d41296bbfa29": "Ten wątek jest w innym Space niż Osobiste. Zaktualizuj Nostreka AI na jego komputerze, aby go przenieść.",
+  "029209874f0cd1d8": "Link do tego komputera wygasł.",
+  "d5844517e34fbba1": "Space wątku się zmienił. Spróbuj ponownie.",
+  "ad5b5326c715e82e": "Tet nie mógł zachować wątku w jego Space, więc wątek nie został przeniesiony. Spróbuj ponownie.",
+  "5873d8bcd89ada88": "Zaktualizuj Nostreka AI na komputerze, na którym działa Tet, aby przenieść ten wątek.",
   "08262e0f065292dc": "Nie udało się wysłać prośby do Teta",
   "d1d1a52cef61e4ec": "Standard",
   "88cafa68ab0ac340": "Złożone",

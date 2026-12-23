@@ -194,6 +194,13 @@ const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
  * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
  * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
  */
+/** A Git project to add there. Without a remote the move carries the whole repository. */
+export const ThreadHandoffNewProject = Schema.Struct({
+  title: TrimmedNonEmptyString,
+  repository: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type ThreadHandoffNewProject = typeof ThreadHandoffNewProject.Type;
+
 export const OrchestrationV2ThreadHandoff = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("pending"),

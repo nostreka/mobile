@@ -11335,6 +11335,12 @@
   "78258a630e2c20fe": ["Verknüpft von ", ["environment"]],
   "795a90347cecb382": "Abgelaufen. Verknüpfe es erneut mit einem neuen Kopplungscode.",
   "5b60debdda719afc": "Antwortet gerade nicht.",
+  "afe1882dbca7e073": "Diese Verknüpfung ist schreibgeschützt, daher kann darüber nichts verschoben werden.",
+  "9ea26cfa7184f46d": "Der Ordner dieses Threads ist kein Git-Repository mit einem Commit, daher kann er nicht umziehen.",
+  "9a111e9bff55841d": "Das Projekt dieses Threads gibt es dort noch nicht.",
+  "7fdaf303869712b2": "Mehrere Projekte dort haben dieses Repository. Wähle eines aus.",
+  "1200057ad295f430": "Zum Hinzufügen des Projekts ist eine Verknüpfung mit vollem Zugriff nötig.",
+  "9a9db5fc12d6f163": "Wähle das Zielprojekt für diesen Thread.",
   "03620c7b7897054d": [
     [
       "count",
@@ -13283,6 +13289,16 @@
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
   "2dc9aa6d357cd5bd": "Eingereihte Nachricht entfernen",
+  "1d2c7abf14acf37f": ["„", ["project"], "“ wird auf ", ["machine"], " hinzugefügt."],
+  "6c0ec08a2f27e473": [
+    "„",
+    ["project"],
+    "“ (",
+    ["repository"],
+    ") wird auf ",
+    ["machine"],
+    " hinzugefügt."
+  ],
   "8354df41546ca2a0": [
     [
       "term",
@@ -14855,6 +14871,12 @@
   ],
   "d8072d71df885321": "Anmeldung konnte nicht abgeschlossen werden",
   "1392046079c7eb11": "Starte sie unter „Integrationen“ erneut.",
+  "c3e174b8cb224854": "Tet muss online sein, bevor dieser Thread umziehen kann.",
+  "8385d41296bbfa29": "Dieser Thread gehört zu einem anderen Space als Persönlich. Aktualisiere Nostreka AI auf seinem Computer, um ihn zu verschieben.",
+  "029209874f0cd1d8": "Die Verknüpfung mit diesem Computer ist abgelaufen.",
+  "d5844517e34fbba1": "Der Space des Threads hat sich geändert. Versuche es erneut.",
+  "ad5b5326c715e82e": "Tet konnte den Thread nicht in seinem Space halten, daher wurde er nicht verschoben. Versuche es erneut.",
+  "5873d8bcd89ada88": "Aktualisiere Nostreka AI auf dem Computer, auf dem Tet läuft, um diesen Thread zu verschieben.",
   "08262e0f065292dc": "Anfrage an Tet konnte nicht gesendet werden",
   "d1d1a52cef61e4ec": "Standard",
   "88cafa68ab0ac340": "Komplex",

@@ -15,6 +15,7 @@ import * as DateTime from "effect/DateTime";
 import { it, expect } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
 import {
+  handoffArrived,
   draftDestination,
   liveSearchHosts,
   timelineOfflineNotice,
@@ -304,4 +305,19 @@ it("groups child tasks by Space without exposing private links or crossing isola
   expect([...groups.keys()]).toEqual(["own", "shared"]);
   expect(groups.get("own")).toEqual([first, child]);
   expect([...linkedTasks(links, { id: "own", seesOthers: false }, ids).keys()]).toEqual(["own"]);
+});
+
+it("ends a reservation only for its own move, never while the outcome is open", () => {
+  const reservation = { handoffId: "a".repeat(32), environmentId: "laptop" };
+  type Handoff = NonNullable<Parameters<typeof handoffArrived>[0]>;
+  const move = (state: Handoff["state"], patch = {}) =>
+    ({ ...reservation, label: "Laptop", state, ...patch }) as unknown as Handoff;
+  const arrived = (handoff: Handoff | null | undefined) => handoffArrived(handoff, reservation);
+  expect(arrived(move("departed"))).toBe(true);
+  expect(arrived(move("failed"))).toBe(false);
+  expect(arrived(move("pending"))).toBe(undefined);
+  expect(arrived(move("departing"))).toBe(undefined);
+  expect(arrived(null)).toBe(undefined);
+  // An earlier attempt that failed says nothing about this one.
+  expect(arrived(move("failed", { handoffId: "b".repeat(32) }))).toBe(undefined);
 });
