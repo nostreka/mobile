@@ -4,6 +4,7 @@
 // The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
 // Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
+// 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
 // Mobile adaptation: remoteRecord, the whole record on reopen and the site for the native address bar.
 import { packet } from "./browser-protocol.mjs";
 
@@ -193,6 +194,18 @@ export async function keptSignIns(service, action, { site, keep } = {}) {
   );
   const { settings } = await request({ op: "catalog" });
   return { available: true, sites, kept: settings.scope === "shared" };
+}
+
+// The logins from 1Password that a Browser may use. The key goes out once, and no reply has it.
+export async function onePassword(service, { action = "status", key } = {}) {
+  if (service.info.onePassword !== true) return { available: false };
+  const { onePassword: state } = await browserRequest(service, {
+    op: "onepassword",
+    action,
+    ...(key && { key }),
+  });
+  if (!state) fail(503, "Browser unavailable.");
+  return { ...state, available: true };
 }
 
 // Two of these can wait on the host for the page to change, and four while a

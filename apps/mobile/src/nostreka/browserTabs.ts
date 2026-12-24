@@ -13,6 +13,7 @@ import {
   type BrowserMessage,
   type InvitedThread,
   type KeptSignInsAction,
+  type OnePasswordRequest,
   type PageChange,
   type PageChangeResult,
 } from "./connect/browser-page.mjs";
@@ -261,6 +262,11 @@ export class BrowserTabs {
     target?: { readonly site?: string; readonly keep?: boolean },
   ) {
     return this.#use(browser, (route) => this.#connections.signIns(route, action, target));
+  }
+
+  /** Reads or changes which logins Browser may take from 1Password. */
+  onePassword(browser: string, request: OnePasswordRequest) {
+    return this.#use(browser, (route) => this.#connections.signIns(route, "onePassword", request));
   }
 
   open(
