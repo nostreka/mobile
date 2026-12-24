@@ -451,8 +451,8 @@ it("ends an abandoned reservation only on proof", () => {
 
 // Tet's conversation counts as Personal, so an iPad's command palette could send it away.
 it("never moves Tet's own conversation", () => {
-  expect(handoffBlock("personal", true, true)).toBe("tet-conversation");
-  expect(handoffBlock("personal", true, false)).toBe(null);
+  expect(handoffBlock("personal", true, true, false)).toBe("tet-conversation");
+  expect(handoffBlock("personal", true, false, false)).toBe(null);
 });
 
 it("treats open Spaces like Personal and reaches a Space's own projects even when hidden", () => {

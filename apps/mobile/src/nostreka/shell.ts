@@ -304,8 +304,11 @@ export function handoffBlock(
   spaceId: string | null,
   hostReserves: boolean,
   isTetConversation: boolean,
+  /** Its Space is that of the thread it came from. The home cannot reserve a place for it alone. */
+  followsThread: boolean,
 ) {
   if (isTetConversation) return "tet-conversation" as const;
   if (spaceId === null) return "tet-offline" as const;
+  if (followsThread && spaceId !== "personal") return "follows-thread" as const;
   return spaceId === "personal" || hostReserves ? null : ("host-update" as const);
 }

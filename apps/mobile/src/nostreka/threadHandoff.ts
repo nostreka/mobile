@@ -17,7 +17,8 @@ import { environmentShell } from "../state/shell";
 import { threadHandoffEnvironment } from "../state/threadHandoff";
 import { environmentThreadShells } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { handoffAbandoned, handoffArrived, handoffBlock } from "./shell";
+import { handoffAbandoned, handoffArrived, type handoffBlock } from "./shell";
+import { handoffOf } from "./threadPlace";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isTetConflict,
@@ -45,7 +46,9 @@ function useBlockText() {
         ? gt`Tet has to be online before this thread can move.`
         : block === "host-update"
           ? gt`This thread is in another Space than Personal. Update Nostreka AI on its computer to move it.`
-          : null;
+          : block === "follows-thread"
+            ? gt`This thread stays with its main thread, in the same Space. Move the main thread instead.`
+            : null;
 }
 
 /** Tet's own conversation lives with Tet, so it never moves. */
@@ -59,13 +62,15 @@ export const useIsTetConversation = (environmentId: string | null, threadId: str
   );
 
 /** Why this thread cannot move now, in words, or null. */
-export function useHandoffBlocked(environmentId: string, threadId: string): string | null {
-  const spaceId = useSyncExternalStore(tet.subscribe, () =>
-    tet.spaceToMoveWith({ environmentId, threadId }),
-  );
+export function useHandoffBlocked(environmentId: EnvironmentId, threadId: ThreadId): string | null {
   const text = useBlockText();
   const reserves = useAtomValue(reservesAtom(environmentId));
-  return text(handoffBlock(spaceId, reserves, useIsTetConversation(environmentId, threadId)));
+  return text(
+    useSyncExternalStore(
+      tet.subscribe,
+      () => handoffOf({ environmentId, threadId }, reserves).block,
+    ),
+  );
 }
 
 /** Why a computer cannot take the thread as it is, in the app's language when the host names it. */
@@ -112,14 +117,11 @@ export function useStartHandoff() {
     const { environmentId, input } = target;
     const refuse = (message: string) =>
       AsyncResult.fail(new ThreadHandoffError({ reason: "refused", message }));
-    const spaceId = tet.spaceToMoveWith({ environmentId, threadId: input.threadId });
-    const blocked = text(
-      handoffBlock(
-        spaceId,
-        appAtomRegistry.get(reservesAtom(environmentId)),
-        tet.isTetContactThread(environmentId, input.threadId),
-      ),
+    const { spaceId, block } = handoffOf(
+      { environmentId, threadId: input.threadId },
+      appAtomRegistry.get(reservesAtom(environmentId)),
     );
+    const blocked = text(block);
     if (blocked !== null || spaceId === null) return refuse(blocked ?? "");
     if (spaceId === "personal") return start(target);
     let reservation: Awaited<ReturnType<typeof tet.reserveHandoff>>;

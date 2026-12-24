@@ -12,6 +12,7 @@ import { AsyncResult } from "effect/reactivity";
 
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentThreadShells } from "../state/threads";
+import { handoffBlock } from "./shell";
 import { TetAccessError, withSpaceGuidance } from "./spaceGuidance";
 import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
 
@@ -52,6 +53,15 @@ export const forkPlace = ({
   readonly threadId: ThreadId;
   readonly projectedItem: { readonly sourceThreadId: ThreadId };
 }) => placeOf({ environmentId, threadId });
+
+/** The Space a thread takes along to another computer, and what keeps it here instead, or null. */
+export function handoffOf(ref: ScopedThreadRef, hostReserves: boolean) {
+  const place = placeOf(ref);
+  const spaceId = nostrekaTetClient.spaceToMoveWith(place);
+  const isTet = nostrekaTetClient.isTetContactThread(ref.environmentId, ref.threadId);
+  const follows = place.threadId !== ref.threadId || place.environmentId !== ref.environmentId;
+  return { spaceId, block: handoffBlock(spaceId, hostReserves, isTet, follows) };
+}
 
 type Leaving = {
   readonly environmentId: EnvironmentId;

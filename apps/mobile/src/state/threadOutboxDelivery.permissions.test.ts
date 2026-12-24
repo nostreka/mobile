@@ -214,7 +214,7 @@ import { workspaceConnections } from "./workspace";
 import { retryTurn } from "@t3tools/client-runtime/state/own-messages";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { nostrekaTetClient, type TetSpace } from "../nostreka/tetClient";
-import { bySpaceRules, forkPlace } from "../nostreka/threadPlace";
+import { bySpaceRules, forkPlace, handoffOf } from "../nostreka/threadPlace";
 import { mergeComposerDraftContent, updateComposerDraftSettings } from "./use-composer-drafts";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
@@ -508,6 +508,35 @@ describe("turns that leave outside the queue", () => {
     rules.fresh = "refused";
     await start();
     expect(startTurn).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a side thread and a subagent with their thread, outside Personal", () => {
+    const spaces: Record<string, string> = { closed: "closed-space", open: "open-space" };
+    // The home places only the threads that others follow, so it has the rest in Personal.
+    const asked = vi
+      .spyOn(nostrekaTetClient, "spaceToMoveWith")
+      .mockImplementation(({ threadId }) => spaces[threadId] ?? "personal");
+    state.cleanups.push(() => asked.mockRestore());
+    const child = (id: string, parentThreadId: string, over: object) => ({
+      ...state.thread,
+      id,
+      lineage: { rootThreadId: parentThreadId, parentThreadId, ...over },
+    });
+    const side = { relationshipToParent: "fork", sideChat: true };
+    appAtomRegistry.set(state.threadShells, [
+      state.thread,
+      { ...state.thread, id: "closed" },
+      child("side-closed", "closed", side),
+      child("subagent-closed", "closed", { relationshipToParent: "subagent" }),
+      child("side-open", "open", side),
+      child("side-personal", "thread", side),
+    ]);
+    const move = (id: string) =>
+      handoffOf({ environmentId: secondary, threadId: ThreadId.make(id) }, true);
+    for (const id of ["side-closed", "subagent-closed", "side-open"])
+      expect([id, move(id).block]).toEqual([id, "follows-thread"]);
+    expect(move("side-personal")).toEqual({ spaceId: "personal", block: null });
+    expect(move("closed")).toEqual({ spaceId: "closed-space", block: null });
   });
 
   it("puts a fork where the thread on screen is, not where an inherited reply came from", () => {
