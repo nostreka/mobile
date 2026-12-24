@@ -15701,5 +15701,7 @@
   "f1d4ff69c36c28e2": "Actualiza Nostreka AI en este ordenador para ver todos los límites.",
   "6e109210f54cbee7": "Sin lectura",
   "4b8560b4d78dbb4a": ["Queda un ", ["remaining"], "%"],
-  "b8e5660e06e9dc86": ["Se restablece ", ["time"]]
+  "b8e5660e06e9dc86": ["Se restablece ", ["time"]],
+  "e6ae0a349f79d84d": "Todos los equipos administrados",
+  "cc23b0d6baad3c73": "Estimación según los precios de la API. No es tu factura."
 }

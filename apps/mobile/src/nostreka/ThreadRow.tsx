@@ -5,6 +5,7 @@ import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-statu
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
 import { useGT } from "gt-react-native";
+import { Fragment } from "react";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useFormattingLocale } from "../i18n/formattingLocale";
@@ -12,7 +13,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { useThreadListActions } from "../features/home/useThreadListActions";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useLandscapeColors } from "./Landscape";
-import type { ReadingState, TimelineRow } from "./shell";
+import { rowLineOrder, type ReadingState, type TimelineRow } from "./shell";
 import { ThreadMenu } from "./ThreadMenu";
 import { PullRequestMark } from "./ThreadPullRequests";
 import type { useReading, useThreadSpaces } from "./useReading";
@@ -163,8 +164,11 @@ export function ThreadRow({
         ]),
   ];
   const line = [...facts, ...(detail ? [detail] : [])].join(" · ");
-  // With a detail, how the thread stands comes first and the agent's own words follow.
-  const coloredStatus = status ? <Text style={{ color, fontWeight: "500" }}>{status}</Text> : null;
+  const parts = {
+    status: status ? <Text style={{ color, fontWeight: "500" }}>{status}</Text> : null,
+    pullRequest: masked ? null : <PullRequestMark thread={thread} />,
+    line,
+  };
   const name = masked ? gt`Private thread` : thread.title;
   const settle = gt`Settle ${{ name }}`;
   const content = (
@@ -244,10 +248,13 @@ export function ThreadRow({
         </Text>
         {match ? <Passage match={match.passage} query={match.query} /> : null}
         <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, lineHeight: 16 }}>
-          {masked ? null : <PullRequestMark thread={thread} />}
-          {detail ? coloredStatus : line}
-          {coloredStatus && line ? " · " : null}
-          {detail ? line : coloredStatus}
+          {rowLineOrder(row.questions, Boolean(detail)).map((part, index) => (
+            <Fragment key={part}>
+              {parts[part]}
+              {/* The pull request mark ends with its own separator, as it may show nothing. */}
+              {part !== "pullRequest" && index < 2 && status && line ? " · " : null}
+            </Fragment>
+          ))}
           {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
         </Text>
       </View>

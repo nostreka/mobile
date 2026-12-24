@@ -3,6 +3,7 @@ import { isLoopbackHost } from "@t3tools/shared/preview";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
+import type { PageHolder } from "../../nostreka/remotePages.mjs";
 
 export function latestBrowserTab(tabs: ReadonlyArray<PreviewSessionSnapshot>) {
   return tabs.reduce<PreviewSessionSnapshot | null>(
@@ -11,7 +12,9 @@ export function latestBrowserTab(tabs: ReadonlyArray<PreviewSessionSnapshot>) {
   );
 }
 
-export function browserTabUrl(tab: PreviewSessionSnapshot) {
+export function browserTabUrl(tab: PreviewSessionSnapshot, holder?: PageHolder | null) {
+  if (holder?.private) return holder.controller === "you" ? (holder.origin ?? "") : "";
+  if (holder?.origin !== undefined) return holder.origin;
   return tab.navStatus._tag === "Idle" ? "" : tab.navStatus.url;
 }
 

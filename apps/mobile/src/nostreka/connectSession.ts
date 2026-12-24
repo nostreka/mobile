@@ -395,7 +395,13 @@ export class NostrekaConnectSession {
   #hostTokens = new Map<string, string>();
   #supportsManagement = false;
   readonly #blockedComputers = new Set<string>();
-  readonly #management = new Map<string, RegisteredRouteSlot & { abort: AbortController }>();
+  readonly #management = new Map<
+    string,
+    RegisteredRouteSlot & {
+      abort: AbortController;
+      shared?: { panel: Promise<ComputerManagement>; controller: AbortController; readers: number };
+    }
+  >();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #hostPaths = new Map<string, "direct" | "relay">();
   #dictationHosts = new Set<string>();
@@ -1580,6 +1586,43 @@ export class NostrekaConnectSession {
       !slot.control.active
     )
       throw new Error("Access ended.");
+    signal.throwIfAborted();
+    // The host accepts just one management channel per grant, including stacked settings pages.
+    if (!slot.shared) {
+      const controller = new AbortController();
+      const panel = this.#startManagement(slot, client, controller.signal);
+      const shared = { panel, controller, readers: 0 };
+      slot.shared = shared;
+      const clear = () => {
+        if (slot.shared === shared) delete slot.shared;
+      };
+      void panel.then((opened) => {
+        if (!opened.active) clear();
+        else opened.disconnected.addEventListener("abort", clear, { once: true });
+      }, clear);
+    }
+    const shared = slot.shared;
+    shared.readers++;
+    signal.addEventListener(
+      "abort",
+      () => {
+        if (--shared.readers === 0) {
+          if (slot.shared === shared) delete slot.shared;
+          shared.controller.abort();
+        }
+      },
+      { once: true },
+    );
+    const panel = await shared.panel;
+    signal.throwIfAborted();
+    return panel;
+  }
+
+  async #startManagement(
+    slot: RegisteredRouteSlot & { abort: AbortController },
+    client: ConnectClientLike,
+    signal: AbortSignal,
+  ) {
     const opening = new AbortController();
     const lost = slot.abort.signal;
     let panel: ComputerManagement | undefined;

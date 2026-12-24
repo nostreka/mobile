@@ -16903,5 +16903,7 @@
   "f1d4ff69c36c28e2": "Zaktualizuj Nostreka AI na tym komputerze, żeby zobaczyć wszystkie limity.",
   "6e109210f54cbee7": "Brak odczytu",
   "4b8560b4d78dbb4a": ["Zostało ", ["remaining"], "%"],
-  "b8e5660e06e9dc86": ["Odnowienie ", ["time"]]
+  "b8e5660e06e9dc86": ["Odnowienie ", ["time"]],
+  "e6ae0a349f79d84d": "Wszystkie zarządzane komputery",
+  "cc23b0d6baad3c73": "Szacunek według cen API. To nie jest rachunek."
 }

@@ -193,9 +193,9 @@ describe("a page of the owner's Browser over Connect", () => {
       return channel;
     };
     tabs.sync([route], true, dial);
-    const open = async () => {
+    const open = async (viewer = tabs) => {
       const shown: Array<Record<string, unknown>> = [];
-      const stream = tabs.open(remote, "work" as never, {
+      const stream = viewer.open(remote, "work" as never, {
         open: () => {},
         message: (data) => {
           if (typeof data === "string") shown.push(JSON.parse(data));
@@ -207,11 +207,12 @@ describe("a page of the owner's Browser over Connect", () => {
     };
     const controls = () => asked.filter(({ op }) => op === "control");
     const refuse = (reason: string) => (refused = reason);
-    return { tabs, record, channels, held, asked, open, controls, refuse };
+    return { tabs, record, channels, held, asked, open, controls, refuse, dial };
   }
 
   it("follows the person's own page from thread to thread and keeps it from an older Browser", async () => {
-    const { tabs, asked, channels } = browser({ personalTabs: true });
+    const { tabs, asked, channels, record, held } = browser({ personalTabs: true });
+    Object.assign(record, { origin: "https://example.org/a?code=secret" });
     expect(await tabs.personalTabs(remote.browser)).toBe(true);
     const own = await tabs.openPersonal(remote.browser, "https://example.org/", ref());
     expect(own).toMatchObject({ personal: true, controller: "you", remote: { peer: "@personal" } });
@@ -230,14 +231,33 @@ describe("a page of the owner's Browser over Connect", () => {
         },
         (next) => followed.push(next.remote),
       );
-    watch(own, "work");
+    const first = watch(own, "work");
     await flush();
-    expect(shown.at(-1)).toMatchObject({ personal: true, invited: false, canStay: false });
+    expect(shown.at(-1)).toMatchObject({
+      personal: true,
+      invited: false,
+      canStay: false,
+      origin: "https://example.org",
+    });
+    const changed = () => channels.at(-1)!.onmessage?.({ event: "changed" });
+    held.set("command", []);
+    first.send(JSON.stringify({ type: "gecko", id: 1, epoch: 1, command: { op: "sync" } }));
+    await flush();
+    Object.assign(record, { version: 2, origin: "https://link.example/path" });
+    held.get("command")![0]!({ record: { ...record } });
+    await flush();
+    expect(shown.slice(-2)).toMatchObject([
+      { type: "control", origin: "https://link.example" },
+      { type: "gecko", id: 1 },
+    ]);
+    Object.assign(record, { version: 3, origin: "https://next.example/path" });
+    changed();
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ origin: "https://next.example", generation: 1 });
 
     const target = { peer: "host", environment: "work", thread: "chosen" };
     const invited = await tabs.invite(own, target, ref());
     expect(asked.at(-1)).toMatchObject({ op: "invite", generation: 1, target });
-    const changed = () => channels.at(-1)!.onmessage?.({ event: "changed" });
     changed();
     await flush();
     // Its view leads to the same page instead of calling it lost.
@@ -250,11 +270,63 @@ describe("a page of the owner's Browser over Connect", () => {
     watch(invited, "work");
     await flush();
     expect(shown.at(-1)).toMatchObject({ personal: true, invited: true, controller: "you" });
-    expect((await tabs.invite(invited, null, ref())).remote).toEqual(own.remote);
+    const detached = await tabs.invite(invited, null, ref());
+    expect(detached.remote).toEqual(own.remote);
+    changed();
+    await flush();
+    const stream = watch(detached, "personal");
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ invited: false, origin: "https://next.example" });
+    await stream.change({ take: true, private: true, epoch: detached.generation });
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ private: true, origin: "https://next.example" });
+    expect(await tabs.catalog(remote.browser)).toMatchObject([{ private: true, origin: "" }]);
+    Object.assign(record, {
+      owner: "second-device",
+      version: record.version + 1,
+      generation: record.generation + 1,
+    });
+    changed();
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ controller: "another-viewer", private: true, origin: "" });
 
     const older = browser();
     expect(await older.tabs.personalTabs(remote.browser)).toBe(false);
     expect(older.tabs.access(remote.browser)).toBe("ready");
+  });
+
+  it("updates an agent tab with the frame and reveals its private site only on the controlling phone", async () => {
+    const { open, record, held, tabs, dial } = browser();
+    const { stream, shown } = await open();
+    held.set("command", []);
+    stream.send(JSON.stringify({ type: "gecko", id: 1, epoch: 1, command: { op: "sync" } }));
+    await flush();
+    Object.assign(record, { version: 2, origin: "https://login.example/account" });
+    held.get("command")![0]!({ record: { ...record } });
+    await flush();
+    expect(shown.slice(-2)).toMatchObject([
+      { type: "control", controller: "agent", origin: "https://login.example" },
+      { type: "gecko", id: 1 },
+    ]);
+    await stream.change({ take: true, private: true, epoch: 1 });
+    await flush();
+    expect(shown.at(-1)).toMatchObject({
+      controller: "you",
+      private: true,
+      origin: "https://login.example",
+    });
+    expect(await tabs.catalog(remote.browser)).toMatchObject([{ private: true, origin: "" }]);
+
+    const other = new BrowserTabs();
+    other.sync([{ ...route, device: "second-device" }], true, dial);
+    const second = await open(other);
+    expect(second.shown.at(-1)).toMatchObject({
+      controller: "another-viewer",
+      private: true,
+      origin: "",
+    });
+    second.stream.close();
+    stream.close();
   });
 
   it("takes only public https addresses for a new page", () => {

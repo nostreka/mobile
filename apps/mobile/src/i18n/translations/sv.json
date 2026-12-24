@@ -15556,5 +15556,7 @@
   "f1d4ff69c36c28e2": "Uppdatera Nostreka AI på den här datorn för att se alla gränser.",
   "6e109210f54cbee7": "Ingen avläsning",
   "4b8560b4d78dbb4a": [["remaining"], " % kvar"],
-  "b8e5660e06e9dc86": ["Återställs ", ["time"]]
+  "b8e5660e06e9dc86": ["Återställs ", ["time"]],
+  "e6ae0a349f79d84d": "Alla hanterade datorer",
+  "cc23b0d6baad3c73": "Uppskattning enligt API-priserna. Det här är ingen faktura."
 }

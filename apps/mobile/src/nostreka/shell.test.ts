@@ -29,7 +29,9 @@ import {
   threadAccess,
   readingState,
   remoteTabRow,
+  rowLineOrder,
   timeline,
+  timelineRow,
   visibleHostThreads,
 } from "./shell";
 import { isOpenSpace, NostrekaTetClient, type TetSpace, tetWaiting } from "./tetClient";
@@ -137,6 +139,21 @@ it("keeps a cached question under Questions while its computer is away", () => {
   const list = timeline([thread], "questions", () => "cached");
   expect([list.questions, list.running]).toEqual([1, 0]);
   expect(list.rows).toMatchObject([{ value: "questions", offline: true }]);
+});
+
+it("puts what a thread asks the person before a failed check, and the failed check first otherwise", () => {
+  const order = (fields: Parameters<typeof makeThreadShellFixture>[0], hasDetail: boolean) =>
+    rowLineOrder(timelineRow(makeThreadShellFixture(fields), () => "live").questions, hasDetail);
+  for (const waits of [
+    { hasPendingUserInput: true },
+    { hasPendingApprovals: true },
+    { pendingGuestMessageCount: 1 },
+  ]) {
+    expect(order(waits, false)).toEqual(["status", "pullRequest", "line"]);
+    expect(order(waits, true)).toEqual(["status", "pullRequest", "line"]);
+  }
+  expect(order({}, false)).toEqual(["pullRequest", "line", "status"]);
+  expect(order({}, true)).toEqual(["pullRequest", "status", "line"]);
 });
 
 it("names each sleeping computer with its age, and the phone when it is the one offline", () => {
