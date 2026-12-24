@@ -4,12 +4,13 @@ import type {
   ProviderAuthState,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { View } from "react-native";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText } from "../../components/ui/AppText";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ListActionRow as Action } from "../../components/ui/ListActionRow";
+import { Progress } from "../../components/ui/Progress";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComputerManagement, ManagedProvider } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
@@ -23,6 +24,19 @@ import {
   useSignInInterruption,
 } from "./computerSettings";
 
+function updating(row: ManagedProvider) {
+  return row.updateState?.status === "queued" || row.updateState?.status === "running";
+}
+
+function canSignIn(row: ManagedProvider) {
+  return (
+    row.enabled &&
+    !row.applicationOnly &&
+    !updating(row) &&
+    (row.auth.canAuthenticate || !!row.auth.action)
+  );
+}
+
 type Props = {
   onInterrupted: () => void;
   panel: ComputerManagement;
@@ -31,10 +45,12 @@ type Props = {
 export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
   const gt = useGT();
   function providerStatus(row: ManagedProvider) {
+    if (updating(row)) return row.updateState?.status === "queued" ? gt`Queued` : gt`Updating…`;
     if (row.driver === "claudeAgent" && row.availability === "unavailable")
       return gt({ context: "provider status" })`Needs setup`;
     if (!row.enabled || row.status === "disabled")
       return gt({ context: "provider status" })`Disabled`;
+    if (row.updateState?.status === "failed") return gt`Update failed`;
     if (!row.installed) return gt({ context: "provider status" })`Not installed`;
     if (row.auth.status === "unauthenticated")
       return gt({ context: "provider status" })`Sign in required`;
@@ -56,6 +72,16 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
   const [adding, add] = useState(false);
   const [login, setLogin] = useState<ManagedProvider>();
   const [action, setAction] = useState<ManagedProvider>();
+  const pollUpdates = query.data?.providers.some(updating) && !login && !action;
+  const refreshProviders = useEffectEvent(() => {
+    if (!query.refreshing) query.reload();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- update status is only available in provider snapshots
+  useEffect(() => {
+    if (!pollUpdates) return;
+    const timer = setInterval(() => refreshProviders(), 1500);
+    return () => clearInterval(timer);
+  }, [pollUpdates]);
   useSignInInterruption(panel, !!login || !!action, onInterrupted);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an ACP approval link cannot remain active past the owner's deadline
   useEffect(() => {
@@ -76,6 +102,7 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
       if (
         !fresh?.enabled ||
         fresh.applicationOnly ||
+        (!logout && !canSignIn(fresh)) ||
         fresh.driver !== row.driver ||
         fresh.auth.action?.elicitationId !== row.auth.action?.elicitationId
       ) {
@@ -150,9 +177,12 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
       {adding ? (
         <AddAccount
           panel={panel}
-          done={() => {
+          done={(instanceId, row) => {
             add(false);
+            select(instanceId);
             query.reload();
+            if (!row) Dialog.alert(gt`Account added. Check again to sign in.`);
+            else if (canSignIn(row)) auth(row);
           }}
         />
       ) : null}
@@ -193,13 +223,19 @@ function ProviderDetails({
   const { instanceId, driver, enabled, installed } = row;
   const [name, rename] = useState(row.displayName);
   const { run, busy } = useComputerAction(panel, reload);
+  const [pending, setPending] = useState<"install" | "update" | "cancel">();
+  const [error, setError] = useState<string>();
+  const missingSdk = driver === "claudeAgent" && row.availability === "unavailable";
+  const canInstall = !installed && !missingSdk && row.setup?.canInstall;
+  const outdated = installed && row.versionAdvisory?.status === "behind_latest";
+  const canUpdate = outdated && row.versionAdvisory?.canUpdate;
   const install = useComputerRead(
-    row.setup?.canInstall ? panel : undefined,
+    canInstall && enabled && !row.applicationOnly ? panel : undefined,
     () => panel.request("provider.install.status", { instanceId }),
     instanceId,
   );
   const operation = install.data;
-  const progress =
+  const phase =
     operation?.phase === "downloading"
       ? gt`Downloading…`
       : operation?.phase === "extracting"
@@ -207,22 +243,47 @@ function ProviderDetails({
         : operation?.phase === "verifying"
           ? gt`Verifying…`
           : undefined;
-  const active = !!operation?.operationId && !!progress;
+  const operationId = operation?.operationId;
+  const active = !!operationId && !!phase;
+  const progress =
+    updating(row) || pending === "update"
+      ? row.updateState?.status === "queued"
+        ? gt`Queued`
+        : gt`Updating…`
+      : (phase ?? (pending ? gt`Installing…` : undefined));
+  const failure =
+    error ??
+    (operation?.phase === "failed"
+      ? operation.message?.trim() || gt`Setup failed. Try again.`
+      : row.updateState?.status === "failed"
+        ? row.updateState.message?.trim() || gt`Setup failed. Try again.`
+        : undefined);
+  const maintain = (kind: "install" | "update" | "cancel") =>
+    void run(async () => {
+      setPending(kind);
+      setError(undefined);
+      try {
+        if (kind === "update")
+          await panel.request("server.updateProvider", { provider: driver, instanceId });
+        else if (kind === "install") await panel.request("provider.install.start", { instanceId });
+        else if (operationId)
+          await panel.request("provider.install.cancel", { instanceId, operationId });
+      } catch {
+        const message =
+          kind === "update"
+            ? gt`Update failed. Check the connection and permissions on this computer, then retry.`
+            : gt`Couldn’t change the installation. Check the connection and try again.`;
+        if (kind === "cancel") {
+          if (panel.active) Dialog.alert(message);
+        } else setError(message);
+      }
+      setPending(undefined);
+      if (kind !== "update") install.reload();
+    });
   const installMessage = operation?.message;
-  const repeatsProgress =
-    active &&
-    [
-      "Downloading Codex.",
-      "Extracting Codex.",
-      "Checking Codex.",
-      "Checking the installed runtime.",
-      "Extracting the verified runtime.",
-      "Checking the downloaded runtime.",
-      "Downloading Google's official Antigravity runtime.",
-    ].includes(installMessage ?? "");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- this host exposes installation progress as snapshots
   useEffect(() => {
-    if (!active) return;
+    if (!active || install.refreshing) return;
     const timer = setTimeout(() => install.reload(), 1500);
     return () => clearTimeout(timer);
   }, [active, install]);
@@ -234,12 +295,19 @@ function ProviderDetails({
   const remove = () =>
     void run(async () => {
       const threads = await panel.request("listProviderThreads", { instanceId });
+      const names = threads
+        .slice(0, 5)
+        .map((t) => t.title || t.threadId)
+        .join("\n");
       await Dialog.confirm({
         title: gt`Remove account`,
         message: [
           row.displayName,
-          ...threads.slice(0, 5).map((t) => t.title),
-          threads.length > 5 ? "…" : "",
+          threads.length
+            ? gt`These threads will need a different account. Their history stays on this computer.`
+            : gt`No threads currently use this account.`,
+          threads.length ? `${gt`Threads`} (${threads.length})` : "",
+          threads.length > 5 ? gt`${{ names }} and ${{ count: threads.length - 5 }} more` : names,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -262,65 +330,92 @@ function ProviderDetails({
           void run(() => panel.request("setProviderEnabled", { instanceId, enabled: value }))
         }
       />
-      {installMessage && !repeatsProgress ? (
-        <AppText className="px-4 py-2 text-foreground-muted">
-          {installMessage === "Installation cancelled."
-            ? gt`Installation cancelled.`
-            : installMessage}
-        </AppText>
+      {missingSdk ? (
+        <View className="gap-2 px-4 py-2">
+          <AppText>{gt`Claude Code needs its SDK. Run this command on the selected computer, then restart Nostreka AI on it.`}</AppText>
+          <AppText selectable className="font-mono text-foreground">
+            ~/.local/share/nostreka/ai/nostreka-ai claude-sdk
+          </AppText>
+        </View>
+      ) : enabled && progress ? (
+        <>
+          <View className="gap-2 px-4 py-3">
+            <AppText accessibilityLiveRegion="polite">{progress}</AppText>
+            <Progress
+              label={progress}
+              value={
+                operation?.totalBytes ? operation.downloadedBytes / operation.totalBytes : undefined
+              }
+            />
+          </View>
+          {active ? (
+            <Action
+              label={gt`Cancel installation`}
+              disabled={busy}
+              onPress={() => maintain("cancel")}
+            />
+          ) : null}
+        </>
+      ) : enabled ? (
+        <>
+          {failure ? (
+            <AppText accessibilityRole="alert" className="px-4 py-2 text-danger-foreground">
+              {failure}
+            </AppText>
+          ) : installMessage ? (
+            <AppText className="px-4 py-2 text-foreground-muted">
+              {installMessage === "Installation cancelled."
+                ? gt`Installation cancelled.`
+                : installMessage}
+            </AppText>
+          ) : null}
+          {install.failed ? (
+            <Action
+              label={gt`Try again`}
+              description={gt`Couldn’t load settings.`}
+              onPress={install.reload}
+            />
+          ) : canInstall || canUpdate ? (
+            <Action
+              label={failure ? gt`Try again` : canInstall ? gt`Install` : gt`Update`}
+              detail={canUpdate ? row.versionAdvisory?.latestVersion : undefined}
+              disabled={busy || (canInstall && install.refreshing)}
+              onPress={() => maintain(canInstall ? "install" : "update")}
+            />
+          ) : !installed || outdated ? (
+            <AppText className="px-4 py-2 text-foreground-muted">
+              {installed
+                ? gt`Update the CLI on this computer, then check again.`
+                : gt`Install the provider’s CLI on this computer, add it to PATH and check again.`}
+            </AppText>
+          ) : failure ? (
+            <Action
+              label={gt`Refresh`}
+              disabled={busy}
+              onPress={() => void run(() => panel.request("listProviders", { refresh: true }))}
+            />
+          ) : null}
+        </>
       ) : null}
-      {active && operation?.operationId ? (
-        <Action
-          label={gt`Cancel installation`}
-          detail={progress}
-          disabled={busy}
-          onPress={() =>
-            void run(async () => {
-              await panel.request("provider.install.cancel", {
-                instanceId,
-                operationId: operation.operationId!,
-              });
-              install.reload();
-            })
-          }
-        />
-      ) : enabled && !installed && row.setup?.canInstall ? (
-        <Action
-          label={gt`Install`}
-          disabled={busy}
-          onPress={() =>
-            void run(async () => {
-              await panel.request("provider.install.start", { instanceId });
-              install.reload();
-            })
-          }
-        />
-      ) : null}
-      {enabled &&
-      installed &&
-      row.versionAdvisory?.status === "behind_latest" &&
-      row.versionAdvisory.canUpdate ? (
-        <Action
-          label={gt`Update`}
-          detail={row.versionAdvisory.latestVersion}
-          loading={busy}
-          onPress={() =>
-            void run(() => panel.request("server.updateProvider", { provider: driver, instanceId }))
-          }
-        />
-      ) : null}
-      {enabled && (row.auth.action || (row.auth.canAuthenticate && installed)) ? (
+      {!progress && canSignIn(row) && (row.auth.action || installed) ? (
         <Action
           label={row.auth.status === "authenticated" ? gt`Sign in again` : gt`Sign in`}
           disabled={busy}
           onPress={() => auth(row)}
         />
       ) : null}
-      {enabled && row.auth.canLogout ? (
+      {enabled && !progress && row.auth.canLogout ? (
         <Action label={gt`Sign out`} disabled={busy} onPress={() => auth(row, true)} />
       ) : null}
       {row.setup?.documentationUrl ? (
-        <LinkRow label={gt`Documentation`} url={row.setup.documentationUrl} />
+        <LinkRow
+          label={
+            (!installed && !canInstall) || (outdated && !canUpdate)
+              ? gt`Setup guide`
+              : gt`Documentation`
+          }
+          url={row.setup.documentationUrl}
+        />
       ) : null}
       {String(instanceId) !== driver ? (
         <>
@@ -341,24 +436,51 @@ function ProviderDetails({
   );
 }
 
-function AddAccount({ panel, done }: { panel: ComputerManagement; done: () => void }) {
+function AddAccount({
+  panel,
+  done,
+}: {
+  panel: ComputerManagement;
+  done: (instanceId: string, row?: ManagedProvider) => void;
+}) {
   const gt = useGT();
   const [displayName, setName] = useState("");
   const [query, search] = useState("");
   const [agents, results] = useState<readonly AcpRegistrySearchAgent[]>();
+  const pending = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- dismissing the form must also dismiss any delayed sign-in
+  useEffect(
+    () => () => {
+      pending.current = false;
+    },
+    [],
+  );
   const { run, busy } = useComputerAction(panel, () => {});
   const create = (
     driver: "claudeAgent" | "codex" | "acpRegistry",
     agent?: AcpRegistrySearchAgent,
   ) =>
     void run(async () => {
+      pending.current = true;
       if (agent) await panel.request("server.prepareAcpRegistryAgent", { agentId: agent.id });
-      await panel.request("createProviderInstance", {
+      if (!pending.current || !panel.active) return;
+      const { instanceId } = await panel.request("createProviderInstance", {
         displayName: displayName.trim() || agent?.name || driver,
         driver,
         agentId: agent?.id,
       });
-      done();
+      // The settings write can finish before the engine publishes the instance.
+      for (const delay of [0, 250, 500, 750, 1000]) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        if (!pending.current || !panel.active) return;
+        const rows = await panel
+          .request("listProviders", delay ? {} : { refresh: true })
+          .catch(() => undefined);
+        if (!pending.current || !panel.active) return;
+        const row = rows?.find((p) => p.instanceId === instanceId && p.driver === driver);
+        if (row || !rows) return done(instanceId, row);
+      }
+      done(instanceId);
     });
   return (
     <SettingsSection title={gt`Add account`}>
