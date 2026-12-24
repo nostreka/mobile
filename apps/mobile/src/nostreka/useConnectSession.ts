@@ -59,7 +59,7 @@ export function useTetDictationHosts(home: string | null) {
 
 export function useComputerRead<T>(
   panel: ComputerManagement | undefined,
-  load: () => Promise<T>,
+  load: (signal: AbortSignal, publish: (data: T) => void) => Promise<T>,
   key = "",
 ) {
   const [revision, reload] = useState(0);
@@ -74,17 +74,15 @@ export function useComputerRead<T>(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to the selected computer and discard responses from previous requests
   useEffect(() => {
     if (!panel) return;
-    let active = true;
-    void read().then(
-      (data) => {
-        if (active) set({ panel, key, revision, data });
-      },
-      () => {
-        if (active) set({ panel, key, revision, failed: true });
-      },
-    );
+    const controller = new AbortController();
+    const publish = (data: T) => {
+      if (!controller.signal.aborted) set({ panel, key, revision, data });
+    };
+    void read(controller.signal, publish).then(publish, () => {
+      if (!controller.signal.aborted) set({ panel, key, revision, failed: true });
+    });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [panel, key, revision]);
   const current = result?.panel === panel && result?.key === key ? result : undefined;

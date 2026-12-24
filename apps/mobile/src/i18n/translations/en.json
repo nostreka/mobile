@@ -15455,5 +15455,7 @@
   "f1d4ff69c36c28e2": "Update Nostreka AI on this computer to see all limits.",
   "6e109210f54cbee7": "No reading",
   "4b8560b4d78dbb4a": [["remaining"], "% left"],
-  "b8e5660e06e9dc86": ["Resets ", ["time"]]
+  "b8e5660e06e9dc86": ["Resets ", ["time"]],
+  "e6ae0a349f79d84d": "All managed computers",
+  "cc23b0d6baad3c73": "Estimated cost at API prices. This isn’t your bill."
 }

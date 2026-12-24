@@ -1,4 +1,5 @@
 import {
+  EnvironmentId,
   ModelRoutingStateResult,
   WS_METHODS,
   WsSeszatRpcGroup,
@@ -6,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
-import { collectRoutingLimits } from "./routingLimits";
+import { accountOrigin, collectRoutingLimits } from "./routingLimits";
 
 const decodeState = Schema.decodeUnknownSync(ModelRoutingStateResult);
 
@@ -67,4 +68,12 @@ it("keeps published pools separate and chooses a current reading per model acros
       true,
     );
   }
+});
+
+it("names the hub instead of reporting its host as a signed-in computer", () => {
+  const environments = [{ environmentId: EnvironmentId.make("studio"), label: "Studio" }];
+  expect(accountOrigin({ sourceLabel: "Family hub", environments })).toEqual({
+    source: "Family hub",
+  });
+  expect(accountOrigin({ sourceLabel: null, environments })).toEqual({ signedIn: environments });
 });
