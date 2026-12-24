@@ -12,6 +12,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { MessageId, ScopedThreadRef } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -121,10 +123,9 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       Dialog.alert(gt`Could not send the message again`, denial);
       return;
     }
-    if (refusesThread(thread)) {
-      Dialog.alert(gt`Could not send the message again`, m(NO_TET_ACCESS));
-      return;
-    }
+    const refuse = () => Dialog.alert(gt`Could not send the message again`, m(NO_TET_ACCESS));
+    if (refusesThread(thread)) return refuse();
+    const last = { refused: false };
     setBusy(true);
     void Haptics.selectionAsync();
     const result = await retryTurn({
@@ -136,9 +137,14 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       runtimeMode,
       createdAt: new Date().toISOString(),
       setRuntimeMode,
-      startTurn,
+      // Access to Tet can end while the permissions are saved.
+      startTurn: async (request) => {
+        last.refused = refusesThread(thread);
+        return last.refused ? AsyncResult.failure(Cause.interrupt()) : startTurn(request);
+      },
     });
     setBusy(false);
+    if (last.refused) return refuse();
     if (result._tag === "Success") onSent();
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);

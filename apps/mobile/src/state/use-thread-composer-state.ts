@@ -610,6 +610,14 @@ export function useThreadComposerState(input: {
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
+    // Access to Tet can end while files upload.
+    if (refusesThread(thread)) {
+      savingQueuedEditRef.current = false;
+      setIsSavingQueuedEdit(false);
+      finishSave(false);
+      Dialog.alert(resolve(msg("Could not save the queued message")), resolve(NO_TET_ACCESS));
+      return;
+    }
     const context = withSpaceGuidance(placedThread(thread), payload.context);
     const result = await editQueuedRun({
       environmentId: thread.environmentId,
@@ -769,6 +777,8 @@ export function useThreadComposerState(input: {
             }),
           );
           if (prepared.status !== "ready") return false;
+          // Access to Tet can end while files upload.
+          if (refusesThread(thread)) return "refused" as const;
           return input.startSideChat(
             { environmentId: thread.environmentId, threadId: thread.id },
             {
@@ -794,7 +804,7 @@ export function useThreadComposerState(input: {
             },
           );
         });
-        if (AsyncResult.isSuccess(started) && started.value) {
+        if (AsyncResult.isSuccess(started) && started.value === true) {
           scheduleUnusedComposerAttachmentCleanup(attachments);
         } else {
           // Restore with uncapped append; a capped merge could drop attachments added meanwhile.
@@ -805,6 +815,9 @@ export function useThreadComposerState(input: {
             attachments: [],
           }).catch(() => undefined);
           appendComposerDraftAttachments(threadKey, attachments, { restore: true });
+          if (AsyncResult.isSuccess(started) && started.value === "refused") {
+            Dialog.alert(resolve(msg("Side thread not started")), resolve(NO_TET_ACCESS));
+          }
           if (AsyncResult.isFailure(started)) {
             const error = squashAtomCommandFailure(started);
             const m = await getMessages();

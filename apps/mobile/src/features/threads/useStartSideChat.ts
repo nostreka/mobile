@@ -29,6 +29,8 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { NO_TET_ACCESS, withSpaceGuidance } from "../../nostreka/spaceGuidance";
+import { placedThread, refusesThread } from "../../nostreka/threadPlace";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { waitForThreadShell } from "./threadForkNavigation";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -80,6 +82,14 @@ export function useStartSideChat() {
       appAtomRegistry.get(
         environmentThreadShells.threadShellAtom(scopeThreadRef(source.environmentId, threadId)),
       );
+    // Asked again right before each step that leaves, since access to Tet can end during the waits.
+    const sourceShell = readShell(source.threadId);
+    const refused = () => {
+      if (sourceShell === null || !refusesThread(sourceShell)) return false;
+      Dialog.alert(gt`Side thread not started`, m(NO_TET_ACCESS));
+      return true;
+    };
+    if (refused()) return false;
     const reused = reuseUnconfirmed ? unconfirmedForks.readReusable(source, readShell) : null;
     const { targetThreadId, commandId } = reused ?? {
       targetThreadId: ThreadId.make(uuidv4()),
@@ -147,12 +157,22 @@ export function useStartSideChat() {
         return false;
       }
     }
-    const { titleSeed, ...content } = message;
+    if (refused()) {
+      discard();
+      return false;
+    }
+    const { titleSeed, context: written, ...content } = message;
+    const context = withSpaceGuidance(placedThread(sourceShell ?? sideChat), written);
     const turn = await startTurn({
       environmentId: source.environmentId,
       input: {
         threadId: targetThreadId,
-        message: { messageId: MessageId.make(uuidv4()), role: "user", ...content },
+        message: {
+          messageId: MessageId.make(uuidv4()),
+          role: "user",
+          ...content,
+          ...(context ? { context } : {}),
+        },
         modelSelection: settings.modelSelection,
         titleSeed,
         runtimeMode: settings.runtimeMode,
