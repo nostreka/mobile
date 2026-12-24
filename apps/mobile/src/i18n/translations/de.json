@@ -15260,6 +15260,7 @@
   "0809143d6b29678f": "Beobachten",
   "af4bb7abfa8ef03d": "Fortsetzen",
   "107a396767db440c": "Pausieren",
+  "90bf401e04454885": ["Wird geändert: ", ["tasks"]],
   "9d3731a7ec41af97": "Bei geschlossenen Aufgaben ändert sich nur das Beobachten.",
   "8c806bc8fffa3009": "Noch nichts zu ändern.",
   "58a4e8eb64fdc43f": "Bereit",

@@ -370,7 +370,7 @@ function SortMenu({
     >
       <View style={styles.action}>
         <SymbolView
-          name="line.3.horizontal.decrease"
+          name="arrow.up.arrow.down"
           size={20}
           tintColor={sort === "recent" ? colors.text : colors.accent}
         />
@@ -466,7 +466,7 @@ function TaskRow({
   const { children } = task;
   const closedChildren = children ? children.total - children.open : 0;
   const marks: { icon: AppSymbolName; label: string }[] = [
-    ...(task.priority === 0 ? [{ icon: "arrow.up.circle" as const, label: priorityLabel(0) }] : []),
+    ...(task.priority === 0 ? [{ icon: "flag" as const, label: priorityLabel(0) }] : []),
     ...(task.watch
       ? [
           {
@@ -561,7 +561,7 @@ function TaskRow({
               key={name}
               name={icon}
               size={14}
-              tintColor={icon === "eye" || task.priority === 0 ? colors.accent : colors.muted}
+              tintColor={icon === "eye" || icon === "flag" ? colors.accent : colors.muted}
             />
           ))}
         </View>

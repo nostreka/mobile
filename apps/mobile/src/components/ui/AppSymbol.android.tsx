@@ -69,7 +69,9 @@ import IconDotsCircleHorizontal from "@tabler/icons-react-native/IconDotsCircleH
 import IconEdit from "@tabler/icons-react-native/IconEdit";
 import IconExternalLink from "@tabler/icons-react-native/IconExternalLink";
 import IconEyeOff from "@tabler/icons-react-native/IconEyeOff";
+import IconArrowsSort from "@tabler/icons-react-native/IconArrowsSort";
 import IconEye from "@tabler/icons-react-native/IconEye";
+import IconFlag from "@tabler/icons-react-native/IconFlag";
 import IconFileText from "@tabler/icons-react-native/IconFileText";
 import IconFileDiff from "@tabler/icons-react-native/IconFileDiff";
 import IconFilter from "@tabler/icons-react-native/IconFilter";
@@ -171,6 +173,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "arrow.branch": IconGitBranch,
   "arrow.left": IconArrowLeft,
   "arrow.right": IconArrowRight,
+  "arrow.up.arrow.down": IconArrowsSort,
   "arrow.left.arrow.right": IconArrowsLeftRight,
   "arrow.clockwise": IconRefresh,
   "arrow.triangle.2.circlepath": IconRefresh,
@@ -237,6 +240,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "exclamationmark.circle": IconAlertCircle,
   "exclamationmark.circle.fill": IconAlertCircleFilled,
   eye: IconEye,
+  flag: IconFlag,
   "eye.slash": IconEyeOff,
   flask: IconFlask,
   folder: IconFolder,

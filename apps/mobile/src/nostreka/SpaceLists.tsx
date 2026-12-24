@@ -242,9 +242,10 @@ export function useTaskList({
   const filled = projects.some(
     (project) => project.inProgress.length || project.ready.length || project.closed.length,
   );
-  const missing = incomplete
-    ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
-    : [];
+  const missing =
+    incomplete && !onAll
+      ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
+      : [];
   const everything: PageItem[] = onAll
     ? [
         {
@@ -288,7 +289,8 @@ export function useTaskList({
         />
       ),
     })),
-    ...(rows.length > SHOWN && !all
+    // The board has all but the tasks closed more than a week ago.
+    ...(rows.length > SHOWN && !all && (!onAll || tab === "closed")
       ? [
           {
             key: "tasks/more",

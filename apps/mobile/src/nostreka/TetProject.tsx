@@ -447,7 +447,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
     },
     [spaceId, issue],
   );
-  const { last: data, lastError, status, reload } = useTetRead(read, true);
+  const { last: data, status, reload } = useTetRead(read, true);
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const link = catalog?.taskLinks?.find((row) => row.spaceId === spaceId && row.issue === issue);
   const { change, toast } = useTaskChanges(spaceId, reload);
@@ -456,12 +456,14 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
   return (
     <View style={{ flex: 1 }}>
       <TetPage title={`#${issue}`}>
-        {lastError !== undefined && !status ? <LoadFailed onRetry={reload} /> : status}
+        {status}
         {data && (
           <>
             <Heading>{data.title}</Heading>
             {task ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 4 }}>
+              <View
+                style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}
+              >
                 <StageMark task={task} size={15} />
                 {task.at ? <TetTime at={task.at} /> : null}
               </View>
@@ -506,7 +508,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
                   <View key={`${comment.createdAt}/${comment.author}`} style={{ gap: 4 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <Text style={{ color: colors.text, fontWeight: "600", flexShrink: 1 }}>
-                        {comment.author}
+                        {comment.author === "owner" ? gt`You` : comment.author}
                       </Text>
                       <TetTime at={comment.createdAt} />
                     </View>
@@ -533,7 +535,9 @@ function RelatedTasks({ spaceId, task }: { spaceId: string; task: BoardTask }) {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
-  const { board } = useTaskBoard(spaceId);
+  const { findSpace } = useThreadSpaces();
+  // A related task can be in another project of the same Space.
+  const { board } = useTaskBoard(findSpace(spaceId)?.parentId ?? spaceId);
   const row = (related: BoardTask) => (
     <Row
       key={related.uid}

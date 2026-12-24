@@ -15206,6 +15206,7 @@
   "0809143d6b29678f": "Seguir",
   "af4bb7abfa8ef03d": "Reanudar",
   "107a396767db440c": "Pausar",
+  "90bf401e04454885": ["Se cambiará: ", ["tasks"]],
   "9d3731a7ec41af97": "En las tareas cerradas solo cambia el seguimiento.",
   "8c806bc8fffa3009": "Aún no hay cambios.",
   "58a4e8eb64fdc43f": "Lista",

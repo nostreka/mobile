@@ -8,6 +8,7 @@ import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
+import { OptionMark } from "./QuestionForm";
 import {
   changesFor,
   commonSettings,
@@ -101,11 +102,7 @@ function Choice({
         ) : null}
       </View>
       {mixed ? <Text style={{ color: colors.muted, fontSize: 13 }}>{gt`Mixed`}</Text> : null}
-      <SymbolView
-        name={value ? "checkmark.circle.fill" : "circle"}
-        size={22}
-        tintColor={value ? colors.accent : colors.muted}
-      />
+      <OptionMark selected={value === true} multiple={!radio} />
     </Pressable>
   );
 }
@@ -142,7 +139,7 @@ export function TaskPreferences({
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
           <SymbolView
-            name="arrow.up.circle"
+            name="flag"
             size={18}
             tintColor={priority === 0 ? colors.accent : colors.muted}
           />
@@ -278,6 +275,20 @@ export function TaskBulkEditor({
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
       >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 8 }}>
+          <Text style={{ flex: 1, color: colors.muted, lineHeight: 20 }}>
+            {changed
+              ? gt`Will change: ${{ tasks: countTasks(changed) }}`
+              : gt`Nothing to change yet.`}
+          </Text>
+          <Button
+            tone="primary"
+            size="compact"
+            label={gt`Save changes`}
+            disabled={!changed}
+            onPress={() => onSave(set)}
+          />
+        </View>
         <Choice
           icon="eye"
           label={gt({ context: "verb, follows a task" })`Watch`}
@@ -300,17 +311,6 @@ export function TaskBulkEditor({
             {gt`Closed tasks change only whether you watch them.`}
           </Text>
         ) : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 18 }}>
-          <Button
-            tone="primary"
-            label={gt`Save changes`}
-            disabled={!changed}
-            onPress={() => onSave(set)}
-          />
-          <Text style={{ flex: 1, color: colors.muted, fontSize: 13 }}>
-            {changed ? countTasks(changed) : gt`Nothing to change yet.`}
-          </Text>
-        </View>
       </ScrollView>
     </Sheet>
   );
