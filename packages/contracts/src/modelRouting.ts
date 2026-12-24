@@ -59,3 +59,31 @@ export class ModelRoutingPreviewError extends Schema.TaggedError<ModelRoutingPre
   "SettingsSyncError",
   { message: Schema.String },
 ) {}
+
+// Seszat 1.2.62. Decode only public budget fields, never retain allocations.
+export const ModelRoutingWindowState = Schema.Struct({
+  windowId: TrimmedNonEmptyString,
+  kind: Schema.Literals(["session", "weekly", "monthly", "other"]),
+  model: Schema.NullOr(TrimmedNonEmptyString),
+  models: Schema.Array(Schema.String),
+  observedAt: IsoDateTime,
+  state: Schema.Literals(["known", "unknown", "exhausted"]),
+  remainingPercent: Schema.NullOr(Schema.Number),
+  resetsAt: Schema.NullOr(IsoDateTime),
+  stale: Schema.Boolean,
+  exhausted: Schema.Boolean,
+});
+export type ModelRoutingWindowState = typeof ModelRoutingWindowState.Type;
+
+export const ModelRoutingStateResult = Schema.Struct({
+  poolBudgetFresh: Schema.optional(Schema.Boolean),
+  pools: Schema.Array(
+    Schema.Struct({
+      poolId: TrimmedNonEmptyString,
+      published: Schema.Boolean,
+      known: Schema.Boolean,
+      windows: Schema.Array(ModelRoutingWindowState),
+    }),
+  ),
+});
+export type ModelRoutingStateResult = typeof ModelRoutingStateResult.Type;

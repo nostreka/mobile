@@ -18,6 +18,7 @@ import {
   paceOf,
   paceRemainingPercent,
   remainingPercent,
+  staleLimit,
   usageLimitDisplayPercent,
   resetCountdown,
 } from "@t3tools/shared/usageLimits";
@@ -59,7 +60,8 @@ function useBarColor(driver: Driver): string | null {
   return kind ? colors[kind] : null;
 }
 
-function WindowRow(props: {
+export function WindowRow(props: {
+  readonly checkedAt: string;
   readonly window: ServerProviderUsageWindow;
   readonly color: string | null;
   readonly now: number;
@@ -78,6 +80,12 @@ function WindowRow(props: {
     tick === null || barWidth < 6
       ? null
       : Math.min(Math.max((barWidth * tick) / 100, 3), barWidth - 3);
+  if (staleLimit(props.checkedAt, window.resetsAt, now))
+    return (
+      <Text className="text-sm text-foreground-muted">
+        {usageWindowName(window.label, m)} · {m(msg({ context: "limit reading" })`Out of date`)}
+      </Text>
+    );
   const bar = (
     <View
       className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle"
@@ -109,9 +117,7 @@ function WindowRow(props: {
               <Var>{displayed}</Var>% used
             </T>
           ) : (
-            <T>
-              <Var>{remaining}</Var>% left
-            </T>
+            m(msg({ context: "limit reading" })`${{ remaining }}% left`)
           )}
         </Text>
       </View>
@@ -230,7 +236,13 @@ export function AccountLimits(props: {
       ) : (
         <View className="gap-3">
           {limits.windows.map((window) => (
-            <WindowRow key={window.id} window={window} color={color} now={now} />
+            <WindowRow
+              checkedAt={limits.checkedAt}
+              key={window.id}
+              window={window}
+              color={color}
+              now={now}
+            />
           ))}
         </View>
       )}
@@ -372,7 +384,15 @@ export function useRefreshLimits(
 
   const refresh = () =>
     Promise.all(
-      connectedIds.map((environmentId) => refreshEnvironmentLimits(registry, environmentId)),
+      connectedIds.map(async (environmentId) => {
+        await refreshEnvironmentLimits(registry, environmentId);
+        if (
+          presentations.get(environmentId)?.serverConfig?.environment.capabilities
+            .threadModelRouting
+        ) {
+          registry.refresh(serverEnvironment.modelRoutingState({ environmentId, input: {} }));
+        }
+      }),
     );
   // Android RefreshControl needs a true-to-false cycle to stop, even with nothing to probe.
   const refreshManually = async () => {
@@ -399,7 +419,7 @@ export function useQuotaLabel() {
     const remaining = remainingPercent(window);
     return showUsed
       ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-      : gt`${{ remaining }}% left`;
+      : gt({ context: "limit reading" })`${{ remaining }}% left`;
   };
 }
 
@@ -420,25 +440,4 @@ export function resetLabels(
   }
   const duration = formatDuration(countdown.ms, resolve);
   return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
-}
-
-export function refillLabel(
-  window: ServerProviderUsageWindow,
-  now: number,
-  percent: number,
-  resolve: MessageResolver,
-): string | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    return resolve(msg({ context: "usage limit refill" })`↻ +${{ percent }}% now`);
-  }
-  if (countdown.kind === "momentarily") {
-    return resolve(msg`↻ +${{ percent }}% Resets momentarily`);
-  }
-  return resolve(
-    msg({
-      context: "usage limit refill",
-    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
-  );
 }

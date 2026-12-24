@@ -1636,6 +1636,19 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:process-diagnostics",
       tag: WS_METHODS.serverGetProcessDiagnostics,
     }),
+    modelRoutingState: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:server:model-routing-state",
+      idleTtlMs: 0,
+      refreshIntervalMs: 60_000,
+      execute: (input: EnvironmentRpcInput<typeof WS_METHODS.serverGetModelRoutingState>) =>
+        request(WS_METHODS.serverGetModelRoutingState, input).pipe(
+          Effect.timeout("8 seconds"),
+          Effect.map(({ pools, poolBudgetFresh }) => ({
+            pools: pools.filter((pool) => pool.published),
+            poolBudgetFresh,
+          })),
+        ),
+    }),
     /** Read-only, so reopening a draft or switching tiers never advances rotation. */
     modelRoutingPreview: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:model-routing-preview",

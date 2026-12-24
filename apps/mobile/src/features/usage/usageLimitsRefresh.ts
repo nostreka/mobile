@@ -43,7 +43,7 @@ const limitsAutoRefreshAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`mobile:limits-auto-refresh:${environmentId}`)),
 );
 
-function splitEnvironmentIds(key: string): EnvironmentId[] {
+export function splitEnvironmentIds(key: string): EnvironmentId[] {
   return key === "" ? [] : (JSON.parse(key) as string[]).map((id) => EnvironmentId.make(id));
 }
 

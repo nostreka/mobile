@@ -142,7 +142,7 @@
   "231ebd12f91c2ba1": "Försök igen nu",
   "10da7d087cc8511f": "Stäng",
   "90affb45e8855742": ["Öppna på ", ["host"]],
-  "222febaf80bd2401": "Inaktuell",
+  "222febaf80bd2401": "Inaktuell avläsning",
   "8f29268b15b0a3c9": "Misslyckades",
   "23690dc2752c51ab": "Klar",
   "4489e5aa60e36321": "Agentens arbete misslyckades",
@@ -4047,7 +4047,6 @@
   "c7450e8d6a3fcc4a": [["share"], " av alla token"],
   "d818fe0e2e529c56": "API-uppskattning",
   "caba8b8c1ca63a47": [["tokens"], " token"],
-  "95937b8d260b6a03": [["timeLeft"], " % av fönstret kvar"],
   "5994784ab1680709": "Använder…",
   "490557ab1227b83b": "Använda en återställningskredit?",
   "29178d667d6088bb": "Använd kredit",
@@ -4117,9 +4116,6 @@
   "960c41b8acd78b7a": "återställs nu",
   "f7824e97228dad3e": "Återställs strax",
   "cae675e4fe1f0bae": ["återställs om ", ["duration"]],
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % nu"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], " % Återställs strax"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % om ", ["duration"]],
   "acceb71163899fef": "Utkast",
   "3c3a60f7ed588826": "Inspelningen kunde inte läsas. Försök spela in igen.",
   "392ddd7038b5cc2b": "Förbereder",
@@ -13217,65 +13213,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
   "25c7d7571a5d3ccf": "Tillåt inte",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["timeLeft"],
-    " % av fönstret kvar"
-  ],
-  "94cdb67e3a37baf6": "Visa kontodetaljer",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
   "ef6f24ec951d5f6b": [
@@ -13284,13 +13221,6 @@
       "v": "v"
     },
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
-  ],
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % kvar"
   ],
   "1d5449700a1a967e": [
     "Återställs",
@@ -13307,14 +13237,6 @@
       "v": "v"
     },
     " % kvar vid det här laget"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Återställer ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % av poolen"
   ],
   "427c46cf712e8cb6": "Återställningskrediter",
   "79846f578813afa9": "Dölj kontoetikett",
@@ -14073,64 +13995,6 @@
       "v": "v"
     },
     "% använt"
-  ],
-  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % använt"],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    ["timeLeft"],
-    " % av fönstret kvar"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
   ],
   "1eeeba74738311e6": "visa förbrukad användning",
   "772245fdd12318ab": "användningsstaplar",
@@ -15471,5 +15335,11 @@
   "0d16d32734e939b4": "Ange ett mål att arbeta mot",
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
-  "a1629abf1d5337bc": ["Kontext: ", ["usage"]]
+  "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
+  "9cdef6d684681d39": "Månad",
+  "faade500ee5a915f": "Inaktuell avläsning",
+  "f1d4ff69c36c28e2": "Uppdatera Nostreka AI på den här datorn för att se alla gränser.",
+  "6e109210f54cbee7": "Ingen avläsning",
+  "4b8560b4d78dbb4a": [["remaining"], " % kvar"],
+  "b8e5660e06e9dc86": ["Återställs ", ["time"]]
 }

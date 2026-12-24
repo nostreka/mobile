@@ -20,6 +20,7 @@ export function effortName(label: string, resolve: MessageResolver) {
 
 export function usageWindowName(label: string, resolve: MessageResolver) {
   if (label === "Session") return resolve(msg("Session"));
-  if (label === "Weekly") return resolve(msg("Weekly"));
+  if (label === "Monthly" || label === "Month") return resolve(msg("Monthly"));
+  if (label === "Weekly" || label === "Week") return resolve(msg("Weekly"));
   return label;
 }

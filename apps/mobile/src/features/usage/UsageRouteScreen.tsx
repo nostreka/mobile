@@ -381,20 +381,20 @@ export function UsageScreen(props: {
                   ))}
                 </SettingsSection>
               ) : null}
+              {!props.computer && accessPrompts.length > 0 ? (
+                <UsageAccessCard prompts={accessPrompts} />
+              ) : null}
               {props.computer && showingLimits ? (
                 <ComputerLimits
                   panel={props.computer.panel}
                   requests={accessPrompts}
                   refresh={refresh}
                 />
-              ) : !props.computer && accessPrompts.length > 0 ? (
-                <UsageAccessCard prompts={accessPrompts} />
               ) : showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
                   failedLabels={limits.failedLabels}
                   selectedEnvironmentIds={selectedEnvironmentIds}
-                  wide={wide}
                 />
               ) : (
                 <>

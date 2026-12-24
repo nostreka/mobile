@@ -15,6 +15,7 @@ import {
   withUsageLimitsCommands,
   collectHttpQuotaSources,
   collectLimitAccounts,
+  staleLimit,
   collectLimitPools,
   elapsedShare,
   exhaustedUsageWindow,
@@ -255,6 +256,70 @@ describe("pools", () => {
     checkedAt,
   };
   const laptop = { entry: { target: { label: "Laptop" } } };
+
+  it("prefers a current hub report across hosts without reviving an hour-old reading", () => {
+    const native = provider({
+      auth: { status: "authenticated", email: "ALEx@example.org" },
+      usageLimits: { checkedAt, windows: [{ ...window, usedPercent: 9 }] },
+    });
+    const hub = {
+      ...source,
+      accounts: [
+        {
+          driver: native.driver,
+          id: "alex",
+          email: "alex@example.org",
+          workspaceId: "work",
+          usageLimits: { checkedAt, windows: [{ ...window, usedPercent: 81 }] },
+        },
+      ],
+    };
+    const input = new Map([
+      [
+        EnvironmentId.make("a"),
+        { ...laptop, serverConfig: { providers: [native], usageLimitSources: [] } },
+      ],
+      [
+        EnvironmentId.make("b"),
+        {
+          entry: { target: { label: "Studio" } },
+          serverConfig: { providers: [], usageLimitSources: [hub] },
+        },
+      ],
+    ]);
+    const read = (time: number) => collectLimitAccounts(input, { now: time });
+    const fresh = read(Date.parse(checkedAt));
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]?.environments.map((h) => h.label)).toEqual(["Laptop", "Studio"]);
+    expect(fresh[0]?.limits.windows[0]?.usedPercent).toBe(81);
+    expect(staleLimit(read(now)[0]!.limits.checkedAt, window.resetsAt, now)).toBe(true);
+    input.set(EnvironmentId.make("a"), {
+      ...laptop,
+      serverConfig: {
+        providers: [
+          {
+            ...native,
+            usageLimits: {
+              checkedAt: "2026-09-03T12:00:00.000Z",
+              windows: [{ ...window, usedPercent: 9 }],
+            },
+          },
+        ],
+        usageLimitSources: [],
+      },
+    });
+    expect(read(now)[0]?.limits.windows[0]?.usedPercent).toBe(9);
+    input.set(EnvironmentId.make("c"), {
+      ...laptop,
+      serverConfig: {
+        providers: [],
+        usageLimitSources: [
+          { ...hub, accounts: hub.accounts.map((a) => ({ ...a, workspaceId: "personal" })) },
+        ],
+      },
+    });
+    expect(read(now)).toHaveLength(3);
+  });
 
   it("merges one account reported natively on two environments and by a hub into one entry", () => {
     const native = provider({
