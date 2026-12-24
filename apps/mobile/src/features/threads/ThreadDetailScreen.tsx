@@ -1,3 +1,4 @@
+import { ChildPageRequests } from "../../nostreka/PageRequests";
 import { SettledRequestNotice } from "../../nostreka/SettledRequestNotice";
 import { LinkedTasks } from "../../nostreka/TetProject";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
@@ -676,15 +677,6 @@ function ThreadDetailBody(
     !notification.kind.startsWith("tet-") &&
     notification.environmentId === props.environmentId &&
     notification.threadId === props.selectedThread.id;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the notification target when leaving its thread
-  useEffect(() => {
-    if (!fromNotification) return;
-    return () => {
-      if (appAtomRegistry.get(notificationRequestAtom) === notification) {
-        appAtomRegistry.set(notificationRequestAtom, null);
-      }
-    };
-  }, [fromNotification, notification]);
   const waitingForAnswer =
     props.activePendingUserInput !== null ||
     props.activePendingApproval !== null ||
@@ -2135,6 +2127,10 @@ function ThreadDetailBody(
                       environmentId={props.environmentId}
                     />
                     <ChildThreadApprovals
+                      threadRef={props.selectedThreadDetailRef}
+                      maxHeight={pendingUserInputMaxHeight}
+                    />
+                    <ChildPageRequests
                       threadRef={props.selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}
                     />

@@ -49,6 +49,7 @@ import {
 } from "./shell";
 import { TetAvatar } from "./TetAvatar";
 import { SpaceProjectsSheet } from "./TetProject";
+import { ThreadPageRequests } from "./PageRequests";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting } from "./tetClient";
 import {
@@ -772,6 +773,9 @@ export function Timeline({
                       last={last}
                       onPress={() => openThread(item.thread)}
                     />
+                    {section === "questions" && !item.masked ? (
+                      <ThreadPageRequests thread={item.thread} isPrivate={isPrivate} />
+                    ) : null}
                   </View>
                 );
               }}

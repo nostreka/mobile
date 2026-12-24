@@ -7,6 +7,7 @@ import {
   ThreadId,
   type ScopedThreadRef,
   NodeId,
+  PreviewTabId,
   ProviderSessionId,
   RuntimeRequestId,
   TurnItemId,
@@ -23,6 +24,7 @@ import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixture
 import {
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
+  createChildThreadPageRequestsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
   approvalTextParts,
@@ -186,11 +188,37 @@ describe("announcing resolved thread requests", () => {
       { id: first, status: "cancelled" },
       { id: second, status: "resolved" },
     ]);
+    // The third came and went while the client was away. It is named once, not with every request.
+    const third = RuntimeRequestId.make("third");
+    const after = [
+      { id: first, status: "cancelled" as const },
+      { id: second, status: "resolved" as const },
+      { id: third, status: "cancelled" as const },
+    ];
+    announce(after);
+    announce([...after, pending(RuntimeRequestId.make("fourth"))]);
 
+    const ids = { environmentId, threadId };
     expect(recorder.events).toEqual([
-      { environmentId, threadId, pendingRequestIds: [first], unansweredRequestIds: [] },
-      { environmentId, threadId, pendingRequestIds: [second], unansweredRequestIds: [first] },
-      { environmentId, threadId, pendingRequestIds: [], unansweredRequestIds: [first] },
+      { ...ids, pendingRequestIds: [first], endedRequestIds: [], unansweredRequestIds: [] },
+      {
+        ...ids,
+        pendingRequestIds: [second],
+        endedRequestIds: [first],
+        unansweredRequestIds: [first],
+      },
+      {
+        ...ids,
+        pendingRequestIds: [],
+        endedRequestIds: [first, second],
+        unansweredRequestIds: [first],
+      },
+      {
+        ...ids,
+        pendingRequestIds: [],
+        endedRequestIds: [first, second, third],
+        unansweredRequestIds: [first, third],
+      },
     ]);
   });
 });
@@ -498,6 +526,55 @@ it("loads only child approvals and retains their destination across environments
   expect(registry.get(approvalsAtom(parent))).toEqual([]);
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
+  registry.set(
+    children,
+    registry.get(children).map((child) => ({ ...child, hasPendingUserInput: false })),
+  );
+
+  // The parent agent answers its children's questions. Only a page needs the person, also one that
+  // the shell does not name because the child has asked something newer.
+  const pagesAtom = createChildThreadPageRequestsAtom({
+    childThreadInputsAtom: () => children,
+    pendingRequestsAtom: readDetails,
+  });
+  const release = registry.mount(pagesAtom(parent));
+  expect(registry.get(pagesAtom(parent))).toEqual([]);
+  expect(readDetails).not.toHaveBeenCalled();
+  const question = {
+    requestId,
+    createdAt: "2026-10-19T00:00:00Z",
+    questions: [],
+    responseCapability: "message" as const,
+    dismissible: true,
+  };
+  const tab = PreviewTabId.make("tab");
+  const page = {
+    tabId: tab,
+    remoteBrowser: { browser: "b", worker: "w", peer: "p", thread: childId, tab },
+    origin: "https://example.org",
+    step: "code" as const,
+    private: true,
+  };
+  registry.set(details(threadKey({ environmentId: local, threadId: childId })), {
+    approvals: [],
+    userInputs: [{ ...question, page }, question],
+  });
+  registry.set(
+    children,
+    registry
+      .get(children)
+      .map((child) =>
+        child.environmentId === local ? { ...child, hasPendingUserInput: true } : child,
+      ),
+  );
+  expect(registry.get(pagesAtom(parent))).toEqual([
+    {
+      thread: { environmentId: local, threadId: childId },
+      title: "local",
+      request: { ...question, page },
+    },
+  ]);
+  release();
   registry.dispose();
 });
 

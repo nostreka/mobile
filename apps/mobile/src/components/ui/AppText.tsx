@@ -14,6 +14,7 @@ import { cn } from "../../lib/cn";
 export type AppTextProps = RNTextProps & {
   readonly className?: string;
   readonly textRole?: keyof typeof MOBILE_TEXT_CLASSES;
+  readonly ref?: React.Ref<React.ComponentRef<typeof RNText>>;
 };
 
 export function AppText({ className, textRole, ...props }: AppTextProps) {

@@ -17,7 +17,7 @@ import type {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
@@ -194,6 +194,18 @@ export function useRefreshThreadBrowserTabs(input: {
       input: { threadId: input.threadId },
     }),
   );
+}
+
+/**
+ * Makes the host look at the owner's Browser now, so an agent hears at once that its page is back.
+ * Nobody waits for the answer, and no screen has to be open.
+ */
+export function checkThreadBrowserTabs(environmentId: EnvironmentId, threadId: ThreadId) {
+  const list = previewEnvironment.list({ environmentId, input: { threadId } });
+  appAtomRegistry.refresh(list);
+  Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, list, { suspendOnWaiting: true }),
+  ).catch(() => {});
 }
 
 /** How many server browser tabs the thread has, for screens that only show the count. */

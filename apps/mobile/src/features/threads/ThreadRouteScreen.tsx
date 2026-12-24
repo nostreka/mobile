@@ -44,6 +44,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
+import { appAtomRegistry } from "../../state/atom-registry";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -138,7 +139,11 @@ import {
   SYNCING_SHOW_DELAY_MS,
 } from "@t3tools/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
-import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
+import {
+  threadEnvironment,
+  unconfirmedEnvironmentAtom,
+  notificationRequestAtom,
+} from "../../state/threads";
 import { threadErrorText, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { useProjects, useSideChats } from "../../state/entities";
@@ -474,6 +479,24 @@ function ReopenedThreadClose(props: {
   return <OpeningThreadLoadingScreen />;
 }
 
+/** Leaving a conversation ends what a notification asked of it, also while it still loads. */
+function useNotificationTargetRelease(environmentId: string | null, threadId: string | null) {
+  const target = useAtomValue(notificationRequestAtom);
+  const here =
+    target !== null &&
+    !target.kind.startsWith("tet-") &&
+    target.environmentId === environmentId &&
+    target.threadId === threadId;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the notification target when leaving its thread
+  useEffect(() => {
+    if (!here) return;
+    return () => {
+      if (appAtomRegistry.get(notificationRequestAtom) === target)
+        appAtomRegistry.set(notificationRequestAtom, null);
+    };
+  }, [here, target]);
+}
+
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   const gt = useGT();
   const back = useWorkspaceBackNavigation();
@@ -483,6 +506,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   const params = props.route.params;
   const host = firstRouteParam(params?.environmentId);
   const thread = firstRouteParam(params?.threadId);
+  useNotificationTargetRelease(host, thread);
   if (!params?.draft && host && contacts === null) return <OpeningThreadLoadingScreen />;
   const tet = contacts && host && thread && isTetContactThreadIn(contacts, host, thread);
   if (!params?.draft && host && (tet || state(host) === "expired")) {

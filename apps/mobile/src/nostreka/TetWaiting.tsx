@@ -1,11 +1,12 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { WorkspaceDetail } from "../features/layout/workspace/workspace-detail-selection";
 import { appAtomRegistry } from "../state/atom-registry";
 import { tetHelperRequestAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
+import { pageNeedLabel } from "./pageNeed";
 import { TetDecision } from "./TetDecision";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import type { TetWaitingItem } from "./tetClient";
@@ -49,6 +50,7 @@ export function TetWaitingRow({
   onOpen: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const connected = useConnectSession().phase === "connected";
   if (item.kind === "action" && !item.masked) {
@@ -66,7 +68,9 @@ export function TetWaitingRow({
       : gt`Waiting for your answer`
     : item.kind === "signIn"
       ? gt`${{ name: item.title }} needs you to sign in`
-      : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
+      : item.kind === "question" && item.page
+        ? pageNeedLabel(item.page, m)
+        : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
   const source = item.masked
     ? elsewhere
       ? gt`Private · Open this Space on a computer to answer.`
@@ -106,6 +110,11 @@ export function TetWaitingRow({
         <Text numberOfLines={2} style={[styles.title, { color: colors.text }]}>
           {title}
         </Text>
+        {item.page && item.kind === "helper" ? (
+          <Text style={{ color: colors.question, fontSize: 13, lineHeight: 17, fontWeight: "500" }}>
+            {pageNeedLabel(item.page, m)}
+          </Text>
+        ) : null}
         <Text
           numberOfLines={elsewhere || detail ? 2 : 1}
           style={{ color: colors.muted, fontSize: 12, lineHeight: 15 }}

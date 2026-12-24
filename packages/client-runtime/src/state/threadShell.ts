@@ -968,13 +968,6 @@ export function createEnvironmentThreadShellAtoms(input: {
     }).pipe(Atom.withLabel(`environment-thread-workspace:${key}`));
   });
 
-  const hasChildThreadInputsAtom = Atom.make((get) => {
-    for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
-      if (get(environmentThreadsAtom(environmentId)).some(asksParent)) return true;
-    }
-    return false;
-  }).pipe(Atom.withLabel("environment-has-child-thread-inputs"));
-
   const childrenByParentKeyAtom = Atom.make((get) => {
     const children = new Map<
       string,
@@ -1009,53 +1002,70 @@ export function createEnvironmentThreadShellAtoms(input: {
   // Child approvals and questions are hidden with their sidebar rows. Read their
   // shell summaries, without subscribing to every child transcript. A task
   // delegated to a linked environment is a child too, with its own subagents.
-  const childThreadInputsAtomFamily = Atom.family((key: string) => {
-    let previous: ReadonlyArray<EnvironmentThreadShell> = [];
-    return Atom.make((get) => {
-      if (!get(hasChildThreadInputsAtom)) {
-        if (previous.length !== 0) previous = [];
-        return previous;
-      }
-      const children = get(childrenByParentKeyAtom);
-      const seen = new Set<string>([key]);
-      const pending = [key];
-      const next: EnvironmentThreadShell[] = [];
-      for (const parent of pending) {
-        for (const { environmentId, thread } of children.get(parent) ?? []) {
-          const childKey = threadKey({ environmentId, threadId: thread.id });
-          if (seen.has(childKey)) continue;
-          seen.add(childKey);
-          pending.push(childKey);
-          if (asksParent(thread)) {
-            next.push(
-              scopedThread(
-                environmentId,
-                thread,
-                get(pendingSubagentRequestsAtom(environmentId)),
-                get(input.connectionPhaseAtom(environmentId)),
-              ),
-            );
+  const childThreadsAtomFamily = (
+    label: string,
+    asks: (thread: OrchestrationV2ThreadShell) => boolean,
+  ) => {
+    const someAskAtom = Atom.make((get) =>
+      enabledEnvironmentIds(get(input.catalogValueAtom)).some((environmentId) =>
+        get(environmentThreadsAtom(environmentId)).some(asks),
+      ),
+    ).pipe(Atom.withLabel(`environment-has-${label}`));
+    return Atom.family((key: string) => {
+      let previous: ReadonlyArray<EnvironmentThreadShell> = [];
+      return Atom.make((get) => {
+        if (!get(someAskAtom)) {
+          if (previous.length !== 0) previous = [];
+          return previous;
+        }
+        const children = get(childrenByParentKeyAtom);
+        const seen = new Set<string>([key]);
+        const pending = [key];
+        const next: EnvironmentThreadShell[] = [];
+        for (const parent of pending) {
+          for (const { environmentId, thread } of children.get(parent) ?? []) {
+            const childKey = threadKey({ environmentId, threadId: thread.id });
+            if (seen.has(childKey)) continue;
+            seen.add(childKey);
+            pending.push(childKey);
+            if (asks(thread)) {
+              next.push(
+                scopedThread(
+                  environmentId,
+                  thread,
+                  get(pendingSubagentRequestsAtom(environmentId)),
+                  get(input.connectionPhaseAtom(environmentId)),
+                ),
+              );
+            }
           }
         }
-      }
-      // Indicators read only ids, titles and the request kind, so other shell
-      // updates keep the old array.
-      if (
-        previous.length === next.length &&
-        previous.every(
-          (thread, index) =>
-            thread.environmentId === next[index]?.environmentId &&
-            thread.id === next[index]?.id &&
-            thread.title === next[index]?.title &&
-            thread.hasPendingApprovals === next[index]?.hasPendingApprovals,
-        )
-      ) {
-        return previous;
-      }
-      previous = next;
-      return next;
-    }).pipe(Atom.withLabel(`environment-child-thread-inputs:${key}`));
-  });
+        // Indicators read only ids, titles and the request kind, so other shell
+        // updates keep the old array.
+        if (
+          previous.length === next.length &&
+          previous.every(
+            (thread, index) =>
+              thread.environmentId === next[index]?.environmentId &&
+              thread.id === next[index]?.id &&
+              thread.title === next[index]?.title &&
+              thread.hasPendingApprovals === next[index]?.hasPendingApprovals &&
+              thread.hasPendingUserInput === next[index]?.hasPendingUserInput,
+          )
+        ) {
+          return previous;
+        }
+        previous = next;
+        return next;
+      }).pipe(Atom.withLabel(`environment-${label}:${key}`));
+    });
+  };
+  const childThreadInputsAtomFamily = childThreadsAtomFamily("child-thread-inputs", asksParent);
+  // The shell names only the newest request, which can hide an older one that needs the person.
+  const childThreadsWithRequestAtomFamily = childThreadsAtomFamily(
+    "child-threads-with-request",
+    (thread) => thread.pendingRuntimeRequest !== null,
+  );
 
   // A parent's side chats. Rows read only ids, titles and whether one needs the user, so
   // streaming updates keep the old array.
@@ -1422,6 +1432,8 @@ export function createEnvironmentThreadShellAtoms(input: {
     quietThreadShellAtom: (ref: ScopedThreadRef) => quietThreadShellAtomFamily(threadKey(ref)),
     threadWorkspaceAtom: (ref: ScopedThreadRef) => threadWorkspaceAtomFamily(threadKey(ref)),
     childThreadInputsAtom: (ref: ScopedThreadRef) => childThreadInputsAtomFamily(threadKey(ref)),
+    childThreadsWithRequestAtom: (ref: ScopedThreadRef) =>
+      childThreadsWithRequestAtomFamily(threadKey(ref)),
     descendantSubagentsAtom: (ref: ScopedThreadRef) =>
       descendantSubagentsAtomFamily(threadKey(ref)),
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),

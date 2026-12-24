@@ -1,4 +1,7 @@
-import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
+import {
+  createChildThreadApprovalsAtom,
+  createChildThreadPageRequestsAtom,
+} from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   createEnvironmentThreadDetailAtoms,
@@ -143,6 +146,11 @@ export const steadyNavigationThreadShellsAtom = steadyNavigationShells.navigatio
 export const searchThreadShellsAtom = environmentThreadShells.liveNavigationThreadShellsAtom;
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
+  pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
+});
+/** The pages that subagents of a thread need the person on. */
+export const childThreadPageRequestsAtom = createChildThreadPageRequestsAtom({
+  childThreadInputsAtom: environmentThreadShells.childThreadsWithRequestAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });
 

@@ -1,7 +1,7 @@
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { nostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
 import * as Schema from "effect/Schema";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
+import { type PageRequest, PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
 
 import {
   nostrekaConnectSession,
@@ -9,6 +9,7 @@ import {
   type NostrekaConnectSession,
 } from "./connectSession";
 import { nostrekaHostRouter, type NostrekaHostRouter } from "./hostRouter";
+import { needOf, type PageNeed } from "./pageNeed";
 import type { TetFileInput } from "./remoteClient";
 import { createSandboxJsonStore, type SandboxJsonStore } from "./sandboxStore";
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
@@ -138,7 +139,12 @@ export interface TetCatalog {
     readonly job?: string;
   };
   readonly waitingJobs?: ReadonlyArray<
-    TetThreadRef & { readonly spaceId: string; readonly title?: string }
+    TetThreadRef & {
+      readonly spaceId: string;
+      readonly title?: string;
+      /** What a helper needs the person for on a page. */
+      readonly page?: PageNeed;
+    }
   >;
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
   /** Tasks that wait for the person's decision; a hidden Space's task has no title. */
@@ -237,6 +243,16 @@ export interface TetContactQuestion {
   readonly prompt: string;
   readonly questions: ReadonlyArray<unknown>;
   readonly dismissible: boolean;
+  /** The page in the owner's Browser that Tet or its helper needs the person on. */
+  readonly page?: PageRequest;
+  /** When Seszat made a page request. Older homes do not send it. */
+  readonly requestedAt?: string;
+}
+
+/** A helper's question on its card. `id` names the card and goes back with an answer in words. */
+export interface TetHelperQuestion extends TetContactQuestion {
+  /** Seszat's ID of a page request, which Browser needs. Older homes do not send it. */
+  readonly requestId?: string;
 }
 
 export interface TetContactPage {
@@ -369,7 +385,7 @@ export interface TetMatter {
   readonly runId?: string;
   readonly stopping?: boolean;
   readonly request?:
-    | TetContactQuestion
+    | TetHelperQuestion
     | {
         readonly kind: "approval";
         readonly id: string;
@@ -533,6 +549,8 @@ export type TetWaitingItem = {
   readonly title?: string;
   /** From a hidden Space: a list says only that something waits. */
   readonly masked: boolean;
+  /** What the person is needed for on a page. */
+  readonly page?: PageNeed;
 } & (
   | { readonly kind: "question" }
   | { readonly kind: "helper"; readonly thread?: TetThreadRef }
@@ -564,29 +582,44 @@ export function tetWaiting(
 
   const asked = { kind: "question", spaceId: "personal", masked: false } as const;
   if (contact.status === "live" && contact.page) {
-    for (const { id, prompt } of contact.page.requests)
-      items.push({ ...asked, id: `question/${id}`, title: prompt });
+    for (const { id, prompt, page } of contact.page.requests)
+      items.push({
+        ...asked,
+        id: `question/${id}`,
+        // The agent's own words stay out of a list. The page says what is needed.
+        ...(page ? { page: needOf(page) } : { title: prompt }),
+      });
   } else if (catalog?.contactWaiting) items.push({ ...asked, id: "question" });
 
-  const jobs = (catalog?.waitingJobs ?? []).map(({ spaceId, title, ...thread }) => ({
+  const jobs = (catalog?.waitingJobs ?? []).map(({ spaceId, title, page, ...thread }) => ({
     id: JSON.stringify([thread.environmentId, thread.threadId]),
     spaceId,
     title,
+    page,
     thread,
   }));
   // A private Space's card comes without its thread, which a list needs to count it once.
   const helpers = contact.workReady
     ? [
-        ...contact.matters.filter((matter) => matter.thread && matterNeedsReply(matter)),
+        ...contact.matters
+          .filter((matter) => matter.thread && matterNeedsReply(matter))
+          .map(({ id, spaceId, title, thread, request }) => ({
+            id,
+            spaceId,
+            title,
+            page: request?.kind === "question" && request.page ? needOf(request.page) : undefined,
+            thread,
+          })),
         ...jobs.filter(({ spaceId }) => isHidden(spaceId)),
       ]
     : jobs;
-  for (const { id, spaceId, title, thread } of helpers) {
+  for (const { id, spaceId, title, page, thread } of helpers) {
     items.push({
       kind: "helper",
       id: `helper/${id}`,
       spaceId,
       ...content(spaceId, title),
+      ...(page && !isHidden(spaceId) ? { page } : {}),
       ...(thread ? { thread } : {}),
     });
   }
