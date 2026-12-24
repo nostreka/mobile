@@ -3,9 +3,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ChildThreadPageRequest } from "@t3tools/client-runtime/state/thread-requests";
+import {
+  questionAnswerModel,
+  type ChildThreadPageRequest,
+  type ThreadPendingUserInput,
+} from "@t3tools/client-runtime/state/thread-requests";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ModelSelection, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
@@ -14,12 +18,15 @@ import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-rean
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
 import { RequestHeading } from "../features/threads/RequestHeading";
+import { scopedThreadKey } from "../lib/scopedEntities";
+import { appAtomRegistry } from "../state/atom-registry";
 import {
   childThreadPageRequestsAtom,
   environmentThreadDetails,
   threadEnvironment,
 } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
+import { composerDraftsAtom } from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
 import { askedInThread, instructionOf } from "./remotePages.mjs";
@@ -27,37 +34,70 @@ import { useReturnedPage } from "./remotePagesStore";
 import { TakeOverPage } from "./TakeOverPage";
 import { useThreadAccess } from "./useReading";
 
-function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
+/** `saved` is the thread's own model, to notice that the person picked another one for it. */
+function usePageAnswer(
+  thread: ScopedThreadRef,
+  request: ThreadPendingUserInput,
+  saved?: ModelSelection,
+) {
   const gt = useGT();
-  const m = useMessages();
-  const { thread, title, request } = entry;
-  const { readable, canOperate } = useThreadAccess(thread.environmentId);
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
   const returned = useReturnedPage(request.requestId);
-  const [words, setWords] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [question] = request.questions;
-  if (!readable || !question) return null;
+  const ready = question?.options[0]?.label;
   const answer = async (text: string) => {
+    if (!question) return;
     setSending(true);
     setError(null);
+    const pick =
+      appAtomRegistry.get(composerDraftsAtom)[
+        scopedThreadKey(thread.environmentId, thread.threadId)
+      ]?.modelSelection;
     const result = await respond({
       environmentId: thread.environmentId,
       input: {
         threadId: thread.threadId,
         requestId: request.requestId,
         answers: { [question.id]: text },
+        ...questionAnswerModel(request, saved, pick),
       },
     });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    // The accepted answer takes the request away, so there is nothing to send twice.
+    if (result._tag === "Success") return;
+    if (!isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
       setError(failure instanceof Error ? failure.message : gt`Could not send your answer.`);
     }
     setSending(false);
   };
+  // Browser usually tells the agent that the page is back. An old one leaves that to the person.
+  const confirm = returned === "confirm" && ready ? () => void answer(ready) : null;
+  return { question, answer, confirm, sending, error };
+}
+
+function ConfirmReturnedPage({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+  const gt = useGT();
+  return (
+    <Button
+      label={gt`The page is yours again.`}
+      tone="outline"
+      disabled={disabled}
+      onPress={onPress}
+    />
+  );
+}
+
+function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
+  const gt = useGT();
+  const m = useMessages();
+  const { thread, title, request } = entry;
+  const { readable, canOperate } = useThreadAccess(thread.environmentId);
+  const { question, answer, confirm, sending, error } = usePageAnswer(thread, request);
+  const [words, setWords] = useState("");
+  if (!readable || !question) return null;
   const blocked = !canOperate || sending;
-  const ready = question.options[0]?.label;
   return (
     <View className="mx-3.5 my-2 gap-2.5 rounded-[20px] border border-warning-border bg-card-alt p-4">
       <RequestHeading icon="globe" title={pageNeedLabel(needOf(request.page), m)} />
@@ -70,14 +110,7 @@ function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
         threadId={thread.threadId}
         asked={askedInThread(request.requestId, request.createdAt, request.page, question.question)}
       />
-      {returned === "confirm" && ready ? (
-        <Button
-          label={ready}
-          tone="outline"
-          disabled={blocked}
-          onPress={() => void answer(ready)}
-        />
-      ) : null}
+      {confirm ? <ConfirmReturnedPage disabled={blocked} onPress={confirm} /> : null}
       <TextInput
         multiline
         accessibilityLabel={question.question}
@@ -145,7 +178,9 @@ export function ThreadPageRequests({
   const ref = { environmentId: thread.environmentId, threadId: thread.id };
   return (
     <>
-      {thread.pendingUserInputUserOnly ? <OwnPageRequests threadRef={ref} titled={titled} /> : null}
+      {thread.pendingUserInputUserOnly ? (
+        <OwnPageRequests threadRef={ref} titled={titled} saved={thread.modelSelection} />
+      ) : null}
       {thread.pendingSubagentRequest === "user_input" ? (
         <SubagentPageRequests threadRef={ref} isPrivate={isPrivate} />
       ) : null}
@@ -156,9 +191,11 @@ export function ThreadPageRequests({
 function OwnPageRequests({
   threadRef,
   titled,
+  saved,
 }: {
   threadRef: ScopedThreadRef;
   titled: string | undefined;
+  saved: ModelSelection;
 }) {
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   return pending?.userInputs.map(({ page, ...request }) =>
@@ -167,6 +204,7 @@ function OwnPageRequests({
         key={request.requestId}
         entry={{ thread: threadRef, request, page }}
         titled={request.requestId === titled}
+        saved={saved}
       />
     ) : null,
   );
@@ -189,15 +227,17 @@ function SubagentPageRequests({
 function ListedPageRequest({
   entry: { thread, request, page },
   titled = false,
+  saved,
 }: {
   titled?: boolean;
+  saved?: ModelSelection;
   entry: Pick<ChildThreadPageRequest, "thread"> &
-    Pick<ChildThreadPageRequest["request"], "page"> & {
-      request: Pick<ChildThreadPageRequest["request"], "requestId" | "createdAt" | "questions">;
-    };
+    Pick<ChildThreadPageRequest["request"], "page"> & { request: ThreadPendingUserInput };
 }) {
   const m = useMessages();
   const colors = useLandscapeColors();
+  const { canOperate } = useThreadAccess(thread.environmentId);
+  const { confirm, sending, error } = usePageAnswer(thread, request, saved);
   return (
     // The agent's own words wait for the page, a list names only the site and what is needed. The text lines up with the thread's title above.
     <View style={{ gap: 6, paddingLeft: 72, paddingRight: 14, paddingBottom: 12 }}>
@@ -216,6 +256,16 @@ function ListedPageRequest({
           instructionOf(request.questions),
         )}
       />
+      {confirm ? <ConfirmReturnedPage disabled={!canOperate || sending} onPress={confirm} /> : null}
+      {error !== null ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ color: colors.danger, fontSize: 13 }}
+        >
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
