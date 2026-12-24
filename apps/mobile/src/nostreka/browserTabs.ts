@@ -149,6 +149,7 @@ export class BrowserTabs {
         const { controller, generation } = await this.#use(remote.browser, (route) =>
           this.#connections.record(route, remote, environmentId),
         );
+        if (generation === epoch) return { changed: false, kept: true as const };
         return { changed: controller === "executor" && generation === epoch + 1 };
       } catch (error) {
         if (statusOf(error) === 410) return { changed: false };

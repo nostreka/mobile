@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable unicorn/no-useless-spread -- The loops remove entries from the maps they read.
 // Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-page.mjs).
-// threadMediaControl comes from a later version, nostreka/nostreka@b4cb0070d05a90e349abe001d159aa476ddc3c33 (feat/page-requests-answer).
+// threadMediaControl comes from a later version, nostreka/nostreka@95b653da1a00125714fac945e5242f211304ae7f (feat/page-requests-answer).
 // Mobile adaptation: record.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.

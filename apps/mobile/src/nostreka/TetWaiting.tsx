@@ -36,7 +36,9 @@ export function TetWaitingRow({
       : gt`Waiting for your answer`
     : item.kind === "signIn"
       ? gt`${{ name: item.title }} needs you to sign in`
-      : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
+      : item.kind === "question" && item.page
+        ? pageNeedLabel(item.page, m)
+        : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
   const source = item.masked
     ? elsewhere
       ? gt`Private · Open this Space on a computer to answer.`
@@ -76,6 +78,11 @@ export function TetWaitingRow({
         <Text numberOfLines={2} style={[styles.title, { color: colors.text }]}>
           {title}
         </Text>
+        {item.page && item.kind === "helper" ? (
+          <Text style={{ color: colors.question, fontSize: 13, lineHeight: 17, fontWeight: "500" }}>
+            {pageNeedLabel(item.page, m)}
+          </Text>
+        ) : null}
         <Text
           numberOfLines={elsewhere ? 2 : 1}
           style={{ color: colors.muted, fontSize: 12, lineHeight: 15 }}
@@ -88,9 +95,7 @@ export function TetWaitingRow({
                 ? gt({ context: "a task that needs the person's decision" })`Decision`
                 : item.kind === "signIn"
                   ? gt({ context: "an integration that waits for the person to sign in" })`Sign-in`
-                  : item.page
-                    ? pageNeedLabel(item.page, m)
-                    : gt`Question`}
+                  : gt`Question`}
             </Text>
           )}
         </Text>

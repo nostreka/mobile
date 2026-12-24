@@ -582,8 +582,8 @@ export function tetWaiting(
       items.push({
         ...asked,
         id: `question/${id}`,
-        title: prompt,
-        ...(page ? { page: needOf(page) } : {}),
+        // The agent's own words stay out of a list. The page says what is needed.
+        ...(page ? { page: needOf(page) } : { title: prompt }),
       });
   } else if (catalog?.contactWaiting) items.push({ ...asked, id: "question" });
 

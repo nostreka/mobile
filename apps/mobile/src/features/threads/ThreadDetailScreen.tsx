@@ -673,15 +673,6 @@ function ThreadDetailBody(
     !notification.kind.startsWith("tet-") &&
     notification.environmentId === props.environmentId &&
     notification.threadId === props.selectedThread.id;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the notification target when leaving its thread
-  useEffect(() => {
-    if (!fromNotification) return;
-    return () => {
-      if (appAtomRegistry.get(notificationRequestAtom) === notification) {
-        appAtomRegistry.set(notificationRequestAtom, null);
-      }
-    };
-  }, [fromNotification, notification]);
   const waitingForAnswer =
     props.activePendingUserInput !== null ||
     props.activePendingApproval !== null ||

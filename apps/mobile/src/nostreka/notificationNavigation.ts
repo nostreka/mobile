@@ -24,6 +24,7 @@ import {
   type AskedRequest,
   follow,
   returnedPages,
+  type WaitingPage,
 } from "./pageRequest";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
 
@@ -51,14 +52,9 @@ async function resume(signal: AbortSignal) {
 }
 
 /** What the request of a tapped notification is by now: settled, waiting, or waiting on a page. */
-type Waiting = boolean | WaitingPage;
-interface WaitingPage {
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly page: PageRequest;
-  readonly instruction: string;
-  readonly request: AskedRequest;
-}
+type Waiting =
+  | boolean
+  | (WaitingPage & { readonly environmentId: string; readonly threadId: string });
 
 function onPage(
   { environmentId, threadId }: { readonly environmentId: string; readonly threadId: string },
@@ -177,7 +173,12 @@ export const encryptedNavigation = {
    * reached. Whether the request still waits is known only after the connection returns. One that
    * needs the person on a page then leads on to it, unless they have left the conversation.
    */
-  async open(notification: Notification, navigate: (href: string) => void, signal: AbortSignal) {
+  async open(
+    notification: Notification,
+    navigate: (href: string) => void,
+    signal: AbortSignal,
+    onScreen: () => string | null,
+  ) {
     try {
       const target = await notificationTarget(notification);
       if (!target) return;
@@ -193,7 +194,7 @@ export const encryptedNavigation = {
       const waits = await (inTet ? waitsInTet : waitsInThread)(target, requestId, signal);
       if (signal.aborted || appAtomRegistry.get(notificationRequestAtom) !== target) return;
       if (!waits) appAtomRegistry.set(notificationRequestAtom, { ...target, settled: true });
-      else if (waits !== true && !returnedPages.get(waits.request))
+      else if (waits !== true && onScreen() === path && !returnedPages.get(waits.request))
         rootNavigationRef.navigate("ThreadBrowserPreview", {
           environmentId: waits.environmentId,
           threadId: waits.threadId,

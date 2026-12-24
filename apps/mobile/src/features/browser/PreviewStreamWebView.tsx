@@ -19,6 +19,7 @@ import type {
   RemoteBrowserDescriptor,
 } from "@t3tools/contracts";
 import {
+  useEffect,
   useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
@@ -42,11 +43,11 @@ import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { createMediaBridge } from "../../nostreka/mediaBridge";
 import {
-  type AskedRequest,
   createSettler,
   NO_PAGE_CONTROL,
   PageControl,
   type PageHelp,
+  type WaitingPage,
 } from "../../nostreka/pageRequest";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
 import { RemotePageBar, reportPageProblem } from "../../nostreka/RemotePageBar";
@@ -99,7 +100,7 @@ type NativeStreamBridge = {
   /** The request that led the person to this tab. */
   readonly help?: PageHelp | undefined;
   /** The request that waits for this tab, however the person came here. */
-  readonly waitingRequest?: AskedRequest | undefined;
+  readonly waitingRequest?: WaitingPage | undefined;
   /** The page opened a window, or closed itself: the tab to show next. */
   readonly onFollow?: (tabId: string) => void;
   /** Opens the list of sites the owner's Browser stays signed in to. */
@@ -286,7 +287,9 @@ function AuthorizedPreviewStream({
       onRetry={() => {
         processRetried.current = false;
         unauthorized.current = 0;
-        props.onUnauthorized();
+        // Its access never changes, so only a new view connects again.
+        if (props.remoteBrowser) setAttempt((current) => current + 1);
+        else props.onUnauthorized();
       }}
       onStreaming={() => {
         processRetried.current = false;
@@ -462,7 +465,6 @@ function PreviewStreamDocumentView({
           change: media.change,
           settle: settler.wait,
           passesOn: media.passesOn,
-          waitingRequest: () => requestHere(),
           onHandedBack: () => checkThreadBrowserTabs(environmentId, opened.remote.thread),
           reveal: (field) =>
             view?.injectJavaScript(
@@ -472,6 +474,8 @@ function PreviewStreamDocumentView({
           onProblem: (problem) => void reportPageProblem(problem),
         });
         pageControl.current = { control, settler };
+        setPage(control.state);
+        control.waiting(requestHere());
       }
     }
     bootstrapTimer.current = setTimeout(bootstrapTimedOut, 15_000);
@@ -487,6 +491,8 @@ function PreviewStreamDocumentView({
       streamEnded();
     };
   }, [connectBaseUrl, environmentId, threadId, tabId, interactive]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the page's control about a request that its host lists later
+  useEffect(() => pageControl.current?.control.waiting(waitingRequest), [waitingRequest]);
   const source = {
     html: previewStreamDocument(
       configuration,
@@ -514,11 +520,10 @@ function PreviewStreamDocumentView({
     <View className="flex-1" style={{ backgroundColor: background }}>
       {remoteBrowser ? (
         <RemotePageBar
-          help={help}
           control={control}
           page={page}
           onTake={(hidden) => void pageControl.current?.control.take(hidden)}
-          onRelease={() => void pageControl.current?.control.release()}
+          onRelease={(shown) => void pageControl.current?.control.release(shown)}
           onStay={() => {
             pageControl.current?.control.reopening();
             command({ type: "stay" });

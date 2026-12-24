@@ -10,7 +10,6 @@ import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
 import * as Dialog from "../components/ui/Dialog";
 import {
-  isHandedBack,
   isPrivateHelp,
   type PageControlProblem,
   type PageControlState,
@@ -29,8 +28,14 @@ export async function reportPageProblem(problem: PageControlProblem) {
   Dialog.alert(
     m(msg("The page was not handed back")),
     problem === "unsent"
-      ? m(msg("Your last input did not arrive. Check the page and try again."))
-      : m(msg("Its control changed in the meantime. Check the page and try again.")),
+      ? m(
+          msg(
+            "Your last input did not arrive. Check the page. If you hand it back again, it goes back as it is.",
+          ),
+        )
+      : problem === "kept"
+        ? m(msg("You still have it. Try again."))
+        : m(msg("Its control changed in the meantime. Check the page and try again.")),
   );
 }
 
@@ -67,7 +72,6 @@ export function PageHelpText({
  * an agent needs the person on has its request here, with one main button to hand it back.
  */
 export function RemotePageBar({
-  help: followed,
   control,
   page,
   onTake,
@@ -75,21 +79,18 @@ export function RemotePageBar({
   onStay,
   onKeptSignIns,
 }: {
-  readonly help: PageHelp | undefined;
   readonly control: PreviewStreamControl | null;
   readonly page: PageControlState;
   readonly onTake: (hidden: boolean) => void;
-  readonly onRelease: () => void;
+  /** Takes the control period that was on screen when the person decided. */
+  readonly onRelease: (shown: number) => void;
   readonly onStay: () => void;
   readonly onKeptSignIns: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const answered = page.answered ?? followed?.request;
-  const returned = useReturnedPage(answered);
-  const back = page.answered !== null || (!!followed && isHandedBack(followed));
-  const help = back ? undefined : followed;
-  const { pending } = page;
+  const returned = useReturnedPage(page.answered ?? undefined);
+  const { pending, help } = page;
   const mine = help ? page.mine : control?.controller === "you";
   const hidden = mine && control?.private === true;
   const signIns = mine ? control?.signIns : undefined;
@@ -100,15 +101,12 @@ export function RemotePageBar({
     setStayed(signIns?.shared ? "again" : "first");
     onStay();
   };
-  const share = () =>
-    Dialog.alert(
-      gt`Share again?`,
-      gt`Agents and your other devices will see this page again, including anything still on screen.`,
-      [
-        { text: gt`Cancel`, style: "cancel" },
-        { text: gt`Share again`, onPress: onRelease },
-      ],
-    );
+  // The answer belongs to the control period and the request for which the question came up.
+  const [sharing, setSharing] = useState<{ period: number; help: string | undefined } | null>(null);
+  if (sharing && (control?.generation !== sharing.period || help?.id !== sharing.help || !hidden))
+    setSharing(null);
+  const share = () => control && setSharing({ period: control.generation, help: help?.id });
+  const release = () => control && onRelease(control.generation);
   const arriving = !!help && !mine && (!control || pending === "take" || pending === "private");
   const status =
     pending === "release"
@@ -121,7 +119,7 @@ export function RemotePageBar({
   return (
     <View className="gap-1 border-b border-secondary-border px-3 py-2">
       {help ? <PageHelpText help={help} missing={page.missing} /> : null}
-      {back && returned ? (
+      {returned ? (
         <AppText
           accessibilityLiveRegion="polite"
           className="font-t3-medium text-sm text-foreground"
@@ -131,7 +129,32 @@ export function RemotePageBar({
             : gt`The page is back. Confirm it in the conversation, so that the agent goes on.`}
         </AppText>
       ) : null}
-      <View className="flex-row flex-wrap items-center justify-end gap-2">
+      {sharing ? (
+        <View accessibilityLiveRegion="polite" className="gap-2 py-1">
+          <AppText accessibilityRole="header" className="font-t3-bold text-sm text-foreground">
+            {gt`Share again?`}
+          </AppText>
+          <AppText className="text-sm text-foreground">
+            {gt`Agents and your other devices will see this page again, including anything still on screen.`}
+          </AppText>
+          <View className="flex-row flex-wrap justify-end gap-2">
+            <Button label={gt`Cancel`} tone="secondary" onPress={() => setSharing(null)} />
+            <Button
+              label={gt`Share again`}
+              tone="primary"
+              disabled={!!pending}
+              onPress={() => {
+                setSharing(null);
+                onRelease(sharing.period);
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+      <View
+        className="flex-row flex-wrap items-center justify-end gap-2"
+        style={sharing ? { display: "none" } : undefined}
+      >
         {/* Room for a whole word, or the buttons move to their own line together. */}
         <AppText
           accessibilityLiveRegion="polite"
@@ -182,7 +205,7 @@ export function RemotePageBar({
               onPress={() => {
                 if (!mine) onTake(isPrivateHelp(help));
                 else if (hidden) share();
-                else onRelease();
+                else release();
               }}
             />
           </View>
@@ -207,7 +230,7 @@ export function RemotePageBar({
                   label={mine ? gt`Release control` : gt`Take control`}
                   tone="secondary"
                   disabled={!!pending}
-                  onPress={mine ? onRelease : () => onTake(false)}
+                  onPress={mine ? release : () => onTake(false)}
                 />
               </>
             )}

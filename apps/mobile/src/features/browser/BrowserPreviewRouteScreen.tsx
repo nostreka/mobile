@@ -39,7 +39,7 @@ import { isAppForeground, subscribeAppState, useAppForeground } from "../../lib/
 import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
 import {
   followedHelp,
-  isHandedBack,
+  isOver,
   isSameTab,
   leaveHelp,
   type PageHelp,
@@ -156,12 +156,10 @@ function BrowserPreviewScreen({
   );
   const [selectedTabId, setSelectedTabId] = useState(initialTabId);
   const [help, setHelp] = useState(followed);
-  // Leaving the page ends the way to it. Coming back must not take it from an agent.
-  useFocusEffect(useCallback(() => (help ? () => leaveHelp(help) : undefined), [help]));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times how long the app stays in the background
   useEffect(() => {
     if (!help) return;
-    let left: number | null = null;
+    let left = isAppForeground() ? null : Date.now();
     return subscribeAppState(() => {
       if (isAppForeground()) {
         if (left !== null) returnToHelp(help, Date.now() - left);
@@ -202,6 +200,8 @@ function BrowserPreviewScreen({
   const remote = tab?.remoteBrowser;
   const hasRequest = requested !== undefined;
   const helpHere = help && isSameTab(remote, help.page.remoteBrowser) ? help : undefined;
+  // Leaving the page, also for another tab, ends the way to it. Coming back must not take it from an agent.
+  useFocusEffect(useCallback(() => (helpHere ? () => leaveHelp(helpHere) : undefined), [helpHere]));
   const waitingRequest = useWaitingPageRequest(environmentId, threadId, remote);
   const browserAccess = useSyncExternalStore(nostrekaBrowserTabs.subscribe, () =>
     remote ? nostrekaBrowserTabs.access(remote.browser) : "ready",
@@ -346,7 +346,7 @@ function BrowserPreviewScreen({
                 environmentId={environmentId}
                 tab={tab}
                 onOpened={(next) => {
-                  if (helpHere) {
+                  if (helpHere && !isOver(helpHere)) {
                     // The request goes on in the new tab, which needs no list to open.
                     setHelp(reopenedHelp(helpHere, next));
                     setSelectedTabId(next.tab);
@@ -413,7 +413,7 @@ function WithHelp({
 }) {
   return (
     <View className="flex-1">
-      {help && !isHandedBack(help) ? (
+      {help && !isOver(help) ? (
         <View className="border-b border-secondary-border px-3 py-2">
           <PageHelpText help={help} />
         </View>

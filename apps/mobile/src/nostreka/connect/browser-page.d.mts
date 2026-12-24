@@ -40,6 +40,8 @@ export interface PageChangeResult {
   readonly changed: boolean;
   /** The person's last input did not arrive, so the page was not handed back. */
   readonly unsent?: true;
+  /** Browser left the page where it was, for example during an update. */
+  readonly kept?: true;
 }
 
 export type KeptSignInsAction = "signIns" | "signOut" | "signOutAll" | "keepSignIns";

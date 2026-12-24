@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
 // Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
-// Taking and handing back a page comes from a later version, nostreka/nostreka@b4cb0070d05a90e349abe001d159aa476ddc3c33 (feat/page-requests-answer).
+// Taking and handing back a page comes from a later version, nostreka/nostreka@95b653da1a00125714fac945e5242f211304ae7f (feat/page-requests-answer).
 // Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
 import { packet } from "./browser-protocol.mjs";
 
@@ -129,8 +129,6 @@ export async function keptSignIns(service, action, { site, keep } = {}) {
 // person drags something in the page. The moves of the drag take four more.
 const maxOutstanding = 10;
 const maxUploads = 8;
-// What the person does in a page, unlike looking at it.
-const inputs = ["edit", "insert", "paste", "key", "select", "point"];
 const backlog = 8 * 1024 * 1024;
 
 // Adapt the direct Browser channel to the existing sandboxed Gecko viewer.
@@ -340,15 +338,6 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
     }
     outstanding++;
     const sent = client.call({ ...target, op: "command", command });
-    if (inputs.includes(command.op)) {
-      const arrived = sent
-        .then(
-          ({ meta }) => !meta.refused,
-          () => false,
-        )
-        .finally(() => typing.delete(arrived));
-      typing.add(arrived);
-    }
     void sent
       .then((result) => receive(result, id, generation))
       .catch(drop)
@@ -360,16 +349,14 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
   // Take the page or hand it back, and tell whether Browser did that. The person decided about the page as it was
   // on screen in `epoch`. Another device can have taken it or made it private since, and handing that back would
   // show it to the agent unasked. The view can be gone before the reply, which still belongs to this one call.
-  // The worker drops what still waits when the page changes hands, so a hand-back goes after the last input.
-  const typing = new Set();
+  // The worker drops what still waits when the page changes hands. The viewer reports when its input has arrived.
   async function change({ take, private: hidden, epoch, request }) {
-    if (!take && epoch === record.generation && (await Promise.all(typing)).includes(false))
-      return { changed: false, unsent: true };
     const { generation } = record;
-    if (epoch !== generation || (take && terminal)) {
+    if (epoch !== generation) {
       publish();
       return { changed: false };
     }
+    if (terminal) return { changed: false, ...(!take && { unsent: true }) };
     const { meta } = await client.call({
       tab,
       worker,
@@ -382,7 +369,11 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
     });
     if (!meta.record || meta.refused) {
       void refresh();
-      return { changed: false };
+      // Anything else, such as an update, leaves the page where it was.
+      return {
+        changed: false,
+        ...(!["controller", "expired", "revoked"].includes(meta.refused) && { kept: true }),
+      };
     }
     apply(meta.record);
     return { changed: true };

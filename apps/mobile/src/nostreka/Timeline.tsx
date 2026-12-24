@@ -782,7 +782,7 @@ export function Timeline({
                       onPress={() => openThread(item.thread)}
                     />
                     {section === "questions" && !item.masked ? (
-                      <ThreadPageRequests thread={item.thread} />
+                      <ThreadPageRequests thread={item.thread} isPrivate={isPrivate} />
                     ) : null}
                   </View>
                 );
