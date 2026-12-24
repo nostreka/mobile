@@ -295,12 +295,15 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   ) : tasks.last && documents.last ? null : (
     tasks.status
   );
-  const { board } = useTaskBoard(spaceId, !archived);
+  const hasBoard = useSyncExternalStore(
+    tet.subscribe,
+    () => tet.getSnapshot().catalog?.taskBoard === true,
+  );
   const taskList = useTaskList({
     projects: data ? [{ ...data, id: spaceId, name }] : null,
     loading: !settled,
     incomplete: data?.truncated === true,
-    onAll: board?.tasks.length ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
+    onAll: hasBoard && !archived ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({

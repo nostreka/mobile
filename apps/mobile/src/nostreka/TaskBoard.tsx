@@ -53,9 +53,9 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const now = useNowMinuteMs(useAppForeground());
   const rowTime = useRowTime(now);
-  // The catalog misses most changes to tasks, so time reads the board again too.
-  const revision = JSON.stringify([now, catalog?.decisions]);
-  const { board, lastError, status, reload } = useTaskBoard(spaceId, true, revision);
+  const { board, lastError, status, reload } = useTaskBoard(spaceId);
+  /** When the board on screen was read, as the person pulled for a newer one. */
+  const [pulledAt, setPulledAt] = useState<number | null>(null);
   const { change, toast } = useTaskChanges(spaceId, reload);
   const [view, setView] = useState(START);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
@@ -198,6 +198,17 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
           key={JSON.stringify(view)}
           items={items}
           extraData={[picked, colors]}
+          {...(board
+            ? {
+                refresh: {
+                  active: pulledAt === board.readAt && lastError === undefined,
+                  onRefresh: () => {
+                    setPulledAt(board.readAt);
+                    reload();
+                  },
+                },
+              }
+            : {})}
         />
         {picked ? null : toast()}
       </View>

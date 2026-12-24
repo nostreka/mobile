@@ -8,6 +8,7 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
+import { RefreshControl } from "../components/ui/RefreshControl";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useLandscapeColors } from "./Landscape";
 import { mixTasks, type SpaceProjectTasks, type TaskTab } from "./spaceActivity";
@@ -27,10 +28,13 @@ export function PageList({
   header,
   extraData,
   scrollHandlers,
+  refresh,
 }: {
   items: readonly PageItem[];
   header?: ReactElement;
   extraData?: unknown;
+  /** Pulling the list down reads it again. */
+  refresh?: { readonly active: boolean; readonly onRefresh: () => void };
   scrollHandlers?: Pick<
     ComponentProps<typeof AnimatedLegendList>,
     "onScrollBeginDrag" | "onScrollEndDrag" | "onMomentumScrollBegin" | "onMomentumScrollEnd"
@@ -56,6 +60,13 @@ export function PageList({
       contentContainerStyle={{ paddingTop: 14, paddingBottom: bottom + 24 }}
       style={{ flex: 1 }}
       {...(header ? { ListHeaderComponent: header } : {})}
+      {...(refresh
+        ? {
+            refreshControl: (
+              <RefreshControl refreshing={refresh.active} onRefresh={refresh.onRefresh} />
+            ),
+          }
+        : {})}
     />
   );
 }
@@ -242,10 +253,9 @@ export function useTaskList({
   const filled = projects.some(
     (project) => project.inProgress.length || project.ready.length || project.closed.length,
   );
-  const missing =
-    incomplete && !onAll
-      ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
-      : [];
+  const missing = incomplete
+    ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
+    : [];
   const everything: PageItem[] = onAll
     ? [
         {
@@ -255,8 +265,9 @@ export function useTaskList({
         },
       ]
     : [];
+  // Tasks that are open but neither ready nor taken are only on the board.
   if (!filled)
-    return onAll
+    return onAll && projects.some((project) => project.open)
       ? [
           { key: "tasks", kind: "heading", render: () => <SectionHeading title={title} /> },
           ...everything,
@@ -300,7 +311,7 @@ export function useTaskList({
         ]
       : []),
     ...everything,
-    ...missing,
+    ...(onAll ? [] : missing),
   ];
 }
 

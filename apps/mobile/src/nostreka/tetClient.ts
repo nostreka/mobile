@@ -157,6 +157,8 @@ export interface TetCatalog {
     readonly accept?: boolean;
   }>;
   readonly decisionsPartial?: boolean;
+  /** Whether the home answers `taskBoard`, `changeTasks` and `answerTask`. */
+  readonly taskBoard?: boolean;
   /** Integrations that lost their sign-in; one used only in hidden Spaces has no name. */
   readonly integrationSignIns?: ReadonlyArray<{
     readonly id: string;
