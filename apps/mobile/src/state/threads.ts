@@ -150,7 +150,7 @@ export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
 });
 /** The pages that subagents of a thread need the person on. */
 export const childThreadPageRequestsAtom = createChildThreadPageRequestsAtom({
-  childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
+  childThreadInputsAtom: environmentThreadShells.childThreadsWithRequestAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });
 

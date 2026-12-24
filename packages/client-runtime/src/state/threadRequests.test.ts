@@ -511,8 +511,13 @@ it("loads only child approvals and retains their destination across environments
   expect(registry.get(approvalsAtom(parent))).toEqual([]);
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
+  registry.set(
+    children,
+    registry.get(children).map((child) => ({ ...child, hasPendingUserInput: false })),
+  );
 
-  // The parent agent answers its children's questions. Only a page needs the person.
+  // The parent agent answers its children's questions. Only a page needs the person, also one that
+  // the shell does not name because the child has asked something newer.
   const pagesAtom = createChildThreadPageRequestsAtom({
     childThreadInputsAtom: () => children,
     pendingRequestsAtom: readDetails,
@@ -537,16 +542,14 @@ it("loads only child approvals and retains their destination across environments
   };
   registry.set(details(threadKey({ environmentId: local, threadId: childId })), {
     approvals: [],
-    userInputs: [question, { ...question, page }],
+    userInputs: [{ ...question, page }, question],
   });
   registry.set(
     children,
     registry
       .get(children)
       .map((child) =>
-        child.environmentId === local
-          ? { ...child, pendingUserInputUserOnly: true as const }
-          : child,
+        child.environmentId === local ? { ...child, hasPendingUserInput: true } : child,
       ),
   );
   expect(registry.get(pagesAtom(parent))).toEqual([

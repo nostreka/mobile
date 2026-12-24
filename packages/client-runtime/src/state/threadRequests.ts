@@ -761,7 +761,8 @@ const hasPage = (
 export const createChildThreadPageRequestsAtom = (input: ChildThreadRequestAtoms) =>
   createChildThreadRequestsAtom<ChildThreadPageRequest>(
     input,
-    (child) => child.pendingUserInputUserOnly === true,
+    // The shell names only the newest request, and an older one can still need the person.
+    (child) => child.hasPendingUserInput || child.hasPendingApprovals,
     ({ userInputs }, child) => userInputs.filter(hasPage).map((request) => ({ ...child, request })),
     (entry) => entry.request,
   );
