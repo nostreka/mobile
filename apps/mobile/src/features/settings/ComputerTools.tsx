@@ -1,11 +1,16 @@
 import type {
   McpServerConfig,
   McpStartupFailure,
+  McpStartupMessageInput,
+  McpStartupMessageResult,
+  McpStartupReason,
+  McpStartupReasonCode,
   ProviderMcpSignInStartInput,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { AppText } from "../../components/ui/AppText";
 import { ListActionRow as Action } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import type { ComputerManagement } from "../../nostreka/computerManagement";
@@ -20,11 +25,41 @@ import {
   useSignInInterruption,
 } from "./computerSettings";
 
-/** Older computers send neither a reason nor `signInExpired`, so their text claims neither. */
+/** The causes the engine recognizes (`McpStartupReasonCode`). A newer engine can send others. */
+function causeText(gt: ReturnType<typeof useGT>, { code, value = "" }: McpStartupReason) {
+  switch (code as McpStartupReasonCode) {
+    case "not-found":
+      return gt`The command or a file it needs wasn’t found.`;
+    case "permission-denied":
+      return gt`Access was denied.`;
+    case "not-executable":
+      return gt`The file can’t run on this computer.`;
+    case "variable-not-set":
+      return gt`The environment variable ${{ value }} isn’t set.`;
+    case "timeout":
+      return gt`The server didn’t answer within ${{ value }} s.`;
+    case "connection-refused":
+      return gt`The server refused the connection.`;
+    case "address-not-found":
+      return gt`The server’s address wasn’t found.`;
+    case "unreachable":
+      return gt`The server couldn’t be reached.`;
+    case "connection-closed":
+      return gt`The server closed the connection.`;
+    case "http-status":
+      return gt`The server answered with HTTP ${{ value }}.`;
+    case "server-error":
+      return gt`The server answered with error ${{ value }}.`;
+    default:
+      return undefined;
+  }
+}
+
+/** Older computers send no reason, `hasMessage` or `signInExpired`, so their text claims none of it. */
 function problemText(
   gt: ReturnType<typeof useGT>,
   provider: string,
-  { signIn, signInExpired, reason }: McpStartupFailure,
+  { signIn, signInExpired, reason, hasMessage }: McpStartupFailure,
 ) {
   if (signIn) {
     if (signInExpired === undefined)
@@ -33,10 +68,52 @@ function problemText(
       ? gt`The sign-in expired. Sign in again so that ${{ provider }} can use it.`
       : gt`${{ provider }} needs a sign-in. Nobody has signed in yet.`;
   }
-  if (reason) return gt`${{ provider }} couldn’t start it. Reason: ${{ reason }}`;
-  return reason === null
-    ? gt`${{ provider }} couldn’t start it. It didn’t say why.`
-    : gt`${{ provider }} couldn’t start it.`;
+  const failed = gt`${{ provider }} couldn’t start it.`;
+  if (reason === null) return `${failed} ${gt`It didn’t say why.`}`;
+  const cause = reason && causeText(gt, reason);
+  if (cause) return `${failed} ${cause}`;
+  return hasMessage
+    ? `${failed} ${gt`Its message may contain private data, so it is shown only when you ask.`}`
+    : failed;
+}
+
+function WholeMessage({
+  panel,
+  target,
+}: {
+  panel: ComputerManagement;
+  target: McpStartupMessageInput;
+}) {
+  const gt = useGT();
+  const [shown, show] = useState<McpStartupMessageResult>();
+  const { busy, run } = useComputerAction(panel, () => {});
+  if (!shown)
+    return (
+      <Action
+        label={gt`Show full message`}
+        loading={busy}
+        onPress={() =>
+          void run(async () => show(await panel.request("provider.mcpStartupMessage", target)))
+        }
+      />
+    );
+  return (
+    <View>
+      <View className="gap-2 px-4 py-3">
+        <AppText textRole="footnote" className="text-foreground-muted">
+          {shown.message === null
+            ? gt`This message is gone. Refresh the list.`
+            : gt`It may contain private data.`}
+        </AppText>
+        {shown.message === null ? null : (
+          <AppText selectable textRole="footnote" className="font-mono text-foreground">
+            {shown.message}
+          </AppText>
+        )}
+      </View>
+      <Action label={gt`Hide message`} onPress={() => show(undefined)} />
+    </View>
+  );
 }
 
 export function ComputerTools({
@@ -106,7 +183,11 @@ export function ComputerTools({
       </SettingsSection>
     );
   const failures = providers.flatMap((p) =>
-    (p.mcpStartupFailures ?? []).map((f) => ({ ...f, provider: p.displayName })),
+    (p.mcpStartupFailures ?? []).map((f) => ({
+      ...f,
+      provider: p.displayName,
+      instanceId: p.instanceId,
+    })),
   );
   return (
     <>
@@ -136,11 +217,11 @@ export function ComputerTools({
       </SettingsSection>
       {failures.length ? (
         <SettingsSection title={gt`Startup failures`}>
-          {failures.map(({ provider, ...failure }) => {
+          {failures.map(({ provider, instanceId, ...failure }) => {
             const { name, signIn, projectId, definedBy } = failure;
             const description = problemText(gt, provider, failure);
             return (
-              <View key={JSON.stringify([provider, name, signIn, projectId, definedBy])}>
+              <View key={JSON.stringify([instanceId, name, signIn, projectId, definedBy])}>
                 {signIn ? (
                   <Action
                     label={name}
@@ -152,6 +233,9 @@ export function ComputerTools({
                 ) : (
                   <ListRowLayout label={name} description={description} />
                 )}
+                {failure.hasMessage && panel.supports("provider.mcpStartupMessage") ? (
+                  <WholeMessage panel={panel} target={{ instanceId, name, definedBy, projectId }} />
+                ) : null}
               </View>
             );
           })}

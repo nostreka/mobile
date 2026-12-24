@@ -1,4 +1,6 @@
 import type {
+  McpStartupMessageInput,
+  McpStartupMessageResult,
   AcpRegistryAcceptUrlAuthInput,
   AcpRegistryAcceptUrlAuthResult,
   AcpRegistrySearchResult,
@@ -157,6 +159,7 @@ type Methods = {
   "tools.agentMcpServers": [undefined, AgentMcpServers];
   "provider.mcpSignIn.start": [ProviderMcpSignInStartInput, ProviderMcpSignInStartResult];
   "provider.mcpSignIn.complete": [ProviderMcpSignInCompleteInput, ProviderMcpSignInCompleteResult];
+  "provider.mcpStartupMessage": [McpStartupMessageInput, McpStartupMessageResult];
   "server.getStorageCleanupReport": [undefined, StorageCleanupReport | null];
   "server.getDatabaseStorage": [undefined, DatabaseStorageStatus | null];
   "server.previewStorageCleanup": [{ storageCleanup: Retention }, Preview];
