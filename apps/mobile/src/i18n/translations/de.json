@@ -12268,6 +12268,22 @@
   "e204c3da275a1c76": "Keine Server gefunden.",
   "23ae81e3594df333": "Startfehler",
   "97b225d0c46c635b": "Von Agenten",
+  "2b80a01d156ac4b0": [
+    ["provider"],
+    " benötigt eine Anmeldung. Es gibt noch keine oder sie ist abgelaufen."
+  ],
+  "ae96d145b80748b1": [
+    "Die Anmeldung ist abgelaufen. Melde dich erneut an, damit ",
+    ["provider"],
+    " den Server nutzen kann."
+  ],
+  "c2b00345ac62b013": [
+    ["provider"],
+    " benötigt eine Anmeldung. Bisher hat sich niemand angemeldet."
+  ],
+  "e5ff9b20dbca2d7c": [["provider"], " konnte ihn nicht starten. Grund: ", ["reason"]],
+  "f4eb7678b62d00d1": [["provider"], " konnte ihn nicht starten und nannte keinen Grund."],
+  "9cb60aa3146b74f3": [["provider"], " konnte ihn nicht starten."],
   "6e25510bf3a902c4": [["tab"], " anzeigen"],
   "99d18c196f32dd0e": [["tab"], " ausblenden"],
   "93e4cb5e21ff0d3c": [["tab"], " nach oben verschieben"],

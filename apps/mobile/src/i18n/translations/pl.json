@@ -13278,6 +13278,16 @@
   "e204c3da275a1c76": "Nie znaleziono serwerów.",
   "23ae81e3594df333": "Błędy uruchamiania",
   "97b225d0c46c635b": "Od agentów",
+  "2b80a01d156ac4b0": [["provider"], " wymaga logowania. Jeszcze go nie było albo wygasło."],
+  "ae96d145b80748b1": [
+    "Logowanie wygasło. Zaloguj się ponownie, żeby ",
+    ["provider"],
+    " mógł z niego korzystać."
+  ],
+  "c2b00345ac62b013": [["provider"], " wymaga logowania. Nikt się jeszcze nie zalogował."],
+  "e5ff9b20dbca2d7c": [["provider"], " nie może go uruchomić. Powód: ", ["reason"]],
+  "f4eb7678b62d00d1": [["provider"], " nie może go uruchomić. Nie podał powodu."],
+  "9cb60aa3146b74f3": [["provider"], " nie może go uruchomić."],
   "6e25510bf3a902c4": ["Pokaż ", ["tab"]],
   "99d18c196f32dd0e": ["Ukryj ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Przenieś ", ["tab"], " wyżej"],

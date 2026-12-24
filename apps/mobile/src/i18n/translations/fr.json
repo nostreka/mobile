@@ -12292,6 +12292,22 @@
   "e204c3da275a1c76": "Aucun serveur trouvé.",
   "23ae81e3594df333": "Échecs au démarrage",
   "97b225d0c46c635b": "Des agents",
+  "2b80a01d156ac4b0": [
+    ["provider"],
+    " a besoin d’une connexion. Il n’y en a pas encore, ou elle a expiré."
+  ],
+  "ae96d145b80748b1": [
+    "La connexion a expiré. Reconnectez-vous pour que ",
+    ["provider"],
+    " puisse l’utiliser."
+  ],
+  "c2b00345ac62b013": [
+    ["provider"],
+    " a besoin d’une connexion. Personne ne s’est encore connecté."
+  ],
+  "e5ff9b20dbca2d7c": [["provider"], " n’a pas pu le démarrer. Raison : ", ["reason"]],
+  "f4eb7678b62d00d1": [["provider"], " n’a pas pu le démarrer et n’a pas donné de raison."],
+  "9cb60aa3146b74f3": [["provider"], " n’a pas pu le démarrer."],
   "6e25510bf3a902c4": ["Afficher ", ["tab"]],
   "99d18c196f32dd0e": ["Masquer ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Monter ", ["tab"]],

@@ -12227,6 +12227,16 @@
   "e204c3da275a1c76": "Nenhum servidor encontrado.",
   "23ae81e3594df333": "Falhas na inicialização",
   "97b225d0c46c635b": "Dos agentes",
+  "2b80a01d156ac4b0": [["provider"], " precisa de login. Ainda não há um login ou ele expirou."],
+  "ae96d145b80748b1": [
+    "O login expirou. Entre novamente para que ",
+    ["provider"],
+    " possa usá-lo."
+  ],
+  "c2b00345ac62b013": [["provider"], " precisa de login. Ninguém entrou ainda."],
+  "e5ff9b20dbca2d7c": [["provider"], " não conseguiu iniciá-lo. Motivo: ", ["reason"]],
+  "f4eb7678b62d00d1": [["provider"], " não conseguiu iniciá-lo. Não informou o motivo."],
+  "9cb60aa3146b74f3": [["provider"], " não conseguiu iniciá-lo."],
   "6e25510bf3a902c4": ["Mostrar ", ["tab"]],
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Mover ", ["tab"], " para cima"],

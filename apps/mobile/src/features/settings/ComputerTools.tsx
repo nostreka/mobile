@@ -1,4 +1,8 @@
-import type { McpServerConfig, ProviderMcpSignInStartInput } from "@t3tools/contracts";
+import type {
+  McpServerConfig,
+  McpStartupFailure,
+  ProviderMcpSignInStartInput,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -15,6 +19,25 @@ import {
   useComputerRead,
   useSignInInterruption,
 } from "./computerSettings";
+
+/** Older computers send neither a reason nor `signInExpired`, so their text claims neither. */
+function problemText(
+  gt: ReturnType<typeof useGT>,
+  provider: string,
+  { signIn, signInExpired, reason }: McpStartupFailure,
+) {
+  if (signIn) {
+    if (signInExpired === undefined)
+      return gt`${{ provider }} needs a sign-in. There isn’t one yet, or it expired.`;
+    return signInExpired
+      ? gt`The sign-in expired. Sign in again so that ${{ provider }} can use it.`
+      : gt`${{ provider }} needs a sign-in. Nobody has signed in yet.`;
+  }
+  if (reason) return gt`${{ provider }} couldn’t start it. Reason: ${{ reason }}`;
+  return reason === null
+    ? gt`${{ provider }} couldn’t start it. It didn’t say why.`
+    : gt`${{ provider }} couldn’t start it.`;
+}
 
 export function ComputerTools({
   panel,
@@ -113,21 +136,25 @@ export function ComputerTools({
       </SettingsSection>
       {failures.length ? (
         <SettingsSection title={gt`Startup failures`}>
-          {failures.map(({ name, signIn, provider, projectId, definedBy }) => (
-            <View key={JSON.stringify([provider, name, signIn, projectId, definedBy])}>
-              {signIn ? (
-                <Action
-                  label={name}
-                  description={provider}
-                  detail={gt`Sign in`}
-                  disabled={busy}
-                  onPress={() => start({ ...signIn, server: name })}
-                />
-              ) : (
-                <ListRowLayout label={name} description={provider} />
-              )}
-            </View>
-          ))}
+          {failures.map(({ provider, ...failure }) => {
+            const { name, signIn, projectId, definedBy } = failure;
+            const description = problemText(gt, provider, failure);
+            return (
+              <View key={JSON.stringify([provider, name, signIn, projectId, definedBy])}>
+                {signIn ? (
+                  <Action
+                    label={name}
+                    description={description}
+                    detail={gt`Sign in`}
+                    disabled={busy}
+                    onPress={() => start({ ...signIn, server: name })}
+                  />
+                ) : (
+                  <ListRowLayout label={name} description={description} />
+                )}
+              </View>
+            );
+          })}
         </SettingsSection>
       ) : null}
       <SettingsSection title={gt`From agents`}>

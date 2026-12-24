@@ -12242,6 +12242,19 @@
   "e204c3da275a1c76": "No se encontraron servidores.",
   "23ae81e3594df333": "Errores de inicio",
   "97b225d0c46c635b": "De los agentes",
+  "2b80a01d156ac4b0": [
+    ["provider"],
+    " necesita que inicies sesión. Aún no hay una sesión o ha caducado."
+  ],
+  "ae96d145b80748b1": [
+    "La sesión ha caducado. Vuelve a iniciar sesión para que ",
+    ["provider"],
+    " pueda usarlo."
+  ],
+  "c2b00345ac62b013": [["provider"], " necesita que inicies sesión. Nadie lo ha hecho todavía."],
+  "e5ff9b20dbca2d7c": [["provider"], " no pudo iniciarlo. Motivo: ", ["reason"]],
+  "f4eb7678b62d00d1": [["provider"], " no pudo iniciarlo. No indicó el motivo."],
+  "9cb60aa3146b74f3": [["provider"], " no pudo iniciarlo."],
   "6e25510bf3a902c4": ["Mostrar ", ["tab"]],
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Subir ", ["tab"]],
