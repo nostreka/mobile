@@ -7,6 +7,7 @@ import {
   ThreadId,
   type ScopedThreadRef,
   NodeId,
+  PreviewTabId,
   ProviderSessionId,
   RuntimeRequestId,
   TurnItemId,
@@ -23,6 +24,7 @@ import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixture
 import {
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
+  createChildThreadPageRequestsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
   approvalTextParts,
@@ -498,6 +500,52 @@ it("loads only child approvals and retains their destination across environments
   expect(registry.get(approvalsAtom(parent))).toEqual([]);
   expect(readDetails).not.toHaveBeenCalled();
   unmount();
+
+  // The parent agent answers its children's questions. Only a page needs the person.
+  const pagesAtom = createChildThreadPageRequestsAtom({
+    childThreadInputsAtom: () => children,
+    pendingRequestsAtom: readDetails,
+  });
+  const release = registry.mount(pagesAtom(parent));
+  expect(registry.get(pagesAtom(parent))).toEqual([]);
+  expect(readDetails).not.toHaveBeenCalled();
+  const question = {
+    requestId,
+    createdAt: "2026-10-19T00:00:00Z",
+    questions: [],
+    responseCapability: "message" as const,
+    dismissible: true,
+  };
+  const tab = PreviewTabId.make("tab");
+  const page = {
+    tabId: tab,
+    remoteBrowser: { browser: "b", worker: "w", peer: "p", thread: childId, tab },
+    origin: "https://example.org",
+    step: "code" as const,
+    private: true,
+  };
+  registry.set(details(threadKey({ environmentId: local, threadId: childId })), {
+    approvals: [],
+    userInputs: [question, { ...question, page }],
+  });
+  registry.set(
+    children,
+    registry
+      .get(children)
+      .map((child) =>
+        child.environmentId === local
+          ? { ...child, pendingUserInputUserOnly: true as const }
+          : child,
+      ),
+  );
+  expect(registry.get(pagesAtom(parent))).toEqual([
+    {
+      thread: { environmentId: local, threadId: childId },
+      title: "local",
+      request: { ...question, page },
+    },
+  ]);
+  release();
   registry.dispose();
 });
 

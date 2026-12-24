@@ -6,6 +6,7 @@ import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2RuntimeRequest,
   OrchestrationV2UserInputQuestion,
+  PageRequest,
   ProviderApprovalFullAccessOverride,
   ProviderApprovalOption,
   ProviderApprovalPushHooks,
@@ -350,6 +351,8 @@ export interface ThreadPendingUserInput {
   readonly responseCapability: OrchestrationV2RuntimeRequest["responseCapability"]["type"];
   readonly responseMode?: "message";
   readonly dismissible: boolean;
+  /** The page in the owner's Browser that the agent needs the person on. */
+  readonly page?: PageRequest;
 }
 
 export function questionAnswerModel(
@@ -562,6 +565,7 @@ export function derivePendingThreadRequests(
         ...(item.responseMode === "message" || responseCapability === "message"
           ? { responseMode: "message" as const }
           : {}),
+        ...(item.page ? { page: item.page } : {}),
       });
       continue;
     }
@@ -681,31 +685,47 @@ export interface ChildThreadApproval {
   readonly approval: ThreadPendingApproval;
 }
 
-export function createChildThreadApprovalsAtom(input: {
+export interface ChildThreadPageRequest {
+  readonly thread: ScopedThreadRef;
+  readonly title: string;
+  readonly request: ThreadPendingUserInput & { readonly page: PageRequest };
+}
+
+interface ChildThreadRequestAtoms {
   readonly childThreadInputsAtom: (
     ref: ScopedThreadRef,
   ) => Atom.Atom<ReadonlyArray<EnvironmentThreadShell>>;
   readonly pendingRequestsAtom: (ref: ScopedThreadRef) => Atom.Atom<PendingThreadRequests | null>;
-}) {
+}
+
+/** Keeps the old array while every entry names the same request of the same child. */
+function createChildThreadRequestsAtom<
+  Entry extends { readonly thread: ScopedThreadRef; readonly title: string },
+>(
+  input: ChildThreadRequestAtoms,
+  asks: (child: EnvironmentThreadShell) => boolean,
+  select: (
+    requests: PendingThreadRequests,
+    child: { readonly thread: ScopedThreadRef; readonly title: string },
+  ) => ReadonlyArray<Entry>,
+  requestOf: (entry: Entry) => unknown,
+) {
   const family = Atom.family((key: string) => {
-    let previous: ReadonlyArray<ChildThreadApproval> = [];
+    let previous: ReadonlyArray<Entry> = [];
     return Atom.make((get) => {
       const next = get(input.childThreadInputsAtom(parseThreadKey(key))).flatMap((child) => {
-        if (!child.hasPendingApprovals) return [];
+        if (!asks(child)) return [];
         const thread = { environmentId: child.environmentId, threadId: child.id };
-        // Only children asking for approval need a detail subscription.
-        return (get(input.pendingRequestsAtom(thread))?.approvals ?? []).map((approval) => ({
-          thread,
-          title: child.title,
-          approval,
-        }));
+        // Only children asking the person need a detail subscription.
+        const requests = get(input.pendingRequestsAtom(thread));
+        return requests ? select(requests, { thread, title: child.title }) : [];
       });
       if (
         next.length === previous.length &&
         next.every((entry, index) => {
           const old = previous[index]!;
           return (
-            old.approval === entry.approval &&
+            requestOf(old) === requestOf(entry) &&
             old.title === entry.title &&
             threadKey(old.thread) === threadKey(entry.thread)
           );
@@ -716,6 +736,27 @@ export function createChildThreadApprovalsAtom(input: {
       return next;
     });
   });
-  const empty = Atom.make<ReadonlyArray<ChildThreadApproval>>([]);
+  const empty = Atom.make<ReadonlyArray<Entry>>([]);
   return (ref: ScopedThreadRef | null) => (ref === null ? empty : family(threadKey(ref)));
 }
+
+export const createChildThreadApprovalsAtom = (input: ChildThreadRequestAtoms) =>
+  createChildThreadRequestsAtom<ChildThreadApproval>(
+    input,
+    (child) => child.hasPendingApprovals,
+    ({ approvals }, child) => approvals.map((approval) => ({ ...child, approval })),
+    (entry) => entry.approval,
+  );
+
+const hasPage = (
+  request: ThreadPendingUserInput,
+): request is ThreadPendingUserInput & { readonly page: PageRequest } => request.page !== undefined;
+
+/** Pages that a thread's subagents need the person on. Their parent answers any other question. */
+export const createChildThreadPageRequestsAtom = (input: ChildThreadRequestAtoms) =>
+  createChildThreadRequestsAtom<ChildThreadPageRequest>(
+    input,
+    (child) => child.pendingUserInputUserOnly === true,
+    ({ userInputs }, child) => userInputs.filter(hasPage).map((request) => ({ ...child, request })),
+    (entry) => entry.request,
+  );
