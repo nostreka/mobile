@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { TextInput, View, type TextInputProps } from "react-native";
+import { createContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { TextInput, View, type ScrollViewInstance, type TextInputProps } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -12,6 +12,8 @@ import type { ComputerManagement } from "../../nostreka/computerManagement";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 
+export const ComputerPageScroll = createContext<RefObject<ScrollViewInstance | null> | null>(null);
+
 export function ComputerPage({
   title,
   name,
@@ -21,16 +23,18 @@ export function ComputerPage({
   name?: string;
   children: ReactNode;
 }) {
+  const scroll = useRef<ScrollViewInstance>(null);
   return (
     <SettingsScreen title={title}>
       <ScreenScrollView
+        ref={scroll}
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-4 px-5 pt-4 pb-12"
       >
         {name ? <AppText className="text-sm text-foreground-muted">{name}</AppText> : null}
-        {children}
+        <ComputerPageScroll value={scroll}>{children}</ComputerPageScroll>
       </ScreenScrollView>
     </SettingsScreen>
   );
