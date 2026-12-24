@@ -168,7 +168,8 @@ class Draft {
       granted: null,
       sought: null,
       ...(lost?.tried && { lost: { ...lost, tried: false } }),
-      ...(operation?.sent && !operation.closed && { operation: { ...operation, closed: true } }),
+      ...(operation?.kind === "release" &&
+        !operation.closed && { operation: { ...operation, closed: true } }),
     });
   }
 
@@ -376,7 +377,7 @@ class Draft {
       const { field } = waiting.page;
       // A reply can be faster than the view, which looks only at the page of its own period.
       if (!field || operation || tab.granted !== generation) return;
-      if (tab.found !== null || tab.sought === generation) return;
+      if (tab.sought === generation) return;
       this.patch(key, { sought: generation });
       this.effects.push({ type: "reveal", tab: key, field });
       return;
@@ -482,7 +483,8 @@ function apply(draft, event) {
         return;
       // The page changed hands meanwhile, which also takes its view away. No input got lost here.
       if (holder.generation !== operation.epoch) return draft.problem(event.tab, "not-released");
-      if (!event.ok) return draft.problem(event.tab, "unsent");
+      // Another view cannot know what the one that was asked still held.
+      if (!event.ok || operation.closed) return draft.problem(event.tab, "unsent");
       // That can take seconds, and the person decided about what was on screen before.
       if (!canRelease(draft, event.tab, operation)) return draft.problem(event.tab, "not-released");
       const { id, epoch, request } = operation;
@@ -521,9 +523,14 @@ function apply(draft, event) {
       const sought = draft.tabs.get(event.tab)?.holder?.generation ?? null;
       return draft.patch(event.tab, { found: null, sought });
     }
-    case "revealed":
+    case "revealed": {
+      const { sought, granted, found } = draft.tabs.get(event.tab) ?? {};
+      // Only the view that was asked can answer.
+      if (granted === null || sought !== granted) return;
+      // Once it was there, a later miss only says that the person has moved on.
       if (onScreen(draft, event.tab)?.page.field === event.field)
-        draft.patch(event.tab, { found: event.found });
+        draft.patch(event.tab, { found: found || event.found });
+    }
   }
 }
 

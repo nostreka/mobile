@@ -63,6 +63,8 @@ export function createGeckoPane(options: {
   // Grows with every question to the viewer, so a late answer never counts for a newer one.
   let attempt = 0;
   let sought: { readonly kept: string; attempt?: number } | null = null;
+  // What to outline again if the frame is replaced within the same grant.
+  let outlined: string | null = null;
   let settling: { attempt?: number; readonly finish: (ok: boolean) => void } | null = null;
   let leaving: ReturnType<typeof setTimeout> | undefined;
   let held: PageHold = null;
@@ -98,7 +100,7 @@ export function createGeckoPane(options: {
     port?.close();
     port = null;
     reveals = settles = false;
-    sought = null;
+    sought = outlined = null;
     // The viewer took along whatever it had not sent.
     endSettling(false);
     typing = false;
@@ -186,8 +188,11 @@ export function createGeckoPane(options: {
   };
 
   const replace = (next: string) => {
+    const again = next === grant ? outlined : null;
     detach();
     grant = next;
+    outlined = again;
+    if (again !== null) sought = { kept: again };
     const [, , controller, canOperate] = JSON.parse(next) as ReadonlyArray<unknown>;
     attach(options.interactive && controller === "you" && canOperate === true);
   };
@@ -300,6 +305,7 @@ export function createGeckoPane(options: {
     /** Outlines a field that an agent kept. A Browser that cannot find one never answers. */
     reveal(kept: string) {
       if (sought?.kept === kept) return;
+      outlined = kept;
       sought = { kept };
       seek();
     },

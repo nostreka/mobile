@@ -86,11 +86,14 @@ function run(effect: PagesEffect) {
     }
     case "reveal":
       return viewers.get(effect.tab)?.reveal(effect.field);
-    case "problem":
-      // The dialog has the focus until the person closes it.
-      return void reportPageProblem(effect.problem, () => {
-        if (effect.problem === "unsent") viewers.get(effect.tab)?.refocus();
+    case "problem": {
+      const { tab, problem } = effect;
+      const viewer = viewers.get(tab);
+      // The dialog has the focus until the person closes it, and another view can be there by then.
+      return void reportPageProblem(problem, () => {
+        if (problem === "unsent" && viewers.get(tab) === viewer) viewer?.refocus();
       });
+    }
     case "check": {
       const { environmentId, remote } = state.tabs.get(effect.tab)!;
       return checkThreadBrowserTabs(environmentId, remote.thread);

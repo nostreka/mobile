@@ -408,6 +408,12 @@ const handing = [
     shows: { request: "B", exposed: true, pending: null },
   },
   {
+    name: "a yes of a view that was replaced meanwhile releases nothing",
+    events: [follow(A), viewed, you(5), release("A", 5), closed, viewed, you(5), settled(1)],
+    does: ["settle", "unsent"],
+    shows: { request: "A", mine: true, pending: null },
+  },
+  {
     name: "a private request never goes back out of shared control",
     events: [viewed, you(5), thread(B), release("B", 5)],
     does: [],
@@ -716,7 +722,7 @@ const reopening = [
   },
   {
     name: "following it to its new tab takes nothing on the old one",
-    events: [thread(B), viewed, you(4), follow(onAgain(B)), agent(5)],
+    events: [cards(onCard(card("c2", "B", true))), viewed, you(4), follow(onAgain(B)), agent(5)],
     does: [],
   },
   {
@@ -814,6 +820,65 @@ const recovering = [
   },
 ];
 
+/** `looks` are the periods in which a view was asked for the field. */
+const revealed = (found) => ({ type: "revealed", tab: TAB, field: "field", found });
+const reload = { type: "reload", tab: TAB };
+const outlining = [
+  {
+    name: "a reply is faster than the view, which still shows the page of the period before",
+    events: [follow(B), viewed, agent(4), replied(1, true)],
+    does: ["take private 4"],
+    looks: [],
+  },
+  {
+    name: "the view of the new period is asked, once",
+    events: [follow(B), viewed, agent(4), replied(1, true), agent(4), you(5, true), you(5, true)],
+    does: ["take private 4"],
+    looks: [5],
+  },
+  {
+    name: "a view that takes its place within the period is asked again",
+    events: [follow(B), viewed, you(5, true), closed, viewed, you(5, true)],
+    does: [],
+    looks: [5, 5],
+  },
+  {
+    name: "a field that was there once is not missing when the person has moved on",
+    events: [
+      follow(B),
+      viewed,
+      you(5, true),
+      revealed(true),
+      viewed,
+      you(5, true),
+      revealed(false),
+    ],
+    does: [],
+    looks: [5, 5],
+    shows: { missing: false },
+  },
+  {
+    name: "a field that nobody finds is missing",
+    events: [follow(B), viewed, you(5, true), revealed(false)],
+    does: [],
+    looks: [5],
+    shows: { missing: true },
+  },
+  {
+    name: "the answer of a view that is gone does not count",
+    events: [follow(B), viewed, you(5, true), closed, viewed, revealed(false)],
+    does: [],
+    looks: [5],
+    shows: { missing: false },
+  },
+  {
+    name: "after the page opened anew, the next period is asked",
+    events: [follow(B), viewed, you(5, true), reload, you(5, true), you(6, true)],
+    does: [],
+    looks: [5, 6],
+  },
+];
+
 const apart = [
   {
     name: "a window with only the question takes nothing",
@@ -858,7 +923,7 @@ const apart = [
   },
 ];
 
-export const CASES = { taking, replacing, handing, reopening, recovering, apart };
+export const CASES = { taking, outlining, replacing, handing, reopening, recovering, apart };
 
 /** Effects as short words. The outline and the look at Browser follow from these. */
 const words = (effect) => {
@@ -883,14 +948,18 @@ const words = (effect) => {
 export function play({ events, tab = TAB, answers = {} }) {
   let state = NO_PAGES;
   const does = [];
+  const looks = [];
   for (const event of events) {
     const next = step(state, event);
     state = next.state;
     does.push(...next.effects.flatMap(words));
+    for (const { type, tab: at } of next.effects)
+      if (type === "reveal") looks.push(state.tabs.get(at).holder.generation);
   }
   const view = viewOf(state, tab);
   return {
     does,
+    looks,
     shows: { ...view, request: view.request?.id ?? null },
     answers: Object.fromEntries(Object.keys(answers).map((id) => [id, returnedPage(state, id)])),
   };
@@ -908,7 +977,8 @@ export const RULES = {
   honest:
     "A hand-back does not happen any more once the person was told that it failed, or works on the page again.",
   over: "A request that is over never comes back on a page that still exists, and nowhere once everything has arrived.",
-  outlined: "The field is looked for only in the view of the current period.",
+  outlined: "Every view of the page is asked for the field of a request once, in its own period.",
+  answered: "What a view answers counts only for that view.",
   next: "When everything has arrived, the person can take over what waits and hand it back.",
 };
 
@@ -926,6 +996,8 @@ class World {
   wire = [];
   viewer = null;
   connection = 0;
+  settling = null;
+  look = null;
   way = null;
   told = new Map();
   own = new Set();
@@ -1024,8 +1096,7 @@ class World {
     if (!this.viewer) return;
     const { key } = this.viewer;
     this.channels.view = [];
-    // The viewer goes away before it could answer.
-    for (const event of this.channels.viewer.splice(0)) this.send({ ...event, ok: false });
+    this.connection++;
     this.send({ type: "holder", tab: key, holder: null });
   }
 
@@ -1135,9 +1206,13 @@ class World {
     const { type, tab, operation } = effect;
     const view = viewOf(this.state, tab);
     if (type === "settle") {
+      this.settling = this.connection;
       this.channels.viewer.push({ type: "settled", tab, operation, ok: this.chance(0.85) });
     } else if (type === "reveal") {
-      if (this.frame !== view.holder.generation) this.fail("outlined", effect);
+      const look = `${this.connection} ${this.frame} ${view.request?.id}`;
+      if (this.frame !== view.holder.generation || this.look === look)
+        this.fail("outlined", effect);
+      this.look = look;
     } else if (type === "reopen") {
       this.wire.push({ ...effect, connection: 0 });
     } else if (type === "problem") {
@@ -1148,6 +1223,7 @@ class World {
       const { request } = view;
       if (!change.take) {
         this.released = effect;
+        if (this.settling !== this.connection) this.fail("answered", effect);
         const shown = viewOf(before, tab).request;
         if ((change.request ?? null) !== (shown?.id ?? null)) this.fail("named", effect);
         if (change.epoch !== viewOf(before, tab).shown.epoch) this.fail("named", effect);
@@ -1311,6 +1387,8 @@ class World {
     if (this.broken) return;
     if (!now().mine || (now().request?.id ?? null) !== (waits?.id ?? null))
       return this.fail("next", { step: "take", view: now(), waits: waits?.id });
+    if (waits && this.look !== `${this.connection} ${page.record.generation} ${waits.id}`)
+      return this.fail("outlined", { look: this.look, view: now() });
     // The viewer may say no. The person can always try again.
     for (let n = 0; n < 20 && now().mine; n++) {
       this.press("release");

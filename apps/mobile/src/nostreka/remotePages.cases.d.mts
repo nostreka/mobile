@@ -10,6 +10,8 @@ export interface Case {
   readonly events: ReadonlyArray<PagesEvent>;
   /** Everything that was asked of Browser, the viewer and the person. */
   readonly does: ReadonlyArray<string>;
+  /** The periods in which a view was asked for the field, where that matters. */
+  readonly looks?: ReadonlyArray<number>;
   /** What the tab shows in the end. */
   readonly shows?: Partial<Shows>;
   /** What each question says about its page in the end. */
@@ -23,6 +25,7 @@ export const CASES: Readonly<Record<string, ReadonlyArray<Case>>>;
 /** Runs the events of a case from nothing. */
 export function play(row: Case): {
   readonly does: ReadonlyArray<string>;
+  readonly looks: ReadonlyArray<number>;
   readonly shows: Shows;
   readonly answers: Readonly<Record<string, ReturnedPage | null>>;
 };

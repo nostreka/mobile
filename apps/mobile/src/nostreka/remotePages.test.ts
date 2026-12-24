@@ -1,4 +1,4 @@
-import { EnvironmentId, type PageRequest, PreviewTabId, ThreadId } from "@t3tools/contracts";
+import { type PageRequest, PreviewTabId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BrowserTabs } from "./browserTabs";
@@ -9,13 +9,12 @@ import type {
 } from "./connect/transport.d.mts";
 import { createSettler } from "./pageSettler";
 import { CASES, explore, play } from "./remotePages.cases.mjs";
-import { askedInThread, lostItsPage, NO_PAGES, step, tabKey } from "./remotePages.mjs";
+import { lostItsPage } from "./remotePages.mjs";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
-const environmentId = EnvironmentId.make("work");
 const remote = {
   browser: "browser",
   worker: "w",
@@ -23,7 +22,6 @@ const remote = {
   thread: ThreadId.make("thread"),
   tab: PreviewTabId.make("tab"),
 };
-const TAB = tabKey(remote)!;
 const page: PageRequest = {
   tabId: remote.tab,
   remoteBrowser: remote,
@@ -35,8 +33,9 @@ const page: PageRequest = {
 
 describe.each(Object.entries(CASES))("%s a page", (_, rows) => {
   it.each(rows)("$name", (row) => {
-    const { does, shows, answers } = play(row);
+    const { does, looks, shows, answers } = play(row);
     expect(does).toEqual(row.does);
+    if (row.looks) expect(looks).toEqual(row.looks);
     expect(shows).toMatchObject(row.shows ?? {});
     expect(answers).toEqual(row.answers ?? {});
   });
@@ -44,41 +43,6 @@ describe.each(Object.entries(CASES))("%s a page", (_, rows) => {
 
 it("keeps its rules in random sequences with a second device and late, lost and outdated messages", () => {
   expect(explore({ runs: 5_000, moves: 60 })).toBeNull();
-});
-
-it("looks for the field once per period and view, and again after the page opened anew", () => {
-  const viewed = { type: "viewed", tab: { environmentId, remote } } as const;
-  const you = (generation: number) => {
-    const holder = { canOperate: true, controller: "you", generation, private: true } as const;
-    return { type: "holder", tab: TAB, holder } as const;
-  };
-  const events = [
-    { type: "follow", environmentId, asked: askedInThread("B", undefined, page, "") } as const,
-    viewed,
-    {
-      type: "holder",
-      tab: TAB,
-      holder: { canOperate: true, controller: "agent", generation: 4, private: false },
-    } as const,
-    // The reply is faster than the view, which still shows the page of the agent's period.
-    { type: "replied", tab: TAB, operation: 1, result: { changed: true } } as const,
-    you(5),
-    you(5),
-    viewed,
-    you(5),
-    { type: "revealed", tab: TAB, field: "field", found: false } as const,
-    viewed,
-    you(5),
-    { type: "reload", tab: TAB } as const,
-    you(6),
-  ];
-  let state = NO_PAGES;
-  const looks = events.map((event) => {
-    const next = step(state, event);
-    ({ state } = next);
-    return next.effects.filter(({ type }) => type === "reveal").length;
-  });
-  expect(looks).toEqual([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1]);
 });
 
 it("counts only a timely yes of the viewer to the last question", async () => {
