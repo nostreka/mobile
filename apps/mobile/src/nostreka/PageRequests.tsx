@@ -18,15 +18,21 @@ import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-rean
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
 import { RequestHeading } from "../features/threads/RequestHeading";
+import { useOpenThread } from "../features/threads/thread-inspector-navigation";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "../state/atom-registry";
+import { questionAttachmentDraftPrefix } from "../state/question-attachments";
 import {
   childThreadPageRequestsAtom,
   environmentThreadDetails,
   threadEnvironment,
 } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { composerDraftsAtom } from "../state/use-composer-drafts";
+import {
+  composerDraftsAtom,
+  isAnswerBegun,
+  questionAttachmentDraftsAtom,
+} from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
 import { askedInThread, instructionOf } from "./remotePages.mjs";
@@ -42,6 +48,7 @@ function usePageAnswer(
 ) {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
+  const openThread = useOpenThread();
   const returned = useReturnedPage(request.requestId);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,8 +79,14 @@ function usePageAnswer(
     }
     setSending(false);
   };
+  const giveBack = (text: string) => {
+    const prefix = questionAttachmentDraftPrefix(thread.environmentId, thread.threadId);
+    if (isAnswerBegun(appAtomRegistry.get(questionAttachmentDraftsAtom(prefix))))
+      openThread(thread);
+    else void answer(text);
+  };
   // Browser usually tells the agent that the page is back. An old one leaves that to the person.
-  const confirm = returned === "confirm" && ready ? () => void answer(ready) : null;
+  const confirm = returned === "confirm" && ready ? () => giveBack(ready) : null;
   return { question, answer, confirm, sending, error };
 }
 
