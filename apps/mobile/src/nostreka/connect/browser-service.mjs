@@ -107,6 +107,15 @@ export async function remoteTabCatalog(service) {
   return tabs.map((row) => catalogPage(service, row)).filter(Boolean);
 }
 
+function siteOf(value) {
+  if (!/^https?:\/\//i.test(value)) return "";
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+}
+
 function catalogPage(service, row) {
   const { browser, worker, peer, thread, tab, environment: environmentId } = row;
   if (
@@ -117,21 +126,13 @@ function catalogPage(service, row) {
     return;
   const hidden = !!row.private;
   const title = !hidden && typeof row.title === "string" ? row.title.trim() : "";
-  let origin = "";
-  if (!hidden && /^https?:\/\//i.test(row.origin)) {
-    try {
-      origin = new URL(row.origin).origin;
-    } catch {
-      /* No usable origin. */
-    }
-  }
   return {
     remote: { browser, worker, peer, thread, tab },
     environmentId,
     personal: row.personal === true,
     generation: row.generation,
     title: /^\w[\w+.-]*:\/\//.test(title) ? "" : title,
-    origin,
+    origin: hidden ? "" : siteOf(row.origin),
     private: hidden,
     controller:
       row.controller !== "owner"
@@ -236,11 +237,8 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       epoch: record.generation,
       generation: record.generation,
       private: record.private,
-      ...(record.personal && {
-        personal: true,
-        invited: record.peer !== "@personal",
-        origin: catalogPage(service, record)?.origin ?? "",
-      }),
+      origin: record.private && !mine() ? "" : siteOf(record.origin),
+      ...(record.personal && { personal: true, invited: record.peer !== "@personal" }),
       ...(service.info.describe && mine() && !record.private && { describe: true }),
       ...(service.info.signIn && { signIn: true }),
       ...(service.info.keptFields && mine() && { keptFields: true }),
@@ -481,7 +479,7 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
     }
     if (next && next.version >= record.version) {
       // A link's first frame can arrive before the catalog announces the new site.
-      const moved = next.personal && next.origin !== record.origin;
+      const moved = next.origin !== record.origin;
       record = next;
       if (moved) publish(false);
     }
