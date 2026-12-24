@@ -34,12 +34,13 @@ export function followRegistrySignIn(
   const tracked = Number.isFinite(deadline);
   const started = Date.now();
   let refreshed = false;
-  return {
+  const follow = {
     // Allow one cached read after the host closes the link and offers a retry.
     until: tracked ? deadline + 4000 : started + 90_000,
     refresh() {
       if (tracked || refreshed || Date.now() < started + 60_000) return false;
       refreshed = true;
+      follow.until = Math.max(follow.until, Date.now() + 30_000);
       return true;
     },
     waiting(rows: ManagedProvider[]) {
@@ -50,7 +51,11 @@ export function followRegistrySignIn(
       return action ? action.elicitationId === elicitationId : !canAuthenticate;
     },
   };
+  return follow;
 }
+
+// By computer, outside the page: a browser sign-in is still followed after leaving it and coming back.
+export const registrySignIns = new Map<string, ReturnType<typeof followRegistrySignIn>>();
 
 export function pollProviderProgress(
   panel: ComputerManagement,

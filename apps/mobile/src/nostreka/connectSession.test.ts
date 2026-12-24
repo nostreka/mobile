@@ -676,6 +676,10 @@ it("uses the host browser deadline without restarting a slow sign-in", async () 
     expect(follow.refresh()).toBe(false);
     expect(follow.until).toBeGreaterThan(180_000);
     expect(older.until).toBe(90_000);
+    // Coming back to the page late still asks an older host once, and waits for its answer.
+    expect(older.refresh()).toBe(true);
+    expect(older.until).toBe(210_000);
+    expect(older.refresh()).toBe(false);
     await vi.advanceTimersByTimeAsync(420_000);
     expect(follow.refresh()).toBe(false);
   } finally {

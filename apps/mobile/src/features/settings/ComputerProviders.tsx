@@ -23,6 +23,7 @@ import {
   pollProviderProgress,
   providerForAuth,
   registryLinkState,
+  registrySignIns,
   type RegistryLink,
 } from "../../nostreka/providerAccounts";
 import { SettingsSection } from "./components/SettingsSection";
@@ -75,17 +76,18 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
       ? gt({ context: "provider status" })`Ready`
       : gt({ context: "provider status" })`Needs attention`;
   }
-  const follow = useRef<ReturnType<typeof followRegistrySignIn> | undefined>(undefined);
   const query = useComputerRead(panel, async (signal) => {
-    const check = follow.current;
+    const check = registrySignIns.get(hostId);
+    const refresh = check?.refresh();
     const until = Math.min(check?.until ?? 0, panel.criticalUntil);
-    const refresh = check && Date.now() < until && check.refresh();
     const [providers, settings] = await Promise.all([
       panel.request("listProviders", refresh ? { refresh } : {}),
       panel.request("getHostSettings"),
     ]);
     const waiting = check && check.waiting(providers) && Date.now() < until;
-    if (!signal.aborted && !waiting && follow.current === check) follow.current = undefined;
+    if (!signal.aborted && !waiting && registrySignIns.get(hostId) === check) {
+      registrySignIns.delete(hostId);
+    }
     return { providers, settings, followUntil: waiting ? until : undefined };
   });
   const limits = useComputerRead(
@@ -186,7 +188,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
           if (client.active) Dialog.alert(gt`Something went wrong`);
         });
       } else {
-        follow.current = undefined;
+        registrySignIns.delete(hostId);
         setLastLink(undefined);
         if (fresh.auth.action) setAction(fresh);
         else setLogin(fresh);
@@ -221,10 +223,9 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
                 elicitationId,
               });
               if (result.accepted) {
-                follow.current = followRegistrySignIn(
-                  action.instanceId,
-                  elicitationId,
-                  result.openUntil,
+                registrySignIns.set(
+                  hostId,
+                  followRegistrySignIn(action.instanceId, elicitationId, result.openUntil),
                 );
               }
               setLastLink({
