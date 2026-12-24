@@ -4063,7 +4063,6 @@
       }
     ]
   ],
-  "95937b8d260b6a03": [["timeLeft"], " % des Zeitfensters übrig"],
   "5994784ab1680709": "Wird verwendet…",
   "490557ab1227b83b": "Ein Reset-Guthaben verwenden?",
   "29178d667d6088bb": "Guthaben verwenden",
@@ -4136,9 +4135,6 @@
   "960c41b8acd78b7a": "wird jetzt zurückgesetzt",
   "f7824e97228dad3e": "Wird gleich zurückgesetzt",
   "cae675e4fe1f0bae": ["wird in ", ["duration"], " zurückgesetzt"],
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % jetzt"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], " % Wird gleich zurückgesetzt"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % in ", ["duration"]],
   "acceb71163899fef": "Entwurf",
   "3c3a60f7ed588826": "Diese Aufnahme konnte nicht gelesen werden. Versuch erneut aufzunehmen.",
   "392ddd7038b5cc2b": "Wird vorbereitet",
@@ -11104,6 +11100,9 @@
   "1198db7616284396": "Seite maximieren",
   "f85063dff043ecce": ["Adresse ", ["url"], ". Browser-Steuerelemente anzeigen"],
   "759063e5a35ff2bc": "Firefox öffnet hier nur öffentliche https-Adressen.",
+  "58ab9b2b2a648273": "Deine letzte Eingabe ist nicht angekommen",
+  "4e93b17acb308619": "Prüfe die Seite, bevor du änderst, wer sie sieht.",
+  "f47e9d725bc53650": "Wer diese Seite sieht, konnte nicht geändert werden",
   "c2e9b932ea44799a": "Bild-in-Bild beenden",
   "ae2afe28c1d8d481": "Bild-in-Bild",
   "04b84c7632d2dfbf": "Der Zugriff auf entfernte Tabs ist für dieses Gerät ausgeschaltet. Aktiviere ihn unter Fleet in Nostreka auf einem Computer.",
@@ -11111,6 +11110,7 @@
   "ddab7def7e82652a": "Diese Seite konnte nicht wieder geöffnet werden. Bitte den Agent, sie zu öffnen.",
   "e4862932bd4cba7b": "Dieser entfernte Tab ist abgelaufen. Nicht gespeicherte Änderungen sind verloren.",
   "8c3cd5db1f9c4a7f": "Erneut öffnen",
+  "b487d60970e472c9": "Diese Seite konnte nicht wieder geöffnet werden. Öffne ihre Adresse in einem neuen Remote-Tab.",
   "99bbdd090646d035": ["Nostreka AI auf ", ["environment"], " aktualisieren"],
   "cbf4a75147347ac8": [
     "Auf ",
@@ -11149,6 +11149,9 @@
   "f92b9f76b9de7ae7": "Hier angemeldet bleiben",
   "6b9c9bbc353baaf0": "Die Seite wird neu geöffnet. Melde dich erst danach an.",
   "0539da61bb727234": "Für Agenten und deine anderen Geräte verborgen, bis du sie wieder freigibst.",
+  "69360779b2076ceb": "Kein Agent sieht diese Seite.",
+  "d249db4889a2192d": ["Der Agent in „", ["title"], "“ sieht diese Seite."],
+  "23d13b7a5726c395": "Ein Agent sieht diese Seite.",
   "cbb3fbd8255bea0e": "Wenn du dich hier anmeldest, bleibst du angemeldet. Alle Helfer von Tet können die hier gespeicherten Anmeldungen nutzen.",
   "5a308a251464eee3": "Wenn du dich hier anmeldest, bleibst du angemeldet.",
   "3b1044cd62b5b6bd": "Remote-Tabs",
@@ -12124,6 +12127,10 @@
   "82d19e72f239570e": "Keine passenden Threads",
   "bff2cac3aec08574": "Wird heruntergeladen…",
   "3be681be08fcd8d6": "Wird entpackt…",
+  "bb13948928f4ce11": "Installation läuft…",
+  "95643d8ffeb9d137": "Einrichtung fehlgeschlagen. Versuche es erneut.",
+  "4dc27e388058c44a": "Update fehlgeschlagen. Prüfe die Verbindung und die Berechtigungen auf diesem Computer und versuche es erneut.",
+  "9d63d2fc8b5ee1ba": "Die Installation konnte nicht geändert werden. Prüfe die Verbindung und versuche es erneut.",
   "e53efea34895f488": "Update bereit",
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "4f1901f7adefdb79": "Inoffizieller Fork von T3 Code. Keine Verbindung zu T3 Tools, Inc.",
@@ -12204,13 +12211,20 @@
   "0bf62ec4a057e34d": "Anmeldung fehlgeschlagen",
   "7e1e026894312597": "Anbieter automatisch aktualisieren",
   "783bc75769839629": "Konto hinzufügen",
+  "992594e39d6d47b6": "Konto hinzugefügt. Prüfe erneut, um dich anzumelden.",
   "86a99c2fdac34df7": "Verwalten",
   "13ff73fc5b7c3003": "Konto entfernen",
+  "2314f4c6abd0aae6": "Diese Threads benötigen ein anderes Konto. Ihr Verlauf bleibt auf diesem Computer.",
+  "da1317db4c02aec6": "Derzeit verwendet kein Thread dieses Konto.",
   "6c9707a68c48885c": "Von der App verwaltet",
+  "0984f7816ccada35": "Claude Code benötigt sein SDK. Führe diesen Befehl auf dem ausgewählten Computer aus und starte dort Nostreka AI neu.",
   "a26d250ec9f8418a": "Installation abgebrochen.",
   "85c39a6b8c168241": "Installation abbrechen",
   "00170ec99e166656": "Installieren",
   "7c16da895b8f6c2a": "Aktualisieren",
+  "6f15490e4dbafc8b": "Aktualisiere die CLI auf diesem Computer und prüfe erneut.",
+  "7a418461f6a26bad": "Installiere die CLI des Anbieters auf diesem Computer, füge sie zu PATH hinzu und prüfe erneut.",
+  "52975a2cb2949d1c": "Anleitung zur Einrichtung",
   "e609b94b4bf4bc47": "Dokumentation",
   "c8f1a564df775b96": "Umbenennen",
   "ef7038eacbf0bbee": "Codex",
@@ -12257,6 +12271,7 @@
   "58a156c1496c6584": "Nicht verfolgte Dateien können unwiderruflich gelöscht werden.",
   "916cac37cfe13e64": "Dies kann nicht rückgängig gemacht werden.",
   "81fbb3078984a73a": "Bereinigen",
+  "336f3e4dfce42b58": "Belegter Speicherplatz",
   "9672487a555c8e95": "Bereinigung",
   "470b1648c2fd3a6c": "Aufbewahrung in Tagen von 1 bis 3650. Leer lassen, um alles zu behalten.",
   "09455044f7e3a762": "Eigene Worktree-Regeln gelten ebenfalls.",
@@ -12268,6 +12283,7 @@
   "684441f8c1d28620": "Diese Meldung gibt es nicht mehr. Aktualisiere die Liste.",
   "c6240c30d0fd9381": "Sie kann private Daten enthalten.",
   "f14cd9535540d9fa": "Meldung ausblenden",
+  "1ff1bd0672286bca": ["mindestens ", ["size"]],
   "66029954dc3532cb": "MCP-Server",
   "e204c3da275a1c76": "Keine Server gefunden.",
   "23ae81e3594df333": "Startfehler",
@@ -12586,6 +12602,9 @@
   "59d1d5892fa0fffc": "Wähle weniger Zeilen aus, um das Kontextlimit einzuhalten.",
   "35deec95da214069": "Terminal wird geöffnet…",
   "31a015355ca74dc7": "Thread nicht verfügbar",
+  "2a40973d2d7d75a7": "Der Computer mit ihrem Thread ist offline.",
+  "bc927b6a48420d6a": "Aktualisiere Browser, um darin eigene Tabs zu öffnen.",
+  "5dbdeefd76af81cf": "Keine Remote-Tabs geöffnet. Öffne hier eine Seite und mach auf einem anderen Gerät damit weiter.",
   "06f2a471c549be90": "Diese Terminal-Route braucht einen aktiven Thread und Arbeitsbereich.",
   "92f2abd803e5398b": "Ausgabe anhängen",
   "1f0617ea7c1c6041": "Sichtbare Ausgabe anhängen",
@@ -13034,6 +13053,7 @@
   "4409a0724b5312d6": "Kontext konnte nicht kopiert werden",
   "980ec2f26bf88a09": "Versuch erneut, diesen Kontext zu kopieren.",
   "0cd2f28e806054ac": "Skill kopieren",
+  "a2f2da90e46f34b6": "In einem Remote-Tab öffnen",
   "173bb3a942561a0e": "Neue Sitzung",
   "e068ab7312d3a55a": "Kontextübergabe ausstehend",
   "0eacc25529bfcee6": "Übersprungene Aktivität wird geladen…",
@@ -13179,9 +13199,43 @@
   "54749e4dbf685fcb": "Verbinde neu…",
   "4676bbf3b4eb765c": "Aktualisiere Connect, um Remote-Tabs auf diesem Gerät zu sehen.",
   "d161ddac189f8c0c": "Melde dich bei Nostreka an, um Remote-Tabs zu sehen.",
+  "7144f2d97649fbca": "So richtest du Browser ein",
+  "e0afd40dc6f47174": "Remote-Tabs laufen in Browser auf einem Computer, der eingeschaltet bleibt. Du kannst hier eine Seite öffnen und auf einem anderen Gerät weitermachen.",
   "09fd625ce8a91a1a": "Aktualisiere Browser, um seine Tabs zu sehen.",
   "adbf2760200e0f68": "Keine Remote-Tabs geöffnet.",
+  "8c5eaf369c681ced": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offener Tab"],
+        "other": [["count"], " offene Tabs"]
+      }
+    ]
+  ],
+  "4e964de7797aa46c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartet auf dich"],
+        "other": [["count"], " warten auf dich"]
+      }
+    ]
+  ],
+  "26879096bc6d9662": "Remote-Tabs durchsuchen",
+  "cd3da2524aed2cd8": "Der Agent sieht diese Seite noch nicht",
+  "f2d750fb468ca3b1": "Die Seite ist geöffnet. Wähle darüber „Agent einladen“, um es noch einmal zu versuchen.",
+  "47adcba438a65644": "Adresse für einen neuen Remote-Tab",
+  "f18fcfbcc5dd6368": "Webadresse öffnen",
+  "e544353b2d8a5979": "Wird geöffnet…",
+  "c93123f149f328ae": "Öffnen",
+  "c97ee670c542b60f": "Der Agent in diesem Thread sieht die Seite",
+  "8a205e36371c4c68": "Remote-Tabs öffnen nur öffentliche https-Adressen.",
+  "8f15e689dacbad04": "Die Seite konnte nicht geöffnet werden. Versuche es noch einmal.",
+  "3f4634219cfbf03c": "Ein Agent wartet hier auf dich",
   "1f2fe024daded86a": "Private Seite",
+  "af4c8d786e76f11e": "Nur du",
   "20973d6691a119af": "Verbindung wird erneut versucht…",
   "fc316c5cb7f4a88f": [
     "Verbindung zu ",
@@ -13421,65 +13475,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Erlauben",
   "25c7d7571a5d3ccf": "Nicht erlauben",
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % übrig"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["timeLeft"],
-    " % des Zeitfensters übrig"
-  ],
-  "94cdb67e3a37baf6": "Kontodetails anzeigen",
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % übrig, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Konto-E-Mail ausblenden",
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "ef6f24ec951d5f6b": [
@@ -13488,13 +13483,6 @@
       "v": "v"
     },
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
-  ],
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % übrig"
   ],
   "1d5449700a1a967e": [
     "Zurückgesetzt",
@@ -13511,14 +13499,6 @@
       "v": "v"
     },
     " % sollten jetzt übrig sein"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Stellt ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % des Kontingents wieder her"
   ],
   "427c46cf712e8cb6": "Reset-Guthaben",
   "79846f578813afa9": "Kontobezeichnung ausblenden",
@@ -14294,64 +14274,6 @@
     },
     "% verbraucht"
   ],
-  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % verbraucht"],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % verbraucht, ",
-    ["timeLeft"],
-    " % des Zeitfensters übrig"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % verbraucht, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % verbraucht, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % verbraucht, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " Reset-Guthaben angespart"],
-        "other": [["credits"], " Reset-Guthaben angespart"]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "verbrauchte nutzung anzeigen",
   "772245fdd12318ab": "nutzungsbalken",
   "71c594e13438765f": "balkenrichtung",
@@ -14669,6 +14591,8 @@
   "524eb5c3904fdee3": "Space für diesen Thread",
   "a1d2fccb044ee054": "Space auswählen",
   "bb3d45845cb2f870": "Persönlich",
+  "7bb47a46f547fa66": ["Der Agent wird deine Seite auf ", ["site"], " sehen."],
+  "8ea9c39bcf82ec66": "Der Agent wird deinen Remote-Tab sehen.",
   "bc6d7c6f8a892c2c": "Computer",
   "a2171ca41225cb7f": "Vorgeschlagene Fähigkeit",
   "488918dcb8fe1f16": "Vorgeschlagene Regel",
@@ -14698,6 +14622,8 @@
   "b4571f308f46ed49": "Einträge wurden geändert. Prüfe die aktuelle Version.",
   "1b906b2cf4fbeeca": "Start in diesem Space nicht möglich",
   "5d0fbde1c923801f": "Tet hat den Space nicht bestätigt. Dein Entwurf ist noch hier.",
+  "b6e333c108204368": "Der Agent kann deinen Remote-Tab nicht sehen",
+  "b4c3c451a64ef274": "Dein Entwurf ist noch hier. Sende ihn noch einmal, um ohne den Tab zu beginnen.",
   "04dabc257b87d035": [
     "Wenn die App über ",
     ["product"],
@@ -14760,6 +14686,9 @@
   "c33c68a0657ac0f2": "Fügt diesen Text in deine Nachricht ein",
   "658c1f27d6120ed9": "Die Aktion konnte nicht bestätigt werden. Versuche es erneut.",
   "c9b52596d9e065c0": "Überspringen",
+  "185fddc08fd0eba7": "Agent einladen",
+  "4b6686fb34647b6a": "Der Agent im gewählten Thread sieht diese Seite, bis du die Freigabe beendest. Er kann sie benutzen, sobald du die Steuerung abgibst. Deine anderen Tabs bekommt er nicht.",
+  "ab7463cf5fa24530": "Kein Thread ist auf einem verbundenen Computer, der Remote-Tabs nutzen kann.",
   "b2213dfd190277fd": "Gespeicherte Anmeldungen",
   "0c24fbbb77c00e70": "Abmelden",
   "4f1c5a928c603dae": "Überall abmelden",
@@ -14854,7 +14783,6 @@
   "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
   "4ad878e8511ebf78": "Privater Thread",
-  "7360d36643ddb822": "Diese Seite lässt sich gerade nicht öffnen, weil ihr Computer nicht erreichbar ist.",
   "4aade0e144617518": "Browser",
   "58ed033cca5d7eb0": "Von",
   "31391221849533b5": "An",
@@ -15069,6 +14997,9 @@
   "41ad76750e13df11": "Token",
   "5cbd706e8641329c": "Seite übernehmen",
   "602dd7f32cb72792": "Seite zurückgeben",
+  "d98bd1084e6b0bfc": "Kein Agent sieht die Seite mehr. Sie bleibt geöffnet.",
+  "afc61de5b5c8e66b": "Private Anmeldung beenden",
+  "464d89992ceb83c5": "Für deine anderen Geräte verborgen, bis du die private Anmeldung beendest.",
   "dec7083e0530aea9": "An Agent zurückgeben",
   "868131885eb5ea89": "An Helfer zurückgeben",
   "f431f4c0b7d10cd0": "Die Seite gehört wieder dir.",
@@ -15122,6 +15053,7 @@
   "6ff11aa2c25e093a": "Warte mit dem Verschieben, bis die Unterhaltung fertig ist.",
   "b3890d3cce275034": ["Hintergrundbefehle (", ["count"], ")"],
   "2a8a775041a05483": "Als gelesen markieren",
+  "f514d666b2f4de07": "Neuer Remote-Tab",
   "03f87597b7c94633": "Verschieben nach…",
   "151baa0070a01896": "Warte, bis der Durchgang fertig ist",
   "c1e4445bd9ff0bbf": "Warte, bis die Subagenten fertig sind",
@@ -15762,5 +15694,11 @@
   "0d16d32734e939b4": "Ein Ziel festlegen, auf das hingearbeitet wird",
   "c777dcec7fc957e8": [["tokens"], " Tokens"],
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
-  "a1629abf1d5337bc": ["Kontext: ", ["usage"]]
+  "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
+  "9cdef6d684681d39": "Monat",
+  "faade500ee5a915f": "Veralteter Messwert",
+  "f1d4ff69c36c28e2": "Aktualisiere Nostreka AI auf diesem Computer, um alle Limits zu sehen.",
+  "6e109210f54cbee7": "Kein Messwert",
+  "4b8560b4d78dbb4a": [["remaining"], " % übrig"],
+  "b8e5660e06e9dc86": ["Zurücksetzung ", ["time"]]
 }

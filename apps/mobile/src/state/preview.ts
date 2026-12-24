@@ -1,4 +1,4 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import type { DeviceHubAccess } from "@t3tools/client-runtime/device/hub-access";
 import {
   environmentEndpointUrl,
@@ -180,19 +180,6 @@ export function useThreadServerBrowserTabs(input: {
           scopedThreadKey({ environmentId: input.environmentId, threadId: input.threadId }),
         )
       : emptyServerBrowserTabsAtom,
-  );
-}
-
-/** Reading the list makes the host look for tabs that pages in the owner's Browser opened. */
-export function useRefreshThreadBrowserTabs(input: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-}) {
-  return useAtomRefresh(
-    previewEnvironment.list({
-      environmentId: input.environmentId,
-      input: { threadId: input.threadId },
-    }),
   );
 }
 

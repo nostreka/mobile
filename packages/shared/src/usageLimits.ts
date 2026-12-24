@@ -416,7 +416,18 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
-export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
+export function staleLimit(checkedAt: string, resetsAt: string | null | undefined, now: number) {
+  return (
+    now - (Date.parse(checkedAt) || 0) > 15 * MINUTE ||
+    (!!resetsAt && (Date.parse(resetsAt) || 0) <= now)
+  );
+}
+
+export function collectLimitAccounts(
+  presentations: LimitPresentations,
+  options?: { readonly now: number },
+): readonly LimitAccount[] {
+  const now = options?.now;
   const accounts = new Map<string, LimitAccount>();
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
@@ -460,7 +471,19 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           !previous.environments.some((seen) => seen.environmentId === candidate.environmentId),
       ),
     ];
-    const winner = fresher ? next : previous;
+    // A hub can retain its previous snapshot after a failed probe.
+    const current = (row: LimitAccount) =>
+      !row.limits.unavailable &&
+      (now === undefined || !staleLimit(row.limits.checkedAt, undefined, now));
+    const preferNext =
+      now === undefined
+        ? fresher
+        : current(next) !== current(previous)
+          ? current(next)
+          : !!next.sourceLabel !== !!previous.sourceLabel
+            ? !!next.sourceLabel
+            : fresher;
+    const winner = preferNext ? next : previous;
     const creditSource = creditSources.get(key);
     // A hub e-mail names the account better than the driver's default instance name.
     const hubEmail = [previous, next].some(
@@ -477,7 +500,12 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       plan: planSources.get(key)?.plan ?? previous.plan ?? next.plan,
       accentColor: previous.accentColor ?? next.accentColor,
       environments,
-      sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),
+      sourceLabel:
+        now !== undefined
+          ? winner.sourceLabel
+          : environments.length > 0
+            ? null
+            : (previous.sourceLabel ?? next.sourceLabel),
       redeem:
         hubRedeems.get(key)?.redeem ??
         (creditSource ? creditSource.redeem : (winner.redeem ?? previous.redeem ?? next.redeem)),
@@ -493,7 +521,12 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   for (const [environmentId, presentation] of presentations) {
     const label = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
-      if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
+      if (
+        !provider.usageLimits ||
+        limitsNotice(provider.usageLimits) !== null ||
+        (options && (provider.applicationOnly || provider.usageLimits.needsUsageAccess))
+      )
+        continue;
       merge(nativeRowKey(resolveKey, environmentId, provider), {
         key: `${environmentId}:${provider.instanceId}`,
         driver: provider.driver,
@@ -507,13 +540,37 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         limits: provider.usageLimits,
       });
     }
+    if (now !== undefined) {
+      for (const provider of presentation.serverConfig?.providers ?? []) {
+        if (!provider.enabled || !provider.installed || provider.applicationOnly) continue;
+        for (const account of provider.usageAccounts ?? []) {
+          if (limitsNotice(account.usageLimits) !== null) continue;
+          const key =
+            accountKey(provider.driver, undefined, account.usageLimits) ??
+            JSON.stringify([provider.driver, "runtime", account.id]);
+          merge(key, {
+            key: JSON.stringify([environmentId, provider.instanceId, account.id]),
+            driver: provider.driver,
+            displayName: account.label,
+            email: undefined,
+            plan: undefined,
+            accentColor: provider.accentColor,
+            environments: [{ environmentId, label }],
+            sourceLabel: null,
+            redeem: null,
+            limits: account.usageLimits,
+          });
+        }
+      }
+    }
   }
   const labelEnvironment = presentations.size > 1;
   for (const [environmentId, presentation] of presentations) {
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
-      const sourceLabel = labelEnvironment
-        ? `${presentation.entry.target.label} · ${source.label}`
-        : source.label;
+      const sourceLabel =
+        now === undefined && labelEnvironment
+          ? `${presentation.entry.target.label} · ${source.label}`
+          : source.label;
       for (const account of source.accounts) {
         if (limitsNotice(account.usageLimits) !== null) continue;
         const resolved = resolveKey(account);
@@ -527,7 +584,8 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           email: account.email,
           plan: account.plan,
           accentColor: undefined,
-          environments: [],
+          environments:
+            now === undefined ? [] : [{ environmentId, label: presentation.entry.target.label }],
           sourceLabel,
           redeem: account.usageLimits.resetCredits?.nextCreditId
             ? {
@@ -925,7 +983,7 @@ function limitsNotice(limits: ServerProviderUsageLimits): string | null {
 }
 
 export function remainingPercent(window: ServerProviderUsageWindow): number {
-  return Math.round(100 - Math.max(0, Math.min(100, window.usedPercent)));
+  return window.exhausted ? 0 : Math.round(100 - Math.max(0, Math.min(100, window.usedPercent)));
 }
 
 export function usageLimitDisplayPercent(remaining: number, showUsed: boolean): number {

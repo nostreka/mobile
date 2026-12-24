@@ -2,6 +2,7 @@
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
 // Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
 // The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
+// Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
 import { packet } from "./browser-protocol.mjs";
@@ -103,42 +104,66 @@ export async function remoteTabCatalog(service) {
   if (service.info.scope !== "owner") fail(403, "Browser access unavailable.");
   const { tabs } = await browserRequest(service, { op: "catalog" });
   if (!Array.isArray(tabs)) fail(503, "Remote browser unavailable.");
-  const pages = [];
-  for (const row of tabs) {
-    const { browser, worker, peer, thread, tab, environment: environmentId } = row;
-    if (
-      browser !== service.info.browser ||
-      worker !== service.info.worker ||
-      ![peer, thread, tab, environmentId].every((value) => typeof value === "string" && value)
-    )
-      continue;
-    const hidden = !!row.private;
-    const title = !hidden && typeof row.title === "string" ? row.title.trim() : "";
-    let origin = "";
-    if (!hidden && /^https?:\/\//i.test(row.origin)) {
-      try {
-        origin = new URL(row.origin).origin;
-      } catch {
-        /* No usable origin. */
-      }
+  return tabs.map((row) => catalogPage(service, row)).filter(Boolean);
+}
+
+function catalogPage(service, row) {
+  const { browser, worker, peer, thread, tab, environment: environmentId } = row;
+  if (
+    browser !== service.info.browser ||
+    worker !== service.info.worker ||
+    ![peer, thread, tab, environmentId].every((value) => typeof value === "string" && value)
+  )
+    return;
+  const hidden = !!row.private;
+  const title = !hidden && typeof row.title === "string" ? row.title.trim() : "";
+  let origin = "";
+  if (!hidden && /^https?:\/\//i.test(row.origin)) {
+    try {
+      origin = new URL(row.origin).origin;
+    } catch {
+      /* No usable origin. */
     }
-    pages.push({
-      remote: { browser, worker, peer, thread, tab },
-      environmentId,
-      title: /^\w[\w+.-]*:\/\//.test(title) ? "" : title,
-      origin,
-      private: hidden,
-      controller:
-        row.controller !== "owner"
-          ? "agent"
-          : row.owner === service.route.device
-            ? "you"
-            : "another-viewer",
-      edited: !hidden && !!row.edited,
-      idle: row.idle ?? 0,
-    });
   }
-  return pages;
+  return {
+    remote: { browser, worker, peer, thread, tab },
+    environmentId,
+    personal: row.personal === true,
+    generation: row.generation,
+    title: /^\w[\w+.-]*:\/\//.test(title) ? "" : title,
+    origin,
+    private: hidden,
+    controller:
+      row.controller !== "owner"
+        ? "agent"
+        : row.owner === service.route.device
+          ? "you"
+          : "another-viewer",
+    edited: !hidden && !!row.edited,
+    idle: row.idle ?? 0,
+  };
+}
+
+async function personalRequest({ client, info, signal, route }, body, ref) {
+  if (info.scope !== "owner") fail(403, "Browser access unavailable.");
+  if (!info.personalTabs) fail(426, "Update Browser.");
+  signal.throwIfAborted();
+  const { meta } = await client.call(body, ref);
+  signal.throwIfAborted();
+  const page = meta.record && catalogPage({ info, route }, meta.record);
+  if (!page?.personal) fail(meta.refused === "expired" ? 410 : 409, "Remote tab unavailable.");
+  return page;
+}
+
+export function personalTab(service, url, ref) {
+  return personalRequest(service, { op: "personal", url }, ref);
+}
+
+export async function inviteTab(service, { remote, generation }, target, ref) {
+  const { browser, worker, tab } = remote;
+  if (browser !== service.info.browser || worker !== service.info.worker)
+    fail(410, "Remote tab expired.");
+  return personalRequest(service, { op: "invite", tab, worker, generation, target }, ref);
 }
 
 // The sites a Browser stays signed in to, for sign-ins.js. `keep` lets new tabs share them.
@@ -211,6 +236,7 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       epoch: record.generation,
       generation: record.generation,
       private: record.private,
+      ...(record.personal && { personal: true, invited: record.peer !== "@personal" }),
       ...(service.info.describe && mine() && !record.private && { describe: true }),
       ...(service.info.signIn && { signIn: true }),
       ...(service.info.keptFields && mine() && { keptFields: true }),
@@ -222,7 +248,7 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       uploads: service.info.uploads === true,
       loginScope: record.partition === "shared" ? "shared" : "thread",
       newTabScope: settings.scope,
-      canStay: service.info.keptSignIns === true,
+      canStay: !record.personal && service.info.keptSignIns === true,
       transport: service.channel.path,
     };
     // Every click also announces a catalog change. Do not render it again.

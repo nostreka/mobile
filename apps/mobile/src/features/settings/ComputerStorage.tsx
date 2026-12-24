@@ -12,6 +12,7 @@ import type {
 } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import { storagePreviewRows } from "./storagePreviewRows";
 import { Field, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
 
 export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
@@ -137,15 +138,16 @@ function Cleanup({
   const { busy, run } = useComputerAction(panel, reload);
   const { storageCleanup: saved, worktreeRules } = settings;
   const [draft, edit] = useState<Partial<Record<keyof Retention, string>>>({});
-  const [pending, preview] = useState<Retention>();
+  const canPreview = panel.supports("server.previewStorageCleanup");
+  const [checked, check] = useState(saved);
+  const [pending, preview] = useState(false);
   const result = useComputerRead(
-    pending ? panel : undefined,
-    async () =>
-      pending
-        ? panel.request("server.previewStorageCleanup", { storageCleanup: pending })
-        : undefined,
-    JSON.stringify(pending),
+    canPreview ? panel : undefined,
+    () => panel.request("server.previewStorageCleanup", { storageCleanup: checked }),
+    JSON.stringify(checked),
   );
+  const categories = storagePreviewRows(gt, result.data?.categories ?? []);
+  const measured = categories.filter((category) => category.used !== undefined);
   const days = (field: keyof Retention) =>
     draft[field] === undefined ? saved[field] : draft[field] ? Number(draft[field]) : null;
   const storageCleanup = {
@@ -159,7 +161,6 @@ function Cleanup({
   const changed = Object.keys(storageCleanup).some(
     (key) => storageCleanup[key as keyof Retention] !== saved[key as keyof Retention],
   );
-  const canPreview = panel.supports("server.previewStorageCleanup");
   const clean = () =>
     void Dialog.confirm({
       title: changed ? gt`Save and clean up` : gt`Clean up now`,
@@ -179,7 +180,8 @@ function Cleanup({
             throw new Error("Settings changed.");
           }
           await panel.request("server.runStorageCleanup", { storageCleanup });
-          preview(undefined);
+          preview(false);
+          result.reload();
           edit({});
         }),
     });
@@ -193,12 +195,21 @@ function Cleanup({
       value={draft[key] ?? String(saved[key] ?? "")}
       onChangeText={(value) => {
         edit({ ...draft, [key]: value.replace(/\D/g, "") });
-        preview(undefined);
+        preview(false);
       }}
     />
   );
   return (
     <>
+      {measured.length > 0 ? (
+        <SettingsSection title={gt`Space used`}>
+          {measured.map(({ kind, label, used }) => (
+            <ListRowLayout key={kind} label={label} detail={used} />
+          ))}
+        </SettingsSection>
+      ) : canPreview && !pending && !result.data ? (
+        <Waiting {...result} />
+      ) : null}
       <SettingsSection
         title={gt`Cleanup`}
         footer={[
@@ -217,8 +228,9 @@ function Cleanup({
             label={gt`Preview`}
             disabled={!valid || busy}
             onPress={() => {
-              preview(storageCleanup);
-              result.reload();
+              check(storageCleanup);
+              preview(true);
+              if (!result.refreshing) result.reload();
             }}
           />
         ) : changed ? (
@@ -226,26 +238,14 @@ function Cleanup({
         ) : null}
       </SettingsSection>
       {pending ? (
-        result.data ? (
+        result.data && !result.refreshing ? (
           <SettingsSection title={gt`Preview`}>
-            {result.data.categories.map((category) => (
+            {categories.map(({ kind, label, reclaimable, description }) => (
               <ListRowLayout
-                key={category.kind}
-                label={
-                  category.kind === "worktree"
-                    ? gt`Worktrees`
-                    : category.kind === "logs"
-                      ? gt`Logs`
-                      : gt`Browser artifacts`
-                }
-                detail={
-                  (category.removable.bytesComplete ? "" : "≥ ") +
-                  formatBytes(category.removable.bytes)
-                }
-                description={[
-                  gt`Remove` + " " + category.counts.remove,
-                  gt`Unknown` + " " + category.counts.unknown,
-                ].join(" · ")}
+                key={kind}
+                label={label}
+                detail={reclaimable}
+                description={description}
               />
             ))}
             {result.data.entries
@@ -264,7 +264,7 @@ function Cleanup({
               loading={busy}
               onPress={clean}
             />
-            <Action label={gt`Cancel`} disabled={busy} onPress={() => preview(undefined)} />
+            <Action label={gt`Cancel`} disabled={busy} onPress={() => preview(false)} />
           </SettingsSection>
         ) : (
           <Waiting {...result} />

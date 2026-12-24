@@ -28,6 +28,36 @@ export interface IncomingShareDraft {
   readonly warnings: ReadonlyArray<string>;
 }
 
+/** Only offer a browser when it can accept the whole share. */
+export function sharedPageUrl(
+  share: Pick<IncomingShareDraft, "text" | "attachments" | "warnings">,
+) {
+  const url = share.text.trim();
+  if (
+    share.attachments.length ||
+    share.warnings.length ||
+    url.length > 4096 ||
+    !/^https:\/\/[^\s\\]+$/i.test(url)
+  )
+    return null;
+  try {
+    const { hostname, username, password, port } = new URL(url);
+    if (
+      username ||
+      password ||
+      port ||
+      !hostname.includes(".") ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      /^[\d.]+$/.test(hostname)
+    )
+      return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
 export interface IncomingShareDestination {
   readonly environmentId: string;
   readonly projectId: string;

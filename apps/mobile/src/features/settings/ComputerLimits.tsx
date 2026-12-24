@@ -1,3 +1,4 @@
+import { staleLimit } from "@t3tools/shared/usageLimits";
 import { encode } from "../../nostreka/connect/transport.mjs";
 import type {
   ProviderConsumeResetCreditInput,
@@ -183,7 +184,11 @@ export function ComputerLimits({
                 key={account.id + window.id}
                 label={account.label}
                 description={usageWindowName(window.label, messages)}
-                detail={quotaLabel(window)}
+                detail={
+                  staleLimit(source.checkedAt, window.resetsAt, now)
+                    ? gt({ context: "limit reading" })`Out of date`
+                    : quotaLabel(window)
+                }
               />
             )),
           )}

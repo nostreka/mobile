@@ -7,6 +7,7 @@ import {
 } from "./orchestrationV2.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import {
+  ModelRoutingStateResult,
   ModelRoutingPreviewError,
   ModelRoutingPreviewRequest,
   ModelRoutingPreviewResult,
@@ -710,6 +711,7 @@ export const WS_METHODS = {
   serverGetTraceDiagnostics: "server.getTraceDiagnostics",
   serverGetProcessDiagnostics: "server.getProcessDiagnostics",
   serverGetHostResources: "server.getHostResources",
+  serverGetModelRoutingState: "server.getModelRoutingState",
   serverPreviewModelRouting: "server.previewModelRouting",
   peopleGet: "people.get",
   serverGetProcessResourceHistory: "server.getProcessResourceHistory",
@@ -1331,6 +1333,12 @@ const WsPeopleGetRpc = Rpc.make(WS_METHODS.peopleGet, {
   payload: Schema.Struct({}),
   success: EnvironmentPeople,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerGetModelRoutingStateRpc = Rpc.make(WS_METHODS.serverGetModelRoutingState, {
+  payload: Schema.Struct({}),
+  success: ModelRoutingStateResult,
+  error: Schema.Union([ModelRoutingPreviewError, EnvironmentAuthorizationError]),
 });
 
 /** Seszat 1.2.17+, on hosts advertising `threadModelRouting`. */
@@ -2831,10 +2839,11 @@ const WsConversationLocationsRetryRpc = Rpc.make(WS_METHODS.conversationLocation
 });
 
 /**
- * Seszat's own RPCs, as Seszat 1.2.13 defines them. Clients call them; this repository's server
+ * Seszat's own RPCs. Clients call them; this repository's server
  * does not serve them and answers `Unknown request tag`.
  */
 export const WsSeszatRpcGroup = RpcGroup.make(
+  WsServerGetModelRoutingStateRpc,
   WsConversationLocationsReadRpc,
   WsConversationLocationsChangeRpc,
   WsConversationLocationsRetryRpc,

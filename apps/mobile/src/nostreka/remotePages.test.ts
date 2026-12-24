@@ -1,7 +1,7 @@
 import { type PageRequest, PreviewTabId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { BrowserTabs, nostrekaBrowserTabs } from "./browserTabs";
+import { BrowserTabs, nostrekaBrowserTabs, remotePageUrl } from "./browserTabs";
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
@@ -15,6 +15,8 @@ import { lostItsPage } from "./remotePages.mjs";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 const flush = () => vi.advanceTimersByTimeAsync(0);
+let refs = 0;
+const ref = () => `00000000-0000-4000-8000-${String(++refs).padStart(12, "0")}`;
 
 const remote = {
   browser: "browser",
@@ -129,6 +131,24 @@ describe("a page of the owner's Browser over Connect", () => {
           };
         case "catalog":
           return { tabs: [{ ...record }], closed: [], settings };
+        case "personal":
+          Object.assign(record, {
+            peer: "@personal",
+            environment: "personal",
+            thread: "own",
+            personal: true,
+            controller: "owner",
+            owner: route.device,
+          });
+          return { record: { ...record } };
+        case "invite":
+          if (body.generation !== record.generation) return { refused: "controller" };
+          Object.assign(
+            record,
+            body.target ?? { peer: "@personal", environment: "personal", thread: "own" },
+            { generation: record.generation + 1, version: record.version + 1 },
+          );
+          return { record: { ...record } };
         case "control": {
           if (refused) return { refused };
           if (body.generation !== record.generation) return { refused: "controller" };
@@ -187,8 +207,69 @@ describe("a page of the owner's Browser over Connect", () => {
     };
     const controls = () => asked.filter(({ op }) => op === "control");
     const refuse = (reason: string) => (refused = reason);
-    return { tabs, record, channels, held, open, controls, refuse };
+    return { tabs, record, channels, held, asked, open, controls, refuse };
   }
+
+  it("follows the person's own page from thread to thread and keeps it from an older Browser", async () => {
+    const { tabs, asked, channels } = browser({ personalTabs: true });
+    expect(await tabs.personalTabs(remote.browser)).toBe(true);
+    const own = await tabs.openPersonal(remote.browser, "https://example.org/", ref());
+    expect(own).toMatchObject({ personal: true, controller: "you", remote: { peer: "@personal" } });
+    const shown: Array<Record<string, unknown>> = [];
+    const followed: Array<unknown> = [];
+    const closed: Array<number> = [];
+    // The route can still name the thread that was invited before.
+    const watch = (page: typeof own, environment: string) =>
+      tabs.open(
+        page.remote,
+        environment as never,
+        {
+          open: () => {},
+          message: (data) => typeof data === "string" && shown.push(JSON.parse(data)),
+          close: (code) => closed.push(code),
+        },
+        (next) => followed.push(next.remote),
+      );
+    watch(own, "work");
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ personal: true, invited: false, canStay: false });
+
+    const target = { peer: "host", environment: "work", thread: "chosen" };
+    const invited = await tabs.invite(own, target, ref());
+    expect(asked.at(-1)).toMatchObject({ op: "invite", generation: 1, target });
+    const changed = () => channels.at(-1)!.onmessage?.({ event: "changed" });
+    changed();
+    await flush();
+    // Its view leads to the same page instead of calling it lost.
+    expect(followed).toEqual([invited.remote]);
+    expect(closed).toEqual([4404]);
+    await expect(tabs.invite(own, null, ref())).rejects.toMatchObject({
+      status: 409,
+    });
+
+    watch(invited, "work");
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ personal: true, invited: true, controller: "you" });
+    expect((await tabs.invite(invited, null, ref())).remote).toEqual(own.remote);
+
+    const older = browser();
+    expect(await older.tabs.personalTabs(remote.browser)).toBe(false);
+    expect(older.tabs.access(remote.browser)).toBe("ready");
+  });
+
+  it("takes only public https addresses for a new page", () => {
+    expect(remotePageUrl(" example.org/a?b=1#c ")).toBe("https://example.org/a?b=1#c");
+    for (const address of [
+      "",
+      "http://example.org",
+      "https://localhost",
+      "https://example.org:8443",
+      "https://me:secret@example.org",
+      "javascript:alert(1)",
+      "file:///etc/hosts",
+    ])
+      expect(remotePageUrl(address)).toBeNull();
+  });
 
   it("binds each change to the period on screen and tells the host the request", async () => {
     const { open, controls, record } = browser({ returns: true, keptFields: true });

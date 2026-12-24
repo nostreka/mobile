@@ -4080,7 +4080,6 @@
       }
     ]
   ],
-  "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
   "5994784ab1680709": "Usando…",
   "490557ab1227b83b": "Usar um crédito de redefinição?",
   "29178d667d6088bb": "Usar crédito",
@@ -4153,9 +4152,6 @@
   "960c41b8acd78b7a": "renova agora",
   "f7824e97228dad3e": "Renova em instantes",
   "cae675e4fe1f0bae": ["renova em ", ["duration"]],
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], "% agora"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], "% Renova em instantes"],
-  "1375fbce39327151": ["↻ +", ["percent"], "% em ", ["duration"]],
   "acceb71163899fef": "Rascunho",
   "3c3a60f7ed588826": "Não foi possível ler esta gravação. Tente gravar novamente.",
   "392ddd7038b5cc2b": "Preparando",
@@ -11066,6 +11062,9 @@
   "1198db7616284396": "Maximizar página",
   "f85063dff043ecce": ["Endereço ", ["url"], ". Mostrar os controles do navegador"],
   "759063e5a35ff2bc": "Aqui o Firefox abre apenas endereços https públicos.",
+  "58ab9b2b2a648273": "Sua última entrada não chegou",
+  "4e93b17acb308619": "Confira a página antes de mudar quem a vê.",
+  "f47e9d725bc53650": "Não foi possível mudar quem vê esta página",
   "c2e9b932ea44799a": "Sair do picture-in-picture",
   "ae2afe28c1d8d481": "Picture-in-picture",
   "04b84c7632d2dfbf": "O acesso às abas remotas está desativado neste dispositivo. Ative-o em Fleet, no Nostreka em um computador.",
@@ -11073,6 +11072,7 @@
   "ddab7def7e82652a": "Não foi possível abrir esta página de novo. Peça ao agente para abri-la.",
   "e4862932bd4cba7b": "Esta aba remota expirou. As alterações não salvas foram perdidas.",
   "8c3cd5db1f9c4a7f": "Abrir de novo",
+  "b487d60970e472c9": "Não foi possível abrir esta página de novo. Abra o endereço dela em uma nova aba remota.",
   "99bbdd090646d035": ["Atualize o Nostreka AI em ", ["environment"]],
   "cbf4a75147347ac8": [
     ["environment"],
@@ -11110,6 +11110,9 @@
   "f92b9f76b9de7ae7": "Manter login aqui",
   "6b9c9bbc353baaf0": "A página será aberta de novo. Entre depois disso.",
   "0539da61bb727234": "Oculta para os agentes e seus outros dispositivos até você compartilhá-la de novo.",
+  "69360779b2076ceb": "Nenhum agente vê esta página.",
+  "d249db4889a2192d": ["O agente em “", ["title"], "” vê esta página."],
+  "23d13b7a5726c395": "Um agente vê esta página.",
   "cbb3fbd8255bea0e": "Quando você entrar aqui, o login será mantido. Todos os ajudantes do Tet podem usar os logins mantidos aqui.",
   "5a308a251464eee3": "Quando você entrar aqui, o login será mantido.",
   "3b1044cd62b5b6bd": "Abas remotas",
@@ -12081,6 +12084,10 @@
   "82d19e72f239570e": "Nenhuma thread correspondente",
   "bff2cac3aec08574": "Baixando…",
   "3be681be08fcd8d6": "Extraindo…",
+  "bb13948928f4ce11": "Instalando…",
+  "95643d8ffeb9d137": "Falha na configuração. Tente novamente.",
+  "4dc27e388058c44a": "Falha na atualização. Verifique a conexão e as permissões neste computador e tente novamente.",
+  "9d63d2fc8b5ee1ba": "Não foi possível alterar a instalação. Verifique a conexão e tente novamente.",
   "e53efea34895f488": "Atualização pronta",
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "4f1901f7adefdb79": "Versão não oficial do T3 Code, sem vínculo com a T3 Tools, Inc.",
@@ -12163,13 +12170,20 @@
   "0bf62ec4a057e34d": "Não foi possível entrar",
   "7e1e026894312597": "Atualizar provedores automaticamente",
   "783bc75769839629": "Adicionar conta",
+  "992594e39d6d47b6": "Conta adicionada. Verifique novamente para entrar.",
   "86a99c2fdac34df7": "Gerenciar",
   "13ff73fc5b7c3003": "Remover conta",
+  "2314f4c6abd0aae6": "Estas conversas precisarão de outra conta. O histórico delas ficará neste computador.",
+  "da1317db4c02aec6": "Nenhuma conversa usa esta conta no momento.",
   "6c9707a68c48885c": "Gerenciado pelo aplicativo",
+  "0984f7816ccada35": "O Claude Code precisa do SDK dele. Execute este comando no computador selecionado e reinicie o Nostreka AI nele.",
   "a26d250ec9f8418a": "Instalação cancelada.",
   "85c39a6b8c168241": "Cancelar instalação",
   "00170ec99e166656": "Instalar",
   "7c16da895b8f6c2a": "Atualizar",
+  "6f15490e4dbafc8b": "Atualize a CLI neste computador e verifique novamente.",
+  "7a418461f6a26bad": "Instale a CLI do provedor neste computador, adicione-a ao PATH e verifique novamente.",
+  "52975a2cb2949d1c": "Guia de configuração",
   "e609b94b4bf4bc47": "Documentação",
   "c8f1a564df775b96": "Renomear",
   "ef7038eacbf0bbee": "Codex",
@@ -12216,6 +12230,7 @@
   "58a156c1496c6584": "Arquivos não rastreados podem ser excluídos. Essa ação não pode ser desfeita.",
   "916cac37cfe13e64": "Essa ação não pode ser desfeita.",
   "81fbb3078984a73a": "Limpar",
+  "336f3e4dfce42b58": "Espaço usado",
   "9672487a555c8e95": "Limpeza",
   "470b1648c2fd3a6c": "Dias de retenção, de 1 a 3650. Deixe em branco para manter tudo.",
   "09455044f7e3a762": "As regras personalizadas de worktree também se aplicam.",
@@ -12227,6 +12242,7 @@
   "684441f8c1d28620": "Esta mensagem não existe mais. Atualize a lista.",
   "c6240c30d0fd9381": "Pode conter dados privados.",
   "f14cd9535540d9fa": "Ocultar a mensagem",
+  "1ff1bd0672286bca": ["pelo menos ", ["size"]],
   "66029954dc3532cb": "Servidores MCP",
   "e204c3da275a1c76": "Nenhum servidor encontrado.",
   "23ae81e3594df333": "Falhas na inicialização",
@@ -12539,6 +12555,9 @@
   "59d1d5892fa0fffc": "Selecione menos linhas para caber no limite de contexto.",
   "35deec95da214069": "Abrindo terminal…",
   "31a015355ca74dc7": "Thread indisponível",
+  "2a40973d2d7d75a7": "O computador com a thread dela está offline.",
+  "bc927b6a48420d6a": "Atualize o Browser para abrir suas próprias abas nele.",
+  "5dbdeefd76af81cf": "Nenhuma aba remota aberta. Abra uma página aqui e continue em outro dispositivo.",
   "06f2a471c549be90": "Esta rota de terminal precisa de uma thread e um workspace ativos.",
   "92f2abd803e5398b": "Anexar saída",
   "1f0617ea7c1c6041": "Anexar saída visível",
@@ -12975,6 +12994,7 @@
   "4409a0724b5312d6": "Não foi possível copiar o contexto",
   "980ec2f26bf88a09": "Tente copiar este contexto novamente.",
   "0cd2f28e806054ac": "Copiar skill",
+  "a2f2da90e46f34b6": "Abrir em uma aba remota",
   "173bb3a942561a0e": "Nova sessão",
   "e068ab7312d3a55a": "Transferência de contexto pendente",
   "0eacc25529bfcee6": "Carregando atividade ignorada…",
@@ -13120,9 +13140,43 @@
   "54749e4dbf685fcb": "Reconectando…",
   "4676bbf3b4eb765c": "Atualize o Connect para ver as abas remotas neste dispositivo.",
   "d161ddac189f8c0c": "Entre no Nostreka para ver as abas remotas.",
+  "7144f2d97649fbca": "Como configurar o Browser",
+  "e0afd40dc6f47174": "As abas remotas funcionam no Browser, em um computador que fica ligado. Você pode abrir uma página aqui e continuar em outro dispositivo.",
   "09fd625ce8a91a1a": "Atualize o Browser para ver as abas dele.",
   "adbf2760200e0f68": "Nenhuma aba remota aberta.",
+  "8c5eaf369c681ced": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aba aberta"],
+        "other": [["count"], " abas abertas"]
+      }
+    ]
+  ],
+  "4e964de7797aa46c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " espera por você"],
+        "other": [["count"], " esperam por você"]
+      }
+    ]
+  ],
+  "26879096bc6d9662": "Buscar abas remotas",
+  "cd3da2524aed2cd8": "O agente ainda não vê esta página",
+  "f2d750fb468ca3b1": "A página está aberta. Escolha “Convidar agente” acima dela para tentar de novo.",
+  "47adcba438a65644": "Endereço da nova aba remota",
+  "f18fcfbcc5dd6368": "Abrir um endereço da web",
+  "e544353b2d8a5979": "Abrindo…",
+  "c93123f149f328ae": "Abrir",
+  "c97ee670c542b60f": "O agente nesta thread vê a página",
+  "8a205e36371c4c68": "As abas remotas só abrem endereços https públicos.",
+  "8f15e689dacbad04": "Não foi possível abrir a página. Tente de novo.",
+  "3f4634219cfbf03c": "Um agente espera por você aqui",
   "1f2fe024daded86a": "Página privada",
+  "af4c8d786e76f11e": "Só você",
   "20973d6691a119af": "Tentando conectar novamente…",
   "fc316c5cb7f4a88f": ["Falha ao conectar a ", ["environmentLabel"], ": ", ["connectionError"]],
   "a30f05c0c2a88f23": ["Falha ao conectar a ", ["environmentLabel"]],
@@ -13357,73 +13411,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
   "25c7d7571a5d3ccf": "Não permitir",
-  "ab1e5c251a7e98be": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["timeLeft"],
-    "% da janela restante"
-  ],
-  "94cdb67e3a37baf6": "Mostrar detalhes da conta",
-  "4dc2eff55b627972": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Ocultar e-mail da conta",
   "9028c87074e02483": "Mostrar e-mail da conta",
   "ef6f24ec951d5f6b": [
@@ -13432,13 +13419,6 @@
       "v": "v"
     },
     " não conseguiu atualizar os limites. Mostrando os últimos valores conhecidos."
-  ],
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% restante"
   ],
   "1d5449700a1a967e": [
     "Redefine",
@@ -13455,14 +13435,6 @@
       "v": "v"
     },
     "% restante até agora"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Restaura ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% do total"
   ],
   "427c46cf712e8cb6": "Créditos de redefinição",
   "79846f578813afa9": "Ocultar rótulo da conta",
@@ -14235,64 +14207,6 @@
     },
     "% usado"
   ],
-  "38d68ba0b865e92e": ["Segmento ", ["index"], ", ", ["account"], ", ", ["used"], "% usado"],
-  "97ae0f5d60afd341": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    ["timeLeft"],
-    "% da janela restante"
-  ],
-  "9bf9b364249a5911": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "mostrar uso consumido",
   "772245fdd12318ab": "barras de uso",
   "71c594e13438765f": "direção da barra",
@@ -14607,6 +14521,8 @@
   "524eb5c3904fdee3": "Space para esta conversa",
   "a1d2fccb044ee054": "Escolha um Space",
   "bb3d45845cb2f870": "Pessoal",
+  "7bb47a46f547fa66": ["O agente verá sua página em ", ["site"], "."],
+  "8ea9c39bcf82ec66": "O agente verá sua aba remota.",
   "bc6d7c6f8a892c2c": "Computador",
   "a2171ca41225cb7f": "Habilidade proposta",
   "488918dcb8fe1f16": "Regra proposta",
@@ -14636,6 +14552,8 @@
   "b4571f308f46ed49": "As entradas mudaram. Confira a versão atual.",
   "1b906b2cf4fbeeca": "Não foi possível começar neste Space",
   "5d0fbde1c923801f": "Tet não confirmou o Space. Seu rascunho continua aqui.",
+  "b6e333c108204368": "O agente não consegue ver sua aba remota",
+  "b4c3c451a64ef274": "Seu rascunho ainda está aqui. Envie de novo para começar sem a aba.",
   "04dabc257b87d035": [
     "Quando o app se conecta a um computador pelo ",
     ["product"],
@@ -14698,6 +14616,9 @@
   "c33c68a0657ac0f2": "Coloca este texto na sua mensagem",
   "658c1f27d6120ed9": "Não foi possível confirmar a ação. Tente novamente.",
   "c9b52596d9e065c0": "Pular",
+  "185fddc08fd0eba7": "Convidar agente",
+  "4b6686fb34647b6a": "O agente na thread escolhida vê esta página até você parar de compartilhá-la. Ele pode usá-la depois que você liberar o controle. Ele não recebe nenhuma das suas outras abas.",
+  "ab7463cf5fa24530": "Nenhuma thread está em um computador online que possa usar abas remotas.",
   "b2213dfd190277fd": "Logins mantidos",
   "0c24fbbb77c00e70": "Sair",
   "4f1c5a928c603dae": "Sair de todos",
@@ -14792,7 +14713,6 @@
   "449d7c48b8113f6a": "Hoje",
   "481c4287ed5320ed": "Ontem",
   "4ad878e8511ebf78": "Conversa privada",
-  "7360d36643ddb822": "Esta página não pode ser aberta agora porque o computador dela está indisponível.",
   "4aade0e144617518": "Navegador",
   "58ed033cca5d7eb0": "De",
   "31391221849533b5": "Para",
@@ -14999,6 +14919,9 @@
   "41ad76750e13df11": "Token",
   "5cbd706e8641329c": "Assumir a página",
   "602dd7f32cb72792": "Devolver",
+  "d98bd1084e6b0bfc": "Nenhum agente vê mais a página. Ela continua aberta.",
+  "afc61de5b5c8e66b": "Encerrar login privado",
+  "464d89992ceb83c5": "Oculta para seus outros dispositivos até você encerrar o login privado.",
   "dec7083e0530aea9": "Devolver ao agente",
   "868131885eb5ea89": "Devolver ao assistente",
   "f431f4c0b7d10cd0": "A página é sua de novo.",
@@ -15052,6 +14975,7 @@
   "6ff11aa2c25e093a": "Espere a conversa terminar antes de movê-la.",
   "b3890d3cce275034": ["Comandos em segundo plano (", ["count"], ")"],
   "2a8a775041a05483": "Marcar como lida",
+  "f514d666b2f4de07": "Nova aba remota",
   "03f87597b7c94633": "Mover para…",
   "151baa0070a01896": "Aguarde o turno terminar",
   "c1e4445bd9ff0bbf": "Aguarde os subagentes dele terminarem",
@@ -15680,5 +15604,11 @@
   "0d16d32734e939b4": "Definir um objetivo a alcançar",
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
-  "a1629abf1d5337bc": ["Contexto: ", ["usage"]]
+  "a1629abf1d5337bc": ["Contexto: ", ["usage"]],
+  "9cdef6d684681d39": "Mês",
+  "faade500ee5a915f": "Leitura desatualizada",
+  "f1d4ff69c36c28e2": "Atualize o Nostreka AI neste computador para ver todos os limites.",
+  "6e109210f54cbee7": "Sem leitura",
+  "4b8560b4d78dbb4a": [["remaining"], "% restante"],
+  "b8e5660e06e9dc86": ["Renova ", ["time"]]
 }

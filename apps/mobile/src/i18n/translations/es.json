@@ -4086,7 +4086,6 @@
       }
     ]
   ],
-  "95937b8d260b6a03": ["Queda un ", ["timeLeft"], "% de la ventana"],
   "5994784ab1680709": "Usando…",
   "490557ab1227b83b": "¿Usar un crédito de restablecimiento?",
   "29178d667d6088bb": "Usar crédito",
@@ -4159,9 +4158,6 @@
   "960c41b8acd78b7a": "se restablece ahora",
   "f7824e97228dad3e": "Se restablece en un momento",
   "cae675e4fe1f0bae": ["se restablece en ", ["duration"]],
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % ahora"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], " % Se restablece en un momento"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % en ", ["duration"]],
   "acceb71163899fef": "Borrador",
   "3c3a60f7ed588826": "No se pudo leer esta grabación. Vuelve a grabar.",
   "392ddd7038b5cc2b": "Preparando",
@@ -11074,6 +11070,9 @@
   "1198db7616284396": "Maximizar página",
   "f85063dff043ecce": ["Dirección ", ["url"], ". Mostrar los controles del navegador"],
   "759063e5a35ff2bc": "Aquí Firefox solo abre direcciones https públicas.",
+  "58ab9b2b2a648273": "Lo último que introdujiste no llegó",
+  "4e93b17acb308619": "Revisa la página antes de cambiar quién la ve.",
+  "f47e9d725bc53650": "No se pudo cambiar quién ve esta página",
   "c2e9b932ea44799a": "Salir de imagen en imagen",
   "ae2afe28c1d8d481": "Imagen en imagen",
   "04b84c7632d2dfbf": "El acceso a las pestañas remotas está desactivado en este dispositivo. Actívalo en Fleet, en Nostreka en un ordenador.",
@@ -11081,6 +11080,7 @@
   "ddab7def7e82652a": "No se pudo volver a abrir esta página. Pide al agente que la abra.",
   "e4862932bd4cba7b": "Esta pestaña remota ha caducado. Los cambios sin guardar se han perdido.",
   "8c3cd5db1f9c4a7f": "Abrir de nuevo",
+  "b487d60970e472c9": "No se pudo volver a abrir esta página. Abre su dirección en una nueva pestaña remota.",
   "99bbdd090646d035": ["Actualiza Nostreka AI en ", ["environment"]],
   "cbf4a75147347ac8": [
     ["environment"],
@@ -11118,6 +11118,9 @@
   "f92b9f76b9de7ae7": "Mantener la sesión aquí",
   "6b9c9bbc353baaf0": "La página se volverá a abrir. Inicia sesión después.",
   "0539da61bb727234": "Oculta para los agentes y tus otros dispositivos hasta que vuelvas a compartirla.",
+  "69360779b2076ceb": "Ningún agente ve esta página.",
+  "d249db4889a2192d": ["El agente de «", ["title"], "» ve esta página."],
+  "23d13b7a5726c395": "Un agente ve esta página.",
   "cbb3fbd8255bea0e": "Cuando inicies sesión aquí, la sesión se mantendrá. Todos los ayudantes de Tet pueden usar las sesiones guardadas aquí.",
   "5a308a251464eee3": "Cuando inicies sesión aquí, la sesión se mantendrá.",
   "3b1044cd62b5b6bd": "Pestañas remotas",
@@ -12096,6 +12099,10 @@
   "82d19e72f239570e": "No hay hilos coincidentes",
   "bff2cac3aec08574": "Descargando…",
   "3be681be08fcd8d6": "Extrayendo…",
+  "bb13948928f4ce11": "Instalando…",
+  "95643d8ffeb9d137": "No se pudo completar la configuración. Inténtalo de nuevo.",
+  "4dc27e388058c44a": "No se pudo actualizar. Comprueba la conexión y los permisos en este equipo y vuelve a intentarlo.",
+  "9d63d2fc8b5ee1ba": "No se pudo modificar la instalación. Comprueba la conexión y vuelve a intentarlo.",
   "e53efea34895f488": "Actualización lista",
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "4f1901f7adefdb79": "Versión no oficial de T3 Code sin afiliación con T3 Tools, Inc.",
@@ -12178,13 +12185,20 @@
   "0bf62ec4a057e34d": "No se pudo iniciar sesión",
   "7e1e026894312597": "Actualizar proveedores automáticamente",
   "783bc75769839629": "Añadir cuenta",
+  "992594e39d6d47b6": "Cuenta añadida. Vuelve a comprobarlo para iniciar sesión.",
   "86a99c2fdac34df7": "Gestionar",
   "13ff73fc5b7c3003": "Eliminar cuenta",
+  "2314f4c6abd0aae6": "Estos hilos necesitarán otra cuenta. Su historial se conservará en este equipo.",
+  "da1317db4c02aec6": "Ningún hilo usa esta cuenta actualmente.",
   "6c9707a68c48885c": "Gestionado por la aplicación",
+  "0984f7816ccada35": "Claude Code necesita su SDK. Ejecuta este comando en el equipo seleccionado y reinicia Nostreka AI en él.",
   "a26d250ec9f8418a": "Instalación cancelada.",
   "85c39a6b8c168241": "Cancelar instalación",
   "00170ec99e166656": "Instalar",
   "7c16da895b8f6c2a": "Actualizar",
+  "6f15490e4dbafc8b": "Actualiza la CLI en este equipo y vuelve a comprobarlo.",
+  "7a418461f6a26bad": "Instala la CLI del proveedor en este equipo, añádela a PATH y vuelve a comprobarlo.",
+  "52975a2cb2949d1c": "Guía de configuración",
   "e609b94b4bf4bc47": "Documentación",
   "c8f1a564df775b96": "Cambiar nombre",
   "ef7038eacbf0bbee": "Codex",
@@ -12231,6 +12245,7 @@
   "58a156c1496c6584": "Se pueden eliminar archivos sin seguimiento. Esta acción no se puede deshacer.",
   "916cac37cfe13e64": "Esta acción no se puede deshacer.",
   "81fbb3078984a73a": "Limpiar",
+  "336f3e4dfce42b58": "Espacio utilizado",
   "9672487a555c8e95": "Limpieza",
   "470b1648c2fd3a6c": "Días de conservación, de 1 a 3650. Deja el campo en blanco para conservar todo.",
   "09455044f7e3a762": "También se aplican reglas de worktree personalizadas.",
@@ -12242,6 +12257,7 @@
   "684441f8c1d28620": "Este mensaje ya no está. Actualiza la lista.",
   "c6240c30d0fd9381": "Puede contener datos privados.",
   "f14cd9535540d9fa": "Ocultar el mensaje",
+  "1ff1bd0672286bca": ["al menos ", ["size"]],
   "66029954dc3532cb": "Servidores MCP",
   "e204c3da275a1c76": "No se encontraron servidores.",
   "23ae81e3594df333": "Errores de inicio",
@@ -12561,6 +12577,9 @@
   "59d1d5892fa0fffc": "Selecciona menos líneas para no superar el límite de contexto.",
   "35deec95da214069": "Abriendo terminal…",
   "31a015355ca74dc7": "Hilo no disponible",
+  "2a40973d2d7d75a7": "El ordenador con su hilo está sin conexión.",
+  "bc927b6a48420d6a": "Actualiza Browser para abrir tus propias pestañas en él.",
+  "5dbdeefd76af81cf": "No hay pestañas remotas abiertas. Abre una página aquí y continúa en otro dispositivo.",
   "06f2a471c549be90": "Esta ruta de terminal necesita un hilo y un espacio de trabajo activos.",
   "92f2abd803e5398b": "Adjuntar salida",
   "1f0617ea7c1c6041": "Adjuntar la salida visible",
@@ -12985,6 +13004,7 @@
   "4409a0724b5312d6": "No se pudo copiar el contexto",
   "980ec2f26bf88a09": "Prueba a copiar este contexto de nuevo.",
   "0cd2f28e806054ac": "Copiar skill",
+  "a2f2da90e46f34b6": "Abrir en una pestaña remota",
   "173bb3a942561a0e": "Sesión nueva",
   "e068ab7312d3a55a": "Traspaso de contexto pendiente",
   "0eacc25529bfcee6": "Cargando actividad omitida…",
@@ -13130,9 +13150,43 @@
   "54749e4dbf685fcb": "Reconectando…",
   "4676bbf3b4eb765c": "Actualiza Connect para ver las pestañas remotas en este dispositivo.",
   "d161ddac189f8c0c": "Inicia sesión en Nostreka para ver las pestañas remotas.",
+  "7144f2d97649fbca": "Cómo configurar Browser",
+  "e0afd40dc6f47174": "Las pestañas remotas funcionan en Browser, en un ordenador que permanece encendido. Puedes abrir una página aquí y continuar en otro dispositivo.",
   "09fd625ce8a91a1a": "Actualiza Browser para ver sus pestañas.",
   "adbf2760200e0f68": "No hay pestañas remotas abiertas.",
+  "8c5eaf369c681ced": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pestaña abierta"],
+        "other": [["count"], " pestañas abiertas"]
+      }
+    ]
+  ],
+  "4e964de7797aa46c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " te espera"],
+        "other": [["count"], " te esperan"]
+      }
+    ]
+  ],
+  "26879096bc6d9662": "Buscar pestañas remotas",
+  "cd3da2524aed2cd8": "El agente aún no ve esta página",
+  "f2d750fb468ca3b1": "La página está abierta. Elige «Invitar a un agente» encima de ella para volver a intentarlo.",
+  "47adcba438a65644": "Dirección de la nueva pestaña remota",
+  "f18fcfbcc5dd6368": "Abrir una dirección web",
+  "e544353b2d8a5979": "Abriendo…",
+  "c93123f149f328ae": "Abrir",
+  "c97ee670c542b60f": "El agente de este hilo ve la página",
+  "8a205e36371c4c68": "Las pestañas remotas solo abren direcciones https públicas.",
+  "8f15e689dacbad04": "No se pudo abrir la página. Inténtalo de nuevo.",
+  "3f4634219cfbf03c": "Un agente te espera aquí",
   "1f2fe024daded86a": "Página privada",
+  "af4c8d786e76f11e": "Solo tú",
   "20973d6691a119af": "Reintentando la conexión…",
   "fc316c5cb7f4a88f": ["No se pudo conectar con ", ["environmentLabel"], ": ", ["connectionError"]],
   "a30f05c0c2a88f23": ["No se pudo conectar con ", ["environmentLabel"]],
@@ -13369,73 +13423,6 @@
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
   "25c7d7571a5d3ccf": "No permitir",
-  "ab1e5c251a7e98be": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, queda un ",
-    ["timeLeft"],
-    "% de la ventana"
-  ],
-  "94cdb67e3a37baf6": "Mostrar detalles de la cuenta",
-  "4dc2eff55b627972": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Ocultar el correo de la cuenta",
   "9028c87074e02483": "Mostrar el correo de la cuenta",
   "ef6f24ec951d5f6b": [
@@ -13444,14 +13431,6 @@
       "v": "v"
     },
     " no pudo actualizar los límites. Se muestran los últimos valores conocidos."
-  ],
-  "3ef5c308620f2dd2": [
-    "Queda un ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "%"
   ],
   "1d5449700a1a967e": [
     "Se restablece",
@@ -13468,14 +13447,6 @@
       "v": "v"
     },
     "% a estas alturas"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Restaura un ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% del total"
   ],
   "427c46cf712e8cb6": "Créditos de restablecimiento",
   "79846f578813afa9": "Ocultar la etiqueta de la cuenta",
@@ -14248,64 +14219,6 @@
     },
     "% usado"
   ],
-  "38d68ba0b865e92e": ["Segmento ", ["index"], ", ", ["account"], ", ", ["used"], " % usado"],
-  "97ae0f5d60afd341": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, queda un ",
-    ["timeLeft"],
-    "% de la ventana"
-  ],
-  "9bf9b364249a5911": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "mostrar uso consumido",
   "772245fdd12318ab": "barras de uso",
   "71c594e13438765f": "dirección de barra",
@@ -14620,6 +14533,8 @@
   "524eb5c3904fdee3": "Space para este hilo",
   "a1d2fccb044ee054": "Elige un Space",
   "bb3d45845cb2f870": "Personal",
+  "7bb47a46f547fa66": ["El agente verá tu página de ", ["site"], "."],
+  "8ea9c39bcf82ec66": "El agente verá tu pestaña remota.",
   "bc6d7c6f8a892c2c": "Ordenador",
   "a2171ca41225cb7f": "Habilidad propuesta",
   "488918dcb8fe1f16": "Regla propuesta",
@@ -14649,6 +14564,8 @@
   "b4571f308f46ed49": "Las entradas han cambiado. Revisa la versión actual.",
   "1b906b2cf4fbeeca": "No se pudo empezar en este Space",
   "5d0fbde1c923801f": "Tet no confirmó el Space. Tu borrador sigue aquí.",
+  "b6e333c108204368": "El agente no puede ver tu pestaña remota",
+  "b4c3c451a64ef274": "Tu borrador sigue aquí. Envíalo de nuevo para empezar sin la pestaña.",
   "04dabc257b87d035": [
     "Cuando la app se conecta a un ordenador mediante ",
     ["product"],
@@ -14711,6 +14628,9 @@
   "c33c68a0657ac0f2": "Pone este texto en tu mensaje",
   "658c1f27d6120ed9": "No se pudo confirmar la acción. Inténtalo de nuevo.",
   "c9b52596d9e065c0": "Omitir",
+  "185fddc08fd0eba7": "Invitar a un agente",
+  "4b6686fb34647b6a": "El agente del hilo que elijas ve esta página hasta que dejes de compartirla. Puede usarla cuando cedas el control. No recibe ninguna de tus otras pestañas.",
+  "ab7463cf5fa24530": "Ningún hilo está en un ordenador conectado que pueda usar pestañas remotas.",
   "b2213dfd190277fd": "Sesiones guardadas",
   "0c24fbbb77c00e70": "Cerrar sesión",
   "4f1c5a928c603dae": "Cerrar sesión en todos",
@@ -14805,7 +14725,6 @@
   "449d7c48b8113f6a": "Hoy",
   "481c4287ed5320ed": "Ayer",
   "4ad878e8511ebf78": "Hilo privado",
-  "7360d36643ddb822": "Esta página no se puede abrir ahora porque su ordenador no está disponible.",
   "4aade0e144617518": "Navegador",
   "58ed033cca5d7eb0": "De",
   "31391221849533b5": "Para",
@@ -15020,6 +14939,9 @@
   "41ad76750e13df11": "Token",
   "5cbd706e8641329c": "Tomar la página",
   "602dd7f32cb72792": "Devolver",
+  "d98bd1084e6b0bfc": "Ningún agente verá ya la página. Seguirá abierta.",
+  "afc61de5b5c8e66b": "Terminar inicio de sesión privado",
+  "464d89992ceb83c5": "Oculta para tus otros dispositivos hasta que termines el inicio de sesión privado.",
   "dec7083e0530aea9": "Devolver al agente",
   "868131885eb5ea89": "Devolver al ayudante",
   "f431f4c0b7d10cd0": "La página vuelve a ser tuya.",
@@ -15073,6 +14995,7 @@
   "6ff11aa2c25e093a": "Espera a que termine la conversación antes de moverla.",
   "b3890d3cce275034": ["Comandos en segundo plano (", ["count"], ")"],
   "2a8a775041a05483": "Marcar como leído",
+  "f514d666b2f4de07": "Nueva pestaña remota",
   "03f87597b7c94633": "Mover a…",
   "151baa0070a01896": "Espera a que termine el turno",
   "c1e4445bd9ff0bbf": "Espera a que terminen sus subagentes",
@@ -15705,5 +15628,11 @@
   "0d16d32734e939b4": "Define un objetivo en el que trabajar",
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
-  "a1629abf1d5337bc": ["Contexto: ", ["usage"]]
+  "a1629abf1d5337bc": ["Contexto: ", ["usage"]],
+  "9cdef6d684681d39": "Mes",
+  "faade500ee5a915f": "Lectura desactualizada",
+  "f1d4ff69c36c28e2": "Actualiza Nostreka AI en este ordenador para ver todos los límites.",
+  "6e109210f54cbee7": "Sin lectura",
+  "4b8560b4d78dbb4a": ["Queda un ", ["remaining"], "%"],
+  "b8e5660e06e9dc86": ["Se restablece ", ["time"]]
 }
