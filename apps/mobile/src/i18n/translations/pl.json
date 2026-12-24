@@ -13669,14 +13669,7 @@
     ]
   ],
   "bbeda6dc03ed8585": "Brak odczytu",
-  "92fc0bb1371db230": [
-    "Odczyt ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " temu"
-  ],
+  "99fe6ef5b7d8906f": ["Odczyt ", ["time"], " temu"],
   "5d3da5cb08b16c80": ["Nie udało się załadować wyjścia: ", ["error"]],
   "e9f53146af220eef": "Połącz, aby wchodzić w interakcję",
   "46825d7858411a48": ["Nie można uzyskać dostępu do ", ["label"], " z tego urządzenia"],
@@ -14041,6 +14034,41 @@
   "5576fbfe6ee82d77": "Ładowanie wątków…",
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątku",
   "de4527462589ccca": ["Brak wątków w ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Zgłoszenia zmian",
+        "mr": "Merge requesty",
+        "other": "Pull requesty"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " otwarty"],
+        "few": [["open"], " otwarte"],
+        "many": [["open"], " otwartych"],
+        "other": [["open"], " otwartego"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " powiązany"],
+        "few": [["linked"], " powiązane"],
+        "many": [["linked"], " powiązanych"],
+        "other": [["linked"], " powiązanego"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Nie udało się odświeżyć.",
   "6e1d3d2b5e3d9495": "Nie udało się odświeżyć części wyników.",
   "660cc8dae49b790d": "Nie udało się wysłać wiadomości z kolejki",
   "5d10a3131a8d5949": "Automatyzacja",

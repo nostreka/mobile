@@ -12664,14 +12664,7 @@
     ]
   ],
   "bbeda6dc03ed8585": "Noch nicht abgerufen",
-  "92fc0bb1371db230": [
-    "Vor ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " abgerufen"
-  ],
+  "99fe6ef5b7d8906f": ["Vor ", ["time"], " abgerufen"],
   "5d3da5cb08b16c80": ["Ausgabe konnte nicht geladen werden: ", ["error"]],
   "e9f53146af220eef": "Verbinden, um zu interagieren",
   "46825d7858411a48": [["label"], " ist von diesem Gerät aus nicht erreichbar"],
@@ -13034,6 +13027,37 @@
   "5576fbfe6ee82d77": "Threads werden geladen…",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "de4527462589ccca": ["Keine Threads in ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfragen",
+        "mr": "Merge Requests",
+        "other": "Pull Requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " offen"],
+        "other": [["open"], " offen"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " verknüpft"],
+        "other": [["linked"], " verknüpft"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Aktualisieren fehlgeschlagen.",
   "6e1d3d2b5e3d9495": "Einige Ergebnisse konnten nicht aktualisiert werden.",
   "660cc8dae49b790d": "Eingereihte Nachricht konnte nicht gesendet werden",
   "5d10a3131a8d5949": "Automatisierung",

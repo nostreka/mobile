@@ -1,6 +1,6 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT, select } from "gt-react-native";
+import { useGT, part, plural, select } from "gt-react-native";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { useMemo } from "react";
 import { View } from "react-native";
@@ -48,9 +48,9 @@ export function ThreadPullRequestsSheet(
   const title = gt`${select(
     { term },
     {
-      mr: "Linked merge requests",
-      cr: "Linked change requests",
-      other: "Linked pull requests",
+      mr: "Merge requests",
+      cr: "Change requests",
+      other: "Pull requests",
     },
   )}`;
 
@@ -83,10 +83,26 @@ export function ThreadPullRequestsSheet(
         ListHeaderComponent={
           lines.length > 0 ? (
             <Text className="px-4 pt-2 pb-1 text-xs text-foreground-muted">
-              {gt`${{ open: openCount }} open · ${{ linked: lines.length }} linked`}
+              {gt`${plural(
+                { open: openCount },
+                {
+                  one: part`${{ open: openCount }} open`,
+                  other: part`${{ open: openCount }} open`,
+                },
+              )} · ${plural(
+                { linked: lines.length },
+                {
+                  one: part`${{ linked: lines.length }} linked`,
+                  other: part`${{ linked: lines.length }} linked`,
+                },
+              )}`}
               {failed ? (
                 <Text className="text-xs text-warning-foreground">
-                  {` · ${gt`Some results couldn’t be refreshed.`}`}
+                  {` · ${
+                    failed === "all"
+                      ? gt`Couldn’t refresh.`
+                      : gt`Some results couldn’t be refreshed.`
+                  }`}
                 </Text>
               ) : null}
             </Text>

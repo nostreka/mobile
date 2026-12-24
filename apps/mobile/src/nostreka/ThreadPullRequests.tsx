@@ -2,11 +2,10 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { linkedPullRequestMenuTitle } from "@t3tools/client-runtime/thread-pull-requests";
-import {
-  ProjectId,
-  type EnvironmentId,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
+import type {
+  EnvironmentId,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
@@ -24,28 +23,23 @@ import { useLandscapeColors } from "./Landscape";
 import {
   hasPullRequestConflict,
   needsAttention,
+  ownsComputer,
+  pullRequestQuestion,
   shownPullRequests,
   worstFirst,
 } from "./pullRequests";
 
-/** Whether the computer belongs to someone else, as it says itself. */
-const guestAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) => {
-    const people = get(serverEnvironment.people({ environmentId, input: {} }));
-    return (
-      AsyncResult.isSuccess(people) &&
-      people.value.selfSubject !== people.value.environmentOwnerSubject
-    );
-  }),
+const ownerAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => ownsComputer(get(serverEnvironment.people({ environmentId, input: {} })))),
 );
-const notGuestAtom = Atom.make(false);
+const nobodyAtom = Atom.make(false);
 
 function useShownPullRequests(thread: EnvironmentThreadShell) {
   // Most threads have none, and then nobody needs to be asked.
-  const guest = useAtomValue(
-    thread.pullRequests?.length ? guestAtom(thread.environmentId) : notGuestAtom,
+  const owner = useAtomValue(
+    thread.pullRequests?.length ? ownerAtom(thread.environmentId) : nobodyAtom,
   );
-  return useReconciledThreadPullRequests(thread.environmentId, shownPullRequests(thread, guest));
+  return useReconciledThreadPullRequests(thread.environmentId, shownPullRequests(thread, owner));
 }
 
 /** What the desktop writes next to a pull request: its state, a conflict and its checks. */
@@ -78,32 +72,25 @@ export function useRefreshPullRequests(thread: EnvironmentThreadShell | null) {
     reportDefect: false,
   });
   const [refreshing, setRefreshing] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"some" | "all" | null>(null);
   const refresh = async (links: ReadonlyArray<ThreadPullRequestLink>, manual: boolean) => {
     if (thread === null) return;
     const { environmentId } = thread;
     // Without a connection the query hands back its saved answer, which nobody has just read.
     const computer = registry.get(environmentPresentations.presentationAtom(environmentId));
-    if (computer?.connection.phase !== "connected") return setFailed(true);
+    if (computer?.connection.phase !== "connected") return setFailed("all");
     setRefreshing(true);
     const answers = await Promise.all(
       links.map(async (link) => {
         if (!manual && link.snapshot?.state === "merged") return true;
-        const { host, repository, number } = link;
         const result = await read({
           environmentId,
-          input: {
-            // The computer's own name for a thread without a project.
-            projectId: thread.projectId ?? ProjectId.make("seszat:host-pull-requests"),
-            host,
-            repository,
-            number,
-          },
+          input: pullRequestQuestion(link, thread.projectId),
         });
         return AsyncResult.isSuccess(result);
       }),
     );
-    setFailed(answers.includes(false));
+    setFailed(!answers.includes(false) ? null : answers.includes(true) ? "some" : "all");
     setRefreshing(false);
   };
   return { refreshing, failed, refresh };

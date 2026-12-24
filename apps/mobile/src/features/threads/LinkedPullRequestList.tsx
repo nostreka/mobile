@@ -7,7 +7,7 @@ import {
   threadPullRequestKeyOf,
   type PullRequestListLine,
 } from "@t3tools/client-runtime/thread-pull-requests";
-import { T, Var, useGT, useMessages, select, part, plural } from "gt-react-native";
+import { useGT, useMessages, select, part, plural } from "gt-react-native";
 import { memo, useMemo } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
@@ -16,7 +16,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
-import { RelativeTime } from "../../components/RelativeTime";
+import { useRelativeTime } from "../../components/RelativeTime";
 import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
 import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
@@ -84,6 +84,13 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           messages,
         )
       : null;
+  const readTime = useRelativeTime(snapshot?.syncedAt ?? "");
+  const read =
+    snapshot === null
+      ? gt`Not read yet`
+      : gt({
+          context: "when the state of a pull request was last read",
+        })`Read ${{ time: readTime }} ago`;
   const watching = open && link.watch !== undefined;
   const additions = snapshot?.additions ?? 0;
   const deletions = snapshot?.deletions ?? 0;
@@ -129,6 +136,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
               ? gt`checks failing`
               : gt`checks pending`,
         review?.accessibleLabel,
+        read,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -228,19 +236,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           >
             {statusText(snapshot)}
           </Text>
-          <Text className="text-xs tabular-nums text-foreground-tertiary">
-            {snapshot === null ? (
-              gt`Not read yet`
-            ) : (
-              <T context="when the state of a pull request was last read">
-                Read{" "}
-                <Var>
-                  <RelativeTime timestamp={snapshot.syncedAt} />
-                </Var>{" "}
-                ago
-              </T>
-            )}
-          </Text>
+          <Text className="text-xs tabular-nums text-foreground-tertiary">{read}</Text>
         </View>
       </View>
     </Pressable>

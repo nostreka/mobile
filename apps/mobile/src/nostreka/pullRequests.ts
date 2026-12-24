@@ -2,7 +2,15 @@
 // State rules and order adapted from nostreka/nostreka@a22f1104
 // (client/pull-requests.mjs and client/view/pull-requests.jsx).
 import type { PullRequestListLine } from "@t3tools/client-runtime/thread-pull-requests";
-import type { ThreadPullRequestLink, ThreadPullRequestSnapshot } from "@t3tools/contracts";
+import {
+  ProjectId,
+  type EnvironmentPeople,
+  type PullRequestRef,
+  type ThreadPullRequestLink,
+  type ThreadPullRequestSnapshot,
+} from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import { AsyncResult } from "effect/reactivity";
 
 type Link = Pick<ThreadPullRequestLink, "snapshot">;
 
@@ -44,15 +52,38 @@ export function worstLinesFirst(
   return [...lines].sort((a, b) => chains.get(a.chainKey)! - chains.get(b.chainKey)!);
 }
 
+/** What to ask a computer about one link. */
+export function pullRequestQuestion(
+  { host, repository, number }: Pick<ThreadPullRequestLink, "host" | "repository" | "number">,
+  projectId: ProjectId | null,
+): PullRequestRef {
+  return {
+    // The computer's own name for a thread without a project.
+    projectId: projectId ?? ProjectId.make("seszat:host-pull-requests"),
+    host,
+    repository,
+    number,
+    // Otherwise the computer repeats the last answer it holds, however old.
+    allowStale: false,
+  };
+}
+
+/** Only the owner sees them. While nobody knows whose computer it is, they stay hidden. */
+export const ownsComputer = (people: AsyncResult.AsyncResult<EnvironmentPeople, unknown>) =>
+  Option.exists(
+    AsyncResult.value(people),
+    ({ selfSubject, environmentOwnerSubject }) => selfSubject === environmentOwnerSubject,
+  );
+
 /** The links to show. Someone else's thread and Tet's conversation have none. */
 export function shownPullRequests(
   thread: {
     readonly ownerSubject?: string | null | undefined;
     readonly pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
   },
-  guest: boolean,
+  owner: boolean,
 ): ReadonlyArray<ThreadPullRequestLink> {
-  if (guest || thread.ownerSubject) return NONE;
+  if (!owner || thread.ownerSubject) return NONE;
   const shown = thread.pullRequests?.filter(
     (link) => link.source !== "stack-dismissed" && /^https?:\/\//i.test(link.url),
   );

@@ -7,6 +7,7 @@ import {
   withI18nMessage,
 } from "../errors/translatable.ts";
 import {
+  EnvironmentPeople,
   type DesktopUpdateChannel,
   type EnvironmentId,
   type ProjectId,
@@ -1645,6 +1646,10 @@ export function createServerEnvironmentAtoms<R, E>(
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:people",
       tag: WS_METHODS.peopleGet,
+      // Saved with the environment, so a guest stays a guest offline and at a cold start. Without
+      // an idle copy, the next account on this device never sees the last one's answer.
+      persistence: persistQuery(EnvironmentPeople),
+      idleTtlMs: 0,
     }),
     hostResources: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:server:host-resources",

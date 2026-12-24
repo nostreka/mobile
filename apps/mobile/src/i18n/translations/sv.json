@@ -12529,14 +12529,7 @@
     ]
   ],
   "bbeda6dc03ed8585": "Inte läst än",
-  "92fc0bb1371db230": [
-    "Läst för ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " sedan"
-  ],
+  "99fe6ef5b7d8906f": ["Läst för ", ["time"], " sedan"],
   "5d3da5cb08b16c80": ["Kunde inte läsa in utdata: ", ["error"]],
   "e9f53146af220eef": "Anslut för att interagera",
   "46825d7858411a48": [["label"], " kan inte nås från den här enheten"],
@@ -12880,6 +12873,37 @@
   "5576fbfe6ee82d77": "Läser in trådar…",
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
   "de4527462589ccca": ["Inga trådar i ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Ändringsbegäranden",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " öppen"],
+        "other": [["open"], " öppna"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " länkad"],
+        "other": [["linked"], " länkade"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Kunde inte uppdatera.",
   "6e1d3d2b5e3d9495": "Vissa resultat kunde inte uppdateras.",
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "5d10a3131a8d5949": "Automatisering",

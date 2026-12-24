@@ -12444,16 +12444,7 @@
     ]
   ],
   "bbeda6dc03ed8585": "Not read yet",
-  "92fc0bb1371db230": [
-    "Read",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "ago"
-  ],
+  "99fe6ef5b7d8906f": ["Read ", ["time"], " ago"],
   "5d3da5cb08b16c80": ["Couldn't load output: ", ["error"]],
   "e9f53146af220eef": "Connect to interact",
   "46825d7858411a48": [["label"], " is not reachable from this device"],
@@ -12791,6 +12782,37 @@
   "5576fbfe6ee82d77": "Loading threads…",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "de4527462589ccca": ["No threads in ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change requests",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " open"],
+        "other": [["open"], " open"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " linked"],
+        "other": [["linked"], " linked"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Couldn’t refresh.",
   "6e1d3d2b5e3d9495": "Some results couldn’t be refreshed.",
   "660cc8dae49b790d": "Could not send queued message",
   "5d10a3131a8d5949": "Automation",

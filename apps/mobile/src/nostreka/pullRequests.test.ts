@@ -2,7 +2,17 @@ import { reconcileThreadPullRequestSnapshots } from "@t3tools/client-runtime/sta
 import type { PullRequestListLine } from "@t3tools/client-runtime/thread-pull-requests";
 import type { ThreadPullRequestLink, ThreadPullRequestSnapshot } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { needsAttention, shownPullRequests, worstFirst, worstLinesFirst } from "./pullRequests";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
+import { AsyncResult } from "effect/reactivity";
+import {
+  needsAttention,
+  ownsComputer,
+  pullRequestQuestion,
+  shownPullRequests,
+  worstFirst,
+  worstLinesFirst,
+} from "./pullRequests";
 
 const READ = "2026-01-01T12:00:00.000Z";
 function link(
@@ -61,10 +71,34 @@ it("shows none to a guest, in someone else's thread, or for a dismissed or unsaf
     link(2, {}, { source: "stack-dismissed" }),
     link(3, {}, { url: "javascript:alert(1)" }),
   ];
-  expect(numbers(shownPullRequests({ pullRequests }, false))).toEqual([1]);
-  expect(shownPullRequests({ pullRequests }, true)).toEqual([]);
-  expect(shownPullRequests({ pullRequests, ownerSubject: "someone" }, false)).toEqual([]);
-  expect(shownPullRequests({}, false)).toEqual([]);
+  expect(numbers(shownPullRequests({ pullRequests }, true))).toEqual([1]);
+  expect(shownPullRequests({ pullRequests }, false)).toEqual([]);
+  expect(shownPullRequests({ pullRequests, ownerSubject: "someone" }, true)).toEqual([]);
+  expect(shownPullRequests({}, true)).toEqual([]);
+});
+
+it("treats a computer as someone else's until it is known to be the person's own", () => {
+  const people = (selfSubject: string) =>
+    AsyncResult.success({ selfSubject, environmentOwnerSubject: "owner" });
+  expect(ownsComputer(AsyncResult.initial(true))).toBe(false);
+  expect(ownsComputer(AsyncResult.failure(Cause.fail("offline")))).toBe(false);
+  expect(ownsComputer(people("guest"))).toBe(false);
+  expect(ownsComputer(people("owner"))).toBe(true);
+  // A lost connection keeps the last answer.
+  const lost = AsyncResult.failure(Cause.fail("offline"), {
+    previousSuccess: Option.some(people("owner")),
+  });
+  expect(ownsComputer(lost)).toBe(true);
+});
+
+it("asks for the current state, not for the computer's last answer", () => {
+  expect(pullRequestQuestion(link(1), null)).toEqual({
+    projectId: "seszat:host-pull-requests",
+    host: "forge.example",
+    repository: "a/b",
+    number: 1,
+    allowStale: false,
+  });
 });
 
 it("keeps the later read when checks finish, and never brings back an older failure", () => {

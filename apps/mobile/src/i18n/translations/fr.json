@@ -12688,13 +12688,7 @@
     ]
   ],
   "bbeda6dc03ed8585": "Pas encore lue",
-  "92fc0bb1371db230": [
-    "Lue il y a ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "99fe6ef5b7d8906f": ["Lue il y a ", ["time"]],
   "5d3da5cb08b16c80": ["Impossible de charger la sortie : ", ["error"]],
   "e9f53146af220eef": "Se connecter pour interagir",
   "46825d7858411a48": [["label"], " n’est pas accessible depuis cet appareil"],
@@ -13038,6 +13032,37 @@
   "5576fbfe6ee82d77": "Chargement des fils…",
   "234faf7d865dd9e7": "Impossible de rechercher dans les messages des fils",
   "de4527462589ccca": ["Aucun fil dans ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Demandes de modification",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " ouverte"],
+        "other": [["open"], " ouvertes"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " associée"],
+        "other": [["linked"], " associées"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Impossible d’actualiser.",
   "6e1d3d2b5e3d9495": "Certains résultats n’ont pas pu être actualisés.",
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
   "5d10a3131a8d5949": "Automatisation",
