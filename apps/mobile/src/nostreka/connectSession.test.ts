@@ -29,6 +29,7 @@ import {
   type SecureProfileStore,
 } from "./connectSession";
 import { ComputerManagement } from "./computerManagement";
+import { createProviderAccount, providerForAuth } from "./providerAccounts";
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
 import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
@@ -614,6 +615,76 @@ it("proves one channel only and keeps reads available after the fixed provider d
     clock.mockRestore();
     panel.close();
   }
+});
+
+async function providerPanel(reply: (method: string, input: { refresh?: boolean }) => unknown) {
+  const channel = makeFakeHelloChannel({});
+  channel.send = async (message) => {
+    const { id, method, input } = message as {
+      id: number;
+      method: string;
+      input: { refresh?: boolean };
+    };
+    const value =
+      method === "capabilities"
+        ? { methods: ["listProviders", "createProviderInstance"], challenge: "nonce" }
+        : await reply(method, input);
+    channel.onmessage?.({ id, value });
+  };
+  const panel = new ComputerManagement(channel);
+  await panel.start();
+  return panel;
+}
+
+it("offers a replacement ACP link only on retry, still checking the original account", async () => {
+  let step = "initial";
+  const panel = await providerPanel((_, input) => {
+    if (!step && input.refresh) step = "renewed";
+    return [
+      {
+        instanceId: "agent",
+        driver: "acpRegistry",
+        enabled: true,
+        auth: {
+          action: step ? { elicitationId: step, url: `https://${step}.example.org/` } : undefined,
+        },
+      },
+    ];
+  });
+  const [original] = await panel.request("listProviders", {});
+  step = "replacement";
+  expect(await providerForAuth(panel, original!, false)).toBeUndefined();
+  const retry = await providerForAuth(panel, original!, true);
+  expect(retry?.auth.action?.url).toBe("https://replacement.example.org/");
+  expect(
+    await providerForAuth(
+      panel,
+      { ...original!, instanceId: ProviderInstanceId.make("other") },
+      true,
+    ),
+  ).toBeUndefined();
+  step = "";
+  const [expired] = await panel.request("listProviders", {});
+  expect((await providerForAuth(panel, expired!, true))?.auth.action?.elicitationId).toBe(
+    "renewed",
+  );
+  panel.close();
+});
+
+it("reloads an account created after dismissal without returning it for automatic sign-in", async () => {
+  const created = Promise.withResolvers<{ instanceId: string }>();
+  const input = { driver: "codex", displayName: "Work" } as const;
+  const panel = await providerPanel((method) =>
+    method === "createProviderInstance" ? created.promise : [{ ...input, instanceId: "new" }],
+  );
+  let open = true;
+  const reload = vi.fn();
+  const result = createProviderAccount(panel, input, reload, () => open);
+  open = false;
+  created.resolve({ instanceId: "new" });
+  expect(await result).toBeUndefined();
+  expect(reload).toHaveBeenCalledOnce();
+  panel.close();
 });
 
 it("locks an empty Fleet and allows a fresh unlock without saving a partial profile", async () => {

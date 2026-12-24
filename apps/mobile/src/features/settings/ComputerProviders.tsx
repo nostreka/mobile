@@ -4,8 +4,8 @@ import type {
   ProviderAuthState,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { View } from "react-native";
+import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { View, type ViewInstance } from "react-native";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText } from "../../components/ui/AppText";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -13,9 +13,15 @@ import { ListActionRow as Action } from "../../components/ui/ListActionRow";
 import { Progress } from "../../components/ui/Progress";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComputerManagement, ManagedProvider } from "../../nostreka/computerManagement";
+import {
+  createProviderAccount,
+  linkDeadline,
+  providerForAuth,
+} from "../../nostreka/providerAccounts";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
+  ComputerPageScroll,
   Field,
   LinkRow,
   Waiting,
@@ -72,7 +78,18 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
   const [adding, add] = useState(false);
   const [login, setLogin] = useState<ManagedProvider>();
   const [action, setAction] = useState<ManagedProvider>();
-  const pollUpdates = query.data?.providers.some(updating) && !login && !action;
+  const scroll = use(ComputerPageScroll);
+  const addedRow = useRef<ViewInstance>(null);
+  const added = useRef<string | undefined>(undefined);
+  const [lastLink, setLastLink] = useState<{ instanceId: string; expired: boolean }>();
+  const [updates, setUpdates] = useState(0);
+  const update = async ({ driver, instanceId }: ManagedProvider) => {
+    setUpdates((count) => count + 1);
+    await panel
+      .request("server.updateProvider", { provider: driver, instanceId })
+      .finally(() => setUpdates((count) => count - 1));
+  };
+  const pollUpdates = (updates > 0 || query.data?.providers.some(updating)) && !login && !action;
   const refreshProviders = useEffectEvent(() => {
     if (!query.refreshing) query.reload();
   });
@@ -83,29 +100,54 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
     return () => clearInterval(timer);
   }, [pollUpdates]);
   useSignInInterruption(panel, !!login || !!action, onInterrupted);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an ACP approval link cannot remain active past the owner's deadline
-  useEffect(() => {
-    if (!action) return;
-    const timer = setTimeout(
-      () => setAction(undefined),
-      Math.max(0, panel.criticalUntil - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [action, panel]);
+  const closeAction = (row: ManagedProvider, timedOut = false) => {
+    setAction(undefined);
+    setLastLink({ instanceId: row.instanceId, expired: timedOut });
+    query.reload();
+  };
   const provider = query.data?.providers.find((p) => p.instanceId === selected);
+  const expiring =
+    action ??
+    (provider?.auth.action && !login && !(lastLink?.instanceId === selected && lastLink?.expired)
+      ? provider
+      : undefined);
+  const expireAction = useEffectEvent((row: ManagedProvider) => closeAction(row, true));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the ACP link and the owner's confirmation have separate deadlines
+  useEffect(() => {
+    if (!expiring) return;
+    const deadline = Math.min(linkDeadline(expiring), action ? panel.criticalUntil : Infinity);
+    if (!Number.isFinite(deadline)) return;
+    const timer = setTimeout(() => expireAction(expiring), Math.max(0, deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expiring, action, panel]);
+  const visibleId = login || action ? undefined : provider?.instanceId;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- position the new account once its details are laid out, including on return from sign-in
+  useLayoutEffect(() => {
+    if (selected !== added.current) added.current = undefined;
+    if (!visibleId || visibleId !== added.current) return;
+    const page = scroll?.current;
+    const content = page?.getInnerViewRef();
+    if (!page || !content) return;
+    addedRow.current?.measureLayout(content, (_, y) => {
+      page.scrollTo({ y: Math.max(0, y - page.offsetHeight / 4), animated: false });
+    });
+  }, [scroll, selected, visibleId]);
   const auth = (row: ManagedProvider, logout = false) =>
     authorize(async (client) => {
       const { instanceId } = row;
-      const providers = await client.request("listProviders", {}).catch(() => undefined);
+      const retry = !logout && lastLink?.instanceId === instanceId;
+      const fresh = await providerForAuth(client, row, retry).catch(() => undefined);
       if (!client.active) return;
-      const fresh = providers?.find((p) => p.instanceId === instanceId);
       if (
-        !fresh?.enabled ||
-        fresh.applicationOnly ||
-        (!logout && !canSignIn(fresh)) ||
-        fresh.driver !== row.driver ||
-        fresh.auth.action?.elicitationId !== row.auth.action?.elicitationId
+        fresh &&
+        !logout &&
+        fresh.driver === "acpRegistry" &&
+        (linkDeadline(fresh) <= Date.now() || (!fresh.auth.action && !fresh.auth.canAuthenticate))
       ) {
+        closeAction(fresh, true);
+        return;
+      }
+      if (!fresh || (!logout && !canSignIn(fresh))) {
         query.reload();
         Dialog.alert(gt`Could not sign in`);
         return;
@@ -145,12 +187,12 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
                 instanceId: action.instanceId,
                 elicitationId,
               });
-              if (!result.accepted) throw new Error("Declined.");
+              setLastLink({ instanceId: action.instanceId, expired: !result.accepted });
               setAction(undefined);
             })
           }
         />
-        <Action label={gt`Cancel`} onPress={() => setAction(undefined)} />
+        <Action label={gt`Cancel`} onPress={() => closeAction(action)} />
       </SettingsSection>
     );
   }
@@ -177,10 +219,11 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
       {adding ? (
         <AddAccount
           panel={panel}
+          reload={query.reload}
           done={(instanceId, row) => {
             add(false);
             select(instanceId);
-            query.reload();
+            added.current = instanceId;
             if (!row) Dialog.alert(gt`Account added. Check again to sign in.`);
             else if (canSignIn(row)) auth(row);
           }}
@@ -188,7 +231,7 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
       ) : null}
       <SettingsSection>
         {providers.map((row) => (
-          <View key={row.instanceId}>
+          <View key={row.instanceId} ref={provider === row ? addedRow : undefined}>
             <Action
               leading={<ProviderIcon provider={row.driver} size={22} />}
               label={row.displayName}
@@ -199,7 +242,16 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
               onPress={() => select(provider === row ? undefined : row.instanceId)}
             />
             {provider === row ? (
-              <ProviderDetails row={row} panel={panel} auth={auth} reload={query.reload} />
+              <ProviderDetails
+                row={row}
+                panel={panel}
+                auth={auth}
+                reload={query.reload}
+                expired={
+                  lastLink?.instanceId === row.instanceId && (lastLink.expired || !canSignIn(row))
+                }
+                update={update}
+              />
             ) : null}
           </View>
         ))}
@@ -213,7 +265,11 @@ function ProviderDetails({
   panel,
   reload,
   auth,
+  expired,
+  update,
 }: {
+  expired: boolean;
+  update: (row: ManagedProvider) => Promise<void>;
   row: ManagedProvider;
   panel: ComputerManagement;
   reload: () => void;
@@ -263,8 +319,7 @@ function ProviderDetails({
       setPending(kind);
       setError(undefined);
       try {
-        if (kind === "update")
-          await panel.request("server.updateProvider", { provider: driver, instanceId });
+        if (kind === "update") await update(row);
         else if (kind === "install") await panel.request("provider.install.start", { instanceId });
         else if (operationId)
           await panel.request("provider.install.cancel", { instanceId, operationId });
@@ -397,7 +452,18 @@ function ProviderDetails({
           ) : null}
         </>
       ) : null}
-      {!progress && canSignIn(row) && (row.auth.action || installed) ? (
+      {!progress &&
+      enabled &&
+      driver === "acpRegistry" &&
+      expired &&
+      row.auth.status !== "authenticated" ? (
+        <Action
+          label={gt`Sign in again`}
+          description={gt`Sign-in expired. Start again.`}
+          disabled={busy}
+          onPress={() => auth(row)}
+        />
+      ) : !progress && canSignIn(row) && (row.auth.action || installed) ? (
         <Action
           label={row.auth.status === "authenticated" ? gt`Sign in again` : gt`Sign in`}
           disabled={busy}
@@ -439,8 +505,10 @@ function ProviderDetails({
 function AddAccount({
   panel,
   done,
+  reload,
 }: {
   panel: ComputerManagement;
+  reload: () => void;
   done: (instanceId: string, row?: ManagedProvider) => void;
 }) {
   const gt = useGT();
@@ -464,23 +532,17 @@ function AddAccount({
       pending.current = true;
       if (agent) await panel.request("server.prepareAcpRegistryAgent", { agentId: agent.id });
       if (!pending.current || !panel.active) return;
-      const { instanceId } = await panel.request("createProviderInstance", {
-        displayName: displayName.trim() || agent?.name || driver,
-        driver,
-        agentId: agent?.id,
-      });
-      // The settings write can finish before the engine publishes the instance.
-      for (const delay of [0, 250, 500, 750, 1000]) {
-        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-        if (!pending.current || !panel.active) return;
-        const rows = await panel
-          .request("listProviders", delay ? {} : { refresh: true })
-          .catch(() => undefined);
-        if (!pending.current || !panel.active) return;
-        const row = rows?.find((p) => p.instanceId === instanceId && p.driver === driver);
-        if (row || !rows) return done(instanceId, row);
-      }
-      done(instanceId);
+      const created = await createProviderAccount(
+        panel,
+        {
+          displayName: displayName.trim() || agent?.name || driver,
+          driver,
+          agentId: agent?.id,
+        },
+        reload,
+        () => pending.current,
+      );
+      if (created) done(created.instanceId, created.row);
     });
   return (
     <SettingsSection title={gt`Add account`}>
