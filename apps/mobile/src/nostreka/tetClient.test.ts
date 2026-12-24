@@ -10,7 +10,6 @@ import {
   matterDraftKey,
   canOpenWorkThread,
   NostrekaTetClient,
-  threadSpaceId,
   type TetContactPage,
 } from "./tetClient";
 
@@ -221,22 +220,6 @@ describe("NostrekaTetClient", () => {
     await ready;
     expect(canOpenWorkThread(client.getSnapshot(), HOME, CONTACT.threadId)).toBe(false);
     expect(canOpenWorkThread(client.getSnapshot(), HOME, "work")).toBe(true);
-  });
-
-  it("never takes a thread whose Space is unknown for a Personal one", () => {
-    const work = { environmentId: HOME, threadId: "work" };
-    const online = {
-      grant: "online",
-      placementReady: true,
-      catalog: { spaces: [], assignments: [{ ref: work, spaceId: "garden" }] },
-    } as unknown as Parameters<typeof threadSpaceId>[0];
-    expect(threadSpaceId(online, HOME, "work")).toBe("garden");
-    expect(threadSpaceId(online, HOME, "unplaced")).toBe("personal");
-    expect(threadSpaceId({ ...online, grant: "offline" }, HOME, "work")).toBe(null);
-    expect(threadSpaceId({ ...online, placementReady: false }, HOME, "work")).toBe(null);
-    expect(threadSpaceId({ ...online, grant: "none", catalog: null }, HOME, "work")).toBe(
-      "personal",
-    );
   });
 
   it("does not take a plain reservation from an older home for a place in the Space", async () => {
@@ -1000,8 +983,10 @@ describe("NostrekaTetClient", () => {
             { id: "personal" },
             { id: "open", kind: "space" },
             { id: "closed", kind: "space", seesOthers: false },
+            { id: "hidden", kind: "space", visibleToOthers: false },
           ],
           assignments: spaceId ? [{ ref: thread, spaceId }] : [],
+          contact: CONTACT,
         },
       });
       const client = await start();
@@ -1109,6 +1094,121 @@ describe("NostrekaTetClient", () => {
         call.answer(200, { value: { ...reserved("fresh").value, handoffId: "handoff" } });
         await expect(pending).rejects.toThrow("Access ended.");
       }
+    });
+
+    it("keeps what is hidden through any number of offline restarts", async () => {
+      const { client, start } = await placed("hidden");
+      const { privateThreads, contactThreads } = client.getSnapshot();
+      expect([privateThreads, contactThreads]).toMatchObject([
+        [thread],
+        [{ threadId: "tet-thread" }],
+      ]);
+      for (let restart = 0; restart < 3; restart++) {
+        const { placementReady, ...restarted } = (await start()).getSnapshot();
+        expect(placementReady).toBe(true);
+        expect(restarted).toMatchObject({ privateThreads, contactThreads });
+      }
+    });
+
+    it("lets nothing replace the saved record before it is read or a home has answered", async () => {
+      const { session, storage, tet, catalog } = await placed("closed");
+      const saved = structuredClone(storage.value);
+      const load = Promise.withResolvers<void>();
+      session.emit({ tetGrant: { ...TET_GRANT, hostId: "other", online: false } });
+      const client = new NostrekaTetClient({
+        router: tet.router,
+        session,
+        storage: { ...storage.store, load: () => load.promise.then(storage.store.load) },
+        draftStorage: makeMemoryStorage().store,
+      });
+      client.start();
+      const hear = async () => {
+        const sent = client.sendTet({
+          commandId: "8b0c2f59-3f43-4b0e-9f43-5b2a2f7e9a10",
+          text: "Hi",
+        });
+        (await tet.next()).answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+        await sent;
+      };
+      await hear();
+      expect(client.getSnapshot().contactThreadsReady).toBe(false);
+      expect(storage.value).toEqual(saved);
+
+      load.resolve();
+      await client.threadsLoaded();
+      await hear();
+      // The new home has not said where anything is, so what the first one said stands.
+      expect(storage.value).toMatchObject({ closed: { athena: [thread] } });
+      expect(storage.value).not.toMatchObject({ closed: { other: expect.anything() } });
+      expect(client.messageRules(thread)).toBe("closed");
+      const read = client.refreshCatalog();
+      (await tet.next()).answer(200, catalog("open"));
+      await read;
+      expect(client.messageRules(thread)).toBe("open");
+    });
+
+    it("ignores a catalog that was asked for before one it already has", async () => {
+      const { client, tet, catalog } = await placed("open");
+      const older = client.refreshCatalog();
+      const asked = await tet.next();
+      const newer = client.refreshCatalog();
+      (await tet.next()).answer(200, catalog("closed"));
+      await newer;
+      asked.answer(200, catalog("open"));
+      await older;
+      expect(client.messageRules(thread)).toBe("closed");
+    });
+
+    it("applies the new Space's rules as soon as the home confirms a move", async () => {
+      const { client, tet, catalog } = await placed("open");
+      const moved = client.moveThread(thread, "open", "closed", "preview");
+      (await tet.next()).answer(200, { value: true });
+      const read = await tet.next();
+      expect(read.method).toBe("catalog");
+      expect(client.messageRules(thread)).toBe("closed");
+      read.answer(200, catalog("closed"));
+      await moved;
+      expect(client.messageRules(thread)).toBe("closed");
+    });
+
+    it("takes every thread of a home too old to place them for a Personal one", async () => {
+      const { client, tet, catalog } = await placed("open");
+      const read = client.refreshCatalog();
+      const { assignments: _, ...value } = catalog().value;
+      (await tet.next()).answer(200, { value });
+      await read;
+      expect(await client.reserveBeside(thread)).toBeNull();
+    });
+
+    it("moves a thread to another computer with the Space its messages follow", async () => {
+      const { client, session, tet, learn } = await placed("closed");
+      const online = () => session.emit({ tetGrant: TET_GRANT });
+      const offline = () => session.emit({ tetGrant: { ...TET_GRANT, online: false } });
+      expect(client.spaceToMoveWith(thread)).toBeNull();
+      online();
+      expect(client.spaceToMoveWith(thread)).toBe("closed");
+      expect(client.spaceToMoveWith(other)).toBe("personal");
+      const fork = client.reserveThread("work", "closed");
+      (await tet.next()).answer(200, reserved("other"));
+      await fork;
+      expect(client.spaceToMoveWith(other)).toBe("closed");
+
+      session.emit({ tetGrant: null });
+      expect(client.spaceToMoveWith(thread)).toBeNull();
+      expect(client.spaceToMoveWith({ ...thread, threadId: "own" })).toBe("personal");
+      offline();
+      await learn("open");
+      online();
+      expect(client.spaceToMoveWith(thread)).toBe("open");
+    });
+
+    it("carries a thread from an open Space on once access has ended", async () => {
+      const { client, session, tet } = await placed("closed");
+      const fork = client.reserveThread("work", "open");
+      (await tet.next()).answer(200, reserved("other"));
+      await fork;
+      session.emit({ tetGrant: null });
+      expect(await client.reserveBeside(other)).toBeNull();
     });
 
     it("does not carry a closed thread on once access has ended", async () => {

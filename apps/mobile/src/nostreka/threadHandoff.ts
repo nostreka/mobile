@@ -22,7 +22,6 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   isTetConflict,
   nostrekaTetClient as tet,
-  threadSpaceId,
   type TetHandoff,
   type TetOpenHandoff,
 } from "./tetClient";
@@ -62,7 +61,7 @@ export const useIsTetConversation = (environmentId: string | null, threadId: str
 /** Why this thread cannot move now, in words, or null. */
 export function useHandoffBlocked(environmentId: string, threadId: string): string | null {
   const spaceId = useSyncExternalStore(tet.subscribe, () =>
-    threadSpaceId(tet.getSnapshot(), environmentId, threadId),
+    tet.spaceToMoveWith({ environmentId, threadId }),
   );
   const text = useBlockText();
   const reserves = useAtomValue(reservesAtom(environmentId));
@@ -113,7 +112,7 @@ export function useStartHandoff() {
     const { environmentId, input } = target;
     const refuse = (message: string) =>
       AsyncResult.fail(new ThreadHandoffError({ reason: "refused", message }));
-    const spaceId = threadSpaceId(tet.getSnapshot(), environmentId, input.threadId);
+    const spaceId = tet.spaceToMoveWith({ environmentId, threadId: input.threadId });
     const blocked = text(
       handoffBlock(
         spaceId,
