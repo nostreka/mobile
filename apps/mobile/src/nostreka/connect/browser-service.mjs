@@ -4,7 +4,7 @@
 // The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
 // Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
-// Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
+// Mobile adaptation: remoteRecord, the whole record on reopen and the site for the native address bar.
 import { packet } from "./browser-protocol.mjs";
 
 // The web page runs this file too. See browser-page.mjs.
@@ -236,7 +236,11 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       epoch: record.generation,
       generation: record.generation,
       private: record.private,
-      ...(record.personal && { personal: true, invited: record.peer !== "@personal" }),
+      ...(record.personal && {
+        personal: true,
+        invited: record.peer !== "@personal",
+        origin: catalogPage(service, record)?.origin ?? "",
+      }),
       ...(service.info.describe && mine() && !record.private && { describe: true }),
       ...(service.info.signIn && { signIn: true }),
       ...(service.info.keptFields && mine() && { keptFields: true }),
@@ -475,7 +479,12 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       waiting?.resolve();
       return void refresh();
     }
-    if (next && next.version >= record.version) record = next;
+    if (next && next.version >= record.version) {
+      // A link's first frame can arrive before the catalog announces the new site.
+      const moved = next.personal && next.origin !== record.origin;
+      record = next;
+      if (moved) publish(false);
+    }
     delivered = true;
     const raw = packet(meta, result.bytes).subarray(4);
     bytes += raw.length;

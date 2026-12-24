@@ -220,6 +220,7 @@ function BrowserPreviewScreen({
   const hasNamed = named !== undefined;
   const remoteTab = tabKey(remote);
   const page = useRemotePage(remoteTab);
+  const address = tab ? browserTabUrl(tab, page.live ? page.holder : null) : "";
   const uninvited = remote !== undefined && isUninvited(remote);
   useWatchedPages(environmentId, threadId, remoteTab !== null && !uninvited);
   usePageVisit(remoteTab);
@@ -274,7 +275,7 @@ function BrowserPreviewScreen({
   const inviteNewThread = async () => {
     if (!remote || !tab || !(await settled())) return;
     const draftId = projectlessDraftKey(uuidv4());
-    setDraftPage(draftId, { remote, site: pageSite(browserTabUrl(tab)) });
+    setDraftPage(draftId, { remote, site: pageSite(address) });
     select({ name: "Thread", params: { draft: { projectless: true, draftId } } });
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the focused route through the navigator once the thread has no browser tabs left
@@ -315,7 +316,7 @@ function BrowserPreviewScreen({
         key={tab ? `address:${tab.tabId}` : "address"}
         scrollsUnderBar={false}
         bar={{
-          url: tab ? browserTabUrl(tab) : "",
+          url: address,
           editable: ready,
           canGoBack: ready && (tab?.canGoBack ?? false),
           onClose,

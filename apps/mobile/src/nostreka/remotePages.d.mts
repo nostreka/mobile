@@ -1,3 +1,4 @@
+import type { PreviewStreamControl } from "@t3tools/client-runtime/preview/server-browser-stream";
 import type { EnvironmentId, PageRequest, RemoteBrowserDescriptor } from "@t3tools/contracts";
 
 import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
@@ -27,6 +28,7 @@ export interface PageHolder {
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
   readonly generation: number;
   readonly private?: boolean | undefined;
+  readonly personal?: PreviewStreamControl["personal"];
   /** The request that the last hand-back answered, or null. Missing from an older Browser. */
   readonly returned?: string | null | undefined;
 }
