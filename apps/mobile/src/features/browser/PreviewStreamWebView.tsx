@@ -45,6 +45,7 @@ import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRout
 import { createMediaBridge } from "../../nostreka/mediaBridge";
 import { createSettler } from "../../nostreka/pageSettler";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
+import type { BrowserCatalogTab } from "../../nostreka/connect/browser-page.mjs";
 import { RemotePageBar } from "../../nostreka/RemotePageBar";
 import { type Shown, tabKey } from "../../nostreka/remotePages.mjs";
 import { dispatchPages, openPageViewer, useRemotePage } from "../../nostreka/remotePagesStore";
@@ -91,9 +92,14 @@ type NativeStreamBridge = {
   /** Set for a tab in the owner's Browser. */
   readonly remoteBrowser?: RemoteBrowserDescriptor | undefined;
   /** The page opened a window, or closed itself: the tab to show next. */
-  readonly onFollow?: (tabId: string) => void;
+  readonly onFollow?: (page: BrowserCatalogTab) => void;
   /** Opens the list of sites the owner's Browser stays signed in to. */
   readonly onKeptSignIns?: () => void;
+  /** The thread that sees a page of the owner's Browser. */
+  readonly threadTitle?: string | null;
+  /** Lets an agent see the person's own page. */
+  readonly onInvite?: () => void;
+  readonly onStopSharing?: () => void;
 };
 
 async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean) {
@@ -308,6 +314,9 @@ function PreviewStreamDocumentView({
   onGone,
   onFollow,
   onKeptSignIns,
+  threadTitle = null,
+  onInvite,
+  onStopSharing,
   onViewport,
   onScrollDirection,
   onControl,
@@ -429,7 +438,7 @@ function PreviewStreamDocumentView({
     onStreamingChange?.(false);
     onControl?.(null);
   });
-  const followTab = useEffectEvent((next: string) => onFollow?.(next));
+  const followTab = useEffectEvent((next: BrowserCatalogTab) => onFollow?.(next));
   const refocus = useEffectEvent(() => {
     // The person can have opened another screen while the hand-back was still going on.
     if (!navigation.isFocused()) return;
@@ -536,6 +545,9 @@ function PreviewStreamDocumentView({
             command({ type: "stay" });
           }}
           onKeptSignIns={onKeptSignIns}
+          threadTitle={threadTitle}
+          onInvite={onInvite}
+          onStopSharing={onStopSharing}
         />
       ) : /* With control, the bar's menu offers releasing it, so the row would only take space. */
       !compact && control?.controller !== "you" ? (

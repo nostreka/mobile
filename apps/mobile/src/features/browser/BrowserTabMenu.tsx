@@ -61,6 +61,7 @@ export function BrowserTabMenu({
   gecko,
   onPaste,
   onReleaseControl,
+  onOpenThread,
   onClosing,
 }: {
   readonly environmentId: EnvironmentId;
@@ -70,6 +71,8 @@ export function BrowserTabMenu({
   readonly gecko: boolean;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
+  /** Leads to the conversation that a remote tab belongs to. */
+  readonly onOpenThread?: (() => void) | undefined;
   /** A remote tab is closing, or null once that failed. Its host lists it for a while longer. */
   readonly onClosing: (tabId: string | null) => void;
 }) {
@@ -151,7 +154,11 @@ export function BrowserTabMenu({
       ],
     },
   ];
+  const openThread: MenuAction[] = onOpenThread
+    ? [{ id: "open-thread", title: gt`Open thread`, image: "bubble.left" }]
+    : [];
   const actions: MenuAction[] = [
+    ...openThread,
     ...openOnDevice,
     ...(onPaste
       ? [{ id: "paste", title: gt({ context: "verb" })`Paste`, image: "doc.on.clipboard" }]
@@ -188,6 +195,7 @@ export function BrowserTabMenu({
     if (id === "open-on-device" && deviceUrl) {
       return openLocalPreview({ environmentId, threadId: tab.threadId }, deviceUrl);
     }
+    if (id === "open-thread") return onOpenThread?.();
     if (id === "paste") return onPaste?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void run({ hardReload: true });
@@ -221,7 +229,7 @@ export function BrowserTabMenu({
       accessible
       accessibilityLabel={gt`Browser tab options`}
       accessibilityRole="button"
-      actions={streaming ? actions : [...openOnDevice, closeAction]}
+      actions={streaming ? actions : [...openThread, ...openOnDevice, closeAction]}
       onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
     >
       <ControlPill icon="ellipsis" accessibilityLabel={gt`Browser tab options`} />

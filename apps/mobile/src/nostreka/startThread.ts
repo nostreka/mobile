@@ -20,6 +20,7 @@ import {
   flushComposerDrafts,
   getComposerDraftSnapshot,
 } from "../state/use-composer-drafts";
+import { inviteDraftThread } from "./pageInvites";
 import { startingDraftsAtom } from "./startingDrafts";
 import { nostrekaTetClient } from "./tetClient";
 
@@ -84,6 +85,13 @@ async function startDraft(
       );
       return null;
     }
+  }
+  if (!(await inviteDraftThread(draftKey, environmentId, threadId))) {
+    Dialog.alert(
+      gt`The agent can’t see your remote tab`,
+      gt`Your draft is still here. Send it again to start without the tab.`,
+    );
+    return null;
   }
   try {
     await enqueueThreadOutboxMessage({

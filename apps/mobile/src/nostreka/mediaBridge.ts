@@ -1,7 +1,7 @@
 import type { EnvironmentId, RemoteBrowserDescriptor } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
+import type { BrowserCatalogTab, PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
 import { type BrowserTabStream, nostrekaBrowserTabs } from "./browserTabs";
 import type { nostrekaHostRouter } from "./hostRouter";
 import type { MediaEvents, MediaStream } from "./mediaChannel";
@@ -43,7 +43,7 @@ export function createMediaBridge(
   browser?: {
     readonly remote: RemoteBrowserDescriptor;
     readonly environmentId: EnvironmentId;
-    readonly onFollow: (tabId: string) => void;
+    readonly onFollow: (page: BrowserCatalogTab) => void;
   },
 ) {
   const streams = new Map<number, MediaStream>();

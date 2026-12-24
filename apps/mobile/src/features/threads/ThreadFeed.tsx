@@ -446,6 +446,7 @@ import {
 import { INLINE_SVG_DATA_URL } from "../../lib/svgDataUrl";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
+import { nostrekaBrowserTabs, remotePageUrl } from "../../nostreka/browserTabs";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -3707,6 +3708,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const openLocalPreview = useOpenLocalPreview();
   const previewTunnelOff = useEnvironmentPreviewTunnelOff(props.environmentId);
   // Without the tunnel, loopback links fall through to the system browser like any other link.
+  const remoteTabs = useSyncExternalStore(
+    nostrekaBrowserTabs.subscribe,
+    () => !!nostrekaBrowserTabs.browsers()?.length,
+  );
   const deviceLoopbackUrl = (href: string) =>
     previewTunnelOff ? null : loopbackUrlForDevice(href);
   // Recycling a row disposes its native audio player, so a started clip's row stays rendered.
@@ -4229,7 +4234,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         };
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot, readHomeDirectory());
-      return target ? fileChipMenu(target, m, mediaLibraryKind) : undefined;
+      if (target) return fileChipMenu(target, m, mediaLibraryKind);
+      return remoteTabs && remotePageUrl(href)
+        ? {
+            title: href,
+            actions: [
+              { id: "enriched-open-link", title: gt`Open link` },
+              { id: "open-remote-tab", title: gt`Open in a remote tab` },
+              { id: "enriched-copy-link", title: gt`Copy link` },
+              ...(Platform.OS === "ios"
+                ? [{ id: "enriched-share-link", title: gt`Share link` }]
+                : []),
+            ],
+          }
+        : undefined;
     },
     onFileContextMenuAction: (href, actionId, reply) => {
       const skill = enrichedSkillReference(href, props.skills);
@@ -4263,6 +4281,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           cancelPendingWorkRowCopy();
           copyTextWithHaptic(href);
         }
+        return;
+      }
+      if (actionId === "open-remote-tab") {
+        navigation.navigate("RemoteTabs", {
+          url: href,
+          environmentId: String(props.environmentId),
+          threadId: String(props.threadId),
+        });
         return;
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot, readHomeDirectory());

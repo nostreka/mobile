@@ -9,7 +9,25 @@ import {
   isShareFileUriUnderOwnedRoots,
   selectIncomingShareAttachments,
   selectIncomingShareAttachmentsForServer,
+  sharedPageUrl,
 } from "./incoming-share-model";
+
+it("offers remote browsing only for a single HTTPS page with nothing else to import", () => {
+  const share = { text: "https://example.org/a?b=1#c", warnings: [], attachments: [] };
+  expect(sharedPageUrl(share)).toBe(share.text);
+  expect(sharedPageUrl({ ...share, warnings: ["Skipped file"] })).toBeNull();
+  for (const text of [
+    "A note",
+    "http://example.org",
+    "https://user@example.org",
+    "https://localhost",
+    "https://127.0.0.1",
+    "https://example.org:8080",
+    share.text + "\n" + share.text,
+  ]) {
+    expect(sharedPageUrl({ ...share, text })).toBeNull();
+  }
+});
 
 const nativeImage = vi.hoisted(() => ({
   resize: vi.fn(),
