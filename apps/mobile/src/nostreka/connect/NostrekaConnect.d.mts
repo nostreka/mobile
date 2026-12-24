@@ -8,10 +8,27 @@ export interface FleetHostPin {
   readonly name: string;
   readonly services: Array<FleetServiceName>;
   readonly placement?: "open" | "existing-only";
-  readonly roles?: { readonly home?: boolean; readonly agents?: boolean };
+  readonly roles?: { readonly home?: boolean; readonly agents?: boolean; readonly peer?: boolean };
+}
+
+export interface PeerSetting {
+  readonly choice: boolean | null | "blocked";
+  readonly retry: boolean;
+  readonly alone: boolean;
+}
+
+export interface PeerIntent {
+  readonly seen: boolean;
+  readonly enabled: boolean;
 }
 
 export interface MobileHostPin {
+  readonly peer?: {
+    readonly fingerprint: string;
+    readonly choice: boolean | null;
+    readonly alone?: boolean;
+    readonly retry?: boolean;
+  };
   readonly manage?: string;
   readonly id: string;
   readonly name: string;
@@ -113,6 +130,14 @@ export class Connect {
   readonly authorized: boolean;
   managementProof(route: ConnectRouteRecord, challenge: string): Promise<string>;
   confirmMobile(passphrase: string, signal: AbortSignal): Promise<ConnectStatusResponse>;
+  mobilePeer(id: string, signal: AbortSignal): Promise<PeerSetting | undefined>;
+  changeMobilePeer(
+    id: string,
+    passphrase: string,
+    intent: PeerIntent | undefined,
+    review: (choice: boolean | null, retry: boolean) => Promise<boolean | undefined>,
+    signal: AbortSignal,
+  ): Promise<void>;
 
   static restore(
     credentials: ConnectCredentials,
