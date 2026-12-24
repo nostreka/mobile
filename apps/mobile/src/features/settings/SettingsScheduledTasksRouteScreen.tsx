@@ -1,3 +1,4 @@
+import { displayProjectTitle } from "../../i18n/projectTitle";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
@@ -980,7 +981,10 @@ function TaskForm({
           <SelectRow
             label={gt`Project`}
             value={
-              projects.find((project) => project.id === draft.projectId)?.title ??
+              displayProjectTitle(
+                projects.find((project) => project.id === draft.projectId),
+                gt,
+              ) ??
               (draft.projectId === null && draft.task?.projectId === null
                 ? gt`No project`
                 : projects.length
@@ -989,7 +993,7 @@ function TaskForm({
             }
             actions={projects.map((project) => ({
               id: project.id,
-              title: project.title,
+              title: displayProjectTitle(project, gt) ?? project.title,
               state: project.id === draft.projectId ? "on" : undefined,
             }))}
             onSelect={(id) => {

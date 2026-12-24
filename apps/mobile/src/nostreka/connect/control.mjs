@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@8757258ea1b481d036929978bd5afcc51b7be6fe (shared/control.mjs).
+// Vendored from nostreka/nostreka@7ea127aac6a1e943fda114acd0e7252c8793b88f (shared/control.mjs).
 // Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor;
 // probe() finds a socket that died without closing.
 import { encryptedChannel } from "./channel.mjs";
@@ -25,6 +25,7 @@ export async function attachControl(
     services = [],
     web = false,
     sessionManage,
+    peer,
     signal,
     onchange,
     onoffer,
@@ -342,6 +343,18 @@ export async function attachControl(
     },
     hint: (service) => send({ type: "hint", service }),
     subscribe: (ids) => send({ type: "subscribe", ids }),
+    notify(event) {
+      if (!control.active) return false;
+      const { eventId, kind, conversation, recipients } = event ?? {};
+      if (
+        ![eventId, kind, conversation].every((value) => typeof value === "string" && value) ||
+        !Array.isArray(recipients) ||
+        !recipients.length
+      )
+        return false;
+      send({ type: "notify", eventId, kind, conversation, recipients });
+      return control.active;
+    },
   };
   function message(v) {
     if (!started) {
@@ -455,6 +468,8 @@ export async function attachControl(
       wire: 2,
       services,
       sessionManage,
+      browserSessions: 1,
+      peer,
       ...(web === true && { web: true }),
     });
   socket.onclose = (event) => close(event.code);

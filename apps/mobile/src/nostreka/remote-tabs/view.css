@@ -15,6 +15,9 @@
   --teal: #086956;
   --muted: #5a6968;
   --line: #cdd5d6;
+  --w: 1280px;
+  --h: 800px;
+  --ratio: 1.6;
   --surface: #fff;
   --hover: #e0e6e6;
   -webkit-font-smoothing: antialiased;
@@ -27,7 +30,7 @@ body {
   overflow: hidden;
 }
 main {
-  width: min(1280px, calc(100vw - 32px), calc((100dvh - 92px) * 1.6));
+  width: min(1280px, calc(100vw - 32px), calc((100dvh - 92px) * var(--ratio)));
   min-width: 0;
 }
 nav,
@@ -91,7 +94,8 @@ svg {
 }
 #history button,
 #address button,
-#lookup {
+#lookup,
+#fit {
   width: 32px;
   height: 32px;
   padding: 0;
@@ -178,7 +182,7 @@ svg {
   transform: translateX(11px);
 }
 #stage {
-  aspect-ratio: 8/5;
+  aspect-ratio: var(--ratio);
   width: 100%;
   isolation: isolate;
   position: relative;
@@ -198,15 +202,41 @@ svg {
   overscroll-behavior: contain;
   outline: none;
   overflow-anchor: none;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   touch-action: pan-y;
+}
+/* iOS lets nobody type in a field that inherits this. */
+#view :is(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 #paper {
   overflow: clip;
-  width: 1280px;
-  height: 800px;
+  width: var(--w);
+  height: var(--h);
   position: relative;
   color-scheme: light;
+}
+/* Keep native scrolling, including momentum, but stop the pixels at the
+   first and last complete viewport until more of the page arrives. */
+#paper::before {
+  content: "";
+  display: block;
+  height: var(--first, 0px);
+}
+#buffer {
+  position: sticky;
+  height: var(--h);
+  top: calc(var(--first, 0px) - var(--last, 0px));
+  bottom: 0;
+  translate: 0 calc(-1 * var(--first, 0px));
+  pointer-events: none;
+}
+#paper.holding :is(#range, #hint, #edit) {
+  visibility: hidden;
 }
 #strips,
 #pins,
@@ -235,12 +265,15 @@ svg {
 }
 #strips canvas,
 #live {
-  width: 1280px;
+  width: var(--w);
   display: block;
 }
 .pin canvas {
   position: sticky;
   display: block;
+}
+#fingers i {
+  position: absolute;
 }
 #hint {
   z-index: 6;
@@ -269,16 +302,103 @@ svg {
   box-shadow: none;
   caret-color: currentColor;
 }
+/* The remote page paints the text. Show only a caret and composed text. */
+#edit.rich {
+  width: 2px;
+  padding: 0;
+  overflow: hidden;
+  border-left: 2px solid var(--caret, transparent);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: transparent;
+  caret-color: transparent;
+  white-space: pre;
+  pointer-events: none;
+}
+#edit.rich:focus {
+  animation: blink 1.1s step-end infinite;
+}
+@keyframes blink {
+  50% {
+    border-color: transparent;
+  }
+}
+#composing {
+  position: absolute;
+  z-index: 5;
+  white-space: pre;
+  color: #152824;
+  background: #fff;
+  text-decoration: underline;
+  pointer-events: none;
+}
 #edit::selection {
   background: #b4e2d5;
+}
+#choices {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+#choices [role="listbox"] {
+  position: absolute;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  outline: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  color-scheme: light dark;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 8px 28px #0004;
+  user-select: none;
+}
+#choices [role="option"],
+#choices .heading {
+  min-height: 28px;
+  padding: 5px 12px 5px 28px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  scroll-margin: 4px;
+}
+#choices .heading {
+  padding-left: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+#choices [role="option"] {
+  position: relative;
+  cursor: default;
+}
+#choices .active {
+  background: color-mix(in srgb, var(--teal) 20%, var(--surface));
+}
+#choices [aria-selected="true"]::before {
+  content: "✓";
+  position: absolute;
+  left: 9px;
+  color: var(--teal);
+  font-weight: 700;
+}
+#choices [aria-disabled] {
+  opacity: 0.45;
+}
+#choices.touch :is([role="option"], .heading) {
+  min-height: 44px;
+  padding-block: 11px;
+  font-size: 16px;
 }
 #marks,
 #range {
   position: absolute;
   top: 0;
   left: 0;
-  width: 1280px;
-  height: 800px;
+  width: var(--w);
+  height: var(--h);
   overflow: visible;
   pointer-events: none;
   stroke: none;
@@ -343,6 +463,114 @@ svg {
 #lookup[aria-expanded="true"] {
   background: var(--hover);
   color: var(--teal);
+}
+#question {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow:
+    0 2px 6px #0001,
+    0 10px 32px #0003,
+    0 0 0 1px var(--line);
+  background: var(--surface);
+  font-size: 14px;
+}
+#upload {
+  position: absolute;
+  z-index: 5;
+  bottom: 12px;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  width: min(420px, calc(100% - 24px));
+  padding: 12px 12px 12px 16px;
+  border-radius: 12px;
+  box-shadow:
+    0 2px 6px #0001,
+    0 10px 32px #0003,
+    0 0 0 1px var(--line);
+  background: var(--surface);
+  font-size: 14px;
+}
+#uploading {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+#sent {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--teal);
+}
+#amount {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#forget {
+  grid-column: 2;
+  min-height: 36px;
+}
+#choose {
+  grid-column: 3;
+  min-height: 36px;
+  background: #15584c;
+  color: #fff;
+}
+#choose:hover:not(:disabled) {
+  background: #0c4138;
+}
+#question p {
+  margin: 0;
+}
+#asked {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#asked:empty {
+  display: none;
+}
+#answer {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+}
+#answer:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+#replies {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#replies button {
+  min-height: 40px;
+  padding: 8px 16px;
+}
+#accept {
+  background: #15584c;
+  color: #fff;
+}
+#accept:hover:not(:disabled) {
+  background: #0c4138;
+}
+#waits {
+  color: var(--muted);
 }
 #splash {
   display: flex;
@@ -447,7 +675,7 @@ footer {
 }
 @media (max-width: 980px), (max-height: 680px) {
   main {
-    width: min(calc(100vw - 16px), calc((100dvh - 76px) * 1.6));
+    width: min(calc(100vw - 16px), calc((100dvh - 76px) * var(--ratio)));
   }
   nav {
     gap: 7px;
@@ -479,7 +707,8 @@ footer {
 }
 @media (max-width: 440px) {
   #history button,
-  #lookup {
+  #lookup,
+  #fit {
     width: 26px;
   }
   #find input {
@@ -506,13 +735,16 @@ footer {
   #lag span:after {
     transition: none;
   }
+  #edit.rich:focus {
+    animation: none;
+  }
 }
 
 [data-watch] #view {
   overflow: hidden;
 }
 [data-thread] main {
-  width: min(100vw, calc((100dvh - 76px) * 1.6));
+  width: min(100vw, calc((100dvh - 76px) * var(--ratio)));
 }
 [data-thread] nav {
   padding: 6px 8px;
@@ -564,4 +796,20 @@ footer {
   height: 8px;
   transform: translate(-50%, -50%);
   pointer-events: auto;
+}
+
+#picker {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  outline: none;
+  user-select: none;
+}
+#picker span {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid #09856e;
+  background: #15aa8a22;
+  box-shadow: 0 0 0 3px #ffffffbf;
 }

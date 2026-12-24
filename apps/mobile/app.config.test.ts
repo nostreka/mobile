@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import gtConfig from "./gt.config.json";
+import { permissionTexts } from "./permissionTexts.ts";
+
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () => ({
@@ -67,4 +70,19 @@ it("keeps the signed App Store build on the existing single-target profile by de
     "expo-notifications",
     expect.objectContaining({ mode: "production" }),
   ]);
+});
+
+it("explains every permission in every language of the app", async () => {
+  const locales = (await loadConfig("production")).locales as Record<
+    string,
+    { readonly ios: Record<string, string> }
+  >;
+  const folders = gtConfig.locales.map((locale) => (locale === "zh" ? "zh-Hans" : locale));
+  expect(Object.keys(locales).sort()).toEqual(["en", ...folders].sort());
+  for (const folder of folders) {
+    const texts = locales[folder]!.ios;
+    expect(Object.keys(texts).sort()).toEqual(Object.keys(permissionTexts).sort());
+    for (const [key, english] of Object.entries(permissionTexts))
+      expect(texts[key]).not.toBe(english);
+  }
 });

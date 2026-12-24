@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import { nostrekaBrowserTabs, type BrowserTabs } from "./browserTabs";
 import { ComputerManagement } from "./computerManagement";
 import { attachControl } from "./connect/control.mjs";
 import type {
@@ -177,6 +178,7 @@ export interface ConnectPush {
 export interface NostrekaConnectSessionOptions {
   readonly router?: NostrekaHostRouter;
   readonly storage?: StorageRoutes;
+  readonly browserTabs?: BrowserTabs;
   readonly profileStore?: SecureProfileStore;
   readonly sentinelStore?: InstallSentinelStore;
   readonly connectFactory?: ConnectFactory;
@@ -350,6 +352,7 @@ const defaultConnectFactory: ConnectFactory = {
 export class NostrekaConnectSession {
   readonly #router: NostrekaHostRouter;
   readonly #storage: StorageRoutes;
+  readonly #browserTabs: BrowserTabs;
   readonly #profileStore: SecureProfileStore;
   readonly #sentinelStore: InstallSentinelStore;
   readonly #connectFactory: ConnectFactory;
@@ -414,6 +417,7 @@ export class NostrekaConnectSession {
   constructor(options: NostrekaConnectSessionOptions = {}) {
     this.#router = options.router ?? nostrekaHostRouter;
     this.#storage = options.storage ?? nostrekaStorageRoutes;
+    this.#browserTabs = options.browserTabs ?? nostrekaBrowserTabs;
     this.#profileStore = options.profileStore ?? createExpoSecureProfileStore();
     this.#sentinelStore = options.sentinelStore ?? createExpoInstallSentinelStore();
     this.#connectFactory = options.connectFactory ?? defaultConnectFactory;
@@ -946,6 +950,7 @@ export class NostrekaConnectSession {
     this.#connectPush();
     this.#connectedAt = Date.now();
     this.#applyRoutes(routes, control, generation, initialStatus.sessionManage === 1);
+    this.#applyBrowserRoutes(initialStatus, routes, control);
     this.#setSnapshot({
       ...this.#snapshot,
       phase: "connected",
@@ -981,6 +986,7 @@ export class NostrekaConnectSession {
             this.#lastAppliedVersion = status.version;
           }
           this.#applyRoutes(routes, control, generation, status.sessionManage === 1);
+          this.#applyBrowserRoutes(status, routes, control);
         } catch (error) {
           if (generation !== this.#generation) return;
           if (isBlockedDeviceError(error)) {
@@ -1119,6 +1125,16 @@ export class NostrekaConnectSession {
     for (const hostId of hostsToProbe) {
       void this.#probeHostHello(hostId, generation);
     }
+  }
+
+  #applyBrowserRoutes(
+    status: ConnectStatusResponse,
+    routes: ReadonlyArray<ConnectRouteRecord>,
+    control: ConnectControlLike,
+  ): void {
+    this.#browserTabs.sync(routes, status.browserSessions === 1, (route, options) =>
+      this.#connectRoute(route, { control, Peer: null, ...options }),
+    );
   }
 
   #applyStorageRoutes(
@@ -1542,6 +1558,7 @@ export class NostrekaConnectSession {
     }
     this.#lastAppliedVersion = status.version ?? this.#lastAppliedVersion;
     this.#applyRoutes(routes, control, generation, true);
+    this.#applyBrowserRoutes(status, routes, control);
   }
 
   async openManagement(hostId: string, routeId: string, signal: AbortSignal) {
@@ -1612,6 +1629,7 @@ export class NostrekaConnectSession {
     this.#registeredTetSlot = null;
     this.#registeredStorageSlots.clear();
     this.#storage.clear();
+    this.#browserTabs.clear();
     this.#hostTokens.clear();
     this.#router.clearHosts();
     this.#router.unregisterTet();

@@ -1,3 +1,4 @@
+import { displayProjectTitle } from "../../i18n/projectTitle";
 import { uuidv4 } from "../../lib/uuid";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
@@ -42,7 +43,7 @@ export function DraftThreadHeader(props: {
     navigation.navigate("NewTaskFiles", {
       environmentId,
       cwd: props.cwd,
-      projectName: props.project.title,
+      projectName: displayProjectTitle(props.project, gt),
     });
   };
   const requiresThread = () =>

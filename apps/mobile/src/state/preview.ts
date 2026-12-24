@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { DeviceHubAccess } from "@t3tools/client-runtime/device/hub-access";
 import {
   environmentEndpointUrl,
@@ -183,6 +183,19 @@ export function useThreadServerBrowserTabs(input: {
   );
 }
 
+/** Reading the list makes the host look for tabs that pages in the owner's Browser opened. */
+export function useRefreshThreadBrowserTabs(input: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  return useAtomRefresh(
+    previewEnvironment.list({
+      environmentId: input.environmentId,
+      input: { threadId: input.threadId },
+    }),
+  );
+}
+
 /** How many server browser tabs the thread has, for screens that only show the count. */
 export function useThreadServerBrowserTabCount(input: {
   readonly environmentId: EnvironmentId;
@@ -231,6 +244,9 @@ function connectStreamAccess(httpBaseUrl: string): DeviceHubAccess {
     credentials: false,
   };
 }
+
+/** Names the stream of a tab in the owner's Browser, which the app opens without its host. */
+export const BROWSER_STREAM_ACCESS = connectStreamAccess("https://browser.remote.invalid");
 
 /** Resolves fresh stream access once `delayMs` has passed. */
 function retryPreviewStreamAccess(environmentId: EnvironmentId, delayMs: number) {

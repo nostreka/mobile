@@ -1,20 +1,20 @@
 import { translatableMessage } from "@t3tools/client-runtime/errors";
 import {
   VoiceTranscriptionError,
-  type VoiceTranscriber,
   type VoiceTranscriptionErrorCode,
 } from "@t3tools/client-runtime/voice-input";
 import { CLOUD_SPEECH_PROVIDER_NAMES } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
 import { msg, type Msg } from "gt-react-native";
 
 import type { ComputerVoice } from "../features/voice-input/voiceInputSession";
-import { nostrekaConnectSession } from "./connectSession";
+import { nostrekaConnectSession, type AuthorizedConnectHost } from "./connectSession";
 import { nostrekaHostRouter } from "./hostRouter";
 import type { RemoteHostClient } from "./remoteClient";
 
 /** The computer refuses more than five minutes of 16 kHz mono 16-bit samples. */
-export const MAX_DICTATION_SECONDS = 5 * 60;
+const MAX_DICTATION_SECONDS = 5 * 60;
 const BYTES_PER_SECOND = 32_000;
 const MAX_BYTES = MAX_DICTATION_SECONDS * BYTES_PER_SECOND;
 const STATE_TIMEOUT_MS = 10_000;
@@ -72,7 +72,7 @@ function explain(problem: string | undefined, engine: string | null) {
 type Dictation = NonNullable<RemoteHostClient["dictation"]>;
 
 /** Reaches the computer's dictation over Connect, reopening a channel that closed. */
-export async function connectDictation(hostId: string, signal: AbortSignal): Promise<Dictation> {
+async function connectDictation(hostId: string, signal: AbortSignal): Promise<Dictation> {
   const online = nostrekaConnectSession
     .getSnapshot()
     .authorizedHosts.some((host) => host.hostId === hostId && host.online);
@@ -108,49 +108,105 @@ async function limited<T>(
   }
 }
 
+type DictationHost = Pick<AuthorizedConnectHost, "hostId" | "name" | "environmentId" | "online">;
+
 /**
- * Transcribes on the conversation's computer, with the engine its owner chose there. The phone sends
- * a recording and never names a service.
+ * Tet's home may run no speech engine. Another of the person's computers then transcribes: the home
+ * itself if it can, then the one that did it last, so the choice doesn't jump around.
  */
-export function createComputerTranscriber(input: {
-  readonly connect: (signal: AbortSignal) => Promise<Dictation>;
+export function tetDictationHosts<Host extends DictationHost & { readonly dictation: boolean }>(
+  hosts: ReadonlyArray<Host>,
+  /** Environments whose owner chose what they transcribe with. */
+  setUp: ReadonlyArray<string>,
+  home: string | null,
+  last: string | null,
+): ReadonlyArray<Host> {
+  const rank = (host: Host) => (host.environmentId === home ? 0 : host.hostId === last ? 1 : 2);
+  return hosts
+    .filter(
+      (host) =>
+        host.online &&
+        host.dictation &&
+        host.environmentId !== null &&
+        setUp.includes(host.environmentId),
+    )
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+/** The computer that last transcribed for Tet. Only Tet's message box sets it. */
+export const lastTetHostAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
+
+/**
+ * Transcribes on the first of these computers that can, with the engine its owner chose there. The
+ * phone sends a recording and never names a service. A recording, also when sent again, goes only
+ * to the computer chosen before it started.
+ */
+export function createComputerVoice(input: {
+  readonly hosts: readonly [DictationHost, ...DictationHost[]];
+  readonly connect?: (hostId: string, signal: AbortSignal) => Promise<Dictation>;
   readonly decode: (uri: string) => Promise<Uint8Array>;
-}): VoiceTranscriber & Pick<ComputerVoice, "readEngine"> {
+  readonly openSetup: (hostId: string) => void;
+  /** Hears which computer transcribes, also when it was the only one left. */
+  readonly onChosen?: ((hostId: string) => void) | undefined;
+}): ComputerVoice {
+  const connect = input.connect ?? connectDictation;
+  let [chosen] = input.hosts;
   let engine: string | null = null;
   return {
-    async readEngine({ signal }) {
-      const state = decodeState(
-        await limited(STATE_TIMEOUT_MS, signal, async (stop) =>
-          (await input.connect(stop)).state(stop),
-        ),
-      );
-      engine = state.engine;
-      return state.ready ? engine : null;
+    maxSeconds: MAX_DICTATION_SECONDS,
+    openSetup: () => input.openSetup(chosen.hostId),
+    async choose({ signal }) {
+      let answered: DictationHost | null = null;
+      let unreachable: unknown;
+      for (const host of input.hosts) {
+        try {
+          const state = decodeState(
+            await limited(STATE_TIMEOUT_MS, signal, async (stop) =>
+              (await connect(host.hostId, stop)).state(stop),
+            ),
+          );
+          if (state.ready && state.engine !== null) {
+            chosen = host;
+            engine = state.engine;
+            input.onChosen?.(host.hostId);
+            return { hostId: host.hostId, name: host.name, engine };
+          }
+          answered ??= host;
+        } catch (error) {
+          if (signal.aborted) throw error;
+          unreachable ??= error;
+        }
+      }
+      if (answered === null) throw unreachable;
+      chosen = answered;
+      return null;
     },
-    prepare: async () => ({
-      locale: "auto",
-      async transcribe(uri, { signal }) {
-        const decoded = await input.decode(uri);
-        // A recorder stopped at the limit runs over by a moment.
-        if (decoded.length > MAX_BYTES + 2 * BYTES_PER_SECOND)
-          throw failure(
-            "transcription-failed",
-            msg("This recording is too long. You can dictate up to 5 minutes at a time."),
+    transcriber: {
+      prepare: async () => ({
+        locale: "auto",
+        async transcribe(uri, { signal }) {
+          const decoded = await input.decode(uri);
+          // A recorder stopped at the limit runs over by a moment.
+          if (decoded.length > MAX_BYTES + 2 * BYTES_PER_SECOND)
+            throw failure(
+              "transcription-failed",
+              msg("This recording is too long. You can dictate up to 5 minutes at a time."),
+            );
+          const samples = new Uint8Array(decoded.subarray(0, MAX_BYTES));
+          if (samples.length === 0 || samples.length % 2 !== 0)
+            throw failure(
+              "transcription-failed",
+              msg("This recording couldn’t be read. Try recording again."),
+            );
+          const { text, problem } = decodeReply(
+            await limited(TRANSCRIBE_TIMEOUT_MS, signal, async (stop) =>
+              (await connect(chosen.hostId, stop)).transcribe(samples, stop),
+            ),
           );
-        const samples = new Uint8Array(decoded.subarray(0, MAX_BYTES));
-        if (samples.length === 0 || samples.length % 2 !== 0)
-          throw failure(
-            "transcription-failed",
-            msg("This recording couldn’t be read. Try recording again."),
-          );
-        const { text, problem } = decodeReply(
-          await limited(TRANSCRIBE_TIMEOUT_MS, signal, async (stop) =>
-            (await input.connect(stop)).transcribe(samples, stop),
-          ),
-        );
-        if (text === undefined) throw failure("transcription-failed", explain(problem, engine));
-        return text;
-      },
-    }),
+          if (text === undefined) throw failure("transcription-failed", explain(problem, engine));
+          return text;
+        },
+      }),
+    },
   };
 }

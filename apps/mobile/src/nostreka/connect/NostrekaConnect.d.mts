@@ -84,6 +84,8 @@ export interface ConnectStatusResponse {
   readonly salt: string;
   readonly version?: string | number;
   readonly stun?: string;
+  /** Set by a Connect that can give sessions access to Browser tabs. */
+  readonly browserSessions?: number;
   readonly manager?: boolean;
   readonly sidebar?: boolean;
   readonly devices?: ReadonlyArray<ConnectDeviceEntry>;

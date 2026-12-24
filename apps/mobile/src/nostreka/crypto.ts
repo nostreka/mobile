@@ -520,7 +520,16 @@ export function installNostrekaWebCrypto(options: InstallNostrekaWebCryptoOption
   const subtle =
     needsSubtle && backend !== null ? createNativeSubtleCrypto(backend) : existingCrypto?.subtle;
 
+  const randomUUID = () => {
+    const bytes = getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+    bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  };
+
   const nextCrypto = Object.assign(existingCrypto ?? {}, {
+    ...(typeof existingCrypto?.randomUUID === "function" ? {} : { randomUUID }),
     ...(needsRandom ? { getRandomValues } : {}),
     ...(subtle !== undefined ? { subtle } : {}),
   });
