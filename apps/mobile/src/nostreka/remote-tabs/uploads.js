@@ -23,6 +23,9 @@ export function showPicker(next = null) {
 
 export function pageChanged() {}
 
+/** The files on their way to the page, which are never any here. */
+export const transfer = () => null;
+
 export function acceptFiles(_locate, _report, refresh) {
   $("forget").onclick = () => {
     const q = { op: "upload", step: "cancel", picker: picker?.id };

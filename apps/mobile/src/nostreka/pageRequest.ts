@@ -83,10 +83,9 @@ function setReturned(requestId: string, state: ReturnedPage | null) {
   returned = next;
   for (const listener of returnedListeners) listener();
 }
-function handedBack(help: PageHelp, passedOn: boolean) {
-  once(help, "back");
-  setReturned(help.requestId, passedOn ? "answered" : "confirm");
-  if (passedOn) setTimeout(() => setReturned(help.requestId, null), ANSWER_MS);
+function handedBack(requestId: string, passedOn: boolean) {
+  setReturned(requestId, passedOn ? "answered" : "confirm");
+  if (passedOn) setTimeout(() => setReturned(requestId, null), ANSWER_MS);
 }
 
 const IDENTITY = ["browser", "worker", "peer", "thread", "tab"] as const;
@@ -151,6 +150,8 @@ export interface PageControlState {
   readonly exposed: boolean;
   /** The field that the agent asked about is not on the page any more. */
   readonly missing: boolean;
+  /** The request that the last hand-back answered. */
+  readonly answered: string | null;
 }
 
 export const NO_PAGE_CONTROL: PageControlState = {
@@ -159,6 +160,7 @@ export const NO_PAGE_CONTROL: PageControlState = {
   mine: false,
   exposed: false,
   missing: false,
+  answered: null,
 };
 
 /** What a person has to know about a page that did not change hands as they asked. */
@@ -177,6 +179,10 @@ interface PageControlOptions {
   /** Whether everything the person did in the page has arrived. */
   readonly settle: () => Promise<boolean>;
   readonly reveal: (field: string) => void;
+  /** The request that waits for this page, also if the person did not come here through it. */
+  readonly waitingRequest: () => string | undefined;
+  /** The page of a request is back. The view can be gone by now. */
+  readonly onHandedBack: () => void;
   /** Whether this Browser tells the host which request a page that goes back answers. */
   readonly passesOn: () => boolean;
   readonly onState: (state: PageControlState) => void;
@@ -277,7 +283,8 @@ export class PageControl {
     const { holder, pending } = this.#state;
     if (!holder || pending) return;
     const help = this.#help;
-    const { change, settle, passesOn, onProblem } = this.#options;
+    const { change, settle, passesOn, waitingRequest, onHandedBack, onProblem } = this.#options;
+    const request = help?.requestId ?? waitingRequest();
     const epoch = holder.generation;
     this.#since = epoch;
     this.#update({ pending: "release" });
@@ -290,7 +297,7 @@ export class PageControl {
           this.#released = () => resolve({ changed: true });
         });
         const { changed, unsent } = await Promise.race([
-          change({ take: false, epoch, ...(help && { request: help.requestId }) }),
+          change({ take: false, epoch, ...(request && { request }) }),
           shown,
         ]);
         if (!changed) problem = unsent ? "unsent" : "not-released";
@@ -300,7 +307,12 @@ export class PageControl {
       this.#released = undefined;
     }
     if (problem) onProblem(problem);
-    else if (help) handedBack(help, passesOn());
+    else if (request) {
+      if (help) once(help, "back");
+      handedBack(request, passesOn());
+      this.#update({ answered: request });
+      onHandedBack();
+    }
     this.#end(epoch, !problem);
   }
 

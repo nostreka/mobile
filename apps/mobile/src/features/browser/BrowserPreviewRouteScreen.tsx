@@ -48,6 +48,7 @@ import {
 } from "../../nostreka/pageRequest";
 import { PageHelpText } from "../../nostreka/RemotePageBar";
 import { useIsConnectHost } from "../../nostreka/useConnectSession";
+import { useWaitingPageRequest } from "../../nostreka/useWaitingPageRequest";
 import {
   previewEnvironment,
   useRefreshThreadBrowserTabs,
@@ -201,6 +202,7 @@ function BrowserPreviewScreen({
   const remote = tab?.remoteBrowser;
   const hasRequest = requested !== undefined;
   const helpHere = help && isSameTab(remote, help.page.remoteBrowser) ? help : undefined;
+  const waitingRequest = useWaitingPageRequest(environmentId, threadId, remote);
   const browserAccess = useSyncExternalStore(nostrekaBrowserTabs.subscribe, () =>
     remote ? nostrekaBrowserTabs.access(remote.browser) : "ready",
   );
@@ -361,6 +363,7 @@ function BrowserPreviewScreen({
               <PreviewStreamWebView
                 key={`stream:${tab.tabId}:${helpHere?.id ?? ""}`}
                 help={helpHere}
+                waitingRequest={waitingRequest}
                 environmentId={environmentId}
                 threadId={threadId}
                 tabId={tab.tabId}

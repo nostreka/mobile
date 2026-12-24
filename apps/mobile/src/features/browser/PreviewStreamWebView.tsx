@@ -49,7 +49,11 @@ import {
 } from "../../nostreka/pageRequest";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
 import { RemotePageBar, reportPageProblem } from "../../nostreka/RemotePageBar";
-import { BROWSER_STREAM_ACCESS, usePreviewStreamAccess } from "../../state/preview";
+import {
+  BROWSER_STREAM_ACCESS,
+  checkThreadBrowserTabs,
+  usePreviewStreamAccess,
+} from "../../state/preview";
 import { uuidv4 } from "../../lib/uuid";
 import { previewPromptText } from "./previewPromptText";
 
@@ -93,6 +97,8 @@ type NativeStreamBridge = {
   readonly remoteBrowser?: RemoteBrowserDescriptor | undefined;
   /** The request that led the person to this tab. */
   readonly help?: PageHelp | undefined;
+  /** The request that waits for this tab, however the person came here. */
+  readonly waitingRequest?: string | undefined;
   /** The page opened a window, or closed itself: the tab to show next. */
   readonly onFollow?: (tabId: string) => void;
   /** Opens the list of sites the owner's Browser stays signed in to. */
@@ -320,6 +326,7 @@ function PreviewStreamDocumentView({
   environmentId,
   remoteBrowser,
   help,
+  waitingRequest,
 }: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
   /** Set when the stream has to cross the host's Connect channel. */
@@ -423,6 +430,7 @@ function PreviewStreamDocumentView({
     onControl?.(null);
   });
   const followTab = useEffectEvent((next: string) => onFollow?.(next));
+  const requestHere = useEffectEvent(() => waitingRequest);
   // The stream lives exactly as long as this view.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
   useLayoutEffect(() => {
@@ -443,7 +451,8 @@ function PreviewStreamDocumentView({
         },
       );
       bridge.current = media;
-      if (openedBrowser.current) {
+      const opened = openedBrowser.current;
+      if (opened) {
         const settler = createSettler((attempt) =>
           view?.injectJavaScript(`window.T3PreviewStream?.settle(${attempt}); true;`),
         );
@@ -452,6 +461,8 @@ function PreviewStreamDocumentView({
           change: media.change,
           settle: settler.wait,
           passesOn: media.passesOn,
+          waitingRequest: () => requestHere(),
+          onHandedBack: () => checkThreadBrowserTabs(environmentId, opened.remote.thread),
           reveal: (field) =>
             view?.injectJavaScript(
               `window.T3PreviewStream?.reveal(${JSON.stringify(field)}); true;`,
@@ -474,7 +485,7 @@ function PreviewStreamDocumentView({
       view?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
       streamEnded();
     };
-  }, [connectBaseUrl, threadId, tabId, interactive]);
+  }, [connectBaseUrl, environmentId, threadId, tabId, interactive]);
   const source = {
     html: previewStreamDocument(
       configuration,

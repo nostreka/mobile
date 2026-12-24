@@ -2,8 +2,7 @@
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page and revealing a kept field come from a later version, nostreka/remote-tabs@e552a3e93bf454a6144283bc293d66e01a5fc698.
-// Mobile adaptation: `settle` is a stand-in for nostreka/remote-tabs feat/settle-input, until that is vendored.
+// Dragging in the page, revealing a kept field and settling come from a later version, nostreka/remote-tabs@103190eed669683c5f1500ec079bde4d9922b338.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
@@ -14,13 +13,14 @@ import { KeptField } from "./kept.js";
 import { Finder, PageSelection, paintSelection, previewSelection } from "./text.js";
 import { showQuestion } from "./question.js";
 import { pageKey } from "./rich.js";
+import { isInput, Settle } from "./settle.js";
 import { acceptFiles, pageChanged, showPicker } from "./uploads.js";
 import {
   embedded,
   exchange,
   fastLink,
   interactive,
-  settled,
+  settles,
   signIn,
   simulatedRTT,
   updates,
@@ -46,7 +46,8 @@ const errors = {
   expired: "Sesja wygasła. Otwórz stronę ponownie.",
 };
 const surface = new Surface();
-const editor = new Editor(surface, enqueue, report);
+const settle = new Settle(unsettled, flush);
+const editor = new Editor(surface, enqueue, report, settle);
 const selection = new PageSelection(editor, report);
 const choices = new Choices(surface, enqueue, (list) => {
   // Firefox kept the focus on the control, so its keys work again at once.
@@ -55,7 +56,8 @@ const choices = new Choices(surface, enqueue, (list) => {
 });
 const finder = new Finder(surface, enqueue, report, activity);
 // The page takes nothing else while it asks a question.
-const fieldState = () => (empty ? "empty" : valid() && $("question").hidden ? "ready" : "busy");
+const fieldState = () =>
+  down ? "held" : empty ? "empty" : valid() && $("question").hidden ? "ready" : "busy";
 const kept = new KeptField(surface, fieldState, enqueue, report);
 const id = $("url"),
   hint = $("hint");
@@ -66,6 +68,7 @@ const queue = [];
 const inflight = new Map();
 let epoch = 0,
   working = false,
+  doing = null, // The command from the queue that runs now.
   loading = false,
   background = false;
 let sceneURL,
@@ -79,6 +82,7 @@ let timer,
   due = Infinity,
   lastUser = now(),
   scrollStamp = 0,
+  scrolled = {}, // The last scroll of the person.
   catchUpAt = 0,
   scrolling = false;
 let empty = false,
@@ -113,6 +117,34 @@ if (embedded)
     selection.clear();
     askFrame();
   });
+
+// What the person did and Firefox has not answered yet. A navigation can take
+// long to load. It only has to leave this queue.
+function unsettled() {
+  const running =
+    doing && isInput(doing) && !["go", "back", "forward", "reload"].includes(doing.op);
+  return [
+    ...queue.filter(isInput),
+    ...(running ? [doing] : []),
+    ...(scrolling && valid() ? [scrolled] : []),
+  ];
+}
+function flush() {
+  editor.flush();
+  letGo();
+}
+// End a drag where the pointer is. A press alone is no click yet.
+function letGo() {
+  const start = down;
+  if (!start?.drag) return interrupt();
+  down = null;
+  hint.classList.remove("down");
+  if (start.grab) settle.during(start, finishGrab(start, pointer, start.grab.at));
+  else activate(start, pointer);
+}
+function clearQueue(reason) {
+  for (const item of queue.splice(0)) settle.dropped(item, reason);
+}
 
 // The end of every gesture that does not come to its own end, whatever stops it.
 function drop() {
@@ -211,8 +243,8 @@ function stop(message) {
   project();
   ask();
   epoch++;
-  if (working || queue.length) unsettled();
-  queue.length = 0;
+  clearQueue("connection");
+  if (down?.taken) settle.lose();
   kept.stop();
   surface.clear();
   editor.close();
@@ -239,8 +271,7 @@ function navigate(q) {
   epoch++;
   editor.close();
   choices.close();
-  if (queue.length) unsettled();
-  queue.length = 0;
+  clearQueue("changed");
   kept.stop();
   drop();
   keyboard = focused = pointer = exact = null;
@@ -310,57 +341,39 @@ function append(list, q) {
 function enqueue(q) {
   if (!interactive && q.op !== "attach") return;
   append(queue, { ...q, rev: surface.rev, stamp: scrollStamp, shape: surface.shape });
+  // It can have joined text that the person was already told about.
+  if (queue.length) settle.told.delete(queue.at(-1));
   pump();
 }
 function cancelEdit(id) {
   if (editor.el?.remoteId === id && editor.el.confirmed) editor.close();
   while (queue[0]?.id === id && ["edit", "paste", "insert", "key"].includes(queue[0].op))
-    queue.shift();
+    settle.dropped(queue.shift());
 }
 async function pump() {
   if (working) return;
   working = true;
   try {
     while (queue.length) {
-      const { draft, gesture, search, ...q } = queue.shift();
+      doing = queue.shift();
+      const { draft, gesture, search, ...q } = doing;
       if (q.op === "sync" && q.scroll && !(await prepareJump(q))) continue;
-      const result = await perform({ ...q, ...surface.references, chain: push }, true, draft);
+      if (search && down) {
+        kept.answer(search);
+        continue;
+      }
+      const command = { ...q, ...surface.references, chain: push };
+      const result = await perform(command, true, draft);
+      settle.done(doing, command);
       if (gesture) selection.finish(gesture, result, q.y);
       if (search) kept.answer(search, result);
-      if (result === false && inputs.includes(q.op)) unsettled();
     }
   } finally {
     working = false;
+    doing = null;
     schedule(0);
-    rest();
   }
 }
-// Before the application hands the page back, everything the person did has to
-// be in it. Leaving the field ends a composition, whose text is still only here.
-const inputs = ["edit", "insert", "paste", "key", "select", "point", "drag"];
-let settling = null;
-function rest() {
-  if (settling?.left && !working && !queue.length) finish(!settling.lost);
-}
-function unsettled() {
-  if (settling) settling.lost = true;
-}
-function finish(ok) {
-  clearTimeout(settling.timer);
-  settled(settling.attempt, ok);
-  settling = null;
-}
-updates.addEventListener("settle", ({ detail: attempt }) => {
-  clearTimeout(settling?.timer);
-  const current = { attempt, lost: false, left: false };
-  settling = current;
-  current.timer = setTimeout(() => finish(false), 19000);
-  document.activeElement?.blur();
-  setTimeout(() => {
-    current.left = true;
-    if (settling === current) rest();
-  }, 50);
-});
 // Find and keyboard jumps have a known destination. Gather the surrounding
 // pixels in one network round trip, then move locally and let Gecko correct it.
 async function prepareJump(q) {
@@ -645,8 +658,7 @@ async function perform(q, foreground, draft) {
       pageChanged();
       epoch++;
       inflight.clear();
-      if (queue.some((a) => inputs.includes(a.op))) unsettled();
-      queue.length = 0;
+      clearQueue("changed");
       loading = scrolling = false;
       push = r.push === true;
       grabs = r.grabs === true;
@@ -977,7 +989,11 @@ function startGrab(start) {
   const show = (r) => {
     if (r.rects && holds() && start.y === surface.y) paintSelection(r.rects, start.y);
   };
-  const lost = () => down === start && interrupt();
+  const lost = () => {
+    if (down !== start) return;
+    if (start.taken) settle.lose();
+    interrupt();
+  };
   start.grab = new Grab(surface.rev, start, pointer, show, lost);
   start.grab.answer
     .then((r) => {
@@ -1003,6 +1019,7 @@ function startGrab(start) {
           return previewTo(start);
         }
       }
+      if (settle.missed({ op: "grab" }, e.message)) settle.lose();
       if (e.message === "dialog") report(errors.dialog, true);
       if (down === start) drop();
     });
@@ -1016,10 +1033,9 @@ function previewTo(start) {
     () => start === down && start.y === surface.y && valid(),
   );
 }
-async function finishGrab(start, e) {
+async function finishGrab(start, end, at) {
   const gesture = selection.start();
-  const end = surface.location(e);
-  const result = start.grab.end(surface.location(e, true)).catch(() => null);
+  const result = start.grab.end(at).catch(() => null);
   const answer = await start.grab.answer.catch((e) => e);
   if (answer.message === "request") {
     const { x, v, y } = start;
@@ -1028,6 +1044,7 @@ async function finishGrab(start, e) {
     return;
   }
   const r = await result;
+  if (!r && answer.taken) settle.lose(start);
   selection.finish(gesture, r, start.y, answer.taken);
   if (!r) return paintSelection();
   if (down || !valid()) return;
@@ -1061,6 +1078,7 @@ view.addEventListener("pointermove", (e) => {
   }
   track(e);
   if (down && begins(down, pointer)) {
+    kept.dragged();
     // The local editor of a field, or the one Firefox shows, selects by itself.
     if (grabs && !down.drag && !down.target?.field && !down.target?.rich) return startGrab(down);
     down.drag = true;
@@ -1128,8 +1146,10 @@ function interrupt() {
 view.addEventListener("pointercancel", (e) => mine(e) && interrupt());
 // After an ordinary release there is nothing left to interrupt. A finger first
 // belongs to the area it touched.
-view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && interrupt());
-window.addEventListener("blur", interrupt);
+// An application that settles takes the focus away before it asks.
+const leave = () => (settles ? letGo() : interrupt());
+view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && leave());
+window.addEventListener("blur", leave);
 function activate(start, end) {
   if (!canPoint() || Math.abs(start.y - surface.y) > 0.5) {
     paintSelection();
@@ -1156,7 +1176,7 @@ function lift(e) {
   hint.classList.remove("down");
   if (start.grab) {
     touched = 0; // The click after a drag is no tap.
-    finishGrab(start, e);
+    settle.during(start, finishGrab(start, surface.location(e), surface.location(e, true)));
   } else if (!start.touch) activate(start, surface.location(e));
 }
 view.addEventListener("pointerup", (e) => {
@@ -1229,6 +1249,7 @@ view.addEventListener(
     activity();
     move++;
     scrollStamp++;
+    scrolled = {};
     if (!scrolling) catchUpAt = now() + 240;
     scrolling = true;
     project();

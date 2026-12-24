@@ -56,7 +56,7 @@ const you = (generation: number, hidden: boolean): PageHolder => ({
   private: hidden,
 });
 
-function view(help?: PageHelp) {
+function view(help?: PageHelp, waiting?: string) {
   const changes: Array<{
     readonly change: PageChange;
     readonly answer: (result: PageChangeResult) => void;
@@ -68,6 +68,7 @@ function view(help?: PageHelp) {
   const settler = createSettler((attempt) => settles.push(attempt));
   let state = NO_PAGE_CONTROL;
   let passesOn = true;
+  let checks = 0;
   const control = new PageControl({
     help,
     change: (change) =>
@@ -77,6 +78,8 @@ function view(help?: PageHelp) {
     settle: settler.wait,
     reveal: (field) => revealed.push(field),
     passesOn: () => passesOn,
+    waitingRequest: () => waiting,
+    onHandedBack: () => checks++,
     onState: (next) => (state = next),
     onProblem: (problem) => problems.push(problem),
   });
@@ -90,6 +93,9 @@ function view(help?: PageHelp) {
     outdated: () => (passesOn = false),
     get state() {
       return state;
+    },
+    get checks() {
+      return checks;
     },
   };
 }
@@ -167,8 +173,8 @@ describe("taking the page of a request", () => {
 });
 
 describe("handing the page back", () => {
-  async function working(help?: PageHelp) {
-    const shown = view(help);
+  async function working(help?: PageHelp, waiting?: string) {
+    const shown = view(help, waiting);
     shown.control.show(you(5, help?.page.private ?? false));
     void shown.control.release();
     await flush();
@@ -258,6 +264,18 @@ describe("handing the page back", () => {
     await flush();
     expect(returnedPages.get(seen.requestId)).toBe("answered");
     expect(shown.problems).toEqual([]);
+  });
+
+  it("answers the request that waits for a tab opened from the list", async () => {
+    const shown = await working(undefined, "waiting");
+    shown.settler.answer(shown.settles[0]!, true);
+    await flush();
+    expect(shown.changes[0]!.change).toEqual({ take: false, epoch: 5, request: "waiting" });
+    expect(shown.checks).toBe(0);
+    shown.changes[0]!.answer({ changed: true });
+    await flush();
+    expect(returnedPages.get("waiting")).toBe("answered");
+    expect(shown.checks).toBe(1);
   });
 
   it("leaves the answer to the person when an older Browser cannot pass it on", async () => {

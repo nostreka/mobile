@@ -22,6 +22,7 @@ export interface GeckoFrameState {
 }
 
 const ACK = JSON.stringify({ type: "ack" });
+const LEAVE_MS = 100;
 const MAX_PATCH_BYTES = 32 * 1024 * 1024;
 
 /**
@@ -60,6 +61,7 @@ export function createGeckoPane(options: {
   let attempt = 0;
   let sought: { readonly kept: string; attempt?: number } | null = null;
   let settling: { attempt?: number; readonly finish: (ok: boolean) => void } | null = null;
+  let leaving: ReturnType<typeof setTimeout> | undefined;
   let packet: { readonly id: number; readonly bytes: Uint8Array; filled: number } | null = null;
 
   const seek = () => {
@@ -68,11 +70,12 @@ export function createGeckoPane(options: {
     port?.postMessage({ type: "reveal", kept: sought.kept, attempt });
   };
   const settle = () => {
-    if (!settles || settling === null) return;
+    if (!settles || settling === null || settling.attempt !== undefined) return;
     settling.attempt = ++attempt;
     port?.postMessage({ type: "settle", attempt });
   };
   const endSettling = (ok: boolean) => {
+    clearTimeout(leaving);
     const ended = settling;
     settling = null;
     ended?.finish(ok);
@@ -284,10 +287,25 @@ export function createGeckoPane(options: {
      */
     settle(): Promise<boolean> {
       endSettling(false);
-      if (frame === null) return Promise.resolve(false);
-      return new Promise((finish) => {
-        settling = { finish };
-        settle();
+      const shown = frame;
+      if (shown === null) return Promise.resolve(false);
+      // The keyboard finishes the word it composes, and may still correct it, once the page loses
+      // the focus. Only then can the viewer tell what is left to send.
+      const typing = document.activeElement === shown;
+      if (typing) shown.blur();
+      return new Promise((resolve) => {
+        const finish = (ok: boolean) => {
+          if (!ok && typing && frame === shown) shown.focus();
+          resolve(ok);
+        };
+        leaving = setTimeout(
+          () => {
+            settling = { finish };
+            settle();
+          },
+          typing ? LEAVE_MS : 0,
+        );
+        settling = { attempt: 0, finish };
       });
     },
     /** The connection ended; the next one brings its own grant. */
