@@ -2162,6 +2162,18 @@ export function clearSentComposerDraft(draftKey: string, sent: ComposerDraft): v
   scheduleUnusedComposerAttachmentCleanup(attachments);
 }
 
+/** The message a screen's written draft was sent as before, which may still arrive. */
+export function unconfirmedMessageIn(
+  drafts: Readonly<Record<string, ComposerDraft>>,
+  threadRef: ScopedThreadRef | null,
+  newThreadDraftKey: string | null,
+): string | undefined {
+  const key = threadRef ? scopedThreadKey(threadRef) : newThreadDraftKey;
+  const draft = key === null ? undefined : drafts[key];
+  const isWritten = draft && (draft.text.trim() !== "" || draft.attachments.length > 0);
+  return isWritten ? draft.unconfirmedMessageId : undefined;
+}
+
 /** Carries an unsent message to the thread its own thread continues as on another computer. */
 export async function moveComposerDraftContent(
   fromKey: string,

@@ -226,6 +226,7 @@ import {
   setComposerDraftAttachmentUpload,
   waitForComposerDraftsLoaded,
   stickyComposerModelSelectionAtom,
+  unconfirmedMessageIn,
   undoComposerDraftMergeState,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
@@ -1395,6 +1396,15 @@ describe("mobile composer drafts", () => {
     replaceComposerDraftAttachments(key, [file]);
     clearSentComposerDraft(key, sent);
     expect(getComposerDraftSnapshot(key).text).toBe("Something else");
+  });
+
+  it("warns of a message that may still arrive on a thread and on a new one", () => {
+    const thread = { environmentId: EnvironmentId.make("a"), threadId: ThreadId.make("b") };
+    const draft = { text: "Sent before", attachments: [], unconfirmedMessageId: "message" };
+    const drafts = { "a:b": draft, "new-task:restored-message": draft };
+    expect(unconfirmedMessageIn(drafts, thread, null)).toBe("message");
+    expect(unconfirmedMessageIn(drafts, null, "new-task:restored-message")).toBe("message");
+    expect(unconfirmedMessageIn(drafts, null, "new-task:other")).toBeUndefined();
   });
 
   it("restores both projectless key formats without inventing a host on relaunch", () => {

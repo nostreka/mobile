@@ -2179,9 +2179,10 @@ function ThreadDetailBody(
                         policy={props.serverConfig?.managedPolicy}
                       />
                     ) : null}
-                    {props.selectedThreadDetailRef ? (
-                      <UnconfirmedMessageNotice threadRef={props.selectedThreadDetailRef} />
-                    ) : null}
+                    <UnconfirmedMessageNotice
+                      threadRef={props.selectedThreadDetailRef}
+                      newThreadDraftKey={props.draftMode ? props.composerDraftKey : null}
+                    />
                     <WithdrawnMessageNotice
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
