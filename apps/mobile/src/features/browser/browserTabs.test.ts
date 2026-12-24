@@ -21,7 +21,7 @@ describe("loopbackUrlForDevice", () => {
   });
 });
 
-it("shows the site of a personal tab without a thread and hides it during private sign-in", () => {
+it("prefers the live site over a stale thread and shows a private site only to its controller", () => {
   const tab = {
     threadId: "own",
     tabId: PreviewTabId.make("tab"),
@@ -34,13 +34,18 @@ it("shows the site of a personal tab without a thread and hides it during privat
     canOperate: true,
     controller: "you",
     generation: 1,
-    personal: { invited: false, origin: "https://example.org" },
+    origin: "https://example.org",
   } as const;
   expect(browserTabUrl(tab, holder)).toBe("https://example.org");
   const listed = {
     ...tab,
     navStatus: { _tag: "Success", url: "https://old.example", title: "" },
   } as const;
-  expect(browserTabUrl(listed, { ...holder, private: true })).toBe("");
+  expect(browserTabUrl(listed, holder)).toBe("https://example.org");
+  expect(browserTabUrl(listed, { ...holder, origin: "" })).toBe("");
+  expect(browserTabUrl(listed, { ...holder, private: true })).toBe("https://example.org");
+  expect(browserTabUrl(listed, { ...holder, private: true, controller: "another-viewer" })).toBe(
+    "",
+  );
   expect(browserTabUrl(listed)).toBe("https://old.example");
 });

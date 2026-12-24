@@ -25,7 +25,9 @@ export interface PreviewStreamControl {
   /** Only a tab in the owner's Browser says whether it is hidden from agents. */
   readonly private?: boolean;
   /** Only the person's own page in their Browser says whether a thread is invited to it. */
-  readonly personal?: { readonly invited: boolean; readonly origin: string };
+  readonly personal?: { readonly invited: boolean };
+  /** The live Browser site. Empty when hidden or unknown, absent on other previews. */
+  readonly origin?: string;
   /** The request that its last hand-back answered. Only a Browser that notes it says this. */
   readonly returned?: string | null;
   /** Only a tab in the owner's Browser that can keep sign-ins says whether it does. */
@@ -361,6 +363,7 @@ export function createPreviewStreamClient(
         controller,
         generation,
         private: hidden,
+        remoteBrowser,
         personal,
         invited,
         origin,
@@ -468,13 +471,9 @@ export function createPreviewStreamClient(
           controller,
           generation,
           ...(typeof hidden === "boolean" ? { private: hidden } : {}),
-          ...(personal === true
-            ? {
-                personal: {
-                  invited: invited === true,
-                  origin: hidden === false && typeof origin === "string" ? origin : "",
-                },
-              }
+          ...(personal === true ? { personal: { invited: invited === true } } : {}),
+          ...(remoteBrowser === true && typeof origin === "string"
+            ? { origin: hidden === false || controller === "you" ? origin : "" }
             : {}),
           ...(returns === true ? { returned: typeof returned === "string" ? returned : null } : {}),
           ...(canStay === true

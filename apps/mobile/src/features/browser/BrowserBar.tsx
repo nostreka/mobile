@@ -116,6 +116,8 @@ function BrowserBar(
 ) {
   const gt = useGT();
   const [draft, setDraft] = useState<string | null>(null);
+  // A second device can take the page in private while this field still has focus.
+  if (!props.editable && !props.url && draft !== null) setDraft(null);
   const layout = useBrowserBarLayout(props.inPane);
   const reduceMotion = useReducedMotion();
   const { themeVariables } = useAppearancePreferences();

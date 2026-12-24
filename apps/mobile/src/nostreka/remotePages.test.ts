@@ -193,9 +193,9 @@ describe("a page of the owner's Browser over Connect", () => {
       return channel;
     };
     tabs.sync([route], true, dial);
-    const open = async () => {
+    const open = async (viewer = tabs) => {
       const shown: Array<Record<string, unknown>> = [];
-      const stream = tabs.open(remote, "work" as never, {
+      const stream = viewer.open(remote, "work" as never, {
         open: () => {},
         message: (data) => {
           if (typeof data === "string") shown.push(JSON.parse(data));
@@ -207,7 +207,7 @@ describe("a page of the owner's Browser over Connect", () => {
     };
     const controls = () => asked.filter(({ op }) => op === "control");
     const refuse = (reason: string) => (refused = reason);
-    return { tabs, record, channels, held, asked, open, controls, refuse };
+    return { tabs, record, channels, held, asked, open, controls, refuse, dial };
   }
 
   it("follows the person's own page from thread to thread and keeps it from an older Browser", async () => {
@@ -279,11 +279,54 @@ describe("a page of the owner's Browser over Connect", () => {
     expect(shown.at(-1)).toMatchObject({ invited: false, origin: "https://next.example" });
     await stream.change({ take: true, private: true, epoch: detached.generation });
     await flush();
-    expect(shown.at(-1)).toMatchObject({ private: true, origin: "" });
+    expect(shown.at(-1)).toMatchObject({ private: true, origin: "https://next.example" });
+    expect(await tabs.catalog(remote.browser)).toMatchObject([{ private: true, origin: "" }]);
+    Object.assign(record, {
+      owner: "second-device",
+      version: record.version + 1,
+      generation: record.generation + 1,
+    });
+    changed();
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ controller: "another-viewer", private: true, origin: "" });
 
     const older = browser();
     expect(await older.tabs.personalTabs(remote.browser)).toBe(false);
     expect(older.tabs.access(remote.browser)).toBe("ready");
+  });
+
+  it("updates an agent tab with the frame and reveals its private site only on the controlling phone", async () => {
+    const { open, record, held, tabs, dial } = browser();
+    const { stream, shown } = await open();
+    held.set("command", []);
+    stream.send(JSON.stringify({ type: "gecko", id: 1, epoch: 1, command: { op: "sync" } }));
+    await flush();
+    Object.assign(record, { version: 2, origin: "https://login.example/account" });
+    held.get("command")![0]!({ record: { ...record } });
+    await flush();
+    expect(shown.slice(-2)).toMatchObject([
+      { type: "control", controller: "agent", origin: "https://login.example" },
+      { type: "gecko", id: 1 },
+    ]);
+    await stream.change({ take: true, private: true, epoch: 1 });
+    await flush();
+    expect(shown.at(-1)).toMatchObject({
+      controller: "you",
+      private: true,
+      origin: "https://login.example",
+    });
+    expect(await tabs.catalog(remote.browser)).toMatchObject([{ private: true, origin: "" }]);
+
+    const other = new BrowserTabs();
+    other.sync([{ ...route, device: "second-device" }], true, dial);
+    const second = await open(other);
+    expect(second.shown.at(-1)).toMatchObject({
+      controller: "another-viewer",
+      private: true,
+      origin: "",
+    });
+    second.stream.close();
+    stream.close();
   });
 
   it("takes only public https addresses for a new page", () => {

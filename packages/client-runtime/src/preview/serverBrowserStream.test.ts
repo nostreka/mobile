@@ -203,22 +203,22 @@ describe("preview stream control", () => {
     client.stop();
   });
 
-  it("passes the site of a personal page to the phone only while public", () => {
+  it("keeps a private Browser site on the device in control", () => {
     const { client, socket, onControl } = connect();
-    for (const hidden of [false, true]) {
+    for (const controller of ["you", "another-viewer", "agent"]) {
       socket.message(
         JSON.stringify({
           type: "control",
           ...agent,
-          personal: true,
-          invited: false,
+          remoteBrowser: true,
+          controller,
+          private: true,
           origin: "https://example.org",
-          private: hidden,
         }),
       );
       expect(onControl).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          personal: { invited: false, origin: hidden ? "" : "https://example.org" },
+          origin: controller === "you" ? "https://example.org" : "",
         }),
       );
     }

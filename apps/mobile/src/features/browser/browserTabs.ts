@@ -13,8 +13,8 @@ export function latestBrowserTab(tabs: ReadonlyArray<PreviewSessionSnapshot>) {
 }
 
 export function browserTabUrl(tab: PreviewSessionSnapshot, holder?: PageHolder | null) {
-  if (holder?.private) return "";
-  if (holder?.personal) return holder.personal.origin;
+  if (holder?.private) return holder.controller === "you" ? (holder.origin ?? "") : "";
+  if (holder?.origin !== undefined) return holder.origin;
   return tab.navStatus._tag === "Idle" ? "" : tab.navStatus.url;
 }
 
