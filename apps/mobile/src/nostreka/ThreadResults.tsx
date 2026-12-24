@@ -4,7 +4,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import type { ReactNode, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import { Text, View } from "react-native";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadSearchHistory } from "../features/home/useThreadSearchHistory";
@@ -25,6 +25,7 @@ import { useLandscapeColors } from "./Landscape";
 import { timelineRow } from "./shell";
 import { Action } from "./TetControls";
 import { ThreadRow, type ThreadRowContext } from "./ThreadRow";
+import { ThreadSelectionBar } from "./ThreadSelectionBar";
 import { ThreadSwipeList } from "./ThreadSwipe";
 
 /** Threads a search found: by title, by message, then those close in meaning. */
@@ -39,6 +40,7 @@ export function ThreadResults({
   header,
   hasDrafts,
   onOpen,
+  onSelectionChange,
 }: {
   list: Ref<LegendListRef>;
   query: string;
@@ -51,6 +53,7 @@ export function ThreadResults({
   header: ReactNode;
   hasDrafts: boolean;
   onOpen: (thread: EnvironmentThreadShell) => void;
+  onSelectionChange: ComponentProps<typeof ThreadSelectionBar>["onChange"];
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -107,7 +110,7 @@ export function ThreadResults({
   };
   useHardwareKeyboardCommand(THREAD_JUMP_KEYBINDING_COMMANDS, (command) => {
     const row = rows[threadJumpIndex(command)];
-    if (row) open(row);
+    if (row && !rowContext.selection.active) open(row);
     return true;
   });
   const today = new Date(now);
@@ -131,65 +134,68 @@ export function ThreadResults({
         ? gt`Nothing found in ${{ space: spaceNames }}`
         : gt`No results`;
   return (
-    <ThreadSwipeList visible={visible}>
-      {(scrollHandlers) => (
-        <AnimatedLegendList
-          {...scrollHandlers}
-          ref={list}
-          renderScrollComponent={NativeScrollView}
-          data={rows}
-          extraData={rowContext}
-          keyExtractor={({ key }) => key}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={{ paddingTop: 6, paddingBottom: 10 }}
-          ListHeaderComponent={<>{header}</>}
-          ListEmptyComponent={
-            hasDrafts && !spaceIds.length ? undefined : (
-              <View style={{ alignItems: "center", padding: 24, gap: 4 }}>
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={{ textAlign: "center", color: colors.muted }}
-                >
-                  {empty}
-                </Text>
-                {spaceIds.length && !search.isPending ? (
-                  <Action label={gt`Search all Spaces`} onPress={onSearchAll} />
+    <>
+      <ThreadSwipeList visible={visible}>
+        {(scrollHandlers) => (
+          <AnimatedLegendList
+            {...scrollHandlers}
+            ref={list}
+            renderScrollComponent={NativeScrollView}
+            data={rows}
+            extraData={rowContext}
+            keyExtractor={({ key }) => key}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentInsetAdjustmentBehavior="never"
+            contentContainerStyle={{ paddingTop: 6, paddingBottom: 10 }}
+            ListHeaderComponent={<>{header}</>}
+            ListEmptyComponent={
+              hasDrafts && !spaceIds.length ? undefined : (
+                <View style={{ alignItems: "center", padding: 24, gap: 4 }}>
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={{ textAlign: "center", color: colors.muted }}
+                  >
+                    {empty}
+                  </Text>
+                  {spaceIds.length && !search.isPending ? (
+                    <Action label={gt`Search all Spaces`} onPress={onSearchAll} />
+                  ) : null}
+                </View>
+              )
+            }
+            renderItem={({ item, index }) => (
+              <View>
+                {item.similar && !rows[index - 1]?.similar ? (
+                  <Text
+                    accessibilityRole="header"
+                    style={{
+                      color: colors.muted,
+                      fontSize: 12,
+                      fontWeight: "500",
+                      paddingHorizontal: 16,
+                      paddingTop: 13,
+                      paddingBottom: 5,
+                    }}
+                  >
+                    {gt({ context: "thread list section" })`Similar in meaning`}
+                  </Text>
                 ) : null}
+                <ThreadRow
+                  {...rowContext}
+                  row={item}
+                  match={item.match}
+                  time={when(item.date, item.time)}
+                  first
+                  last
+                  onPress={() => open(item)}
+                />
               </View>
-            )
-          }
-          renderItem={({ item, index }) => (
-            <View>
-              {item.similar && !rows[index - 1]?.similar ? (
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    color: colors.muted,
-                    fontSize: 12,
-                    fontWeight: "500",
-                    paddingHorizontal: 16,
-                    paddingTop: 13,
-                    paddingBottom: 5,
-                  }}
-                >
-                  {gt({ context: "thread list section" })`Similar in meaning`}
-                </Text>
-              ) : null}
-              <ThreadRow
-                {...rowContext}
-                row={item}
-                match={item.match}
-                time={when(item.date, item.time)}
-                first
-                last
-                onPress={() => open(item)}
-              />
-            </View>
-          )}
-        />
-      )}
-    </ThreadSwipeList>
+            )}
+          />
+        )}
+      </ThreadSwipeList>
+      <ThreadSelectionBar rows={rows} rowContext={rowContext} onChange={onSelectionChange} />
+    </>
   );
 }

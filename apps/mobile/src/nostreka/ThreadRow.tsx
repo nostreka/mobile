@@ -1,10 +1,12 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import type { ThreadSelectionState } from "@t3tools/client-runtime/state/thread-selection";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "../components/ui/AppSymbol";
 import type { useThreadListActions } from "../features/home/useThreadListActions";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useLandscapeColors } from "./Landscape";
@@ -26,6 +28,9 @@ export interface ThreadRowContext extends Pick<ReturnType<typeof useReading>, "h
   readonly drafted: ReadonlySet<string>;
   readonly selectedKey: string | null;
   readonly now: number;
+  readonly selection: ThreadSelectionState;
+  readonly onSelect: (thread: EnvironmentThreadShell) => void;
+  readonly onToggle: (thread: EnvironmentThreadShell) => void;
 }
 
 function Passage({ match, query }: { match: EnvironmentThreadSearchMatch; query: string }) {
@@ -65,6 +70,9 @@ export function ThreadRow({
   drafted,
   selectedKey,
   now,
+  selection,
+  onSelect,
+  onToggle,
 }: ThreadRowContext & {
   row: TimelineRow;
   time: string;
@@ -78,7 +86,9 @@ export function ThreadRow({
   const colors = useLandscapeColors();
   const { thread, value, masked } = row;
   const key = scopedThreadKey(thread.environmentId, thread.id);
-  const selected = key === selectedKey;
+  const picking = selection.active;
+  const picked = selection.active && selection.selectedKeys.has(key);
+  const selected = picking ? picked : key === selectedKey;
   const space = spaceOf(thread.environmentId, thread.id);
   const active = value === "questions" || value === "running";
   const color =
@@ -117,13 +127,14 @@ export function ThreadRow({
   ];
   const content = (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityRole={picking ? "checkbox" : "button"}
+      accessibilityState={picking ? { checked: picked } : { selected }}
+      disabled={picking && value === "pending"}
       style={({ pressed }) => [
         styles.row,
         (pressed || selected) && { backgroundColor: colors.surface },
       ]}
-      onPress={() => onPress(thread)}
+      onPress={() => (picking ? onToggle(thread) : onPress(thread))}
     >
       <Text
         numberOfLines={1}
@@ -199,9 +210,18 @@ export function ThreadRow({
           {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
         </Text>
       </View>
+      {picking && value !== "pending" ? (
+        <View style={styles.check}>
+          <SymbolView
+            name={picked ? "checkmark.circle.fill" : "circle"}
+            size={22}
+            tintColor={picked ? colors.accent : colors.muted}
+          />
+        </View>
+      ) : null}
     </Pressable>
   );
-  if (value === "pending") return content;
+  if (picking || value === "pending") return content;
   return (
     <ThreadMenu
       thread={thread}
@@ -210,6 +230,7 @@ export function ThreadRow({
       spaces={spaces}
       spaceId={space?.id}
       masked={masked}
+      onSelect={() => onSelect(thread)}
     >
       {content}
     </ThreadMenu>
@@ -230,4 +251,5 @@ const styles = StyleSheet.create({
   line: { position: "absolute", top: 0, width: 1 },
   dot: { width: 12, height: 12, borderRadius: 8, borderWidth: 3, marginTop: 12 },
   body: { flex: 1, paddingTop: 8, paddingBottom: 9, gap: 4 },
+  check: { justifyContent: "center", paddingLeft: 12 },
 });

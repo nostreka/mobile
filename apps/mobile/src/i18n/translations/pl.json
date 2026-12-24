@@ -12446,6 +12446,19 @@
   ],
   "52df2c66071357de": "Filtruj wątki według folderu",
   "e0b74d6b4e32d3af": "Resetuj filtry wątków",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zarchiwizowano ", ["count"], " wątek"],
+        "few": ["Zarchiwizowano ", ["count"], " wątki"],
+        "many": ["Zarchiwizowano ", ["count"], " wątków"],
+        "other": ["Zarchiwizowano ", ["count"], " wątku"]
+      }
+    ]
+  ],
+  "19cdc1eff3e9c519": "Wątek zarchiwizowany",
   "c9490daa2b447b64": "Odrzucić szkic?",
   "002002033d8524aa": ["“", ["title"], "” zostanie usunięty."],
   "1abf6226cbbaa6cb": "Odrzuć",
@@ -16294,6 +16307,18 @@
   "fe84ec9b0299a2e9": "Wyślij do agenta",
   "4bffb36b35a74d00": "Wyślij do pomocnika",
   "36c258eec7481a28": "Komputer śpi",
+  "5e50708474c89753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nie udało się zaktualizować ", ["count"], " wątku"],
+        "few": ["Nie udało się zaktualizować ", ["count"], " wątków"],
+        "many": ["Nie udało się zaktualizować ", ["count"], " wątków"],
+        "other": ["Nie udało się zaktualizować ", ["count"], " wątku"]
+      }
+    ]
+  ],
   "b019cd43ab26c8be": ["Nic nie znaleziono w: ", ["space"]],
   "319986eaba54af67": "Połącz ponownie",
   "28d8001318e60084": "Część wątków to zapisane kopie.",
@@ -16521,6 +16546,7 @@
   "e00822079f1960cd": "Serwer tego komputera nie obsługuje jeszcze wyłączania automatycznego dokańczania dla pojedynczych wątków. Zaktualizuj serwer, aby z tego korzystać.",
   "3eae1fe18028a6e6": "Serwer tego komputera nie obsługuje jeszcze ponownego generowania tytułów. Zaktualizuj serwer, aby ponownie generować tytuły wątków.",
   "f8babd6cd317ef51": "Serwer tego komputera nie obsługuje jeszcze zmieniania kolejności tych wątków. Zaktualizuj serwer, aby je ułożyć.",
+  "01b4f41a4481d2d5": "Jako nieprzeczytany można oznaczyć tylko wątek z ukończoną odpowiedzią.",
   "53ed728036a33183": "Zarządzaj komputerami",
   "f39d879d3d5ea5b9": "Na tym komputerze",
   "f9a8a18bfb7111d4": "Brak połączonych komputerów",
