@@ -2,7 +2,7 @@
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page comes from a later version, nostreka/remote-tabs@32b7ffb146e0ead529f3bc3e910078e736e2dd15.
+// Dragging in the page comes from a later version, nostreka/remote-tabs@eed6c1ef0044279faecca0593d1a7266e1279cdf.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
@@ -99,13 +99,22 @@ let push = false,
 if (embedded)
   picker(surface, report, () => {
     move++;
-    pointer = exact = down = null;
+    drop();
+    pointer = exact = null;
     hint.hidden = true;
     editor.close();
     choices.close();
     selection.clear();
     askFrame();
   });
+
+// The end of every gesture that does not come to its own end, whatever stops it.
+function drop() {
+  const start = down;
+  down = null;
+  hint.classList.remove("down");
+  start?.grab?.cancel();
+}
 
 function selectText(params, target) {
   const draft = target?.rich ? editor.start(target) : null;
@@ -173,7 +182,8 @@ function project(scene) {
         editor.close();
         selection.clear();
         move++;
-        keyboard = focused = pointer = exact = down = null;
+        drop();
+        keyboard = focused = pointer = exact = null;
         hint.hidden = true;
         view.focus({ preventScroll: true });
         enqueue({ op: "point", id, x, v, y: scene.y });
@@ -204,7 +214,8 @@ function stop(message) {
   $("lookup").disabled = true;
   loading = false;
   $("back").disabled = $("forward").disabled = $("reload").disabled = true;
-  keyboard = focused = pointer = exact = down = null;
+  drop();
+  keyboard = focused = pointer = exact = null;
   report("");
   delete document.body.dataset.ready;
   $("splash").hidden = false;
@@ -221,7 +232,8 @@ function navigate(q) {
   editor.close();
   choices.close();
   queue.length = 0;
-  keyboard = focused = pointer = exact = down = null;
+  drop();
+  keyboard = focused = pointer = exact = null;
   move++;
   loading = true;
   finder.reset();
@@ -579,7 +591,9 @@ async function perform(q, foreground, draft) {
       inflight.clear();
       failedStrips.clear();
       scrolling = false;
-      down = exact = lastWheel = null;
+      // Points of the old size mean something else on the new page.
+      drop();
+      exact = lastWheel = null;
       selection.reset();
       move++;
     } else if (r.shape !== surface.shape && !r.reset) {
@@ -604,7 +618,8 @@ async function perform(q, foreground, draft) {
       selection.reset();
       $("lookup").disabled = !interactive;
       move++;
-      keyboard = focused = pointer = down = exact = null;
+      drop();
+      keyboard = focused = pointer = exact = null;
       hint.hidden = true;
       view.style.cursor = "default";
       failedStrips.clear();
@@ -682,7 +697,7 @@ async function perform(q, foreground, draft) {
       if (!scrolling) {
         project(r);
         highlight();
-        if (grabs) touchAreas(r);
+        touchAreas(grabs ? r : {});
         if (q.scroll && pointer) hoverSoon(35);
       }
     }
@@ -918,7 +933,8 @@ function startGrab(start) {
   const show = (r) => {
     if (r.rects && holds() && start.y === surface.y) paintSelection(r.rects, start.y);
   };
-  start.grab = new Grab(surface, start, pointer, holds, show);
+  const lost = () => down === start && interrupt();
+  start.grab = new Grab(surface.rev, start, pointer, show, lost);
   start.grab.answer
     .then((r) => {
       if (!holds()) return;
@@ -927,7 +943,7 @@ function startGrab(start) {
         start.cursor = { auto: "default", grab: "grabbing" }[r.cursor] || r.cursor;
         highlight();
         listen();
-      } else if (start.touch) down = null;
+      } else if (start.touch) drop();
       else {
         view.style.cursor = "text";
         show(r);
@@ -935,9 +951,26 @@ function startGrab(start) {
     })
     .catch((e) => {
       // The host between this screen and the worker can be older than both.
-      if (e.message === "request") grabs = false;
-      else if (e.message === "dialog") report(errors.dialog, true);
+      if (e.message === "request") {
+        grabs = false;
+        touchAreas({});
+        if (down === start && !start.touch) {
+          start.grab = null;
+          return previewTo(start);
+        }
+      }
+      if (e.message === "dialog") report(errors.dialog, true);
+      if (down === start) drop();
     });
+}
+function previewTo(start) {
+  view.style.cursor = "text";
+  previewSelection(
+    surface,
+    start,
+    pointer,
+    () => start === down && start.y === surface.y && valid(),
+  );
 }
 async function finishGrab(start, e) {
   const gesture = selection.start();
@@ -946,7 +979,9 @@ async function finishGrab(start, e) {
   const answer = await start.grab.answer.catch((e) => e);
   if (answer.message === "request") {
     const { x, v, y } = start;
-    return enqueue({ op: "drag", x, v, y, endX: end.x, endY: end.v, gesture, draft: null });
+    if (!start.touch)
+      enqueue({ op: "drag", x, v, y, endX: end.x, endY: end.v, gesture, draft: null });
+    return;
   }
   const r = await result;
   selection.finish(gesture, r, start.y, answer.taken);
@@ -968,8 +1003,10 @@ function begins({ x, v, touch }, to) {
   if (touch === "pan-x") return dv > 10 && dv > dx;
   return Math.hypot(dx, dv) > (touch ? 10 : 5);
 }
+// One pointer owns a gesture from its press to its end.
+const mine = (e) => down?.by === e.pointerId;
 view.addEventListener("pointermove", (e) => {
-  if (!canPoint() || e.target === editor.el) return;
+  if (!canPoint() || e.target === editor.el || (down && !mine(e))) return;
   activity();
   if (down?.grab) {
     pointer = surface.location(e);
@@ -985,14 +1022,7 @@ view.addEventListener("pointermove", (e) => {
     down.drag = true;
     hint.hidden = true;
     view.style.cursor = "text";
-    const start = down;
-    if (!start.target?.field)
-      previewSelection(
-        surface,
-        start,
-        pointer,
-        () => start === down && start.y === surface.y && valid(),
-      );
+    if (!down.target?.field) previewTo(down);
   }
 });
 view.addEventListener("pointerleave", () => {
@@ -1013,13 +1043,19 @@ view.addEventListener("pointerleave", () => {
   }
 });
 view.addEventListener("pointerdown", (e) => {
+  if (down) {
+    // A second finger or a palm. Two fingers do not zoom a page yet.
+    if (!mine(e) && view.hasPointerCapture(down.by)) return;
+    drop();
+  }
   if (e.button !== 0 || !canPoint() || e.target === editor.el) return;
   if (e.pointerType === "touch") {
     // Everywhere else a finger scrolls. A tap arrives as a click.
-    if (e.target.parentElement?.id !== "fingers") return;
+    const touch = e.target.style.touchAction;
+    if (!touch) return;
     track(e);
     view.setPointerCapture(e.pointerId);
-    down = { ...pointer, y: surface.y, touch: e.target.style.touchAction };
+    down = { ...pointer, y: surface.y, touch, by: e.pointerId };
     return;
   }
   activity();
@@ -1036,16 +1072,20 @@ view.addEventListener("pointerdown", (e) => {
     askFrame();
     return;
   }
-  down = { ...pointer, target, id: target?.id || exact?.id, y: surface.y };
+  down = { ...pointer, target, id: target?.id || exact?.id, y: surface.y, by: e.pointerId };
   move++;
   hint.classList.add("down");
 });
-view.addEventListener("pointercancel", () => {
-  down?.grab?.cancel();
-  down = null;
+function interrupt() {
+  if (!down) return;
+  drop();
   selection.clear();
-  hint.classList.remove("down");
-});
+}
+view.addEventListener("pointercancel", (e) => mine(e) && interrupt());
+// After an ordinary release there is nothing left to interrupt. A finger first
+// belongs to the area it touched.
+view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && interrupt());
+window.addEventListener("blur", interrupt);
 function activate(start, end) {
   if (!canPoint() || Math.abs(start.y - surface.y) > 0.5) {
     paintSelection();
@@ -1076,7 +1116,7 @@ function lift(e) {
   } else if (!start.touch) activate(start, surface.location(e));
 }
 view.addEventListener("pointerup", (e) => {
-  if (down && e.button === 0) lift(e);
+  if (mine(e) && e.button === 0) lift(e);
 });
 // A held finger has no menu here yet, and it must not press what lies under it.
 const HOLD_MS = 500;
@@ -1089,7 +1129,7 @@ view.addEventListener("contextmenu", (e) => {
   if (e.target !== editor.el) e.preventDefault();
 });
 view.addEventListener("click", (e) => {
-  if (!canPoint() || !touched || e.target === editor.el) return;
+  if (!canPoint() || !touched || down || e.target === editor.el) return;
   track(e);
   const target = aim();
   if (!target?.field && e.timeStamp - touched > HOLD_MS) return;
@@ -1221,10 +1261,7 @@ let trimTimer;
 document.addEventListener("visibilitychange", () => {
   clearTimeout(trimTimer);
   if (document.hidden) {
-    if (down?.grab) {
-      down.grab.cancel();
-      down = null;
-    }
+    drop();
     trimTimer = setTimeout(() => surface.trim(), 3000);
   } else {
     if (empty) return wake();
