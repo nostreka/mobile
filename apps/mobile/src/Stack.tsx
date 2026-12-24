@@ -1,4 +1,5 @@
 import { ComputerSettingsRouteScreen } from "./features/settings/ComputerSettingsRouteScreen";
+import { TaskBoardScreen } from "./nostreka/TaskBoard";
 import { TetTaskScreen, TetProjectScreen, TetDocumentScreen } from "./nostreka/TetProject";
 import { TetMemoryScreen } from "./nostreka/TetMemory";
 import { OnePasswordScreen } from "./nostreka/OnePassword";
@@ -713,6 +714,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     TetProject: createNativeStackScreen({
       screen: TetProjectScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetTasks: createNativeStackScreen({
+      screen: TaskBoardScreen,
       options: { ...pageRoute(), headerShown: false },
     }),
     TetTask: createNativeStackScreen({

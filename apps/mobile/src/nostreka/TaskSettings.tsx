@@ -1,0 +1,317 @@
+import { useGT } from "gt-react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import type { AppBarMenuItem } from "../components/ui/AppBar.types";
+import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
+import { Button } from "../components/ui/Button";
+import { Menu } from "../components/ui/Menu";
+import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
+import { Sheet } from "../components/ui/Sheet";
+import { useLandscapeColors } from "./Landscape";
+import {
+  changesFor,
+  commonSettings,
+  isClosed,
+  type BoardTask,
+  type Involvement,
+  type TaskPriority,
+  type TaskSet,
+} from "./taskBoard";
+import { useTaskCount } from "./useTaskBoard";
+
+export function usePriorityLabel() {
+  const gt = useGT();
+  return (priority: TaskPriority | null) =>
+    priority === null
+      ? gt`No priority`
+      : priority === 0
+        ? gt({ context: "a task agents take before all others" })`First in line`
+        : `P${priority}`;
+}
+
+export function useInvolvement(): ReadonlyArray<{
+  value: Involvement;
+  icon: AppSymbolName;
+  label: string;
+  hint: string;
+}> {
+  const gt = useGT();
+  return [
+    {
+      value: "report",
+      icon: "envelope.badge",
+      label: gt({ context: "answers: When do you want to step in?" })`When it’s done`,
+      hint: gt`You get a summary once everything works.`,
+    },
+    {
+      value: "accept",
+      icon: "person.fill.checkmark",
+      label: gt({ context: "answers: When do you want to step in?" })`To accept the result`,
+      hint: gt`The task closes only after you accept it.`,
+    },
+    {
+      value: "decide",
+      icon: "text.bubble",
+      label: gt({ context: "answers: When do you want to step in?" })`For important decisions`,
+      hint: gt`Agents bring options and wait for your choice.`,
+    },
+  ];
+}
+
+/** A setting on, off, or different between the tasks when `value` is undefined. */
+function Choice({
+  icon,
+  label,
+  hint,
+  value,
+  radio = false,
+  onPress,
+}: {
+  icon: AppSymbolName;
+  label: string;
+  hint?: string;
+  value: boolean | undefined;
+  radio?: boolean;
+  onPress: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const mixed = value === undefined;
+  return (
+    <Pressable
+      accessibilityRole={radio ? "radio" : "checkbox"}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: mixed ? "mixed" : value }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        minHeight: 48,
+        paddingVertical: 8,
+        backgroundColor: pressed ? colors.surface : undefined,
+      })}
+    >
+      <SymbolView name={icon} size={18} tintColor={value ? colors.accent : colors.muted} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+        {hint ? (
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>{hint}</Text>
+        ) : null}
+      </View>
+      {mixed ? <Text style={{ color: colors.muted, fontSize: 13 }}>{gt`Mixed`}</Text> : null}
+      <SymbolView
+        name={value ? "checkmark.circle.fill" : "circle"}
+        size={22}
+        tintColor={value ? colors.accent : colors.muted}
+      />
+    </Pressable>
+  );
+}
+
+/** How agents treat a task. A missing setting differs between the tasks. */
+export function TaskPreferences({
+  settings: { priority, involve, deep },
+  onChange,
+}: {
+  settings: TaskSet;
+  onChange: (set: TaskSet) => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const priorityLabel = usePriorityLabel();
+  const involvement = useInvolvement();
+  const priorities: AppBarMenuItem[] = ([0, 1, 2, 3, 4, null] as const).map((value) => ({
+    id: String(value),
+    title: priorityLabel(value),
+    selected: value === priority,
+    onPress: () => onChange({ priority: value }),
+  }));
+  const shown = priority === undefined ? gt`Mixed` : priorityLabel(priority);
+  return (
+    <View>
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`${gt`Priority`}, ${shown}`}
+        actions={menuActionsFromAppBarItems(priorities)}
+        onPressAction={({ nativeEvent }) =>
+          findAppBarMenuItem(priorities, nativeEvent.event)?.onPress()
+        }
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+          <SymbolView
+            name="arrow.up.circle"
+            size={18}
+            tintColor={priority === 0 ? colors.accent : colors.muted}
+          />
+          <Text style={{ flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" }}>
+            {gt`Priority`}
+          </Text>
+          <Text style={{ color: priority === 0 ? colors.accent : colors.muted, fontSize: 15 }}>
+            {shown}
+          </Text>
+          <SymbolView name="chevron.down" size={12} tintColor={colors.muted} />
+        </View>
+      </Menu>
+      <Choice
+        icon="brain"
+        label={gt`Deeper analysis`}
+        hint={gt`Agents compare solutions and check assumptions.`}
+        value={deep}
+        onPress={() => onChange({ deep: !deep })}
+      />
+      <Text
+        accessibilityRole="header"
+        style={{
+          color: colors.text,
+          fontSize: 15,
+          fontWeight: "600",
+          paddingTop: 14,
+          paddingBottom: 2,
+        }}
+      >
+        {gt`When do you want to step in?`}
+      </Text>
+      {involvement.map(({ value, icon, label, hint }) => (
+        <Choice
+          key={value}
+          radio
+          icon={icon}
+          label={label}
+          hint={hint}
+          value={involve === value}
+          onPress={() => onChange({ involve: value })}
+        />
+      ))}
+      {involve === undefined ? (
+        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+          {gt`These tasks have different answers. They stay as they are unless you choose one.`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Watch and pause, one tap each. */
+export function TaskSwitches({
+  task,
+  onChange,
+}: {
+  task: BoardTask;
+  onChange: (set: TaskSet) => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const pill = (icon: AppSymbolName, label: string, on: boolean, set: TaskSet) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={() => onChange(set)}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 7,
+        minHeight: 44,
+        paddingHorizontal: 16,
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: on ? colors.accent : colors.rim,
+        backgroundColor: on ? colors.surface : colors.quiet,
+      }}
+    >
+      <SymbolView name={icon} size={16} tintColor={on ? colors.accent : colors.text} />
+      <Text style={{ color: on ? colors.accent : colors.text, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
+  );
+  const { watch = false, paused = false } = task;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {pill(
+        "eye",
+        watch
+          ? gt({ context: "the person follows this task" })`Watching`
+          : gt({ context: "verb, follows a task" })`Watch`,
+        watch,
+        { watch: !watch },
+      )}
+      {isClosed(task)
+        ? null
+        : pill(
+            paused ? "play" : "pause",
+            paused
+              ? gt({ context: "verb, continues a paused task" })`Resume`
+              : gt({ context: "verb, holds work on a task" })`Pause`,
+            paused,
+            { paused: !paused },
+          )}
+    </View>
+  );
+}
+
+/** Changes many tasks at once. Settings that differ stay as they are until the person picks one. */
+export function TaskBulkEditor({
+  tasks,
+  onSave,
+  onClose,
+}: {
+  tasks: readonly BoardTask[];
+  onSave: (set: TaskSet) => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const countTasks = useTaskCount();
+  const [set, setSet] = useState<TaskSet>({});
+  const open = tasks.filter((task) => !isClosed(task));
+  const closed = tasks.length - open.length;
+  // A closed task can only be watched, so it does not make the other settings differ.
+  const settings: TaskSet = { ...commonSettings(open), ...set };
+  const watch = set.watch ?? commonSettings(tasks).watch;
+  const changed = changesFor(tasks, set).length;
+  const change = (next: TaskSet) => setSet((current) => ({ ...current, ...next }));
+  return (
+    <Sheet title={countTasks(tasks.length)} onClose={onClose}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ flex: 1, backgroundColor: colors.paper }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+      >
+        <Choice
+          icon="eye"
+          label={gt({ context: "verb, follows a task" })`Watch`}
+          value={watch}
+          onPress={() => change({ watch: !watch })}
+        />
+        {open.length ? (
+          <>
+            <Choice
+              icon="pause"
+              label={gt({ context: "verb, holds work on a task" })`Pause`}
+              value={settings.paused}
+              onPress={() => change({ paused: !settings.paused })}
+            />
+            <TaskPreferences settings={settings} onChange={change} />
+          </>
+        ) : null}
+        {closed && open.length ? (
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18, paddingTop: 10 }}>
+            {gt`Closed tasks change only whether you watch them.`}
+          </Text>
+        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 18 }}>
+          <Button
+            tone="primary"
+            label={gt`Save changes`}
+            disabled={!changed}
+            onPress={() => onSave(set)}
+          />
+          <Text style={{ flex: 1, color: colors.muted, fontSize: 13 }}>
+            {changed ? countTasks(changed) : gt`Nothing to change yet.`}
+          </Text>
+        </View>
+      </ScrollView>
+    </Sheet>
+  );
+}

@@ -10,6 +10,7 @@ import {
 } from "./connectSession";
 import { nostrekaHostRouter, type NostrekaHostRouter } from "./hostRouter";
 import { needOf, type PageNeed } from "./pageNeed";
+import type { BoardTask } from "./taskBoard";
 import type { TetFileInput } from "./remoteClient";
 import { createSandboxJsonStore, type SandboxJsonStore } from "./sandboxStore";
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
@@ -147,11 +148,13 @@ export interface TetCatalog {
     }
   >;
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
-  /** Tasks that wait for the person's decision; a hidden Space's task has no title. */
+  /** Tasks that wait for the person; a hidden Space's task has no title. */
   readonly decisions?: ReadonlyArray<{
     readonly spaceId: string;
     readonly issue: string;
     readonly title?: string;
+    /** The task is finished and closes once the person has tried it. */
+    readonly accept?: boolean;
   }>;
   readonly decisionsPartial?: boolean;
   /** Integrations that lost their sign-in; one used only in hidden Spaces has no name. */
@@ -168,7 +171,8 @@ export interface TetCatalog {
   }>;
 }
 
-export interface TetTask {
+/** A home from before the task board sends none of the board's fields. */
+export interface TetTask extends Partial<BoardTask> {
   readonly title: string;
   readonly body?: string;
   /** Tet's reason to close the task, for the person to accept or turn down. */
@@ -554,7 +558,7 @@ export type TetWaitingItem = {
 } & (
   | { readonly kind: "question" }
   | { readonly kind: "helper"; readonly thread?: TetThreadRef }
-  | { readonly kind: "decision"; readonly issue: string }
+  | { readonly kind: "decision"; readonly issue: string; readonly accept?: true }
   | { readonly kind: "signIn"; readonly integration: string }
   | {
       readonly kind: "action";
@@ -634,9 +638,16 @@ export function tetWaiting(
     );
   }
 
-  for (const { spaceId, issue, title } of catalog?.decisions ?? []) {
+  for (const { spaceId, issue, title, accept } of catalog?.decisions ?? []) {
     const id = `decision/${JSON.stringify([spaceId, issue])}`;
-    items.push({ kind: "decision", id, spaceId, issue, ...content(spaceId, title) });
+    items.push({
+      kind: "decision",
+      id,
+      spaceId,
+      issue,
+      ...(accept ? { accept } : {}),
+      ...content(spaceId, title),
+    });
   }
 
   for (const { id, spaceId, name } of catalog?.integrationSignIns ?? []) {

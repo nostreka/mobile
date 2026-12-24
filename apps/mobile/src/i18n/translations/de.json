@@ -14885,6 +14885,38 @@
   "cd510d9826cff631": "Frage",
   "33db9717f03232b4": "Ungelesen",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "3cd0c3ec69c24550": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe"],
+        "other": [["count"], " Aufgaben"]
+      }
+    ]
+  ],
+  "60b37aaccf02c964": [
+    "Konnte nicht geändert werden: ",
+    ["list"],
+    " und ",
+    ["more"],
+    " weitere. Ihre Einstellungen sind wieder wie zuvor."
+  ],
+  "62243c66ad966a86": [
+    "Konnte nicht geändert werden: ",
+    ["list"],
+    ". Die Einstellungen sind wieder wie zuvor."
+  ],
+  "a474058e8cd7f6a6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe geändert"],
+        "other": [["count"], " Aufgaben geändert"]
+      }
+    ]
+  ],
   "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
   "4ad878e8511ebf78": "Privater Thread",
@@ -15177,6 +15209,81 @@
   "9838e5b3d3849221": ["Files in ", ["name"]],
   "5265432a647f1b41": "Keine Aufgaben vorhanden.",
   "7b0aa21dde485b57": "Offen",
+  "831b797a13eb53b4": "Alle",
+  "e631c4b64bd20e21": "Bearbeiten",
+  "5ab64f8f5ef464a3": "Aufgaben suchen",
+  "0fb52e6957480895": "Zuletzt geändert",
+  "3d069a895440eea4": "Nach Priorität",
+  "0519ad78517a2e4d": "Am längsten unverändert",
+  "70269238eb04242b": "Sortierung",
+  "e77caf7cb9ce391c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe wartet auf deine Entscheidung"],
+        "other": [["count"], " Aufgaben warten auf deine Entscheidung"]
+      }
+    ]
+  ],
+  "0cffd574afbc892d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe zum Ausprobieren"],
+        "other": [["count"], " Aufgaben zum Ausprobieren"]
+      }
+    ]
+  ],
+  "895dec04fb1043ed": "Beobachtet",
+  "5e93a5972022876a": "Tiefere Analyse",
+  "82272e19a6536db4": [["closed"], " von ", ["total"], " Teilaufgaben geschlossen"],
+  "0bfc8442874304a1": "Auswählen",
+  "40ad0d6f9084c028": ["Filter entfernen: ", ["label"]],
+  "edbf20fd9c940163": "Filter zurücksetzen",
+  "2b5eee8c76e26751": "Phase",
+  "ec8bdf68055eb21e": "Projekt",
+  "a4627c1533e29c7d": "Priorität",
+  "a8fabfd0805f9d69": "Wann du dazukommst",
+  "50c8d16fe223e3a2": "Keine Priorität",
+  "d4d9d7bde70489ce": "Vorrang",
+  "59c1ae2fe76c6e7a": "Wenn alles fertig ist",
+  "66d93b76b9b15718": "Du bekommst eine Zusammenfassung, sobald alles funktioniert.",
+  "6a37d05c9f26d545": "Zur Abnahme",
+  "a55f7391217a2b16": "Die Aufgabe wird erst geschlossen, wenn du sie abnimmst.",
+  "ef1cbe2af923a0ae": "Bei wichtigen Entscheidungen",
+  "1a89f6cc3085fdc5": "Agenten legen Optionen vor und warten auf deine Wahl.",
+  "6c2d033bde4d8800": "Agenten vergleichen Lösungen und prüfen Annahmen.",
+  "692194a0b80b7c29": "Wann möchtest du dazukommen?",
+  "7d21ddeac77f1368": "Diese Aufgaben haben unterschiedliche Antworten. Sie bleiben unverändert, solange du keine auswählst.",
+  "0809143d6b29678f": "Beobachten",
+  "af4bb7abfa8ef03d": "Fortsetzen",
+  "107a396767db440c": "Pausieren",
+  "9d3731a7ec41af97": "Bei geschlossenen Aufgaben ändert sich nur das Beobachten.",
+  "8c806bc8fffa3009": "Noch nichts zu ändern.",
+  "58a4e8eb64fdc43f": "Bereit",
+  "727c23b6eeafcde3": "Zugewiesen",
+  "60cd3d2d420297f0": "In Arbeit",
+  "369dd69cb1e96364": "In Prüfung",
+  "c47aa848d321459f": "Wartet auf ein Ergebnis",
+  "d603c6ddcd28a54c": "Zu überprüfen",
+  "b88bcd298ca1f5ee": "Live",
+  "89f58bfb427fc2d7": "Deine Entscheidung",
+  "5745964c0328fd41": "Bereit zum Ausprobieren",
+  "3d5c237fb931a720": "Entschieden",
+  "1a3fd25690ac19dc": "Blockiert",
+  "142ca01cc668a5bd": "Pausiert",
+  "9ce56509e80a1812": "Geschlossen",
+  "adbf0fb9cfceb586": "Das kannst du ausprobieren",
+  "aeb981d8559be27f": "Nächster Schritt",
+  "e5a5d10245844ec4": "Was muss sich noch ändern?",
+  "2809aeaf6482b9b8": "Deine Antwort",
+  "8b813a050b12340b": "Die Aufgabe wurde inzwischen geschlossen oder hat noch offene Teilaufgaben.",
+  "1690c4fa8f5c2172": "Deine Antwort konnte nicht gesendet werden. Dein Text ist noch da, du kannst es erneut versuchen.",
+  "5bab7be3246f5ac8": "Entscheidung speichern",
+  "4bea090cf6ff88f1": "Annehmen",
+  "2c6bd7a994ed30ce": "Noch nicht",
   "9f6c523d5c8281ea": "In Bearbeitung",
   "9e765017152682b2": "Bereit",
   "e817f0784ba21bae": "Erledigt",
@@ -15184,12 +15291,17 @@
   "163f4428ce01220c": ["Nach Projekt filtern, ", ["project"]],
   "24d45360c5287137": "Nach Projekt filtern",
   "6646f6d882e5bafe": "Aktualisiere Nostreka AI auf dem Computer, auf dem Tet läuft, um hier Aufgaben und neueste Dokumente zu sehen.",
+  "3a63b9cf5cc13d86": ["Eine Aufgabe im Projekt ", ["project"], " ist bereit zum Ausprobieren."],
   "857638f79cb52690": ["Eine Aufgabe im Projekt ", ["project"], " wartet auf deine Entscheidung."],
   "e0f3b107305f4b67": "Archiviert",
   "585819e58407f97f": "Du bist dran",
   "2f0785ddbef95e07": "Dokumente",
   "77f469d1ce34a32c": "Archiviert.",
   "d2c643ede3df5836": "Das Projekt, in dem Agenten die Aufgaben und Dokumente seiner Repositorys führen.",
+  "56ccaacd732e6c0f": "Beschreibung",
+  "1c54db6d165a9f64": "Neueste Kommentare",
+  "e9d6c66984c031f2": "Teil von",
+  "0f5ed0c30a8b5f1c": "Teilaufgaben",
   "5ff35c2b2ad332f7": "Leere Datei",
   "5b244ccb8a5d771e": [
     [
@@ -15214,12 +15326,20 @@
   "0d7e6272f140f6bd": "Stoppen",
   "c4aff948b6212d58": "Die Seite ist zurückgegeben. Der Agent macht weiter, sobald sein Computer antwortet.",
   "080c2795fba01267": "Die Seite ist zurückgegeben. Bestätige das hier, damit der Agent weitermacht.",
+  "db53975fdd6dae10": "Keine passenden Aufgaben.",
+  "54d0295cc9b76d5f": "Keine offenen Aufgaben.",
+  "5f4cd984d1ced695": "Du beobachtest noch keine Aufgaben. Öffne eine Aufgabe, um sie zu beobachten, oder halte eine gedrückt, um mehrere auszuwählen.",
+  "6db15d214354ecee": "In den letzten 7 Tagen wurde nichts geschlossen.",
+  "69f1c4a51b34556a": "Offen",
+  "ba5a00a0ffa68363": "Beobachtet",
+  "45ce5bd0fa00d222": "Geschlossen",
   "9700c9049eca60f7": "Verknüpfte Threads",
   "cf6824cf21ab1243": "Einige Threads sind nicht verfügbar.",
   "297f415036fbc412": "Verlauf",
   "f04855155c117a04": "Textstelle oder Datei finden",
   "61b20a14d11ff2a9": "Daten konnten nicht geladen werden.",
   "4877434bca41924c": "Einige Ergebnisse fehlen möglicherweise.",
+  "744120d6c35abb5d": "Alle Aufgaben",
   "841101d1bb9a087d": "Gerade arbeitet niemand an etwas.",
   "61411fa7cde1b17d": "Nichts wartet auf einen Agenten.",
   "13c16a5c3529aa75": "In den letzten 30 Tagen wurde nichts geschlossen.",

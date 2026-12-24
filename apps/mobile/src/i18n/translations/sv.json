@@ -14701,6 +14701,34 @@
   "cd510d9826cff631": "Fråga",
   "33db9717f03232b4": "Oläst",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "3cd0c3ec69c24550": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift"],
+        "other": [["count"], " uppgifter"]
+      }
+    ]
+  ],
+  "60b37aaccf02c964": [
+    "Det gick inte att ändra: ",
+    ["list"],
+    " och ",
+    ["more"],
+    " till. Inställningarna är som förut."
+  ],
+  "62243c66ad966a86": ["Det gick inte att ändra: ", ["list"], ". Inställningarna är som förut."],
+  "a474058e8cd7f6a6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift ändrad"],
+        "other": [["count"], " uppgifter ändrade"]
+      }
+    ]
+  ],
   "449d7c48b8113f6a": "Idag",
   "481c4287ed5320ed": "Igår",
   "4ad878e8511ebf78": "Privat tråd",
@@ -14981,6 +15009,81 @@
   "9838e5b3d3849221": ["Files in ", ["name"]],
   "5265432a647f1b41": "Inga uppgifter att visa.",
   "7b0aa21dde485b57": "Öppen",
+  "831b797a13eb53b4": "Alla",
+  "e631c4b64bd20e21": "Redigera",
+  "5ab64f8f5ef464a3": "Sök uppgifter",
+  "0fb52e6957480895": "Senast ändrade",
+  "3d069a895440eea4": "Efter prioritet",
+  "0519ad78517a2e4d": "Längst orörda",
+  "70269238eb04242b": "Sortering",
+  "e77caf7cb9ce391c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift väntar på ditt beslut"],
+        "other": [["count"], " uppgifter väntar på ditt beslut"]
+      }
+    ]
+  ],
+  "0cffd574afbc892d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift att prova"],
+        "other": [["count"], " uppgifter att prova"]
+      }
+    ]
+  ],
+  "895dec04fb1043ed": "Bevakas",
+  "5e93a5972022876a": "Djupare analys",
+  "82272e19a6536db4": [["closed"], " av ", ["total"], " deluppgifter stängda"],
+  "0bfc8442874304a1": "Markera",
+  "40ad0d6f9084c028": ["Ta bort filter: ", ["label"]],
+  "edbf20fd9c940163": "Rensa filter",
+  "2b5eee8c76e26751": "Skede",
+  "ec8bdf68055eb21e": "Projekt",
+  "a4627c1533e29c7d": "Prioritet",
+  "a8fabfd0805f9d69": "När du kliver in",
+  "50c8d16fe223e3a2": "Ingen prioritet",
+  "d4d9d7bde70489ce": "Först i kön",
+  "59c1ae2fe76c6e7a": "När det är klart",
+  "66d93b76b9b15718": "Du får en sammanfattning när allt fungerar.",
+  "6a37d05c9f26d545": "För att godkänna resultatet",
+  "a55f7391217a2b16": "Uppgiften stängs först när du har godkänt den.",
+  "ef1cbe2af923a0ae": "Vid viktiga beslut",
+  "1a89f6cc3085fdc5": "Agenterna ger alternativ och väntar på ditt val.",
+  "6c2d033bde4d8800": "Agenterna jämför lösningar och kontrollerar antaganden.",
+  "692194a0b80b7c29": "När vill du kliva in?",
+  "7d21ddeac77f1368": "Uppgifterna har olika svar. De förblir som de är om du inte väljer ett.",
+  "0809143d6b29678f": "Bevaka",
+  "af4bb7abfa8ef03d": "Återuppta",
+  "107a396767db440c": "Pausa",
+  "9d3731a7ec41af97": "För stängda uppgifter ändras bara bevakningen.",
+  "8c806bc8fffa3009": "Inget att ändra än.",
+  "58a4e8eb64fdc43f": "Redo",
+  "727c23b6eeafcde3": "Tilldelad",
+  "60cd3d2d420297f0": "Pågår",
+  "369dd69cb1e96364": "Granskas",
+  "c47aa848d321459f": "Väntar på ett resultat",
+  "d603c6ddcd28a54c": "Att kontrollera",
+  "b88bcd298ca1f5ee": "Live",
+  "89f58bfb427fc2d7": "Ditt beslut",
+  "5745964c0328fd41": "Redo att prova",
+  "3d5c237fb931a720": "Beslutat",
+  "1a3fd25690ac19dc": "Blockerad",
+  "142ca01cc668a5bd": "Pausad",
+  "9ce56509e80a1812": "Stängd",
+  "adbf0fb9cfceb586": "Prova detta",
+  "aeb981d8559be27f": "Nästa steg",
+  "e5a5d10245844ec4": "Vad behöver fortfarande ändras?",
+  "2809aeaf6482b9b8": "Ditt svar",
+  "8b813a050b12340b": "Uppgiften stängdes under tiden eller har fortfarande öppna deluppgifter.",
+  "1690c4fa8f5c2172": "Det gick inte att skicka ditt svar. Texten finns kvar, så du kan försöka igen.",
+  "5bab7be3246f5ac8": "Spara beslut",
+  "4bea090cf6ff88f1": "Godkänn",
+  "2c6bd7a994ed30ce": "Inte än",
   "9f6c523d5c8281ea": "Pågående",
   "9e765017152682b2": "Redo",
   "e817f0784ba21bae": "Klara",
@@ -14988,12 +15091,17 @@
   "163f4428ce01220c": ["Filtrera efter projekt, ", ["project"]],
   "24d45360c5287137": "Filtrera efter projekt",
   "6646f6d882e5bafe": "Uppdatera Nostreka AI på datorn där Tet körs för att se uppgifter och senaste dokument här.",
+  "3a63b9cf5cc13d86": ["En uppgift i projektet ", ["project"], " är redo för dig att prova."],
   "857638f79cb52690": ["En uppgift i projektet ", ["project"], " väntar på ditt beslut."],
   "e0f3b107305f4b67": "Arkiverat",
   "585819e58407f97f": "Din tur",
   "2f0785ddbef95e07": "Dokument",
   "77f469d1ce34a32c": "Arkiverat.",
   "d2c643ede3df5836": "Projektet där agenter sköter uppgifter och dokument för dess kodförråd.",
+  "56ccaacd732e6c0f": "Beskrivning",
+  "1c54db6d165a9f64": "Senaste kommentarerna",
+  "e9d6c66984c031f2": "Del av",
+  "0f5ed0c30a8b5f1c": "Deluppgifter",
   "5ff35c2b2ad332f7": "Tom fil",
   "5b244ccb8a5d771e": [
     [
@@ -15018,12 +15126,20 @@
   "0d7e6272f140f6bd": "Stoppa",
   "c4aff948b6212d58": "Sidan är tillbakalämnad. Agenten fortsätter när dess dator svarar.",
   "080c2795fba01267": "Sidan är tillbakalämnad. Bekräfta det här så att agenten fortsätter.",
+  "db53975fdd6dae10": "Inga matchande uppgifter.",
+  "54d0295cc9b76d5f": "Inga öppna uppgifter.",
+  "5f4cd984d1ced695": "Du bevakar inga uppgifter än. Öppna en uppgift för att bevaka den, eller håll in en för att markera flera.",
+  "6db15d214354ecee": "Inget har stängts de senaste 7 dagarna.",
+  "69f1c4a51b34556a": "Öppna",
+  "ba5a00a0ffa68363": "Bevakas",
+  "45ce5bd0fa00d222": "Stängda",
   "9700c9049eca60f7": "Relaterade trådar",
   "cf6824cf21ab1243": "Vissa trådar är inte tillgängliga.",
   "297f415036fbc412": "Historik",
   "f04855155c117a04": "Hitta ett avsnitt eller en fil",
   "61b20a14d11ff2a9": "Det gick inte att läsa in data.",
   "4877434bca41924c": "Vissa resultat kan saknas.",
+  "744120d6c35abb5d": "Alla uppgifter",
   "841101d1bb9a087d": "Ingen arbetar med något just nu.",
   "61411fa7cde1b17d": "Inget väntar på en agent.",
   "13c16a5c3529aa75": "Inget har stängts de senaste 30 dagarna.",

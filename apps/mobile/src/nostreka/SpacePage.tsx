@@ -42,6 +42,7 @@ import { useDraftedThreads } from "./threadDrafts";
 import { useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
+import { useTaskBoard } from "./useTaskBoard";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 
@@ -126,6 +127,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   );
   const tasks = useTetRead(readTasks, true, revision);
   const documents = useTetRead(readDocuments, true, revision);
+  const { board } = useTaskBoard(spaceId, projects.length > 0);
   // An answer can still name a project that has been archived or has left the Space since.
   const taskProjects = tasks.last?.projects.filter((project) => inside.has(project.id));
   const failed = tasks.lastError ?? documents.lastError;
@@ -147,6 +149,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     loading: projects.length > 0 && status === null,
     incomplete:
       tasks.last?.partial === true || taskProjects?.some((project) => project.truncated) === true,
+    onAll: board?.tasks.length ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
 
   const openThread = (thread: EnvironmentThreadShell) => {
@@ -180,7 +183,9 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     const project = findSpace(item.spaceId)?.name;
     return item.masked || !project
       ? undefined
-      : gt`A task in the project ${{ project }} is waiting for your decision.`;
+      : item.kind === "decision" && item.accept
+        ? gt`A task in the project ${{ project }} is ready for you to try.`
+        : gt`A task in the project ${{ project }} is waiting for your decision.`;
   };
   const recent =
     documents.last?.documents.filter((document) => inside.has(document.spaceId)).slice(0, 5) ?? [];

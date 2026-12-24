@@ -124,7 +124,9 @@ export function TetWaitingRow({
             <Text style={{ color: colors.question, fontWeight: "500" }}>
               {" · "}
               {item.kind === "decision"
-                ? gt({ context: "a task that needs the person's decision" })`Decision`
+                ? item.accept
+                  ? gt({ context: "task stage" })`Ready for you to try`
+                  : gt({ context: "a task that needs the person's decision" })`Decision`
                 : item.kind === "signIn"
                   ? gt({ context: "an integration that waits for the person to sign in" })`Sign-in`
                   : gt`Question`}

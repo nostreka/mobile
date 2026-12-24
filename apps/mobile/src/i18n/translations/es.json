@@ -14827,6 +14827,40 @@
   "cd510d9826cff631": "Pregunta",
   "33db9717f03232b4": "Sin leer",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "3cd0c3ec69c24550": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea"],
+        "many": [["count"], " tareas"],
+        "other": [["count"], " tareas"]
+      }
+    ]
+  ],
+  "60b37aaccf02c964": [
+    "No se pudo cambiar: ",
+    ["list"],
+    " y ",
+    ["more"],
+    " más. Su configuración vuelve a ser la de antes."
+  ],
+  "62243c66ad966a86": [
+    "No se pudo cambiar: ",
+    ["list"],
+    ". La configuración vuelve a ser la de antes."
+  ],
+  "a474058e8cd7f6a6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea cambiada"],
+        "many": [["count"], " tareas cambiadas"],
+        "other": [["count"], " tareas cambiadas"]
+      }
+    ]
+  ],
   "449d7c48b8113f6a": "Hoy",
   "481c4287ed5320ed": "Ayer",
   "4ad878e8511ebf78": "Hilo privado",
@@ -15119,6 +15153,83 @@
   "9838e5b3d3849221": ["Files in ", ["name"]],
   "5265432a647f1b41": "No hay tareas que mostrar.",
   "7b0aa21dde485b57": "Abierta",
+  "831b797a13eb53b4": "Todas",
+  "e631c4b64bd20e21": "Editar",
+  "5ab64f8f5ef464a3": "Buscar tareas",
+  "0fb52e6957480895": "Cambiadas recientemente",
+  "3d069a895440eea4": "Por prioridad",
+  "0519ad78517a2e4d": "Más tiempo sin cambios",
+  "70269238eb04242b": "Orden",
+  "e77caf7cb9ce391c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea espera tu decisión"],
+        "many": [["count"], " tareas esperan tu decisión"],
+        "other": [["count"], " tareas esperan tu decisión"]
+      }
+    ]
+  ],
+  "0cffd574afbc892d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea para probar"],
+        "many": [["count"], " tareas para probar"],
+        "other": [["count"], " tareas para probar"]
+      }
+    ]
+  ],
+  "895dec04fb1043ed": "En seguimiento",
+  "5e93a5972022876a": "Análisis en profundidad",
+  "82272e19a6536db4": [["closed"], " de ", ["total"], " subtareas cerradas"],
+  "0bfc8442874304a1": "Seleccionar",
+  "40ad0d6f9084c028": ["Quitar filtro: ", ["label"]],
+  "edbf20fd9c940163": "Quitar filtros",
+  "2b5eee8c76e26751": "Etapa",
+  "ec8bdf68055eb21e": "Proyecto",
+  "a4627c1533e29c7d": "Prioridad",
+  "a8fabfd0805f9d69": "Cuándo intervienes",
+  "50c8d16fe223e3a2": "Sin prioridad",
+  "d4d9d7bde70489ce": "Primero en la cola",
+  "59c1ae2fe76c6e7a": "Cuando termine",
+  "66d93b76b9b15718": "Recibirás un resumen cuando todo funcione.",
+  "6a37d05c9f26d545": "Para aceptar el resultado",
+  "a55f7391217a2b16": "La tarea se cierra solo cuando la aceptas.",
+  "ef1cbe2af923a0ae": "Para decisiones importantes",
+  "1a89f6cc3085fdc5": "Los agentes presentan opciones y esperan tu elección.",
+  "6c2d033bde4d8800": "Los agentes comparan soluciones y comprueban los supuestos.",
+  "692194a0b80b7c29": "¿Cuándo quieres intervenir?",
+  "7d21ddeac77f1368": "Estas tareas tienen respuestas distintas. Se quedan como están si no eliges una.",
+  "0809143d6b29678f": "Seguir",
+  "af4bb7abfa8ef03d": "Reanudar",
+  "107a396767db440c": "Pausar",
+  "9d3731a7ec41af97": "En las tareas cerradas solo cambia el seguimiento.",
+  "8c806bc8fffa3009": "Aún no hay cambios.",
+  "58a4e8eb64fdc43f": "Lista",
+  "727c23b6eeafcde3": "Asignada",
+  "60cd3d2d420297f0": "En curso",
+  "369dd69cb1e96364": "En revisión",
+  "c47aa848d321459f": "Espera un resultado",
+  "d603c6ddcd28a54c": "Por verificar",
+  "b88bcd298ca1f5ee": "En producción",
+  "89f58bfb427fc2d7": "Tu decisión",
+  "5745964c0328fd41": "Lista para probar",
+  "3d5c237fb931a720": "Decidida",
+  "1a3fd25690ac19dc": "Bloqueada",
+  "142ca01cc668a5bd": "En pausa",
+  "9ce56509e80a1812": "Cerrada",
+  "adbf0fb9cfceb586": "Qué probar",
+  "aeb981d8559be27f": "Siguiente paso",
+  "e5a5d10245844ec4": "¿Qué falta por cambiar?",
+  "2809aeaf6482b9b8": "Tu respuesta",
+  "8b813a050b12340b": "La tarea se cerró mientras tanto o aún tiene subtareas abiertas.",
+  "1690c4fa8f5c2172": "No se pudo enviar tu respuesta. El texto sigue aquí, así que puedes intentarlo de nuevo.",
+  "5bab7be3246f5ac8": "Guardar decisión",
+  "4bea090cf6ff88f1": "Aceptar",
+  "2c6bd7a994ed30ce": "Todavía no",
   "9f6c523d5c8281ea": "En curso",
   "9e765017152682b2": "Listas",
   "e817f0784ba21bae": "Hechas",
@@ -15126,12 +15237,17 @@
   "163f4428ce01220c": ["Filtrar por proyecto, ", ["project"]],
   "24d45360c5287137": "Filtrar por proyecto",
   "6646f6d882e5bafe": "Actualiza Nostreka AI en el ordenador donde se ejecuta Tet para ver aquí las tareas y los documentos recientes.",
+  "3a63b9cf5cc13d86": ["Una tarea del proyecto ", ["project"], " está lista para que la pruebes."],
   "857638f79cb52690": ["Una tarea del proyecto ", ["project"], " espera tu decisión."],
   "e0f3b107305f4b67": "Archivado",
   "585819e58407f97f": "Tu turno",
   "2f0785ddbef95e07": "Documentos",
   "77f469d1ce34a32c": "Archivado.",
   "d2c643ede3df5836": "El proyecto donde los agentes guardan las tareas y los documentos de sus repositorios.",
+  "56ccaacd732e6c0f": "Descripción",
+  "1c54db6d165a9f64": "Últimos comentarios",
+  "e9d6c66984c031f2": "Parte de",
+  "0f5ed0c30a8b5f1c": "Subtareas",
   "5ff35c2b2ad332f7": "Archivo vacío",
   "5b244ccb8a5d771e": [
     [
@@ -15156,12 +15272,20 @@
   "0d7e6272f140f6bd": "Detener",
   "c4aff948b6212d58": "La página está devuelta. El agente continuará cuando responda su ordenador.",
   "080c2795fba01267": "La página está devuelta. Confírmalo aquí para que el agente continúe.",
+  "db53975fdd6dae10": "No hay tareas que coincidan.",
+  "54d0295cc9b76d5f": "No hay tareas abiertas.",
+  "5f4cd984d1ced695": "Aún no sigues ninguna tarea. Abre una para seguirla o mantenla pulsada para seleccionar varias.",
+  "6db15d214354ecee": "No se cerró nada en los últimos 7 días.",
+  "69f1c4a51b34556a": "Abiertas",
+  "ba5a00a0ffa68363": "En seguimiento",
+  "45ce5bd0fa00d222": "Cerradas",
   "9700c9049eca60f7": "Hilos relacionados",
   "cf6824cf21ab1243": "Algunos hilos no están disponibles.",
   "297f415036fbc412": "Historial",
   "f04855155c117a04": "Buscar un fragmento o archivo",
   "61b20a14d11ff2a9": "No se pudieron cargar los datos.",
   "4877434bca41924c": "Puede que falten algunos resultados.",
+  "744120d6c35abb5d": "Todas las tareas",
   "841101d1bb9a087d": "Nadie está trabajando en nada ahora mismo.",
   "61411fa7cde1b17d": "Nada espera a un agente.",
   "13c16a5c3529aa75": "No se ha cerrado nada en los últimos 30 días.",

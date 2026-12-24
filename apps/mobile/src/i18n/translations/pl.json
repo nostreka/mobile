@@ -15957,6 +15957,38 @@
   "cd510d9826cff631": "Pytanie",
   "33db9717f03232b4": "Nieprzeczytane",
   "ca2dbffc58db3479": ["Offline · zapisano ", ["time"], " temu"],
+  "3cd0c3ec69c24550": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zadanie"],
+        "few": [["count"], " zadania"],
+        "many": [["count"], " zadań"],
+        "other": [["count"], " zadania"]
+      }
+    ]
+  ],
+  "60b37aaccf02c964": [
+    "Nie udało się zmienić: ",
+    ["list"],
+    " i ",
+    ["more"],
+    " innych. Ich ustawienia są takie jak wcześniej."
+  ],
+  "62243c66ad966a86": ["Nie udało się zmienić: ", ["list"], ". Ustawienia są takie jak wcześniej."],
+  "a474058e8cd7f6a6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zmieniono ", ["count"], " zadanie"],
+        "few": ["Zmieniono ", ["count"], " zadania"],
+        "many": ["Zmieniono ", ["count"], " zadań"],
+        "other": ["Zmieniono ", ["count"], " zadania"]
+      }
+    ]
+  ],
   "449d7c48b8113f6a": "Dzisiaj",
   "481c4287ed5320ed": "Wczoraj",
   "4ad878e8511ebf78": "Prywatny wątek",
@@ -16251,6 +16283,85 @@
   "9838e5b3d3849221": ["Pliki w ", ["name"]],
   "5265432a647f1b41": "Brak zadań do wyświetlenia.",
   "7b0aa21dde485b57": "Otwarte",
+  "831b797a13eb53b4": "Wszystkie",
+  "e631c4b64bd20e21": "Edytuj",
+  "5ab64f8f5ef464a3": "Szukaj zadań",
+  "0fb52e6957480895": "Ostatnio zmienione",
+  "3d069a895440eea4": "Według priorytetu",
+  "0519ad78517a2e4d": "Najdawniej zmienione",
+  "70269238eb04242b": "Sortowanie",
+  "e77caf7cb9ce391c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zadanie czeka na Twoją decyzję"],
+        "few": [["count"], " zadania czekają na Twoją decyzję"],
+        "many": [["count"], " zadań czeka na Twoją decyzję"],
+        "other": [["count"], " zadania czeka na Twoją decyzję"]
+      }
+    ]
+  ],
+  "0cffd574afbc892d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zadanie do wypróbowania"],
+        "few": [["count"], " zadania do wypróbowania"],
+        "many": [["count"], " zadań do wypróbowania"],
+        "other": [["count"], " zadania do wypróbowania"]
+      }
+    ]
+  ],
+  "895dec04fb1043ed": "Obserwuję",
+  "5e93a5972022876a": "Pogłębiona analiza",
+  "82272e19a6536db4": ["Zamknięte podzadania: ", ["closed"], " z ", ["total"]],
+  "0bfc8442874304a1": "Zaznacz",
+  "40ad0d6f9084c028": ["Usuń filtr: ", ["label"]],
+  "edbf20fd9c940163": "Wyczyść filtry",
+  "2b5eee8c76e26751": "Etap",
+  "ec8bdf68055eb21e": "Projekt",
+  "a4627c1533e29c7d": "Priorytet",
+  "a8fabfd0805f9d69": "Kiedy się włączasz",
+  "50c8d16fe223e3a2": "Bez priorytetu",
+  "d4d9d7bde70489ce": "Pierwszeństwo",
+  "59c1ae2fe76c6e7a": "Po zakończeniu",
+  "66d93b76b9b15718": "Gdy wszystko zadziała, dostaniesz podsumowanie.",
+  "6a37d05c9f26d545": "Przy odbiorze",
+  "a55f7391217a2b16": "Zadanie zamkniemy dopiero po Twojej akceptacji.",
+  "ef1cbe2af923a0ae": "Przy ważnych decyzjach",
+  "1a89f6cc3085fdc5": "Agenci przedstawią opcje i poczekają na Twój wybór.",
+  "6c2d033bde4d8800": "Agenci porównają rozwiązania i sprawdzą założenia.",
+  "692194a0b80b7c29": "Kiedy chcesz się włączyć?",
+  "7d21ddeac77f1368": "Te zadania mają różne ustawienia. Zostaną bez zmian, dopóki czegoś nie wybierzesz.",
+  "0809143d6b29678f": "Obserwuj",
+  "af4bb7abfa8ef03d": "Wznów",
+  "107a396767db440c": "Wstrzymaj",
+  "9d3731a7ec41af97": "W zamkniętych zadaniach zmieni się tylko obserwowanie.",
+  "8c806bc8fffa3009": "Na razie nic się nie zmieni.",
+  "58a4e8eb64fdc43f": "Do podjęcia",
+  "727c23b6eeafcde3": "Przypisane",
+  "60cd3d2d420297f0": "W toku",
+  "369dd69cb1e96364": "W recenzji",
+  "c47aa848d321459f": "Czeka na wynik",
+  "d603c6ddcd28a54c": "Do sprawdzenia",
+  "b88bcd298ca1f5ee": "Wdrożone",
+  "89f58bfb427fc2d7": "Do decyzji",
+  "5745964c0328fd41": "Do wypróbowania",
+  "3d5c237fb931a720": "Ustalono",
+  "1a3fd25690ac19dc": "Zablokowane",
+  "142ca01cc668a5bd": "Wstrzymane",
+  "9ce56509e80a1812": "Zamknięte",
+  "adbf0fb9cfceb586": "Co wypróbować",
+  "aeb981d8559be27f": "Następny krok",
+  "e5a5d10245844ec4": "Co jeszcze trzeba zmienić?",
+  "2809aeaf6482b9b8": "Twoja odpowiedź",
+  "8b813a050b12340b": "Zadanie zostało w międzyczasie zamknięte albo ma jeszcze otwarte podzadania.",
+  "1690c4fa8f5c2172": "Nie udało się wysłać odpowiedzi. Tekst nadal tu jest, więc możesz spróbować ponownie.",
+  "5bab7be3246f5ac8": "Zapisz decyzję",
+  "4bea090cf6ff88f1": "Akceptuję",
+  "2c6bd7a994ed30ce": "Jeszcze nie",
   "9f6c523d5c8281ea": "W toku",
   "9e765017152682b2": "Do wzięcia",
   "e817f0784ba21bae": "Zrobione",
@@ -16258,12 +16369,17 @@
   "163f4428ce01220c": ["Filtruj według projektu, ", ["project"]],
   "24d45360c5287137": "Filtruj według projektu",
   "6646f6d882e5bafe": "Zaktualizuj Nostreka AI na komputerze, na którym działa Tet, żeby widzieć tu zadania i ostatnie dokumenty.",
+  "3a63b9cf5cc13d86": ["Zadanie w projekcie ", ["project"], " jest gotowe do wypróbowania."],
   "857638f79cb52690": ["Zadanie w projekcie ", ["project"], " czeka na Twoją decyzję."],
   "e0f3b107305f4b67": "W archiwum",
   "585819e58407f97f": "Twoja kolej",
   "2f0785ddbef95e07": "Dokumenty",
   "77f469d1ce34a32c": "W archiwum.",
   "d2c643ede3df5836": "Projekt, w którym agenci trzymają zadania i dokumenty swoich repozytoriów.",
+  "56ccaacd732e6c0f": "Opis",
+  "1c54db6d165a9f64": "Ostatnie komentarze",
+  "e9d6c66984c031f2": "Część zadania",
+  "0f5ed0c30a8b5f1c": "Podzadania",
   "5ff35c2b2ad332f7": "Pusty plik",
   "5b244ccb8a5d771e": [
     [
@@ -16290,12 +16406,20 @@
   "0d7e6272f140f6bd": "Zatrzymaj",
   "c4aff948b6212d58": "Strona oddana. Agent ruszy dalej, gdy odezwie się jego komputer.",
   "080c2795fba01267": "Strona oddana. Potwierdź to tutaj, żeby agent pracował dalej.",
+  "db53975fdd6dae10": "Brak pasujących zadań.",
+  "54d0295cc9b76d5f": "Brak otwartych zadań.",
+  "5f4cd984d1ced695": "Jeszcze niczego nie obserwujesz. Otwórz zadanie, żeby je obserwować, albo przytrzymaj je, żeby zaznaczyć kilka.",
+  "6db15d214354ecee": "W ostatnich 7 dniach niczego nie zamknięto.",
+  "69f1c4a51b34556a": "Otwarte",
+  "ba5a00a0ffa68363": "Obserwuję",
+  "45ce5bd0fa00d222": "Zamknięte",
   "9700c9049eca60f7": "Powiązane wątki",
   "cf6824cf21ab1243": "Niektóre wątki są niedostępne.",
   "297f415036fbc412": "Historia",
   "f04855155c117a04": "Znajdź fragment lub plik",
   "61b20a14d11ff2a9": "Nie udało się wczytać danych.",
   "4877434bca41924c": "Może brakować części wyników.",
+  "744120d6c35abb5d": "Wszystkie zadania",
   "841101d1bb9a087d": "Nikt teraz nad niczym nie pracuje.",
   "61411fa7cde1b17d": "Nic nie czeka na agenta.",
   "13c16a5c3529aa75": "W ostatnich 30 dniach nic nie zamknięto.",

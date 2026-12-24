@@ -193,12 +193,15 @@ export function useTaskList({
   projects,
   loading,
   incomplete,
+  onAll,
 }: {
   /** Null while there is nothing to show, not even an older answer. */
   projects: readonly SpaceProjectTasks[] | null;
   /** Whether the first answer is still on its way. */
   loading: boolean;
   incomplete: boolean;
+  /** Opens every task. Missing for a home that cannot list them. */
+  onAll?: (() => void) | undefined;
 }): PageItem[] {
   const gt = useGT();
   const openCount = useOpenCount();
@@ -242,7 +245,23 @@ export function useTaskList({
   const missing = incomplete
     ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
     : [];
-  if (!filled) return missing;
+  const everything: PageItem[] = onAll
+    ? [
+        {
+          key: "tasks/all",
+          kind: "more",
+          render: () => <MoreRow label={gt`All tasks`} onPress={onAll} />,
+        },
+      ]
+    : [];
+  if (!filled)
+    return onAll
+      ? [
+          { key: "tasks", kind: "heading", render: () => <SectionHeading title={title} /> },
+          ...everything,
+          ...missing,
+        ]
+      : missing;
   const counts = from.flatMap((project) => project.open ?? []);
   const count = counts.reduce((sum, open) => sum + open, 0);
   const rows = mixTasks(from, tab);
@@ -278,6 +297,7 @@ export function useTaskList({
           },
         ]
       : []),
+    ...everything,
     ...missing,
   ];
 }
@@ -314,6 +334,39 @@ export function MoreRow({
           tintColor={colors.accent}
         />
       )}
+    </Pressable>
+  );
+}
+
+export function TabPill({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={{ minHeight: 44, justifyContent: "center" }}
+    >
+      <View
+        style={{
+          paddingHorizontal: 11,
+          paddingVertical: 7,
+          borderRadius: 17,
+          backgroundColor: selected ? colors.surface : undefined,
+        }}
+      >
+        <Text style={{ color: selected ? colors.accent : colors.muted, fontWeight: "600" }}>
+          {label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -364,28 +417,13 @@ function TaskTabs({
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         {(["inProgress", "ready", "closed"] as const).map((key) => {
-          const selected = key === tab;
           return (
-            <Pressable
+            <TabPill
               key={key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              label={labels[key]}
+              selected={key === tab}
               onPress={() => onTab(key)}
-              style={{ minHeight: 44, justifyContent: "center" }}
-            >
-              <View
-                style={{
-                  paddingHorizontal: 11,
-                  paddingVertical: 7,
-                  borderRadius: 17,
-                  backgroundColor: selected ? colors.surface : undefined,
-                }}
-              >
-                <Text style={{ color: selected ? colors.accent : colors.muted, fontWeight: "600" }}>
-                  {labels[key]}
-                </Text>
-              </View>
-            </Pressable>
+            />
           );
         })}
       </View>

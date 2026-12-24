@@ -5,12 +5,14 @@ import { brandHeading } from "../components/brandAssets";
 import { Button } from "../components/ui/Button";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
+import { boardTaskOf } from "./taskBoard";
+import { TaskState } from "./TaskState";
 import { Action, styles } from "./TetControls";
 import { TetCard, TetMarkdown } from "./TetMessage";
 import { LeaveSheetContext } from "./useOpenTetLink";
 import { isTetConflict, nostrekaTetClient as tet, type TetTask } from "./tetClient";
 
-/** A task that waits for the person. When Tet proposed closing it, they keep or close it here. */
+/** A task that waits for the person, who answers it here when their home can take the answer. */
 export function TetDecision({
   spaceId,
   issue,
@@ -43,6 +45,7 @@ export function TetDecision({
     return () => request.abort();
   }, [load]);
   const proposal = task?.proposal;
+  const asked = boardTaskOf(task, spaceId, issue);
   const resolve = async (id: string, action: "keep" | "close") => {
     const sheet = open.current;
     if (deciding.current || !sheet) return;
@@ -64,6 +67,7 @@ export function TetDecision({
     <Sheet title={`#${issue}`} onClose={onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16 }}
       >
@@ -110,6 +114,15 @@ export function TetDecision({
                   />
                 </View>
               </TetCard>
+            ) : asked ? (
+              <View style={{ marginBottom: 14 }}>
+                <TaskState
+                  task={asked}
+                  onAnswered={() => {
+                    if (!open.current?.aborted) onClose();
+                  }}
+                />
+              </View>
             ) : (
               <Text style={{ color: colors.muted, lineHeight: 20, marginBottom: 14 }}>
                 {gt`Settle this one with Tet, or in the task on a computer.`}
