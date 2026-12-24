@@ -53,6 +53,17 @@ describe("storage cleanup settings", () => {
     });
   });
 
+  it("preserves zero, disabled and omitted budgets in partial storage changes", () => {
+    for (const storageCleanup of [
+      { managedBudgetGiB: 0 },
+      { managedBudgetGiB: null },
+      { managedRetention: { buildHours: 2 } },
+    ]) {
+      const patch = { storageCleanup };
+      expect(encodeServerSettingsPatch(decodeServerSettingsPatch(patch))).toEqual(patch);
+    }
+  });
+
   it("decodes older custom rules with the default local-file policy", () => {
     const settings = decodeServerSettings({
       worktreeCleanup: {

@@ -1424,7 +1424,54 @@ export const StorageCleanupReport = Schema.Struct({
 });
 export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
+export const ManagedStoragePreview = Schema.Struct({
+  volumes: Schema.Array(
+    Schema.Struct({
+      volume: Schema.String,
+      active: Schema.Number,
+      reservedBytes: Schema.Number,
+    }),
+  ),
+  idleLogicalBytes: Schema.Number,
+  expiredBuildBytes: Schema.Number,
+  expiredDependencyBytes: Schema.Number,
+  protectedCount: Schema.Number,
+  complete: Schema.Boolean,
+  largest: Schema.Array(
+    Schema.Struct({
+      threadId: Schema.String,
+      logicalBytes: Schema.Number,
+      reclaimableBytes: Schema.NullOr(Schema.Number),
+      reason: Schema.String,
+    }),
+  ),
+});
+export type ManagedStoragePreview = typeof ManagedStoragePreview.Type;
+
+const RetentionHours = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8760 }));
+export const ManagedRetention = Schema.Struct({
+  childTempMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 525600 })),
+  ),
+  tempHours: Schema.optionalKey(RetentionHours),
+  buildHours: Schema.optionalKey(RetentionHours),
+  dependencyHours: Schema.optionalKey(RetentionHours),
+  finishedHours: Schema.optionalKey(RetentionHours),
+  inactiveHours: Schema.optionalKey(RetentionHours),
+});
+export type ManagedRetention = typeof ManagedRetention.Type;
+
+export const ManagedStorageSettings = Schema.Struct({
+  managedBudgetGiB: Schema.optionalKey(
+    Schema.NullOr(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1048576 }))),
+  ),
+  setupReserveGiB: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1048576 })),
+  ),
+  managedRetention: Schema.optionalKey(ManagedRetention),
+});
 export const StorageCleanupSettings = Schema.Struct({
+  ...ManagedStorageSettings.fields,
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
   ),
@@ -2306,6 +2353,7 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   storageCleanup: Schema.optionalKey(
     Schema.Struct({
+      ...ManagedStorageSettings.fields,
       worktreeKeepWhen: Schema.optionalKey(WorktreeKeepWhen),
       worktreeAfterDays: Schema.optionalKey(StorageRetentionDays),
       worktreeSettledAfterDays: Schema.optionalKey(SettledWorktreeRetentionDays),
