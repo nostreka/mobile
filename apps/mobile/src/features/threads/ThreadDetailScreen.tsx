@@ -1,3 +1,4 @@
+import { ChildPageRequests } from "../../nostreka/PageRequests";
 import { SettledRequestNotice } from "../../nostreka/SettledRequestNotice";
 import { LinkedTasks } from "../../nostreka/TetProject";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
@@ -2127,6 +2128,10 @@ function ThreadDetailBody(
                       environmentId={props.environmentId}
                     />
                     <ChildThreadApprovals
+                      threadRef={props.selectedThreadDetailRef}
+                      maxHeight={pendingUserInputMaxHeight}
+                    />
+                    <ChildPageRequests
                       threadRef={props.selectedThreadDetailRef}
                       maxHeight={pendingUserInputMaxHeight}
                     />

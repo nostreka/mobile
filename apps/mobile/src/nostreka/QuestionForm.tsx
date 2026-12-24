@@ -7,15 +7,23 @@ import {
   type PendingUserInputAnswer,
   type PendingUserInputQuestion,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { useLandscapeColors } from "./Landscape";
+import { needOf, pageNeedLabel } from "./pageNeed";
+import { lostItsPage } from "./pageRequest";
+import { TakeOverPage, useReturnedPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
 import { TetMarkdown } from "./TetMarkdown";
-import { nostrekaTetClient as tet, type AnswerFields, type TetContactQuestion } from "./tetClient";
+import {
+  nostrekaTetClient as tet,
+  type AnswerFields,
+  type TetContactQuestion,
+  type TetThreadRef,
+} from "./tetClient";
 
 const AUTO_ADVANCE_MS = 200;
 
@@ -93,8 +101,11 @@ export function QuestionForm({
   sendLabel,
   onSend,
   children,
+  thread,
 }: {
   request: TetContactQuestion;
+  /** The thread that asked, whose page a request can be about. */
+  thread?: TetThreadRef | undefined;
   draft: ReturnType<typeof useQuestionDraft>;
   focused?: boolean;
   disabled: boolean;
@@ -107,6 +118,9 @@ export function QuestionForm({
 }) {
   const colors = useLandscapeColors();
   const gt = useGT();
+  const m = useMessages();
+  // Handing the page back answers the question. Only an old Browser leaves that to the person.
+  const confirms = useReturnedPage(request.id) === "confirm";
   const { key, questions, fields, setFields, build, index, setIndex } = draft;
   const q = questions[index];
   const count = questions.length;
@@ -116,7 +130,14 @@ export function QuestionForm({
   useEffect(() => {
     if (!disabled) return () => clearTimeout(timer.current);
   }, [disabled]);
-  const heading = !q?.header ? request.prompt : q.header === "Question" ? gt`Question` : q.header;
+  const { page } = request;
+  const heading = page
+    ? pageNeedLabel(needOf(page), m)
+    : !q?.header
+      ? request.prompt
+      : q.header === "Question"
+        ? gt`Question`
+        : q.header;
   const title = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
       {index > 0 ? (
@@ -192,7 +213,15 @@ export function QuestionForm({
       {title}
       {q.question && q.question !== heading ? <TetMarkdown text={q.question} user /> : null}
       {hint ? <Text style={{ color: colors.muted, fontSize: 12 }}>{hint}</Text> : null}
-      {q.options.length ? (
+      {page && thread ? (
+        <TakeOverPage
+          {...thread}
+          page={page}
+          instruction={q.question ?? heading}
+          requestId={request.id}
+        />
+      ) : null}
+      {q.options.length && (page ? confirms : !lostItsPage(request)) ? (
         <View>
           {q.options.map((option) => {
             const value = option.value ?? option.label;
@@ -248,7 +277,11 @@ export function QuestionForm({
           accessibilityLabel={q.question || heading}
           editable={!disabled}
           value={field.customAnswer}
-          placeholder={gt`Write your own answer…`}
+          placeholder={
+            page
+              ? gt`Or answer in words, for example why it can’t be done…`
+              : gt`Write your own answer…`
+          }
           placeholderTextColor={colors.muted}
           style={[styles.input, { backgroundColor: colors.paper, color: colors.text }]}
           onChangeText={(value) =>
@@ -269,7 +302,7 @@ export function QuestionForm({
       ) : null}
       <View style={styles.buttons}>
         <Button
-          tone="primary"
+          tone={page ? "outline" : "primary"}
           label={last ? sendLabel : gt({ context: "goes to the next question" })`Next`}
           disabled={disabled || !answered || (last && !ready)}
           onPress={() => advance(fields)}

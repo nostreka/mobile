@@ -1,6 +1,7 @@
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLandscapeColors } from "./Landscape";
+import { pageNeedLabel } from "./pageNeed";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import type { TetWaitingItem } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
@@ -17,6 +18,7 @@ export function TetWaitingRow({
   onOpen: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const connected = useConnectSession().phase === "connected";
   if (item.kind === "action" && !item.masked) {
@@ -86,7 +88,9 @@ export function TetWaitingRow({
                 ? gt({ context: "a task that needs the person's decision" })`Decision`
                 : item.kind === "signIn"
                   ? gt({ context: "an integration that waits for the person to sign in" })`Sign-in`
-                  : gt`Question`}
+                  : item.page
+                    ? pageNeedLabel(item.page, m)
+                    : gt`Question`}
             </Text>
           )}
         </Text>

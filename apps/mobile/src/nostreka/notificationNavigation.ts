@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
+import { EnvironmentId, type PageRequest, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -6,6 +7,7 @@ import { AtomRegistry } from "effect/reactivity";
 import type { Notification } from "expo-notifications";
 import { SHOW, SUPPRESS } from "../features/agent-awareness/foregroundNotificationBehavior";
 import { encodeThreadDeepLink } from "../features/agent-awareness/notificationPayload";
+import { rootNavigationRef } from "../lib/rootNavigation";
 import { appAtomRegistry } from "../state/atom-registry";
 import { orchestrationEnvironment } from "../state/orchestration";
 import {
@@ -16,6 +18,7 @@ import {
 } from "../state/threads";
 import { nostrekaConnectSession as session, type ConnectSessionPhase } from "./connectSession";
 import { notificationTarget, type NotificationTarget } from "./notifications";
+import { follow, returnedPages } from "./pageRequest";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
 
 function sessionLeaves(phase: ConnectSessionPhase, signal: AbortSignal) {
@@ -41,12 +44,30 @@ async function resume(signal: AbortSignal) {
   return !signal.aborted && session.getSnapshot().phase === "connected";
 }
 
-async function hasPendingRequest(
+/** What the request of a tapped notification is by now: settled, waiting, or waiting on a page. */
+type Waiting = boolean | WaitingPage;
+interface WaitingPage {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly page: PageRequest;
+  readonly instruction: string;
+}
+
+function onPage(
+  { environmentId, threadId }: { readonly environmentId: string; readonly threadId: string },
+  { page, questions }: { readonly page?: PageRequest; readonly questions: ReadonlyArray<unknown> },
+): Waiting {
+  if (!page) return true;
+  const { question = "" } = (questions[0] ?? {}) as { readonly question?: string };
+  return { environmentId, threadId, page, instruction: question };
+}
+
+async function pendingRequest(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   requestId: string,
   signal: AbortSignal,
-) {
+): Promise<Waiting> {
   // The shell only exposes one pending request, with approvals taking priority.
   startOpeningEnvironmentThread(environmentId, threadId);
   const snapshot = await Effect.runPromise(
@@ -62,19 +83,30 @@ async function hasPendingRequest(
     ),
     { signal },
   );
-  return (
-    Option.isSome(snapshot) &&
-    snapshot.value.status === "live" &&
-    Option.isSome(snapshot.value.data) &&
-    snapshot.value.data.value.runtimeRequests.some(
-      (request) => request.id === requestId && request.status === "pending",
-    )
+  if (
+    Option.isNone(snapshot) ||
+    snapshot.value.status !== "live" ||
+    Option.isNone(snapshot.value.data)
+  )
+    return false;
+  const projection = snapshot.value.data.value;
+  const question = derivePendingThreadRequests(projection).userInputs.find(
+    (request) => request.requestId === requestId,
+  );
+  if (question) return onPage({ environmentId, threadId }, question);
+  return projection.runtimeRequests.some(
+    (request) => request.id === requestId && request.status === "pending",
   );
 }
 
-async function waitsInTet(target: NotificationTarget, requestId: string, signal: AbortSignal) {
+async function waitsInTet(
+  target: NotificationTarget,
+  requestId: string,
+  signal: AbortSignal,
+): Promise<Waiting> {
   const page = await tet.call<TetContactPage>("contact", "personal", {}, signal);
-  if (page.requests.some((request) => request.id === requestId)) return true;
+  const asked = page.requests.find((request) => request.id === requestId);
+  if (asked) return onPage(target, asked);
   const { integrationActions } = await tet.refreshCatalog(signal);
   if (integrationActions?.some(({ id, status }) => id === requestId && status === "pending"))
     return true;
@@ -87,10 +119,18 @@ async function waitsInTet(target: NotificationTarget, requestId: string, signal:
     },
     signal,
   );
-  return matters.some((matter) => matter.request?.id === requestId);
+  const matter = matters.find(({ request }) => request?.id === requestId);
+  if (!matter) return false;
+  return matter.thread && matter.request?.kind === "question"
+    ? onPage(matter.thread, matter.request)
+    : true;
 }
 
-async function waitsInThread(target: NotificationTarget, requestId: string, signal: AbortSignal) {
+async function waitsInThread(
+  target: NotificationTarget,
+  requestId: string,
+  signal: AbortSignal,
+): Promise<Waiting> {
   const environmentId = EnvironmentId.make(target.environmentId);
   const threadId = ThreadId.make(target.threadId);
   const query = orchestrationEnvironment.threadFamily({ environmentId, input: { threadId } });
@@ -100,11 +140,10 @@ async function waitsInThread(target: NotificationTarget, requestId: string, sign
     { signal },
   );
   const pending = family.threads.find((item) => item.id === threadId)?.pendingRuntimeRequest;
-  return (
-    !!pending &&
-    (pending.id === requestId ||
-      (await hasPendingRequest(environmentId, threadId, requestId, signal)))
-  );
+  if (!pending) return false;
+  // Only the thread itself knows whether a question is about a page.
+  if (pending.id === requestId && pending.kind !== "user_input") return true;
+  return pendingRequest(environmentId, threadId, requestId, signal);
 }
 
 /** A cold start knows the saved computers once the profile is read, before Connect answers. */
@@ -127,7 +166,8 @@ export const encryptedNavigation = {
 
   /**
    * Opens the conversation at once. Its screen checks access and says when a computer cannot be
-   * reached. Whether the request still waits is known only after the connection returns.
+   * reached. Whether the request still waits is known only after the connection returns. One that
+   * needs the person on a page then leads on to it, unless they have left the conversation.
    */
   async open(notification: Notification, navigate: (href: string) => void, signal: AbortSignal) {
     try {
@@ -143,8 +183,15 @@ export const encryptedNavigation = {
       const { requestId } = target;
       if (!requestId || !(await resume(signal))) return;
       const waits = await (inTet ? waitsInTet : waitsInThread)(target, requestId, signal);
-      if (!waits && !signal.aborted && appAtomRegistry.get(notificationRequestAtom) === target)
-        appAtomRegistry.set(notificationRequestAtom, { ...target, settled: true });
+      if (signal.aborted || appAtomRegistry.get(notificationRequestAtom) !== target) return;
+      if (!waits) appAtomRegistry.set(notificationRequestAtom, { ...target, settled: true });
+      else if (waits !== true && !returnedPages.get(requestId))
+        rootNavigationRef.navigate("ThreadBrowserPreview", {
+          environmentId: waits.environmentId,
+          threadId: waits.threadId,
+          tabId: waits.page.tabId,
+          help: follow(waits.page, waits.instruction, requestId).id,
+        });
     } catch {
       // Without an answer nothing is claimed about the request. The screen shows the connection.
     } finally {
