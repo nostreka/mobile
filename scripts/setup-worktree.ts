@@ -22,7 +22,14 @@ NodeFS.mkdirSync(markerDir, { recursive: true });
 if (NodeFS.existsSync(runningMarker)) {
   process.stdout.write("Waiting for any other setup of this worktree to finish.\n");
 }
-const setupLock = new NodeSqlite.DatabaseSync(NodePath.join(markerDir, "setup.lock"), {
+// Keep the lock in per-worktree Git metadata. Leftover ignored files prevent
+// cleanup of an otherwise empty checkout after its dependencies expire.
+const lockPath = NodeChildProcess.execFileSync(
+  "git",
+  ["rev-parse", "--path-format=absolute", "--git-path", "mobile-setup.lock"],
+  { cwd: worktree, encoding: "utf8" },
+);
+const setupLock = new NodeSqlite.DatabaseSync(lockPath.trimEnd(), {
   timeout: 2 ** 31 - 1,
 });
 setupLock.exec("BEGIN EXCLUSIVE");
