@@ -563,6 +563,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           text: queuedMessage.text,
           context: queuedMessage.context,
           attachments: queuedMessage.attachments,
+          spaceId: queuedMessage.creation?.spaceId,
         }),
       ).pipe(
         Effect.ensuring(
@@ -588,7 +589,6 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
           : {}),
         ...(queuedMessage.creation
           ? {
-              spaceId: queuedMessage.creation.spaceId,
               workspaceSelection: {
                 mode: queuedMessage.creation.workspaceMode,
                 branch: queuedMessage.creation.branch,
@@ -1048,8 +1048,8 @@ export function createThreadOutboxDelivery(): {
       settings,
       currentConfig.providers,
     );
-    const refused = () => refusesThread(thread);
-    if (refused()) return yield* restoreQueuedMessage(persistedMessage, m(NO_TET_ACCESS));
+    if (refusesThread(thread))
+      return yield* restoreQueuedMessage(persistedMessage, m(NO_TET_ACCESS));
     if (queuedMessage.compactBeforeSend === true) {
       if (!hasAccess()) return;
       // Queued, since steering a running turn with a compaction is rejected.
@@ -1088,10 +1088,16 @@ export function createThreadOutboxDelivery(): {
       if (!isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision)) return;
     }
     if (!hasAccess()) return;
-    if (refused()) return yield* restoreQueuedMessage(persistedMessage, m(NO_TET_ACCESS));
     // Written before the message leaves, so it also holds when the app closes before the answer.
     const posted = yield* markMessageSent(persistedMessage, deliveryRevision);
     if (posted === null) return;
+    // Access to Tet can end during the waits above, so this is asked last.
+    if (refusesThread(thread))
+      return yield* restoreQueuedMessage(
+        posted.message,
+        m(NO_TET_ACCESS),
+        !persistedMessage.unconfirmed,
+      );
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: {
@@ -1288,20 +1294,44 @@ export function createThreadOutboxDelivery(): {
         startFromOrigin: false,
       };
     }
-    const space = nostrekaTetClient.messageRules(queuedMessage, creation.spaceId);
-    if (space === "waiting" || space === "refused") {
-      // Once it has left, its thread may exist, so its text must not come back as unsent.
-      if (space === "waiting" || persistedMessage.unconfirmed) return yield* retryDelivery;
-      return yield* restoreQueuedMessage(
+    const neverLeft = !persistedMessage.unconfirmed && launched === undefined;
+    const finish = Effect.fn("ThreadOutbox.finishCreation")(function* (sequence?: number) {
+      refreshRoutingPreview(persistedMessage);
+      recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
+      const outcome = yield* completeQueuedMessageDelivery(
         persistedMessage,
-        m(msg("Tet did not confirm the Space. Your draft is still here.")),
+        deliveryRevision,
+        sequence,
       );
-    }
+      if (outcome === "edited") {
+        if (isEditingQueuedMessage(queuedMessage.messageId)) return;
+        return yield* recoverEditedCreationAfterDelivery(persistedMessage);
+      }
+      if (outcome !== "removed") return yield* retryDelivery;
+    });
+    /** Whether the Space still lets it leave. If not, it is delivered, waiting or handed back by now. */
+    const mayLeave = Effect.fn("ThreadOutbox.creationMayLeave")(function* () {
+      const rules = nostrekaTetClient.messageRules(queuedMessage, creation.spaceId);
+      if (rules === "open" || rules === "closed") return true;
+      // Its reply was lost, but the thread it started may be there.
+      if (!neverLeft && (yield* queuedMessageThreadExists(persistedMessage))) yield* finish();
+      else if (rules === "waiting") return yield* retryDelivery;
+      else
+        yield* restoreQueuedMessage(
+          persistedMessage,
+          m(msg("Tet did not confirm the Space. Your draft is still here.")),
+          neverLeft,
+        );
+      return false;
+    });
+    if (!(yield* mayLeave())) return;
     // A checkout prepared for a pull request is not saved, so after a restart it is handed back.
     if (!creation.pullRequestReference) {
       const posted = yield* markMessageSent(persistedMessage, deliveryRevision);
       if (posted === null) return;
       ({ message: persistedMessage, revision: deliveryRevision } = posted);
+      // Access to Tet can end during that write.
+      if (!(yield* mayLeave())) return;
     }
     launchedCreations.set(persistedMessage.messageId, { revision: deliveryRevision, workspace });
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
@@ -1353,18 +1383,7 @@ export function createThreadOutboxDelivery(): {
     if (failure?.action === "restore") {
       return yield* restoreQueuedMessage(persistedMessage, failure.message, failure.refused);
     }
-    refreshRoutingPreview(persistedMessage);
-    recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
-    const outcome = yield* completeQueuedMessageDelivery(
-      persistedMessage,
-      deliveryRevision,
-      deliveredSequence(deliveryResult),
-    );
-    if (outcome === "edited") {
-      if (isEditingQueuedMessage(queuedMessage.messageId)) return;
-      return yield* recoverEditedCreationAfterDelivery(persistedMessage);
-    }
-    if (outcome !== "removed") return yield* retryDelivery;
+    return yield* finish(deliveredSequence(deliveryResult));
   });
 
   /** The head of one thread's queue, as the inputs stand now. */

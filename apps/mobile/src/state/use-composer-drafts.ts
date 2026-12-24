@@ -544,6 +544,8 @@ export interface ComposerDraftContent {
   readonly context?: OrchestrationMessageContext;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly sourceShareId?: string;
+  /** The Space the text is meant for, saved with it so that it is never without one. */
+  readonly spaceId?: string | undefined;
 }
 
 export interface ComposerDraftWorkspaceSelection {
@@ -1991,6 +1993,7 @@ export function mergeComposerDraftContentState(
         attachments,
         context,
         ...(importedShareIds ? { importedShareIds } : {}),
+        ...(content.spaceId === undefined ? {} : { spaceId: content.spaceId }),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],
     ),

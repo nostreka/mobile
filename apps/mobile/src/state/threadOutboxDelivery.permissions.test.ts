@@ -29,6 +29,9 @@ const state = vi.hoisted(() => ({
   prepare: vi.fn(),
   checkout: vi.fn(),
   removeStoredMessage: vi.fn(async () => {}),
+  /** What a computer says of threads by ID, archived ones too. */
+  knownThreads: {} as Record<string, object>,
+  onWrite: undefined as (() => void) | undefined,
   pendingTaskConfirm: vi.fn<(request: { onConfirm: () => void }) => void>(),
   // Delivery runs commands as Effects; tests steer them with the settled results the mocks return.
   command: (Effect: typeof import("effect/Effect"), settle: (input: unknown) => unknown) => ({
@@ -130,7 +133,14 @@ vi.mock("./git", async () => ({
     preparePullRequestThread: state.command(await import("effect/Effect"), state.checkout),
   },
 }));
-vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
+vi.mock("./orchestration", async () => {
+  const { Atom, AsyncResult } = await import("effect/reactivity");
+  return {
+    orchestrationEnvironment: {
+      threadLinkMetadata: () => Atom.make(() => AsyncResult.success(state.knownThreads)),
+    },
+  };
+});
 vi.mock("../lib/modelOptions", () => ({ isModelSelectionUnavailable: state.modelUnavailable }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("../lib/attachmentUpload", () => ({ prepareTurnAttachments: state.prepare }));
@@ -142,7 +152,7 @@ vi.mock("./thread-outbox", async () => {
     registry: appAtomRegistry,
     storage: {
       load: async () => ({ messages: [], errors: [] }),
-      write: async () => {},
+      write: async () => state.onWrite?.(),
       remove: state.removeStoredMessage,
     },
   });
@@ -195,7 +205,7 @@ const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueue
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
 import { workspaceConnections } from "./workspace";
 import { nostrekaTetClient, type TetSpace } from "../nostreka/tetClient";
-import { updateComposerDraftSettings } from "./use-composer-drafts";
+import { mergeComposerDraftContent, updateComposerDraftSettings } from "./use-composer-drafts";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
   environmentId: EnvironmentId.make("secondary"),
@@ -271,6 +281,9 @@ beforeEach(() => {
   setOperateGrant("secondary", false);
   state.draftText = "Keep this draft separate";
   state.config.shellThreadFamilies = false;
+  state.knownThreads = {};
+  state.onWrite = undefined;
+  vi.mocked(updateComposerDraftSettings).mockClear();
   state.modelUnavailable.mockReset().mockReturnValue(false);
   state.familyMount.mockReset().mockReturnValue(() => {});
   appAtomRegistry.set(state.threadShells, [state.thread]);
@@ -469,6 +482,23 @@ describe("queued task operation access", () => {
     expect(remaining()).toEqual([]);
   });
 
+  it("does not send when access to Tet ends while the message is marked as sent", async () => {
+    const rules = vi.spyOn(nostrekaTetClient, "messageRules").mockReturnValue("closed");
+    state.cleanups.push(() => rules.mockRestore());
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message());
+    state.onWrite = () => rules.mockReturnValue("refused");
+    await runDrain();
+    expect(state.start).not.toHaveBeenCalled();
+    expect(state.draftText).toContain("Keep this queued");
+    // It never left, so nothing may say that a copy of it could still arrive.
+    expect(updateComposerDraftSettings).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ unconfirmedMessageId: expect.anything() }),
+    );
+    expect(remaining()).toEqual([]);
+  });
+
   it("starts one delivery when mounting a thread family changes the rows mid-pass", async () => {
     setOperateGrant("secondary", true);
     state.config.shellThreadFamilies = true;
@@ -626,11 +656,51 @@ describe("queued task launches", () => {
       await runDrain();
       expect(state.start).not.toHaveBeenCalled();
       expect(state.draftText).toContain("My dictated idea");
-      expect(updateComposerDraftSettings).toHaveBeenCalledWith(
+      // In the same write as the text, so that a restart cannot leave it without its Space.
+      expect(mergeComposerDraftContent).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ spaceId: "secret" }),
+        expect.objectContaining({ text: "My dictated idea", spaceId: "secret" }),
       );
       expect(remaining()).toEqual([]);
+    });
+
+    it("does not start when access to Tet ends while the launch is marked as sent", async () => {
+      // Queued before a message carried its Space, so only its thread tells.
+      for (const queued of [spaceTask(), queuedTask()]) {
+        const rules = vi.spyOn(nostrekaTetClient, "messageRules").mockReturnValue("closed");
+        state.cleanups.push(() => rules.mockRestore());
+        setOperateGrant("secondary", true);
+        state.onWrite = undefined;
+        await state.manager.enqueue(queued);
+        state.onWrite = () => rules.mockReturnValue("refused");
+        await runDrain();
+        expect(state.start).not.toHaveBeenCalled();
+        expect(remaining()).toEqual([]);
+      }
+      expect(updateComposerDraftSettings).not.toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ unconfirmedMessageId: expect.anything() }),
+      );
+    });
+
+    it("settles a launch without a reply once its Space is gone, by what the computer has", async () => {
+      for (const arrived of [true, false]) {
+        knowSpaces([]);
+        setOperateGrant("secondary", true);
+        state.knownThreads = arrived ? { "new-thread": {} } : {};
+        await state.manager.enqueue({ ...spaceTask(), unconfirmed: true });
+        await runDrain();
+        expect(state.start).not.toHaveBeenCalled();
+        expect(remaining()).toEqual([]);
+        expect(state.draftText.includes("My dictated idea")).toBe(!arrived);
+        expect(
+          appAtomRegistry.get(pendingThreadCreationOutcomesAtom)["secondary:new-thread"]?.kind,
+        ).toBe(arrived ? "delivered" : "failed");
+      }
+      expect(updateComposerDraftSettings).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ unconfirmedMessageId: "message" }),
+      );
     });
 
     it("waits until Tet says which Spaces there are", async () => {
