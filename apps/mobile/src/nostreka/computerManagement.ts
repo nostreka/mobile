@@ -84,7 +84,7 @@ type Patch = Partial<Defaults> & {
   mcpServers?: Record<string, McpServerConfig | null>;
   usageLimitSources?: Record<string, (Source & { managementKey?: string }) | null>;
 };
-type Preview = {
+export type StoragePreview = {
   entries: Array<{
     outcome: "remove" | "keep" | "unknown";
     kind: string;
@@ -161,7 +161,7 @@ type Methods = {
   "provider.mcpSignIn.complete": [ProviderMcpSignInCompleteInput, ProviderMcpSignInCompleteResult];
   "server.getStorageCleanupReport": [undefined, StorageCleanupReport | null];
   "server.getDatabaseStorage": [undefined, DatabaseStorageStatus | null];
-  "server.previewStorageCleanup": [{ storageCleanup: Retention }, Preview];
+  "server.previewStorageCleanup": [{ storageCleanup: Retention }, StoragePreview];
   "server.runStorageCleanup": [{ storageCleanup: Retention }, StorageCleanupReport];
   "dictation.state": [Prefer, ComputerDictationSettings];
   "dictation.choose": [

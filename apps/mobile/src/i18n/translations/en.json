@@ -12060,6 +12060,7 @@
   "594c5908a935e365": "Logs",
   "a375dcd0b23c850d": "Preview",
   "abf353ad9fc0ef97": "Unknown",
+  "1ff1bd0672286bca": ["at least ", ["size"]],
   "66029954dc3532cb": "MCP servers",
   "e204c3da275a1c76": "No servers found.",
   "23ae81e3594df333": "Startup failures",

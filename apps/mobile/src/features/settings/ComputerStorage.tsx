@@ -12,6 +12,7 @@ import type {
 } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import { storagePreviewRows } from "./storagePreviewRows";
 import { Field, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
 
 export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
@@ -145,8 +146,8 @@ function Cleanup({
     () => panel.request("server.previewStorageCleanup", { storageCleanup: checked }),
     JSON.stringify(checked),
   );
-  const categoryLabel = (kind: string) =>
-    kind === "worktree" ? gt`Worktrees` : kind === "logs" ? gt`Logs` : gt`Browser artifacts`;
+  const categories = storagePreviewRows(gt, result.data?.categories ?? []);
+  const measured = categories.filter((category) => category.used !== undefined);
   const days = (field: keyof Retention) =>
     draft[field] === undefined ? saved[field] : draft[field] ? Number(draft[field]) : null;
   const storageCleanup = {
@@ -200,24 +201,14 @@ function Cleanup({
   );
   return (
     <>
-      {canPreview && (!pending || result.data) ? (
+      {measured.length > 0 ? (
         <SettingsSection title={gt`Space used`}>
-          {result.data ? (
-            result.data.categories.map((category) => (
-              <ListRowLayout
-                key={category.kind}
-                label={categoryLabel(category.kind)}
-                detail={
-                  category.bytes == null
-                    ? gt`Unknown`
-                    : (category.bytesComplete === false ? "≥ " : "") + formatBytes(category.bytes)
-                }
-              />
-            ))
-          ) : (
-            <Waiting {...result} />
-          )}
+          {measured.map(({ kind, label, used }) => (
+            <ListRowLayout key={kind} label={label} detail={used} />
+          ))}
         </SettingsSection>
+      ) : canPreview && !pending && !result.data ? (
+        <Waiting {...result} />
       ) : null}
       <SettingsSection
         title={gt`Cleanup`}
@@ -249,19 +240,12 @@ function Cleanup({
       {pending ? (
         result.data && !result.refreshing ? (
           <SettingsSection title={gt`Preview`}>
-            {result.data.categories.map((category) => (
+            {categories.map(({ kind, label, reclaimable, description }) => (
               <ListRowLayout
-                key={category.kind}
-                label={categoryLabel(category.kind)}
-                detail={
-                  (category.removable.bytesComplete ? "" : "≥ ") +
-                  formatBytes(category.removable.bytes)
-                }
-                description={[
-                  gt`Reclaimable`,
-                  gt`Remove` + " " + category.counts.remove,
-                  gt`Unknown` + " " + category.counts.unknown,
-                ].join(" · ")}
+                key={kind}
+                label={label}
+                detail={reclaimable}
+                description={description}
               />
             ))}
             {result.data.entries
