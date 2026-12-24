@@ -375,12 +375,31 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                   onPress={() => void act(run.id, "edit")}
                 />
               </Pressable>
+              <View
+                layout={{
+                  width: 44,
+                  alignSelf: "stretch",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+                style={{ opacity: busy ? 0.4 : 1 }}
+              >
+                <Icon name="trash" size={16} color={theme.muted} />
+                <MenuOverlay
+                  items={[]}
+                  onSelect={NOOP_SELECT}
+                  accessibilityTitle={m(msg("Remove queued message"))}
+                  onPress={() => {
+                    if (!busy) void act(run.id, "remove");
+                  }}
+                />
+              </View>
               {offersSend ? (
                 <Pressable
                   onPress={() => {
                     if (canSend) void act(run.id, "steer");
                   }}
-                  layout={{ paddingLeft: 16, alignSelf: "stretch", justifyContent: "center" }}
+                  layout={{ paddingLeft: 4, alignSelf: "stretch", justifyContent: "center" }}
                 >
                   <View
                     layout={{
@@ -412,6 +431,8 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
     </ScrollPage>
   );
 }
+
+const NOOP_SELECT = () => {};
 
 let native: T3UIKit | undefined;
 const uikit = () => (native ??= new T3UIKit());
