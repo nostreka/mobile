@@ -10,6 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { useRefreshPullRequests } from "../../nostreka/ThreadPullRequests";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import {
   LinkedPullRequestRow,
@@ -41,6 +42,7 @@ export function ThreadPullRequestsSheet(
     project: selectedThreadProject,
     runtime: selectedEnvironmentRuntime,
   });
+  const { refreshing, failed, refresh } = useRefreshPullRequests(selectedThread);
   const rowInputs = { lines, actions };
   const term = changeRequestTermKind(actions.terminology);
   const title = gt`${select(
@@ -82,6 +84,11 @@ export function ThreadPullRequestsSheet(
           lines.length > 0 ? (
             <Text className="px-4 pt-2 pb-1 text-xs text-foreground-muted">
               {gt`${{ open: openCount }} open · ${{ linked: lines.length }} linked`}
+              {failed ? (
+                <Text className="text-xs text-warning-foreground">
+                  {` · ${gt`Some results couldn’t be refreshed.`}`}
+                </Text>
+              ) : null}
             </Text>
           ) : null
         }
@@ -106,8 +113,22 @@ export function ThreadPullRequestsSheet(
       <SheetHeader
         title={title}
         onClose={() => navigation.goBack()}
-        actions={
-          actions.canLink
+        actions={[
+          ...(lines.length > 0
+            ? [
+                {
+                  accessibilityLabel: gt`Refresh`,
+                  icon: "arrow.clockwise" as const,
+                  disabled: refreshing,
+                  onPress: () =>
+                    void refresh(
+                      lines.map((line) => line.link),
+                      true,
+                    ),
+                },
+              ]
+            : []),
+          ...(actions.canLink
             ? [
                 {
                   accessibilityLabel: gt`${select(
@@ -118,12 +139,12 @@ export function ThreadPullRequestsSheet(
                       other: "Link pull request",
                     },
                   )}`,
-                  icon: "plus",
+                  icon: "plus" as const,
                   onPress: actions.promptLink,
                 },
               ]
-            : undefined
-        }
+            : []),
+        ]}
       />
       <ScreenContent>{content}</ScreenContent>
     </View>

@@ -10,6 +10,7 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import { useLandscapeColors } from "./Landscape";
 import type { ReadingState, TimelineRow } from "./shell";
 import { ThreadMenu } from "./ThreadMenu";
+import { PullRequestMark } from "./ThreadPullRequests";
 import type { useReading, useThreadSpaces } from "./useReading";
 
 /** What every row of a list shares. */
@@ -194,6 +195,7 @@ export function ThreadRow({
               <Text style={{ color, fontWeight: "500" }}>{status}</Text>
             </>
           ) : null}
+          {masked ? null : <PullRequestMark thread={thread} />}
           {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
         </Text>
       </View>

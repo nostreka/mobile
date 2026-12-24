@@ -7,7 +7,7 @@ import {
   threadPullRequestKeyOf,
   type PullRequestListLine,
 } from "@t3tools/client-runtime/thread-pull-requests";
-import { useGT, useMessages, select, part, plural } from "gt-react-native";
+import { T, Var, useGT, useMessages, select, part, plural } from "gt-react-native";
 import { memo, useMemo } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
@@ -21,6 +21,8 @@ import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
 import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { needsAttention, worstLinesFirst } from "../../nostreka/pullRequests";
+import { usePullRequestStatusText } from "../../nostreka/ThreadPullRequests";
 import type { LinkedPullRequestActions } from "./useLinkedPullRequestActions";
 import { pullRequestListReviewStatus } from "../pull-requests/pullRequestList";
 import {
@@ -46,7 +48,7 @@ export function useLinkedPullRequestLines(
     thread?.pullRequests ?? NO_LINKS,
   );
   return useMemo(
-    () => openFirstPullRequestListLines(supported ? pullRequests : []),
+    () => worstLinesFirst(openFirstPullRequestListLines(supported ? pullRequests : [])),
     [pullRequests, supported],
   );
 }
@@ -64,6 +66,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const statusText = usePullRequestStatusText();
   const { link, depth, stack } = props.line;
   const snapshot = link.snapshot;
   const status = snapshot === null ? null : pullRequestStatus(snapshot, messages);
@@ -197,20 +200,13 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           {review ? (
             <SymbolView name={review.icon} size={13} tintColorClassName={review.tint} />
           ) : null}
-          {additions + deletions > 0 || snapshot?.updatedAt ? (
+          {additions + deletions > 0 ? (
             <View
               className="-ml-1.5 flex-row flex-wrap items-center gap-x-1.5 overflow-hidden"
               style={{ height: metaLineHeight, flexShrink: 100 }}
             >
               <View className="w-0" />
-              {additions + deletions > 0 ? (
-                <PullRequestDiffStats additions={additions} deletions={deletions} compact />
-              ) : null}
-              {snapshot?.updatedAt ? (
-                <Text className="text-2xs tabular-nums text-foreground-tertiary">
-                  <RelativeTime timestamp={snapshot.updatedAt} />
-                </Text>
-              ) : null}
+              <PullRequestDiffStats additions={additions} deletions={deletions} compact />
             </View>
           ) : null}
         </View>
@@ -221,6 +217,30 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
         >
           {snapshot?.title ?? gt`Waiting for host state`}
         </Text>
+        <View className="flex-row flex-wrap items-center gap-x-2">
+          <Text
+            className={cn(
+              "shrink text-xs",
+              needsAttention(link)
+                ? "font-t3-medium text-danger-foreground"
+                : "text-foreground-muted",
+            )}
+          >
+            {statusText(snapshot)}
+          </Text>
+          <Text className="text-xs tabular-nums text-foreground-tertiary">
+            {snapshot === null ? (
+              gt`Not read yet`
+            ) : (
+              <T context="when the state of a pull request was last read, such as 5m ago">
+                Read{" "}
+                <Var>
+                  <RelativeTime timestamp={snapshot.syncedAt} />
+                </Var>
+              </T>
+            )}
+          </Text>
+        </View>
       </View>
     </Pressable>
   );

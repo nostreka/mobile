@@ -49,7 +49,7 @@ function snapshotKey(
   ]);
 }
 
-const pullRequestSummaryAtom = createLinkedPullRequestSummaryAtomFamily(
+export const pullRequestSummaryAtom = createLinkedPullRequestSummaryAtomFamily(
   connectionAtomRuntime,
   undefined,
   ({ environmentId, input }, summary, registry) =>
