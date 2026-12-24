@@ -1,5 +1,5 @@
 import { NO_TET_ACCESS, withSpaceGuidance } from "../nostreka/spaceGuidance";
-import { nostrekaTetClient } from "../nostreka/tetClient";
+import { placedThread, refusesThread } from "../nostreka/threadPlace";
 import { NOSTREKA_NAME } from "../components/brandAssets";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -531,7 +531,7 @@ export function useThreadComposerState(input: {
     const edit = getQueuedRunEdit(threadKey);
     if (edit === null) return;
     const draftKey = queuedEditDraftKey(threadKey, edit.runId);
-    if (nostrekaTetClient.refusesMessages(thread.environmentId, thread.lineage.rootThreadId)) {
+    if (refusesThread(thread)) {
       Dialog.alert(resolve(msg("Could not save the queued message")), resolve(NO_TET_ACCESS));
       return;
     }
@@ -610,10 +610,7 @@ export function useThreadComposerState(input: {
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
-    const context = withSpaceGuidance(
-      { environmentId: thread.environmentId, threadId: thread.lineage.rootThreadId },
-      payload.context,
-    );
+    const context = withSpaceGuidance(placedThread(thread), payload.context);
     const result = await editQueuedRun({
       environmentId: thread.environmentId,
       input: {
@@ -740,9 +737,7 @@ export function useThreadComposerState(input: {
     if (sideChatCommand) {
       if (sideChatUnavailableReason !== null) {
         Dialog.alert(resolve(msg("Side thread not started")), sideChatUnavailableReason);
-      } else if (
-        nostrekaTetClient.refusesMessages(thread.environmentId, thread.lineage.rootThreadId)
-      ) {
+      } else if (refusesThread(thread)) {
         Dialog.alert(resolve(msg("Side thread not started")), resolve(NO_TET_ACCESS));
       } else if (
         sideChatCommand.prompt.length === 0 &&
@@ -783,10 +778,7 @@ export function useThreadComposerState(input: {
                   prepared.attachments.length > 0,
                 ),
                 withSpaceGuidance(
-                  {
-                    environmentId: thread.environmentId,
-                    threadId: thread.lineage.rootThreadId,
-                  },
+                  placedThread(thread),
                   uploadedComposerContext(draft.context, attachments, prepared.attachments),
                 ),
               ),

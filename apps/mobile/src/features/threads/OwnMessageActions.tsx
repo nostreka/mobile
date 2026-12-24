@@ -28,7 +28,7 @@ import {
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NO_TET_ACCESS, withSpaceGuidance } from "../../nostreka/spaceGuidance";
-import { nostrekaTetClient } from "../../nostreka/tetClient";
+import { placedThread, refusesThread } from "../../nostreka/threadPlace";
 import { useThreadAccess } from "../../nostreka/useReading";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
@@ -121,7 +121,7 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       Dialog.alert(gt`Could not send the message again`, denial);
       return;
     }
-    if (nostrekaTetClient.refusesMessages(environmentId, thread.lineage.rootThreadId)) {
+    if (refusesThread(thread)) {
       Dialog.alert(gt`Could not send the message again`, m(NO_TET_ACCESS));
       return;
     }
@@ -131,10 +131,7 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       environmentId,
       thread: projection.thread,
       target,
-      context: withSpaceGuidance(
-        { environmentId, threadId: thread.lineage.rootThreadId },
-        target.message.context,
-      ),
+      context: withSpaceGuidance(placedThread(thread), target.message.context),
       modelSelection: withImplicitFastModeSelection(modelSelection, config?.providers ?? []),
       runtimeMode,
       createdAt: new Date().toISOString(),

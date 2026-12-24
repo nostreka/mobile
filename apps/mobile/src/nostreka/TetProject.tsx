@@ -43,12 +43,12 @@ type DocumentData =
 export function LinkedTasks({
   environmentId,
   threadId,
-  rootThreadId,
+  placedThreadId,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  /** The home places whole conversations, so a subagent belongs where its root does. */
-  rootThreadId: ThreadId;
+  /** The thread the home places in a Space: a subagent belongs where its root does. */
+  placedThreadId: ThreadId;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -57,7 +57,7 @@ export function LinkedTasks({
     environmentThreadShells.descendantSubagentsAtom({ environmentId, threadId }),
   );
   const { spaceOf, findSpace } = useThreadSpaces();
-  const space = spaceOf(environmentId, rootThreadId);
+  const space = spaceOf(environmentId, placedThreadId);
   if (!space || !catalog?.taskLinks || grant !== "online") return null;
   const groups = linkedTasks(
     catalog.taskLinks,
@@ -468,7 +468,7 @@ function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly strin
   const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter(
     (thread) =>
       ids.includes(thread.id) &&
-      taskCanShowThread(project, spaceOf(thread.environmentId, thread.lineage.rootThreadId)),
+      taskCanShowThread(project, spaceOf(thread.environmentId, thread.id)),
   );
   if (!ids.length) return null;
   return (

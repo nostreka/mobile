@@ -1,5 +1,6 @@
 import { NO_TET_ACCESS, withSpaceGuidance } from "../nostreka/spaceGuidance";
 import { nostrekaTetClient } from "../nostreka/tetClient";
+import { placedThread, refusesThread } from "../nostreka/threadPlace";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { trimMessageText } from "@t3tools/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
@@ -1047,8 +1048,7 @@ export function createThreadOutboxDelivery(): {
       settings,
       currentConfig.providers,
     );
-    const refused = () =>
-      nostrekaTetClient.refusesMessages(queuedMessage.environmentId, thread.lineage.rootThreadId);
+    const refused = () => refusesThread(thread);
     if (refused()) return yield* restoreQueuedMessage(persistedMessage, m(NO_TET_ACCESS));
     if (queuedMessage.compactBeforeSend === true) {
       if (!hasAccess()) return;
@@ -1104,10 +1104,7 @@ export function createThreadOutboxDelivery(): {
           ...serializeComposerMessageForServer(
             queuedMessage.text,
             withSpaceGuidance(
-              {
-                environmentId: queuedMessage.environmentId,
-                threadId: thread.lineage.rootThreadId,
-              },
+              placedThread(thread),
               uploadedComposerContext(
                 queuedMessage.context,
                 queuedMessage.attachments,

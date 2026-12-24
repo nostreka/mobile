@@ -113,7 +113,10 @@ vi.mock("./threads", async () => {
       setRuntimeMode: state.command(Effect, state.runtime),
       setInteractionMode: state.command(Effect, state.interaction),
     },
-    environmentThreadShells: { threadShellsAtom: state.threadShells },
+    environmentThreadShells: {
+      threadShellsAtom: state.threadShells,
+      threadShellAtom: () => Atom.make(null),
+    },
     threadFamilies: {
       mount: state.familyMount,
       familyAtom: () => Atom.make(AsyncResult.success({})),
@@ -431,6 +434,27 @@ describe("queued task operation access", () => {
     expect(state.start.mock.lastCall?.[0]).toMatchObject({
       input: { message: { context: { records: [], excludePersonalGuidance: true } } },
     });
+  });
+
+  it("follows a fork's own Space, not the one of the thread it came from", async () => {
+    const ref = (threadId: string) => ({ environmentId: "secondary", threadId });
+    const closed = vi.spyOn(nostrekaTetClient, "getSnapshot");
+    state.cleanups.push(() => closed.mockRestore());
+    const snapshot = { ...nostrekaTetClient.getSnapshot(), contactThreadsReady: true };
+    const fork = { rootThreadId: "source", parentThreadId: "source", relationshipToParent: "fork" };
+    setOperateGrant("secondary", true);
+    for (const [lineage, isolated, excluded] of [
+      [fork, "thread", true],
+      [fork, "source", false],
+      [{ ...fork, sideChat: true }, "source", true],
+    ] as const) {
+      appAtomRegistry.set(state.threadShells, [{ ...state.thread, lineage }]);
+      closed.mockReturnValue({ ...snapshot, isolatedThreads: [ref(isolated)] });
+      await state.manager.enqueue(message());
+      await runDrain();
+      const sent = state.start.mock.lastCall?.[0].input.message.context;
+      expect(sent?.excludePersonalGuidance === true).toBe(excluded);
+    }
   });
 
   it("hands back a message to a closed Space once access to Tet has ended", async () => {
