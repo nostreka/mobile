@@ -178,6 +178,17 @@ export const isWorking = (
 
 type TimelineThread = EnvironmentThreadShell & { readonly pendingSend?: boolean };
 
+/**
+ * The order of a row's status line, where large text cuts off the end. A thread that waits for the
+ * person says so first, and otherwise a pull request that needs attention does.
+ */
+export function rowLineOrder(waits: boolean, hasDetail: boolean) {
+  if (waits) return ["status", "pullRequest", "line"] as const;
+  return hasDetail
+    ? (["pullRequest", "status", "line"] as const)
+    : (["pullRequest", "line", "status"] as const);
+}
+
 /** What a thread's row says, in the list and in search. */
 export function timelineRow(
   thread: TimelineThread,
