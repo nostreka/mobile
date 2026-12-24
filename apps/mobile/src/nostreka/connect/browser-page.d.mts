@@ -18,6 +18,30 @@ export interface KeptSignIns {
   readonly sites?: ReadonlyArray<string>;
 }
 
+/** A tab as Browser keeps it. Every change of control raises `generation` by one. */
+export interface BrowserTabRecord {
+  readonly tab: string;
+  readonly worker: string;
+  readonly controller: "owner" | "executor";
+  readonly generation: number;
+}
+
+/** Bound to the control period that the person had on screen. */
+export type PageChange = { readonly epoch: number } & (
+  | { readonly take: true; readonly private: boolean }
+  | {
+      readonly take: false;
+      /** The question that this hand-back answers. The host answers it for the person. */
+      readonly request?: string;
+    }
+);
+
+export interface PageChangeResult {
+  readonly changed: boolean;
+  /** The person's last input did not arrive, so the page was not handed back. */
+  readonly unsent?: true;
+}
+
 export type KeptSignInsAction = "signIns" | "signOut" | "signOutAll" | "keepSignIns";
 
 export interface BrowserTabConnections {
@@ -33,7 +57,12 @@ export interface BrowserTabConnections {
     remote: RemoteBrowserDescriptor,
     environmentId: string,
   ): Promise<void>;
-  reopen(route: ConnectRouteRecord, remote: RemoteBrowserDescriptor): Promise<string>;
+  record(
+    route: ConnectRouteRecord,
+    remote: RemoteBrowserDescriptor,
+    environmentId: string,
+  ): Promise<BrowserTabRecord>;
+  reopen(route: ConnectRouteRecord, remote: RemoteBrowserDescriptor): Promise<BrowserTabRecord>;
   signIns(
     route: ConnectRouteRecord,
     action: KeptSignInsAction,
@@ -44,6 +73,10 @@ export interface BrowserTabConnections {
     method: "threadMediaSend",
     params: { readonly id: string; readonly data: unknown },
   ): Promise<void>;
+  call(
+    method: "threadMediaControl",
+    params: { readonly id: string; readonly change: PageChange },
+  ): Promise<PageChangeResult>;
   call(
     method: "threadMediaRead",
     params: { readonly id: string },

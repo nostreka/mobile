@@ -53,6 +53,8 @@ interface Viewer {
   readonly stop: () => void;
   readonly command: (input: PreviewStreamInput) => void;
   readonly togglePictureInPicture: () => void;
+  readonly reveal: (kept: string) => void;
+  readonly settle: (attempt: number) => void;
 }
 
 let activeViewer: Viewer | null = null;
@@ -64,6 +66,16 @@ export function stop() {
 
 export function command(input: PreviewStreamInput) {
   activeViewer?.command(input);
+}
+
+/** Outlines a field in a tab of the owner's Browser. */
+export function reveal(kept: string) {
+  activeViewer?.reveal(kept);
+}
+
+/** Answers with `settled` once everything the person did in the page has arrived. */
+export function settle(attempt: number) {
+  activeViewer?.settle(attempt);
 }
 
 export function pictureInPicture() {
@@ -172,6 +184,7 @@ export function start(
           labels: configuration.labels,
           interactive,
           send: (data) => connection?.send(data),
+          onRevealed: (kept, found) => post({ type: "revealed", kept, found }),
           onState: ({ phase, refused, detail }) => {
             if (stopped) return;
             // The host refuses a watching viewer while someone signs in privately, and tells it
@@ -783,6 +796,11 @@ export function start(
         gecko.command(message);
       else send(message);
     },
+    reveal: (kept) => gecko?.reveal(kept),
+    settle: (attempt) =>
+      void (gecko?.settle() ?? Promise.resolve(false)).then((ok) =>
+        post({ type: "settled", attempt, ok }),
+      ),
     togglePictureInPicture,
   };
   window.addEventListener("pagehide", stop, { once: true });

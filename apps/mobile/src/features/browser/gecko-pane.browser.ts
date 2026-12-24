@@ -40,6 +40,8 @@ export function createGeckoPane(options: {
   readonly interactive: boolean;
   readonly send: (data: string) => void;
   readonly onState: (state: GeckoFrameState) => void;
+  /** Whether the field that `reveal` asked for is on the page. */
+  readonly onRevealed: (kept: string, found: boolean) => void;
 }) {
   const pending = new Map<number, number>();
   let frame: HTMLIFrameElement | null = null;
@@ -50,11 +52,39 @@ export function createGeckoPane(options: {
   let phase: GeckoFrameState["phase"] = "loading";
   let repeated = false;
   let sequence = 0;
+  // Whether this Browser can find a field that an agent kept.
+  let fields = false;
+  let reveals = false;
+  let settles = false;
+  // Grows with every question to the viewer, so a late answer never counts for a newer one.
+  let attempt = 0;
+  let sought: { readonly kept: string; attempt?: number } | null = null;
+  let settling: { attempt?: number; readonly finish: (ok: boolean) => void } | null = null;
   let packet: { readonly id: number; readonly bytes: Uint8Array; filled: number } | null = null;
+
+  const seek = () => {
+    if (!reveals || sought === null) return;
+    sought.attempt = ++attempt;
+    port?.postMessage({ type: "reveal", kept: sought.kept, attempt });
+  };
+  const settle = () => {
+    if (!settles || settling === null) return;
+    settling.attempt = ++attempt;
+    port?.postMessage({ type: "settle", attempt });
+  };
+  const endSettling = (ok: boolean) => {
+    const ended = settling;
+    settling = null;
+    ended?.finish(ok);
+  };
 
   const detach = () => {
     port?.close();
     port = null;
+    reveals = settles = false;
+    sought = null;
+    // The viewer took along whatever it had not sent.
+    endSettling(false);
     pending.clear();
     frame?.remove();
     frame = null;
@@ -78,6 +108,28 @@ export function createGeckoPane(options: {
       const own = port;
       own.addEventListener("message", (event: MessageEvent) => {
         if (port !== own) return;
+        const answer = (event.data ?? {}) as {
+          readonly type?: unknown;
+          readonly attempt?: unknown;
+          readonly found?: unknown;
+          readonly ok?: unknown;
+        };
+        switch (answer.type) {
+          case "revealReady":
+            reveals = true;
+            return seek();
+          case "revealed":
+            if (sought?.attempt === undefined || answer.attempt !== sought.attempt) return;
+            options.onRevealed(sought.kept, answer.found === true);
+            sought = null;
+            return;
+          case "settleReady":
+            settles = true;
+            return settle();
+          case "settled":
+            if (settling?.attempt === undefined || answer.attempt !== settling.attempt) return;
+            return endSettling(answer.ok === true);
+        }
         const { id, command } = (event.data ?? {}) as {
           readonly id?: unknown;
           readonly command?: { readonly op?: unknown; readonly scroll?: unknown };
@@ -106,7 +158,10 @@ export function createGeckoPane(options: {
         texts: { ...options.labels.viewer, field: options.labels.pageInput },
       };
       next.contentWindow?.postMessage(labels, "*");
-      next.contentWindow?.postMessage({ type: "remote-tabs", interactive }, "*", [channel.port2]);
+      const abilities = interactive ? { settle: true, ...(fields ? { reveal: true } : {}) } : {};
+      next.contentWindow?.postMessage({ type: "remote-tabs", interactive, ...abilities }, "*", [
+        channel.port2,
+      ]);
     });
     frame = next;
     options.container.append(next);
@@ -169,6 +224,7 @@ export function createGeckoPane(options: {
       if (message.type === "control") {
         if (message.renderer !== "gecko-v1") return false;
         epoch = message.remoteBrowser === true ? (message.epoch as number) : undefined;
+        fields = message.keptFields === true;
         const next = JSON.stringify([
           message.generation,
           message.private,
@@ -215,6 +271,24 @@ export function createGeckoPane(options: {
       if (input.type !== "navigate" && input.type !== "reload" && input.type !== "history") return;
       const message: GeckoFrameCommand = { type: "remote-tabs-command", command: input };
       frame?.contentWindow?.postMessage(message, "*");
+    },
+    /** Outlines a field that an agent kept. A Browser that cannot find one never answers. */
+    reveal(kept: string) {
+      if (sought?.kept === kept) return;
+      sought = { kept };
+      seek();
+    },
+    /**
+     * Resolves once everything the person did in the page has arrived, and with false when some of
+     * it did not or the viewer went away before it could tell.
+     */
+    settle(): Promise<boolean> {
+      endSettling(false);
+      if (frame === null) return Promise.resolve(false);
+      return new Promise((finish) => {
+        settling = { finish };
+        settle();
+      });
     },
     /** The connection ended; the next one brings its own grant. */
     disconnect() {

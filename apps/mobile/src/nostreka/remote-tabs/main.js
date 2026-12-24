@@ -2,13 +2,15 @@
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page comes from a later version, nostreka/remote-tabs@74bd2254d7a68efaa8e952012500e77ba07aa2e9.
+// Dragging in the page and revealing a kept field come from a later version, nostreka/remote-tabs@e552a3e93bf454a6144283bc293d66e01a5fc698.
+// Mobile adaptation: `settle` is a stand-in for nostreka/remote-tabs feat/settle-input, until that is vendored.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
 import { label } from "./labels.js";
 import { Editor } from "./editor.js";
 import { Grab, touchAreas } from "./grab.js";
+import { KeptField } from "./kept.js";
 import { Finder, PageSelection, paintSelection, previewSelection } from "./text.js";
 import { showQuestion } from "./question.js";
 import { pageKey } from "./rich.js";
@@ -18,6 +20,7 @@ import {
   exchange,
   fastLink,
   interactive,
+  settled,
   signIn,
   simulatedRTT,
   updates,
@@ -51,6 +54,9 @@ const choices = new Choices(surface, enqueue, (list) => {
   highlight();
 });
 const finder = new Finder(surface, enqueue, report, activity);
+// The page takes nothing else while it asks a question.
+const fieldState = () => (empty ? "empty" : valid() && $("question").hidden ? "ready" : "busy");
+const kept = new KeptField(surface, fieldState, enqueue, report);
 const id = $("url"),
   hint = $("hint");
 const thread = document.body.hasAttribute("data-thread");
@@ -205,7 +211,9 @@ function stop(message) {
   project();
   ask();
   epoch++;
+  if (working || queue.length) unsettled();
   queue.length = 0;
+  kept.stop();
   surface.clear();
   editor.close();
   choices.close();
@@ -231,7 +239,9 @@ function navigate(q) {
   epoch++;
   editor.close();
   choices.close();
+  if (queue.length) unsettled();
   queue.length = 0;
+  kept.stop();
   drop();
   keyboard = focused = pointer = exact = null;
   move++;
@@ -312,16 +322,45 @@ async function pump() {
   working = true;
   try {
     while (queue.length) {
-      const { draft, gesture, ...q } = queue.shift();
+      const { draft, gesture, search, ...q } = queue.shift();
       if (q.op === "sync" && q.scroll && !(await prepareJump(q))) continue;
       const result = await perform({ ...q, ...surface.references, chain: push }, true, draft);
       if (gesture) selection.finish(gesture, result, q.y);
+      if (search) kept.answer(search, result);
+      if (result === false && inputs.includes(q.op)) unsettled();
     }
   } finally {
     working = false;
     schedule(0);
+    rest();
   }
 }
+// Before the application hands the page back, everything the person did has to
+// be in it. Leaving the field ends a composition, whose text is still only here.
+const inputs = ["edit", "insert", "paste", "key", "select", "point", "drag"];
+let settling = null;
+function rest() {
+  if (settling?.left && !working && !queue.length) finish(!settling.lost);
+}
+function unsettled() {
+  if (settling) settling.lost = true;
+}
+function finish(ok) {
+  clearTimeout(settling.timer);
+  settled(settling.attempt, ok);
+  settling = null;
+}
+updates.addEventListener("settle", ({ detail: attempt }) => {
+  clearTimeout(settling?.timer);
+  const current = { attempt, lost: false, left: false };
+  settling = current;
+  current.timer = setTimeout(() => finish(false), 19000);
+  document.activeElement?.blur();
+  setTimeout(() => {
+    current.left = true;
+    if (settling === current) rest();
+  }, 50);
+});
 // Find and keyboard jumps have a known destination. Gather the surrounding
 // pixels in one network round trip, then move locally and let Gecko correct it.
 async function prepareJump(q) {
@@ -606,6 +645,7 @@ async function perform(q, foreground, draft) {
       pageChanged();
       epoch++;
       inflight.clear();
+      if (queue.some((a) => inputs.includes(a.op))) unsettled();
       queue.length = 0;
       loading = scrolling = false;
       push = r.push === true;
@@ -638,6 +678,7 @@ async function perform(q, foreground, draft) {
       report("");
       activity();
     }
+    if (q.op === "reveal" && !r.found) return;
     if (!r.reset && r.rev !== surface.rev) return;
     // A quick reversal can land on the same frame Firefox already confirmed.
     // Finish this gesture even when the host has no pixels to send.
@@ -661,6 +702,7 @@ async function perform(q, foreground, draft) {
         if (!draft?.rich) return;
       }
       if (r.reset) resized();
+      if (r.reset && !reshaped && q.op !== "reveal") kept.restart();
       if ((resize && !r.reset) || reshaped) finder.reflow();
       if (!down && selection.current?.text) paintSelection();
       if (r.reset || (q.stamp === scrollStamp && (!scrolling || q.scroll || foreground))) {
@@ -693,6 +735,7 @@ async function perform(q, foreground, draft) {
       } else if (rich) editor.close();
       editor.position();
       choices.position();
+      kept.follow(q.op);
       frameErrors = 0;
       if (!scrolling) {
         project(r);
@@ -781,6 +824,7 @@ async function perform(q, foreground, draft) {
       if (thread && document.hidden && !r.reset) askFrame(90);
       if (!r.reset && pointer && !editor.el) hoverSoon();
     }
+    if (q.op === "reveal") return r;
   } catch (e) {
     if (!current()) return;
     const reason = e.message;

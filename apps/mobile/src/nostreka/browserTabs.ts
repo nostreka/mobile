@@ -1,9 +1,11 @@
-import type { EnvironmentId, RemoteBrowserDescriptor } from "@t3tools/contracts";
+import { type EnvironmentId, PreviewTabId, type RemoteBrowserDescriptor } from "@t3tools/contracts";
 
 import {
   browserTabs,
   type BrowserMessage,
   type KeptSignInsAction,
+  type PageChange,
+  type PageChangeResult,
 } from "./connect/browser-page.mjs";
 import type {
   ConnectChannelLike,
@@ -11,6 +13,17 @@ import type {
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
 import type { MediaEvents, MediaStream } from "./mediaChannel";
+
+/** A tab in the owner's Browser, whose control a view takes and hands back. */
+export interface BrowserTabStream extends MediaStream {
+  /**
+   * Takes the page or hands it back after everything sent before. Browser itself says whether that
+   * happened, also when this stream is closed meanwhile. Rejects only when nobody can tell.
+   */
+  readonly change: (change: PageChange) => Promise<PageChangeResult>;
+  /** Whether this Browser tells the host which request a page that goes back answers. */
+  readonly passesOn: () => boolean;
+}
 
 /** What this phone may do with the tabs of one Browser. */
 export type BrowserAccess =
@@ -29,7 +42,10 @@ const CLOSE_FINISHED = 4405;
 const CLOSE_RETRY = 1013;
 // The WebView confirms each piece, so a slow one never piles up pictures.
 const MAX_UNCONFIRMED = 4;
+// A phone often loses its connection for a moment. Browser still knows how a hand-back ended.
+const RELEASE_CHECKS_MS = [1_000, 2_000, 5_000, 10_000, 20_000, 30_000];
 
+const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const statusOf = (error: unknown) => (error as { readonly status?: unknown } | null)?.status;
 
 /**
@@ -117,9 +133,28 @@ export class BrowserTabs {
     );
   }
 
-  /** Loads the address of a lost tab in a new one and returns its id. */
-  reopenTab(remote: RemoteBrowserDescriptor) {
-    return this.#use(remote.browser, (route) => this.#connections.reopen(route, remote));
+  /** Loads the address of a lost tab in a new one, which belongs to the same thread. */
+  async reopenTab(remote: RemoteBrowserDescriptor): Promise<RemoteBrowserDescriptor> {
+    const { tab, worker } = await this.#use(remote.browser, (route) =>
+      this.#connections.reopen(route, remote),
+    );
+    return { ...remote, worker, tab: PreviewTabId.make(tab) };
+  }
+
+  /** How a hand-back ended whose answer got lost. Only this device could make that very change. */
+  async #released(remote: RemoteBrowserDescriptor, environmentId: EnvironmentId, epoch: number) {
+    for (const wait of RELEASE_CHECKS_MS) {
+      await waitFor(wait);
+      try {
+        const { controller, generation } = await this.#use(remote.browser, (route) =>
+          this.#connections.record(route, remote, environmentId),
+        );
+        return { changed: controller === "executor" && generation === epoch + 1 };
+      } catch (error) {
+        if (statusOf(error) === 410) return { changed: false };
+      }
+    }
+    throw new Error("Browser did not say who has the page.");
   }
 
   /** Reads or changes the sites that Browser stays signed in to. */
@@ -137,19 +172,24 @@ export class BrowserTabs {
     events: MediaEvents,
     /** Receives the tab to show next: a window this page opened, or the page behind this one. */
     follow?: (tabId: string) => void,
-  ): MediaStream {
+  ): BrowserTabStream {
     const connections = this.#connections;
     let id: string | null = null;
     let ended = false;
     let unconfirmed = 0;
+    let passesOn = false;
     let confirmed: (() => void) | null = null;
     let sending = Promise.resolve();
+    let changing: Promise<unknown> = Promise.resolve();
 
     const stop = () => {
       ended = true;
       confirmed?.();
-      if (id !== null) void connections.call("threadMediaClose", { id });
+      const closing = id;
       id = null;
+      // A page that changes hands in this moment does that first.
+      if (closing !== null)
+        void changing.then(() => connections.call("threadMediaClose", { id: closing }));
     };
     const end = (code: number) => {
       if (ended) return;
@@ -160,6 +200,7 @@ export class BrowserTabs {
     const deliver = async (message: BrowserMessage) => {
       switch (message.type) {
         case "control":
+          passesOn = message.returns === true;
           // The phone may always take over. Browser itself decides who controls the tab.
           return events.message(
             JSON.stringify({ ...message, canOperate: true, interactive: true, dialog: null }),
@@ -210,8 +251,7 @@ export class BrowserTabs {
           unconfirmed = Math.max(0, unconfirmed - 1);
           return confirmed?.();
         }
-        if (!["gecko", "takeControl", "releaseControl", "stay"].includes(String(input.type)))
-          return;
+        if (input.type !== "gecko" && input.type !== "stay") return;
         sending = sending
           .then(async () => {
             if (id !== null) await connections.call("threadMediaSend", { id, data: input });
@@ -219,6 +259,18 @@ export class BrowserTabs {
           // Browser refused the input. The next control message shows the current state.
           .catch(() => {});
       },
+      change: (change) => {
+        const stream = id;
+        if (stream === null) return Promise.resolve({ changed: false });
+        const changed = sending.then(() =>
+          connections.call("threadMediaControl", { id: stream, change }),
+        );
+        changing = changed.catch(() => {});
+        return change.take
+          ? changed
+          : changed.catch(() => this.#released(remote, environmentId, change.epoch));
+      },
+      passesOn: () => passesOn,
       close: stop,
     };
   }

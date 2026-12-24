@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
 // Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
+// Taking and handing back a page comes from a later version, nostreka/nostreka@b4cb0070d05a90e349abe001d159aa476ddc3c33 (feat/page-requests-answer).
+// Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
 import { packet } from "./browser-protocol.mjs";
 
 // The web page runs this file too. See browser-page.mjs.
@@ -69,6 +71,11 @@ export async function closeRemoteTab(service, descriptor, environment) {
   if (!meta.closed) fail(409, "Could not close the remote tab.");
 }
 
+// The state of a tab as Browser has it now.
+export async function remoteRecord(service, descriptor, environment) {
+  return (await lookup(service, descriptor, environment)).record;
+}
+
 // Load a lost tab's address in a new tab. The Browser keeps that address and
 // returns the same new tab when asked again.
 export async function reopenRemoteTab(service, { tab }) {
@@ -79,7 +86,7 @@ export async function reopenRemoteTab(service, { tab }) {
       ["busy", "updating"].includes(meta.refused) ? 503 : 404,
       "Could not open this page again.",
     );
-  return meta.record.tab;
+  return meta.record;
 }
 
 export async function browserRequest({ client, signal }, body) {
@@ -122,6 +129,8 @@ export async function keptSignIns(service, action, { site, keep } = {}) {
 // person drags something in the page. The moves of the drag take four more.
 const maxOutstanding = 10;
 const maxUploads = 8;
+// What the person does in a page, unlike looking at it.
+const inputs = ["edit", "insert", "paste", "key", "select", "point"];
 const backlog = 8 * 1024 * 1024;
 
 // Adapt the direct Browser channel to the existing sandboxed Gecko viewer.
@@ -162,6 +171,8 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       private: record.private,
       ...(service.info.describe && mine() && !record.private && { describe: true }),
       ...(service.info.signIn && { signIn: true }),
+      ...(service.info.keptFields && mine() && { keptFields: true }),
+      ...(service.info.returns && { returns: true }),
       controller: mine() ? "you" : record.controller === "owner" ? "another-viewer" : "agent",
       interactive: mine(),
       canOperate: mine(),
@@ -278,16 +289,6 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
     if (terminal) fail(403, "Browser access ended.");
     const generation = record.generation;
     const target = { tab, worker, generation };
-    if (data.type === "takeControl" || data.type === "releaseControl") {
-      const { meta } = await client.call({
-        ...target,
-        op: "control",
-        controller: data.type === "takeControl" ? "owner" : "executor",
-        private: data.private === true,
-      });
-      if (!meta.record || meta.refused) return refresh();
-      return apply(meta.record);
-    }
     if (data.type === "stay") {
       if (!mine() || !service.info.keptSignIns) fail(403, "Take control before keeping a sign-in.");
       const { meta } = await client.call({ ...target, op: "stay" });
@@ -338,14 +339,53 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       if (terminal || generation !== record.generation) return;
     }
     outstanding++;
-    void client
-      .call({ ...target, op: "command", command })
+    const sent = client.call({ ...target, op: "command", command });
+    if (inputs.includes(command.op)) {
+      const arrived = sent
+        .then(
+          ({ meta }) => !meta.refused,
+          () => false,
+        )
+        .finally(() => typing.delete(arrived));
+      typing.add(arrived);
+    }
+    void sent
       .then((result) => receive(result, id, generation))
       .catch(drop)
       .finally(() => {
         outstanding--;
         release();
       });
+  }
+  // Take the page or hand it back, and tell whether Browser did that. The person decided about the page as it was
+  // on screen in `epoch`. Another device can have taken it or made it private since, and handing that back would
+  // show it to the agent unasked. The view can be gone before the reply, which still belongs to this one call.
+  // The worker drops what still waits when the page changes hands, so a hand-back goes after the last input.
+  const typing = new Set();
+  async function change({ take, private: hidden, epoch, request }) {
+    if (!take && epoch === record.generation && (await Promise.all(typing)).includes(false))
+      return { changed: false, unsent: true };
+    const { generation } = record;
+    if (epoch !== generation || (take && terminal)) {
+      publish();
+      return { changed: false };
+    }
+    const { meta } = await client.call({
+      tab,
+      worker,
+      generation,
+      op: "control",
+      controller: take ? "owner" : "executor",
+      private: hidden === true,
+      // Browser keeps it with the page, and the host answers it. An older one would refuse the field.
+      ...(!take && request && service.info.returns && { request }),
+    });
+    if (!meta.record || meta.refused) {
+      void refresh();
+      return { changed: false };
+    }
+    apply(meta.record);
+    return { changed: true };
   }
   // The window sends this itself. The values and the signed answer never pass
   // through the page that shows the remote tab.
@@ -392,6 +432,7 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
   }
   return {
     send,
+    change,
     signIn,
     read,
     close,

@@ -1,0 +1,462 @@
+import { type PageRequest, PreviewTabId, ThreadId } from "@t3tools/contracts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { BrowserTabs } from "./browserTabs";
+import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
+import type {
+  ConnectChannelLike,
+  ConnectChannelOpenOptions,
+  ConnectRouteRecord,
+} from "./connect/transport.d.mts";
+import {
+  createSettler,
+  follow,
+  followedHelp,
+  leaveHelp,
+  lostItsPage,
+  NO_PAGE_CONTROL,
+  PageControl,
+  type PageHelp,
+  type PageHolder,
+  returnedPages,
+  returnToHelp,
+} from "./pageRequest";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+const remote = {
+  browser: "browser",
+  worker: "w",
+  peer: "peer",
+  thread: ThreadId.make("thread"),
+  tab: PreviewTabId.make("tab"),
+};
+const page: PageRequest = {
+  tabId: remote.tab,
+  remoteBrowser: remote,
+  origin: "https://example.org",
+  step: "code",
+  field: "field",
+  private: true,
+};
+let requests = 0;
+const ask = (more: Partial<PageRequest> = {}) =>
+  follow({ ...page, ...more }, "Type the code", `request-${++requests}`);
+
+const agent = (generation: number): PageHolder => ({
+  canOperate: true,
+  controller: "agent",
+  generation,
+  private: false,
+});
+const you = (generation: number, hidden: boolean): PageHolder => ({
+  ...agent(generation),
+  controller: "you",
+  private: hidden,
+});
+
+function view(help?: PageHelp) {
+  const changes: Array<{
+    readonly change: PageChange;
+    readonly answer: (result: PageChangeResult) => void;
+    readonly lose: () => void;
+  }> = [];
+  const settles: Array<number> = [];
+  const problems: Array<string> = [];
+  const revealed: Array<string> = [];
+  const settler = createSettler((attempt) => settles.push(attempt));
+  let state = NO_PAGE_CONTROL;
+  let passesOn = true;
+  const control = new PageControl({
+    help,
+    change: (change) =>
+      new Promise((answer, reject) =>
+        changes.push({ change, answer, lose: () => reject(new Error("lost")) }),
+      ),
+    settle: settler.wait,
+    reveal: (field) => revealed.push(field),
+    passesOn: () => passesOn,
+    onState: (next) => (state = next),
+    onProblem: (problem) => problems.push(problem),
+  });
+  return {
+    control,
+    settler,
+    changes,
+    settles,
+    problems,
+    revealed,
+    outdated: () => (passesOn = false),
+    get state() {
+      return state;
+    },
+  };
+}
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+describe("taking the page of a request", () => {
+  it("takes it once, in the mode asked for and for the period on screen", async () => {
+    const help = ask();
+    const { control, changes, revealed, ...rest } = view(help);
+    control.show(agent(4));
+    expect(changes.map(({ change }) => change)).toEqual([{ take: true, private: true, epoch: 4 }]);
+    changes[0]!.answer({ changed: true });
+    await flush();
+    control.show(you(5, true));
+    expect(revealed).toEqual(["field"]);
+    expect(rest.problems).toEqual([]);
+    // The person handed it back elsewhere, or came back to a page that an agent has again.
+    control.show(agent(6));
+    view(help).control.show(agent(6));
+    expect(changes).toHaveLength(1);
+  });
+
+  it("asks again after a refusal only while the person is on their way", async () => {
+    const waiting = view(ask());
+    waiting.control.show(agent(1));
+    waiting.changes[0]!.answer({ changed: false });
+    await flush();
+    // The same period would only be refused again.
+    expect(waiting.changes).toHaveLength(1);
+    waiting.control.show(agent(2));
+    expect(waiting.changes[1]!.change).toMatchObject({ take: true, epoch: 2 });
+
+    const help = ask();
+    const left = view(help);
+    left.control.show(agent(1));
+    leaveHelp(help);
+    left.changes[0]!.answer({ changed: false });
+    await flush();
+    left.control.show(agent(2));
+    expect(left.changes).toHaveLength(1);
+  });
+
+  it("leaves the choice to the person after an absence, a restart or for another device", () => {
+    const away = ask();
+    returnToHelp(away, 60_000);
+    const glance = ask();
+    returnToHelp(glance, 2_000);
+    const taken = (help: PageHelp | undefined, holder = agent(1)) => {
+      const { control, changes } = view(help);
+      control.show(holder);
+      return changes.length;
+    };
+    expect(taken(away)).toBe(0);
+    expect(taken(glance)).toBe(1);
+    // A route outlives the process, but what it names does not.
+    expect(followedHelp("from-an-earlier-launch")).toBeUndefined();
+    expect(taken(followedHelp("from-an-earlier-launch"))).toBe(0);
+    const theirs = ask();
+    expect(taken(theirs, { ...agent(1), controller: "another-viewer" })).toBe(0);
+    expect(taken(theirs, agent(2))).toBe(0);
+  });
+
+  it("never lets a private request be used in shared control, but a shared one in private", () => {
+    const hidden = view(ask());
+    hidden.control.show(you(3, false));
+    expect(hidden.state).toMatchObject({ mine: false, exposed: true });
+    expect(hidden.revealed).toEqual([]);
+    expect(hidden.changes[0]!.change).toEqual({ take: true, private: true, epoch: 3 });
+
+    const shared = view(ask({ private: false }));
+    shared.control.show(you(3, true));
+    expect(shared.state).toMatchObject({ mine: true, exposed: false });
+    expect(shared.changes).toEqual([]);
+  });
+});
+
+describe("handing the page back", () => {
+  async function working(help?: PageHelp) {
+    const shown = view(help);
+    shown.control.show(you(5, help?.page.private ?? false));
+    void shown.control.release();
+    await flush();
+    return shown;
+  }
+
+  it("names the request, and only after everything the person typed has arrived", async () => {
+    const help = ask();
+    const { settler, settles, changes, problems, control } = await working(help);
+    expect(changes).toEqual([]);
+    settler.answer(settles[0]!, true);
+    await flush();
+    expect(changes.map(({ change }) => change)).toEqual([
+      { take: false, epoch: 5, request: help.requestId },
+    ]);
+    expect(returnedPages.get(help.requestId)).toBeUndefined();
+    changes[0]!.answer({ changed: true });
+    await flush();
+    expect(returnedPages.get(help.requestId)).toBe("answered");
+    expect(problems).toEqual([]);
+    // From here on it is a tab like any other, whose next hand-back answers nothing.
+    control.show(agent(6));
+    control.show(you(7, false));
+    void control.release();
+    await flush();
+    settler.answer(settles[1]!, true);
+    await flush();
+    expect(changes[1]!.change).toEqual({ take: false, epoch: 7 });
+  });
+
+  it("releases nothing when input got lost or the page closed first, and lets the person retry", async () => {
+    const help = ask();
+    const { settler, settles, changes, problems, control } = await working(help);
+    settler.answer(settles[0]!, false);
+    await flush();
+    void control.release();
+    await flush();
+    // A viewer that stays silent has not confirmed anything, and its late yes comes too late.
+    await vi.advanceTimersByTimeAsync(30_000);
+    settler.answer(settles[1]!, true);
+    await flush();
+    expect(changes).toEqual([]);
+    expect(problems).toEqual(["unsent", "unsent"]);
+    void control.release();
+    await flush();
+    settler.answer(settles[1]!, true);
+    await flush();
+    expect(changes).toEqual([]);
+    settler.answer(settles[2]!, true);
+    await flush();
+    expect(changes).toHaveLength(1);
+
+    const closed = await working(ask());
+    closed.settler.stop();
+    closed.settler.answer(closed.settles[0]!, true);
+    await flush();
+    expect(closed.changes).toEqual([]);
+    expect(closed.problems).toEqual(["unsent"]);
+  });
+
+  it("counts only what Browser confirmed", async () => {
+    const release = async (help: PageHelp) => {
+      const shown = await working(help);
+      shown.settler.answer(shown.settles[0]!, true);
+      await flush();
+      return shown;
+    };
+    const refused = ask();
+    const other = await release(refused);
+    other.changes[0]!.answer({ changed: false });
+    await flush();
+    expect(other.problems).toEqual(["not-released"]);
+    expect(returnedPages.get(refused.requestId)).toBeUndefined();
+
+    const uncertain = ask();
+    const lost = await release(uncertain);
+    lost.changes[0]!.lose();
+    await flush();
+    expect(lost.problems).toEqual(["unknown"]);
+    expect(returnedPages.get(uncertain.requestId)).toBeUndefined();
+
+    // The reply got lost, but the page shows the period that only this hand-back could begin.
+    const seen = ask();
+    const shown = await release(seen);
+    shown.control.show(null);
+    shown.control.show(agent(6));
+    await flush();
+    expect(returnedPages.get(seen.requestId)).toBe("answered");
+    expect(shown.problems).toEqual([]);
+  });
+
+  it("leaves the answer to the person when an older Browser cannot pass it on", async () => {
+    const help = ask();
+    const shown = await working(help);
+    shown.outdated();
+    shown.settler.answer(shown.settles[0]!, true);
+    await flush();
+    shown.changes[0]!.answer({ changed: true });
+    await flush();
+    expect(returnedPages.get(help.requestId)).toBe("confirm");
+  });
+});
+
+it("offers no ready answer to a page request that an older host stripped of its page", () => {
+  const question = (id: string) => ({ id, header: "Takeover", options: [] });
+  const request = { id: "page:1", questions: [question("q")] };
+  expect(lostItsPage(request)).toBe(true);
+  expect(lostItsPage({ id: "other", questions: [question("takeover")] })).toBe(true);
+  expect(lostItsPage({ ...request, page })).toBe(false);
+  // Older Tet homes ask with the header alone. Those keep their button.
+  expect(lostItsPage({ id: "other", questions: [question("q")] })).toBe(false);
+});
+
+describe("a page of the owner's Browser over Connect", () => {
+  const route = {
+    id: "route",
+    host: remote.browser,
+    device: "phone",
+    service: "browser",
+    side: "device",
+    mode: "control",
+    origin: "https://connect.nos.re",
+    secret: "secret",
+    token: "token",
+    browser: { scope: "owner", generation: 1, placement: "p", session: "s" },
+  } as unknown as ConnectRouteRecord;
+
+  function browser(abilities: Record<string, unknown> = {}) {
+    const record = {
+      ...remote,
+      environment: "work",
+      controller: "executor",
+      owner: null as string | null,
+      private: false,
+      generation: 1,
+      version: 1,
+      partition: "thread",
+      opener: null,
+    };
+    const asked: Array<Record<string, unknown>> = [];
+    const channels: Array<ConnectChannelLike> = [];
+    // Set to hold back the replies to an operation.
+    const held = new Map<string, Array<(meta?: Record<string, unknown>) => void>>();
+    const settings = { revision: 1, scope: "thread", languages: ["en"], timeZone: "UTC" };
+    const answer = (body: Record<string, unknown>): Record<string, unknown> => {
+      switch (body.op) {
+        case "hello":
+          return {
+            protocol: 2,
+            browser: route.host,
+            scope: "owner",
+            generation: 1,
+            placement: "p",
+            worker: remote.worker,
+            ...abilities,
+          };
+        case "catalog":
+          return { tabs: [{ ...record }], closed: [], settings };
+        case "control": {
+          if (body.generation !== record.generation) return { refused: "controller" };
+          const owner = body.controller === "owner";
+          Object.assign(record, {
+            controller: body.controller,
+            owner: owner ? route.device : null,
+            private: owner && body.private === true,
+            generation: record.generation + 1,
+            version: record.version + 1,
+          });
+          return { record: { ...record } };
+        }
+        default:
+          return { ok: true };
+      }
+    };
+    const dial = (_: ConnectRouteRecord, options: ConnectChannelOpenOptions) => {
+      const channel = {
+        active: true,
+        path: "relay",
+        onclose: options.onclose,
+        close() {
+          if (!channel.active) return;
+          channel.active = false;
+          channel.onclose?.(1006);
+        },
+        async send({ id, body }: { id: string; body: Record<string, unknown> }) {
+          asked.push(body);
+          const meta = answer(body);
+          const reply = (other = meta) => {
+            if (channel.active) channel.onmessage?.({ id, meta: other });
+          };
+          const waiting = held.get(String(body.op));
+          if (waiting) waiting.push(reply);
+          else queueMicrotask(reply);
+        },
+      } as unknown as ConnectChannelLike & { active: boolean };
+      channels.push(channel);
+      queueMicrotask(() => options.onopen?.(channel));
+      return channel;
+    };
+    const tabs = new BrowserTabs();
+    tabs.sync([route], true, dial);
+    const open = async () => {
+      const shown: Array<Record<string, unknown>> = [];
+      const stream = tabs.open(remote, "work" as never, {
+        open: () => {},
+        message: (data) => {
+          if (typeof data === "string") shown.push(JSON.parse(data));
+        },
+        close: () => {},
+      });
+      await flush();
+      return { stream, shown };
+    };
+    const controls = () => asked.filter(({ op }) => op === "control");
+    return { record, channels, held, open, controls };
+  }
+
+  it("binds each change to the period on screen and tells the host the request", async () => {
+    const { open, controls, record } = browser({ returns: true, keptFields: true });
+    const { stream, shown } = await open();
+    expect(await stream.change({ take: true, private: true, epoch: 1 })).toEqual({ changed: true });
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ controller: "you", epoch: 2, keptFields: true });
+    expect(stream.passesOn()).toBe(true);
+    // The person saw an earlier period, so this is not about the page as it is now.
+    expect(await stream.change({ take: false, epoch: 1, request: "old" })).toEqual({
+      changed: false,
+    });
+    expect(controls()).toHaveLength(1);
+    expect(await stream.change({ take: false, epoch: 2, request: "asked" })).toEqual({
+      changed: true,
+    });
+    expect(controls()[1]).toMatchObject({
+      controller: "executor",
+      generation: 2,
+      request: "asked",
+    });
+    expect(record).toMatchObject({ controller: "executor", generation: 3 });
+  });
+
+  it("sends an older Browser no field that it would refuse", async () => {
+    const { open, controls } = browser();
+    const { stream } = await open();
+    await stream.change({ take: true, private: false, epoch: 1 });
+    await stream.change({ take: false, epoch: 2, request: "asked" });
+    expect(controls()[1]).not.toHaveProperty("request");
+    expect(stream.passesOn()).toBe(false);
+  });
+
+  it("keeps the page when the last input was refused", async () => {
+    const { open, controls, held } = browser({ returns: true });
+    const { stream } = await open();
+    await stream.change({ take: true, private: false, epoch: 1 });
+    held.set("command", []);
+    const type = (id: number) =>
+      stream.send(
+        JSON.stringify({ type: "gecko", id, epoch: 2, command: { op: "edit", value: "1234" } }),
+      );
+    type(1);
+    const first = stream.change({ take: false, epoch: 2, request: "asked" });
+    await flush();
+    expect(controls()).toHaveLength(1);
+    held.get("command")![0]!({ refused: "moved" });
+    expect(await first).toEqual({ changed: false, unsent: true });
+    type(2);
+    const second = stream.change({ take: false, epoch: 2, request: "asked" });
+    await flush();
+    held.get("command")![1]!();
+    expect(await second).toEqual({ changed: true });
+  });
+
+  it("finishes a hand-back whose screen closed and reads how one ended whose reply got lost", async () => {
+    const { open, record, channels, held } = browser({ returns: true });
+    const { stream } = await open();
+    await stream.change({ take: true, private: false, epoch: 1 });
+    const closing = stream.change({ take: false, epoch: 2, request: "asked" });
+    stream.close();
+    expect(await closing).toEqual({ changed: true });
+
+    const again = await open();
+    await again.stream.change({ take: true, private: false, epoch: 3 });
+    held.set("control", []);
+    const lost = again.stream.change({ take: false, epoch: 4, request: "asked" });
+    await flush();
+    expect(record.generation).toBe(5);
+    channels.at(-1)!.close();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await lost).toEqual({ changed: true });
+    expect(channels.length).toBeGreaterThan(1);
+  });
+});

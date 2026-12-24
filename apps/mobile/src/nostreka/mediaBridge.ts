@@ -1,7 +1,8 @@
 import type { EnvironmentId, RemoteBrowserDescriptor } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import { nostrekaBrowserTabs } from "./browserTabs";
+import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
+import { type BrowserTabStream, nostrekaBrowserTabs } from "./browserTabs";
 import type { nostrekaHostRouter } from "./hostRouter";
 import type { MediaEvents, MediaStream } from "./mediaChannel";
 import { bytesToBase64 } from "./remoteClient";
@@ -47,6 +48,7 @@ export function createMediaBridge(
 ) {
   const streams = new Map<number, MediaStream>();
   let stopped = false;
+  let current: BrowserTabStream | null = null;
 
   const open = (id: number, maxWidth: number, maxHeight: number) => {
     streams.get(id)?.close();
@@ -64,9 +66,21 @@ export function createMediaBridge(
         emit(id, { type: "close", code, reason });
       },
     };
-    const stream = browser
-      ? nostrekaBrowserTabs.open(browser.remote, browser.environmentId, events, browser.onFollow)
-      : router.openMedia(baseUrl, { ...tab, maxWidth, maxHeight, render: "gecko-v1" }, events);
+    if (browser) {
+      current = nostrekaBrowserTabs.open(
+        browser.remote,
+        browser.environmentId,
+        events,
+        browser.onFollow,
+      );
+      streams.set(id, current);
+      return;
+    }
+    const stream = router.openMedia(
+      baseUrl,
+      { ...tab, maxWidth, maxHeight, render: "gecko-v1" },
+      events,
+    );
     streams.set(id, stream);
   };
 
@@ -80,6 +94,13 @@ export function createMediaBridge(
         streams.delete(request.id);
       }
     },
+    /**
+     * Takes the tab in the owner's Browser or hands it back. It never goes through the WebView, and
+     * what Browser answers still counts after `stop`.
+     */
+    change: (change: PageChange): Promise<PageChangeResult> =>
+      stopped || current === null ? Promise.resolve({ changed: false }) : current.change(change),
+    passesOn: () => current?.passesOn() === true,
     /** The WebView may already be gone, so its own close message cannot be relied on. */
     stop() {
       stopped = true;

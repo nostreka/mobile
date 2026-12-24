@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/transport.js).
+// Revealing a kept field comes from a later version, nostreka/remote-tabs@e552a3e93bf454a6144283bc293d66e01a5fc698.
+// Mobile adaptation: `settle` is a stand-in with the messages of nostreka/remote-tabs feat/settle-input, until that is vendored.
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -31,6 +33,10 @@ export const updates = new EventTarget();
 // Tells an application that can sign in on this device what the page asks for.
 export let signIn = null;
 export let picked;
+// Says whether the field that the application asked for is on the page.
+export let revealed = () => {};
+// Says whether everything the person did has arrived.
+export let settled = () => {};
 // Every resize of the page gets a new number. The host refuses a position
 // that was read from another shape.
 let shape;
@@ -55,7 +61,28 @@ function channel() {
         el.inert = !interactive;
       if (interactive && event.data.describe) port.postMessage({ type: "pickerReady" });
       picked = (token, item) => port.postMessage({ type: "picked", token, item });
+      if (interactive && event.data.reveal) port.postMessage({ type: "revealReady" });
+      if (interactive && event.data.settle) port.postMessage({ type: "settleReady" });
+      // The application numbers its requests, so it can tell a late answer apart.
+      revealed = ({ kept, attempt }, found) =>
+        port.postMessage({
+          type: "revealed",
+          kept,
+          found,
+          ...(attempt === undefined ? {} : { attempt }),
+        });
+      settled = (attempt, ok) => port.postMessage({ type: "settled", attempt, ok });
       port.onmessage = ({ data }) => {
+        if (interactive && data?.type === "reveal") {
+          updates.dispatchEvent(
+            new CustomEvent("reveal", { detail: { kept: data.kept, attempt: data.attempt } }),
+          );
+          return;
+        }
+        if (interactive && data?.type === "settle") {
+          updates.dispatchEvent(new CustomEvent("settle", { detail: data.attempt }));
+          return;
+        }
         if (interactive && data?.type === "pick") {
           updates.dispatchEvent(new CustomEvent("pick", { detail: data.token }));
           return;
