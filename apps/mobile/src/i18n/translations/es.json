@@ -12240,6 +12240,21 @@
   "9757a3c6f04c27ea": "Liberado",
   "956adcc722552806": "Eliminados",
   "04d01774687ef70c": "Conservados",
+  "f34be8ca929d5d3e": "Límite para worktrees inactivos (GiB)",
+  "9eca16c245a213cf": "Reserva por preparación (GiB)",
+  "e280c828524eaaec": "Archivos temporales de subagentes (min)",
+  "9d2173ef17d9550a": "Archivos temporales de hilos (h)",
+  "b2ea366840d1050a": "Resultados de compilación (h)",
+  "901b654209b72646": "Dependencias instaladas (h)",
+  "4f689f57a2d24bba": "Worktrees de hilos finalizados (h)",
+  "f03295846d868407": "Otros worktrees inactivos (h)",
+  "cc84de5aae856d4e": "Sin límite",
+  "878617dba042c21a": "Espacios de trabajo de agentes",
+  "b55d5d7d2942d3c1": "Deja el campo vacío para desactivar el límite. Las reglas de conservación siguen vigentes. Fija un hilo para proteger sus archivos.",
+  "6fea48d7abbb2804": "Conservación",
+  "2810ec56d1e2f34a": "Ver espacio de los agentes",
+  "a925247fa4160f3b": "Guardar límites",
+  "060adb2f6f943959": "Al guardar también se inicia la limpieza habitual con las reglas guardadas.",
   "0d7c128fc14539b7": "Guardar y limpiar",
   "e3d800f726880586": "Limpiar ahora",
   "58a156c1496c6584": "Se pueden eliminar archivos sin seguimiento. Esta acción no se puede deshacer.",
@@ -12252,12 +12267,49 @@
   "d2ec244eb75fd586": "Archivos del navegador",
   "594c5908a935e365": "Registros",
   "a375dcd0b23c850d": "Vista previa",
+  "cd0e8ae8eb1ebcda": "Análisis incompleto. No se pudo medir el tamaño de algunas carpetas.",
+  "b75e4b6967b77006": "Worktrees inactivos",
+  "49b6d1e93204dd45": "Compilaciones caducadas",
+  "4aab5b6171eb643b": "Dependencias caducadas",
+  "f39d5e0d696523c4": "Carpetas protegidas",
+  "37b9cbb903c9b775": "Espacio reservado",
+  "04393c77458ac1ec": ["Volumen ", ["volume"], " · preparaciones activas: ", ["active"]],
+  "eb026967eb789338": "Worktrees más grandes medidos",
+  "9e591c6be9a1755b": "Las copias y los enlaces pueden compartir espacio en disco.",
   "abf353ad9fc0ef97": "Desconocido",
+  "beec6937fad7528a": "Mostrar el mensaje completo",
+  "684441f8c1d28620": "Este mensaje ya no está. Actualiza la lista.",
+  "c6240c30d0fd9381": "Puede contener datos privados.",
+  "f14cd9535540d9fa": "Ocultar el mensaje",
   "1ff1bd0672286bca": ["al menos ", ["size"]],
   "66029954dc3532cb": "Servidores MCP",
   "e204c3da275a1c76": "No se encontraron servidores.",
   "23ae81e3594df333": "Errores de inicio",
   "97b225d0c46c635b": "De los agentes",
+  "2b80a01d156ac4b0": [
+    ["provider"],
+    " necesita que inicies sesión. Aún no hay una sesión o ha caducado."
+  ],
+  "ae96d145b80748b1": [
+    "La sesión ha caducado. Vuelve a iniciar sesión para que ",
+    ["provider"],
+    " pueda usarlo."
+  ],
+  "c2b00345ac62b013": [["provider"], " necesita que inicies sesión. Nadie lo ha hecho todavía."],
+  "9cb60aa3146b74f3": [["provider"], " no pudo iniciarlo."],
+  "cb72ab0f40466d7c": "No indicó el motivo.",
+  "963e94de2021dd4a": "Su mensaje puede contener datos privados, así que solo se muestra si lo pides.",
+  "e9de89df039654ad": "No se encontró el comando o un archivo que necesita.",
+  "a12993c1d198d819": "Se denegó el acceso.",
+  "8d3da54596f7182b": "El archivo no se puede ejecutar en este ordenador.",
+  "ae2f32dbd27b68f7": ["La variable de entorno ", ["value"], " no está definida."],
+  "2a55e1ef1f249091": ["El servidor no respondió en ", ["value"], " s."],
+  "07789477277f2194": "El servidor rechazó la conexión.",
+  "1f98c41a74ccdf4c": "No se encontró la dirección del servidor.",
+  "edfd1fc578ce29ad": "No se pudo conectar con el servidor.",
+  "7a16c8ee52dd1354": "El servidor cerró la conexión.",
+  "755296405981c865": ["El servidor respondió con HTTP ", ["value"], "."],
+  "121657eb51aaf144": ["El servidor respondió con el error ", ["value"], "."],
   "6e25510bf3a902c4": ["Mostrar ", ["tab"]],
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Subir ", ["tab"]],
@@ -12664,6 +12716,8 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Aún sin leer",
+  "99fe6ef5b7d8906f": ["Leída hace ", ["time"]],
   "5d3da5cb08b16c80": ["No se pudo cargar la salida: ", ["error"]],
   "e9f53146af220eef": "Conectar para interactuar",
   "46825d7858411a48": ["No se puede acceder a ", ["label"], " desde este dispositivo"],
@@ -13005,6 +13059,38 @@
   "5576fbfe6ee82d77": "Cargando hilos…",
   "234faf7d865dd9e7": "No se pudo buscar en los mensajes de los hilos",
   "de4527462589ccca": ["No hay hilos en ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitudes de cambios",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " abierta"],
+        "other": [["open"], " abiertas"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " vinculada"],
+        "other": [["linked"], " vinculadas"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "No se pudo actualizar.",
+  "6e1d3d2b5e3d9495": "No se pudieron actualizar algunos resultados.",
   "660cc8dae49b790d": "No se pudo enviar el mensaje en cola",
   "5d10a3131a8d5949": "Automatización",
   "022c99ada8671b50": "¿Quitar sin poder deshacer?",
@@ -14971,6 +15057,15 @@
   "03f87597b7c94633": "Mover a…",
   "151baa0070a01896": "Espera a que termine el turno",
   "c1e4445bd9ff0bbf": "Espera a que terminen sus subagentes",
+  "33d36718d2b1cd42": "Desconocido",
+  "eb25e783391a191f": "CI con fallos",
+  "4fd25d0be0915f38": "CI correcta",
+  "a7d2f9201cdc53fe": "CI en curso",
+  "3eb1ab9a8d4e02b0": "Conflicto",
+  "4ee612eabb27f627": ["Pull requests: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": conflicto"],
+  "f49ee0a3e24b6381": [["name"], ": CI con fallos"],
   "48d13bc9ce37be5e": "Acciones del hilo",
   "923f23c203c37117": "Tareas",
   "31f3e26db7dcb1b2": "Tareas y documentos",
@@ -15606,5 +15701,7 @@
   "f1d4ff69c36c28e2": "Actualiza Nostreka AI en este ordenador para ver todos los límites.",
   "6e109210f54cbee7": "Sin lectura",
   "4b8560b4d78dbb4a": ["Queda un ", ["remaining"], "%"],
-  "b8e5660e06e9dc86": ["Se restablece ", ["time"]]
+  "b8e5660e06e9dc86": ["Se restablece ", ["time"]],
+  "e6ae0a349f79d84d": "Todos los equipos administrados",
+  "cc23b0d6baad3c73": "Estimación según los precios de la API. No es tu factura."
 }

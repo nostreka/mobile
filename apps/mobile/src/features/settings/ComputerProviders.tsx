@@ -1,3 +1,5 @@
+import { StackActions, useNavigation } from "@react-navigation/native";
+import { ProviderReading } from "./ProviderReading";
 import type {
   AcpRegistrySearchAgent,
   ProviderAuthResponse,
@@ -44,11 +46,13 @@ function canSignIn(row: ManagedProvider) {
 }
 
 type Props = {
+  hostId: string;
   onInterrupted: () => void;
   panel: ComputerManagement;
   authorize: (action: (client: ComputerManagement) => Promise<void>) => void;
 };
-export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
+export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: Props) {
+  const navigation = useNavigation();
   const gt = useGT();
   function providerStatus(row: ManagedProvider) {
     if (updating(row)) return row.updateState?.status === "queued" ? gt`Queued` : gt`Updating…`;
@@ -73,7 +77,14 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
     ]);
     return { providers, settings };
   });
-  const { run, busy } = useComputerAction(panel, query.reload);
+  const limits = useComputerRead(
+    panel.supports("getUsageLimits") ? panel : undefined,
+    async () => (await panel.request("getUsageLimits", {})).sources,
+  );
+  const { run, busy } = useComputerAction(panel, () => {
+    query.reload();
+    limits.reload();
+  });
   const [selected, select] = useState<string>();
   const [adding, add] = useState(false);
   const [login, setLogin] = useState<ManagedProvider>();
@@ -214,6 +225,14 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
           loading={busy}
           onPress={() => void run(() => panel.request("listProviders", { refresh: true }))}
         />
+        {panel.supports("getUsageLimits") ? (
+          <Action
+            label={gt({ context: "usage view tab, subscription limits" })`Limits`}
+            onPress={() =>
+              navigation.dispatch(StackActions.push("SettingsComputer", { hostId, page: "usage" }))
+            }
+          />
+        ) : null}
         <Action label={adding ? gt`Cancel` : gt`Add account`} onPress={() => add(!adding)} />
       </SettingsSection>
       {adding ? (
@@ -241,6 +260,9 @@ export function ComputerProviders({ panel, authorize, onInterrupted }: Props) {
               detail={provider === row ? gt`Close` : gt`Manage`}
               onPress={() => select(provider === row ? undefined : row.instanceId)}
             />
+            {row.enabled && row.installed && !row.applicationOnly ? (
+              <ProviderReading hostId={hostId} row={row} sources={limits.data ?? []} />
+            ) : null}
             {provider === row ? (
               <ProviderDetails
                 row={row}

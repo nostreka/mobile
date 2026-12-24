@@ -12266,6 +12266,21 @@
   "9757a3c6f04c27ea": "Freigegeben",
   "956adcc722552806": "Entfernt",
   "04d01774687ef70c": "Behalten",
+  "f34be8ca929d5d3e": "Budget für inaktive Worktrees (GiB)",
+  "9eca16c245a213cf": "Reserve je Einrichtung (GiB)",
+  "e280c828524eaaec": "Temporäre Dateien von Unteragenten (Min.)",
+  "9d2173ef17d9550a": "Temporäre Thread-Dateien (Std.)",
+  "b2ea366840d1050a": "Build-Ausgaben (Std.)",
+  "901b654209b72646": "Installierte Abhängigkeiten (Std.)",
+  "4f689f57a2d24bba": "Worktrees abgeschlossener Threads (Std.)",
+  "f03295846d868407": "Andere inaktive Worktrees (Std.)",
+  "cc84de5aae856d4e": "Kein Limit",
+  "878617dba042c21a": "Arbeitsbereiche der Agenten",
+  "b55d5d7d2942d3c1": "Leere das Feld, um das Budget zu deaktivieren. Die Aufbewahrungsregeln gelten weiterhin. Hefte einen Thread an, um seine Dateien zu schützen.",
+  "6fea48d7abbb2804": "Aufbewahrung",
+  "2810ec56d1e2f34a": "Speicherbelegung prüfen",
+  "a925247fa4160f3b": "Limits speichern",
+  "060adb2f6f943959": "Beim Speichern startet auch die reguläre Bereinigung nach den gespeicherten Regeln.",
   "0d7c128fc14539b7": "Speichern und bereinigen",
   "e3d800f726880586": "Jetzt bereinigen",
   "58a156c1496c6584": "Nicht verfolgte Dateien können unwiderruflich gelöscht werden.",
@@ -12278,12 +12293,52 @@
   "d2ec244eb75fd586": "Browserdateien",
   "594c5908a935e365": "Protokolle",
   "a375dcd0b23c850d": "Vorschau",
+  "cd0e8ae8eb1ebcda": "Unvollständige Prüfung. Die Größe einiger Ordner konnte nicht ermittelt werden.",
+  "b75e4b6967b77006": "Inaktive Worktrees",
+  "49b6d1e93204dd45": "Abgelaufene Builds",
+  "4aab5b6171eb643b": "Abgelaufene Abhängigkeiten",
+  "f39d5e0d696523c4": "Geschützte Ordner",
+  "37b9cbb903c9b775": "Reservierter Speicher",
+  "04393c77458ac1ec": ["Volume ", ["volume"], " · laufende Einrichtungen: ", ["active"]],
+  "eb026967eb789338": "Größte gemessene Worktrees",
+  "9e591c6be9a1755b": "Kopien und Verknüpfungen können Speicherplatz gemeinsam nutzen.",
   "abf353ad9fc0ef97": "Unbekannt",
+  "beec6937fad7528a": "Ganze Meldung anzeigen",
+  "684441f8c1d28620": "Diese Meldung gibt es nicht mehr. Aktualisiere die Liste.",
+  "c6240c30d0fd9381": "Sie kann private Daten enthalten.",
+  "f14cd9535540d9fa": "Meldung ausblenden",
   "1ff1bd0672286bca": ["mindestens ", ["size"]],
   "66029954dc3532cb": "MCP-Server",
   "e204c3da275a1c76": "Keine Server gefunden.",
   "23ae81e3594df333": "Startfehler",
   "97b225d0c46c635b": "Von Agenten",
+  "2b80a01d156ac4b0": [
+    ["provider"],
+    " benötigt eine Anmeldung. Es gibt noch keine oder sie ist abgelaufen."
+  ],
+  "ae96d145b80748b1": [
+    "Die Anmeldung ist abgelaufen. Melde dich erneut an, damit ",
+    ["provider"],
+    " den Server nutzen kann."
+  ],
+  "c2b00345ac62b013": [
+    ["provider"],
+    " benötigt eine Anmeldung. Bisher hat sich niemand angemeldet."
+  ],
+  "9cb60aa3146b74f3": [["provider"], " konnte ihn nicht starten."],
+  "cb72ab0f40466d7c": "Ein Grund wurde nicht angegeben.",
+  "963e94de2021dd4a": "Die Meldung kann private Daten enthalten und wird deshalb nur auf Wunsch angezeigt.",
+  "e9de89df039654ad": "Der Befehl oder eine benötigte Datei wurde nicht gefunden.",
+  "a12993c1d198d819": "Der Zugriff wurde verweigert.",
+  "8d3da54596f7182b": "Die Datei lässt sich auf diesem Computer nicht ausführen.",
+  "ae2f32dbd27b68f7": ["Die Umgebungsvariable ", ["value"], " ist nicht gesetzt."],
+  "2a55e1ef1f249091": ["Der Server hat nicht innerhalb von ", ["value"], " s geantwortet."],
+  "07789477277f2194": "Der Server hat die Verbindung abgelehnt.",
+  "1f98c41a74ccdf4c": "Die Adresse des Servers wurde nicht gefunden.",
+  "edfd1fc578ce29ad": "Der Server war nicht erreichbar.",
+  "7a16c8ee52dd1354": "Der Server hat die Verbindung geschlossen.",
+  "755296405981c865": ["Der Server hat mit HTTP ", ["value"], " geantwortet."],
+  "121657eb51aaf144": ["Der Server hat mit Fehler ", ["value"], " geantwortet."],
   "6e25510bf3a902c4": [["tab"], " anzeigen"],
   "99d18c196f32dd0e": [["tab"], " ausblenden"],
   "93e4cb5e21ff0d3c": [["tab"], " nach oben verschieben"],
@@ -12686,6 +12741,8 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Noch nicht abgerufen",
+  "99fe6ef5b7d8906f": ["Vor ", ["time"], " abgerufen"],
   "5d3da5cb08b16c80": ["Ausgabe konnte nicht geladen werden: ", ["error"]],
   "e9f53146af220eef": "Verbinden, um zu interagieren",
   "46825d7858411a48": [["label"], " ist von diesem Gerät aus nicht erreichbar"],
@@ -13051,6 +13108,38 @@
   "5576fbfe6ee82d77": "Threads werden geladen…",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "de4527462589ccca": ["Keine Threads in ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfragen",
+        "mr": "Merge Requests",
+        "other": "Pull Requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " offen"],
+        "other": [["open"], " offen"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " verknüpft"],
+        "other": [["linked"], " verknüpft"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Aktualisieren fehlgeschlagen.",
+  "6e1d3d2b5e3d9495": "Einige Ergebnisse konnten nicht aktualisiert werden.",
   "660cc8dae49b790d": "Eingereihte Nachricht konnte nicht gesendet werden",
   "5d10a3131a8d5949": "Automatisierung",
   "022c99ada8671b50": "Ohne Rückgängig entfernen?",
@@ -15026,6 +15115,15 @@
   "03f87597b7c94633": "Verschieben nach…",
   "151baa0070a01896": "Warte, bis der Durchgang fertig ist",
   "c1e4445bd9ff0bbf": "Warte, bis die Subagenten fertig sind",
+  "33d36718d2b1cd42": "Unbekannt",
+  "eb25e783391a191f": "CI fehlgeschlagen",
+  "4fd25d0be0915f38": "CI bestanden",
+  "a7d2f9201cdc53fe": "CI läuft",
+  "3eb1ab9a8d4e02b0": "Konflikt",
+  "4ee612eabb27f627": ["Pull Requests: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull Request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": Konflikt"],
+  "f49ee0a3e24b6381": [["name"], ": CI fehlgeschlagen"],
   "48d13bc9ce37be5e": "Thread-Aktionen",
   "923f23c203c37117": "Aufgaben",
   "31f3e26db7dcb1b2": "Aufgaben und Dokumente",
@@ -15669,5 +15767,7 @@
   "f1d4ff69c36c28e2": "Aktualisiere Nostreka AI auf diesem Computer, um alle Limits zu sehen.",
   "6e109210f54cbee7": "Kein Messwert",
   "4b8560b4d78dbb4a": [["remaining"], " % übrig"],
-  "b8e5660e06e9dc86": ["Zurücksetzung ", ["time"]]
+  "b8e5660e06e9dc86": ["Zurücksetzung ", ["time"]],
+  "e6ae0a349f79d84d": "Alle verwalteten Computer",
+  "cc23b0d6baad3c73": "Geschätzte Kosten zu API-Preisen. Dies ist keine Rechnung."
 }

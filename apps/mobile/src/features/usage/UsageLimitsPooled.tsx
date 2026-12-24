@@ -1,6 +1,6 @@
 import { environmentIdsKey } from "@t3tools/client-runtime/state/usage";
 import { routingLimitsAtom } from "./usageLimitsRefresh";
-import { collectRoutingLimits } from "./routingLimits";
+import { accountOrigin, collectRoutingLimits } from "./routingLimits";
 import { usageWindowName } from "../../i18n/providerLabels";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
@@ -151,7 +151,7 @@ export function UsageLimitsSection({
                 {w.remaining !== null && w.resetsAt ? (
                   <Text className="text-sm text-foreground-muted">{gt({
                     context: "limit reading",
-                  })`Resets ${{ time: new Date(w.resetsAt).toLocaleString() }}`}</Text>
+                  })`Resets ${{ time: new Date(w.resetsAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) }}`}</Text>
                 ) : null}
               </View>
             );
@@ -310,6 +310,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
     { now },
   );
   const account = accounts.find((candidate) => candidate.key === accountKey);
+  const origin = account && accountOrigin(account);
   const window = account?.limits.windows.find((w) => w.id === windowId && w.kind === windowKind);
   const stale = account && window && staleLimit(account.limits.checkedAt, window.resetsAt, now);
   const evenPace = window ? paceRemainingPercent(window, now) : null;
@@ -323,7 +324,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
         contentContainerClassName="gap-5 p-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        {!account || !window ? (
+        {!account || !window || !origin ? (
           <Text className="text-base text-foreground-muted">
             <T>This account is no longer reporting limits on the selected computers.</T>
           </Text>
@@ -409,18 +410,18 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
             </View>
             <View className="gap-2 rounded-[24px] border-continuous bg-grouped-card p-4">
               <Text className="text-sm font-t3-medium text-foreground">
-                {account.environments.length
-                  ? gt({ context: "heading for environments signed in to the account" })`Signed in`
-                  : gt({ context: "heading for where account limits come from" })`Source`}
+                {origin.source
+                  ? gt({ context: "heading for where account limits come from" })`Source`
+                  : gt({ context: "heading for environments signed in to the account" })`Signed in`}
               </Text>
-              {account.environments.length ? (
-                account.environments.map((environment) => (
+              {origin.signedIn ? (
+                origin.signedIn.map((environment) => (
                   <Text key={environment.environmentId} className="text-sm text-foreground-muted">
                     {environment.label}
                   </Text>
                 ))
               ) : (
-                <Text className="text-sm text-foreground-muted">{account.sourceLabel}</Text>
+                <Text className="text-sm text-foreground-muted">{origin.source}</Text>
               )}
             </View>
             {account.redeem && account.limits.resetCredits ? (

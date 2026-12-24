@@ -215,7 +215,7 @@ function Connected({
   const [attempt, reconnect] = useState({ hostId, routeId });
   const [prompt, ask] = useState<Action>();
   const pending = useRef<Action | undefined>(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- each page owns one encrypted channel for this exact host and grant
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to the management channel for this host and grant
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
@@ -229,6 +229,11 @@ function Connected({
     void session.openManagement(attempt.hostId, attempt.routeId, signal).then(async (client) => {
       if (signal.aborted) return;
       client.disconnected.addEventListener("abort", lost, { once: true });
+      signal.addEventListener(
+        "abort",
+        () => client.disconnected.removeEventListener("abort", lost),
+        { once: true },
+      );
       if (!client.active) {
         lost();
         return;
@@ -283,6 +288,7 @@ function Connected({
       {unlock}
       {page === "providers" ? (
         <ComputerProviders
+          hostId={hostId}
           panel={panel}
           onInterrupted={onInterrupted}
           authorize={(action) => {

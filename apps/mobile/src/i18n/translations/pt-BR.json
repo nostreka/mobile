@@ -12225,6 +12225,21 @@
   "9757a3c6f04c27ea": "Liberado",
   "956adcc722552806": "Removidos",
   "04d01774687ef70c": "Mantidos",
+  "f34be8ca929d5d3e": "Limite de worktrees inativas (GiB)",
+  "9eca16c245a213cf": "Reserva por preparação (GiB)",
+  "e280c828524eaaec": "Arquivos temporários de subagentes (min)",
+  "9d2173ef17d9550a": "Arquivos temporários das conversas (h)",
+  "b2ea366840d1050a": "Resultados da compilação (h)",
+  "901b654209b72646": "Dependências instaladas (h)",
+  "4f689f57a2d24bba": "Worktrees de conversas concluídas (h)",
+  "f03295846d868407": "Outras worktrees inativas (h)",
+  "cc84de5aae856d4e": "Sem limite",
+  "878617dba042c21a": "Áreas de trabalho dos agentes",
+  "b55d5d7d2942d3c1": "Limpe o campo para desativar o limite. As regras de retenção continuam valendo. Fixe uma conversa para proteger os arquivos dela.",
+  "6fea48d7abbb2804": "Retenção",
+  "2810ec56d1e2f34a": "Ver espaço usado pelos agentes",
+  "a925247fa4160f3b": "Salvar limites",
+  "060adb2f6f943959": "Salvar também inicia a limpeza normal com as regras salvas.",
   "0d7c128fc14539b7": "Salvar e limpar",
   "e3d800f726880586": "Limpar agora",
   "58a156c1496c6584": "Arquivos não rastreados podem ser excluídos. Essa ação não pode ser desfeita.",
@@ -12237,12 +12252,46 @@
   "d2ec244eb75fd586": "Arquivos do navegador",
   "594c5908a935e365": "Logs",
   "a375dcd0b23c850d": "Prévia",
+  "cd0e8ae8eb1ebcda": "Verificação incompleta. Não foi possível medir algumas pastas.",
+  "b75e4b6967b77006": "Worktrees inativas",
+  "49b6d1e93204dd45": "Compilações expiradas",
+  "4aab5b6171eb643b": "Dependências expiradas",
+  "f39d5e0d696523c4": "Pastas protegidas",
+  "37b9cbb903c9b775": "Espaço reservado",
+  "04393c77458ac1ec": ["Volume ", ["volume"], " · preparações em andamento: ", ["active"]],
+  "eb026967eb789338": "Maiores worktrees medidas",
+  "9e591c6be9a1755b": "Cópias e links podem compartilhar espaço em disco.",
   "abf353ad9fc0ef97": "Desconhecido",
+  "beec6937fad7528a": "Mostrar a mensagem completa",
+  "684441f8c1d28620": "Esta mensagem não existe mais. Atualize a lista.",
+  "c6240c30d0fd9381": "Pode conter dados privados.",
+  "f14cd9535540d9fa": "Ocultar a mensagem",
   "1ff1bd0672286bca": ["pelo menos ", ["size"]],
   "66029954dc3532cb": "Servidores MCP",
   "e204c3da275a1c76": "Nenhum servidor encontrado.",
   "23ae81e3594df333": "Falhas na inicialização",
   "97b225d0c46c635b": "Dos agentes",
+  "2b80a01d156ac4b0": [["provider"], " precisa de login. Ainda não há um login ou ele expirou."],
+  "ae96d145b80748b1": [
+    "O login expirou. Entre novamente para que ",
+    ["provider"],
+    " possa usá-lo."
+  ],
+  "c2b00345ac62b013": [["provider"], " precisa de login. Ninguém entrou ainda."],
+  "9cb60aa3146b74f3": [["provider"], " não conseguiu iniciá-lo."],
+  "cb72ab0f40466d7c": "O motivo não foi informado.",
+  "963e94de2021dd4a": "A mensagem pode conter dados privados, por isso só aparece quando você pede.",
+  "e9de89df039654ad": "O comando ou um arquivo necessário não foi encontrado.",
+  "a12993c1d198d819": "O acesso foi negado.",
+  "8d3da54596f7182b": "Este arquivo não pode ser executado neste computador.",
+  "ae2f32dbd27b68f7": ["A variável de ambiente ", ["value"], " não está definida."],
+  "2a55e1ef1f249091": ["O servidor não respondeu em ", ["value"], " s."],
+  "07789477277f2194": "O servidor recusou a conexão.",
+  "1f98c41a74ccdf4c": "O endereço do servidor não foi encontrado.",
+  "edfd1fc578ce29ad": "Não foi possível acessar o servidor.",
+  "7a16c8ee52dd1354": "O servidor fechou a conexão.",
+  "755296405981c865": ["O servidor respondeu com HTTP ", ["value"], "."],
+  "121657eb51aaf144": ["O servidor respondeu com o erro ", ["value"], "."],
   "6e25510bf3a902c4": ["Mostrar ", ["tab"]],
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Mover ", ["tab"], " para cima"],
@@ -12645,6 +12694,8 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Ainda não lido",
+  "99fe6ef5b7d8906f": ["Lido há ", ["time"]],
   "5d3da5cb08b16c80": ["Não foi possível carregar a saída: ", ["error"]],
   "e9f53146af220eef": "Conectar para interagir",
   "46825d7858411a48": [["label"], " não está acessível a partir deste dispositivo"],
@@ -12998,6 +13049,38 @@
   "5576fbfe6ee82d77": "Carregando threads…",
   "234faf7d865dd9e7": "Não foi possível pesquisar nas mensagens das threads",
   "de4527462589ccca": ["Nenhuma thread em ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitações de alteração",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " aberto"],
+        "other": [["open"], " abertos"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " vinculado"],
+        "other": [["linked"], " vinculados"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Não foi possível atualizar.",
+  "6e1d3d2b5e3d9495": "Não foi possível atualizar alguns resultados.",
   "660cc8dae49b790d": "Não foi possível enviar a mensagem na fila",
   "5d10a3131a8d5949": "Automação",
   "022c99ada8671b50": "Remover sem poder desfazer?",
@@ -14954,6 +15037,15 @@
   "03f87597b7c94633": "Mover para…",
   "151baa0070a01896": "Aguarde o turno terminar",
   "c1e4445bd9ff0bbf": "Aguarde os subagentes dele terminarem",
+  "33d36718d2b1cd42": "Desconhecido",
+  "eb25e783391a191f": "CI com falha",
+  "4fd25d0be0915f38": "CI aprovada",
+  "a7d2f9201cdc53fe": "CI em andamento",
+  "3eb1ab9a8d4e02b0": "Conflito",
+  "4ee612eabb27f627": ["Pull requests: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": conflito"],
+  "f49ee0a3e24b6381": [["name"], ": CI com falha"],
   "48d13bc9ce37be5e": "Ações da conversa",
   "923f23c203c37117": "Tarefas",
   "31f3e26db7dcb1b2": "Tarefas e documentos",
@@ -15585,5 +15677,7 @@
   "f1d4ff69c36c28e2": "Atualize o Nostreka AI neste computador para ver todos os limites.",
   "6e109210f54cbee7": "Sem leitura",
   "4b8560b4d78dbb4a": [["remaining"], "% restante"],
-  "b8e5660e06e9dc86": ["Renova ", ["time"]]
+  "b8e5660e06e9dc86": ["Renova ", ["time"]],
+  "e6ae0a349f79d84d": "Todos os computadores gerenciados",
+  "cc23b0d6baad3c73": "Estimativa com base nos preços da API. Esta não é sua fatura."
 }

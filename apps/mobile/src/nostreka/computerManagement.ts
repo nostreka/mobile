@@ -1,4 +1,6 @@
 import type {
+  McpStartupMessageInput,
+  McpStartupMessageResult,
   AcpRegistryAcceptUrlAuthInput,
   AcpRegistryAcceptUrlAuthResult,
   AcpRegistrySearchResult,
@@ -6,6 +8,8 @@ import type {
   CloudSpeechProvider,
   DatabaseStorageStatus,
   IdleCompactionMode,
+  ManagedRetention,
+  ManagedStoragePreview,
   McpServerConfig,
   ProviderAuthState,
   ProviderAuthStartInput,
@@ -60,6 +64,10 @@ export type Retention = Pick<
   StorageCleanupSettings,
   "worktreeAfterDays" | "logsAfterDays" | "browserArtifactsAfterDays"
 >;
+export type ManagedLimits = Pick<
+  StorageCleanupSettings,
+  "managedBudgetGiB" | "setupReserveGiB" | "managedRetention"
+>;
 type Source = {
   kind: "http" | "cliproxy";
   url: string;
@@ -78,13 +86,16 @@ export type ComputerSettings = Defaults & {
   mcpServers: Record<string, McpServerConfig>;
   usageLimitSources: Record<string, Source>;
   storageCleanup: Retention;
+  managedStorage?: Required<ManagedLimits> & { managedRetention: Required<ManagedRetention> };
   worktreeRules: { custom: boolean; removesUntracked: boolean };
 };
 type Patch = Partial<Defaults> & {
+  storageCleanup?: ManagedLimits;
   mcpServers?: Record<string, McpServerConfig | null>;
   usageLimitSources?: Record<string, (Source & { managementKey?: string }) | null>;
 };
 export type StoragePreview = {
+  managedStorage?: ManagedStoragePreview;
   entries: Array<{
     outcome: "remove" | "keep" | "unknown";
     kind: string;
@@ -159,9 +170,13 @@ type Methods = {
   "tools.agentMcpServers": [undefined, AgentMcpServers];
   "provider.mcpSignIn.start": [ProviderMcpSignInStartInput, ProviderMcpSignInStartResult];
   "provider.mcpSignIn.complete": [ProviderMcpSignInCompleteInput, ProviderMcpSignInCompleteResult];
+  "provider.mcpStartupMessage": [McpStartupMessageInput, McpStartupMessageResult];
   "server.getStorageCleanupReport": [undefined, StorageCleanupReport | null];
   "server.getDatabaseStorage": [undefined, DatabaseStorageStatus | null];
-  "server.previewStorageCleanup": [{ storageCleanup: Retention }, StoragePreview];
+  "server.previewStorageCleanup": [
+    { storageCleanup: Retention } | { storageCleanup: ManagedLimits; includeManagedStorage: true },
+    StoragePreview,
+  ];
   "server.runStorageCleanup": [{ storageCleanup: Retention }, StorageCleanupReport];
   "dictation.state": [Prefer, ComputerDictationSettings];
   "dictation.choose": [

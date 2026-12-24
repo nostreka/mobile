@@ -13276,6 +13276,21 @@
   "9757a3c6f04c27ea": "Zwolniono",
   "956adcc722552806": "Usunięto",
   "04d01774687ef70c": "Zachowano",
+  "f34be8ca929d5d3e": "Limit dla nieaktywnych worktree (GiB)",
+  "9eca16c245a213cf": "Rezerwa na przygotowanie worktree (GiB)",
+  "e280c828524eaaec": "Pliki tymczasowe subagentów (min)",
+  "9d2173ef17d9550a": "Pliki tymczasowe wątków (h)",
+  "b2ea366840d1050a": "Wyniki kompilacji (h)",
+  "901b654209b72646": "Zainstalowane zależności (h)",
+  "4f689f57a2d24bba": "Worktree zakończonych wątków (h)",
+  "f03295846d868407": "Inne nieaktywne worktree (h)",
+  "cc84de5aae856d4e": "Bez limitu",
+  "878617dba042c21a": "Katalogi robocze agentów",
+  "b55d5d7d2942d3c1": "Wyczyść pole, żeby wyłączyć limit. Reguły przechowywania nadal obowiązują. Przypnij wątek, żeby chronić jego pliki.",
+  "6fea48d7abbb2804": "Czas przechowywania",
+  "2810ec56d1e2f34a": "Sprawdź zajęte miejsce",
+  "a925247fa4160f3b": "Zapisz limity",
+  "060adb2f6f943959": "Zapisanie uruchamia też zwykłe czyszczenie według zapisanych reguł.",
   "0d7c128fc14539b7": "Zapisz i wyczyść",
   "e3d800f726880586": "Wyczyść teraz",
   "58a156c1496c6584": "Pliki nieśledzone mogą zostać usunięte. Tej operacji nie można cofnąć.",
@@ -13288,12 +13303,46 @@
   "d2ec244eb75fd586": "Pliki z przeglądarki",
   "594c5908a935e365": "Logi",
   "a375dcd0b23c850d": "Podgląd",
+  "cd0e8ae8eb1ebcda": "Nie udało się zmierzyć wszystkich folderów. Wyniki są częściowe.",
+  "b75e4b6967b77006": "Nieaktywne worktree",
+  "49b6d1e93204dd45": "Wyniki kompilacji po terminie",
+  "4aab5b6171eb643b": "Zależności po terminie",
+  "f39d5e0d696523c4": "Chronione foldery",
+  "37b9cbb903c9b775": "Zarezerwowane miejsce",
+  "04393c77458ac1ec": ["Wolumin ", ["volume"], " · w trakcie przygotowania: ", ["active"]],
+  "eb026967eb789338": "Największe zmierzone worktree",
+  "9e591c6be9a1755b": "Kopie i dowiązania mogą współdzielić miejsce na dysku.",
   "abf353ad9fc0ef97": "Nie wiadomo",
+  "beec6937fad7528a": "Pokaż cały komunikat",
+  "684441f8c1d28620": "Tego komunikatu już nie ma. Odśwież listę.",
+  "c6240c30d0fd9381": "Może zawierać prywatne dane.",
+  "f14cd9535540d9fa": "Ukryj komunikat",
   "1ff1bd0672286bca": ["co najmniej ", ["size"]],
   "66029954dc3532cb": "Serwery MCP",
   "e204c3da275a1c76": "Nie znaleziono serwerów.",
   "23ae81e3594df333": "Błędy uruchamiania",
   "97b225d0c46c635b": "Od agentów",
+  "2b80a01d156ac4b0": [["provider"], " wymaga logowania. Jeszcze go nie było albo wygasło."],
+  "ae96d145b80748b1": [
+    "Logowanie wygasło. Zaloguj się ponownie, żeby ",
+    ["provider"],
+    " mógł z niego korzystać."
+  ],
+  "c2b00345ac62b013": [["provider"], " wymaga logowania. Nikt się jeszcze nie zalogował."],
+  "9cb60aa3146b74f3": [["provider"], " nie może go uruchomić."],
+  "cb72ab0f40466d7c": "Nie podał powodu.",
+  "963e94de2021dd4a": "Jego komunikat może zawierać prywatne dane, więc pokaże się dopiero na Twoje życzenie.",
+  "e9de89df039654ad": "Nie znaleziono polecenia albo potrzebnego mu pliku.",
+  "a12993c1d198d819": "Odmówiono dostępu.",
+  "8d3da54596f7182b": "Tego pliku nie da się uruchomić na tym komputerze.",
+  "ae2f32dbd27b68f7": ["Zmienna środowiskowa ", ["value"], " nie jest ustawiona."],
+  "2a55e1ef1f249091": ["Serwer nie odpowiedział w ciągu ", ["value"], " s."],
+  "07789477277f2194": "Serwer odrzucił połączenie.",
+  "1f98c41a74ccdf4c": "Nie znaleziono adresu serwera.",
+  "edfd1fc578ce29ad": "Nie udało się połączyć z serwerem.",
+  "7a16c8ee52dd1354": "Serwer zamknął połączenie.",
+  "755296405981c865": ["Serwer odpowiedział kodem HTTP ", ["value"], "."],
+  "121657eb51aaf144": ["Serwer odpowiedział błędem ", ["value"], "."],
   "6e25510bf3a902c4": ["Pokaż ", ["tab"]],
   "99d18c196f32dd0e": ["Ukryj ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Przenieś ", ["tab"], " wyżej"],
@@ -13691,6 +13740,8 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Brak odczytu",
+  "99fe6ef5b7d8906f": ["Odczyt ", ["time"], " temu"],
   "5d3da5cb08b16c80": ["Nie udało się załadować wyjścia: ", ["error"]],
   "e9f53146af220eef": "Połącz, aby wchodzić w interakcję",
   "46825d7858411a48": ["Nie można uzyskać dostępu do ", ["label"], " z tego urządzenia"],
@@ -14058,6 +14109,42 @@
   "5576fbfe6ee82d77": "Ładowanie wątków…",
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątku",
   "de4527462589ccca": ["Brak wątków w ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Zgłoszenia zmian",
+        "mr": "Merge requesty",
+        "other": "Pull requesty"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " otwarty"],
+        "few": [["open"], " otwarte"],
+        "many": [["open"], " otwartych"],
+        "other": [["open"], " otwartego"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " powiązany"],
+        "few": [["linked"], " powiązane"],
+        "many": [["linked"], " powiązanych"],
+        "other": [["linked"], " powiązanego"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Nie udało się odświeżyć.",
+  "6e1d3d2b5e3d9495": "Nie udało się odświeżyć części wyników.",
   "660cc8dae49b790d": "Nie udało się wysłać wiadomości z kolejki",
   "5d10a3131a8d5949": "Automatyzacja",
   "022c99ada8671b50": "Usunąć bez możliwości cofnięcia?",
@@ -16106,6 +16193,15 @@
   "03f87597b7c94633": "Przenieś do…",
   "151baa0070a01896": "Poczekaj, aż tura się zakończy",
   "c1e4445bd9ff0bbf": "Poczekaj, aż jego subagenci skończą",
+  "33d36718d2b1cd42": "Brak danych",
+  "eb25e783391a191f": "CI nieudane",
+  "4fd25d0be0915f38": "CI OK",
+  "a7d2f9201cdc53fe": "CI w toku",
+  "3eb1ab9a8d4e02b0": "Konflikt",
+  "4ee612eabb27f627": ["Pull requesty: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": konflikt"],
+  "f49ee0a3e24b6381": [["name"], ": CI nieudane"],
   "48d13bc9ce37be5e": "Działania wątku",
   "923f23c203c37117": "Zadania",
   "31f3e26db7dcb1b2": "Zadania i dokumenty",
@@ -16807,5 +16903,7 @@
   "f1d4ff69c36c28e2": "Zaktualizuj Nostreka AI na tym komputerze, żeby zobaczyć wszystkie limity.",
   "6e109210f54cbee7": "Brak odczytu",
   "4b8560b4d78dbb4a": ["Zostało ", ["remaining"], "%"],
-  "b8e5660e06e9dc86": ["Odnowienie ", ["time"]]
+  "b8e5660e06e9dc86": ["Odnowienie ", ["time"]],
+  "e6ae0a349f79d84d": "Wszystkie zarządzane komputery",
+  "cc23b0d6baad3c73": "Szacunek według cen API. To nie jest rachunek."
 }

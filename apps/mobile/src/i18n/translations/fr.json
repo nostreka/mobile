@@ -12290,6 +12290,21 @@
   "9757a3c6f04c27ea": "Libéré",
   "956adcc722552806": "Supprimés",
   "04d01774687ef70c": "Conservés",
+  "f34be8ca929d5d3e": "Limite des worktrees inactifs (Gio)",
+  "9eca16c245a213cf": "Réserve par préparation (Gio)",
+  "e280c828524eaaec": "Fichiers temporaires des sous-agents (min)",
+  "9d2173ef17d9550a": "Fichiers temporaires des fils (h)",
+  "b2ea366840d1050a": "Résultats de compilation (h)",
+  "901b654209b72646": "Dépendances installées (h)",
+  "4f689f57a2d24bba": "Worktrees des fils terminés (h)",
+  "f03295846d868407": "Autres worktrees inactifs (h)",
+  "cc84de5aae856d4e": "Sans limite",
+  "878617dba042c21a": "Espaces de travail des agents",
+  "b55d5d7d2942d3c1": "Videz le champ pour désactiver la limite. Les règles de conservation restent en vigueur. Épinglez un fil pour protéger ses fichiers.",
+  "6fea48d7abbb2804": "Durée de conservation",
+  "2810ec56d1e2f34a": "Voir l’espace utilisé par les agents",
+  "a925247fa4160f3b": "Enregistrer les limites",
+  "060adb2f6f943959": "L’enregistrement lance aussi le nettoyage habituel selon les règles enregistrées.",
   "0d7c128fc14539b7": "Enregistrer et nettoyer",
   "e3d800f726880586": "Nettoyer maintenant",
   "58a156c1496c6584": "Les fichiers non suivis peuvent être supprimés. Cette action est irréversible.",
@@ -12302,12 +12317,52 @@
   "d2ec244eb75fd586": "Fichiers du navigateur",
   "594c5908a935e365": "Journaux",
   "a375dcd0b23c850d": "Aperçu",
+  "cd0e8ae8eb1ebcda": "Analyse incomplète. La taille de certains dossiers reste inconnue.",
+  "b75e4b6967b77006": "Worktrees inactifs",
+  "49b6d1e93204dd45": "Compilations expirées",
+  "4aab5b6171eb643b": "Dépendances expirées",
+  "f39d5e0d696523c4": "Dossiers protégés",
+  "37b9cbb903c9b775": "Espace réservé",
+  "04393c77458ac1ec": ["Volume ", ["volume"], " · préparations en cours : ", ["active"]],
+  "eb026967eb789338": "Plus grands worktrees mesurés",
+  "9e591c6be9a1755b": "Les copies et les liens peuvent partager de l’espace disque.",
   "abf353ad9fc0ef97": "Inconnu",
+  "beec6937fad7528a": "Afficher le message complet",
+  "684441f8c1d28620": "Ce message n’existe plus. Actualisez la liste.",
+  "c6240c30d0fd9381": "Il peut contenir des données privées.",
+  "f14cd9535540d9fa": "Masquer le message",
   "1ff1bd0672286bca": ["au moins ", ["size"]],
   "66029954dc3532cb": "Serveurs MCP",
   "e204c3da275a1c76": "Aucun serveur trouvé.",
   "23ae81e3594df333": "Échecs au démarrage",
   "97b225d0c46c635b": "Des agents",
+  "2b80a01d156ac4b0": [
+    ["provider"],
+    " a besoin d’une connexion. Il n’y en a pas encore, ou elle a expiré."
+  ],
+  "ae96d145b80748b1": [
+    "La connexion a expiré. Reconnectez-vous pour que ",
+    ["provider"],
+    " puisse l’utiliser."
+  ],
+  "c2b00345ac62b013": [
+    ["provider"],
+    " a besoin d’une connexion. Personne ne s’est encore connecté."
+  ],
+  "9cb60aa3146b74f3": [["provider"], " n’a pas pu le démarrer."],
+  "cb72ab0f40466d7c": "Aucune raison n’a été donnée.",
+  "963e94de2021dd4a": "Son message peut contenir des données privées, il ne s’affiche donc qu’à votre demande.",
+  "e9de89df039654ad": "La commande ou un fichier nécessaire est introuvable.",
+  "a12993c1d198d819": "L’accès a été refusé.",
+  "8d3da54596f7182b": "Ce fichier ne peut pas s’exécuter sur cet ordinateur.",
+  "ae2f32dbd27b68f7": ["La variable d’environnement ", ["value"], " n’est pas définie."],
+  "2a55e1ef1f249091": ["Le serveur n’a pas répondu en ", ["value"], " s."],
+  "07789477277f2194": "Le serveur a refusé la connexion.",
+  "1f98c41a74ccdf4c": "L’adresse du serveur est introuvable.",
+  "edfd1fc578ce29ad": "Impossible de joindre le serveur.",
+  "7a16c8ee52dd1354": "Le serveur a fermé la connexion.",
+  "755296405981c865": ["Le serveur a répondu avec HTTP ", ["value"], "."],
+  "121657eb51aaf144": ["Le serveur a répondu avec l’erreur ", ["value"], "."],
   "6e25510bf3a902c4": ["Afficher ", ["tab"]],
   "99d18c196f32dd0e": ["Masquer ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Monter ", ["tab"]],
@@ -12710,6 +12765,8 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Pas encore lue",
+  "99fe6ef5b7d8906f": ["Lue il y a ", ["time"]],
   "5d3da5cb08b16c80": ["Impossible de charger la sortie : ", ["error"]],
   "e9f53146af220eef": "Se connecter pour interagir",
   "46825d7858411a48": [["label"], " n’est pas accessible depuis cet appareil"],
@@ -13056,6 +13113,38 @@
   "5576fbfe6ee82d77": "Chargement des fils…",
   "234faf7d865dd9e7": "Impossible de rechercher dans les messages des fils",
   "de4527462589ccca": ["Aucun fil dans ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Demandes de modification",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " ouverte"],
+        "other": [["open"], " ouvertes"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " associée"],
+        "other": [["linked"], " associées"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "Impossible d’actualiser.",
+  "6e1d3d2b5e3d9495": "Certains résultats n’ont pas pu être actualisés.",
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
   "5d10a3131a8d5949": "Automatisation",
   "022c99ada8671b50": "Retirer sans pouvoir annuler ?",
@@ -15024,6 +15113,15 @@
   "03f87597b7c94633": "Déplacer vers…",
   "151baa0070a01896": "Attendez la fin du tour",
   "c1e4445bd9ff0bbf": "Attendez la fin de ses sous-agents",
+  "33d36718d2b1cd42": "Inconnu",
+  "eb25e783391a191f": "CI en échec",
+  "4fd25d0be0915f38": "CI réussie",
+  "a7d2f9201cdc53fe": "CI en cours",
+  "3eb1ab9a8d4e02b0": "Conflit",
+  "4ee612eabb27f627": ["Pull requests : ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], " : conflit"],
+  "f49ee0a3e24b6381": [["name"], " : CI en échec"],
   "48d13bc9ce37be5e": "Actions du fil",
   "923f23c203c37117": "Tâches",
   "31f3e26db7dcb1b2": "Tâches et documents",
@@ -15670,5 +15768,7 @@
   "f1d4ff69c36c28e2": "Mettez à jour Nostreka AI sur cet ordinateur pour voir toutes les limites.",
   "6e109210f54cbee7": "Aucun relevé",
   "4b8560b4d78dbb4a": [["remaining"], " % restant"],
-  "b8e5660e06e9dc86": ["Réinitialisation ", ["time"]]
+  "b8e5660e06e9dc86": ["Réinitialisation ", ["time"]],
+  "e6ae0a349f79d84d": "Tous les ordinateurs gérés",
+  "cc23b0d6baad3c73": "Estimation aux tarifs de l’API. Ce n’est pas votre facture."
 }

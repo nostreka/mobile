@@ -27,6 +27,7 @@ export interface PageHolder {
   readonly controller: "agent" | "you" | "another-viewer" | "unclaimed";
   readonly generation: number;
   readonly private?: boolean | undefined;
+  readonly origin?: string;
   /** The request that the last hand-back answered, or null. Missing from an older Browser. */
   readonly returned?: string | null | undefined;
 }

@@ -2,7 +2,7 @@ import {
   AuthProvidersManageScope,
   AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
-  EnvironmentId,
+  type EnvironmentId,
   type UsageAccessRequest,
   type UsageProviderKind,
   type UsageSummary,
@@ -22,6 +22,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
+import { managedUsageRow, readManagedUsage } from "./managedUsage";
+import { nostrekaConnectSession, type ManagedComputer } from "../nostreka/connectSession";
 import { useComputerRead } from "../nostreka/useConnectSession";
 import type { ComputerManagement } from "../nostreka/computerManagement";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
@@ -141,6 +143,7 @@ export function useUsage(
   /** Off, it lists the environments without loading their usage. */
   load = true,
   computer?: UsageComputer,
+  others: readonly ManagedComputer[] = [],
 ): UsageView {
   const windowKey = useMemo(
     () =>
@@ -168,10 +171,35 @@ export function useUsage(
     load && !computer ? usageByWindowAtom(windowKey) : usageEnvironmentsAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
   );
+  const panel = load ? computer?.panel : undefined;
   const managed = useComputerRead(
-    load ? computer?.panel : undefined,
-    async () => computer?.panel.request("server.getUsageSummary", input),
+    panel,
+    async () => panel?.request("server.getUsageSummary", { ...input, awaitRefresh: true }),
     windowKey,
+  );
+  const additional = useComputerRead<ReturnType<typeof managedUsageRow>[]>(
+    panel,
+    (signal, publish) =>
+      readManagedUsage(
+        others,
+        async (hostId, routeId) => {
+          if (!routeId) throw new Error("Access ended.");
+          const controller = new AbortController();
+          const release = () => controller.abort();
+          signal.addEventListener("abort", release, { once: true });
+          return nostrekaConnectSession
+            .openManagement(hostId, routeId, controller.signal)
+            .then((client) =>
+              client.request("server.getUsageSummary", { ...input, awaitRefresh: true }),
+            )
+            .finally(() => {
+              signal.removeEventListener("abort", release);
+              release();
+            });
+        },
+        publish,
+      ),
+    JSON.stringify([windowKey, others]),
   );
   const localEnvironments = useMemo(
     () =>
@@ -184,17 +212,16 @@ export function useUsage(
   );
   const environments: readonly EnvironmentUsageStatus[] = computer
     ? [
-        {
-          environmentId: EnvironmentId.make(computer.hostId),
-          label: computer.name,
-          isPending: !managed.data && !managed.failed,
-          isConnected: computer.panel.active,
-          canReadDiagnostics: true,
-          error: managed.failed ? messages(msg("This computer could not report usage.")) : null,
-          accessRequests: managed.data?.accessRequests ?? [],
-          summary: managed.data ?? null,
-        },
-      ]
+        managedUsageRow({ ...computer, status: "online" }, managed.failed ? null : managed.data),
+        ...(additional.data ?? []),
+      ].map((row) => ({
+        ...row,
+        error: !row.isConnected
+          ? messages(msg("Offline"))
+          : row.summary || row.isPending
+            ? null
+            : messages(msg("This computer could not report usage.")),
+      }))
     : localEnvironments;
   const selectedEnvironments = useMemo(
     () =>
@@ -254,6 +281,11 @@ export function useUsage(
     selectedEnvironments,
     isPending: answeredCount === 0 && stillReporting > 0,
     isPartial: answeredCount > 0 && stillReporting > 0,
-    refresh: computer ? async () => managed.reload() : refresh,
+    refresh: computer
+      ? async () => {
+          managed.reload();
+          additional.reload();
+        }
+      : refresh,
   };
 }

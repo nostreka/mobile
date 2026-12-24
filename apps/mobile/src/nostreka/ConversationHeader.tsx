@@ -105,12 +105,15 @@ export function ConversationHeader({
   subtitle,
   tools,
   menu,
+  pullRequests,
   onBack,
 }: {
   title?: string;
   subtitle?: string;
   tools?: ReactNode;
   menu?: ReactNode;
+  /** Takes a line of its own under the title. */
+  pullRequests?: ReactNode;
   onBack?: () => void;
 }) {
   const mode = use(ConversationContext)!;
@@ -221,6 +224,7 @@ export function ConversationHeader({
           ))}
         </View>
         {menu}
+        {pullRequests}
       </Landscape>
     </>
   );

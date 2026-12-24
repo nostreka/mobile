@@ -28,17 +28,19 @@ export function observePullRequestSummary(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
   summary: PullRequestSummary,
+  /** The link that was asked about, for a host whose URLs the phone can't read. */
+  asked?: Pick<ThreadPullRequestLink, "host" | "repository" | "number">,
 ): void {
-  const link = sourceControlClients.parseChangeRequestUrl(summary.url)?.link;
+  const link = asked ?? sourceControlClients.parseChangeRequestUrl(summary.url)?.link;
   if (link === undefined) return;
   const key = observationKey(environmentId, link);
-  const { state, isDraft, title, updatedAt } = summary;
+  const answer = { ...summary, observedAt: summary.observedAt ?? Date.now() };
   registry.update(pullRequestObservationsAtom, (current) => {
     const previous = current.get(key);
     // A late answer read before a merge must not reopen it.
-    return previous !== undefined && comparePullRequestSummaries(previous, summary) < 0
+    return previous !== undefined && comparePullRequestSummaries(previous, answer) < 0
       ? current
-      : rememberBounded(current, key, { state, isDraft, title, updatedAt }, MAX_OBSERVATIONS);
+      : rememberBounded(current, key, answer, MAX_OBSERVATIONS);
   });
 }
 

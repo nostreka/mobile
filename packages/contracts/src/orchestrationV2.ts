@@ -2745,6 +2745,8 @@ export type OrchestrationV2LatestVisibleMessageSummary =
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
+  /** Whose thread this is on a shared computer; null or absent is the computer's owner. */
+  ownerSubject: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   projectId: OrchestrationV2AppThread.fields.projectId,
   workspaceRoot: OrchestrationV2AppThread.fields.workspaceRoot,
   title: Schema.String,
@@ -2843,6 +2845,7 @@ export type OrchestrationV2ThreadShell = typeof OrchestrationV2ThreadShell.Type;
 export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   createdBy: Schema.optionalKey(OrchestrationV2ThreadShell.fields.createdBy),
   creationSource: Schema.optionalKey(OrchestrationV2ThreadShell.fields.creationSource),
+  ownerSubject: OrchestrationV2ThreadShell.fields.ownerSubject,
   projectId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.projectId),
   workspaceRoot: OrchestrationV2ThreadShell.fields.workspaceRoot,
   title: Schema.optionalKey(OrchestrationV2ThreadShell.fields.title),

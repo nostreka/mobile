@@ -326,6 +326,41 @@ function accountKeyResolver(reports: Iterable<AccountReport>) {
   };
 }
 
+export function providerLimitWindows(
+  row: Pick<ServerProvider, "driver" | "instanceId" | "usageLimits" | "auth">,
+  providers: readonly ServerProvider[],
+  sources: UsageLimitSourceSnapshots,
+  now: number,
+) {
+  const current = (limits?: ServerProviderUsageLimits) =>
+    !limits || limits.unavailable || limits.needsUsageAccess
+      ? []
+      : limits.windows.filter((w) => !staleLimit(limits.checkedAt, w.resetsAt, now));
+  if (row.auth.status === "unauthenticated") return [];
+  const direct = current(row.usageLimits);
+  if (direct.length || row.auth.status !== "authenticated") return direct;
+  // Managed rows omit identity. Only the same computer's live provider can identify a hub account.
+  const enabled = providers.filter((p) => p.enabled);
+  const native = enabled.find(
+    (p) =>
+      p.instanceId === row.instanceId &&
+      p.driver === row.driver &&
+      p.auth.status === "authenticated",
+  );
+  if (!native) return [];
+  const accounts = sources.flatMap((source) => source.accounts);
+  const resolve = accountKeyResolver([...enabled.map(nativeReport), ...accounts]);
+  const key = resolve(nativeReport(native));
+  if (!key) return [];
+  for (const account of accounts
+    .filter((a) => resolve(a) === key)
+    .sort((a, b) => Date.parse(b.usageLimits.checkedAt) - Date.parse(a.usageLimits.checkedAt))) {
+    const windows = current(account.usageLimits);
+    if (windows.length) return windows;
+  }
+  return [];
+}
+
 const hubAccountName = (account: { readonly id: string }) => account.id.replace(/\.json$/i, "");
 
 function limitAccountKeyResolver(presentations: LimitPresentations) {

@@ -1185,6 +1185,13 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         );
         expect(panel.active).toBe(true);
         expect(panel.criticalUntil).toBe(0);
+        yield* Effect.promise(async () => {
+          const limits = new AbortController();
+          const pushed = await session.openManagement(manage.host, manage.id, limits.signal);
+          expect(pushed).toBe(panel);
+          limits.abort();
+        });
+        expect(panel.active).toBe(true);
         // Transient control disconnect (4000) must NOT wipe profile
         controlOptions?.onlost?.(4000, {} as ConnectControlLike);
         yield* Effect.promise(() =>

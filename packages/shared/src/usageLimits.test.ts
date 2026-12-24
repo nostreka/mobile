@@ -15,6 +15,7 @@ import {
   withUsageLimitsCommands,
   collectHttpQuotaSources,
   collectLimitAccounts,
+  providerLimitWindows,
   staleLimit,
   collectLimitPools,
   elapsedShare,
@@ -256,6 +257,49 @@ describe("pools", () => {
     checkedAt,
   };
   const laptop = { entry: { target: { label: "Laptop" } } };
+
+  it("only replaces stale provider limits with a current report for the signed-in workspace", () => {
+    const native = provider({
+      auth: { status: "authenticated", email: "A@example.org" },
+      usageLimits: { checkedAt, windows: [window] },
+    });
+    const row = { ...native, auth: { status: "authenticated" as const } };
+    const account = {
+      driver: native.driver,
+      id: "a",
+      email: "a@example.org",
+      workspaceId: "work",
+      usageLimits: {
+        checkedAt: "2026-09-03T12:00:00.000Z",
+        windows: [{ ...window, usedPercent: 81 }],
+      },
+    };
+    const hub = {
+      ...source,
+      accounts: [
+        account,
+        {
+          ...account,
+          id: "b",
+          email: "b@example.org",
+          usageLimits: { ...account.usageLimits, windows: [{ ...window, usedPercent: 95 }] },
+        },
+      ],
+    };
+    expect(providerLimitWindows(row, [native], [hub], now)).toEqual(account.usageLimits.windows);
+    expect(
+      providerLimitWindows({ ...row, auth: { status: "unauthenticated" } }, [native], [hub], now),
+    ).toEqual([]);
+    expect(providerLimitWindows(row, [], [hub], now)).toEqual([]);
+    expect(
+      providerLimitWindows(
+        row,
+        [native],
+        [{ ...hub, accounts: [account, { ...account, workspaceId: "other" }] }],
+        now,
+      ),
+    ).toEqual([]);
+  });
 
   it("prefers a current hub report across hosts without reviving an hour-old reading", () => {
     const native = provider({

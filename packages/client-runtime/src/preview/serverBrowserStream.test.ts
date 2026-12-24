@@ -203,6 +203,28 @@ describe("preview stream control", () => {
     client.stop();
   });
 
+  it("keeps a private Browser site on the device in control", () => {
+    const { client, socket, onControl } = connect();
+    for (const controller of ["you", "another-viewer", "agent"]) {
+      socket.message(
+        JSON.stringify({
+          type: "control",
+          ...agent,
+          remoteBrowser: true,
+          controller,
+          private: true,
+          origin: "https://example.org",
+        }),
+      );
+      expect(onControl).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          origin: controller === "you" ? "https://example.org" : "",
+        }),
+      );
+    }
+    client.stop();
+  });
+
   it("tells a Browser that names no request from one that is too old to say", () => {
     const { client, socket, onControl } = connect();
     for (const more of [{}, { returns: true }, { returns: true, returned: "page:1" }])
