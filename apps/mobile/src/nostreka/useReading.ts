@@ -102,7 +102,7 @@ export function useThreadSpaces() {
     // A thread that may be in a private Space by now keeps its title to itself.
     isPrivate: (environmentId: string, threadId: string) => {
       const key = placementKey(environmentId, threadId);
-      return masked.has(key) || unplaced.has(key);
+      return masked.has(key);
     },
   };
 }

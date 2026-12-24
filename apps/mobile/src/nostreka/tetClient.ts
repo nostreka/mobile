@@ -296,7 +296,7 @@ export interface NostrekaTetSnapshot {
   readonly helperThreads: ReadonlyArray<TetThreadRef>;
   /** Threads of private Spaces, saved so their titles never show before the first catalog. */
   readonly privateThreads: ReadonlyArray<TetThreadRef>;
-  /** Threads known to have left their Space, until a newer catalog says where they are. */
+  /** Threads that left their Space, until a newer catalog places them. Private and closed so far. */
   readonly unplacedThreads: ReadonlyArray<TetThreadRef>;
   /** Threads whose messages leave the person's own rules out; saved for sending without Tet. */
   readonly isolatedThreads: ReadonlyArray<TetThreadRef>;
@@ -731,9 +731,13 @@ function storedThreads(value: unknown) {
   };
 }
 
-function storedClosedThreads(value: unknown) {
-  const { closed } = (value ?? {}) as { readonly closed?: unknown };
-  if (typeof closed !== "object" || closed === null) return {};
+/** Closed threads by home. A copy from before they were kept by home belongs to no known one. */
+function storedClosedThreads(
+  value: unknown,
+): Readonly<Record<string, ReadonlyArray<TetThreadRef>>> {
+  const { closed, isolated } = (value ?? {}) as Record<string, unknown>;
+  if (typeof closed !== "object" || closed === null)
+    return Array.isArray(isolated) ? { [UNKNOWN_HOME]: threadRefs(isolated) } : {};
   return Object.fromEntries(Object.entries(closed).map(([home, refs]) => [home, threadRefs(refs)]));
 }
 
@@ -744,6 +748,19 @@ function storedPage(value: unknown) {
   };
   if (version !== 1 || !Array.isArray(page?.messages) || !Array.isArray(page.requests)) return null;
   return { page, matters: matters ?? [], eventFiles: eventFiles ?? {} };
+}
+
+const UNKNOWN_HOME = "";
+type ThreadPlaces = Pick<
+  NostrekaTetSnapshot,
+  "helperThreads" | "privateThreads" | "isolatedThreads"
+>;
+const NO_PLACES: ThreadPlaces = { helperThreads: [], privateThreads: [], isolatedThreads: [] };
+
+/** A thread's place that a catalog asked for earlier does not know: null once it left its Space. */
+interface NewerPlace {
+  readonly ref: TetThreadRef;
+  readonly spaceId: string | null;
 }
 
 function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignments" | "spaces">) {
@@ -764,12 +781,10 @@ function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignm
   return { helperThreads, privateThreads, isolatedThreads };
 }
 
+const isSameThread = (left: TetThreadRef, right: TetThreadRef) =>
+  left.environmentId === right.environmentId && left.threadId === right.threadId;
 const sameThreads = (left: ReadonlyArray<TetThreadRef>, right: ReadonlyArray<TetThreadRef>) =>
-  left.length === right.length &&
-  left.every(
-    (ref, index) =>
-      ref.environmentId === right[index]!.environmentId && ref.threadId === right[index]!.threadId,
-  );
+  left.length === right.length && left.every((ref, index) => isSameThread(ref, right[index]!));
 
 /** For render: filter with the snapshot's `contactThreads`, not the client singleton. */
 export function isTetContactThreadIn(
@@ -940,7 +955,17 @@ export class NostrekaTetClient {
   #background = false;
   // Bumped by sign-out: answers from before it must not restore what it removed.
   #generation = 0;
-  #liveContactThreads = false;
+  /** Where the last catalog, or the copy saved from it, put each thread. */
+  #places: ThreadPlaces = NO_PLACES;
+  #newerPlaces: ReadonlyArray<NewerPlace> = [];
+  /** By home, the threads it last had in a closed Space. IDs only, so they outlast a sign-out. */
+  #closedThreads: Readonly<Record<string, ReadonlyArray<TetThreadRef>>> = {};
+  /** Whether this phone lost its access to Tet, or never had any. Not while it only reconnects. */
+  #accessEnded = false;
+  #placesKnown = false;
+  #contactKnown = false;
+  #threadsRead = false;
+  #threadsUnsaved = false;
   readonly #draftStorage: SandboxJsonStore;
   readonly #files: TetDraftFiles;
   readonly #pageStorage: SandboxJsonStore;
@@ -950,9 +975,6 @@ export class NostrekaTetClient {
   #draftsReady = false;
   #draftResets = 0;
   #draftSession = 0;
-  #grantRemoved = false;
-  /** By home, the threads it last had in a closed Space. They stay closed when its access ends. */
-  #closedThreads: Readonly<Record<string, ReadonlyArray<TetThreadRef>>> = {};
   #catalogRun: AbortController | null = null;
   #refreshWork: (() => void) | null = null;
   #retryContact: (() => void) | null = null;
@@ -996,39 +1018,45 @@ export class NostrekaTetClient {
     return isTetContactThreadIn(this.#snapshot.contactThreads, environmentId, threadId);
   }
 
-  /** Whether a new thread meant for this Space may leave. It waits until the home has answered. */
-  spaceState(spaceId: string): "known" | "waiting" | "gone" {
-    if (spaceId === "personal") return "known";
-    const { catalog } = this.getSnapshot();
-    if (catalog) return catalog.spaces.some(({ id }) => id === spaceId) ? "known" : "gone";
-    return this.#accessEnded() ? "gone" : "waiting";
-  }
-
   /**
-   * Whether a thread takes no messages: a home had it in a closed Space, and none is left to say
-   * otherwise. While a home is only offline, its saved rules go along with the message instead.
+   * Whether a thread's message may leave now, and with which rules. "closed" leaves the person's own
+   * out. A home that is only offline keeps its last word; without any, what one had in a closed Space
+   * is refused. `meant` is a new thread's Space, which must still be there.
    */
-  refusesMessages(environmentId: string, threadId: string): boolean {
-    return (
-      this.#accessEnded() &&
-      [this.#snapshot.isolatedThreads, ...Object.values(this.#closedThreads)].some((threads) =>
-        isTetContactThreadIn(threads, environmentId, threadId),
-      )
-    );
+  messageRules(
+    thread: TetThreadRef,
+    meant = "personal",
+  ): "refused" | "waiting" | "closed" | "open" {
+    const { catalog, isolatedThreads } = this.getSnapshot();
+    const isIn = (threads: ReadonlyArray<TetThreadRef>) =>
+      isTetContactThreadIn(threads, thread.environmentId, thread.threadId);
+    const closed = isIn(isolatedThreads);
+    if (this.#accessEnded && (closed || Object.values(this.#closedThreads).some(isIn)))
+      return "refused";
+    if (meant !== "personal") {
+      if (!catalog) return this.#accessEnded ? "refused" : "waiting";
+      const space = catalog.spaces.find(({ id }) => id === meant);
+      if (!space) return "refused";
+      if (space.archived || space.seesOthers === false) return "closed";
+    }
+    return closed ? "closed" : "open";
   }
 
-  #accessEnded() {
-    const { phase, tetGrant } = this.#session.getSnapshot();
-    return tetGrant === null && ["connected", "signed-out", "revoked"].includes(phase);
+  #home = () => this.#session.getSnapshot().tetGrant?.hostId;
+
+  async #reserve<T extends TetSeszatRef>(spaceId: string, params: Record<string, unknown>) {
+    const generation = this.#generation;
+    const home = this.#home();
+    const answer = await this.call<T>("reserve", spaceId, params);
+    // Only the home that answered knows the Space, so without it the thread must not start.
+    if (generation !== this.#generation || !home || home !== this.#home())
+      throw new TetCallError({ status: 401, message: "Access ended." });
+    return answer;
   }
 
   /** Gives a thread that is about to start its Space, and the ID it must use. */
   async reserveThread(environmentId: string, spaceId: string) {
-    const generation = this.#generation;
-    const { threadId } = await this.call<TetSeszatRef>("reserve", spaceId, { environmentId });
-    // Without access nothing here knows the Space's rules any more, so its message must not leave.
-    if (generation !== this.#generation || this.#snapshot.grant === "none")
-      throw new TetCallError({ status: 401, message: "Access ended." });
+    const { threadId } = await this.#reserve(spaceId, { environmentId });
     this.#place({ environmentId, threadId }, spaceId);
     return threadId;
   }
@@ -1038,6 +1066,8 @@ export class NostrekaTetClient {
    * Null for Personal, where the phone picks the ID itself. Throws when nobody confirms the Space.
    */
   async reserveBeside(source: TetThreadRef): Promise<string | null> {
+    if (this.messageRules(source) === "refused")
+      throw new TetCallError({ status: 401, message: "Access ended." });
     const spaceId = this.#lastSpace(source);
     if (spaceId === null) throw new TetCallError({ status: null, message: "Tet is offline." });
     if (spaceId === "personal") return null;
@@ -1048,27 +1078,26 @@ export class NostrekaTetClient {
   }
 
   /** A thread's Space by the last word of the home, or null while only the home could tell. */
-  #lastSpace({ environmentId, threadId }: TetThreadRef) {
-    const { catalog, contactThreadsReady, placementReady, unplacedThreads } = this.#snapshot;
-    const isIt = (ref: TetThreadRef) =>
-      ref.environmentId === environmentId && ref.threadId === threadId;
-    if (unplacedThreads.some(isIt)) return null;
+  #lastSpace(thread: TetThreadRef) {
+    const newer = this.#newerPlaces.find(({ ref }) => isSameThread(ref, thread));
+    if (newer) return newer.spaceId;
+    const { catalog, contactThreadsReady, placementReady } = this.#snapshot;
     if (catalog?.assignments)
-      return catalog.assignments.find(({ ref }) => isIt(ref))?.spaceId ?? "personal";
+      return (
+        catalog.assignments.find(({ ref }) => isSameThread(ref, thread))?.spaceId ?? "personal"
+      );
     // A phone that never had Tet has no saved places either, also while it reconnects.
-    const neverHadTet =
-      this.#session.getSnapshot().tetGrant === null && contactThreadsReady && !placementReady;
-    return this.#accessEnded() || neverHadTet ? "personal" : null;
+    const neverHadTet = !this.#home() && contactThreadsReady && !placementReady;
+    return this.#accessEnded || neverHadTet ? "personal" : null;
   }
 
   /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */
   async reserveHandoff(spaceId: string, environmentId: string, handoffFrom: TetThreadRef) {
-    const generation = this.#generation;
-    const { threadId, handoffId, excludePersonalGuidance } = await this.call<
+    const { threadId, handoffId, excludePersonalGuidance } = await this.#reserve<
       TetSeszatRef & { readonly handoffId?: string; readonly excludePersonalGuidance?: true }
-    >("reserve", spaceId, { environmentId, handoffFrom });
+    >(spaceId, { environmentId, handoffFrom });
     if (!handoffId) return null;
-    if (generation === this.#generation) this.#place({ environmentId, threadId }, spaceId);
+    this.#place({ environmentId, threadId }, spaceId);
     return { environmentId, threadId, handoffId, handoffFrom, excludePersonalGuidance };
   }
 
@@ -1077,19 +1106,13 @@ export class NostrekaTetClient {
     return this.call("finishHandoff", "personal", params);
   }
 
-  #place(ref: TetThreadRef, spaceId: string) {
-    // The first message can leave before the home's catalog names this thread.
-    const { catalog, contactThreads, helperThreads, privateThreads, isolatedThreads } =
-      this.#snapshot;
-    const placed = threadPlacement({
-      spaces: catalog?.spaces ?? [],
-      assignments: [{ ref, spaceId }],
-    });
-    this.#setThreads(contactThreads, {
-      helperThreads,
-      privateThreads: [...privateThreads, ...placed.privateThreads],
-      isolatedThreads: [...isolatedThreads, ...placed.isolatedThreads],
-    });
+  /** Holds until a catalog that was asked for after it. */
+  #place(ref: TetThreadRef, spaceId: string | null) {
+    this.#newerPlaces = [
+      ...this.#newerPlaces.filter((place) => !isSameThread(place.ref, ref)),
+      { ref, spaceId },
+    ];
+    this.#publishThreads();
   }
 
   /** Resolves once the saved exclusions are read, so nothing leaves before they apply. */
@@ -1452,16 +1475,22 @@ export class NostrekaTetClient {
 
   async refreshCatalog(signal?: AbortSignal): Promise<TetCatalog> {
     const generation = this.#generation;
-    const home = this.#session.getSnapshot().tetGrant?.hostId;
-    const { unplacedThreads: asked } = this.#snapshot;
+    const home = this.#home();
+    const asked = this.#newerPlaces;
     const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal, false);
-    if (generation !== this.#generation) return catalog;
-    if (home !== this.#session.getSnapshot().tetGrant?.hostId) return catalog;
+    if (generation !== this.#generation || home !== this.#home()) return catalog;
     const contact = threadRef(catalog.contact);
-    // This answer may be older than a thread that got lost while it was on its way.
-    const unplacedThreads = this.#snapshot.unplacedThreads.filter((ref) => !asked.includes(ref));
-    this.#update({ catalog, placementReady: true, unplacedThreads });
-    this.#setThreads(contact === null ? [] : [contact], threadPlacement(catalog));
+    this.#places = threadPlacement(catalog);
+    this.#newerPlaces = this.#newerPlaces.filter((place) => !asked.includes(place));
+    const { [UNKNOWN_HOME]: _, ...closed } = this.#closedThreads;
+    this.#closedThreads = closed;
+    this.#placesKnown = true;
+    this.#contactKnown = true;
+    this.#publishThreads({
+      catalog,
+      placementReady: true,
+      contactThreads: contact === null ? [] : [contact],
+    });
     return catalog;
   }
 
@@ -1560,7 +1589,7 @@ export class NostrekaTetClient {
             through = first;
             older = false;
             const contact = threadRef(page.ref);
-            this.#setThreads(contact === null ? [] : [contact]);
+            this.#publishContact(contact === null ? [] : [contact]);
             const previous = this.#snapshot.contact;
             const same = previous.page?.ref?.threadId === contact?.threadId;
             this.#updateContact({
@@ -1671,7 +1700,7 @@ export class NostrekaTetClient {
       signal,
     );
     const contact = threadRef(result.ref);
-    if (generation === this.#generation && contact !== null) this.#setThreads([contact]);
+    if (generation === this.#generation && contact !== null) this.#publishContact([contact]);
     return result;
   }
 
@@ -1796,6 +1825,7 @@ export class NostrekaTetClient {
    */
   async previewMove({ environmentId, threadId }: TetThreadRef, from: string, to: string) {
     const ref = { source: "seszat", environmentId, threadId };
+    const lost = this.#watchPlace({ environmentId, threadId });
     try {
       return await this.call<{
         readonly readers: readonly string[];
@@ -1803,7 +1833,7 @@ export class NostrekaTetClient {
         readonly preview: string;
       }>("previewMove", from, { ref, to });
     } catch (error) {
-      if (isThreadElsewhere(error)) this.#unplace({ environmentId, threadId });
+      if (isThreadElsewhere(error)) lost();
       throw error;
     }
   }
@@ -1815,22 +1845,34 @@ export class NostrekaTetClient {
     preview: string,
   ) {
     const ref = { source: "seszat", environmentId, threadId };
+    const lost = this.#watchPlace({ environmentId, threadId });
     try {
       await this.call("move", from, { ref, to, preview });
     } catch (error) {
-      if (isThreadElsewhere(error) || isTetOutage(error))
-        this.#unplace({ environmentId, threadId });
+      if (isThreadElsewhere(error) || isTetOutage(error)) lost();
       throw error;
     }
     // Lists hide a private Space's titles by the catalog, so it must follow at once.
-    await this.refreshCatalog().catch(() => this.#unplace({ environmentId, threadId }));
+    await this.refreshCatalog().catch(lost);
   }
 
-  /** Keeps a thread out of the Space it has left, and reads where it is now. */
-  #unplace(ref: TetThreadRef) {
-    this.#update({ unplacedThreads: [...this.#snapshot.unplacedThreads, ref] });
-    this.#setThreads(this.#snapshot.contactThreads);
-    void this.refreshCatalog().catch(() => undefined);
+  /**
+   * For a call that can leave a thread's place in doubt. What it returns keeps the thread out of the
+   * Space it left and reads where it is now. The home asked may be gone by then, and stays strict.
+   */
+  #watchPlace(ref: TetThreadRef) {
+    const generation = this.#generation;
+    const home = this.#home();
+    return () => {
+      if (home && home !== this.#home())
+        this.#closedThreads = {
+          ...this.#closedThreads,
+          [home]: [...(this.#closedThreads[home] ?? []), ref],
+        };
+      if (generation !== this.#generation) return this.#saveThreads();
+      this.#place(ref, null);
+      void this.refreshCatalog().catch(() => undefined);
+    };
   }
 
   task(spaceId: string, issue: string, signal: AbortSignal) {
@@ -1880,9 +1922,9 @@ export class NostrekaTetClient {
     const grant =
       session.tetGrant === null ? "none" : session.tetGrant.online ? "online" : "offline";
     const previous = this.#snapshot.grant;
-    if (grant !== "none") this.#grantRemoved = false;
-    if (grant === "none" && !this.#grantRemoved && session.phase === "connected") {
-      this.#grantRemoved = true;
+    if (grant !== "none") this.#endAccess(false);
+    if (grant === "none" && !this.#accessEnded && session.phase === "connected") {
+      this.#endAccess(true);
       this.#stopFollow?.();
       this.#clearDrafts();
       this.#forgetPage();
@@ -1954,7 +1996,7 @@ export class NostrekaTetClient {
     const generation = this.#generation;
     const saved = storedPage(await this.#pageStorage.load().catch(() => null));
     const { contact } = this.#snapshot;
-    if (!saved || generation !== this.#generation || this.#grantRemoved) return;
+    if (!saved || generation !== this.#generation || this.#accessEnded) return;
     if (contact.page || contact.status === "denied") return;
     this.#savedPage = saved.page;
     this.#updateContact({ ...contact, spaceId: "personal", ...saved });
@@ -1987,97 +2029,113 @@ export class NostrekaTetClient {
   async #loadContactThreads(): Promise<void> {
     const generation = this.#generation;
     const saved = await this.#storage.load().catch(() => null);
-    if (generation !== this.#generation) return;
     this.#closedThreads = { ...storedClosedThreads(saved), ...this.#closedThreads };
-    if (this.#liveContactThreads) return this.#saveThreads();
-    this.#update({ ...storedThreads(saved), contactThreadsReady: true });
+    const { ended } = (saved ?? {}) as { readonly ended?: unknown };
+    if (ended === true && !this.#home()) this.#accessEnded = true;
+    this.#threadsRead = true;
+    const stored = generation === this.#generation ? storedThreads(saved) : null;
+    if (stored && !this.#placesKnown) {
+      const { contactThreads, placementReady, ...places } = stored;
+      this.#places = places;
+      this.#placesKnown = placementReady;
+      this.#publishThreads({ placementReady, ...(this.#contactKnown ? {} : { contactThreads }) });
+      this.#contactKnown = true;
+    } else this.#update({ contactThreadsReady: true });
+    if (this.#threadsUnsaved) this.#saveThreads();
   }
 
-  #setThreads(
-    contactThreads: ReadonlyArray<TetThreadRef>,
-    {
-      helperThreads,
-      privateThreads,
-      isolatedThreads,
-    }: Pick<
-      NostrekaTetSnapshot,
-      "helperThreads" | "privateThreads" | "isolatedThreads"
-    > = this.#snapshot,
-  ): void {
-    const wasLive = this.#liveContactThreads;
-    this.#liveContactThreads = true;
+  #publishContact(contactThreads: ReadonlyArray<TetThreadRef>) {
+    this.#contactKnown = true;
+    this.#publishThreads({ contactThreads });
+  }
+
+  #endAccess(ended: boolean) {
+    if (ended === this.#accessEnded) return;
+    this.#accessEnded = ended;
+    this.#saveThreads();
+  }
+
+  /** Brings the lists that screens read, and the saved copy, up to the places known now. */
+  #publishThreads({
+    contactThreads,
+    ...patch
+  }: Partial<Pick<NostrekaTetSnapshot, "catalog" | "placementReady" | "contactThreads">> = {}) {
     const current = this.#snapshot;
-    const changed =
-      !sameThreads(contactThreads, current.contactThreads) ||
-      !sameThreads(helperThreads, current.helperThreads) ||
-      !sameThreads(privateThreads, current.privateThreads) ||
-      !sameThreads(isolatedThreads, current.isolatedThreads);
-    if (changed || !current.contactThreadsReady)
-      this.#update({
-        contactThreads,
-        helperThreads,
-        privateThreads,
-        isolatedThreads,
-        contactThreadsReady: true,
-      });
-    const home = this.#session.getSnapshot().tetGrant?.hostId;
-    // Nobody can say yet that a thread without a place is in an open Space.
-    const closed = [...isolatedThreads, ...this.#snapshot.unplacedThreads];
-    const closedChanged =
-      home !== undefined && !sameThreads(closed, this.#closedThreads[home] ?? []);
-    if (closedChanged) this.#closedThreads = { ...this.#closedThreads, [home]: closed };
-    // The first live answer also replaces a saved copy that has not finished loading.
-    if (changed || closedChanged || !wasLive) this.#saveThreads();
+    const newer = this.#newerPlaces;
+    const lost = newer.flatMap(({ ref, spaceId }) => (spaceId === null ? [ref] : []));
+    const placed = threadPlacement({
+      spaces: (patch.catalog ?? current.catalog)?.spaces ?? [],
+      assignments: newer.flatMap(({ ref, spaceId }) =>
+        spaceId === null ? [] : [{ ref, spaceId }],
+      ),
+    });
+    const next = {
+      contactThreads: contactThreads ?? current.contactThreads,
+      helperThreads: this.#places.helperThreads,
+      privateThreads: [...this.#places.privateThreads, ...placed.privateThreads, ...lost],
+      unplacedThreads: lost,
+      isolatedThreads: [...this.#places.isolatedThreads, ...placed.isolatedThreads, ...lost],
+    };
+    const lists = Object.keys(next) as ReadonlyArray<keyof typeof next>;
+    // A list that stayed the same keeps its identity, so nothing that reads it renders again.
+    const changed = Object.fromEntries(
+      lists.flatMap((key) => (sameThreads(next[key], current[key]) ? [] : [[key, next[key]]])),
+    );
+    if (Object.keys({ ...patch, ...changed }).length || !current.contactThreadsReady)
+      this.#update({ ...patch, ...changed, contactThreadsReady: true });
+    const home = this.#home();
+    if (home) this.#closedThreads = { ...this.#closedThreads, [home]: next.isolatedThreads };
+    this.#saveThreads();
   }
 
+  #savedThreads = "";
   #saveThreads() {
+    // What the saved copy says must not be lost to one written before it was read.
+    this.#threadsUnsaved = !this.#threadsRead;
+    if (this.#threadsUnsaved) return;
     const { contactThreads, helperThreads, privateThreads, isolatedThreads } = this.#snapshot;
     const closed = Object.entries(this.#closedThreads).filter(([, threads]) => threads.length);
-    void this.#storage
-      .save({
-        version: 1,
-        threads: contactThreads,
-        helpers: helperThreads,
-        private: privateThreads,
-        isolated: isolatedThreads,
-        ...(closed.length ? { closed: Object.fromEntries(closed) } : {}),
-      })
-      .catch(() => undefined);
+    const copy = {
+      version: 1,
+      ...(this.#contactKnown ? { threads: contactThreads } : {}),
+      ...(this.#placesKnown
+        ? { helpers: helperThreads, private: privateThreads, isolated: isolatedThreads }
+        : {}),
+      ...(closed.length ? { closed: Object.fromEntries(closed) } : {}),
+      ...(this.#accessEnded ? { ended: true } : {}),
+    };
+    const text = JSON.stringify(copy);
+    if (text === this.#savedThreads) return;
+    this.#savedThreads = text;
+    void this.#storage.save(copy).catch(() => {
+      this.#savedThreads = "";
+    });
   }
 
   #reset(): void {
     this.#generation++;
     this.#clearDrafts();
     this.#forgetPage();
-    this.#liveContactThreads = false;
-    this.#closedThreads = {};
+    this.#places = NO_PLACES;
+    this.#newerPlaces = [];
+    this.#placesKnown = false;
+    this.#contactKnown = false;
+    this.#accessEnded = true;
     this.#catalogRun?.abort();
     this.#catalogRun = null;
     this.#stopFollow?.();
-    void this.#storage.delete().catch(() => undefined);
-    const current = this.#snapshot;
-    if (
-      !current.contactThreadsReady ||
-      current.grant !== "none" ||
-      current.catalog !== null ||
-      current.contactThreads.length > 0 ||
-      current.helperThreads.length > 0 ||
-      current.privateThreads.length > 0 ||
-      current.isolatedThreads.length > 0 ||
-      current.contact !== IDLE_CONTACT
-    ) {
-      this.#update({
-        grant: "none",
-        catalog: null,
-        contactThreads: [],
-        helperThreads: [],
-        privateThreads: [],
-        unplacedThreads: [],
-        isolatedThreads: [],
-        contactThreadsReady: true,
-        contact: IDLE_CONTACT,
-      });
-    }
+    this.#update({
+      grant: "none",
+      catalog: null,
+      contactThreads: [],
+      helperThreads: [],
+      privateThreads: [],
+      unplacedThreads: [],
+      isolatedThreads: [],
+      contactThreadsReady: this.#threadsRead,
+      contact: IDLE_CONTACT,
+    });
+    this.#saveThreads();
   }
 
   #updateContact(contact: TetContactState): void {

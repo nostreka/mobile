@@ -660,7 +660,7 @@ function AssistantForkButton(props: {
         const place = source
           ? placedThread(source)
           : { environmentId: props.environmentId, threadId: sourceThreadId };
-        if (nostrekaTetClient.refusesMessages(place.environmentId, place.threadId)) {
+        if (nostrekaTetClient.messageRules(place) === "refused") {
           Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ACCESS));
           return;
         }

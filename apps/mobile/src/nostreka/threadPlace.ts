@@ -29,8 +29,7 @@ export function placedThread(thread: Placed) {
 
 /** Whether a thread takes no messages, since access to the Tet that had it in a closed Space ended. */
 export function refusesThread(thread: Placed) {
-  const { environmentId, threadId } = placedThread(thread);
-  return nostrekaTetClient.refusesMessages(environmentId, threadId);
+  return nostrekaTetClient.messageRules(placedThread(thread)) === "refused";
 }
 
 /** The ID for a thread that carries on the one at `place`: the home's, or `own` for Personal. */

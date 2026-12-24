@@ -1288,8 +1288,8 @@ export function createThreadOutboxDelivery(): {
         startFromOrigin: false,
       };
     }
-    const space = nostrekaTetClient.spaceState(creation.spaceId ?? "personal");
-    if (space !== "known") {
+    const space = nostrekaTetClient.messageRules(queuedMessage, creation.spaceId);
+    if (space === "waiting" || space === "refused") {
       // Once it has left, its thread may exist, so its text must not come back as unsent.
       if (space === "waiting" || persistedMessage.unconfirmed) return yield* retryDelivery;
       return yield* restoreQueuedMessage(

@@ -458,12 +458,12 @@ describe("queued task operation access", () => {
   });
 
   it("hands back a message to a closed Space once access to Tet has ended", async () => {
-    const refuses = vi.spyOn(nostrekaTetClient, "refusesMessages").mockReturnValue(true);
+    const refuses = vi.spyOn(nostrekaTetClient, "messageRules").mockReturnValue("refused");
     state.cleanups.push(() => refuses.mockRestore());
     setOperateGrant("secondary", true);
     await state.manager.enqueue(message({ compactBeforeSend: true }));
     await runDrain();
-    expect(refuses).toHaveBeenCalledWith("secondary", "thread");
+    expect(refuses).toHaveBeenCalledWith({ environmentId: "secondary", threadId: "thread" });
     expect(state.start).not.toHaveBeenCalled();
     expect(state.draftText).toContain("Keep this queued");
     expect(remaining()).toEqual([]);
