@@ -13,7 +13,14 @@ import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { relativeTime } from "../lib/time";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
-import { isTetContactThreadIn, type TetThreadRef, type TetWaitingItem } from "./tetClient";
+import { isProjectlessDraftKey } from "../state/new-task-draft-key";
+import type { ComposerDraft } from "../state/use-composer-drafts";
+import {
+  isTetContactThreadIn,
+  type TetSpace,
+  type TetThreadRef,
+  type TetWaitingItem,
+} from "./tetClient";
 
 export type ReadingState = "live" | "cached" | "expired";
 export function readingState(
@@ -130,6 +137,13 @@ export function timelineOfflineNotice(
     .join("\n");
 }
 
+/** Whether a thread is at work, here or on another computer. */
+export const isWorking = (
+  thread: EnvironmentThreadShell,
+  // The row names a lost connection on its own, so it must not hide the thread's state.
+  status = resolveThreadListRowStatus({ ...thread, connectionPhase: "connected" }),
+) => thread.remoteWorking === true || threadRuntimeIsActive(thread.runtime) || status === "waiting";
+
 type TimelineThread = EnvironmentThreadShell & { readonly pendingSend?: boolean };
 
 /** What a thread's row says, in the list and in search. */
@@ -145,10 +159,7 @@ export function timelineRow(
   const live = state(thread.environmentId) === "live";
   const questions = !pending && resolveThreadRequest(thread) !== null;
   // Nobody can tell whether an unreachable computer still works on it.
-  const running =
-    !pending &&
-    live &&
-    (thread.remoteWorking || threadRuntimeIsActive(thread.runtime) || status === "waiting");
+  const running = !pending && live && isWorking(thread, status);
   const fresh =
     !pending &&
     !questions &&
@@ -178,6 +189,30 @@ export function timelineRow(
   } as const;
 }
 export type TimelineRow = ReturnType<typeof timelineRow>;
+
+type RowDraft = Pick<ComposerDraft, "text" | "attachments" | "project" | "spaceId">;
+
+/** Unsent new threads for the list, or for a search in `spaceIds`, by the rules for thread rows. */
+export function draftRows<T extends RowDraft>(
+  drafts: Readonly<Record<string, T>>,
+  query: string,
+  spaceIds: readonly string[],
+  findSpace: (id: string) => Pick<TetSpace, "visibleToOthers"> | undefined,
+  owningSpaceOf: (id: string) => string,
+) {
+  return Object.entries(drafts).flatMap(([key, draft]) => {
+    if (draft.project?.projectId !== null && !isProjectlessDraftKey(key)) return [];
+    if (!draft.text.trim() && !draft.attachments.length) return [];
+    const { spaceId = "personal" } = draft;
+    if (spaceIds.length && !spaceIds.includes(owningSpaceOf(spaceId))) return [];
+    const space = findSpace(spaceId);
+    const masked = spaceId !== "personal" && (!space || space.visibleToOthers === false);
+    // A match would tell what a hidden text says.
+    if (query && (masked || !draft.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+      return [];
+    return [{ key, draft, masked }];
+  });
+}
 
 export type TimelineFilter = "all" | "new" | "running" | "questions";
 export function timeline(

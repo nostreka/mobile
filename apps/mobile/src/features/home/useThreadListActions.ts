@@ -1,9 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
-import {
-  threadRuntimeIsActive,
-  type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+import { type EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
@@ -18,6 +15,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThreadSnapshots";
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
+import { isWorking } from "../../nostreka/shell";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
@@ -150,10 +148,11 @@ function liveThread(thread: EnvironmentThreadShell): EnvironmentThreadShell {
 
 /** Withdraws the Undo of a settled thread that is active again, so it cannot reopen it later. */
 function endUndoWhenActive(
-  { environmentId, id: threadId, runtime }: EnvironmentThreadShell,
+  thread: EnvironmentThreadShell,
   claim: ReturnType<typeof ThreadUndo.begin>,
 ) {
-  const wasActive = threadRuntimeIsActive(runtime);
+  const { environmentId, id: threadId } = thread;
+  const wasActive = isWorking(thread);
   let settled = false;
   const stopWatching = appAtomRegistry.subscribe(
     environmentThreadShells.threadShellsAtom,
@@ -161,7 +160,7 @@ function endUndoWhenActive(
       const shell = shells.find(
         (row) => row.id === threadId && row.environmentId === environmentId,
       );
-      const active = threadRuntimeIsActive(shell?.runtime);
+      const active = shell !== undefined && isWorking(shell);
       const rests = shell?.settledOverride === "settled" && !active;
       if (settled ? !rests : active && !wasActive) claim.finish();
       settled ||= rests;

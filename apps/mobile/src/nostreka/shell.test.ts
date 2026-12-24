@@ -19,6 +19,7 @@ import {
   handoffArrived,
   handoffBlock,
   draftDestination,
+  draftRows,
   liveSearchHosts,
   timelineOfflineNotice,
   proWorkspace,
@@ -348,6 +349,48 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
   ]);
   // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
   expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(6);
+});
+
+it("shows a draft only in its own Space, and none of its text where titles are hidden", () => {
+  const draft = (text: string, spaceId?: string) => ({ text, attachments: [], spaceId });
+  const key = (name: string) => `new-task:projectless-${name}`;
+  const drafts = {
+    [key("own")]: draft("Shopping list"),
+    [key("garden")]: draft("Water the shopping trees", "garden-project"),
+    [key("hidden")]: draft("Secret shopping", "hidden"),
+    // Its Space is gone, or nobody has said yet what it is.
+    [key("gone")]: draft("Old shopping", "gone"),
+    [key("empty")]: draft(" ", "garden"),
+    "new-task:in-a-project": draft("Shopping in a project"),
+  };
+  const spaces: Record<string, { visibleToOthers?: boolean }> = {
+    personal: {},
+    garden: {},
+    "garden-project": {},
+    hidden: { visibleToOthers: false },
+  };
+  const rows = (query = "", spaceIds: readonly string[] = []) =>
+    draftRows(
+      drafts,
+      query,
+      spaceIds,
+      (id) => spaces[id],
+      (id) => (id === "garden-project" ? "garden" : id),
+    ).map((row) => [row.key.slice(key("").length), row.masked]);
+  expect(rows()).toEqual([
+    ["own", false],
+    ["garden", false],
+    ["hidden", true],
+    ["gone", true],
+  ]);
+  expect(rows("", ["garden"])).toEqual([["garden", false]]);
+  expect(rows("", ["personal"])).toEqual([["own", false]]);
+  expect(rows("", ["hidden"])).toEqual([["hidden", true]]);
+  // A match would tell what a hidden draft says.
+  expect(rows("shopping")).toEqual([
+    ["own", false],
+    ["garden", false],
+  ]);
 });
 
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {

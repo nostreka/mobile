@@ -37,11 +37,16 @@ import * as Dialog from "../components/ui/Dialog";
 import { useActiveNewTask } from "../state/active-new-task";
 import { useSidebarRowThreadKey } from "../features/threads/useSidebarRowThreadKey";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
-import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import { clearComposerDraft, newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
-import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
+import {
+  draftRows,
+  timelineOfflineNotice,
+  timeline,
+  visibleHostThreads,
+  type TimelineFilter,
+} from "./shell";
 import { TetAvatar } from "./TetAvatar";
 import { SpaceProjectsSheet } from "./TetProject";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
@@ -289,12 +294,7 @@ export function Timeline({
     if (next !== "search") setFilter(next);
   };
   const drafts = useAtomValue(newTaskComposerDraftsAtom);
-  const saved = Object.entries(drafts).filter(
-    ([key, draft]) =>
-      (draft.project?.projectId === null || isProjectlessDraftKey(key)) &&
-      (draft.text.trim() || draft.attachments.length) &&
-      draft.text.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-  );
+  const saved = draftRows(drafts, query, listSpaces, findSpace, owningSpaceOf);
   const deleteDraft = (key: string, title: string) =>
     void Dialog.confirm({
       title: gt`Delete draft?`,
@@ -303,8 +303,10 @@ export function Timeline({
       destructive: true,
       onConfirm: () => clearComposerDraft(key),
     });
-  const draftRows = saved.map(([key, draft]) => {
-    const title = draft.text.trim() || draft.attachments[0]?.name || gt`Draft`;
+  const draftList = saved.map(({ key, draft, masked }) => {
+    const title = masked
+      ? gt`Private draft`
+      : draft.text.trim() || draft.attachments[0]?.name || gt`Draft`;
     return (
       <Menu
         key={key}
@@ -643,7 +645,7 @@ export function Timeline({
           header={
             <>
               {banner}
-              {draftRows}
+              {draftList}
             </>
           }
           hasDrafts={saved.length > 0}
@@ -691,7 +693,7 @@ export function Timeline({
                       ) : null}
                     </View>
                   ) : null}
-                  {section === "all" || section === "search" ? draftRows : null}
+                  {section === "all" || section === "search" ? draftList : null}
                   {section === "questions" ? (
                     <>
                       {list.waiting.map((item) => (

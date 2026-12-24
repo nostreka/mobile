@@ -433,6 +433,12 @@ describe("thread action undo", () => {
     show({ settledOverride: null });
     expect(readThreadUndoNotice()).toBeNull();
     expect(state.shellListeners.size).toBe(0);
+
+    await useThreadListActions().settleThread(thread);
+    show({ settledOverride: "settled" });
+    expect(readThreadUndoNotice()?.action).toBe("Settled");
+    show({ settledOverride: "settled", remoteWorking: true });
+    expect(readThreadUndoNotice()).toBeNull();
   });
 
   it("offers no undo when the thread came back before the settle was answered", async () => {
@@ -444,6 +450,7 @@ describe("thread action undo", () => {
     const running = { ...thread.runtime!, status: "running" as const };
     for (const comeBack of [
       () => show({ runtime: running }),
+      () => show({ remoteWorking: true }),
       () => {
         show({ settledOverride: "settled" });
         show({ settledOverride: null });
