@@ -15,10 +15,8 @@ import { Pressable, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { PullRequestGlyph } from "../features/pull-requests/pullRequestGlyphs";
 import { pullRequestStatus } from "../features/pull-requests/pullRequestStatus";
-import {
-  observePullRequestSummary,
-  useReconciledThreadPullRequests,
-} from "../state/pull-request-observations";
+import { environmentPresentations } from "../state/presentation";
+import { useReconciledThreadPullRequests } from "../state/pull-request-observations";
 import { serverEnvironment } from "../state/server";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { pullRequestSummaryAtom } from "../state/use-thread-pr";
@@ -84,6 +82,9 @@ export function useRefreshPullRequests(thread: EnvironmentThreadShell | null) {
   const refresh = async (links: ReadonlyArray<ThreadPullRequestLink>, manual: boolean) => {
     if (thread === null) return;
     const { environmentId } = thread;
+    // Without a connection the query hands back its saved answer, which nobody has just read.
+    const computer = registry.get(environmentPresentations.presentationAtom(environmentId));
+    if (computer?.connection.phase !== "connected") return setFailed(true);
     setRefreshing(true);
     const answers = await Promise.all(
       links.map(async (link) => {
@@ -99,9 +100,7 @@ export function useRefreshPullRequests(thread: EnvironmentThreadShell | null) {
             number,
           },
         });
-        if (!AsyncResult.isSuccess(result)) return false;
-        observePullRequestSummary(registry, environmentId, result.value, link);
-        return true;
+        return AsyncResult.isSuccess(result);
       }),
     );
     setFailed(answers.includes(false));
