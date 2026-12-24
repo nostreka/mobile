@@ -95,6 +95,8 @@ type Preview = {
   }>;
   categories: Array<{
     kind: string;
+    bytes?: number;
+    bytesComplete?: boolean;
     counts: Record<"remove" | "keep" | "unknown", number>;
     removable: { bytes: number; bytesComplete: boolean };
   }>;

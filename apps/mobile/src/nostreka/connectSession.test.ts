@@ -569,7 +569,12 @@ it("proves one channel only and keeps reads available after the fixed provider d
   channel.send = async (message) => {
     const { id, method, proof } = message as { id: number; method: string; proof?: string };
     sent.push({ method, proof });
-    const methods = ["provider.auth.logout", "getHostSettings"];
+    const methods = [
+      "provider.auth.logout",
+      "provider.auth.subscribe",
+      "server.acceptAcpRegistryUrlAuth",
+      "getHostSettings",
+    ];
     channel.onmessage?.({
       id,
       value:
@@ -586,6 +591,15 @@ it("proves one channel only and keeps reads available after the fixed provider d
     await panel.request("provider.auth.logout", provider);
     expect(prove).toHaveBeenCalledExactlyOnceWith("nonce");
     clock.mockReturnValue(until);
+    await expect(panel.request("provider.auth.subscribe", provider)).rejects.toMatchObject({
+      code: "passphrase",
+    });
+    await expect(
+      panel.request("server.acceptAcpRegistryUrlAuth", {
+        instanceId: ProviderInstanceId.make("acpRegistry_new"),
+        elicitationId: "sign-in",
+      }),
+    ).rejects.toMatchObject({ code: "passphrase" });
     await expect(panel.request("provider.auth.logout", provider)).rejects.toMatchObject({
       code: "passphrase",
     });
