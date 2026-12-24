@@ -1925,10 +1925,6 @@ export class NostrekaTetClient {
     };
   }
 
-  task(spaceId: string, issue: string, signal: AbortSignal) {
-    return this.call<TetTask>("projectTasks", spaceId, { issue }, signal);
-  }
-
   resolveTaskProposal(spaceId: string, id: string, action: "keep" | "close") {
     return this.call<true>("resolveTaskProposal", spaceId, { id, action });
   }

@@ -14838,17 +14838,18 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": ["No se pudo cambiar: ", ["list"], ". Revisa la tarea e inténtalo de nuevo."],
+  "2210882de49ac9a9": [
     "No se pudo cambiar: ",
     ["list"],
     " y ",
     ["more"],
-    " más. Su configuración vuelve a ser la de antes."
+    " más. Revisa las tareas e inténtalo de nuevo."
   ],
-  "62243c66ad966a86": [
+  "eeea5ada8d72f6e2": [
     "No se pudo cambiar: ",
     ["list"],
-    ". La configuración vuelve a ser la de antes."
+    ". Revisa las tareas e inténtalo de nuevo."
   ],
   "a474058e8cd7f6a6": [
     [
@@ -15224,10 +15225,15 @@
   "9ce56509e80a1812": "Cerrada",
   "adbf0fb9cfceb586": "Qué probar",
   "aeb981d8559be27f": "Siguiente paso",
+  "3ad97052a46b73ce": "La tarea aún tiene subtareas abiertas.",
+  "6b274b2b04b9df1e": "La tarea cambió mientras tanto. Así está ahora.",
+  "7ecae58f46c56e54": ["Encárgate de la tarea ", ["task"]],
+  "d7f323a8fa83e873": "Un agente se encargará cuando se lo pases.",
+  "41bbb8460e92e71e": "Pasar a un agente",
   "e5a5d10245844ec4": "¿Qué falta por cambiar?",
   "2809aeaf6482b9b8": "Tu respuesta",
-  "8b813a050b12340b": "La tarea se cerró mientras tanto o aún tiene subtareas abiertas.",
-  "1690c4fa8f5c2172": "No se pudo enviar tu respuesta. El texto sigue aquí, así que puedes intentarlo de nuevo.",
+  "e8b8c27de8168fad": "No se pudo confirmar que tu respuesta se guardó. El texto sigue aquí, así que puedes intentarlo de nuevo.",
+  "f3e289f58230ca50": "No se pudo confirmar que tu respuesta se guardó. Inténtalo de nuevo.",
   "5bab7be3246f5ac8": "Guardar decisión",
   "4bea090cf6ff88f1": "Aceptar",
   "2c6bd7a994ed30ce": "Todavía no",

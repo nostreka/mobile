@@ -1,14 +1,23 @@
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { useState, useSyncExternalStore } from "react";
+import { use, useState, useSyncExternalStore } from "react";
 import { Text, TextInput, View } from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
+import { projectlessDraftKey } from "../state/new-task-draft-key";
+import {
+  getComposerDraftSnapshot,
+  setComposerDraftText,
+  updateComposerDraftSettings,
+} from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import type { landscapePalette } from "./landscapePalette";
-import { stageOf, type BoardTask, type TaskStage } from "./taskBoard";
+import { boardTaskOf, isClosed, stageOf, type BoardTask, type TaskStage } from "./taskBoard";
 import { styles } from "./TetControls";
 import { isTetConflict, nostrekaTetClient as tet } from "./tetClient";
-import { rememberTasks } from "./useTaskBoard";
+import { useOpenFromPage } from "./useOpenFromPage";
+import { LeaveSheetContext } from "./useOpenTetLink";
+import { useThreadSpaces } from "./useReading";
+import { answerDraftKey, hasAnswer, inOrder, readTask, rememberTasks } from "./useTaskBoard";
 
 type Tone = {
   [K in keyof ReturnType<typeof landscapePalette>]: ReturnType<
@@ -84,15 +93,14 @@ export function StageMark({ task, size = 13 }: { task: BoardTask; size?: number 
 export function TaskState({
   task,
   onAnswered,
-  onUnsure,
 }: {
   task: BoardTask;
-  onAnswered?: () => void;
-  /** An answer got lost, and the home may have taken it. */
-  onUnsure?: () => void;
+  onAnswered?: (task: BoardTask) => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
+  // Kept here, because the form leaves when the task turns out to be in another stage.
+  const [conflict, setConflict] = useState(false);
   const stage = stageOf(task);
   const asks = stage === "decide" || stage === "accept";
   const nextLabel =
@@ -103,6 +111,13 @@ export function TaskState({
         : gt`Next step`;
   return (
     <View style={{ gap: 10 }}>
+      {conflict ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
+          {asks && task.children?.open
+            ? gt`The task still has open subtasks.`
+            : gt`The task changed in the meantime. This is how it stands now.`}
+        </Text>
+      ) : null}
       {task.text ? (
         <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>
           {task.text}
@@ -134,12 +149,44 @@ export function TaskState({
               key={stage}
               task={task}
               accepts={stage === "accept"}
+              onConflict={setConflict}
               onAnswered={onAnswered}
-              onUnsure={onUnsure}
             />
           ) : null}
         </View>
       ) : null}
+      {stage === "answered" ? <HandOver task={task} /> : null}
+    </View>
+  );
+}
+
+/** Nothing wakes the agent that worked on the task, so the next step is right here. */
+function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const open = useOpenFromPage();
+  const leaveSheet = use(LeaveSheetContext);
+  const { findSpace, owningSpaceOf } = useThreadSpaces();
+  const start = () => {
+    // One draft for each task, so coming back to it does not leave another behind.
+    const draftId = projectlessDraftKey(`task-${uid}`);
+    if (!getComposerDraftSnapshot(draftId).text.trim()) {
+      const task = `${findSpace(project)?.kataProject ?? project}#${ref}: ${title}`;
+      setComposerDraftText(draftId, gt`Take on the task ${{ task }}`);
+      const spaceId = owningSpaceOf(project);
+      updateComposerDraftSettings(draftId, {
+        spaceId: spaceId === "personal" ? undefined : spaceId,
+      });
+    }
+    leaveSheet?.();
+    open({ name: "Thread", params: { draft: { projectless: true, draftId } } });
+  };
+  return (
+    <View style={{ gap: 8, alignItems: "flex-start" }}>
+      <Text style={{ color: colors.muted, lineHeight: 20 }}>
+        {gt`An agent takes this up when you hand it over.`}
+      </Text>
+      <Button tone="primary" label={gt`Hand to an agent`} onPress={start} />
     </View>
   );
 }
@@ -147,40 +194,49 @@ export function TaskState({
 function TaskAnswer({
   task: { project, ref },
   accepts,
+  onConflict,
   onAnswered,
-  onUnsure,
 }: {
   task: BoardTask;
   accepts: boolean;
-  onAnswered: (() => void) | undefined;
-  onUnsure: (() => void) | undefined;
+  onConflict: (conflict: boolean) => void;
+  onAnswered: ((task: BoardTask) => void) | undefined;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   // Saved with Tet's drafts, so the text outlives a lost connection and a restart.
-  const draftKey = `task/${JSON.stringify([project, ref])}`;
+  const draftKey = answerDraftKey(project, ref);
   const text = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(draftKey).text);
   const [declining, setDeclining] = useState(accepts && text !== "");
   const [sending, setSending] = useState<"accept" | "answer" | null>(null);
-  const [failed, setFailed] = useState<"conflict" | "unsent" | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const writes = !accepts || declining;
   const send = async (action: "accept" | "answer") => {
     if (sending) return;
     setSending(action);
-    setFailed(null);
+    setUnconfirmed(false);
+    onConflict(false);
     const params = { project, ref, action, ...(action === "answer" ? { text: text.trim() } : {}) };
-    const task = await tet
-      .call<BoardTask>("answerTask", project, params)
-      .catch((error: unknown) => (isTetConflict(error) ? "conflict" : "unsent"));
+    const answer = await inOrder(() => tet.call<BoardTask>("answerTask", project, params)).catch(
+      (error: unknown) => (isTetConflict(error) ? "conflict" : "unconfirmed"),
+    );
     setSending(null);
-    if (typeof task === "string") {
-      setFailed(task);
-      onUnsure?.();
+    if (typeof answer !== "string") {
+      rememberTasks([answer]);
+      // Written on while it was on its way, the text is a new one.
+      if (tet.getDraft(draftKey).text === text) tet.setText("", draftKey);
+      onAnswered?.(answer);
       return;
     }
+    if (answer === "conflict") onConflict(true);
+    else setUnconfirmed(true);
+    // The home may have taken an answer whose reply got lost, or another device changed the task.
+    const detail = await readTask(project, ref).catch(() => null);
+    const task = boardTaskOf(detail, project, ref);
+    if (!task) return;
     rememberTasks([task]);
-    tet.setText("", draftKey);
-    onAnswered?.();
+    if (answer === "unconfirmed" && (action === "accept" ? isClosed(task) : hasAnswer(task, text)))
+      onAnswered?.(task);
   };
   const label = accepts ? gt`What still needs to change?` : gt`Your answer`;
   return (
@@ -212,13 +268,11 @@ function TaskAnswer({
           ]}
         />
       ) : null}
-      {failed ? (
+      {unconfirmed ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
-          {failed === "conflict"
-            ? gt`The task was closed in the meantime or still has open subtasks.`
-            : writes
-              ? gt`Could not send your answer. Your text is still here, so you can try again.`
-              : gt`Could not send your answer. Try again.`}
+          {writes
+            ? gt`Could not confirm that your answer was saved. Your text is still here, so you can try again.`
+            : gt`Could not confirm that your answer was saved. Try again.`}
         </Text>
       ) : null}
       <View style={styles.buttons}>
@@ -238,7 +292,7 @@ function TaskAnswer({
                 disabled={sending !== null}
                 onPress={() => {
                   setDeclining(false);
-                  setFailed(null);
+                  setUnconfirmed(false);
                 }}
               />
             ) : null}
@@ -257,7 +311,7 @@ function TaskAnswer({
               label={gt({ context: "the person does not accept a finished task yet" })`Not yet`}
               disabled={sending !== null}
               onPress={() => {
-                setFailed(null);
+                setUnconfirmed(false);
                 setDeclining(true);
               }}
             />

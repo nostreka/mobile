@@ -15969,14 +15969,23 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": [
     "Nie udało się zmienić: ",
     ["list"],
-    " i ",
-    ["more"],
-    " innych. Ich ustawienia są takie jak wcześniej."
+    ". Sprawdź zadanie i spróbuj ponownie."
   ],
-  "62243c66ad966a86": ["Nie udało się zmienić: ", ["list"], ". Ustawienia są takie jak wcześniej."],
+  "2210882de49ac9a9": [
+    "Nie udało się zmienić: ",
+    ["list"],
+    " oraz jeszcze ",
+    ["more"],
+    ". Sprawdź zadania i spróbuj ponownie."
+  ],
+  "eeea5ada8d72f6e2": [
+    "Nie udało się zmienić: ",
+    ["list"],
+    ". Sprawdź zadania i spróbuj ponownie."
+  ],
   "a474058e8cd7f6a6": [
     [
       "count",
@@ -16356,10 +16365,15 @@
   "9ce56509e80a1812": "Zamknięte",
   "adbf0fb9cfceb586": "Co wypróbować",
   "aeb981d8559be27f": "Następny krok",
+  "3ad97052a46b73ce": "Zadanie ma jeszcze otwarte podzadania.",
+  "6b274b2b04b9df1e": "Zadanie zmieniło się w międzyczasie. Tak wygląda teraz.",
+  "7ecae58f46c56e54": ["Zajmij się zadaniem ", ["task"]],
+  "d7f323a8fa83e873": "Agent zajmie się tym, gdy mu to przekażesz.",
+  "41bbb8460e92e71e": "Przekaż agentowi",
   "e5a5d10245844ec4": "Co jeszcze trzeba zmienić?",
   "2809aeaf6482b9b8": "Twoja odpowiedź",
-  "8b813a050b12340b": "Zadanie zostało w międzyczasie zamknięte albo ma jeszcze otwarte podzadania.",
-  "1690c4fa8f5c2172": "Nie udało się wysłać odpowiedzi. Tekst nadal tu jest, więc możesz spróbować ponownie.",
+  "e8b8c27de8168fad": "Nie udało się potwierdzić zapisania odpowiedzi. Tekst nadal tu jest, więc możesz spróbować ponownie.",
+  "f3e289f58230ca50": "Nie udało się potwierdzić zapisania odpowiedzi. Spróbuj ponownie.",
   "5bab7be3246f5ac8": "Zapisz decyzję",
   "4bea090cf6ff88f1": "Akceptuję",
   "2c6bd7a994ed30ce": "Jeszcze nie",

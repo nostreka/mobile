@@ -14822,17 +14822,22 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": [
+    "Não foi possível alterar: ",
+    ["list"],
+    ". Confira a tarefa e tente novamente."
+  ],
+  "2210882de49ac9a9": [
     "Não foi possível alterar: ",
     ["list"],
     " e mais ",
     ["more"],
-    ". As configurações voltaram a ser as de antes."
+    ". Confira as tarefas e tente novamente."
   ],
-  "62243c66ad966a86": [
+  "eeea5ada8d72f6e2": [
     "Não foi possível alterar: ",
     ["list"],
-    ". As configurações voltaram a ser as de antes."
+    ". Confira as tarefas e tente novamente."
   ],
   "a474058e8cd7f6a6": [
     [
@@ -15200,10 +15205,15 @@
   "9ce56509e80a1812": "Fechada",
   "adbf0fb9cfceb586": "O que testar",
   "aeb981d8559be27f": "Próximo passo",
+  "3ad97052a46b73ce": "A tarefa ainda tem subtarefas abertas.",
+  "6b274b2b04b9df1e": "A tarefa mudou nesse meio-tempo. Ela está assim agora.",
+  "7ecae58f46c56e54": ["Assuma a tarefa ", ["task"]],
+  "d7f323a8fa83e873": "Um agente assume isso quando você passar a tarefa.",
+  "41bbb8460e92e71e": "Passar para um agente",
   "e5a5d10245844ec4": "O que ainda precisa mudar?",
   "2809aeaf6482b9b8": "Sua resposta",
-  "8b813a050b12340b": "A tarefa foi fechada nesse meio-tempo ou ainda tem subtarefas abertas.",
-  "1690c4fa8f5c2172": "Não foi possível enviar sua resposta. O texto continua aqui, então você pode tentar de novo.",
+  "e8b8c27de8168fad": "Não foi possível confirmar se sua resposta foi salva. O texto continua aqui, então você pode tentar de novo.",
+  "f3e289f58230ca50": "Não foi possível confirmar se sua resposta foi salva. Tente novamente.",
   "5bab7be3246f5ac8": "Salvar decisão",
   "4bea090cf6ff88f1": "Aceitar",
   "2c6bd7a994ed30ce": "Ainda não",

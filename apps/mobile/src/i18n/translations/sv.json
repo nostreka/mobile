@@ -14711,14 +14711,23 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": [
+    "Det gick inte att ändra: ",
+    ["list"],
+    ". Kontrollera uppgiften och försök igen."
+  ],
+  "2210882de49ac9a9": [
     "Det gick inte att ändra: ",
     ["list"],
     " och ",
     ["more"],
-    " till. Inställningarna är som förut."
+    " till. Kontrollera uppgifterna och försök igen."
   ],
-  "62243c66ad966a86": ["Det gick inte att ändra: ", ["list"], ". Inställningarna är som förut."],
+  "eeea5ada8d72f6e2": [
+    "Det gick inte att ändra: ",
+    ["list"],
+    ". Kontrollera uppgifterna och försök igen."
+  ],
   "a474058e8cd7f6a6": [
     [
       "count",
@@ -15078,10 +15087,15 @@
   "9ce56509e80a1812": "Stängd",
   "adbf0fb9cfceb586": "Prova detta",
   "aeb981d8559be27f": "Nästa steg",
+  "3ad97052a46b73ce": "Uppgiften har fortfarande öppna deluppgifter.",
+  "6b274b2b04b9df1e": "Uppgiften har ändrats under tiden. Så här ser den ut nu.",
+  "7ecae58f46c56e54": ["Ta dig an uppgiften ", ["task"]],
+  "d7f323a8fa83e873": "En agent tar sig an detta när du lämnar över det.",
+  "41bbb8460e92e71e": "Lämna över till en agent",
   "e5a5d10245844ec4": "Vad behöver fortfarande ändras?",
   "2809aeaf6482b9b8": "Ditt svar",
-  "8b813a050b12340b": "Uppgiften stängdes under tiden eller har fortfarande öppna deluppgifter.",
-  "1690c4fa8f5c2172": "Det gick inte att skicka ditt svar. Texten finns kvar, så du kan försöka igen.",
+  "e8b8c27de8168fad": "Det gick inte att bekräfta att ditt svar sparades. Texten finns kvar, så du kan försöka igen.",
+  "f3e289f58230ca50": "Det gick inte att bekräfta att ditt svar sparades. Försök igen.",
   "5bab7be3246f5ac8": "Spara beslut",
   "4bea090cf6ff88f1": "Godkänn",
   "2c6bd7a994ed30ce": "Inte än",

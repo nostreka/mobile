@@ -9,6 +9,7 @@ import { useAppForeground } from "../lib/appState";
 import { useNowMinuteMs } from "../lib/clock";
 import { appAtomRegistry } from "../state/atom-registry";
 import {
+  boardTaskOf,
   changesFor,
   taskKey,
   undoOf,
@@ -19,7 +20,7 @@ import {
   type TaskEdits,
   type TaskSet,
 } from "./taskBoard";
-import { nostrekaTetClient as tet } from "./tetClient";
+import { nostrekaTetClient as tet, type TetTask } from "./tetClient";
 import { useTetRead } from "./TetPage";
 
 /** The most changes the home takes at once. */
@@ -56,10 +57,13 @@ interface BoardRead extends TaskBoard {
   readonly readAt: number;
 }
 /** The last read of each Space. A board is large, so going to a task and back must not read it again. */
-const boards = new Map<string, { readonly revision: string; readonly board: BoardRead }>();
+const boardsAtom = Atom.make<
+  ReadonlyMap<string, { readonly revision: string; readonly board: BoardRead }>
+>(new Map()).pipe(Atom.keepAlive);
 const REREAD_MS = 5 * 60_000;
 
-export function useTaskBoard(spaceId: string) {
+/** Changes when the tasks of a Space or a project may have, which is when to read them again. */
+export function useTaskRevision(spaceId: string) {
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const now = useNowMinuteMs(useAppForeground());
   const inside = new Set(
@@ -67,26 +71,31 @@ export function useTaskBoard(spaceId: string) {
       id === spaceId || parentId === spaceId ? [id] : [],
     ),
   );
-  // The catalog misses changes to tasks without a thread, so time reads the board again too.
-  const revision = JSON.stringify([
+  return JSON.stringify([
     catalog?.homeEnvironmentId,
+    // The catalog misses changes to tasks without a thread.
     Math.floor(now / REREAD_MS),
     catalog?.decisions?.filter((row) => inside.has(row.spaceId)),
     catalog?.taskLinks?.filter((link) => inside.has(link.spaceId)),
   ]);
+}
+
+export function useTaskBoard(spaceId: string) {
   const read = useCallback(
-    async (signal: AbortSignal, wanted: string) => {
-      const kept = boards.get(spaceId);
-      if (kept?.revision === wanted) return kept.board;
+    async (signal: AbortSignal, revision: string) => {
+      const kept = appAtomRegistry.get(boardsAtom).get(spaceId);
+      if (kept?.revision === revision) return kept.board;
       const readAt = Date.now();
       const answer = await tet.call<TaskBoard>("taskBoard", spaceId, {}, signal);
       const board = { ...answer, readAt };
-      boards.set(spaceId, { revision: wanted, board });
+      appAtomRegistry.update(boardsAtom, (boards) =>
+        new Map(boards).set(spaceId, { revision, board }),
+      );
       return board;
     },
     [spaceId],
   );
-  const { last, lastError, status, reload } = useTetRead(read, true, revision);
+  const { last, lastError, status, reload } = useTetRead(read, true, useTaskRevision(spaceId));
   const edits = useAtomValue(taskEditsAtom);
   const board = last ? { ...last, tasks: withEdits(last.tasks, last.readAt, edits) } : undefined;
   return {
@@ -94,10 +103,50 @@ export function useTaskBoard(spaceId: string) {
     lastError,
     status,
     reload: () => {
-      boards.delete(spaceId);
+      appAtomRegistry.update(
+        boardsAtom,
+        (boards) => new Map([...boards].filter(([id]) => id !== spaceId)),
+      );
       reload();
     },
   };
+}
+
+/** The tasks of the boards read so far. A few titles are not worth reading a whole one. */
+export function useKnownTasks(spaceIds: readonly string[]): readonly BoardTask[] {
+  const boards = useAtomValue(boardsAtom);
+  const edits = useAtomValue(taskEditsAtom);
+  const [board] = spaceIds.flatMap((id) => boards.get(id)?.board ?? []);
+  return board ? withEdits(board.tasks, board.readAt, edits) : [];
+}
+
+export const answerDraftKey = (project: string, ref: string) =>
+  `task/${JSON.stringify([project, ref])}`;
+
+/** Whether the task already has these words as the person's answer. The home keeps the first 2,000 characters. */
+export const hasAnswer = (task: BoardTask, text: string) =>
+  task.stage === "answered" && task.text === text.trim().slice(0, 2000).trim();
+
+/** One task with its text. Drops the draft of an answer that was saved although its reply got lost. */
+export async function readTask<T extends Partial<BoardTask> = TetTask>(
+  project: string,
+  ref: string,
+  signal?: AbortSignal,
+) {
+  const readAt = Date.now();
+  const detail = await tet.call<T>("projectTasks", project, { issue: ref }, signal);
+  const task = boardTaskOf(detail, project, ref);
+  const draftKey = answerDraftKey(project, ref);
+  if (task && hasAnswer(task, tet.getDraft(draftKey).text)) tet.setText("", draftKey);
+  return { ...detail, readAt };
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+/** One change at a time, in the order the person made them. Replies that overtake each other would show an older one. */
+export function inOrder<T>(send: () => Promise<T>): Promise<T> {
+  const next = queue.then(send);
+  queue = next.catch(() => undefined);
+  return next;
 }
 
 /** Sends the changes and returns those that were refused or got no answer. */
@@ -109,10 +158,12 @@ async function sendChanges(spaceId: string, changes: readonly TaskChange[]) {
   const failed = new Set<string>();
   for (const batch of batches) {
     try {
-      const answer = await tet.call<{
-        tasks: readonly BoardTask[];
-        failed: ReadonlyArray<{ project: string; ref: string }>;
-      }>("changeTasks", spaceId, { changes: batch });
+      const answer = await inOrder(() =>
+        tet.call<{
+          tasks: readonly BoardTask[];
+          failed: ReadonlyArray<{ project: string; ref: string }>;
+        }>("changeTasks", spaceId, { changes: batch }),
+      );
       rememberTasks(answer.tasks);
       for (const refused of answer.failed) failed.add(taskKey(refused));
     } catch {
@@ -126,7 +177,7 @@ async function sendChanges(spaceId: string, changes: readonly TaskChange[]) {
   return changes.filter((change) => failed.has(taskKey(change)));
 }
 
-/** Changes settings at once, puts them back when the home refuses, and offers Undo. */
+/** Shows changed settings at once, puts them back when the home does not confirm them, and offers Undo. */
 export function useTaskChanges(spaceId: string, reload: () => void) {
   const gt = useGT();
   const { bottom } = useSafeAreaInsets();
@@ -150,7 +201,8 @@ export function useTaskChanges(spaceId: string, reload: () => void) {
     show(null);
     const failed = await sendChanges(spaceId, changes);
     const done = changes.filter((change) => !failed.includes(change));
-    const undo = undoing || !done.length ? [] : undoOf(tasks, done);
+    // An Undo that failed can be tried again.
+    const undo = undoing ? failed : undoOf(tasks, done);
     const undoAction = undo.length ? { undo: () => void send(undo, tasks, true) } : {};
     if (failed.length) {
       // The home may have taken a change whose answer got lost.
@@ -163,9 +215,12 @@ export function useTaskChanges(spaceId: string, reload: () => void) {
       const list = names.join(", ");
       show({
         failed: true,
-        message: more
-          ? gt`Could not change: ${{ list }} and ${{ more }} more. Their settings are back as they were.`
-          : gt`Could not change: ${{ list }}. The settings are back as they were.`,
+        message:
+          failed.length === 1
+            ? gt`Could not change: ${{ list }}. Check the task and try again.`
+            : more
+              ? gt`Could not change: ${{ list }} and ${{ more }} more. Check the tasks and try again.`
+              : gt`Could not change: ${{ list }}. Check the tasks and try again.`,
         ...undoAction,
       });
     } else if (!undoing) {

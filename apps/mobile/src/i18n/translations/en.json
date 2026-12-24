@@ -14614,14 +14614,15 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": ["Could not change: ", ["list"], ". Check the task and try again."],
+  "2210882de49ac9a9": [
     "Could not change: ",
     ["list"],
     " and ",
     ["more"],
-    " more. Their settings are back as they were."
+    " more. Check the tasks and try again."
   ],
-  "62243c66ad966a86": ["Could not change: ", ["list"], ". The settings are back as they were."],
+  "eeea5ada8d72f6e2": ["Could not change: ", ["list"], ". Check the tasks and try again."],
   "a474058e8cd7f6a6": [
     [
       "count",
@@ -14977,10 +14978,15 @@
   "9ce56509e80a1812": "Closed",
   "adbf0fb9cfceb586": "Try this",
   "aeb981d8559be27f": "Next step",
+  "3ad97052a46b73ce": "The task still has open subtasks.",
+  "6b274b2b04b9df1e": "The task changed in the meantime. This is how it stands now.",
+  "7ecae58f46c56e54": ["Take on the task ", ["task"]],
+  "d7f323a8fa83e873": "An agent takes this up when you hand it over.",
+  "41bbb8460e92e71e": "Hand to an agent",
   "e5a5d10245844ec4": "What still needs to change?",
   "2809aeaf6482b9b8": "Your answer",
-  "8b813a050b12340b": "The task was closed in the meantime or still has open subtasks.",
-  "1690c4fa8f5c2172": "Could not send your answer. Your text is still here, so you can try again.",
+  "e8b8c27de8168fad": "Could not confirm that your answer was saved. Your text is still here, so you can try again.",
+  "f3e289f58230ca50": "Could not confirm that your answer was saved. Try again.",
   "5bab7be3246f5ac8": "Save decision",
   "4bea090cf6ff88f1": "Accept",
   "2c6bd7a994ed30ce": "Not yet",

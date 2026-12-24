@@ -146,7 +146,9 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     projects: taskProjects ?? null,
     loading: projects.length > 0 && status === null,
     incomplete:
-      tasks.last?.partial === true || taskProjects?.some((project) => project.truncated) === true,
+      tasks.last?.partial === true ||
+      // The board has what is cut here.
+      (!catalog?.taskBoard && taskProjects?.some((project) => project.truncated) === true),
     onAll: catalog?.taskBoard ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
 

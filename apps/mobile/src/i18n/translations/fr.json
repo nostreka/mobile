@@ -14910,17 +14910,18 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": ["Modification impossible : ", ["list"], ". Vérifiez la tâche et réessayez."],
+  "2210882de49ac9a9": [
     "Modification impossible : ",
     ["list"],
     " et ",
     ["more"],
-    " autres. Leurs réglages sont revenus à l’état précédent."
+    " de plus. Vérifiez les tâches et réessayez."
   ],
-  "62243c66ad966a86": [
+  "eeea5ada8d72f6e2": [
     "Modification impossible : ",
     ["list"],
-    ". Les réglages sont revenus à l’état précédent."
+    ". Vérifiez les tâches et réessayez."
   ],
   "a474058e8cd7f6a6": [
     [
@@ -15284,10 +15285,15 @@
   "9ce56509e80a1812": "Fermée",
   "adbf0fb9cfceb586": "À essayer",
   "aeb981d8559be27f": "Prochaine étape",
+  "3ad97052a46b73ce": "La tâche a encore des sous-tâches ouvertes.",
+  "6b274b2b04b9df1e": "La tâche a changé entre-temps. Voici où elle en est.",
+  "7ecae58f46c56e54": ["Occupe-toi de la tâche ", ["task"]],
+  "d7f323a8fa83e873": "Un agent s’en occupera quand vous le lui confierez.",
+  "41bbb8460e92e71e": "Confier à un agent",
   "e5a5d10245844ec4": "Que faut-il encore changer ?",
   "2809aeaf6482b9b8": "Votre réponse",
-  "8b813a050b12340b": "La tâche a été fermée entre-temps ou a encore des sous-tâches ouvertes.",
-  "1690c4fa8f5c2172": "Impossible d’envoyer votre réponse. Votre texte est toujours là, vous pouvez réessayer.",
+  "e8b8c27de8168fad": "Impossible de confirmer l’enregistrement de votre réponse. Votre texte est toujours là, vous pouvez réessayer.",
+  "f3e289f58230ca50": "Impossible de confirmer l’enregistrement de votre réponse. Réessayez.",
   "5bab7be3246f5ac8": "Enregistrer la décision",
   "4bea090cf6ff88f1": "Accepter",
   "2c6bd7a994ed30ce": "Pas encore",

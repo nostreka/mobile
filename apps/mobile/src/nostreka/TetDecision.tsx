@@ -5,11 +5,12 @@ import { brandHeading } from "../components/brandAssets";
 import { Button } from "../components/ui/Button";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
-import { boardTaskOf } from "./taskBoard";
-import { TaskState } from "./TaskState";
+import { boardTaskOf, isClosed } from "./taskBoard";
+import { StageMark, TaskState } from "./TaskState";
 import { Action, styles } from "./TetControls";
 import { TetCard, TetMarkdown } from "./TetMessage";
 import { LeaveSheetContext } from "./useOpenTetLink";
+import { readTask, useEditedTask } from "./useTaskBoard";
 import { isTetConflict, nostrekaTetClient as tet, type TetTask } from "./tetClient";
 
 /** A task that waits for the person, who answers it here when their home can take the answer. */
@@ -24,7 +25,7 @@ export function TetDecision({
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const [task, setTask] = useState<TetTask | null>(null);
+  const [task, setTask] = useState<(TetTask & { readAt: number }) | null>(null);
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<"stale" | "failed" | null>(null);
@@ -32,7 +33,7 @@ export function TetDecision({
   const deciding = useRef(false);
   const load = useCallback(
     (signal: AbortSignal) =>
-      void tet.task(spaceId, issue, signal).then(setTask, () => {
+      void readTask(spaceId, issue, signal).then(setTask, () => {
         if (!signal.aborted) setFailed(true);
       }),
     [spaceId, issue],
@@ -45,7 +46,7 @@ export function TetDecision({
     return () => request.abort();
   }, [load]);
   const proposal = task?.proposal;
-  const asked = boardTaskOf(task, spaceId, issue);
+  const asked = useEditedTask(boardTaskOf(task, spaceId, issue), task?.readAt ?? 0);
   const resolve = async (id: string, action: "keep" | "close") => {
     const sheet = open.current;
     if (deciding.current || !sheet) return;
@@ -67,6 +68,7 @@ export function TetDecision({
     <Sheet title={`#${issue}`} onClose={onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16 }}
@@ -115,13 +117,17 @@ export function TetDecision({
                 </View>
               </TetCard>
             ) : asked ? (
-              <View style={{ marginBottom: 14 }}>
-                <TaskState
-                  task={asked}
-                  onAnswered={() => {
-                    if (!open.current?.aborted) onClose();
-                  }}
-                />
+              <View style={{ marginBottom: 14, gap: 10, alignItems: "stretch" }}>
+                <StageMark task={asked} size={15} />
+                <LeaveSheetContext value={onClose}>
+                  <TaskState
+                    task={asked}
+                    onAnswered={(answered) => {
+                      // An answered task stays, because it can go to an agent from here.
+                      if (isClosed(answered) && !open.current?.aborted) onClose();
+                    }}
+                  />
+                </LeaveSheetContext>
               </View>
             ) : (
               <Text style={{ color: colors.muted, lineHeight: 20, marginBottom: 14 }}>

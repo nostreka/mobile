@@ -311,7 +311,7 @@ export function useTaskList({
         ]
       : []),
     ...everything,
-    ...(onAll ? [] : missing),
+    ...missing,
   ];
 }
 

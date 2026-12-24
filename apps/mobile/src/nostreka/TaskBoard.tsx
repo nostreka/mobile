@@ -165,7 +165,10 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
               setSheet("filters");
             }}
           />
-          <SortMenu sort={view.sort} onChange={(sort) => look({ sort })} />
+          <SortMenu
+            sort={view.sort}
+            onChange={(sort) => setView((current) => ({ ...current, sort }))}
+          />
         </View>
         {searching ? null : (
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
@@ -258,7 +261,7 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
       ) : null}
       {sheet === "filters" ? (
         <TaskFilterSheet
-          tasks={searching ? tasks : tasks.filter((task) => inTab(task, view.tab))}
+          tasks={viewTasks(tasks, { ...view, filters: {} }, index)}
           projects={projects}
           filters={view.filters}
           count={countTasks(shown.length)}

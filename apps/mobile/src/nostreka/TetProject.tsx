@@ -34,7 +34,13 @@ import { Heading, LoadFailed, Row, TetFrame, TetPage, useTetRead } from "./TetPa
 import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from "./tetClient";
 import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
-import { useEditedTask, useTaskBoard, useTaskChanges } from "./useTaskBoard";
+import {
+  readTask,
+  useEditedTask,
+  useKnownTasks,
+  useTaskChanges,
+  useTaskRevision,
+} from "./useTaskBoard";
 import { bytesToBase64 } from "./remoteClient";
 
 type Proposal = { id: string; reason: string; duplicate?: string; evidence: string };
@@ -302,7 +308,8 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const taskList = useTaskList({
     projects: data ? [{ ...data, id: spaceId, name }] : null,
     loading: !settled,
-    incomplete: data?.truncated === true,
+    // The board has what is cut here.
+    incomplete: data?.truncated === true && !hasBoard,
     onAll: hasBoard && !archived ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
   const inner = projectsOf(spaceId);
@@ -443,14 +450,10 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
   const gt = useGT();
   const colors = useLandscapeColors();
   const read = useCallback(
-    async (signal: AbortSignal) => {
-      const readAt = Date.now();
-      const detail = await tet.call<Detail>("projectTasks", spaceId, { issue }, signal);
-      return { ...detail, readAt };
-    },
+    (signal: AbortSignal) => readTask<Detail>(spaceId, issue, signal),
     [spaceId, issue],
   );
-  const { last: data, status, reload } = useTetRead(read, true);
+  const { last: data, status, reload } = useTetRead(read, true, useTaskRevision(spaceId));
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const link = catalog?.taskLinks?.find((row) => row.spaceId === spaceId && row.issue === issue);
   const { change, toast } = useTaskChanges(spaceId, reload);
@@ -482,9 +485,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
             )}
             {task ? (
               <>
-                {data.proposal ? null : (
-                  <TaskState task={task} onAnswered={reload} onUnsure={reload} />
-                )}
+                {data.proposal ? null : <TaskState task={task} onAnswered={reload} />}
                 <TaskSwitches task={task} onChange={(set) => change([task], set)} />
                 {isClosed(task) ? null : (
                   <TaskPreferences
@@ -533,14 +534,14 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
   );
 }
 
-/** The task this one is part of, and its own parts. Only the board knows their titles. */
+/** The task this one is part of, and its own parts, by name once their board has been read. */
 function RelatedTasks({ spaceId, task }: { spaceId: string; task: BoardTask }) {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
   const { findSpace } = useThreadSpaces();
   // A related task can be in another project of the same Space.
-  const { board } = useTaskBoard(findSpace(spaceId)?.parentId ?? spaceId);
+  const known = useKnownTasks([findSpace(spaceId)?.parentId ?? spaceId, spaceId]);
   const row = (related: BoardTask) => (
     <Row
       key={related.uid}
@@ -553,8 +554,8 @@ function RelatedTasks({ spaceId, task }: { spaceId: string; task: BoardTask }) {
       }
     />
   );
-  const parent = board?.tasks.find(({ uid }) => uid === task.parent);
-  const children = board?.tasks.filter((child) => child.parent === task.uid) ?? [];
+  const parent = known.find(({ uid }) => uid === task.parent);
+  const children = known.filter((child) => child.parent === task.uid);
   const { total = 0, open = 0 } = task.children ?? {};
   return (
     <>

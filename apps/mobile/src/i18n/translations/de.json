@@ -14895,17 +14895,22 @@
       }
     ]
   ],
-  "60b37aaccf02c964": [
+  "ad8cda80e2e76d1a": [
+    "Konnte nicht geändert werden: ",
+    ["list"],
+    ". Prüfe die Aufgabe und versuche es erneut."
+  ],
+  "2210882de49ac9a9": [
     "Konnte nicht geändert werden: ",
     ["list"],
     " und ",
     ["more"],
-    " weitere. Ihre Einstellungen sind wieder wie zuvor."
+    " weitere. Prüfe die Aufgaben und versuche es erneut."
   ],
-  "62243c66ad966a86": [
+  "eeea5ada8d72f6e2": [
     "Konnte nicht geändert werden: ",
     ["list"],
-    ". Die Einstellungen sind wieder wie zuvor."
+    ". Prüfe die Aufgaben und versuche es erneut."
   ],
   "a474058e8cd7f6a6": [
     [
@@ -15278,10 +15283,15 @@
   "9ce56509e80a1812": "Geschlossen",
   "adbf0fb9cfceb586": "Das kannst du ausprobieren",
   "aeb981d8559be27f": "Nächster Schritt",
+  "3ad97052a46b73ce": "Die Aufgabe hat noch offene Teilaufgaben.",
+  "6b274b2b04b9df1e": "Die Aufgabe hat sich inzwischen geändert. So steht sie jetzt.",
+  "7ecae58f46c56e54": ["Übernimm die Aufgabe ", ["task"]],
+  "d7f323a8fa83e873": "Ein Agent übernimmt das, sobald du es ihm übergibst.",
+  "41bbb8460e92e71e": "An einen Agenten übergeben",
   "e5a5d10245844ec4": "Was muss sich noch ändern?",
   "2809aeaf6482b9b8": "Deine Antwort",
-  "8b813a050b12340b": "Die Aufgabe wurde inzwischen geschlossen oder hat noch offene Teilaufgaben.",
-  "1690c4fa8f5c2172": "Deine Antwort konnte nicht gesendet werden. Dein Text ist noch da, du kannst es erneut versuchen.",
+  "e8b8c27de8168fad": "Es ließ sich nicht bestätigen, dass deine Antwort gespeichert wurde. Dein Text ist noch da, du kannst es erneut versuchen.",
+  "f3e289f58230ca50": "Es ließ sich nicht bestätigen, dass deine Antwort gespeichert wurde. Versuche es erneut.",
   "5bab7be3246f5ac8": "Entscheidung speichern",
   "4bea090cf6ff88f1": "Annehmen",
   "2c6bd7a994ed30ce": "Noch nicht",
