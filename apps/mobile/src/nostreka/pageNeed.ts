@@ -11,7 +11,7 @@ export interface PageNeed {
 }
 
 /** The end of a host name says whose site it is, so a long one loses its beginning. */
-function pageSite(origin: string) {
+export function pageSite(origin: string) {
   let host = "";
   try {
     host = new URL(origin).hostname.replace(/^www\./, "");

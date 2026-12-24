@@ -11,7 +11,7 @@ import { Action, styles } from "./TetControls";
 import { Heading } from "./TetPage";
 import { Toggle } from "./TetReminderEditor";
 
-function AccessNotice({ children, action }: { children: string; action?: ReactNode }) {
+export function AccessNotice({ children, action }: { children: string; action?: ReactNode }) {
   const colors = useLandscapeColors();
   return (
     <View style={{ gap: 12 }}>

@@ -48,7 +48,19 @@ export interface PageChangeResult {
 
 export type KeptSignInsAction = "signIns" | "signOut" | "signOutAll" | "keepSignIns";
 
+export interface BrowserCatalogTab {
+  readonly remote: RemoteBrowserDescriptor;
+  readonly environmentId: string;
+  readonly title: string;
+  readonly origin: string;
+  readonly private: boolean;
+  readonly controller: "you" | "agent" | "another-viewer";
+  readonly edited: boolean;
+  readonly idle: number;
+}
+
 export interface BrowserTabConnections {
+  catalog(route: ConnectRouteRecord): Promise<ReadonlyArray<BrowserCatalogTab>>;
   sync(routes: ReadonlyArray<ConnectRouteRecord>): void;
   close(): void;
   open(

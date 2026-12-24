@@ -103,7 +103,8 @@ function TetButton({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={waiting ? gt`Tet, waiting for you: ${{ count: waiting }}` : name}
       onPress={onPress}
-      style={styles.button}
+      // As wide as its content. On a narrow phone the label of New thread shrinks instead.
+      style={[styles.button, { flex: 0, paddingHorizontal: 8 }]}
     >
       <TetAvatar
         waiting={waiting > 0}
@@ -855,6 +856,14 @@ export function Timeline({
             onPress={() => selectTab("settings")}
           >
             <SymbolView name="gearshape" size={20} tintColor={colors.text} />
+          </Pressable>
+          <Pressable
+            style={styles.icon}
+            accessibilityRole="button"
+            accessibilityLabel={gt`Remote tabs`}
+            onPress={() => navigation.navigate("RemoteTabs")}
+          >
+            <SymbolView name="globe" size={20} tintColor={colors.text} />
           </Pressable>
           <View
             style={{ height: 20, width: 1, marginHorizontal: 2, backgroundColor: colors.rim }}

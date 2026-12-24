@@ -55,10 +55,18 @@ export function TetFrame({
   );
 }
 
-export function TetPage({ title, children }: { title: string; children: ReactNode }) {
+export function TetPage({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const { bottom } = useSafeAreaInsets();
   return (
-    <TetFrame title={title}>
+    <TetFrame title={title} action={action}>
       <Animated.ScrollView
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
