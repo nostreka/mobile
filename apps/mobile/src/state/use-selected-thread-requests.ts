@@ -197,7 +197,7 @@ onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unanswer
  * Drops `answeredRequestId`'s drafts as soon as the server accepts the
  * response, before the projection push that resolves it lands.
  */
-function collectAnsweredRequestDrafts(
+export function collectAnsweredRequestDrafts(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   answeredRequestId: RuntimeRequestId,

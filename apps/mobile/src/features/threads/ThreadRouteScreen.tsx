@@ -5,7 +5,9 @@ import { NewThread } from "../../nostreka/NewThread";
 import { useReading, useContactThreads } from "../../nostreka/useReading";
 import { timelineOfflineNotice } from "../../nostreka/shell";
 import { useConnectSession } from "../../nostreka/useConnectSession";
+import { isTetAccessError, NO_TET_ACCESS, NO_TET_ANSWER } from "../../nostreka/spaceGuidance";
 import { isTetContactThreadIn } from "../../nostreka/tetClient";
+import { bySpaceRules, continuationId, placedThread } from "../../nostreka/threadPlace";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1200,8 +1202,8 @@ function ThreadRouteContent(
       createdAt: new Date().toISOString(),
       setRuntimeMode: setThreadRuntimeMode,
       setInteractionMode: setThreadInteractionMode,
-      startTurn: continueThreadRun,
-      resumeQueue: resumeThreadQueue,
+      startTurn: bySpaceRules(continueThreadRun),
+      resumeQueue: bySpaceRules(resumeThreadQueue),
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
@@ -1439,6 +1441,16 @@ function ThreadRouteContent(
     if (!selectedThread || !selectedThreadProject || !setupMessage || localResendBusy.current)
       return;
     localResendBusy.current = true;
+    const metadata = makeTurnCommandMetadata();
+    // Before the setup is cancelled, so that a refusal leaves it running.
+    const threadId = await continuationId(placedThread(selectedThread), metadata.threadId).catch(
+      () => null,
+    );
+    if (threadId === null) {
+      localResendBusy.current = false;
+      Dialog.alert(gt`Could not start in this Space`, m(NO_TET_ANSWER));
+      return;
+    }
     const result = await cancelWorktreeSetup({
       environmentId: selectedThread.environmentId,
       input: { threadId: selectedThread.id },
@@ -1448,12 +1460,12 @@ function ThreadRouteContent(
       return;
     }
     // V2 accepts launch before setup; cancellation cannot reject that delivery, so reuse server-owned prompt and uploads.
-    const metadata = makeTurnCommandMetadata();
-    const launched = await startLocalThread({
+    const launched = await bySpaceRules(startLocalThread)({
       environmentId: selectedThread.environmentId,
       input: buildProjectThreadStartTurnInput(
         {
           ...metadata,
+          threadId,
           projectId: selectedThreadProject.id,
           projectCwd: selectedThreadProject.workspaceRoot,
           text: setupMessage.text,
@@ -1472,7 +1484,11 @@ function ThreadRouteContent(
       ),
     });
     localResendBusy.current = false;
-    if (launched._tag !== "Success") return;
+    if (launched._tag !== "Success") {
+      if (isTetAccessError(squashAtomCommandFailure(launched)))
+        Dialog.alert(gt`Could not start in this Space`, m(NO_TET_ACCESS));
+      return;
+    }
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
@@ -1481,7 +1497,7 @@ function ThreadRouteContent(
     navigation.dispatch(
       StackActions.replace("Thread", {
         environmentId: String(selectedThread.environmentId),
-        threadId: metadata.threadId,
+        threadId,
       }),
     );
   };

@@ -3,6 +3,7 @@ import { TetTaskScreen, TetProjectScreen, TetDocumentScreen } from "./nostreka/T
 import { TetMemoryScreen } from "./nostreka/TetMemory";
 import { RemoteTabsScreen } from "./nostreka/RemoteTabs";
 import { SpaceFilesScreen } from "./nostreka/SpaceFiles.tsx";
+import { SpacePageScreen } from "./nostreka/SpacePage";
 import {
   TetIntegrationAddScreen,
   TetIntegrationScreen,
@@ -703,6 +704,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Tet: createNativeStackScreen({
       screen: TetScreen,
       linking: "tet",
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    Space: createNativeStackScreen({
+      screen: SpacePageScreen,
       options: { ...pageRoute(), headerShown: false },
     }),
     TetProject: createNativeStackScreen({

@@ -410,6 +410,9 @@ import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
+import { nostrekaTetClient } from "../../nostreka/tetClient";
+import { NO_TET_ACCESS, NO_TET_ANSWER } from "../../nostreka/spaceGuidance";
+import { continuationId, forkPlace } from "../../nostreka/threadPlace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   environmentThreadDetails,
@@ -620,6 +623,7 @@ function AssistantForkButton(props: {
   readonly iconColor: ColorValue;
   readonly buttonSize: number;
   readonly iconSize: number;
+  readonly threadId: ThreadId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly sourceTitle: string;
 }) {
@@ -629,6 +633,7 @@ function AssistantForkButton(props: {
     sourceItemId: props.projectedItem.sourceItemId,
   });
   const gt = useGT();
+  const m = useMessages();
   const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork from response");
   const selectDetail = useSelectWorkspaceDetail();
   const [busy, setBusy] = useState(false);
@@ -645,11 +650,21 @@ function AssistantForkButton(props: {
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
-      onPress={() => {
-        const targetThreadId = ThreadId.make(uuidv4());
+      onPress={async () => {
+        const place = forkPlace(props);
+        if (nostrekaTetClient.messageRules(place) === "refused") {
+          Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ACCESS));
+          return;
+        }
         const stillOnSourcePage = watchShownPage();
         setBusy(true);
         void Haptics.selectionAsync();
+        const targetThreadId = await continuationId(place, uuidv4()).catch(() => null);
+        if (targetThreadId === null) {
+          setBusy(false);
+          Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ANSWER));
+          return;
+        }
         void forkFromRun({
           environmentId: props.environmentId,
           input: {
@@ -2276,6 +2291,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           {message.projectedItem ? (
             <AssistantForkButton
               environmentId={props.environmentId}
+              threadId={props.threadId}
               iconColor={iconSubtleColor}
               buttonSize={props.replyActionSize.button}
               iconSize={props.replyActionSize.icon}

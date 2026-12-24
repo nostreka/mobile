@@ -25,6 +25,7 @@ import { useLandscapeColors } from "./Landscape";
 import { ThreadSwipe } from "./ThreadSwipe";
 import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
 import { isTetConflict, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
+import { handoffOf } from "./threadPlace";
 import { useThreadSpaces } from "./useReading";
 
 interface ThreadMenuProps {
@@ -190,16 +191,19 @@ function useThreadMenu({
   ) {
     const working = !threadCanArchive(thread.runtime);
     const subagents = thread.pendingBackgroundTasks?.some((task) => task.kind === "subagent");
+    const follows = handoffOf({ environmentId, threadId }, true).block === "follows-thread";
     items.push({
       id: "continue-elsewhere",
       title: gt`Continue on another computer`,
       icon: "desktopcomputer",
-      disabled: working || subagents,
-      subtitle: working
-        ? gt`Wait for the turn to finish`
-        : subagents
-          ? gt`Wait for its subagents to finish`
-          : undefined,
+      disabled: follows || working || subagents,
+      subtitle: follows
+        ? gt`Stays with its main thread`
+        : working
+          ? gt`Wait for the turn to finish`
+          : subagents
+            ? gt`Wait for its subagents to finish`
+            : undefined,
       onPress: () => navigation.navigate("ThreadHandoff", { environmentId, threadId }),
     });
   }

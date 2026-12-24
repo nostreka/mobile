@@ -5,8 +5,10 @@ import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-statu
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
 import { useGT } from "gt-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
+import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
+import { useFormattingLocale } from "../i18n/formattingLocale";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { useThreadListActions } from "../features/home/useThreadListActions";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useLandscapeColors } from "./Landscape";
@@ -28,8 +30,9 @@ export interface ThreadRowContext extends Pick<ReturnType<typeof useReading>, "h
   readonly selectedKey: string | null;
   readonly now: number;
   readonly selection: ThreadSelectionState;
-  readonly onSelect: (thread: EnvironmentThreadShell) => void;
-  readonly onToggle: (thread: EnvironmentThreadShell) => void;
+  /** Left out by a list that has no selection bar. */
+  readonly onSelect?: (thread: EnvironmentThreadShell) => void;
+  readonly onToggle?: (thread: EnvironmentThreadShell) => void;
 }
 
 function Passage({ match, query }: { match: EnvironmentThreadSearchMatch; query: string }) {
@@ -52,6 +55,28 @@ function Passage({ match, query }: { match: EnvironmentThreadSearchMatch; query:
   );
 }
 
+export const computerName = ({ thread }: TimelineRow, { hosts }: Pick<ThreadRowContext, "hosts">) =>
+  hosts.find((host) => host.environmentId === thread.environmentId)?.environmentLabel ??
+  thread.environmentId;
+
+/** For lists that are not in order of time, where an older thread needs its date. */
+export function useRowTime(now: number) {
+  const formatTime = useMessageTimeFormatter();
+  const locale = useFormattingLocale();
+  const today = new Date(now);
+  return ({ date, time }: Pick<TimelineRow, "date" | "time">) => {
+    const day = new Date(time);
+    if (!Number.isFinite(time) || day.toDateString() === today.toDateString())
+      return formatTime(date, time);
+    return day.toLocaleDateString(
+      locale,
+      day.getFullYear() === today.getFullYear()
+        ? { day: "numeric", month: "short" }
+        : { month: "numeric", year: "numeric" },
+    );
+  };
+}
+
 /** A thread in the list and in search. `first` and `last` end the line that joins a day's rows. */
 export function ThreadRow({
   row,
@@ -59,6 +84,9 @@ export function ThreadRow({
   first,
   last,
   match,
+  title,
+  detail,
+  onSettle,
   onPress,
   hosts,
   live,
@@ -79,6 +107,12 @@ export function ThreadRow({
   last: boolean;
   /** The passage a search found, with the query it was found for. */
   match?: { readonly passage: EnvironmentThreadSearchMatch; readonly query: string } | undefined;
+  /** Shown in place of the thread's own title, as the question it asks. */
+  title?: string | undefined;
+  /** What goes on in the thread, in place of its computer and Space. */
+  detail?: string | undefined;
+  /** Adds a button that settles the thread. */
+  onSettle?: (() => void) | undefined;
   onPress: (thread: EnvironmentThreadShell) => void;
 }) {
   const gt = useGT();
@@ -120,20 +154,31 @@ export function ThreadRow({
       : thread.settledOverride === "settled"
         ? [gt({ context: "thread state" })`Settled`]
         : []),
-    hosts.find((host) => host.environmentId === thread.environmentId)?.environmentLabel ??
-      thread.environmentId,
-    ...(space && space.id !== "personal" && !masked ? [space.name] : []),
+    ...(detail
+      ? []
+      : [
+          computerName(row, { hosts }),
+          ...(space && space.id !== "personal" && !masked ? [space.name] : []),
+        ]),
   ];
+  const line = [...facts, ...(detail ? [detail] : [])].join(" · ");
+  // With a detail, how the thread stands comes first and the agent's own words follow.
+  const coloredStatus = status ? <Text style={{ color, fontWeight: "500" }}>{status}</Text> : null;
+  const name = masked ? gt`Private thread` : thread.title;
+  const settle = gt`Settle ${{ name }}`;
   const content = (
     <Pressable
       accessibilityRole={picking ? "checkbox" : "button"}
       accessibilityState={picking ? { checked: picked } : { selected }}
+      // VoiceOver reads the row as one element, so the button in it is an action of the row.
+      accessibilityActions={onSettle ? [{ name: "settle", label: settle }] : undefined}
+      onAccessibilityAction={onSettle}
       disabled={picking && value === "pending"}
       style={({ pressed }) => [
         styles.row,
         (pressed || selected) && { backgroundColor: colors.surface },
       ]}
-      onPress={() => (picking ? onToggle(thread) : onPress(thread))}
+      onPress={() => (picking ? onToggle?.(thread) : onPress(thread))}
     >
       <Text
         numberOfLines={1}
@@ -185,7 +230,7 @@ export function ThreadRow({
       </View>
       <View style={styles.body}>
         <Text
-          numberOfLines={2}
+          numberOfLines={title ? undefined : 2}
           style={{
             color: colors.text,
             fontSize: 15,
@@ -194,20 +239,29 @@ export function ThreadRow({
             letterSpacing: -0.3,
           }}
         >
-          {masked ? gt`Private thread` : thread.title}
+          {masked ? name : (title ?? name)}
         </Text>
         {match ? <Passage match={match.passage} query={match.query} /> : null}
         <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, lineHeight: 16 }}>
-          {facts.join(" · ")}
-          {status ? (
-            <>
-              {" · "}
-              <Text style={{ color, fontWeight: "500" }}>{status}</Text>
-            </>
-          ) : null}
+          {detail ? coloredStatus : line}
+          {coloredStatus && line ? " · " : null}
+          {detail ? line : coloredStatus}
           {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
         </Text>
       </View>
+      {onSettle ? (
+        <Pressable
+          // iOS would add its label to the row's own, where it already is an action.
+          accessibilityElementsHidden
+          accessible={Platform.OS !== "ios"}
+          accessibilityRole="button"
+          accessibilityLabel={Platform.OS === "ios" ? undefined : settle}
+          onPress={onSettle}
+          style={styles.settle}
+        >
+          <SymbolView name="checkmark" size={17} tintColor={colors.muted} />
+        </Pressable>
+      ) : null}
       {picking && value !== "pending" ? (
         <View style={styles.check}>
           <SymbolView
@@ -228,7 +282,7 @@ export function ThreadRow({
       spaces={spaces}
       spaceId={space?.id}
       masked={masked}
-      onSelect={() => onSelect(thread)}
+      onSelect={onSelect && (() => onSelect(thread))}
     >
       {content}
     </ThreadMenu>
@@ -249,5 +303,12 @@ const styles = StyleSheet.create({
   line: { position: "absolute", top: 0, width: 1 },
   dot: { width: 12, height: 12, borderRadius: 8, borderWidth: 3, marginTop: 12 },
   body: { flex: 1, paddingTop: 8, paddingBottom: 9, gap: 4 },
+  settle: {
+    width: 44,
+    minHeight: 44,
+    marginRight: -8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   check: { justifyContent: "center", paddingLeft: 12 },
 });

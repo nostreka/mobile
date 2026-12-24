@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   onArchivedRefresh: undefined as (() => void) | undefined,
   scopes: new Map<string, Set<string>>(),
   shells: [] as EnvironmentThreadShell[],
+  shellListeners: new Set<() => void>(),
   requests: [] as {
     action: string;
     environmentId: string;
@@ -92,6 +93,16 @@ vi.mock("../../state/atom-registry", async () => {
     set: (_atom: string, value: boolean) => {
       state.dropBusy = value;
     },
+    subscribe: (
+      _atom: unknown,
+      listener: (shells: EnvironmentThreadShell[]) => void,
+      options?: { readonly immediate?: boolean },
+    ) => {
+      const run = () => listener(state.shells);
+      if (options?.immediate) run();
+      state.shellListeners.add(run);
+      return () => state.shellListeners.delete(run);
+    },
     get: (atom: string) =>
       atom === "connected-environments"
         ? state.connectedEnvironmentIds
@@ -123,6 +134,7 @@ vi.mock("../../state/atom-registry", async () => {
   // Real atoms such as composerDraftsAtom go to a real registry; strings are stubbed state.
   return {
     appAtomRegistry: {
+      subscribe: stub.subscribe,
       get: (atom: unknown) =>
         typeof atom === "string"
           ? stub.get(atom)
@@ -405,6 +417,51 @@ describe("thread action undo", () => {
       snoozedUntil: thread.snoozedUntil,
     });
     expect(readThreadUndoNotice()).toBeNull();
+  });
+
+  it("withdraws the undo once the settled thread is active again", async () => {
+    const thread = makeThread();
+    const show = (over: Partial<EnvironmentThreadShell>) => {
+      state.shells = [{ ...thread, ...over }];
+      for (const listener of state.shellListeners) listener();
+    };
+    state.shells = [thread];
+    await useThreadListActions().settleThread(thread);
+    show({ title: "Renamed before the settle arrived" });
+    show({ settledOverride: "settled" });
+    expect(readThreadUndoNotice()?.action).toBe("Settled");
+    show({ settledOverride: null });
+    expect(readThreadUndoNotice()).toBeNull();
+    expect(state.shellListeners.size).toBe(0);
+
+    await useThreadListActions().settleThread(thread);
+    show({ settledOverride: "settled" });
+    expect(readThreadUndoNotice()?.action).toBe("Settled");
+    show({ settledOverride: "settled", remoteWorking: true });
+    expect(readThreadUndoNotice()).toBeNull();
+  });
+
+  it("offers no undo when the thread came back before the settle was answered", async () => {
+    const thread = makeThread();
+    const show = (over: Partial<EnvironmentThreadShell>) => {
+      state.shells = [{ ...thread, ...over }];
+      for (const listener of state.shellListeners) listener();
+    };
+    const running = { ...thread.runtime!, status: "running" as const };
+    for (const comeBack of [
+      () => show({ runtime: running }),
+      () => show({ remoteWorking: true }),
+      () => {
+        show({ settledOverride: "settled" });
+        show({ settledOverride: null });
+      },
+    ]) {
+      state.shells = [thread];
+      state.afterRequest = comeBack;
+      await useThreadListActions().settleThread(thread);
+      expect(readThreadUndoNotice()).toBeNull();
+      expect(state.shellListeners.size).toBe(0);
+    }
   });
 
   // regression: #21401 restore archive and thread action undo

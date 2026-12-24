@@ -5,6 +5,7 @@ import {
   MessageId,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -29,6 +30,9 @@ const state = vi.hoisted(() => ({
   prepare: vi.fn(),
   checkout: vi.fn(),
   removeStoredMessage: vi.fn(async () => {}),
+  /** What a computer says of threads by ID, archived ones too. */
+  knownThreads: {} as Record<string, object>,
+  onWrite: undefined as (() => void) | undefined,
   pendingTaskConfirm: vi.fn<(request: { onConfirm: () => void }) => void>(),
   // Delivery runs commands as Effects; tests steer them with the settled results the mocks return.
   command: (Effect: typeof import("effect/Effect"), settle: (input: unknown) => unknown) => ({
@@ -113,7 +117,16 @@ vi.mock("./threads", async () => {
       setRuntimeMode: state.command(Effect, state.runtime),
       setInteractionMode: state.command(Effect, state.interaction),
     },
-    environmentThreadShells: { threadShellsAtom: state.threadShells },
+    environmentThreadShells: {
+      threadShellsAtom: state.threadShells,
+      threadShellAtom: (ref: { readonly threadId: string }) =>
+        Atom.make(
+          (get) =>
+            get(state.threadShells).find(
+              (shell) => (shell as { readonly id: string }).id === ref.threadId,
+            ) ?? null,
+        ),
+    },
     threadFamilies: {
       mount: state.familyMount,
       familyAtom: () => Atom.make(AsyncResult.success({})),
@@ -127,7 +140,14 @@ vi.mock("./git", async () => ({
     preparePullRequestThread: state.command(await import("effect/Effect"), state.checkout),
   },
 }));
-vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
+vi.mock("./orchestration", async () => {
+  const { Atom, AsyncResult } = await import("effect/reactivity");
+  return {
+    orchestrationEnvironment: {
+      threadLinkMetadata: () => Atom.make(() => AsyncResult.success(state.knownThreads)),
+    },
+  };
+});
 vi.mock("../lib/modelOptions", () => ({ isModelSelectionUnavailable: state.modelUnavailable }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("../lib/attachmentUpload", () => ({ prepareTurnAttachments: state.prepare }));
@@ -139,7 +159,7 @@ vi.mock("./thread-outbox", async () => {
     registry: appAtomRegistry,
     storage: {
       load: async () => ({ messages: [], errors: [] }),
-      write: async () => {},
+      write: async () => state.onWrite?.(),
       remove: state.removeStoredMessage,
     },
   });
@@ -177,7 +197,7 @@ vi.mock("./use-composer-drafts", async () => {
     setFreshSessionPending: vi.fn(),
     undoComposerDraftMerge: vi.fn(),
     updateComposerDraftSettings: vi.fn(),
-    waitForComposerDraftsLoaded: vi.fn(),
+    waitForComposerDraftsLoaded: async () => {},
   };
 });
 
@@ -191,7 +211,11 @@ import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./
 const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueuedMessageIdsAtom));
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
 import { workspaceConnections } from "./workspace";
-import { nostrekaTetClient } from "../nostreka/tetClient";
+import { retryTurn } from "@t3tools/client-runtime/state/own-messages";
+import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
+import { nostrekaTetClient, type TetSpace } from "../nostreka/tetClient";
+import { bySpaceRules, forkPlace, handoffOf } from "../nostreka/threadPlace";
+import { mergeComposerDraftContent, updateComposerDraftSettings } from "./use-composer-drafts";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
   environmentId: EnvironmentId.make("secondary"),
@@ -267,6 +291,9 @@ beforeEach(() => {
   setOperateGrant("secondary", false);
   state.draftText = "Keep this draft separate";
   state.config.shellThreadFamilies = false;
+  state.knownThreads = {};
+  state.onWrite = undefined;
+  vi.mocked(updateComposerDraftSettings).mockClear();
   state.modelUnavailable.mockReset().mockReturnValue(false);
   state.familyMount.mockReset().mockReturnValue(() => {});
   appAtomRegistry.set(state.threadShells, [state.thread]);
@@ -402,6 +429,126 @@ afterEach(() => {
   state.cleanups.splice(0).forEach((cleanup) => cleanup());
 });
 
+describe("turns that leave outside the queue", () => {
+  const secondary = EnvironmentId.make("secondary");
+  type Rules = ReturnType<typeof nostrekaTetClient.messageRules>;
+  function rulesOf(rules: Record<string, Rules>) {
+    const asked = vi
+      .spyOn(nostrekaTetClient, "messageRules")
+      .mockImplementation(({ threadId }) => rules[threadId] ?? "open");
+    state.cleanups.push(() => asked.mockRestore());
+    return rules;
+  }
+  const command = () => vi.fn(async (_request: unknown) => AsyncResult.success(undefined));
+  const thread = {
+    environmentId: secondary,
+    id: ThreadId.make("thread"),
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+  } as const;
+  const closed = { context: { records: [], excludePersonalGuidance: true } };
+
+  it("tries again by the rules after the permissions are saved", async () => {
+    const rules = rulesOf({ thread: "open" });
+    const startTurn = command();
+    await retryTurn({
+      environmentId: secondary,
+      thread,
+      target: { attempt: "attempt", message: { text: "Again", attachments: [] } } as never,
+      context: undefined,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+      runtimeMode: "full-access",
+      createdAt: "2026-09-05T00:00:00.000Z",
+      setRuntimeMode: async () => {
+        rules.thread = "closed";
+        return AsyncResult.success(undefined);
+      },
+      startTurn: bySpaceRules(startTurn),
+    });
+    expect(startTurn.mock.lastCall?.[0]).toMatchObject({ input: { message: closed } });
+  });
+
+  it("resumes neither a run nor a held queue of a thread that takes no messages", async () => {
+    rulesOf({ thread: "refused" });
+    for (const resumableRunId of [RunId.make("run"), null]) {
+      const startTurn = command();
+      const resumeQueue = command();
+      const result = await resumeThread({
+        thread,
+        resumableRunId,
+        queueHeld: true,
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        modelSelection: null,
+        messageId: MessageId.make("resumed"),
+        createdAt: "2026-09-05T00:00:00.000Z",
+        setRuntimeMode: command(),
+        setInteractionMode: command(),
+        startTurn: bySpaceRules(startTurn),
+        resumeQueue: bySpaceRules(resumeQueue),
+      });
+      expect(startTurn).not.toHaveBeenCalled();
+      expect(resumeQueue).not.toHaveBeenCalled();
+      expect(AsyncResult.isFailure(result) && Cause.squash(result.cause)).toMatchObject({
+        message: expect.stringContaining("no longer has access to Tet"),
+      });
+    }
+  });
+
+  it("starts a thread over by the rules of the new one", async () => {
+    const rules = rulesOf({ fresh: "closed" });
+    const startTurn = command();
+    const start = () =>
+      bySpaceRules(startTurn)({
+        environmentId: secondary,
+        input: { threadId: ThreadId.make("fresh"), message: {} },
+      });
+    await start();
+    expect(startTurn.mock.lastCall?.[0]).toMatchObject({ input: { message: closed } });
+    rules.fresh = "refused";
+    await start();
+    expect(startTurn).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a side thread and a subagent with their thread, outside Personal", () => {
+    const spaces: Record<string, string> = { closed: "closed-space", open: "open-space" };
+    // The home places only the threads that others follow, so it has the rest in Personal.
+    const asked = vi
+      .spyOn(nostrekaTetClient, "spaceToMoveWith")
+      .mockImplementation(({ threadId }) => spaces[threadId] ?? "personal");
+    state.cleanups.push(() => asked.mockRestore());
+    const child = (id: string, parentThreadId: string, over: object) => ({
+      ...state.thread,
+      id,
+      lineage: { rootThreadId: parentThreadId, parentThreadId, ...over },
+    });
+    const side = { relationshipToParent: "fork", sideChat: true };
+    appAtomRegistry.set(state.threadShells, [
+      state.thread,
+      { ...state.thread, id: "closed" },
+      child("side-closed", "closed", side),
+      child("subagent-closed", "closed", { relationshipToParent: "subagent" }),
+      child("side-open", "open", side),
+      child("side-personal", "thread", side),
+    ]);
+    const move = (id: string) =>
+      handoffOf({ environmentId: secondary, threadId: ThreadId.make(id) }, true);
+    for (const id of ["side-closed", "subagent-closed", "side-open"])
+      expect([id, move(id).block]).toEqual([id, "follows-thread"]);
+    expect(move("side-personal")).toEqual({ spaceId: "personal", block: null });
+    expect(move("closed")).toEqual({ spaceId: "closed-space", block: null });
+  });
+
+  it("puts a fork where the thread on screen is, not where an inherited reply came from", () => {
+    const place = forkPlace({
+      environmentId: secondary,
+      threadId: ThreadId.make("private-fork"),
+      projectedItem: { sourceThreadId: ThreadId.make("personal-origin") },
+    });
+    expect(place).toEqual({ environmentId: "secondary", threadId: "private-fork" });
+  });
+});
+
 describe("queued task operation access", () => {
   it("parks a connected read-only target, then delivers its unchanged queue after a grant", async () => {
     const queued = message();
@@ -430,6 +577,56 @@ describe("queued task operation access", () => {
     expect(state.start.mock.lastCall?.[0]).toMatchObject({
       input: { message: { context: { records: [], excludePersonalGuidance: true } } },
     });
+  });
+
+  it("follows a fork's own Space, not the one of the thread it came from", async () => {
+    const ref = (threadId: string) => ({ environmentId: "secondary", threadId });
+    const closed = vi.spyOn(nostrekaTetClient, "getSnapshot");
+    state.cleanups.push(() => closed.mockRestore());
+    const snapshot = { ...nostrekaTetClient.getSnapshot(), contactThreadsReady: true };
+    const fork = { rootThreadId: "source", parentThreadId: "source", relationshipToParent: "fork" };
+    setOperateGrant("secondary", true);
+    for (const [lineage, isolated, excluded] of [
+      [fork, "thread", true],
+      [fork, "source", false],
+      [{ ...fork, sideChat: true }, "source", true],
+    ] as const) {
+      appAtomRegistry.set(state.threadShells, [{ ...state.thread, lineage }]);
+      closed.mockReturnValue({ ...snapshot, isolatedThreads: [ref(isolated)] });
+      await state.manager.enqueue(message());
+      await runDrain();
+      const sent = state.start.mock.lastCall?.[0].input.message.context;
+      expect(sent?.excludePersonalGuidance === true).toBe(excluded);
+    }
+  });
+
+  it("hands back a message to a closed Space once access to Tet has ended", async () => {
+    const refuses = vi.spyOn(nostrekaTetClient, "messageRules").mockReturnValue("refused");
+    state.cleanups.push(() => refuses.mockRestore());
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message({ compactBeforeSend: true }));
+    await runDrain();
+    expect(refuses).toHaveBeenCalledWith({ environmentId: "secondary", threadId: "thread" });
+    expect(state.start).not.toHaveBeenCalled();
+    expect(state.draftText).toContain("Keep this queued");
+    expect(remaining()).toEqual([]);
+  });
+
+  it("does not send when access to Tet ends while the message is marked as sent", async () => {
+    const rules = vi.spyOn(nostrekaTetClient, "messageRules").mockReturnValue("closed");
+    state.cleanups.push(() => rules.mockRestore());
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message());
+    state.onWrite = () => rules.mockReturnValue("refused");
+    await runDrain();
+    expect(state.start).not.toHaveBeenCalled();
+    expect(state.draftText).toContain("Keep this queued");
+    // It never left, so nothing may say that a copy of it could still arrive.
+    expect(updateComposerDraftSettings).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ unconfirmedMessageId: expect.anything() }),
+    );
+    expect(remaining()).toEqual([]);
   });
 
   it("starts one delivery when mounting a thread family changes the rows mid-pass", async () => {
@@ -552,6 +749,109 @@ describe("queued task launches", () => {
     expect(resent.commandId).toBe(first.commandId);
     expect(resent.message.messageId).toBe(first.message.messageId);
     expect(remaining()).toEqual([]);
+  });
+
+  it("resends an unedited launch after a restart that lost its reply", async () => {
+    await loseLaunchReply(queuedTask());
+    state.cleanups.splice(0).forEach((cleanup) => cleanup());
+    setOperateGrant("secondary", true);
+    await runDrain();
+
+    expect(state.draftText).toBe("Keep this draft separate");
+    const [first, resent] = state.start.mock.calls.map(([call]) => call.input);
+    expect(resent.commandId).toBe(first.commandId);
+    expect(remaining()).toEqual([]);
+  });
+
+  describe("in a Space other than Personal", () => {
+    const secret = { id: "secret", seesOthers: false } as TetSpace;
+    const spaceTask = () => {
+      const queued = queuedTask();
+      return { ...queued, creation: { ...queued.creation!, spaceId: "secret" } };
+    };
+    function knowSpaces(spaces: ReadonlyArray<TetSpace> | null) {
+      const snapshot = vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({
+        ...nostrekaTetClient.getSnapshot(),
+        grant: "online",
+        contactThreadsReady: true,
+        catalog: spaces && { homeEnvironmentId: "home", available: true, spaces },
+      });
+      state.cleanups.push(() => snapshot.mockRestore());
+    }
+
+    it("hands the text back with its Space when that Space is no longer known", async () => {
+      knowSpaces([]);
+      setOperateGrant("secondary", true);
+      await state.manager.enqueue(spaceTask());
+      await runDrain();
+      expect(state.start).not.toHaveBeenCalled();
+      expect(state.draftText).toContain("My dictated idea");
+      // In the same write as the text, so that a restart cannot leave it without its Space.
+      expect(mergeComposerDraftContent).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ text: "My dictated idea", spaceId: "secret" }),
+      );
+      expect(remaining()).toEqual([]);
+    });
+
+    it("does not start when access to Tet ends while the launch is marked as sent", async () => {
+      // Queued before a message carried its Space, so only its thread tells.
+      for (const queued of [spaceTask(), queuedTask()]) {
+        const rules = vi.spyOn(nostrekaTetClient, "messageRules").mockReturnValue("closed");
+        state.cleanups.push(() => rules.mockRestore());
+        setOperateGrant("secondary", true);
+        state.onWrite = undefined;
+        await state.manager.enqueue(queued);
+        state.onWrite = () => rules.mockReturnValue("refused");
+        await runDrain();
+        expect(state.start).not.toHaveBeenCalled();
+        expect(remaining()).toEqual([]);
+      }
+      expect(updateComposerDraftSettings).not.toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ unconfirmedMessageId: expect.anything() }),
+      );
+    });
+
+    it("settles a launch without a reply once its Space is gone, by what the computer has", async () => {
+      for (const arrived of [true, false]) {
+        knowSpaces([]);
+        setOperateGrant("secondary", true);
+        state.knownThreads = arrived ? { "new-thread": {} } : {};
+        await state.manager.enqueue({ ...spaceTask(), unconfirmed: true });
+        await runDrain();
+        expect(state.start).not.toHaveBeenCalled();
+        expect(remaining()).toEqual([]);
+        expect(state.draftText.includes("My dictated idea")).toBe(!arrived);
+        expect(
+          appAtomRegistry.get(pendingThreadCreationOutcomesAtom)["secondary:new-thread"]?.kind,
+        ).toBe(arrived ? "delivered" : "failed");
+      }
+      expect(updateComposerDraftSettings).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ unconfirmedMessageId: "message" }),
+      );
+    });
+
+    it("waits until Tet says which Spaces there are", async () => {
+      knowSpaces(null);
+      setOperateGrant("secondary", true);
+      await state.manager.enqueue(spaceTask());
+      await runDrain();
+      expect(state.start).not.toHaveBeenCalled();
+      expect(state.draftText).toBe("Keep this draft separate");
+      expect(remaining()).toHaveLength(1);
+    });
+
+    it("keeps the person's own rules out before the home lists the thread", async () => {
+      knowSpaces([secret]);
+      setOperateGrant("secondary", true);
+      await state.manager.enqueue(spaceTask());
+      await runDrain();
+      expect(state.start.mock.lastCall?.[0]).toMatchObject({
+        input: { message: { context: { excludePersonalGuidance: true } } },
+      });
+    });
   });
 
   it("hands back a task edited while its launch was in flight", async () => {
