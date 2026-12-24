@@ -10,12 +10,37 @@ const state = vi.hoisted(() => ({
   refresh: (_environmentId: string): Promise<RefreshResult> => {
     throw new Error("refresh not set up");
   },
+  responsive: false,
   fresh: [] as Array<boolean | undefined>,
 }));
+vi.mock("../../state/presentation", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    environmentPresentations: {
+      presentationAtom: Atom.family((id: string) =>
+        Atom.make({
+          entry: { target: { label: id } },
+          connection: { phase: "connected" },
+          serverConfig: { environment: { capabilities: { threadModelRouting: id === "Studio" } } },
+        }),
+      ),
+    },
+  };
+});
 vi.mock("../../state/server", async () => {
   const Effect = await import("effect/Effect");
+  const { Atom, AsyncResult } = await import("effect/reactivity");
+  const routing = Atom.make(() =>
+    state.responsive
+      ? AsyncResult.success({ pools: [], poolBudgetFresh: true })
+      : AsyncResult.failure(Cause.fail("timeout")),
+  );
   return {
     serverEnvironment: {
+      modelRoutingState: ({ environmentId }: { environmentId: string }) => {
+        expect(environmentId).toBe("Studio");
+        return routing;
+      },
       refreshProviders: {
         label: "refresh providers",
         run: (
@@ -38,12 +63,18 @@ vi.mock("../../state/server", async () => {
   };
 });
 
-import { limitsRefreshFailuresAtom, refreshEnvironmentLimits } from "./usageLimitsRefresh";
+import {
+  routingLimitsAtom,
+  limitsRefreshFailuresAtom,
+  refreshEnvironmentLimits,
+} from "./usageLimitsRefresh";
 
 const success: RefreshResult = AsyncResult.success(undefined);
 const failure: RefreshResult = AsyncResult.failure(Cause.fail("offline"));
 
 function setup(refresh: (environmentId: string) => Promise<RefreshResult>) {
+  state.fresh.length = 0;
+  state.responsive = false;
   state.refresh = refresh;
   const registry = AtomRegistry.make();
   return {
@@ -69,4 +100,27 @@ it("skips an automatic refresh inside the throttle window without touching the o
   expect(failures([a])).toEqual([]);
   // Only the user's refreshes reached the server, and each asked providers to read again.
   expect(state.fresh).toEqual([true, true]);
+});
+
+it("retries a timed-out pool read in place and only suggests an update for an older host", async () => {
+  const studio = EnvironmentId.make("Studio");
+  const { registry } = setup(() => Promise.resolve(success));
+  const limits = routingLimitsAtom(environmentIdsKey([studio, EnvironmentId.make("Laptop")]));
+  const unmount = registry.mount(limits);
+  try {
+    expect(registry.get(limits)).toMatchObject({
+      missing: ["Laptop"],
+      failed: ["Studio"],
+      hosts: [],
+    });
+    state.responsive = true;
+    await refreshEnvironmentLimits(registry, studio);
+    expect(registry.get(limits)).toMatchObject({
+      missing: ["Laptop"],
+      failed: [],
+      hosts: [{ name: "Studio" }],
+    });
+  } finally {
+    unmount();
+  }
 });
