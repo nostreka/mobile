@@ -23,6 +23,61 @@ export function registryLinkState(row: ManagedProvider, last?: RegistryLink) {
   return { deadline: linkDeadline(row) };
 }
 
+// The host publishes the result asynchronously. A probe that times out can leave
+// the cached snapshot without a replacement link until a fresh check is requested.
+export function followRegistrySignIn(
+  instanceId: string,
+  elicitationId: string,
+  openUntil?: string,
+) {
+  const deadline = Date.parse(openUntil ?? "");
+  const tracked = Number.isFinite(deadline);
+  const started = Date.now();
+  let refreshed = false;
+  const follow = {
+    // Allow one cached read after the host closes the link and offers a retry.
+    until: tracked ? deadline + 4000 : started + 90_000,
+    refresh() {
+      if (tracked || refreshed || Date.now() < started + 60_000) return false;
+      refreshed = true;
+      follow.until = Math.max(follow.until, Date.now() + 30_000);
+      return true;
+    },
+    waiting(rows: ManagedProvider[]) {
+      const row = rows.find((p) => p.instanceId === instanceId);
+      if (!row?.enabled || row.driver !== "acpRegistry" || row.applicationOnly) return false;
+      const { action, status, canAuthenticate, canLogout } = row.auth;
+      if (status === "authenticated" || canLogout) return false;
+      return action ? action.elicitationId === elicitationId : !canAuthenticate;
+    },
+  };
+  return follow;
+}
+
+// By computer, outside the page: a browser sign-in is still followed after leaving it and coming back.
+export const registrySignIns = new Map<string, ReturnType<typeof followRegistrySignIn>>();
+
+export function pollProviderProgress(
+  panel: ComputerManagement,
+  updating: boolean,
+  followUntil: number | undefined,
+  reload: () => void,
+) {
+  if (!updating && !followUntil) return;
+  const until = updating ? Infinity : (followUntil ?? 0);
+  const timer = setInterval(
+    () => {
+      if (!panel.active || Date.now() >= until) {
+        clearInterval(timer);
+        return;
+      }
+      reload();
+    },
+    updating ? 1500 : 4000,
+  );
+  return () => clearInterval(timer);
+}
+
 export async function providerForAuth(
   panel: ComputerManagement,
   row: ManagedProvider,
