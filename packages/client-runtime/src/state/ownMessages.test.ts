@@ -363,8 +363,18 @@ describe("rewindThread", () => {
 
   it("reports a refusal and a failed rollback", async () => {
     expect((await setup("refused").outcome)._tag).toBe("Failed");
-    const { outcome, report } = setup("ok");
-    report({ rollbackFailure: { requestId: commandId, message: "No" } }, "completed");
-    expect((await outcome)._tag).toBe("Failed");
+    const failure = async (message: string) => {
+      const { outcome, report } = setup("ok");
+      report({ rollbackFailure: { requestId: commandId, message } }, "completed");
+      return outcome;
+    };
+    expect(await failure("Git is busy.")).toEqual({
+      _tag: "Failed",
+      error: new Error("Git is busy."),
+    });
+    // Its English would follow the translated sentence that already says the same.
+    expect(
+      await failure("The provider could not roll back this conversation. Try again; and so on."),
+    ).toEqual({ _tag: "Failed", error: null });
   });
 });

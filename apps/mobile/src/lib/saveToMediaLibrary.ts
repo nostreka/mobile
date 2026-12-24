@@ -1,5 +1,11 @@
+import { translatableError } from "@t3tools/client-runtime/errors";
 import { requireNativeModule } from "expo";
+import { msg } from "gt-react-native";
 import { Platform } from "react-native";
+
+import { NOSTREKA_NAME } from "../components/brandAssets";
+
+export const photosDeniedMessage = msg`Allow ${{ product: NOSTREKA_NAME }} to add photos in Settings.`;
 
 const LIBRARY_IMAGE_MIME_TYPE = /^image\/(png|jpe?g|gif|webp|heic|heif)$/i;
 // Photos only takes the containers AVFoundation reads; Android's MediaStore takes any of these.
@@ -22,9 +28,20 @@ export function mediaLibraryKind(mimeType: string): "image" | "video" | null {
   return null;
 }
 
-/** Adds a local image or video to Photos on iOS, or to Pictures or Movies/T3 Code on Android. */
-export function saveToMediaLibrary(uri: string, mimeType: string, name: string): Promise<void> {
-  return requireNativeModule<{
+/** Adds a local image or video to Photos on iOS, or to Pictures or Movies/Nostreka AI on Android. */
+export async function saveToMediaLibrary(
+  uri: string,
+  mimeType: string,
+  name: string,
+): Promise<void> {
+  const controls = requireNativeModule<{
     saveToMediaLibrary(uri: string, mimeType: string, name: string): Promise<void>;
-  }>("T3NativeControls").saveToMediaLibrary(uri, baseMimeType(mimeType), name);
+  }>("T3NativeControls");
+  try {
+    await controls.saveToMediaLibrary(uri, baseMimeType(mimeType), name);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ERR_PHOTOS_DENIED")
+      throw translatableError(photosDeniedMessage);
+    throw error;
+  }
 }

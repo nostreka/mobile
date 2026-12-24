@@ -1,3 +1,4 @@
+import { withCommandNames } from "../../nostreka/backgroundCommandName";
 import { ChildPageRequests } from "../../nostreka/PageRequests";
 import { SettledRequestNotice } from "../../nostreka/SettledRequestNotice";
 import { LinkedTasks } from "../../nostreka/TetProject";
@@ -902,7 +903,10 @@ function ThreadDetailBody(
     setGoalCommandPending(false);
   };
   const tasks = props.selectedThread.pendingBackgroundTasks;
-  const { userAction, background } = splitPendingBackgroundWork(tasks, messages);
+  const { userAction, background } = splitPendingBackgroundWork(
+    withCommandNames(tasks, gt({ context: "noun, a running shell command" })`Command`),
+    messages,
+  );
   const extensionStatus = props.extensionStatuses?.length
     ? {
         label: `Pi · ${props.extensionStatuses.map((status) => status.text).join(" · ")}`,

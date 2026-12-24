@@ -96,11 +96,14 @@ function useThreadMenu({
   spaces,
   spaceId = "personal",
   masked = false,
+  onSelect,
 }: ThreadMenuProps & {
   readonly spaces: readonly TetSpace[];
   readonly spaceId: string | undefined;
   /** The list hides this thread's title, so nothing here may show it. */
   readonly masked?: boolean;
+  /** Starts selecting several threads, in a list. */
+  readonly onSelect?: () => void;
 }) {
   const gt = useGT();
   const { environmentId, id: threadId } = thread;
@@ -202,6 +205,14 @@ function useThreadMenu({
             ? gt`Wait for its subagents to finish`
             : undefined,
       onPress: () => navigation.navigate("ThreadHandoff", { environmentId, threadId }),
+    });
+  }
+  if (onSelect) {
+    items.push({
+      id: "select",
+      title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
+      icon: "checkmark.circle",
+      onPress: onSelect,
     });
   }
   if (operate && own && !thread.archivedAt) {

@@ -2,6 +2,7 @@
 // Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
+// Tapping anything in the page comes from a later version, nostreka/remote-tabs@46daeaa83f28a9146d8dbc63d7ea0734ea6a2b4f.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
@@ -104,6 +105,7 @@ let lastWheel = null,
 // A host that reports changes itself needs no polling.
 let push = false,
   grabs = false,
+  taps = false,
   listening = 0,
   hovered = null,
   resuming = false; // Whether to go on in the last field.
@@ -143,7 +145,6 @@ function letGo() {
   down = null;
   hint.classList.remove("down");
   if (start.grab) {
-    touched = false;
     settle.during(start, finishGrab(start, pointer || start, start.grab.at));
   } else activate(start, pointer);
 }
@@ -370,6 +371,7 @@ async function pump() {
         kept.answer(search);
         continue;
       }
+      if (q.op === "point" && !q.id && !(await name(q))) continue;
       const command = (doing.command = { ...q, ...surface.references, chain: push });
       const result = await perform(command, true, draft);
       settle.done(doing, command);
@@ -382,6 +384,17 @@ async function pump() {
     doing = null;
     schedule(0);
   }
+}
+// A tap says only where it was. As for a mouse, Firefox first names what lies
+// there, and the click counts only if that is still the target.
+async function name(q) {
+  const { x, v, y, rev, stamp, shape } = q;
+  const question = { op: "hover", x, v, y, rev, stamp, shape };
+  const hit = (await perform(question, true))?.hit;
+  if (hit && !hit.blocked) return (q.id = hit.id);
+  const reply = replies.get(question);
+  settle.dropped(doing, reply ? reply.refused : "connection");
+  explain(hit);
 }
 // Find and keyboard jumps have a known destination. Gather the surrounding
 // pixels in one network round trip, then move locally and let Gecko correct it.
@@ -673,6 +686,7 @@ async function perform(q, foreground, draft) {
       loading = scrolling = false;
       push = r.push === true;
       grabs = r.grabs === true;
+      taps = r.taps === true;
       needFrame = 0;
       idle = 0;
       editor.close();
@@ -848,7 +862,7 @@ async function perform(q, foreground, draft) {
       if (thread && document.hidden && !r.reset) askFrame(90);
       if (!r.reset && pointer && !editor.el) hoverSoon();
     }
-    if (q.op === "reveal") return r;
+    if (q.op === "reveal" || q.op === "hover") return r;
   } catch (e) {
     if (!current()) return;
     const reason = e.message;
@@ -997,6 +1011,7 @@ function track(e) {
 // the drag, or it selects text as in any browser.
 function startGrab(start) {
   start.drag = hint.hidden = true;
+  touched = 0; // The click after a drag is no tap.
   const holds = () => down === start && valid();
   const show = (r) => {
     if (r.rects && holds() && start.y === surface.y) paintSelection(r.rects, start.y);
@@ -1218,7 +1233,6 @@ function lift(e) {
   down = null;
   hint.classList.remove("down");
   if (start.grab) {
-    touched = 0; // The click after a drag is no tap.
     settle.during(start, finishGrab(start, surface.location(e), surface.location(e, true)));
   } else if (!start.touch) activate(start, surface.location(e));
 }
@@ -1229,8 +1243,9 @@ view.addEventListener("pointerup", (e) => {
 const HOLD_MS = 500;
 // When the last touch began, or 0 after a mouse. WebKit on iOS calls the click of a tap a mouse's.
 let touched = 0;
+// The second finger of a gesture and a finger that stops a scroll tap nothing.
 view.addEventListener("pointerdown", (e) => {
-  touched = e.pointerType === "touch" ? e.timeStamp : 0;
+  touched = e.pointerType === "touch" && e.isPrimary && now() - quiet > 100 ? e.timeStamp : 0;
 });
 view.addEventListener("contextmenu", (e) => {
   if (e.target !== editor.el) e.preventDefault();
@@ -1243,21 +1258,24 @@ view.addEventListener("click", (e) => {
   const editable = target?.field || target?.rich;
   // A tap elsewhere ends the typing, like the press of a mouse. Otherwise the
   // next tap on that field would stay in this screen and never reach Firefox.
-  if (target && !editable) {
+  if ((target || taps) && !editable) {
     editor.flush();
     editor.close();
   }
   // A tap does not always focus the page, and only a focused one opens its lists.
   if (!editable) view.focus({ preventScroll: true });
   if (target) activate({ ...pointer, target, id: target.id, y: surface.y }, pointer);
-  else void explain();
+  else if (taps) enqueue({ op: "point", ...pointer, y: surface.y });
+  else void askWhy();
 });
-// Without a pointer to hover with, a tap is the only way to learn why a field stays closed.
-async function explain() {
+// An older worker takes no tap here. Still say why a field stays closed.
+async function askWhy() {
   const tick = move;
   const q = { op: "hover", rev: surface.rev, y: surface.y, ...pointer };
   const reply = await exchange(q, false, () => tick === move).catch(() => null);
-  const hit = reply?.r.hit;
+  explain(reply?.r.hit);
+}
+function explain(hit) {
   if (hit?.blocked && (hit.card || hit.login)) report(label("private"), true);
 }
 view.addEventListener("dblclick", (e) => {

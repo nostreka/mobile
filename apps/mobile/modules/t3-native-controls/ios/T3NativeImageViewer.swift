@@ -10,6 +10,8 @@ final class T3NativeImageViewer: NSObject {
   private let onFinish: () -> Void
   private weak var sources: T3PresentationSources?
   private let sourceIdentifiers: [String]
+  private let saveErrorTitle: String
+  private let photosDenied: String
   private var titles: [String] = []
   private var urls: [URL?] = []
   /// The original bytes on disk, kept for sharing.
@@ -26,10 +28,13 @@ final class T3NativeImageViewer: NSObject {
   private var finished = false
 
   init(identifier: String, sources: T3PresentationSources, sourceIdentifiers: [String],
+       saveErrorTitle: String, photosDenied: String,
        onFinish: @escaping () -> Void, completion: @escaping (Error?) -> Void) {
     self.identifier = identifier
     self.sources = sources
     self.sourceIdentifiers = sourceIdentifiers
+    self.saveErrorTitle = saveErrorTitle
+    self.photosDenied = photosDenied
     self.onFinish = onFinish
     self.completion = completion
     super.init()
@@ -40,7 +45,8 @@ final class T3NativeImageViewer: NSObject {
     self.titles = titles
     files = Array(repeating: nil, count: urls.count)
     currentIndex = selectedIndex
-    let viewer = T3ImageViewerController(titles: titles, selectedIndex: selectedIndex)
+    let viewer = T3ImageViewerController(
+      titles: titles, selectedIndex: selectedIndex, saveErrorTitle: saveErrorTitle, photosDenied: photosDenied)
     viewer.sourceView = { [weak self] index in self?.sourceView(index) }
     viewer.fileForPage = { [weak self] index in self?.file(at: index) }
     viewer.onRetry = { [weak self] index in self?.load(index, retry: true) }
@@ -479,6 +485,8 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
   var onDismissed: () -> Void = {}
 
   private let titles: [String]
+  private let saveErrorTitle: String
+  private let photosDenied: String
   private var currentIndex: Int
   private let backdrop = UIView()
   private let pager = UIScrollView()
@@ -503,8 +511,10 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
     systemItem: .action, primaryAction: UIAction { [weak self] _ in self?.share() })
   private static let pageGap: CGFloat = 20
 
-  init(titles: [String], selectedIndex: Int) {
+  init(titles: [String], selectedIndex: Int, saveErrorTitle: String, photosDenied: String) {
     self.titles = titles
+    self.saveErrorTitle = saveErrorTitle
+    self.photosDenied = photosDenied
     currentIndex = selectedIndex
     super.init(nibName: nil, bundle: nil)
   }
@@ -870,7 +880,10 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
       guard status == .authorized || status == .limited else {
         cleanUp()
-        DispatchQueue.main.async { self?.showSaveError("Allow T3 Code to add photos in Settings.") }
+        DispatchQueue.main.async {
+          guard let self else { return }
+          self.showSaveError(self.photosDenied)
+        }
         return
       }
       PHPhotoLibrary.shared().performChanges({
@@ -902,7 +915,7 @@ final class T3ImageViewerController: UIViewController, UIScrollViewDelegate, UIG
   }
 
   private func showSaveError(_ message: String) {
-    let alert = UIAlertController(title: "Could not save image", message: message, preferredStyle: .alert)
+    let alert = UIAlertController(title: saveErrorTitle, message: message, preferredStyle: .alert)
     alert.addAction(UIAlertAction(title: "OK", style: .default))
     present(alert, animated: true)
   }

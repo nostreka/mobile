@@ -10509,6 +10509,7 @@
       }
     ]
   ],
+  "89218fdcd80db9f1": ["Tillåt ", ["product"], " att lägga till bilder i Inställningar."],
   "5c096da59920f00f": "Punkt",
   "f92b4a0c6d770bb0": "Nästlad punkt",
   "28ea3e1a9f9cf7ad": ["Listobjekt ", ["n"]],
@@ -11353,6 +11354,17 @@
   ],
   "52df2c66071357de": "Filtrera trådar efter projekt",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Arkiverade ", ["count"], " tråd"],
+        "other": ["Arkiverade ", ["count"], " trådar"]
+      }
+    ]
+  ],
+  "19cdc1eff3e9c519": "Tråden arkiverad",
   "c9490daa2b447b64": "Kasta utkastet?",
   "002002033d8524aa": ["”", ["title"], "” tas bort."],
   "13e5b89d9e286cea": "Privat utkast",
@@ -12039,6 +12051,16 @@
   "025d5fcc1a524acf": "Lägg till källa",
   "f553092a3086db86": "CLIProxy",
   "31effb8eda96d61c": "Hanteringsnyckel",
+  "1c2845d8e0000336": "Länka till mina andra datorer",
+  "23d575509e836adc": "Agenter på länkade datorer kan starta arbete och läsa trådar på varandras datorer.",
+  "37a2761613aa3fd8": "Den här datorn är blockerad.",
+  "ac0bdd153b988d96": "Inställningen sparades, men vissa länkar kan fortfarande behöva uppdateras.",
+  "6d05a5d302c588b3": "Andra datorer kan fortfarande ha åtkomst tills länkarna har tagits bort.",
+  "79eaccfb6193b0d4": "Ingen annan dator har aktiverat inställningen.",
+  "96d94046e640cbe6": "Inte valt än",
+  "1d98a6c2232ecba4": "Kontrollera inställningen med din lösenfras för Fleet.",
+  "637959ecacad782c": "Inställningen eller datorn har ändrats. Kontrollera igen.",
+  "cc9528210d9feb03": "Kontrollera inställning",
   "ee541510afb23af4": "Behöver konfigureras",
   "9c879fc1e77251e8": "Inaktiverad",
   "126ca77756380d6f": "Inte installerad",
@@ -12191,6 +12213,10 @@
   "381a989d1c911bf6": ["Redigera ", ["title"]],
   "d3b7dea439e48596": "Av",
   "e0ba31a8b02bd1a8": "Slå på",
+  "8175797d722a8b3d": "Din telefon är offline.",
+  "703ee9e408fbbeca": "Inställningen har ändrats sedan du öppnade den.",
+  "01e3f5cf79dfa993": "På just nu",
+  "48efa404c1a9b7e0": "Av just nu",
   "36b31f08cef700d2": ["Ta bort ”", ["title"], "”?"],
   "6e9bee0f33e636f0": "Den körs inte igen. Dess trådar finns kvar.",
   "8dcb8bfee463ca18": [
@@ -15049,6 +15075,16 @@
   "fe84ec9b0299a2e9": "Skicka till agenten",
   "4bffb36b35a74d00": "Skicka till hjälparen",
   "36c258eec7481a28": "Datorn sover",
+  "5e50708474c89753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Kunde inte uppdatera ", ["count"], " tråd"],
+        "other": ["Kunde inte uppdatera ", ["count"], " trådar"]
+      }
+    ]
+  ],
   "b019cd43ab26c8be": ["Inget hittades i ", ["space"]],
   "319986eaba54af67": "Försök ansluta igen",
   "28d8001318e60084": "Vissa trådar är sparade kopior.",
@@ -15220,6 +15256,7 @@
   "e00822079f1960cd": "Den här miljöns server stöder inte att stänga av automatisk markering som klar per tråd än. Uppdatera servern för att använda det.",
   "3eae1fe18028a6e6": "Miljöns server stöder inte omgenerering av titlar än. Uppdatera servern för att generera om trådtitlar.",
   "f8babd6cd317ef51": "Miljöns server stöder inte omordning av de här trådarna. Uppdatera servern för att ordna dem.",
+  "01b4f41a4481d2d5": "Endast en tråd med ett färdigt svar kan markeras som oläst.",
   "53ed728036a33183": "Hantera miljöer",
   "f39d879d3d5ea5b9": "På den här datorn",
   "f9a8a18bfb7111d4": "Inga miljöer anslutna",

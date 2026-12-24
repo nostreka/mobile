@@ -401,11 +401,14 @@ export type RewindOutcome =
   /** The thread is no longer what the person confirmed, so nothing was asked. */
   | { readonly _tag: "Changed" }
   | { readonly _tag: "Done"; readonly unrestored: ReadonlyArray<string> }
+  /** The error is null when the host gave no reason. */
   | { readonly _tag: "Failed"; readonly error: unknown }
   /** No answer in time: the thread may still go back. */
   | { readonly _tag: "Unconfirmed" };
 
 const REWIND_TIMEOUT_MS = 60_000;
+/** Hosts fill in this English sentence when they have no reason to give. */
+const NO_ROLLBACK_REASON = "The provider could not roll back this conversation.";
 
 /** Takes the thread back to just before the message. The caller has already saved its draft. */
 export function rewindThread<E>(input: {
@@ -439,7 +442,11 @@ export function rewindThread<E>(input: {
       if (!projection) return;
       const { rollbackFailure, rollbackRequestId, rollbackUnrestored } = projection.thread;
       if (rollbackFailure?.requestId === commandId) {
-        finish({ _tag: "Failed", error: new Error(rollbackFailure.message) });
+        const { message } = rollbackFailure;
+        finish({
+          _tag: "Failed",
+          error: message.startsWith(NO_ROLLBACK_REASON) ? null : new Error(message),
+        });
       } else if (
         rollbackRequestId === commandId &&
         !projection.runs.some(

@@ -1,5 +1,6 @@
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
 import { useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Keyboard, View } from "react-native";
@@ -82,6 +83,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     drafted: useDraftedThreads(),
     selectedKey: null,
     now,
+    selection: IDLE_THREAD_SELECTION,
   };
   const threads = visibleHostThreads(
     useLaunchingThreads(useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible)),

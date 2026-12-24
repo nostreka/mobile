@@ -10622,6 +10622,7 @@
       }
     ]
   ],
+  "89218fdcd80db9f1": ["Erlaube ", ["product"], " in den Einstellungen, Fotos hinzuzufügen."],
   "5c096da59920f00f": "Aufzählungspunkt",
   "f92b4a0c6d770bb0": "Verschachtelter Aufzählungspunkt",
   "28ea3e1a9f9cf7ad": ["Listenelement ", ["n"]],
@@ -11473,6 +11474,17 @@
   ],
   "52df2c66071357de": "Threads nach Projekt filtern",
   "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread archiviert"],
+        "other": [["count"], " Threads archiviert"]
+      }
+    ]
+  ],
+  "19cdc1eff3e9c519": "Thread archiviert",
   "c9490daa2b447b64": "Entwurf verwerfen?",
   "002002033d8524aa": ["„", ["title"], "“ wird entfernt."],
   "13e5b89d9e286cea": "Privater Entwurf",
@@ -12170,6 +12182,16 @@
   "025d5fcc1a524acf": "Quelle hinzufügen",
   "f553092a3086db86": "CLIProxy",
   "31effb8eda96d61c": "Verwaltungsschlüssel",
+  "1c2845d8e0000336": "Mit meinen anderen Computern verknüpfen",
+  "23d575509e836adc": "Agenten auf verbundenen Computern können auf den jeweils anderen Aufgaben starten und Threads lesen.",
+  "37a2761613aa3fd8": "Dieser Computer ist gesperrt.",
+  "ac0bdd153b988d96": "Die Einstellung wurde gespeichert. Einige Verbindungen müssen möglicherweise noch aktualisiert werden.",
+  "6d05a5d302c588b3": "Andere Computer haben möglicherweise noch Zugriff, bis die Verbindungen getrennt sind.",
+  "79eaccfb6193b0d4": "Auf keinem anderen Computer ist diese Einstellung aktiv.",
+  "96d94046e640cbe6": "Noch nicht festgelegt",
+  "1d98a6c2232ecba4": "Prüfe diese Einstellung mit deiner Fleet-Passphrase.",
+  "637959ecacad782c": "Die Einstellung oder der Computer hat sich geändert. Prüfe das noch einmal.",
+  "cc9528210d9feb03": "Einstellung prüfen",
   "ee541510afb23af4": "Einrichtung erforderlich",
   "9c879fc1e77251e8": "Deaktiviert",
   "126ca77756380d6f": "Nicht installiert",
@@ -12322,6 +12344,10 @@
   "381a989d1c911bf6": [["title"], " bearbeiten"],
   "d3b7dea439e48596": "Aus",
   "e0ba31a8b02bd1a8": "Einschalten",
+  "8175797d722a8b3d": "Dein Telefon ist offline.",
+  "703ee9e408fbbeca": "Diese Einstellung hat sich seit dem Öffnen geändert.",
+  "01e3f5cf79dfa993": "Derzeit ein",
+  "48efa404c1a9b7e0": "Derzeit aus",
   "36b31f08cef700d2": ["„", ["title"], "“ löschen?"],
   "6e9bee0f33e636f0": "Sie wird nicht mehr ausgeführt. Ihre Threads bleiben erhalten.",
   "8dcb8bfee463ca18": [
@@ -15242,6 +15268,16 @@
   "fe84ec9b0299a2e9": "An Agent senden",
   "4bffb36b35a74d00": "An Helfer senden",
   "36c258eec7481a28": "Computer schläft",
+  "5e50708474c89753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht aktualisiert werden"],
+        "other": [["count"], " Threads konnten nicht aktualisiert werden"]
+      }
+    ]
+  ],
   "b019cd43ab26c8be": ["Nichts gefunden in ", ["space"]],
   "319986eaba54af67": "Erneut verbinden",
   "28d8001318e60084": "Einige Threads sind gespeicherte Kopien.",
@@ -15425,6 +15461,7 @@
   "e00822079f1960cd": "Der Server dieser Umgebung unterstützt das Abschalten des automatischen Erledigens pro Thread noch nicht. Aktualisiere den Server, um es zu nutzen.",
   "3eae1fe18028a6e6": "Der Server dieser Umgebung unterstützt das Neugenerieren von Titeln noch nicht. Aktualisiere den Server, um Thread-Titel neu zu generieren.",
   "f8babd6cd317ef51": "Der Server dieser Umgebung unterstützt das Neuordnen dieser Threads nicht. Aktualisiere den Server, um sie anzuordnen.",
+  "01b4f41a4481d2d5": "Nur ein Thread mit einer fertigen Antwort kann als ungelesen markiert werden.",
   "53ed728036a33183": "Umgebungen verwalten",
   "f39d879d3d5ea5b9": "Auf diesem Rechner",
   "f9a8a18bfb7111d4": "Keine Umgebungen verbunden",

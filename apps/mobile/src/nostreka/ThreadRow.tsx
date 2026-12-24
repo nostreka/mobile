@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import type { ThreadSelectionState } from "@t3tools/client-runtime/state/thread-selection";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
@@ -28,6 +29,10 @@ export interface ThreadRowContext extends Pick<ReturnType<typeof useReading>, "h
   readonly drafted: ReadonlySet<string>;
   readonly selectedKey: string | null;
   readonly now: number;
+  readonly selection: ThreadSelectionState;
+  /** Left out by a list that has no selection bar. */
+  readonly onSelect?: (thread: EnvironmentThreadShell) => void;
+  readonly onToggle?: (thread: EnvironmentThreadShell) => void;
 }
 
 function Passage({ match, query }: { match: EnvironmentThreadSearchMatch; query: string }) {
@@ -92,6 +97,9 @@ export function ThreadRow({
   drafted,
   selectedKey,
   now,
+  selection,
+  onSelect,
+  onToggle,
 }: ThreadRowContext & {
   row: TimelineRow;
   time: string;
@@ -111,7 +119,9 @@ export function ThreadRow({
   const colors = useLandscapeColors();
   const { thread, value, masked } = row;
   const key = scopedThreadKey(thread.environmentId, thread.id);
-  const selected = key === selectedKey;
+  const picking = selection.active;
+  const picked = selection.active && selection.selectedKeys.has(key);
+  const selected = picking ? picked : key === selectedKey;
   const space = spaceOf(thread.environmentId, thread.id);
   const active = value === "questions" || value === "running";
   const color =
@@ -158,16 +168,17 @@ export function ThreadRow({
   const settle = gt`Settle ${{ name }}`;
   const content = (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityRole={picking ? "checkbox" : "button"}
+      accessibilityState={picking ? { checked: picked } : { selected }}
       // VoiceOver reads the row as one element, so the button in it is an action of the row.
       accessibilityActions={onSettle ? [{ name: "settle", label: settle }] : undefined}
       onAccessibilityAction={onSettle}
+      disabled={picking && value === "pending"}
       style={({ pressed }) => [
         styles.row,
         (pressed || selected) && { backgroundColor: colors.surface },
       ]}
-      onPress={() => onPress(thread)}
+      onPress={() => (picking ? onToggle?.(thread) : onPress(thread))}
     >
       <Text
         numberOfLines={1}
@@ -251,9 +262,18 @@ export function ThreadRow({
           <SymbolView name="checkmark" size={17} tintColor={colors.muted} />
         </Pressable>
       ) : null}
+      {picking && value !== "pending" ? (
+        <View style={styles.check}>
+          <SymbolView
+            name={picked ? "checkmark.circle.fill" : "circle"}
+            size={22}
+            tintColor={picked ? colors.accent : colors.muted}
+          />
+        </View>
+      ) : null}
     </Pressable>
   );
-  if (value === "pending") return content;
+  if (picking || value === "pending") return content;
   return (
     <ThreadMenu
       thread={thread}
@@ -262,6 +282,7 @@ export function ThreadRow({
       spaces={spaces}
       spaceId={space?.id}
       masked={masked}
+      onSelect={onSelect && (() => onSelect(thread))}
     >
       {content}
     </ThreadMenu>
@@ -289,4 +310,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  check: { justifyContent: "center", paddingLeft: 12 },
 });

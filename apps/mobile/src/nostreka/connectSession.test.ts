@@ -179,6 +179,8 @@ async function startApproval(store: SecureProfileStore) {
     authorized: false,
     managementProof: vi.fn(),
     confirmMobile: vi.fn(),
+    mobilePeer: vi.fn(),
+    changeMobilePeer: vi.fn(),
     allowFleet: vi.fn(async () => {
       mobile = true;
       return client.status();
@@ -211,7 +213,7 @@ async function startApproval(store: SecureProfileStore) {
   return { session, client };
 }
 
-it("resumes only the saved computers after a refresh granted routes before saving its pins", async () => {
+async function mobileFleet() {
   const origin = "https://connect.example.org";
   const identity = async (name: string, owner?: string) => {
     const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
@@ -241,6 +243,8 @@ it("resumes only the saved computers after a refresh granted routes before savin
   const computers = await Promise.all([identity("First"), identity("Second")]);
   const hosts = computers.map(({ id, name }) => ({ id, name, services: ["host" as const] }));
   const devices = [owner, phone, ...computers].map((c) => ({
+    blocked: false,
+    pending: false,
     id: c.id,
     publicKey: c.credentials().publicKey,
     approvedBy: owner.id,
@@ -251,13 +255,25 @@ it("resumes only the saved computers after a refresh granted routes before savin
     services: ["host"],
   }));
   const routes: Record<string, unknown>[] = [];
+  const faults = { offline: false, revoke: false, loseWriteReply: false };
+  let writes = 0;
   let box: string | undefined;
   const relay = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (faults.offline) throw new Error("Offline");
     const body = JSON.parse(String(init?.body)) as Record<string, string>;
     switch (String(url)) {
       case `${origin}/v1/vault`:
+        if (body.box) writes++;
         box = body.box ?? box;
+        if (body.box && faults.loseWriteReply) throw new Error("Lost vault reply");
         return Response.json({ box });
+      case `${origin}/v1/revoke`: {
+        if (faults.revoke) return new Response(null, { status: 503 });
+        const index = routes.findIndex((r) => r.id === body.id);
+        if (index < 0) return new Response(null, { status: 404 });
+        routes.splice(index, 1);
+        return new Response(null, { status: 204 });
+      }
       case `${origin}/v1/grant`:
         routes.push({
           ...body,
@@ -272,6 +288,7 @@ it("resumes only the saved computers after a refresh granted routes before savin
           status: "connected",
           fleet: 1,
           wire: 2,
+          peer: 1,
           sessionManage: 1,
           instance: "test",
           salt: origin,
@@ -287,33 +304,260 @@ it("resumes only the saved computers after a refresh granted routes before savin
   });
   const phrase = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const signal = new AbortController().signal;
+  await owner.createFleetVault(phrase, hosts, {
+    [phone.id]: { name: phone.name, kind: "mobile" },
+  });
+  return {
+    phone,
+    owner,
+    hosts,
+    routes,
+    devices,
+    faults,
+    signal,
+    phrase,
+    get writes() {
+      return writes;
+    },
+    [Symbol.dispose]() {
+      relay.mockRestore();
+      phone.lock();
+      owner.lock();
+    },
+  };
+}
+
+it("resumes only the saved computers after a refresh granted routes before saving its pins", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, routes, signal, phrase } = lab;
+  const saved = { credentials: phone.credentials(), hosts: hosts.slice(0, 1) };
+  await phone.resumeMobile(saved.hosts);
+  await phone.confirmMobile(phrase, signal);
+  phone.lock();
+  const resumed = await Connect.restore(saved.credentials);
+  const status = await resumed.resumeMobile(saved.hosts);
+  const before = await resumed.routes(status);
+  expect(before.map((r) => [r.host, r.service])).toEqual([[hosts[0]!.id, "host"]]);
+  const swapped = routes.map((route) =>
+    route.host === hosts[1]!.id && route.service === "host"
+      ? { ...route, box: routes[0]!.box }
+      : route,
+  );
+  await expect(resumed.routes({ ...status, routes: swapped })).rejects.toThrow();
+  const after = await resumed.routes(await resumed.confirmMobile(phrase, signal));
+  expect(after.filter((r) => r.service === "manage").map((r) => r.host)).toEqual(
+    hosts.map((h) => h.id),
+  );
+  resumed.lock();
+});
+
+it("checks a saved choice against the current vault and reviews stale intent before writing", async () => {
+  using lab = await mobileFleet();
+  const { phone, owner, hosts, signal, phrase, faults } = lab;
+  const id = hosts[0]!.id;
+  await phone.resumeMobile(hosts);
+  expect(await phone.mobilePeer(id, signal)).toBeUndefined();
+  await phone.confirmMobile(phrase, signal);
+  expect((await phone.mobilePeer(id, signal))?.choice).toBeNull();
+  faults.offline = true;
+  expect(await phone.mobilePeer(id, signal)).toBeUndefined();
+  faults.offline = false;
+  const before = await owner.unlockFleet(phrase);
+  const writes = lab.writes;
+  await phone.changeMobilePeer(
+    id,
+    phrase,
+    undefined,
+    async (choice) => {
+      expect(choice).toBeNull();
+      return false;
+    },
+    signal,
+  );
+  const saved = phone.mobileProfile();
+  const after = await owner.unlockFleet(phrase);
+  expect(after).toEqual({
+    ...before,
+    hosts: [{ ...before.hosts[0], roles: { peer: false } }, before.hosts[1]],
+  });
+  expect(phone.authorized).toBe(true);
+  const toggle = { seen: false, enabled: true };
+  await expect(phone.changeMobilePeer(id, "wrong", toggle, vi.fn(), signal)).rejects.toMatchObject({
+    status: 403,
+  });
+  expect(lab.writes).toBe(writes + 1);
+  await phone.changeMobilePeer(
+    id,
+    phrase,
+    toggle,
+    async () => {
+      throw new Error("Unexpected review");
+    },
+    signal,
+  );
+  phone.lock();
+  await phone.resumeMobile(saved.hosts);
+  expect(await phone.mobilePeer(id, signal)).toBeUndefined();
+  const review = vi.fn(async () => undefined);
+  await phone.changeMobilePeer(id, phrase, toggle, review, signal);
+  expect(review).toHaveBeenCalledWith(true, false);
+  expect(lab.writes).toBe(writes + 2);
+  expect((await phone.mobilePeer(id, signal))?.choice).toBe(true);
+  expect(phone.authorized).toBe(false);
+  expect(() => phone.unlockFleet(phrase)).toThrow();
+});
+
+it("retries a failed peer withdrawal in both directions with a new passphrase check", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, signal, phrase, faults, routes } = lab;
+  const id = hosts[0]!.id;
+  await phone.resumeMobile(hosts);
+  for (const host of hosts)
+    await phone.changeMobilePeer(host.id, phrase, undefined, async () => true, signal);
+  expect(routes.map((r) => [r.host, r.device])).toEqual([
+    [hosts[1]!.id, id],
+    [id, hosts[1]!.id],
+  ]);
+  faults.revoke = true;
+  await expect(
+    phone.changeMobilePeer(id, phrase, { seen: true, enabled: false }, vi.fn(), signal),
+  ).rejects.toMatchObject({ code: "peer-retry" });
+  const saved = phone.mobileProfile();
+  phone.lock();
+  await phone.resumeMobile(saved.hosts);
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: false, retry: true });
+  const review = vi.fn(async () => undefined);
+  await phone.changeMobilePeer(id, phrase, undefined, review, signal);
+  expect(review).toHaveBeenCalledWith(false, true);
+  expect(routes).toHaveLength(2);
+  const retry = { seen: false, enabled: false };
+  faults.revoke = false;
+  await expect(phone.changeMobilePeer(id, "", retry, vi.fn(), signal)).rejects.toThrow();
+  expect(routes).toHaveLength(2);
+  await phone.changeMobilePeer(id, phrase, retry, vi.fn(), signal);
+  expect(routes).toHaveLength(0);
+  expect(lab.writes).toBe(4);
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: false, retry: false });
+  expect(await phone.mobilePeer(hosts[1]!.id, signal)).toMatchObject({ choice: true, alone: true });
+  expect(phone.authorized).toBe(false);
+  const other = await Connect.restore(saved.credentials);
   try {
-    await owner.createFleetVault(phrase, hosts, {
-      [phone.id]: { name: phone.name, kind: "mobile" },
-    });
-    const saved = { credentials: phone.credentials(), hosts: hosts.slice(0, 1) };
+    await other.resumeMobile(saved.hosts);
+    await other.changeMobilePeer(id, phrase, { seen: false, enabled: true }, vi.fn(), signal);
+    phone.lock();
     await phone.resumeMobile(saved.hosts);
-    await phone.confirmMobile(phrase, signal);
-    phone.lock();
-    const resumed = await Connect.restore(saved.credentials);
-    const status = await resumed.resumeMobile(saved.hosts);
-    const before = await resumed.routes(status);
-    expect(before.map((r) => [r.host, r.service])).toEqual([[hosts[0]!.id, "host"]]);
-    const swapped = routes.map((route) =>
-      route.host === hosts[1]!.id && route.service === "host"
-        ? { ...route, box: routes[0]!.box }
-        : route,
-    );
-    await expect(resumed.routes({ ...status, routes: swapped })).rejects.toThrow();
-    const after = await resumed.routes(await resumed.confirmMobile(phrase, signal));
-    expect(after.filter((r) => r.service === "manage").map((r) => r.host)).toEqual(
-      hosts.map((h) => h.id),
-    );
-    resumed.lock();
+    expect(await phone.mobilePeer(id, signal)).toBeUndefined();
   } finally {
-    relay.mockRestore();
-    phone.lock();
-    owner.lock();
+    other.lock();
+  }
+});
+
+it("keeps retry visible while a withdrawal prevents one direction from linking again", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, signal, phrase, routes } = lab;
+  const id = hosts[0]!.id;
+  const other = hosts[1]!.id;
+  await phone.resumeMobile(hosts);
+  await phone.changeMobilePeer(other, phrase, undefined, async () => true, signal);
+  await phone.changeMobilePeer(id, phrase, undefined, async () => false, signal);
+  routes.push({ service: "peer", host: other, device: id, pending: true });
+  await phone.changeMobilePeer(id, phrase, { seen: false, enabled: true }, vi.fn(), signal);
+  expect(routes).toHaveLength(2);
+  expect(routes[1]).toMatchObject({ host: id, device: other });
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: true, retry: true });
+  routes.shift();
+  await phone.changeMobilePeer(id, phrase, { seen: true, enabled: true }, vi.fn(), signal);
+  expect(routes).toHaveLength(2);
+  expect(routes[1]).toMatchObject({ host: other, device: id });
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: true, retry: false });
+  expect(lab.writes).toBe(4);
+});
+
+it("offers to finish both grants after losing the reply to a successful vault write", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, signal, phrase, routes, faults } = lab;
+  const id = hosts[0]!.id;
+  await phone.resumeMobile(hosts);
+  await phone.changeMobilePeer(hosts[1]!.id, phrase, undefined, async () => true, signal);
+  faults.loseWriteReply = true;
+  await expect(
+    phone.changeMobilePeer(id, phrase, undefined, async () => true, signal),
+  ).rejects.toThrow("Lost vault reply");
+  expect(routes).toHaveLength(0);
+  expect(await phone.mobilePeer(id, signal)).toBeUndefined();
+  const review = vi.fn(async () => true);
+  await phone.changeMobilePeer(id, phrase, undefined, review, signal);
+  expect(review).toHaveBeenCalledWith(true, true);
+  expect(routes).toHaveLength(2);
+  expect(lab.writes).toBe(3);
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: true, retry: false });
+});
+
+it("rejects a host blocked during review, pending or no longer listed", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, devices, phrase, signal } = lab;
+  const id = hosts[0]!.id;
+  const host = devices.find((d) => d.id === id)!;
+  await phone.resumeMobile(hosts);
+  await expect(
+    phone.changeMobilePeer(
+      id,
+      phrase,
+      undefined,
+      async () => {
+        host.blocked = true;
+        return true;
+      },
+      signal,
+    ),
+  ).rejects.toMatchObject({ status: 409, code: "peer-blocked" });
+  await phone.status();
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: "blocked", retry: false });
+  host.blocked = false;
+  host.pending = true;
+  const review = vi.fn();
+  await expect(phone.changeMobilePeer(id, phrase, undefined, review, signal)).rejects.toMatchObject(
+    { status: 409 },
+  );
+  devices.splice(devices.indexOf(host), 1);
+  await expect(phone.changeMobilePeer(id, phrase, undefined, review, signal)).rejects.toMatchObject(
+    { status: 409 },
+  );
+  expect(review).not.toHaveBeenCalled();
+  expect(lab.writes).toBe(1);
+});
+
+it("discards a pending choice on cancellation, lock and expiry even if the sheet answers later", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, phrase } = lab;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    for (const exit of ["abort", "lock", "expiry"]) {
+      await phone.resumeMobile(hosts);
+      const request = new AbortController();
+      const ready = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<boolean>();
+      const operation = phone.changeMobilePeer(
+        hosts[0]!.id,
+        phrase,
+        undefined,
+        () => {
+          ready.resolve();
+          return answer.promise;
+        },
+        request.signal,
+      );
+      await ready.promise;
+      if (exit === "lock") phone.lock();
+      else if (exit === "abort") request.abort();
+      else vi.advanceTimersByTime(120_000);
+      await expect(operation).rejects.toThrow();
+      answer.resolve(true);
+      expect(phone.authorized).toBe(false);
+      expect(lab.writes).toBe(1);
+    }
+  } finally {
+    vi.useRealTimers();
   }
 });
 
@@ -709,6 +953,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           host: "tet-only",
         });
         profile.hosts.push({ id: manage.host, name: "Home", services: ["tet"], manage: manage.id });
+        profile.hosts[0] = { ...profile.hosts[0]!, manage: "draugr-management" };
         const profileStore = makeMemoryProfileStore({ profile });
         const sentinelStore = makeMemorySentinelStore(true);
         const hostRoute = sampleRoute({ service: "host", host: "host-draugr" });
@@ -725,7 +970,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         let controlOptions: AttachControlOptions | undefined;
         const opened: Array<{ service: string; background: boolean }> = [];
 
-        const statusResponse: ConnectStatusResponse = {
+        let statusResponse: ConnectStatusResponse = {
           status: "connected",
           sessionManage: 1,
           fleet: 1,
@@ -768,6 +1013,8 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
                 authorized: false,
                 managementProof: vi.fn(),
                 confirmMobile: vi.fn(),
+                mobilePeer: vi.fn(),
+                changeMobilePeer: vi.fn(),
                 allowFleet: vi.fn(),
                 mobileProfile: () => profile,
                 cancel: vi.fn(),
@@ -842,6 +1089,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
 
         expect(controlOptions?.sessionManage).toBe(1);
         expect(session.getSnapshot().computers).toContainEqual({
+          runsAgents: false,
           hostId: manage.host,
           name: "Home",
           routeId: manage.id,
@@ -868,6 +1116,12 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           { service: "host", background: true },
         ]);
         currentRoutes = [{ ...storage, mode: "control" }];
+        statusResponse = {
+          ...statusResponse,
+          devices: [
+            { id: hostRoute.host, name: "Draugr", publicKey: "key", phrase: "test", blocked: true },
+          ],
+        };
         const removed = Promise.withResolvers<void>();
         const unsubscribe = session.subscribe((snapshot) => {
           if (!snapshot.tetGrant && !snapshot.authorizedHosts.length) removed.resolve();
@@ -878,6 +1132,10 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         expect(session.getSnapshot().phase).toBe("connected");
         expect(profileStore.deleteCount).toBe(0);
         expect(session.getRegistrations()).toHaveLength(0);
+        expect(session.getSnapshot().computers).toMatchObject([
+          { hostId: hostRoute.host, runsAgents: false, status: "blocked" },
+          { hostId: manage.host, status: "withdrawn" },
+        ]);
         expect(
           yield* Effect.promise(() => storageRoutes.use("env-nas", async () => "reachable")),
         ).toBe("reachable");
@@ -933,6 +1191,8 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             authorized: false,
             managementProof: vi.fn(),
             confirmMobile: vi.fn(),
+            mobilePeer: vi.fn(),
+            changeMobilePeer: vi.fn(),
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(),
@@ -1035,6 +1295,8 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             authorized: false,
             managementProof: vi.fn(),
             confirmMobile: vi.fn(),
+            mobilePeer: vi.fn(),
+            changeMobilePeer: vi.fn(),
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(),
@@ -1133,6 +1395,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     const profileStore = makeMemoryProfileStore({ profile });
     const sentinelStore = makeMemorySentinelStore(true);
     let capturedControlSignal: AbortSignal | undefined;
+    let peerSignal: AbortSignal | undefined;
     let controlOptions: AttachControlOptions | undefined;
     let attachCalls = 0;
 
@@ -1180,6 +1443,13 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
             authorized: false,
             managementProof: vi.fn(),
             confirmMobile: vi.fn(),
+            mobilePeer: vi.fn(),
+            changeMobilePeer: async (_id, _passphrase, _intent, _review, signal) => {
+              peerSignal = signal;
+              await new Promise<void>((resolve) =>
+                signal.addEventListener("abort", () => resolve(), { once: true }),
+              );
+            },
             allowFleet: vi.fn(),
             mobileProfile: () => profile,
             cancel: vi.fn(async () => {}),
@@ -1226,8 +1496,18 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
 
     // Explicit signOut() must abort the session-owned control signal.
     const latestControlSignal = capturedControlSignal;
+    const pending = session.changeMobilePeer(
+      "host-draugr",
+      "test",
+      undefined,
+      vi.fn(),
+      new AbortController().signal,
+    );
     await session.signOut();
     expect(latestControlSignal?.aborted).toBe(true);
+    expect(peerSignal?.aborted).toBe(true);
+    await pending;
+    expect(profileStore.current).toBeNull();
   });
 });
 

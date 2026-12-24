@@ -10590,6 +10590,7 @@
       }
     ]
   ],
+  "89218fdcd80db9f1": ["Permite que ", ["product"], " añada fotos en Ajustes."],
   "5c096da59920f00f": "Viñeta",
   "f92b4a0c6d770bb0": "Viñeta anidada",
   "28ea3e1a9f9cf7ad": ["Elemento de lista ", ["n"]],
@@ -11443,6 +11444,17 @@
   ],
   "52df2c66071357de": "Filtrar hilos por proyecto",
   "e0b74d6b4e32d3af": "Restablecer filtros de hilos",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo archivado"],
+        "other": [["count"], " hilos archivados"]
+      }
+    ]
+  ],
+  "19cdc1eff3e9c519": "Hilo archivado",
   "c9490daa2b447b64": "¿Descartar borrador?",
   "002002033d8524aa": ["Se quitará «", ["title"], "»."],
   "13e5b89d9e286cea": "Borrador privado",
@@ -12144,6 +12156,16 @@
   "025d5fcc1a524acf": "Añadir fuente",
   "f553092a3086db86": "CLIProxy",
   "31effb8eda96d61c": "Clave de gestión",
+  "1c2845d8e0000336": "Vincular con mis otros ordenadores",
+  "23d575509e836adc": "Los agentes de cada ordenador vinculado pueden iniciar tareas y leer hilos en los demás.",
+  "37a2761613aa3fd8": "Este ordenador está bloqueado.",
+  "ac0bdd153b988d96": "Se guardó el ajuste, pero puede que aún haya que actualizar algunos vínculos.",
+  "6d05a5d302c588b3": "Es posible que los demás ordenadores sigan teniendo acceso hasta que se eliminen los vínculos.",
+  "79eaccfb6193b0d4": "Ningún otro ordenador tiene esta opción activada.",
+  "96d94046e640cbe6": "Sin configurar",
+  "1d98a6c2232ecba4": "Comprueba este ajuste con tu frase de contraseña de Fleet.",
+  "637959ecacad782c": "El ajuste o el ordenador ha cambiado. Vuelve a comprobarlo.",
+  "cc9528210d9feb03": "Comprobar ajuste",
   "ee541510afb23af4": "Requiere configuración",
   "9c879fc1e77251e8": "Desactivado",
   "126ca77756380d6f": "Sin instalar",
@@ -12300,6 +12322,10 @@
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "d3b7dea439e48596": "Desactivada",
   "e0ba31a8b02bd1a8": "Activar",
+  "8175797d722a8b3d": "Tu teléfono está sin conexión.",
+  "703ee9e408fbbeca": "Este ajuste ha cambiado desde que lo abriste.",
+  "01e3f5cf79dfa993": "Activado ahora",
+  "48efa404c1a9b7e0": "Desactivado ahora",
   "36b31f08cef700d2": ["¿Eliminar «", ["title"], "»?"],
   "6e9bee0f33e636f0": "No volverá a ejecutarse. Sus hilos se conservan.",
   "8dcb8bfee463ca18": [
@@ -15196,6 +15222,16 @@
   "fe84ec9b0299a2e9": "Enviar al agente",
   "4bffb36b35a74d00": "Enviar al ayudante",
   "36c258eec7481a28": "Ordenador en reposo",
+  "5e50708474c89753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["No se pudo actualizar ", ["count"], " hilo"],
+        "other": ["No se pudieron actualizar ", ["count"], " hilos"]
+      }
+    ]
+  ],
   "b019cd43ab26c8be": ["No se encontró nada en ", ["space"]],
   "319986eaba54af67": "Intentar reconectar",
   "28d8001318e60084": "Algunos hilos son copias guardadas.",
@@ -15379,6 +15415,7 @@
   "e00822079f1960cd": "El servidor de este entorno aún no permite desactivar la resolución automática por hilo. Actualiza el servidor para usarlo.",
   "3eae1fe18028a6e6": "El servidor de este entorno aún no admite regenerar títulos. Actualiza el servidor para regenerar los títulos de los hilos.",
   "f8babd6cd317ef51": "El servidor de este entorno no admite reordenar estos hilos. Actualiza el servidor para organizarlos.",
+  "01b4f41a4481d2d5": "Solo un hilo con una respuesta terminada se puede marcar como no leído.",
   "53ed728036a33183": "Gestionar entornos",
   "f39d879d3d5ea5b9": "En esta máquina",
   "f9a8a18bfb7111d4": "No hay entornos conectados",

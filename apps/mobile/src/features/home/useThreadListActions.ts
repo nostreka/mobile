@@ -3,6 +3,7 @@ import type { ThreadMoveDestination } from "../threads/threadOrder";
 import { type EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
+import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -57,6 +58,9 @@ function environmentSupportsAutoSettleOptOut(
       .threadAutoSettleOptOut === true
   );
 }
+
+/** Takes the keys of the threads that changed and why others did not. The caller reports the failures. */
+type BulkSettled = (done: ReadonlySet<string>, failures: ReadonlyArray<string>) => void;
 
 type ThreadListAction = "archive" | "unarchive" | "delete" | "settle" | "unsettle";
 
@@ -175,6 +179,23 @@ function endUndoWhenActive(
   });
 }
 
+/** One undo for several threads. `current` holds those nothing has changed since. */
+function groupUndoClaim<Entry extends { readonly claim: ReturnType<typeof ThreadUndo.begin> }>(
+  entries: ReadonlyArray<Entry>,
+) {
+  let current = entries;
+  return {
+    current: () => current,
+    claim: {
+      isCurrent: () => entries.some((entry) => entry.claim.isCurrent()),
+      finish: () => {
+        current = entries.filter((entry) => entry.claim.isCurrent());
+        for (const entry of entries) entry.claim.finish();
+      },
+    },
+  };
+}
+
 function useThreadActionExecutor(
   onCompleted?: (action: ThreadListAction, thread: EnvironmentThreadShell) => void,
 ) {
@@ -228,6 +249,7 @@ function useThreadActionExecutor(
         return false;
       }
       if (action === "unsettle") ThreadUndo.invalidate("settle", key);
+      if (action === "unarchive" || action === "delete") ThreadUndo.invalidate("archive", key);
       onStarted?.();
       const result = await withThreadDismissal(
         key,
@@ -333,8 +355,18 @@ export function useThreadListActions(): {
   readonly regenerateThreadTitles: (
     threads: ReadonlyArray<EnvironmentThreadShell>,
   ) => Promise<number>;
-  readonly markThreadsUnread: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
-  readonly archiveThreads: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
+  readonly markThreadsRead: (
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+    onSettled: BulkSettled,
+  ) => Promise<void>;
+  readonly markThreadsUnread: (
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+    onSettled?: BulkSettled,
+  ) => Promise<number>;
+  readonly archiveThreads: (
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+    onSettled?: BulkSettled,
+  ) => Promise<number>;
   readonly confirmDeleteThreads: (
     threads: ReadonlyArray<EnvironmentThreadShell>,
     onDeleted?: (deletedKeys: ReadonlySet<string>) => void,
@@ -344,6 +376,8 @@ export function useThreadListActions(): {
   const m = useMessages();
   const executeAction = useThreadActionExecutor();
   const archiveMutation = useAtomCommand(threadEnvironment.archive, { reportFailure: false });
+  const unarchiveMutation = useAtomCommand(threadEnvironment.unarchive, { reportFailure: false });
+  const visitMutation = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const deleteMutation = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const settleMutation = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleMutation = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
@@ -480,14 +514,7 @@ export function useThreadListActions(): {
       offerUndo(only.thread, action, only.claim, only.plan, sequence);
       return;
     }
-    let activeEntries = currentEntries;
-    const claim = {
-      isCurrent: () => currentEntries.some((entry) => entry.claim.isCurrent()),
-      finish: () => {
-        activeEntries = currentEntries.filter((entry) => entry.claim.isCurrent());
-        for (const entry of currentEntries) entry.claim.finish();
-      },
-    };
+    const { claim, current } = groupUndoClaim(currentEntries);
     showThreadUndoNotice({
       action,
       count: currentEntries.length,
@@ -496,7 +523,7 @@ export function useThreadListActions(): {
       undo: async () => {
         try {
           await Promise.all(
-            activeEntries.map((entry) => runUndoPlan(entry.thread, action, entry.plan)),
+            current().map((entry) => runUndoPlan(entry.thread, action, entry.plan)),
           );
         } catch (error) {
           Dialog.alert(
@@ -1532,9 +1559,37 @@ export function useThreadListActions(): {
     return succeededCount;
   };
 
-  const markThreadsUnread = async (inputThreads: ReadonlyArray<EnvironmentThreadShell>) => {
+  const markThreadsRead = async (
+    inputThreads: ReadonlyArray<EnvironmentThreadShell>,
+    onSettled: BulkSettled,
+  ) => {
+    const done = new Set<string>();
+    const failures: string[] = [];
+    const permitted = deduplicateLiveThreads(inputThreads).filter((thread) => {
+      if (hasThreadOperationPermission(thread)) return true;
+      failures.push(m(msg("This connection cannot change threads.")));
+      return false;
+    });
+    if (permitted.length > 0) selectionHaptic();
+    await Promise.all(
+      permitted.map(async (thread) => {
+        const result = await visitMutation({
+          environmentId: thread.environmentId,
+          input: { threadId: thread.id, visitedAt: thread.updatedAt },
+        });
+        if (result._tag === "Failure")
+          failures.push(causeErrorText(result.cause, m(msg("Try again.")), m));
+        else done.add(scopedThreadKey(thread.environmentId, thread.id));
+      }),
+    );
+    onSettled(done, failures);
+  };
+
+  const markThreadsUnread = async (
+    inputThreads: ReadonlyArray<EnvironmentThreadShell>,
+    onSettled?: BulkSettled,
+  ) => {
     const threads = deduplicateLiveThreads(inputThreads);
-    if (threads.length === 0) return 0;
     const failures: string[] = [];
     const eligible: EnvironmentThreadShell[] = [];
     for (const thread of threads) {
@@ -1542,15 +1597,18 @@ export function useThreadListActions(): {
         failures.push(m(msg("This connection cannot change threads.")));
         continue;
       }
-      if (thread.latestRun?.completedAt == null) continue;
       if (!threadCanArchive(thread.runtime)) {
         failures.push(m(msg("This thread is working. Interrupt it first, then try again.")));
+        continue;
+      }
+      if (!canMarkThreadUnread(thread)) {
+        failures.push(m(msg("Only a thread with a finished reply can be marked unread.")));
         continue;
       }
       eligible.push(thread);
     }
     if (eligible.length > 0) selectionHaptic();
-    let succeededCount = 0;
+    const done = new Set<string>();
     await Promise.all(
       eligible.map(async (thread) => {
         const result = await markUnreadMutation({
@@ -1563,10 +1621,11 @@ export function useThreadListActions(): {
           );
           return;
         }
-        succeededCount += 1;
+        done.add(scopedThreadKey(thread.environmentId, thread.id));
       }),
     );
-    if (failures.length > 0) {
+    if (onSettled) onSettled(done, failures);
+    else if (failures.length > 0) {
       const count = failures.length;
       Dialog.alert(
         count === 1
@@ -1583,12 +1642,46 @@ export function useThreadListActions(): {
         failures[0]!,
       );
     }
-    return succeededCount;
+    return done.size;
   };
 
-  const archiveThreads = async (inputThreads: ReadonlyArray<EnvironmentThreadShell>) => {
+  const offerArchiveUndo = (
+    entries: ReadonlyArray<{
+      readonly thread: EnvironmentThreadShell;
+      readonly claim: ReturnType<typeof ThreadUndo.begin>;
+    }>,
+    sequence: number,
+  ) => {
+    const { claim, current } = groupUndoClaim(entries);
+    showThreadUndoNotice({
+      action: "Archived",
+      count: entries.length,
+      sequence,
+      claim,
+      undo: async () => {
+        const failures: string[] = [];
+        await Promise.all(
+          current().map(async ({ thread }) => {
+            const result = await unarchiveMutation({
+              environmentId: thread.environmentId,
+              input: { threadId: thread.id },
+            });
+            if (result._tag === "Failure")
+              failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.unarchive), m));
+            else refreshArchivedThreadsForEnvironment(thread.environmentId);
+          }),
+        );
+        if (failures.length > 0)
+          Dialog.alert(m(msg("Could not undo thread action")), [...new Set(failures)].join("\n"));
+      },
+    });
+  };
+
+  const archiveThreads = async (
+    inputThreads: ReadonlyArray<EnvironmentThreadShell>,
+    onSettled?: BulkSettled,
+  ) => {
     const threads = deduplicateLiveThreads(inputThreads);
-    if (threads.length === 0) return 0;
     const failures: string[] = [];
     const eligible: EnvironmentThreadShell[] = [];
     for (const thread of threads) {
@@ -1603,28 +1696,38 @@ export function useThreadListActions(): {
       eligible.push(thread);
     }
     if (eligible.length > 0) selectionHaptic();
-    let succeededCount = 0;
+    const done = new Set<string>();
     const refreshedEnvironments = new Set<EnvironmentThreadShell["environmentId"]>();
+    const sequence = ThreadUndo.nextSequence();
+    const succeeded: {
+      readonly thread: EnvironmentThreadShell;
+      readonly claim: ReturnType<typeof ThreadUndo.begin>;
+    }[] = [];
     await Promise.all(
       eligible.map(async (thread) => {
         const key = scopedThreadKey(thread.environmentId, thread.id);
+        const claim = ThreadUndo.begin("archive", key);
         const result = await archiveMutation({
           environmentId: thread.environmentId,
           input: { threadId: thread.id },
         });
         if (result._tag === "Failure") {
+          claim.finish();
           failures.push(causeErrorText(result.cause, m(ACTION_FAILURES.archive), m));
           return;
         }
         for (const kind of ["settle", "snooze", "pin"]) ThreadUndo.invalidate(kind, key);
         refreshedEnvironments.add(thread.environmentId);
-        succeededCount += 1;
+        done.add(key);
+        succeeded.push({ thread, claim });
       }),
     );
     for (const environmentId of refreshedEnvironments) {
       refreshArchivedThreadsForEnvironment(environmentId);
     }
-    if (failures.length > 0) {
+    if (succeeded.length > 0) offerArchiveUndo(succeeded, sequence);
+    if (onSettled) onSettled(done, failures);
+    else if (failures.length > 0) {
       const count = failures.length;
       Dialog.alert(
         count === 1
@@ -1641,7 +1744,7 @@ export function useThreadListActions(): {
         failures[0]!,
       );
     }
-    return succeededCount;
+    return done.size;
   };
 
   const confirmDeleteThreads = (
@@ -1812,6 +1915,7 @@ export function useThreadListActions(): {
     pinThreads: useStableCallback(pinThreads),
     unpinThreads: useStableCallback(unpinThreads),
     regenerateThreadTitles: useStableCallback(regenerateThreadTitles),
+    markThreadsRead: useStableCallback(markThreadsRead),
     markThreadsUnread: useStableCallback(markThreadsUnread),
     archiveThreads: useStableCallback(archiveThreads),
     confirmDeleteThreads: useStableCallback(confirmDeleteThreads),

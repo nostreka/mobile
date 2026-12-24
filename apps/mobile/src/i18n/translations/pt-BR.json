@@ -10584,6 +10584,7 @@
       }
     ]
   ],
+  "89218fdcd80db9f1": ["Permita que o ", ["product"], " adicione fotos nos Ajustes."],
   "5c096da59920f00f": "Marcador",
   "f92b4a0c6d770bb0": "Marcador aninhado",
   "28ea3e1a9f9cf7ad": ["Item de lista ", ["n"]],
@@ -11428,6 +11429,17 @@
   ],
   "52df2c66071357de": "Filtrar threads por projeto",
   "e0b74d6b4e32d3af": "Redefinir filtros de threads",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread arquivada"],
+        "other": [["count"], " threads arquivadas"]
+      }
+    ]
+  ],
+  "19cdc1eff3e9c519": "Thread arquivada",
   "c9490daa2b447b64": "Descartar rascunho?",
   "002002033d8524aa": ["“", ["title"], "” será removido."],
   "13e5b89d9e286cea": "Rascunho privado",
@@ -12129,6 +12141,16 @@
   "025d5fcc1a524acf": "Adicionar fonte",
   "f553092a3086db86": "CLIProxy",
   "31effb8eda96d61c": "Chave de gerenciamento",
+  "1c2845d8e0000336": "Vincular aos meus outros computadores",
+  "23d575509e836adc": "Os agentes de cada computador vinculado podem iniciar tarefas e ler conversas nos demais.",
+  "37a2761613aa3fd8": "Este computador está bloqueado.",
+  "ac0bdd153b988d96": "A configuração foi salva, mas talvez ainda seja preciso atualizar alguns vínculos.",
+  "6d05a5d302c588b3": "Outros computadores ainda podem ter acesso até que os vínculos sejam removidos.",
+  "79eaccfb6193b0d4": "Nenhum outro computador está com esta opção ativada.",
+  "96d94046e640cbe6": "Ainda não definido",
+  "1d98a6c2232ecba4": "Confira esta configuração com sua frase secreta do Fleet.",
+  "637959ecacad782c": "A configuração ou o computador mudou. Confira novamente.",
+  "cc9528210d9feb03": "Conferir configuração",
   "ee541510afb23af4": "Requer configuração",
   "9c879fc1e77251e8": "Desativado",
   "126ca77756380d6f": "Não instalado",
@@ -12281,6 +12303,10 @@
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "d3b7dea439e48596": "Desativada",
   "e0ba31a8b02bd1a8": "Ativar",
+  "8175797d722a8b3d": "Seu celular está offline.",
+  "703ee9e408fbbeca": "Esta configuração mudou desde que você abriu a tela.",
+  "01e3f5cf79dfa993": "Ativado no momento",
+  "48efa404c1a9b7e0": "Desativado no momento",
   "36b31f08cef700d2": ["Excluir “", ["title"], "”?"],
   "6e9bee0f33e636f0": "Ela não será mais executada. As threads dela permanecem.",
   "8dcb8bfee463ca18": [
@@ -15178,6 +15204,16 @@
   "fe84ec9b0299a2e9": "Enviar ao agente",
   "4bffb36b35a74d00": "Enviar ao assistente",
   "36c258eec7481a28": "Computador em repouso",
+  "5e50708474c89753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Não foi possível atualizar ", ["count"], " thread"],
+        "other": ["Não foi possível atualizar ", ["count"], " threads"]
+      }
+    ]
+  ],
   "b019cd43ab26c8be": ["Nada encontrado em ", ["space"]],
   "319986eaba54af67": "Tentar reconectar",
   "28d8001318e60084": "Algumas conversas são cópias salvas.",
@@ -15357,6 +15393,7 @@
   "e00822079f1960cd": "O servidor deste ambiente ainda não permite desativar a conclusão automática por thread. Atualize o servidor para usar este recurso.",
   "3eae1fe18028a6e6": "O servidor deste ambiente ainda não suporta regenerar títulos. Atualize o servidor para regenerar títulos de threads.",
   "f8babd6cd317ef51": "O servidor deste ambiente não suporta reordenar estas threads. Atualize o servidor para organizá-las.",
+  "01b4f41a4481d2d5": "Só uma thread com uma resposta concluída pode ser marcada como não lida.",
   "53ed728036a33183": "Gerenciar ambientes",
   "f39d879d3d5ea5b9": "Nesta máquina",
   "f9a8a18bfb7111d4": "Nenhum ambiente conectado",
