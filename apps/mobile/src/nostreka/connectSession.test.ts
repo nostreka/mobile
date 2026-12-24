@@ -953,6 +953,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           host: "tet-only",
         });
         profile.hosts.push({ id: manage.host, name: "Home", services: ["tet"], manage: manage.id });
+        profile.hosts[0] = { ...profile.hosts[0]!, manage: "draugr-management" };
         const profileStore = makeMemoryProfileStore({ profile });
         const sentinelStore = makeMemorySentinelStore(true);
         const hostRoute = sampleRoute({ service: "host", host: "host-draugr" });
@@ -969,7 +970,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         let controlOptions: AttachControlOptions | undefined;
         const opened: Array<{ service: string; background: boolean }> = [];
 
-        const statusResponse: ConnectStatusResponse = {
+        let statusResponse: ConnectStatusResponse = {
           status: "connected",
           sessionManage: 1,
           fleet: 1,
@@ -1115,6 +1116,12 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           { service: "host", background: true },
         ]);
         currentRoutes = [{ ...storage, mode: "control" }];
+        statusResponse = {
+          ...statusResponse,
+          devices: [
+            { id: hostRoute.host, name: "Draugr", publicKey: "key", phrase: "test", blocked: true },
+          ],
+        };
         const removed = Promise.withResolvers<void>();
         const unsubscribe = session.subscribe((snapshot) => {
           if (!snapshot.tetGrant && !snapshot.authorizedHosts.length) removed.resolve();
@@ -1125,9 +1132,10 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         expect(session.getSnapshot().phase).toBe("connected");
         expect(profileStore.deleteCount).toBe(0);
         expect(session.getRegistrations()).toHaveLength(0);
-        expect(
-          session.getSnapshot().computers?.find((c) => c.hostId === hostRoute.host)?.runsAgents,
-        ).toBe(false);
+        expect(session.getSnapshot().computers).toMatchObject([
+          { hostId: hostRoute.host, runsAgents: false, status: "blocked" },
+          { hostId: manage.host, status: "withdrawn" },
+        ]);
         expect(
           yield* Effect.promise(() => storageRoutes.use("env-nas", async () => "reachable")),
         ).toBe("reachable");

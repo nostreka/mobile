@@ -46,6 +46,15 @@ export function ComputerSettingsRouteScreen({
     dictation: gt`Dictation`,
   };
   const title = page ? titles[page] : (computer?.name ?? gt`Computer settings`);
+  if (computer?.status === "blocked") {
+    return (
+      <ComputerPage title={title} name={page ? computer.name : undefined}>
+        <AppText accessibilityRole="alert" className="text-foreground-muted">
+          {gt`This computer is blocked.`}
+        </AppText>
+      </ComputerPage>
+    );
+  }
   const peer =
     !page && computer?.runsAgents ? (
       <ComputerPeer key={hostId} computer={computer} connected={phase === "connected"} />
