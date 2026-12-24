@@ -4,6 +4,7 @@ import { useCacheLabel, useReading } from "../../nostreka/useReading";
 import { ConversationContext } from "../../nostreka/conversationContext";
 import { ConversationHeader } from "../../nostreka/ConversationHeader";
 import { ThreadMenuButton } from "../../nostreka/ThreadMenu";
+import { ThreadPullRequestsButton } from "../../nostreka/ThreadPullRequests";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -132,6 +133,15 @@ export function ThreadHeader(props: {
             live={props.live === true}
             actions={triage}
             onArchived={props.onReturnToThread ?? goBack}
+          />
+        ) : null
+      }
+      pullRequests={
+        props.thread ? (
+          <ThreadPullRequestsButton
+            key={props.thread.id}
+            thread={props.thread}
+            live={props.live === true}
           />
         ) : null
       }

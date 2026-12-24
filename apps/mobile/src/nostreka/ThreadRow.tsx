@@ -14,6 +14,7 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import { useLandscapeColors } from "./Landscape";
 import type { ReadingState, TimelineRow } from "./shell";
 import { ThreadMenu } from "./ThreadMenu";
+import { PullRequestMark } from "./ThreadPullRequests";
 import type { useReading, useThreadSpaces } from "./useReading";
 
 /** What every row of a list shares. */
@@ -243,6 +244,7 @@ export function ThreadRow({
         </Text>
         {match ? <Passage match={match.passage} query={match.query} /> : null}
         <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, lineHeight: 16 }}>
+          {masked ? null : <PullRequestMark thread={thread} />}
           {detail ? coloredStatus : line}
           {coloredStatus && line ? " · " : null}
           {detail ? line : coloredStatus}

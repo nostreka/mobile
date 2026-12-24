@@ -38,6 +38,7 @@ import {
   type ThreadPullRequestLink,
   type VcsStatusResult,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -482,11 +483,18 @@ export function newestPullRequestSummary(
 export type ObservedPullRequestStatus = Pick<
   PullRequestSummary,
   "state" | "isDraft" | "title" | "updatedAt"
->;
+> &
+  Partial<
+    Pick<
+      PullRequestSummary,
+      "observedAt" | "headBranch" | "baseBranch" | "checksState" | "mergeability" | "rebaseRequired"
+    >
+  >;
 
 /**
  * Overlays each saved link snapshot with a host answer at least as new, so a pull request that
- * merged since the thread last synced its links shows it. Returns `links` when nothing changes.
+ * merged since the thread last synced its links shows it. An answer that says when it was read also
+ * brings its checks, conflicts and read time. Returns `links` when nothing changes.
  */
 export function reconcileThreadPullRequestSnapshots(
   links: ReadonlyArray<ThreadPullRequestLink>,
@@ -496,15 +504,38 @@ export function reconcileThreadPullRequestSnapshots(
   const next = links.map((link) => {
     const snapshot = link.snapshot;
     const answer = observed(link);
-    if (snapshot === null || answer === undefined) return link;
+    if (answer === undefined) return link;
+    const { observedAt, headBranch, baseBranch, checksState, mergeability, rebaseRequired } =
+      answer;
+    const read =
+      observedAt === undefined
+        ? null
+        : {
+            checksState,
+            mergeability,
+            rebaseRequired,
+            syncedAt: DateTime.formatIso(DateTime.makeUnsafe(observedAt)),
+          };
+    if (snapshot === null) {
+      if (read === null || headBranch === undefined || baseBranch === undefined) return link;
+      changed = true;
+      const { state, title, updatedAt, isDraft = false } = answer;
+      return {
+        ...link,
+        snapshot: { state, title, updatedAt, isDraft, headBranch, baseBranch, ...read },
+      };
+    }
     // Undated snapshots still count, so a saved merged state is never replaced by an open one.
     const saved = {
       state: snapshot.state,
       updatedAt: snapshot.updatedAt ?? "1970-01-01T00:00:00.000Z",
+      // Checks finish without changing the pull request's own date, so the later read wins.
+      ...(read === null ? {} : { observedAt: Date.parse(snapshot.syncedAt) }),
     };
     if (comparePullRequestSummaries(saved, answer) < 0) return link;
     const isDraft = answer.isDraft ?? snapshot.isDraft;
     if (
+      read === null &&
       answer.state === snapshot.state &&
       isDraft === snapshot.isDraft &&
       answer.title === snapshot.title
@@ -519,6 +550,7 @@ export function reconcileThreadPullRequestSnapshots(
         isDraft,
         title: answer.title,
         updatedAt: answer.updatedAt,
+        ...read,
       },
     };
   });

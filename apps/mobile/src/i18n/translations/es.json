@@ -12716,6 +12716,8 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Aún sin leer",
+  "99fe6ef5b7d8906f": ["Leída hace ", ["time"]],
   "5d3da5cb08b16c80": ["No se pudo cargar la salida: ", ["error"]],
   "e9f53146af220eef": "Conectar para interactuar",
   "46825d7858411a48": ["No se puede acceder a ", ["label"], " desde este dispositivo"],
@@ -13057,6 +13059,38 @@
   "5576fbfe6ee82d77": "Cargando hilos…",
   "234faf7d865dd9e7": "No se pudo buscar en los mensajes de los hilos",
   "de4527462589ccca": ["No hay hilos en ", ["project"]],
+  "daf10573c4fce155": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Solicitudes de cambios",
+        "mr": "Merge requests",
+        "other": "Pull requests"
+      }
+    ]
+  ],
+  "46c858fe626db626": [
+    [
+      "open",
+      "plural",
+      {
+        "one": [["open"], " abierta"],
+        "other": [["open"], " abiertas"]
+      }
+    ],
+    " · ",
+    [
+      "linked",
+      "plural",
+      {
+        "one": [["linked"], " vinculada"],
+        "other": [["linked"], " vinculadas"]
+      }
+    ]
+  ],
+  "fdb1a893c4caf560": "No se pudo actualizar.",
+  "6e1d3d2b5e3d9495": "No se pudieron actualizar algunos resultados.",
   "660cc8dae49b790d": "No se pudo enviar el mensaje en cola",
   "5d10a3131a8d5949": "Automatización",
   "022c99ada8671b50": "¿Quitar sin poder deshacer?",
@@ -15023,6 +15057,15 @@
   "03f87597b7c94633": "Mover a…",
   "151baa0070a01896": "Espera a que termine el turno",
   "c1e4445bd9ff0bbf": "Espera a que terminen sus subagentes",
+  "33d36718d2b1cd42": "Desconocido",
+  "eb25e783391a191f": "CI con fallos",
+  "4fd25d0be0915f38": "CI correcta",
+  "a7d2f9201cdc53fe": "CI en curso",
+  "3eb1ab9a8d4e02b0": "Conflicto",
+  "4ee612eabb27f627": ["Pull requests: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": conflicto"],
+  "f49ee0a3e24b6381": [["name"], ": CI con fallos"],
   "48d13bc9ce37be5e": "Acciones del hilo",
   "923f23c203c37117": "Tareas",
   "31f3e26db7dcb1b2": "Tareas y documentos",

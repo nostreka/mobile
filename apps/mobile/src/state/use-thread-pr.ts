@@ -49,12 +49,18 @@ function snapshotKey(
   ]);
 }
 
-const pullRequestSummaryAtom = createLinkedPullRequestSummaryAtomFamily(
+export const pullRequestSummaryAtom = createLinkedPullRequestSummaryAtomFamily(
   connectionAtomRuntime,
   undefined,
   ({ environmentId, input }, summary, registry) =>
     Effect.sync(() => {
-      observePullRequestSummary(registry, environmentId, summary);
+      const { host, repository, number } = input;
+      observePullRequestSummary(
+        registry,
+        environmentId,
+        summary,
+        host === undefined ? undefined : { host, repository, number },
+      );
       registry.update(pullRequestSnapshotsAtom, (current) =>
         rememberBounded(
           current,

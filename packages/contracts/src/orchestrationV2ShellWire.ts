@@ -55,6 +55,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   createdBy: { default: "user" },
   creationSource: { default: "web" },
   id: "keep",
+  ownerSubject: "keep",
   projectId: "keep",
   workspaceRoot: "keep",
   title: "keep",
