@@ -43,7 +43,7 @@ const CLOSE_RETRY = 1013;
 // The WebView confirms each piece, so a slow one never piles up pictures.
 const MAX_UNCONFIRMED = 4;
 // A phone often loses its connection for a moment. Browser still knows how a hand-back ended.
-const RELEASE_CHECKS_MS = [1_000, 2_000, 5_000, 10_000, 20_000, 30_000];
+const RELEASE_CHECKS_MS = [1_000, 2_000, 5_000, 10_000, 10_000, 10_000, 10_000, 10_000];
 
 const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const statusOf = (error: unknown) => (error as { readonly status?: unknown } | null)?.status;
@@ -142,15 +142,21 @@ export class BrowserTabs {
   }
 
   /** How a hand-back ended whose answer got lost. Only this device could make that very change. */
-  async #released(remote: RemoteBrowserDescriptor, environmentId: EnvironmentId, epoch: number) {
+  async #released(
+    remote: RemoteBrowserDescriptor,
+    environmentId: EnvironmentId,
+    { epoch, request }: PageChange & { readonly take: false },
+  ) {
     for (const wait of RELEASE_CHECKS_MS) {
       await waitFor(wait);
       try {
-        const { controller, generation } = await this.#use(remote.browser, (route) =>
+        const { controller, generation, returned } = await this.#use(remote.browser, (route) =>
           this.#connections.record(route, remote, environmentId),
         );
         if (generation === epoch) return { changed: false, kept: true as const };
-        return { changed: controller === "executor" && generation === epoch + 1 };
+        // Browser remembers the request also after somebody else has taken the page again.
+        const named = request !== undefined && returned === request;
+        return { changed: named || (controller === "executor" && generation === epoch + 1) };
       } catch (error) {
         if (statusOf(error) === 410) return { changed: false };
       }
@@ -269,7 +275,7 @@ export class BrowserTabs {
         changing = changed.catch(() => {});
         return change.take
           ? changed
-          : changed.catch(() => this.#released(remote, environmentId, change.epoch));
+          : changed.catch(() => this.#released(remote, environmentId, change));
       },
       passesOn: () => passesOn,
       close: stop,

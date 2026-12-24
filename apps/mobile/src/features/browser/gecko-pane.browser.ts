@@ -21,6 +21,9 @@ export interface GeckoFrameState {
   readonly detail?: string;
 }
 
+/** `rest` lets what was typed before still arrive, `cover` lets nothing through any more. */
+export type PageHold = "rest" | "cover" | null;
+
 const ACK = JSON.stringify({ type: "ack" });
 const LEAVE_MS = 100;
 const MAX_PATCH_BYTES = 32 * 1024 * 1024;
@@ -62,6 +65,7 @@ export function createGeckoPane(options: {
   let sought: { readonly kept: string; attempt?: number } | null = null;
   let settling: { attempt?: number; readonly finish: (ok: boolean) => void } | null = null;
   let leaving: ReturnType<typeof setTimeout> | undefined;
+  let held: PageHold = null;
   let packet: { readonly id: number; readonly bytes: Uint8Array; filled: number } | null = null;
 
   const seek = () => {
@@ -146,7 +150,7 @@ export function createGeckoPane(options: {
           typeof op !== "string" ||
           // Moves the tab to the person's own logins, which only they may choose.
           op === "profile" ||
-          (!interactive && !watches)
+          ((!interactive || held === "cover") && !watches)
         ) {
           return port.postMessage({ id, error: "refused" });
         }
@@ -166,6 +170,7 @@ export function createGeckoPane(options: {
         channel.port2,
       ]);
     });
+    next.inert = held !== null;
     frame = next;
     options.container.append(next);
   };
@@ -274,6 +279,13 @@ export function createGeckoPane(options: {
       if (input.type !== "navigate" && input.type !== "reload" && input.type !== "history") return;
       const message: GeckoFrameCommand = { type: "remote-tabs-command", command: input };
       frame?.contentWindow?.postMessage(message, "*");
+    },
+    /** Keeps every kind of input away from the page, also a keyboard that is already open. */
+    hold(next: PageHold) {
+      held = next;
+      if (frame === null) return;
+      frame.inert = held !== null;
+      if (held !== null && document.activeElement === frame) frame.blur();
     },
     /** Outlines a field that an agent kept. A Browser that cannot find one never answers. */
     reveal(kept: string) {

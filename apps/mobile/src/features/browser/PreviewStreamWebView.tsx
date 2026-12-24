@@ -42,20 +42,12 @@ import { removePickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { createMediaBridge } from "../../nostreka/mediaBridge";
-import {
-  createSettler,
-  NO_PAGE_CONTROL,
-  PageControl,
-  type PageHelp,
-  type WaitingPage,
-} from "../../nostreka/pageRequest";
+import { createSettler } from "../../nostreka/pageSettler";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
-import { RemotePageBar, reportPageProblem } from "../../nostreka/RemotePageBar";
-import {
-  BROWSER_STREAM_ACCESS,
-  checkThreadBrowserTabs,
-  usePreviewStreamAccess,
-} from "../../state/preview";
+import { RemotePageBar } from "../../nostreka/RemotePageBar";
+import { type Shown, tabKey } from "../../nostreka/remotePages";
+import { dispatchPages, openPageViewer, useRemotePage } from "../../nostreka/remotePagesStore";
+import { BROWSER_STREAM_ACCESS, usePreviewStreamAccess } from "../../state/preview";
 import { uuidv4 } from "../../lib/uuid";
 import { previewPromptText } from "./previewPromptText";
 
@@ -97,10 +89,6 @@ type NativeStreamBridge = {
   readonly environmentId: EnvironmentId;
   /** Set for a tab in the owner's Browser. */
   readonly remoteBrowser?: RemoteBrowserDescriptor | undefined;
-  /** The request that led the person to this tab. */
-  readonly help?: PageHelp | undefined;
-  /** The request that waits for this tab, however the person came here. */
-  readonly waitingRequest?: WaitingPage | undefined;
   /** The page opened a window, or closed itself: the tab to show next. */
   readonly onFollow?: (tabId: string) => void;
   /** Opens the list of sites the owner's Browser stays signed in to. */
@@ -329,8 +317,6 @@ function PreviewStreamDocumentView({
   onRecoverProcess,
   environmentId,
   remoteBrowser,
-  help,
-  waitingRequest,
 }: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
   /** Set when the stream has to cross the host's Connect channel. */
@@ -347,13 +333,20 @@ function PreviewStreamDocumentView({
   const webView = useRef<WebView<object>>(null);
   const [token] = useState(uuidv4);
   const bridge = useRef<ReturnType<typeof createMediaBridge> | null>(null);
-  // A tab in the owner's Browser changes hands here, never through the WebView.
-  const pageControl = useRef<{
-    readonly control: PageControl;
-    readonly settler: ReturnType<typeof createSettler>;
-  } | null>(null);
-  const [page, setPage] = useState(NO_PAGE_CONTROL);
-  const openedHelp = useRef(help);
+  // A tab in the owner's Browser changes hands in remotePagesStore.ts, never through the WebView.
+  const settler = useRef<ReturnType<typeof createSettler> | null>(null);
+  const remoteTab = tabKey(remoteBrowser);
+  const page = useRemotePage(remoteTab);
+  // The answer about sharing belongs to the request and the control period it was asked about.
+  const [sharing, setSharing] = useState<Shown | null>(null);
+  if (
+    sharing &&
+    (!page.live ||
+      page.shown.epoch !== sharing.epoch ||
+      page.shown.request !== sharing.request ||
+      page.holder?.private !== true)
+  )
+    setSharing(null);
   const gt = useGT();
   const messages = useMessages();
   const active = useRef(false);
@@ -415,7 +408,8 @@ function PreviewStreamDocumentView({
     if (!active.current || failed.current) return;
     failed.current = true;
     clearBootstrapTimer();
-    pageControl.current?.settler.stop();
+    settler.current?.stop();
+    if (remoteTab) dispatchPages({ type: "holder", tab: remoteTab, holder: null });
     bridge.current?.stop();
     webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
     onStreamingChange?.(false);
@@ -434,12 +428,12 @@ function PreviewStreamDocumentView({
     onControl?.(null);
   });
   const followTab = useEffectEvent((next: string) => onFollow?.(next));
-  const requestHere = useEffectEvent(() => waitingRequest);
   // The stream lives exactly as long as this view.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
   useLayoutEffect(() => {
     active.current = true;
     const view = webView.current;
+    let closeViewer = () => {};
     if (connectBaseUrl !== null) {
       const media = createMediaBridge(
         nostrekaHostRouter,
@@ -457,25 +451,19 @@ function PreviewStreamDocumentView({
       bridge.current = media;
       const opened = openedBrowser.current;
       if (opened) {
-        const settler = createSettler((attempt) =>
+        const { wait, ...answers } = createSettler((attempt) =>
           view?.injectJavaScript(`window.T3PreviewStream?.settle(${attempt}); true;`),
         );
-        const control = new PageControl({
-          help: openedHelp.current,
+        settler.current = { wait, ...answers };
+        closeViewer = openPageViewer(opened, {
+          settle: wait,
           change: media.change,
-          settle: settler.wait,
           passesOn: media.passesOn,
-          onHandedBack: () => checkThreadBrowserTabs(environmentId, opened.remote.thread),
           reveal: (field) =>
             view?.injectJavaScript(
               `window.T3PreviewStream?.reveal(${JSON.stringify(field)}); true;`,
             ),
-          onState: setPage,
-          onProblem: (problem) => void reportPageProblem(problem),
         });
-        pageControl.current = { control, settler };
-        setPage(control.state);
-        control.waiting(requestHere());
       }
     }
     bootstrapTimer.current = setTimeout(bootstrapTimedOut, 15_000);
@@ -483,16 +471,26 @@ function PreviewStreamDocumentView({
       if (bootstrapTimer.current !== null) clearTimeout(bootstrapTimer.current);
       bootstrapTimer.current = null;
       active.current = false;
-      pageControl.current?.settler.stop();
-      pageControl.current = null;
+      settler.current?.stop();
+      settler.current = null;
+      closeViewer();
       bridge.current?.stop();
       bridge.current = null;
       view?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
       streamEnded();
     };
-  }, [connectBaseUrl, environmentId, threadId, tabId, interactive]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the page's control about a request that its host lists later
-  useEffect(() => pageControl.current?.control.waiting(waitingRequest), [waitingRequest]);
+  }, [connectBaseUrl, threadId, tabId, interactive]);
+  // A covered page takes no key either, whatever keyboard or screen reader sends it. While a question
+  // about it is open it only rests, so that what was typed before still arrives.
+  const hold = page.exposed ? "cover" : sharing ? "rest" : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- passes the state on to the WebView's document
+  useEffect(() => {
+    // Before Browser has answered, the document may not be there yet.
+    if (page.live)
+      webView.current?.injectJavaScript(
+        `window.T3PreviewStream?.hold(${JSON.stringify(hold)}); true;`,
+      );
+  }, [hold, page.live]);
   const source = {
     html: previewStreamDocument(
       configuration,
@@ -518,14 +516,15 @@ function PreviewStreamDocumentView({
   };
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
-      {remoteBrowser ? (
+      {remoteTab ? (
         <RemotePageBar
+          tab={remoteTab}
           control={control}
           page={page}
-          onTake={(hidden) => void pageControl.current?.control.take(hidden)}
-          onRelease={(shown) => void pageControl.current?.control.release(shown)}
+          sharing={sharing}
+          onShare={setSharing}
           onStay={() => {
-            pageControl.current?.control.reopening();
+            dispatchPages({ type: "reload", tab: remoteTab });
             command({ type: "stay" });
           }}
           onKeptSignIns={onKeptSignIns}
@@ -549,10 +548,12 @@ function PreviewStreamDocumentView({
       <View
         className="relative flex-1"
         // What the person does while the page changes hands would reach nobody.
-        pointerEvents={page.pending || page.exposed ? "none" : "auto"}
+        pointerEvents={page.pending || hold ? "none" : "auto"}
       >
         <WebView<object>
           ref={webView}
+          accessibilityElementsHidden={hold !== null}
+          importantForAccessibility={hold ? "no-hide-descendants" : "auto"}
           source={source}
           originWhitelist={["*"]}
           scrollEnabled={false}
@@ -599,18 +600,24 @@ function PreviewStreamDocumentView({
                 setPromptText((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 setPassword((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 onControl?.(message);
-                pageControl.current?.control.show(message);
+                if (remoteTab) dispatchPages({ type: "holder", tab: remoteTab, holder: message });
                 return;
               }
               case "revealed":
-                pageControl.current?.control.revealed(message.kept, message.found);
+                if (remoteTab)
+                  dispatchPages({
+                    type: "revealed",
+                    tab: remoteTab,
+                    field: message.kept,
+                    found: message.found,
+                  });
                 if (message.found)
                   AccessibilityInfo.announceForAccessibility(
                     messages(msg("The field to fill in is outlined.")),
                   );
                 return;
               case "settled":
-                pageControl.current?.settler.answer(message.attempt, message.ok);
+                settler.current?.answer(message.attempt, message.ok);
                 return;
               case "unauthorized":
                 if (!onUnauthorized()) {
@@ -674,7 +681,7 @@ function PreviewStreamDocumentView({
                   dialogRef.current = null;
                   setControl(null);
                   onControl?.(null);
-                  pageControl.current?.control.show(null);
+                  if (remoteTab) dispatchPages({ type: "holder", tab: remoteTab, holder: null });
                 }
                 onStreamingChange?.(message.status === "streaming");
                 if (message.status === "streaming") onStreaming();

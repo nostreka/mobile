@@ -24,6 +24,8 @@ export interface BrowserTabRecord {
   readonly worker: string;
   readonly controller: "owner" | "executor";
   readonly generation: number;
+  /** The request that the last hand-back answered. */
+  readonly returned?: string;
 }
 
 /** Bound to the control period that the person had on screen. */

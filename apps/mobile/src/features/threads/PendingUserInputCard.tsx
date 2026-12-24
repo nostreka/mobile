@@ -27,8 +27,9 @@ import { ControlPill } from "../../components/ui/ControlPill";
 
 import { cn } from "../../lib/cn";
 import { needOf, pageNeedLabel } from "../../nostreka/pageNeed";
-import { askedInThread, lostItsPage } from "../../nostreka/pageRequest";
-import { TakeOverPage, useReturnedPage } from "../../nostreka/TakeOverPage";
+import { askedInThread, lostItsPage } from "../../nostreka/remotePages";
+import { useReturnedPage } from "../../nostreka/remotePagesStore";
+import { TakeOverPage } from "../../nostreka/TakeOverPage";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -149,9 +150,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const [confirm, setConfirm] = useState(false);
   const question = props.pendingUserInput.questions[index];
   const draft = question && props.drafts[question.id];
-  const { page, requestId, questions } = props.pendingUserInput;
+  const { page, requestId, questions, createdAt } = props.pendingUserInput;
   // Handing the page back answers the question. Only an old Browser leaves that to the person.
-  const confirms = useReturnedPage(askedInThread(requestId)) === "confirm";
+  const confirms = useReturnedPage(requestId) === "confirm";
   const offersOptions = page ? confirms : !lostItsPage({ id: requestId, questions });
   const displaced = draft?.displaced;
   const last = index === count - 1;
@@ -378,9 +379,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     <TakeOverPage
                       environmentId={props.environmentId}
                       threadId={props.threadId}
-                      page={page}
-                      instruction={question.question}
-                      request={askedInThread(requestId)}
+                      asked={askedInThread(requestId, createdAt, page, question.question)}
                       disabled={!canRespond || (!props.canOperateThread && !props.offline)}
                     />
                   </>

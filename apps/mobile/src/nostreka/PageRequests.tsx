@@ -22,8 +22,9 @@ import {
 import { useAtomCommand } from "../state/use-atom-command";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedInThread } from "./pageRequest";
-import { TakeOverPage, useReturnedPage } from "./TakeOverPage";
+import { askedInThread, instructionOf } from "./remotePages";
+import { useReturnedPage } from "./remotePagesStore";
+import { TakeOverPage } from "./TakeOverPage";
 import { useThreadAccess } from "./useReading";
 
 function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
@@ -32,7 +33,7 @@ function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
   const { thread, title, request } = entry;
   const { readable, canOperate } = useThreadAccess(thread.environmentId);
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
-  const returned = useReturnedPage(askedInThread(request.requestId));
+  const returned = useReturnedPage(request.requestId);
   const [words, setWords] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,9 +68,7 @@ function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
       <TakeOverPage
         environmentId={thread.environmentId}
         threadId={thread.threadId}
-        page={request.page}
-        instruction={question.question}
-        request={askedInThread(request.requestId)}
+        asked={askedInThread(request.requestId, request.createdAt, request.page, question.question)}
       />
       {returned === "confirm" && ready ? (
         <Button
@@ -179,7 +178,7 @@ function ListedPageRequest({
 }: {
   entry: Pick<ChildThreadPageRequest, "thread"> &
     Pick<ChildThreadPageRequest["request"], "page"> & {
-      request: Pick<ChildThreadPageRequest["request"], "requestId" | "questions">;
+      request: Pick<ChildThreadPageRequest["request"], "requestId" | "createdAt" | "questions">;
     };
 }) {
   const m = useMessages();
@@ -193,9 +192,12 @@ function ListedPageRequest({
       <TakeOverPage
         environmentId={thread.environmentId}
         threadId={thread.threadId}
-        page={page}
-        instruction={request.questions[0]?.question ?? ""}
-        request={askedInThread(request.requestId)}
+        asked={askedInThread(
+          request.requestId,
+          request.createdAt,
+          page,
+          instructionOf(request.questions),
+        )}
       />
     </View>
   );

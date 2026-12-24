@@ -1,44 +1,32 @@
 import { useNavigation } from "@react-navigation/native";
-import type { PageRequest } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useSyncExternalStore } from "react";
 
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
-import { type AskedRequest, follow, returnedPages } from "./pageRequest";
-
-/** Whether this phone has already handed back the page of a request. */
-export const useReturnedPage = (request: AskedRequest | undefined) =>
-  useSyncExternalStore(returnedPages.subscribe, () =>
-    request === undefined ? undefined : returnedPages.get(request),
-  );
-
-/** Following a request is a fresh choice each time. The route only names it. */
-export function pageRoute(input: {
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly page: PageRequest;
-  readonly instruction: string;
-  readonly request: AskedRequest;
-}) {
-  const { environmentId, threadId, page } = input;
-  const help = follow(page, input.instruction, input.request);
-  return { environmentId, threadId, tabId: page.tabId, help: help.id };
-}
+import type { Asked } from "./remotePages";
+import { followPage, useIsOver, useReturnedPage } from "./remotePagesStore";
 
 /** Leads the person to the page an agent needs them on, already in control. */
 export function TakeOverPage({
+  environmentId,
+  threadId,
+  asked,
   disabled,
   onOpen,
-  ...target
-}: Parameters<typeof pageRoute>[0] & {
+}: {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly asked: Asked;
   readonly disabled?: boolean;
   /** Closes what would stay in front of the page. */
   readonly onOpen?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const returned = useReturnedPage(target.request);
+  const returned = useReturnedPage(asked.id);
+  const over = useIsOver(asked.id);
+  if (returned === "changed") return null;
   if (returned)
     return (
       <AppText accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
@@ -52,10 +40,13 @@ export function TakeOverPage({
       tone="primary"
       icon="globe"
       label={gt`Take over page`}
-      disabled={disabled}
+      disabled={disabled || over}
       onPress={() => {
         onOpen?.();
-        navigation.navigate("ThreadBrowserPreview", pageRoute(target));
+        navigation.navigate(
+          "ThreadBrowserPreview",
+          followPage(EnvironmentId.make(environmentId), threadId, asked),
+        );
       }}
     />
   );

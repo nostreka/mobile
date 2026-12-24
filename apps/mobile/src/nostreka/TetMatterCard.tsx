@@ -9,9 +9,10 @@ import { latestBrowserTab } from "../features/browser/browserTabs";
 import { useThreadServerBrowserTabs } from "../state/preview";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedOnCard, lostItsPage } from "./pageRequest";
+import { askedOnCard, cardRequestId, lostItsPage } from "./remotePages";
+import { useReturnedPage } from "./remotePagesStore";
 import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
-import { TakeOverPage, useReturnedPage } from "./TakeOverPage";
+import { TakeOverPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
 import { TetAttachment } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
@@ -95,9 +96,8 @@ function PageTakeover({
   const navigation = useNavigation();
   const leaveSheet = use(LeaveSheetContext);
   const { page } = request;
-  const asked = askedOnCard(request);
   // Handing the page back answers the helper. Only an old Browser leaves that to the person.
-  const confirms = useReturnedPage(asked) === "confirm";
+  const confirms = useReturnedPage(cardRequestId(request)) === "confirm";
   const { tabs } = useThreadServerBrowserTabs({
     environmentId: EnvironmentId.make(thread.environmentId),
     threadId: ThreadId.make(thread.threadId),
@@ -119,9 +119,7 @@ function PageTakeover({
         </Text>
         <TakeOverPage
           {...thread}
-          page={page}
-          instruction={instruction}
-          request={asked}
+          asked={askedOnCard(request, page, instruction)}
           onOpen={leaveSheet ?? undefined}
         />
         {confirms ? <View style={styles.buttons}>{handBack}</View> : null}

@@ -1,5 +1,5 @@
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import { EnvironmentId, type PageRequest, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -18,14 +18,8 @@ import {
 } from "../state/threads";
 import { nostrekaConnectSession as session, type ConnectSessionPhase } from "./connectSession";
 import { notificationTarget, type NotificationTarget } from "./notifications";
-import {
-  askedInThread,
-  askedOnCard,
-  type AskedRequest,
-  follow,
-  returnedPages,
-  type WaitingPage,
-} from "./pageRequest";
+import { type Asked, askedInThread, askedOnCard, instructionOf } from "./remotePages";
+import { followPage, pagesState } from "./remotePagesStore";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
 
 function sessionLeaves(phase: ConnectSessionPhase, signal: AbortSignal) {
@@ -54,17 +48,7 @@ async function resume(signal: AbortSignal) {
 /** What the request of a tapped notification is by now: settled, waiting, or waiting on a page. */
 type Waiting =
   | boolean
-  | (WaitingPage & { readonly environmentId: string; readonly threadId: string });
-
-function onPage(
-  { environmentId, threadId }: { readonly environmentId: string; readonly threadId: string },
-  { page, questions }: { readonly page?: PageRequest; readonly questions: ReadonlyArray<unknown> },
-  request: AskedRequest,
-): Waiting {
-  if (!page) return true;
-  const { question = "" } = (questions[0] ?? {}) as { readonly question?: string };
-  return { environmentId, threadId, page, instruction: question, request };
-}
+  | { readonly environmentId: string; readonly threadId: string; readonly asked: Asked };
 
 async function pendingRequest(
   environmentId: EnvironmentId,
@@ -97,7 +81,12 @@ async function pendingRequest(
   const question = derivePendingThreadRequests(projection).userInputs.find(
     (request) => request.requestId === requestId,
   );
-  if (question) return onPage({ environmentId, threadId }, question, askedInThread(requestId));
+  if (question) {
+    const { page, createdAt, questions } = question;
+    if (!page) return true;
+    const asked = askedInThread(requestId, createdAt, page, instructionOf(questions));
+    return { environmentId, threadId, asked };
+  }
   return projection.runtimeRequests.some(
     (request) => request.id === requestId && request.status === "pending",
   );
@@ -110,7 +99,12 @@ async function waitsInTet(
 ): Promise<Waiting> {
   const page = await tet.call<TetContactPage>("contact", "personal", {}, signal);
   const asked = page.requests.find((request) => request.id === requestId);
-  if (asked) return onPage(target, asked, askedInThread(asked.id));
+  if (asked) {
+    if (!asked.page) return true;
+    const { environmentId, threadId } = target;
+    const own = askedInThread(asked.id, undefined, asked.page, instructionOf(asked.questions));
+    return { environmentId, threadId, asked: own };
+  }
   const { integrationActions } = await tet.refreshCatalog(signal);
   if (integrationActions?.some(({ id, status }) => id === requestId && status === "pending"))
     return true;
@@ -125,9 +119,11 @@ async function waitsInTet(
   );
   const matter = matters.find(({ request }) => request?.id === requestId);
   if (!matter) return false;
-  return matter.thread && matter.request?.kind === "question"
-    ? onPage(matter.thread, matter.request, askedOnCard(matter.request))
-    : true;
+  const { thread, request } = matter;
+  if (!thread || request?.kind !== "question" || !request.page) return true;
+  const { environmentId, threadId } = thread;
+  const helper = askedOnCard(request, request.page, instructionOf(request.questions));
+  return { environmentId, threadId, asked: helper };
 }
 
 async function waitsInThread(
@@ -194,13 +190,11 @@ export const encryptedNavigation = {
       const waits = await (inTet ? waitsInTet : waitsInThread)(target, requestId, signal);
       if (signal.aborted || appAtomRegistry.get(notificationRequestAtom) !== target) return;
       if (!waits) appAtomRegistry.set(notificationRequestAtom, { ...target, settled: true });
-      else if (waits !== true && onScreen() === path && !returnedPages.get(waits.request))
-        rootNavigationRef.navigate("ThreadBrowserPreview", {
-          environmentId: waits.environmentId,
-          threadId: waits.threadId,
-          tabId: waits.page.tabId,
-          help: follow(waits.page, waits.instruction, waits.request).id,
-        });
+      else if (waits !== true && onScreen() === path && !pagesState().over.has(waits.asked.id))
+        rootNavigationRef.navigate(
+          "ThreadBrowserPreview",
+          followPage(EnvironmentId.make(waits.environmentId), waits.threadId, waits.asked),
+        );
     } catch {
       // Without an answer nothing is claimed about the request. The screen shows the connection.
     } finally {

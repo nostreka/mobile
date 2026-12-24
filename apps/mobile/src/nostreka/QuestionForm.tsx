@@ -14,8 +14,9 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedInThread, lostItsPage } from "./pageRequest";
-import { TakeOverPage, useReturnedPage } from "./TakeOverPage";
+import { askedInThread, lostItsPage } from "./remotePages";
+import { useReturnedPage } from "./remotePagesStore";
+import { TakeOverPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
 import { TetMarkdown } from "./TetMarkdown";
 import {
@@ -120,7 +121,7 @@ export function QuestionForm({
   const gt = useGT();
   const m = useMessages();
   // Handing the page back answers the question. Only an old Browser leaves that to the person.
-  const confirms = useReturnedPage(askedInThread(request.id)) === "confirm";
+  const confirms = useReturnedPage(request.id) === "confirm";
   const { key, questions, fields, setFields, build, index, setIndex } = draft;
   const q = questions[index];
   const count = questions.length;
@@ -216,9 +217,8 @@ export function QuestionForm({
       {page && thread ? (
         <TakeOverPage
           {...thread}
-          page={page}
-          instruction={q.question ?? heading}
-          request={askedInThread(request.id)}
+          // Tet's own question carries Seszat's ID, but not when it was made.
+          asked={askedInThread(request.id, undefined, page, q.question ?? heading)}
         />
       ) : null}
       {q.options.length && (page ? confirms : !lostItsPage(request)) ? (

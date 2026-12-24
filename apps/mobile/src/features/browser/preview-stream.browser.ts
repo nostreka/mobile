@@ -10,7 +10,7 @@ import {
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 
 import { connectSocketClass, deliverSocketEvent } from "./connect-socket.browser";
-import { createGeckoPane } from "./gecko-pane.browser";
+import { createGeckoPane, type PageHold } from "./gecko-pane.browser";
 import type { PreviewStreamConfiguration, PreviewStreamMessage } from "./preview-stream-document";
 
 export { deliverSocketEvent };
@@ -55,6 +55,7 @@ interface Viewer {
   readonly togglePictureInPicture: () => void;
   readonly reveal: (kept: string) => void;
   readonly settle: (attempt: number) => void;
+  readonly hold: (hold: PageHold) => void;
 }
 
 let activeViewer: Viewer | null = null;
@@ -71,6 +72,11 @@ export function command(input: PreviewStreamInput) {
 /** Outlines a field in a tab of the owner's Browser. */
 export function reveal(kept: string) {
   activeViewer?.reveal(kept);
+}
+
+/** Keeps input away from a tab of the owner's Browser. */
+export function hold(next: PageHold) {
+  activeViewer?.hold(next);
 }
 
 /** Answers with `settled` once everything the person did in the page has arrived. */
@@ -797,6 +803,7 @@ export function start(
       else send(message);
     },
     reveal: (kept) => gecko?.reveal(kept),
+    hold: (next) => gecko?.hold(next),
     settle: (attempt) =>
       void (gecko?.settle() ?? Promise.resolve(false)).then((ok) =>
         post({ type: "settled", attempt, ok }),

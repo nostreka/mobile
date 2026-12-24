@@ -2,49 +2,22 @@ import {
   previewStreamControlLabel,
   type PreviewStreamControl,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
-import { getMessages, msg, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
-import * as Dialog from "../components/ui/Dialog";
-import {
-  isPrivateHelp,
-  type PageControlProblem,
-  type PageControlState,
-  type PageHelp,
-} from "./pageRequest";
-import { useReturnedPage } from "./TakeOverPage";
-
-/** Says why a page did not go back, also when its screen is closed by now. */
-export async function reportPageProblem(problem: PageControlProblem) {
-  const m = await getMessages();
-  if (problem === "unknown")
-    return Dialog.alert(
-      m(msg("Could not confirm that the page went back")),
-      m(msg("Open the page and check who has control.")),
-    );
-  Dialog.alert(
-    m(msg("The page was not handed back")),
-    problem === "unsent"
-      ? m(
-          msg(
-            "Your last input did not arrive. Check the page. If you hand it back again, it goes back as it is.",
-          ),
-        )
-      : problem === "kept"
-        ? m(msg("You still have it. Try again."))
-        : m(msg("Its control changed in the meantime. Check the page and try again.")),
-  );
-}
+import type { PageView, Shown } from "./remotePages";
+import { dispatchPages, useReturnedPage } from "./remotePagesStore";
+import { focusNotificationHeading } from "./TetControls";
 
 /** What the agent asked for, above the page until the person hands it back. */
 export function PageHelpText({
-  help,
+  instruction,
   missing,
 }: {
-  readonly help: PageHelp;
+  readonly instruction: string;
   readonly missing?: boolean;
 }) {
   const gt = useGT();
@@ -58,9 +31,9 @@ export function PageHelpText({
           {gt`This page has changed`}
         </AppText>
       ) : null}
-      <ScrollView style={{ flexGrow: 0, maxHeight: 88 }}>
+      <ScrollView nestedScrollEnabled style={{ flexGrow: 0, maxHeight: 88 }}>
         <AppText selectable className="text-sm text-foreground">
-          {help.instruction}
+          {instruction}
         </AppText>
       </ScrollView>
     </View>
@@ -72,27 +45,28 @@ export function PageHelpText({
  * an agent needs the person on has its request here, with one main button to hand it back.
  */
 export function RemotePageBar({
+  tab,
   control,
   page,
-  onTake,
-  onRelease,
+  sharing,
+  onShare,
   onStay,
   onKeptSignIns,
 }: {
+  readonly tab: string;
   readonly control: PreviewStreamControl | null;
-  readonly page: PageControlState;
-  readonly onTake: (hidden: boolean) => void;
-  /** Takes the control period that was on screen when the person decided. */
-  readonly onRelease: (shown: number) => void;
+  readonly page: PageView;
+  /** What was on screen when the question about sharing came up, while it is open. */
+  readonly sharing: Shown | null;
+  readonly onShare: (sharing: Shown | null) => void;
   readonly onStay: () => void;
   readonly onKeptSignIns: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const returned = useReturnedPage(page.answered ?? undefined);
-  const { pending, help } = page;
-  const mine = help ? page.mine : control?.controller === "you";
-  const hidden = mine && control?.private === true;
+  const returned = useReturnedPage(page.answered);
+  const { pending, request, mine, shown } = page;
+  const hidden = mine && page.holder?.private === true;
   const signIns = mine ? control?.signIns : undefined;
   const [stayed, setStayed] = useState<"first" | "again" | null>(null);
   if (stayed && control && !mine) setStayed(null);
@@ -101,13 +75,12 @@ export function RemotePageBar({
     setStayed(signIns?.shared ? "again" : "first");
     onStay();
   };
-  // The answer belongs to the control period and the request for which the question came up.
-  const [sharing, setSharing] = useState<{ period: number; help: string | undefined } | null>(null);
-  if (sharing && (control?.generation !== sharing.period || help?.id !== sharing.help || !hidden))
-    setSharing(null);
-  const share = () => control && setSharing({ period: control.generation, help: help?.id });
-  const release = () => control && onRelease(control.generation);
-  const arriving = !!help && !mine && (!control || pending === "take" || pending === "private");
+  // Every action goes with what was on screen, so it does nothing once that has changed.
+  const take = (hide: boolean) => dispatchPages({ type: "take", tab, shown, private: hide });
+  const release = (decided: Shown) => dispatchPages({ type: "release", tab, shown: decided });
+  const blocked = !page.live || !!pending;
+  const arriving =
+    !!request && !mine && (!page.live || pending === "take" || pending === "private");
   const status =
     pending === "release"
       ? gt`Handing back…`
@@ -117,9 +90,17 @@ export function RemotePageBar({
           ? gt`Private sign-in`
           : previewStreamControlLabel(control, messages);
   return (
-    <View className="gap-1 border-b border-secondary-border px-3 py-2">
-      {help ? <PageHelpText help={help} missing={page.missing} /> : null}
-      {returned ? (
+    // Large text and an open keyboard can leave less room than the bar needs.
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      className="border-b border-secondary-border"
+      style={{ flexGrow: 0, flexShrink: 1, maxHeight: sharing ? "100%" : "60%" }}
+      contentContainerClassName="gap-1 px-3 py-2"
+    >
+      {request && !sharing ? (
+        <PageHelpText instruction={request.instruction} missing={page.missing} />
+      ) : null}
+      {returned === "answered" || returned === "confirm" ? (
         <AppText
           accessibilityLiveRegion="polite"
           className="font-t3-medium text-sm text-foreground"
@@ -131,21 +112,25 @@ export function RemotePageBar({
       ) : null}
       {sharing ? (
         <View accessibilityLiveRegion="polite" className="gap-2 py-1">
-          <AppText accessibilityRole="header" className="font-t3-bold text-sm text-foreground">
+          <AppText
+            ref={focusNotificationHeading}
+            accessibilityRole="header"
+            className="font-t3-bold text-sm text-foreground"
+          >
             {gt`Share again?`}
           </AppText>
           <AppText className="text-sm text-foreground">
             {gt`Agents and your other devices will see this page again, including anything still on screen.`}
           </AppText>
           <View className="flex-row flex-wrap justify-end gap-2">
-            <Button label={gt`Cancel`} tone="secondary" onPress={() => setSharing(null)} />
+            <Button label={gt`Cancel`} tone="secondary" onPress={() => onShare(null)} />
             <Button
               label={gt`Share again`}
               tone="primary"
-              disabled={!!pending}
+              disabled={blocked}
               onPress={() => {
-                setSharing(null);
-                onRelease(sharing.period);
+                onShare(null);
+                release(sharing);
               }}
             />
           </View>
@@ -176,36 +161,36 @@ export function RemotePageBar({
                 label={gt`Stay signed in here`}
                 accessibilityHint={gt`The page will reopen. Sign in after that.`}
                 tone="secondary"
-                disabled={!!pending}
+                disabled={blocked}
                 onPress={stay}
               />
             )}
           </View>
         ) : null}
-        {help ? (
+        {request ? (
           <View className="max-w-full flex-row flex-wrap justify-end gap-2">
             {mine && !hidden ? (
               <Button
                 label={gt`Private sign-in`}
                 tone="secondary"
-                disabled={!!pending}
-                onPress={() => onTake(true)}
+                disabled={blocked}
+                onPress={() => take(true)}
               />
             ) : null}
             <Button
               label={
                 !mine && !arriving
                   ? gt`Take over page`
-                  : hidden || (arriving && isPrivateHelp(help))
+                  : hidden || (arriving && page.private)
                     ? gt`Share again`
                     : gt`Hand back`
               }
               tone="primary"
-              disabled={!control || !!pending}
+              disabled={blocked}
               onPress={() => {
-                if (!mine) onTake(isPrivateHelp(help));
-                else if (hidden) share();
-                else release();
+                if (!mine) take(page.private);
+                else if (hidden) onShare(shown);
+                else release(shown);
               }}
             />
           </View>
@@ -215,22 +200,22 @@ export function RemotePageBar({
               <Button
                 label={gt`Share again`}
                 tone="secondary"
-                disabled={!!pending}
-                onPress={share}
+                disabled={blocked}
+                onPress={() => onShare(shown)}
               />
             ) : (
               <>
                 <Button
                   label={gt`Private sign-in`}
                   tone="secondary"
-                  disabled={!!pending}
-                  onPress={() => onTake(true)}
+                  disabled={blocked}
+                  onPress={() => take(true)}
                 />
                 <Button
                   label={mine ? gt`Release control` : gt`Take control`}
                   tone="secondary"
-                  disabled={!!pending}
-                  onPress={mine ? release : () => onTake(false)}
+                  disabled={blocked}
+                  onPress={() => (mine ? release(shown) : take(false))}
                 />
               </>
             )}
@@ -249,6 +234,6 @@ export function RemotePageBar({
             : gt`Once you sign in here, you’ll stay signed in.`}
         </AppText>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
