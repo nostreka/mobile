@@ -1,8 +1,9 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type ModelRoutingStateResult } from "@t3tools/contracts";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 
 /**
@@ -18,6 +19,15 @@ export async function refreshEnvironmentLimits(
   environmentId: EnvironmentId,
   options: { readonly automatic?: boolean } = {},
 ): Promise<void> {
+  if (!options.automatic) {
+    const host = registry.get(environmentPresentations.presentationAtom(environmentId));
+    if (
+      host?.connection.phase === "connected" &&
+      host.serverConfig?.environment.capabilities.threadModelRouting
+    ) {
+      registry.refresh(serverEnvironment.modelRoutingState({ environmentId, input: {} }));
+    }
+  }
   // One refresh runs per environment at a time, so results land in the order
   // they were started and the newest outcome always wins.
   const result = await refreshUsageLimits(
@@ -43,7 +53,7 @@ const limitsAutoRefreshAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`mobile:limits-auto-refresh:${environmentId}`)),
 );
 
-export function splitEnvironmentIds(key: string): EnvironmentId[] {
+function splitEnvironmentIds(key: string): EnvironmentId[] {
   return key === "" ? [] : (JSON.parse(key) as string[]).map((id) => EnvironmentId.make(id));
 }
 
@@ -62,4 +72,36 @@ export const limitsRefreshFailuresAtom = Atom.family((environmentIds: string) =>
       get(limitsRefreshFailedAtom(environmentId)),
     ),
   ),
+);
+
+export const routingLimitsAtom = Atom.family((key: string) =>
+  Atom.make((get) => {
+    const hosts: { name: string; state: ModelRoutingStateResult }[] = [];
+    const missing: string[] = [];
+    const failed: string[] = [];
+    const offline: string[] = [];
+    let pending = false;
+    for (const environmentId of splitEnvironmentIds(key)) {
+      const presentation = get(environmentPresentations.presentationAtom(environmentId));
+      if (!presentation) continue;
+      const name = presentation.entry.target.label;
+      if (presentation.connection.phase !== "connected") {
+        offline.push(name);
+        continue;
+      }
+      if (!presentation.serverConfig) {
+        pending = true;
+        continue;
+      }
+      if (!presentation.serverConfig.environment.capabilities.threadModelRouting) {
+        missing.push(name);
+        continue;
+      }
+      const result = get(serverEnvironment.modelRoutingState({ environmentId, input: {} }));
+      if (result._tag === "Success") hosts.push({ name, state: result.value });
+      else if (result._tag === "Failure") failed.push(name);
+      else pending = true;
+    }
+    return { hosts, missing, failed, offline, pending };
+  }),
 );

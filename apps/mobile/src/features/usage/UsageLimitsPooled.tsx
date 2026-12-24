@@ -1,17 +1,11 @@
 import { environmentIdsKey } from "@t3tools/client-runtime/state/usage";
-import { Atom } from "effect/reactivity";
-import { serverEnvironment } from "../../state/server";
-import { splitEnvironmentIds } from "./usageLimitsRefresh";
+import { routingLimitsAtom } from "./usageLimitsRefresh";
 import { collectRoutingLimits } from "./routingLimits";
 import { usageWindowName } from "../../i18n/providerLabels";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import {
-  EnvironmentId,
-  type ServerProviderUsageWindow,
-  type ModelRoutingStateResult,
-} from "@t3tools/contracts";
+import { EnvironmentId, type ServerProviderUsageWindow } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import {
   collectHttpQuotaSources,
@@ -40,33 +34,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import { WindowRow, ResetCredits, resetLabels, useQuotaLabel } from "./UsageLimitsSection";
-
-const routingLimitsAtom = Atom.family((key: string) =>
-  Atom.make((get) => {
-    const hosts: { name: string; state: ModelRoutingStateResult }[] = [];
-    const missing: string[] = [];
-    const offline: string[] = [];
-    let pending = false;
-    for (const environmentId of splitEnvironmentIds(key)) {
-      const presentation = get(environmentPresentations.presentationAtom(environmentId));
-      if (!presentation) continue;
-      const name = presentation.entry.target.label;
-      if (presentation.connection.phase !== "connected") {
-        offline.push(name);
-        continue;
-      }
-      if (!presentation.serverConfig?.environment.capabilities.threadModelRouting) {
-        missing.push(name);
-        continue;
-      }
-      const result = get(serverEnvironment.modelRoutingState({ environmentId, input: {} }));
-      if (result._tag === "Success") hosts.push({ name, state: result.value });
-      else if (result._tag === "Failure") missing.push(name);
-      else pending = true;
-    }
-    return { hosts, missing, offline, pending };
-  }),
-);
 
 function accountName(account: LimitAccount, resolve: MessageResolver) {
   if (account.displayName) return account.displayName;
@@ -117,6 +84,7 @@ export function UsageLimitsSection({
     <View className="gap-4">
       {!routing.pending &&
       !routing.missing.length &&
+      !routing.failed.length &&
       !routing.offline.length &&
       !accounts.length &&
       pools.length === 0 &&
@@ -133,6 +101,11 @@ export function UsageLimitsSection({
       {routing.offline.map((name) => (
         <Text key={name} className="text-sm text-foreground-muted">
           {name} · {gt`Offline`}
+        </Text>
+      ))}
+      {routing.failed.map((name) => (
+        <Text key={name} className="text-sm text-foreground-muted">
+          {name} · {gt`Could not read limits.`}
         </Text>
       ))}
       {routing.missing.map((name) => (

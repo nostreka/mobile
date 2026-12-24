@@ -384,15 +384,7 @@ export function useRefreshLimits(
 
   const refresh = () =>
     Promise.all(
-      connectedIds.map(async (environmentId) => {
-        await refreshEnvironmentLimits(registry, environmentId);
-        if (
-          presentations.get(environmentId)?.serverConfig?.environment.capabilities
-            .threadModelRouting
-        ) {
-          registry.refresh(serverEnvironment.modelRoutingState({ environmentId, input: {} }));
-        }
-      }),
+      connectedIds.map((environmentId) => refreshEnvironmentLimits(registry, environmentId)),
     );
   // Android RefreshControl needs a true-to-false cycle to stop, even with nothing to probe.
   const refreshManually = async () => {
