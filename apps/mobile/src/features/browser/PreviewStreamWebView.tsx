@@ -45,7 +45,7 @@ import { createMediaBridge } from "../../nostreka/mediaBridge";
 import { createSettler } from "../../nostreka/pageSettler";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
 import { RemotePageBar } from "../../nostreka/RemotePageBar";
-import { type Shown, tabKey } from "../../nostreka/remotePages";
+import { type Shown, tabKey } from "../../nostreka/remotePages.mjs";
 import { dispatchPages, openPageViewer, useRemotePage } from "../../nostreka/remotePagesStore";
 import { BROWSER_STREAM_ACCESS, usePreviewStreamAccess } from "../../state/preview";
 import { uuidv4 } from "../../lib/uuid";
@@ -458,7 +458,6 @@ function PreviewStreamDocumentView({
         closeViewer = openPageViewer(opened, {
           settle: wait,
           change: media.change,
-          passesOn: media.passesOn,
           reveal: (field) =>
             view?.injectJavaScript(
               `window.T3PreviewStream?.reveal(${JSON.stringify(field)}); true;`,

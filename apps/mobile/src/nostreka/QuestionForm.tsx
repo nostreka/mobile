@@ -14,7 +14,7 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedInThread, lostItsPage } from "./remotePages";
+import { askedInThread, lostItsPage } from "./remotePages.mjs";
 import { useReturnedPage } from "./remotePagesStore";
 import { TakeOverPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";

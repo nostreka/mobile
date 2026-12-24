@@ -22,7 +22,7 @@ import { useAppForeground } from "../../lib/appState";
 import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
 import { PageHelpText } from "../../nostreka/RemotePageBar";
 import { useIsConnectHost } from "../../nostreka/useConnectSession";
-import { type Asked, type PageView, tabKey } from "../../nostreka/remotePages";
+import { type Asked, type PageView, tabKey } from "../../nostreka/remotePages.mjs";
 import {
   dispatchPages,
   pagesState,

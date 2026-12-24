@@ -202,6 +202,18 @@ describe("preview stream control", () => {
     expect(client.send({ type: "dialog", accept: false })).toBe(false);
     client.stop();
   });
+
+  it("tells a Browser that names no request from one that is too old to say", () => {
+    const { client, socket, onControl } = connect();
+    for (const more of [{}, { returns: true }, { returns: true, returned: "page:1" }])
+      socket.message(JSON.stringify({ type: "control", ...agent, ...more }));
+    expect(onControl.mock.calls.map(([{ returned }]) => returned)).toEqual([
+      undefined,
+      null,
+      "page:1",
+    ]);
+    client.stop();
+  });
 });
 
 describe("preview stream downloads", () => {

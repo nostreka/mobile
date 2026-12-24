@@ -9,7 +9,7 @@ import { latestBrowserTab } from "../features/browser/browserTabs";
 import { useThreadServerBrowserTabs } from "../state/preview";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedOnCard, cardRequestId, lostItsPage } from "./remotePages";
+import { askedOnCard, cardRequestId, lostItsPage } from "./remotePages.mjs";
 import { useReturnedPage } from "./remotePagesStore";
 import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
 import { TakeOverPage } from "./TakeOverPage";

@@ -8,7 +8,7 @@ import { ScrollView, View } from "react-native";
 
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
-import type { PageView, Shown } from "./remotePages";
+import type { PageView, Shown } from "./remotePages.mjs";
 import { dispatchPages, useReturnedPage } from "./remotePagesStore";
 import { focusNotificationHeading } from "./TetControls";
 

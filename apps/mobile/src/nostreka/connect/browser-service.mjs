@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
 // Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
-// Taking and handing back a page comes from a later version, nostreka/nostreka@95b653da1a00125714fac945e5242f211304ae7f (feat/page-requests-answer).
+// Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
 import { packet } from "./browser-protocol.mjs";
 
@@ -170,7 +170,8 @@ export async function remoteViewer(service, descriptor, environment, signal, lan
       ...(service.info.describe && mine() && !record.private && { describe: true }),
       ...(service.info.signIn && { signIn: true }),
       ...(service.info.keptFields && mine() && { keptFields: true }),
-      ...(service.info.returns && { returns: true }),
+      // The last request answered by a hand-back of this tab, from whichever window.
+      ...(service.info.returns && { returns: true, returned: record.returned }),
       controller: mine() ? "you" : record.controller === "owner" ? "another-viewer" : "agent",
       interactive: mine(),
       canOperate: mine(),

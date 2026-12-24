@@ -4,7 +4,7 @@ import { useGT } from "gt-react-native";
 
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
-import type { Asked } from "./remotePages";
+import type { Asked } from "./remotePages.mjs";
 import { followPage, useIsOver, useReturnedPage } from "./remotePagesStore";
 
 /** Leads the person to the page an agent needs them on, already in control. */
@@ -31,7 +31,7 @@ export function TakeOverPage({
     return (
       <AppText accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
         {returned === "answered"
-          ? gt`The page is back. The agent goes on.`
+          ? gt`The page is back. The agent goes on when its computer answers.`
           : gt`The page is back. Confirm it here, so that the agent goes on.`}
       </AppText>
     );

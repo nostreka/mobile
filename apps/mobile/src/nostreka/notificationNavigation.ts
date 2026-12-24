@@ -18,7 +18,7 @@ import {
 } from "../state/threads";
 import { nostrekaConnectSession as session, type ConnectSessionPhase } from "./connectSession";
 import { notificationTarget, type NotificationTarget } from "./notifications";
-import { type Asked, askedInThread, askedOnCard, instructionOf } from "./remotePages";
+import { type Asked, askedInThread, askedOnCard, instructionOf } from "./remotePages.mjs";
 import { followPage, pagesState } from "./remotePagesStore";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
 

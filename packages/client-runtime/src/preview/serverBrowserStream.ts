@@ -24,6 +24,8 @@ export interface PreviewStreamControl {
   readonly generation: number;
   /** Only a tab in the owner's Browser says whether it is hidden from agents. */
   readonly private?: boolean;
+  /** The request that its last hand-back answered. Only a Browser that notes it says this. */
+  readonly returned?: string | null;
   /** Only a tab in the owner's Browser that can keep sign-ins says whether it does. */
   readonly signIns?: {
     readonly kept: boolean;
@@ -357,6 +359,8 @@ export function createPreviewStreamClient(
         controller,
         generation,
         private: hidden,
+        returns,
+        returned,
         canStay,
         loginScope,
         newTabScope,
@@ -459,6 +463,7 @@ export function createPreviewStreamClient(
           controller,
           generation,
           ...(typeof hidden === "boolean" ? { private: hidden } : {}),
+          ...(returns === true ? { returned: typeof returned === "string" ? returned : null } : {}),
           ...(canStay === true
             ? { signIns: { kept: loginScope === "shared", shared: newTabScope === "shared" } }
             : {}),

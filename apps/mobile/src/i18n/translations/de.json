@@ -15062,6 +15062,7 @@
   "fe4d9696e892d866": ["Ports ", ["ports"]],
   "8803e1fe18742efc": "Läuft",
   "0d7e6272f140f6bd": "Stoppen",
+  "c4aff948b6212d58": "Die Seite ist zurückgegeben. Der Agent macht weiter, sobald sein Computer antwortet.",
   "080c2795fba01267": "Die Seite ist zurückgegeben. Bestätige das hier, damit der Agent weitermacht.",
   "9700c9049eca60f7": "Verknüpfte Threads",
   "cf6824cf21ab1243": "Einige Threads sind nicht verfügbar.",

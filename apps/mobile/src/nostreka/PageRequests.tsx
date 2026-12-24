@@ -22,7 +22,7 @@ import {
 import { useAtomCommand } from "../state/use-atom-command";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedInThread, instructionOf } from "./remotePages";
+import { askedInThread, instructionOf } from "./remotePages.mjs";
 import { useReturnedPage } from "./remotePagesStore";
 import { TakeOverPage } from "./TakeOverPage";
 import { useThreadAccess } from "./useReading";

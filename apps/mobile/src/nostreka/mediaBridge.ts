@@ -100,7 +100,6 @@ export function createMediaBridge(
      */
     change: (change: PageChange): Promise<PageChangeResult> =>
       stopped || current === null ? Promise.resolve({ changed: false }) : current.change(change),
-    passesOn: () => current?.passesOn() === true,
     /** The WebView may already be gone, so its own close message cannot be relied on. */
     stop() {
       stopped = true;

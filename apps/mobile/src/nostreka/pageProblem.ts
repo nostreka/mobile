@@ -1,7 +1,7 @@
 import { getMessages, msg } from "gt-react-native";
 
 import * as Dialog from "../components/ui/Dialog";
-import type { PageProblem } from "./remotePages";
+import type { PageProblem } from "./remotePages.mjs";
 
 /** Says why a page did not go back, also when its screen is closed by now. */
 export async function reportPageProblem(problem: PageProblem) {

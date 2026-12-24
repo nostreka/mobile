@@ -27,7 +27,7 @@ import { ControlPill } from "../../components/ui/ControlPill";
 
 import { cn } from "../../lib/cn";
 import { needOf, pageNeedLabel } from "../../nostreka/pageNeed";
-import { askedInThread, lostItsPage } from "../../nostreka/remotePages";
+import { askedInThread, lostItsPage } from "../../nostreka/remotePages.mjs";
 import { useReturnedPage } from "../../nostreka/remotePagesStore";
 import { TakeOverPage } from "../../nostreka/TakeOverPage";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";

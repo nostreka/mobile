@@ -21,8 +21,6 @@ export interface BrowserTabStream extends MediaStream {
    * happened, also when this stream is closed meanwhile. Rejects only when nobody can tell.
    */
   readonly change: (change: PageChange) => Promise<PageChangeResult>;
-  /** Whether this Browser tells the host which request a page that goes back answers. */
-  readonly passesOn: () => boolean;
 }
 
 /** What this phone may do with the tabs of one Browser. */
@@ -184,7 +182,6 @@ export class BrowserTabs {
     let id: string | null = null;
     let ended = false;
     let unconfirmed = 0;
-    let passesOn = false;
     let confirmed: (() => void) | null = null;
     let sending = Promise.resolve();
     let changing: Promise<unknown> = Promise.resolve();
@@ -207,7 +204,6 @@ export class BrowserTabs {
     const deliver = async (message: BrowserMessage) => {
       switch (message.type) {
         case "control":
-          passesOn = message.returns === true;
           // The phone may always take over. Browser itself decides who controls the tab.
           return events.message(
             JSON.stringify({ ...message, canOperate: true, interactive: true, dialog: null }),
@@ -277,7 +273,6 @@ export class BrowserTabs {
           ? changed
           : changed.catch(() => this.#released(remote, environmentId, change));
       },
-      passesOn: () => passesOn,
       close: stop,
     };
   }

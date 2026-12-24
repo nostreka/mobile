@@ -27,10 +27,9 @@ import {
   tabKey,
   type TabRef,
   viewOf,
-} from "./remotePages";
+} from "./remotePages.mjs";
 import { canOpenWorkThread, nostrekaTetClient as tet } from "./tetClient";
 
-const ANSWER_MS = 60_000;
 const LAUNCH = Date.now().toString(36);
 
 /** What an open WebView can do for its tab. */
@@ -39,8 +38,6 @@ export interface PageViewer {
   readonly settle: () => Promise<boolean>;
   /** Resolves with what Browser says, also once the view is closed. Rejects when nobody can tell. */
   readonly change: (change: PageChange) => Promise<PageChangeResult>;
-  /** Whether this Browser tells the host which request a page that goes back answers. */
-  readonly passesOn: () => boolean;
   readonly reveal: (field: string) => void;
 }
 
@@ -58,9 +55,8 @@ function run(effect: PagesEffect) {
     case "change": {
       const { tab, operation, change } = effect;
       const viewer = viewers.get(tab);
-      const passedOn = viewer?.passesOn() === true;
       const replied = (result: PageChangeResult | null) =>
-        dispatchPages({ type: "replied", tab, operation, result, passedOn });
+        dispatchPages({ type: "replied", tab, operation, result });
       return void (viewer?.change(change) ?? Promise.reject(new Error("No view."))).then(
         replied,
         () => replied(null),
@@ -91,11 +87,6 @@ function run(effect: PagesEffect) {
       const { environmentId, remote } = state.tabs.get(effect.tab)!;
       return checkThreadBrowserTabs(environmentId, remote.thread);
     }
-    case "wait":
-      return void setTimeout(
-        () => dispatchPages({ type: "late", request: effect.request }),
-        ANSWER_MS,
-      );
   }
 }
 
@@ -260,7 +251,7 @@ export const useRemotePage = (key: string | null) =>
     return view;
   });
 
-/** What is left of a request whose page this phone has handed back. */
+/** What is left of a request whose page has gone back. */
 export const useReturnedPage = (request: string | null) =>
   useSyncExternalStore(subscribe, () => (request === null ? null : returnedPage(state, request)));
 
