@@ -11,8 +11,8 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useGT, useMessages } from "gt-react-native";
+import { useRef, useState, type ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -23,6 +23,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { composerDraftsAtom, questionAttachmentDraftsAtom } from "../state/use-composer-drafts";
 import { collectAnsweredRequestDrafts } from "../state/use-selected-thread-requests";
 import { useLandscapeColors } from "./Landscape";
+import { ThreadPageRequests } from "./PageRequests";
+import { needOf, pageNeedLabel } from "./pageNeed";
 import type { TimelineRow } from "./shell";
 import {
   inBackground,
@@ -81,9 +83,15 @@ export function SpaceThread(props: SpaceThreadProps & { readonly onSettle?: () =
   );
 }
 
-/** A thread that asks. A question with ready answers is answered here, others in the thread. */
-export function AskingThread(props: SpaceThreadProps) {
-  const { row, time, context, onOpen } = props;
+/**
+ * A thread that asks. A question with ready answers is answered here, a page that needs the person
+ * opens from here, and the rest is answered in the thread.
+ */
+export function AskingThread(
+  props: SpaceThreadProps & Pick<ComponentProps<typeof ThreadPageRequests>, "isPrivate">,
+) {
+  const { row, time, context, onOpen, isPrivate } = props;
+  const m = useMessages();
   const { thread } = row;
   const { environmentId, id: threadId } = thread;
   const peek = useThreadPeek(props);
@@ -105,9 +113,11 @@ export function AskingThread(props: SpaceThreadProps) {
   );
   const { canOperate } = useThreadAccess(environmentId);
   const ready = canOperate && !begun ? readyQuestion(question) : null;
-  const asked = plainLine(
-    question?.questions[0]?.question ?? approval?.detail ?? approval?.reason ?? "",
-  );
+  const page = question?.page;
+  // The agent's own words about a page wait for the page, as in the other lists.
+  const asked = page
+    ? pageNeedLabel(needOf(page), m)
+    : plainLine(question?.questions[0]?.question ?? approval?.detail ?? approval?.reason ?? "");
   return (
     <View>
       <ThreadRow
@@ -128,6 +138,13 @@ export function AskingThread(props: SpaceThreadProps) {
           question={ready}
         />
       ) : null}
+      {row.masked ? null : (
+        <ThreadPageRequests
+          thread={thread}
+          isPrivate={isPrivate}
+          titled={page && question.requestId}
+        />
+      )}
     </View>
   );
 }

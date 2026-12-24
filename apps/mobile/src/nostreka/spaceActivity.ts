@@ -12,6 +12,7 @@ import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-st
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { lostItsPage } from "./remotePages.mjs";
 import type { TimelineRow } from "./shell";
 import type { TetSpace } from "./tetClient";
 
@@ -196,6 +197,9 @@ export function readyQuestion(request: ThreadPendingUserInput | null) {
     !question ||
     request.questions.length !== 1 ||
     request.responseCapability === "not_resumable" ||
+    // Its ready answer says the page is back, which only the page itself can make true.
+    request.page ||
+    lostItsPage({ id: request.requestId, questions: request.questions }) ||
     question.multiSelect ||
     question.options.length === 0 ||
     question.options.some((option) => option.preview)

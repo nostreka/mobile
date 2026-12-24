@@ -134,15 +134,18 @@ export function ChildPageRequests({
 export function ThreadPageRequests({
   thread,
   isPrivate,
+  titled,
 }: {
   thread: EnvironmentThreadShell;
+  /** The request that the row above already says in its title. */
+  titled?: string | undefined;
   /** A subagent can work in a hidden Space of its own. */
   isPrivate: (environmentId: string, threadId: string) => boolean;
 }) {
   const ref = { environmentId: thread.environmentId, threadId: thread.id };
   return (
     <>
-      {thread.pendingUserInputUserOnly ? <OwnPageRequests threadRef={ref} /> : null}
+      {thread.pendingUserInputUserOnly ? <OwnPageRequests threadRef={ref} titled={titled} /> : null}
       {thread.pendingSubagentRequest === "user_input" ? (
         <SubagentPageRequests threadRef={ref} isPrivate={isPrivate} />
       ) : null}
@@ -150,11 +153,21 @@ export function ThreadPageRequests({
   );
 }
 
-function OwnPageRequests({ threadRef }: { threadRef: ScopedThreadRef }) {
+function OwnPageRequests({
+  threadRef,
+  titled,
+}: {
+  threadRef: ScopedThreadRef;
+  titled: string | undefined;
+}) {
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   return pending?.userInputs.map(({ page, ...request }) =>
     page ? (
-      <ListedPageRequest key={request.requestId} entry={{ thread: threadRef, request, page }} />
+      <ListedPageRequest
+        key={request.requestId}
+        entry={{ thread: threadRef, request, page }}
+        titled={request.requestId === titled}
+      />
     ) : null,
   );
 }
@@ -175,7 +188,9 @@ function SubagentPageRequests({
 
 function ListedPageRequest({
   entry: { thread, request, page },
+  titled = false,
 }: {
+  titled?: boolean;
   entry: Pick<ChildThreadPageRequest, "thread"> &
     Pick<ChildThreadPageRequest["request"], "page"> & {
       request: Pick<ChildThreadPageRequest["request"], "requestId" | "createdAt" | "questions">;
@@ -186,9 +201,11 @@ function ListedPageRequest({
   return (
     // The agent's own words wait for the page, a list names only the site and what is needed. The text lines up with the thread's title above.
     <View style={{ gap: 6, paddingLeft: 72, paddingRight: 14, paddingBottom: 12 }}>
-      <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>
-        {pageNeedLabel(needOf(page), m)}
-      </Text>
+      {titled ? null : (
+        <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>
+          {pageNeedLabel(needOf(page), m)}
+        </Text>
+      )}
       <TakeOverPage
         environmentId={thread.environmentId}
         threadId={thread.threadId}

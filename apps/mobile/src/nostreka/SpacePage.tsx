@@ -227,6 +227,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
           time={rowTime(row)}
           context={context}
           visible={visible}
+          isPrivate={isPrivate}
           onOpen={openThread}
         />
       )),

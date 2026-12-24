@@ -1,4 +1,4 @@
-import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, PreviewTabId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
@@ -140,6 +140,43 @@ it("offers answers on the page only when one tap answers the whole request", () 
     { questions: [{ ...question, options: [{ ...question.options[0]!, preview: "diff" }] }] },
   ])
     expect(readyQuestion({ ...request, ...change })).toBeNull();
+});
+
+it("never says from the list that a page is back", () => {
+  const request: ThreadPendingUserInput = {
+    requestId: RuntimeRequestId.make("page:1"),
+    createdAt: NOW,
+    responseCapability: "message",
+    responseMode: "message",
+    dismissible: true,
+    questions: [
+      {
+        id: "takeover",
+        header: "Page",
+        question: "Sign in, please",
+        options: [{ label: "The page is yours again", description: "" }],
+        multiSelect: false,
+      },
+    ],
+    page: {
+      tabId: PreviewTabId.make("tab"),
+      remoteBrowser: {
+        browser: "browser",
+        worker: "worker",
+        peer: "peer",
+        thread: ThreadId.make("thread"),
+        tab: PreviewTabId.make("tab"),
+      },
+      origin: "https://example.org",
+      step: "password",
+      private: true,
+    },
+  };
+  const { page, ...lost } = request;
+  expect(page).toBeDefined();
+  expect(readyQuestion(request)).toBeNull();
+  // An older host leaves the page out, but its ready answer would be just as untrue.
+  expect(readyQuestion(lost)).toBeNull();
 });
 
 it("lets projects take turns, so a large one does not hide the others", () => {
