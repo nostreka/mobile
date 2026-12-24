@@ -203,6 +203,28 @@ describe("preview stream control", () => {
     client.stop();
   });
 
+  it("passes the site of a personal page to the phone only while public", () => {
+    const { client, socket, onControl } = connect();
+    for (const hidden of [false, true]) {
+      socket.message(
+        JSON.stringify({
+          type: "control",
+          ...agent,
+          personal: true,
+          invited: false,
+          origin: "https://example.org",
+          private: hidden,
+        }),
+      );
+      expect(onControl).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          personal: { invited: false, origin: hidden ? "" : "https://example.org" },
+        }),
+      );
+    }
+    client.stop();
+  });
+
   it("tells a Browser that names no request from one that is too old to say", () => {
     const { client, socket, onControl } = connect();
     for (const more of [{}, { returns: true }, { returns: true, returned: "page:1" }])
