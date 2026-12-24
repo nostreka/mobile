@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/transport.js).
+// That a click waits for no other request comes from a later version, nostreka/remote-tabs@aac9bc691337ac65bdf49c19d42c265769b23767.
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -171,6 +172,9 @@ async function request(q, valid, before) {
   // The host sets a waiting request aside. It takes no turn from the others.
   // A held button cannot wait for them.
   if (q.wait || q.op === "grab") return send(q);
+  // Nor does a click, or the question before it. The view waits for each answer
+  // before it sends another. Nothing else limits a leave, so that takes a turn.
+  if (q.op === "point" || q.op === "hover") return valid("send") ? send(q) : undefined;
   if (busy >= 2)
     await new Promise((resolve) => (q.op === "strip" ? prefetch : actions).push(resolve));
   else busy++;

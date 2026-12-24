@@ -1269,10 +1269,14 @@ view.addEventListener("click", (e) => {
   else void askWhy();
 });
 // An older worker takes no tap here. Still say why a field stays closed.
+let asking = false;
 async function askWhy() {
+  if (asking) return;
+  asking = true;
   const tick = move;
   const q = { op: "hover", rev: surface.rev, y: surface.y, ...pointer };
   const reply = await exchange(q, false, () => tick === move).catch(() => null);
+  asking = false;
   explain(reply?.r.hit);
 }
 function explain(hit) {
