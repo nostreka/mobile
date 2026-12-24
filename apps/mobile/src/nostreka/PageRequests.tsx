@@ -73,10 +73,8 @@ function usePageAnswer(
     });
     // The accepted answer takes the request away, so there is nothing to send twice.
     if (result._tag === "Success") return;
-    if (!isAtomCommandInterrupted(result)) {
-      const failure = squashAtomCommandFailure(result);
-      setError(failure instanceof Error ? failure.message : gt`Could not send your answer.`);
-    }
+    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
+    setError(failure instanceof Error ? failure.message : gt`Could not send your answer.`);
     setSending(false);
   };
   const giveBack = (text: string) => {
