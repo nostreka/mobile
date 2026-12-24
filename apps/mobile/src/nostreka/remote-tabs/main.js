@@ -1269,15 +1269,20 @@ view.addEventListener("click", (e) => {
   else void askWhy();
 });
 // An older worker takes no tap here. Still say why a field stays closed.
-let asking = false;
+// One question at a time. The newest tap waits for its turn.
+let why = null,
+  asking = false;
 async function askWhy() {
+  why = { tick: move, q: { op: "hover", rev: surface.rev, y: surface.y, ...pointer } };
   if (asking) return;
   asking = true;
-  const tick = move;
-  const q = { op: "hover", rev: surface.rev, y: surface.y, ...pointer };
-  const reply = await exchange(q, false, () => tick === move).catch(() => null);
+  while (why) {
+    const { tick, q } = why;
+    why = null;
+    const reply = await exchange(q, false, () => tick === move).catch(() => null);
+    explain(reply?.r.hit);
+  }
   asking = false;
-  explain(reply?.r.hit);
 }
 function explain(hit) {
   if (hit?.blocked && (hit.card || hit.login)) report(label("private"), true);

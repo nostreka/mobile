@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/transport.js).
-// That a click waits for no other request comes from a later version, nostreka/remote-tabs@aac9bc691337ac65bdf49c19d42c265769b23767.
+// That a click waits for no other request comes from a later version, nostreka/remote-tabs@7745faca3056771697afc06d3e838f9e5c116c6f.
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -172,11 +172,16 @@ async function request(q, valid, before) {
   // The host sets a waiting request aside. It takes no turn from the others.
   // A held button cannot wait for them.
   if (q.wait || q.op === "grab") return send(q);
-  // Nor does a click, or the question before it. The view waits for each answer
-  // before it sends another. Nothing else limits a leave, so that takes a turn.
-  if (q.op === "point" || q.op === "hover") return valid("send") ? send(q) : undefined;
+  // Nor does a click, or the question before it, unless an earlier scroll or
+  // input still waits. The view waits for each answer before it sends another.
+  if (["point", "hover"].includes(q.op) && !actions.length)
+    return valid("send") ? send(q) : undefined;
+  // Nothing else limits a leave, and the next click makes it void. So it waits
+  // where it holds up no click.
   if (busy >= 2)
-    await new Promise((resolve) => (q.op === "strip" ? prefetch : actions).push(resolve));
+    await new Promise((resolve) =>
+      (["strip", "leave"].includes(q.op) ? prefetch : actions).push(resolve),
+    );
   else busy++;
   try {
     if (!valid("send")) return;
