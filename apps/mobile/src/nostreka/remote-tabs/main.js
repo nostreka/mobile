@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@e7504562282b0a07f321ffb3487df8ca7064d50f (remote_tabs/static/main.js).
+// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
 import { $, view, place, Surface, H, W } from "./surface.js";
@@ -1240,8 +1240,15 @@ view.addEventListener("click", (e) => {
   track(e);
   const target = aim();
   if (!target?.field && e.timeStamp - touched > HOLD_MS) return;
+  const editable = target?.field || target?.rich;
+  // A tap elsewhere ends the typing, like the press of a mouse. Otherwise the
+  // next tap on that field would stay in this screen and never reach Firefox.
+  if (target && !editable) {
+    editor.flush();
+    editor.close();
+  }
   // A tap does not always focus the page, and only a focused one opens its lists.
-  if (!target?.field) view.focus({ preventScroll: true });
+  if (!editable) view.focus({ preventScroll: true });
   if (target) activate({ ...pointer, target, id: target.id, y: surface.y }, pointer);
   else void explain();
 });

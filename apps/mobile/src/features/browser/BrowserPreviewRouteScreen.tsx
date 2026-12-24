@@ -21,7 +21,7 @@ import { useAppForeground } from "../../lib/appState";
 
 import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
 import { PageHelpText } from "../../nostreka/RemotePageBar";
-import { useIsConnectHost } from "../../nostreka/useConnectSession";
+import { useConnectSession, useIsConnectHost } from "../../nostreka/useConnectSession";
 import { type Asked, type PageView, requestOf, tabKey } from "../../nostreka/remotePages.mjs";
 import {
   dispatchPages,
@@ -181,6 +181,9 @@ function BrowserPreviewScreen({
   const browserAccess = useSyncExternalStore(nostrekaBrowserTabs.subscribe, () =>
     remote ? nostrekaBrowserTabs.access(remote.browser) : "ready",
   );
+  // Until the phone is connected, nobody knows what it may open.
+  const { phase } = useConnectSession();
+  const reconnecting = ["idle", "unlocked", "connecting", "offline"].includes(phase);
   const [lostTabId, setLostTabId] = useState<string | null>(null);
   const pdfUri =
     tab?.navStatus._tag === "Success" ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl) : null;
@@ -309,7 +312,9 @@ function BrowserPreviewScreen({
               {browserAccess === "denied" ? (
                 <NoTabAccess />
               ) : (
-                <TabNotice>{gt`This tab opens in Nostreka on a computer.`}</TabNotice>
+                <TabNotice>
+                  {reconnecting ? gt`Reconnecting…` : gt`This tab opens in Nostreka on a computer.`}
+                </TabNotice>
               )}
             </WithHelp>
           ) : tab && remote && (tab.remoteBrowserState === "expired" || lostTabId === tabId) ? (

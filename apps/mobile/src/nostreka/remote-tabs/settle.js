@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@e7504562282b0a07f321ffb3487df8ca7064d50f (remote_tabs/static/settle.js).
+// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/settle.js).
 // Before a person hands the page back, the application asks whether everything
 // they did has arrived. Only this view knows what it still holds or has lost.
 import { replies, settled, updates } from "./transport.js";
