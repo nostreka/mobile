@@ -1,12 +1,13 @@
 import { type PageRequest, PreviewTabId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { BrowserTabs } from "./browserTabs";
+import { BrowserTabs, nostrekaBrowserTabs } from "./browserTabs";
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
+import { createMediaBridge } from "./mediaBridge";
 import { createSettler } from "./pageSettler";
 import { CASES, explore, play } from "./remotePages.cases.mjs";
 import { lostItsPage } from "./remotePages.mjs";
@@ -96,7 +97,7 @@ describe("a page of the owner's Browser over Connect", () => {
     browser: { scope: "owner", generation: 1, placement: "p", session: "s" },
   } as unknown as ConnectRouteRecord;
 
-  function browser(abilities: Record<string, unknown> = {}) {
+  function browser(abilities: Record<string, unknown> = {}, tabs = new BrowserTabs()) {
     const record = {
       ...remote,
       environment: "work",
@@ -171,7 +172,6 @@ describe("a page of the owner's Browser over Connect", () => {
       queueMicrotask(() => options.onopen?.(channel));
       return channel;
     };
-    const tabs = new BrowserTabs();
     tabs.sync([route], true, dial);
     const open = async () => {
       const shown: Array<Record<string, unknown>> = [];
@@ -271,6 +271,43 @@ describe("a page of the owner's Browser over Connect", () => {
     await send(stream, 4, "edit");
     stream.close();
     expect(tabs.lostInput(remote, 3)).toBe(false);
+  });
+
+  it("counts input that the WebView posted before it heard that the connection ended", async () => {
+    const { channels } = browser({ returns: true }, nostrekaBrowserTabs);
+    const events: Array<string> = [];
+    const bridge = createMediaBridge(
+      { openMedia: () => expect.unreachable() },
+      "https://work.example",
+      { threadId: remote.thread, tabId: remote.tab, interactive: true },
+      (_, { type }) => events.push(type),
+      { remote, environmentId: "work" as never, onFollow: () => {} },
+    );
+    const type = (id: number) =>
+      bridge.receive({
+        type: "socket",
+        id,
+        event: "send",
+        data: JSON.stringify({ type: "gecko", id: 1, epoch: 2, command: { op: "edit" } }),
+      });
+    bridge.receive({ type: "socket", id: 1, event: "open", maxWidth: 1, maxHeight: 1 });
+    await flush();
+    await bridge.change({ take: true, private: true, epoch: 1 });
+    channels.at(-1)!.close();
+    await flush();
+    expect(events.at(-1)).toBe("close");
+    expect(nostrekaBrowserTabs.lostInput(remote, 2)).toBe(false);
+    type(1);
+
+    // The view is back in the same period, where its own input arrives.
+    bridge.receive({ type: "socket", id: 2, event: "open", maxWidth: 1, maxHeight: 1 });
+    await flush();
+    type(2);
+    await flush();
+    expect(nostrekaBrowserTabs.lostInput(remote, 2)).toBe(true);
+    bridge.stop();
+    expect(nostrekaBrowserTabs.lostInput(remote, 2)).toBe(false);
+    nostrekaBrowserTabs.clear();
   });
 
   it("finishes a hand-back whose screen closed and reads how one ended whose reply got lost", async () => {

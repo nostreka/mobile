@@ -88,7 +88,10 @@ export function createMediaBridge(
     receive(request: unknown) {
       if (stopped || !isMediaSocketRequest(request)) return;
       if (request.event === "open") open(request.id, request.maxWidth, request.maxHeight);
-      else if (request.event === "send") streams.get(request.id)?.send(request.data);
+      else if (request.event === "send")
+        // The WebView can post input before it hears that its stream has ended. A tab in the
+        // owner's Browser remembers that as lost. Any later stream opens only after this.
+        (streams.get(request.id) ?? current)?.send(request.data);
       else {
         streams.get(request.id)?.close();
         streams.delete(request.id);
