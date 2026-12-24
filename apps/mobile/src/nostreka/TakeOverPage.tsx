@@ -25,7 +25,7 @@ export function TakeOverPage({
   const gt = useGT();
   const navigation = useNavigation();
   const returned = useReturnedPage(asked.id);
-  const over = useIsOver(asked.id);
+  const over = useIsOver(asked);
   if (returned === "changed") return null;
   if (returned)
     return (

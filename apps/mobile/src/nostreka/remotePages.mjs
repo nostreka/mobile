@@ -3,27 +3,39 @@
 // person to them. It has no imports, so every client can use this same file with its table of
 // cases, remotePages.cases.mjs. The types are in remotePages.d.mts.
 //
-// Seszat says which requests wait and when they were made. Browser's record says who has a tab and
-// for which request it went back. `step` combines the two. Of its own it only remembers, for each
-// request, whether the person left and whether control was taken once.
+// Seszat says which requests wait and when they were made, and a newer one for a tab replaces the
+// one before it. Browser's record says who has a tab and for which request it went back. `step`
+// combines the two. Of its own it only remembers, for each request, whether the person left and
+// whether control was taken once.
 
 export const NO_PAGES = {
   tabs: new Map(),
-  requests: new Map(),
-  over: new Set(),
+  waiting: new Map(),
   newest: new Map(),
+  moved: new Map(),
   listed: new Map(),
   operations: 0,
 };
 
 const CARD = "card:";
-const MAX_OVER = 500;
 const MAX_TABS = 50;
+
+const keys = new WeakMap();
 
 export function tabKey(remote) {
   if (!remote) return null;
-  const parts = [remote.browser, remote.worker, remote.peer, remote.thread, remote.tab];
-  return parts.every(Boolean) ? JSON.stringify(parts) : null;
+  if (!keys.has(remote)) {
+    const parts = [remote.browser, remote.worker, remote.peer, remote.thread, remote.tab];
+    keys.set(remote, parts.every(Boolean) ? JSON.stringify(parts) : null);
+  }
+  return keys.get(remote);
+}
+
+/** The tab that took the place of this one, or this one. */
+export function placeOf(state, remote) {
+  let place = remote;
+  for (let next; (next = state.moved.get(tabKey(place)));) place = next;
+  return place;
 }
 
 const isYours = ({ holder }) => holder?.controller === "you" && holder.canOperate;
@@ -34,13 +46,44 @@ const isExposed = (tab, request) =>
   isYours(tab) && tab.holder.private === false && isPrivate(tab, request);
 /** Only Seszat's own ID can go with a page. */
 const isKnown = (request) => request !== null && !request.startsWith(CARD);
+/** Only a request that says when it was made has its place in the order of a tab. */
+const isDated = (request) => request?.at !== undefined;
+const isNewer = (a, b) => a.at > b.at || (a.at === b.at && a.id > b.id);
+
+/** A hand-back whose reply got lost can still arrive as long as its control period lasts. */
+const isUnsettled = ({ lost, holder }) => !!lost && holder?.generation === lost.epoch;
 
 const fits = (tab, shown) =>
   !!tab?.live &&
   !tab.operation &&
+  !isUnsettled(tab) &&
   tab.holder !== null &&
   tab.holder.generation === shown.epoch &&
   tab.request === shown.request;
+
+/** Whether the request was handed back, replaced or withdrawn, whatever still names it. */
+export function isOver(state, asked) {
+  const { id } = asked;
+  // Its page can have got another tab since it went back.
+  for (const { holder, back } of state.tabs.values())
+    if (holder?.returned === id || back?.request === id) return true;
+  const key = tabKey(placeOf(state, asked.page.remoteBrowser));
+  const newest = state.newest.get(key);
+  if (newest?.id === id) return newest.over;
+  return isDated(asked) && !!newest && isNewer(newest, asked);
+}
+
+/** The request that waits under this ID, on the tab where it waits now. */
+export const requestOf = (state, id) =>
+  [...state.waiting.values()].find((asked) => asked.id === id);
+
+/** What the tab shows. A list that is behind can name another tab for it for a while. */
+function onScreen({ tabs, waiting }, key) {
+  const { request } = tabs.get(key) ?? {};
+  if (!request) return undefined;
+  const here = waiting.get(key);
+  return here?.id === request ? here : requestOf({ waiting }, request);
+}
 
 class Draft {
   effects = [];
@@ -49,30 +92,37 @@ class Draft {
 
   constructor(from) {
     this.#from = from;
-    this.tabs = new Map(from.tabs);
-    this.requests = new Map(from.requests);
-    this.over = new Set(from.over);
-    this.newest = new Map(from.newest);
-    this.listed = new Map(from.listed);
-    this.operations = from.operations;
+    Object.assign(this, from);
+  }
+
+  /** Most events say nothing new, so only what really changes is copied. */
+  write(name) {
+    this.changed = true;
+    if (this[name] === this.#from[name]) this[name] = new Map(this[name]);
+    return this[name];
+  }
+
+  /** The tabs about which something has changed, also only what waits there. */
+  touched() {
+    const from = this.#from;
+    return [...this.tabs.keys()].filter(
+      (key) =>
+        this.tabs.get(key) !== from.tabs.get(key) ||
+        this.waiting.get(key) !== from.waiting.get(key) ||
+        onScreen(this, key) !== onScreen(from, key),
+    );
   }
 
   state() {
     if (!this.changed) return this.#from;
-    const { tabs, requests, over, newest, listed, operations } = this;
-    for (const id of over) {
-      if (over.size <= MAX_OVER) break;
-      over.delete(id);
+    // A tab whose request waits stays. Otherwise many of them would take turns.
+    for (const [key, tab] of this.tabs) {
+      if (this.tabs.size <= MAX_TABS) break;
+      if (!tab.live && !tab.operation && !tab.lost && !this.waiting.has(key))
+        this.write("tabs").delete(key);
     }
-    for (const key of newest.keys()) {
-      if (newest.size <= MAX_OVER) break;
-      newest.delete(key);
-    }
-    for (const [key, tab] of tabs) {
-      if (tabs.size <= MAX_TABS) break;
-      if (!tab.live && !tab.operation && !tab.request) tabs.delete(key);
-    }
-    return { tabs, requests, over, newest, listed, operations };
+    const { tabs, waiting, newest, moved, listed, operations } = this;
+    return { tabs, waiting, newest, moved, listed, operations };
   }
 
   /** The tab's state, new if nobody has looked at it yet. */
@@ -80,8 +130,7 @@ class Draft {
     const key = tabKey(remote);
     if (key === null) return null;
     if (!this.tabs.has(key)) {
-      this.changed = true;
-      this.tabs.set(key, {
+      this.write("tabs").set(key, {
         environmentId,
         remote,
         holder: null,
@@ -92,9 +141,11 @@ class Draft {
         missed: null,
         found: null,
         sought: null,
+        granted: null,
         operation: null,
+        lost: null,
         back: null,
-        again: null,
+        failed: false,
       });
     }
     return key;
@@ -102,17 +153,32 @@ class Draft {
 
   patch(key, next) {
     const tab = this.tabs.get(key);
+    // Browser repeats its record often. The same one again changes nothing.
+    if (tab && next.holder && JSON.stringify(next.holder) === JSON.stringify(tab.holder))
+      next = { ...next, holder: tab.holder };
     if (!tab || Object.entries(next).every(([name, value]) => tab[name] === value)) return;
-    this.changed = true;
-    this.tabs.set(key, { ...tab, ...next });
+    this.write("tabs").set(key, { ...tab, ...next });
+  }
+
+  /** No view hears from Browser. The next one can find out what became of a lost reply. */
+  close(key) {
+    const { lost, operation } = this.tabs.get(key) ?? {};
+    this.patch(key, {
+      live: false,
+      granted: null,
+      sought: null,
+      ...(lost?.tried && { lost: { ...lost, tried: false } }),
+      ...(operation?.sent && !operation.closed && { operation: { ...operation, closed: true } }),
+    });
   }
 
   /** Remembers for a request that the person left, or that control was taken. */
   mark(id, next) {
-    const request = this.requests.get(id);
-    if (!request || Object.entries(next).every(([name, value]) => request[name] === value)) return;
-    this.changed = true;
-    this.requests.set(id, { ...request, ...next });
+    for (const [key, request] of this.waiting) {
+      if (request.id !== id) continue;
+      if (Object.entries(next).every(([name, value]) => request[name] === value)) continue;
+      this.write("waiting").set(key, { ...request, ...next });
+    }
   }
 
   /** Another request, or none, comes on screen. The person chose nothing about it yet. */
@@ -120,12 +186,13 @@ class Draft {
     this.patch(key, { request, hidden: false, missed: null, found: null, sought: null });
   }
 
-  /** Whatever an older snapshot says, the request never comes back. */
+  /** The request does not wait any more. Everything older on its tab is over with it. */
   end(id) {
-    if (this.over.has(id) && !this.requests.has(id)) return;
-    this.changed = true;
-    this.over.add(id);
-    this.requests.delete(id);
+    for (const [key, request] of this.waiting)
+      if (request.id === id) this.write("waiting").delete(key);
+    for (const [key, newest] of this.newest)
+      if (newest.id === id && !newest.over)
+        this.write("newest").set(key, { ...newest, over: true });
   }
 
   /** Seszat does not name the request any more, so nothing is left to confirm either. */
@@ -135,40 +202,82 @@ class Draft {
       if (back?.request === id && holder.returned !== id) this.patch(key, { back: null });
   }
 
-  learn(asked) {
-    const key = tabKey(asked.page.remoteBrowser);
-    const old = this.requests.get(asked.id);
-    // A card is never better informed than the thread.
-    if (
-      key === null ||
-      this.over.has(asked.id) ||
-      (old?.at !== undefined && asked.at === undefined)
-    )
-      return;
-    const before = old && tabKey(old.page.remoteBrowser);
-    const back = old?.was.includes(key);
-    const page = back ? old.page : asked.page;
-    const was = before && !back && before !== key ? [...old.was, before] : (old?.was ?? []);
-    const { left = true, taken = false } = old ?? {};
-    const next = { ...asked, page, was, left, taken };
+  /** Another tab took the place of this one, with everything that waits there. */
+  move(from, remote) {
+    const key = tabKey(remote);
+    if (from === key) return;
+    this.write("moved").set(from, remote);
+    const request = this.waiting.get(from);
+    const newest = this.newest.get(from);
+    this.write("waiting").delete(from);
+    this.write("newest").delete(from);
+    const there = this.newest.get(key);
+    if (newest && (!there || isNewer(newest, there))) this.write("newest").set(key, newest);
+    else if (newest?.id === there?.id && newest?.over) this.end(newest.id);
+    if (request) this.wait(key, remote, request);
+    const tab = this.tabs.get(from);
+    if (!tab) return;
+    this.ensure({ environmentId: tab.environmentId, remote });
+    // What waits is decided anew, because either tab can have got a newer request meanwhile.
+    const next = this.waiting.get(key)?.id ?? null;
+    const same = next !== null && next === tab.request;
+    if (tab.request && next !== this.tabs.get(key).request) this.show(key, next);
+    if (same && tab.hidden) this.patch(key, { hidden: true });
+    this.show(from, null);
+  }
+
+  /** Lets a request wait on its tab, unless a newer one does or did. */
+  wait(key, remote, request) {
+    const old = this.waiting.get(key);
+    const page = { ...request.page, tabId: remote.tab, remoteBrowser: remote };
+    const next = { ...request, page };
+    if (old?.id !== next.id && isOver(this, next)) return;
+    if (old && old.id !== next.id && !(isDated(old) && isDated(next))) {
+      // Nobody can tell which of the two is newer, so the dated one stays and the stricter mode.
+      page.private ||= old.page.private;
+      if (isDated(old)) {
+        if (page.private !== old.page.private)
+          this.write("waiting").set(key, { ...old, page: { ...old.page, private: true } });
+        return;
+      }
+    }
+    if (old?.id === next.id) {
+      page.private ||= old.page.private;
+      // A card is never better informed than the thread.
+      if (isDated(old) && !isDated(next)) return;
+    }
     if (old && JSON.stringify(old) === JSON.stringify(next)) return;
-    this.changed = true;
-    this.requests.set(asked.id, next);
-    if (asked.at === undefined) return;
-    const on = tabKey(page.remoteBrowser);
-    const newest = Math.max(asked.at, this.newest.get(on) ?? 0);
-    this.newest.set(on, newest);
-    for (const { id, at } of this.on(on)) if (at !== undefined && at < newest) this.end(id);
+    this.write("waiting").set(key, next);
+    const { at, id } = next;
+    if (isDated(next)) this.write("newest").set(key, { at, id, over: false });
   }
 
-  on(key) {
-    return [...this.requests.values()].filter(({ page }) => tabKey(page.remoteBrowser) === key);
-  }
-
-  /** The request that waits on the tab. Where the thread has spoken, a card does not count. */
-  waiting(key) {
-    const spoken = this.newest.has(key);
-    return this.on(key).findLast(({ known, at }) => known && (!spoken || at !== undefined));
+  /** `own` says that the request's thread itself names it, which can also move it to another tab. */
+  learn(asked, own) {
+    const remote = placeOf(this, asked.page.remoteBrowser);
+    const key = tabKey(remote);
+    if (key === null) return;
+    const { at, id } = asked;
+    const here = this.waiting.get(key);
+    const [from, old] =
+      here?.id === id
+        ? [key, here]
+        : ([...this.waiting].find(([, request]) => request.id === id) ?? []);
+    const ended = !old && [...this.newest.values()].some((one) => one.id === id && one.over);
+    // What waits is not over, or it would not wait any more.
+    if (ended || (!old && isOver(this, asked))) {
+      const newest = this.newest.get(key);
+      if (isDated(asked) && (!newest || isNewer(asked, newest)))
+        this.write("newest").set(key, { at, id, over: true });
+      return;
+    }
+    const { left = true, taken = false } = old ?? {};
+    // Only the thread itself can name another tab for it. That is no word about the tabs.
+    if (old && from !== key) {
+      if (old.own && !own) return;
+      this.write("waiting").delete(from);
+    }
+    this.wait(key, remote, { ...asked, left, taken, own: own || !!old?.own });
   }
 
   take(key, hidden, auto) {
@@ -187,6 +296,33 @@ class Draft {
     });
   }
 
+  /**
+   * Takes the page again, which starts a new period. Then the lost hand-back can no longer happen
+   * after the person was told that it didn't. Until that is sure, Browser would drop their input.
+   */
+  fence(key) {
+    const { holder, lost } = this.tabs.get(key);
+    const id = ++this.operations;
+    const { generation: epoch } = holder;
+    const hidden = holder.private === true;
+    this.patch(key, {
+      lost: { ...lost, tried: true },
+      operation: { id, kind: "fence", epoch, private: hidden, request: null },
+    });
+    this.effects.push({
+      type: "change",
+      tab: key,
+      operation: id,
+      fence: true,
+      change: { take: true, private: hidden, epoch },
+    });
+  }
+
+  problem(key, problem) {
+    this.patch(key, { operation: null });
+    this.effects.push({ type: "problem", tab: key, problem });
+  }
+
   /** This app's own hand-back worked. */
   handedBack(key, { epoch, request }) {
     this.patch(key, { operation: null });
@@ -194,7 +330,7 @@ class Draft {
     this.effects.push({ type: "check", tab: key });
     const { holder } = this.tabs.get(key);
     // Without Browser's note the person still confirms it, unless somebody has answered meanwhile.
-    const counts = holder.returned === request || this.requests.has(request);
+    const counts = holder.returned === request || requestOf(this, request);
     this.patch(key, { back: counts ? { request, generation: epoch + 1 } : null });
     this.end(request);
   }
@@ -210,38 +346,47 @@ class Draft {
 
   /** What follows from the state itself, after every event. */
   advance(key) {
-    let tab = this.tabs.get(key);
-    const current = tab.request ? this.requests.get(tab.request) : undefined;
-    const waiting = this.waiting(key);
-    const yours = isYours(tab);
-    // A tab from the list stays passive until the person has it. A newer request, or the one that
-    // the thread itself names, takes the place of what is on screen before anybody can answer it.
-    const replaced =
-      current?.at === undefined && !!tab.request && (waiting?.at !== undefined || !current?.known);
-    if (waiting && waiting.id !== current?.id && (replaced || (!current && yours)))
-      this.show(key, waiting.id);
-    else if (tab.request && !current) this.show(key, null);
-    tab = this.tabs.get(key);
-    const request = tab.request ? this.requests.get(tab.request) : undefined;
-    const { holder, operation, live } = tab;
-    if (!request || !holder || !live) return;
-    if (yours && !isExposed(tab, request)) {
-      this.mark(request.id, { taken: true });
+    const here = this.waiting.get(key);
+    const { request: shown } = this.tabs.get(key);
+    // A tab from the list stays passive until the person has it. What is on screen gives way to
+    // what waits there now, before anybody can answer it.
+    if (
+      shown
+        ? here
+          ? here.id !== shown
+          : !onScreen(this, key)
+        : isDated(here) && isYours(this.tabs.get(key))
+    )
+      this.show(key, here?.id ?? null);
+    const tab = this.tabs.get(key);
+    const waiting = onScreen(this, key);
+    const { holder, operation, live, lost } = tab;
+    if (lost && !isUnsettled(tab)) this.patch(key, { lost: null });
+    else if (lost) {
+      if (isYours(tab) && live && !operation && !lost.tried) this.fence(key);
+      return;
+    }
+    if (!waiting || !holder || !live) return;
+    if (isYours(tab) && !isExposed(tab, waiting)) {
+      this.mark(waiting.id, { taken: true });
       // A refusal that comes only now is no reason to ask again.
       if (operation?.kind === "take" && operation.auto)
         this.patch(key, { operation: { ...operation, auto: false } });
-      const { field } = request.page;
-      if (field && !operation && tab.found === null && tab.sought !== holder.generation) {
-        this.patch(key, { sought: holder.generation });
-        this.effects.push({ type: "reveal", tab: key, field });
-      }
+      const { generation } = holder;
+      const { field } = waiting.page;
+      // A reply can be faster than the view, which looks only at the page of its own period.
+      if (!field || operation || tab.granted !== generation) return;
+      if (tab.found !== null || tab.sought === generation) return;
+      this.patch(key, { sought: generation });
+      this.effects.push({ type: "reveal", tab: key, field });
       return;
     }
-    if (request.left || request.taken || operation) return;
+    // By itself it is taken only where it waits, not on a tab that still shows it.
+    if (waiting !== here || waiting.left || waiting.taken || operation) return;
     // Taking it from another device is a choice of its own.
-    if (holder.controller === "another-viewer") return this.mark(request.id, { left: true });
+    if (holder.controller === "another-viewer") return this.mark(waiting.id, { left: true });
     if (holder.canOperate && holder.generation !== tab.missed)
-      this.take(key, isPrivate(tab, request), true);
+      this.take(key, isPrivate(tab, waiting), true);
   }
 }
 
@@ -249,75 +394,82 @@ function apply(draft, event) {
   switch (event.type) {
     case "follow": {
       const { asked, environmentId } = event;
-      draft.learn(asked);
-      const remote = draft.requests.get(asked.id)?.page.remoteBrowser;
-      const key = remote ? draft.ensure({ environmentId, remote }) : null;
-      if (key === null) return;
-      const { request, visit } = draft.tabs.get(key);
-      if (request !== asked.id) draft.show(key, asked.id);
-      draft.mark(asked.id, { left: false, taken: false });
+      draft.learn(asked, false);
+      const key = draft.ensure({
+        environmentId,
+        remote: placeOf(draft, asked.page.remoteBrowser),
+      });
+      const request = draft.waiting.get(key);
+      if (!request) return;
+      const { request: shown, visit } = draft.tabs.get(key);
+      if (shown !== request.id) draft.show(key, request.id);
+      // Another request can wait there by now. The person has not decided about that one.
+      const chosen = request.id === asked.id;
+      // What another document already knows about it, when a page was opened again.
+      draft.mark(
+        request.id,
+        chosen ? { left: false, taken: event.taken === true } : { left: true },
+      );
+      if (chosen && event.private) draft.patch(key, { hidden: true });
       return draft.patch(key, { missed: null, visit: visit + 1 });
     }
     case "viewed": {
       const key = draft.ensure(event.tab);
-      if (key !== null) draft.patch(key, { live: false, sought: null });
+      if (key !== null) draft.close(key);
+      return;
+    }
+    case "record": {
+      const key = draft.ensure(event.tab);
+      const known = draft.tabs.get(key)?.holder;
+      if (!known || event.holder.generation >= known.generation)
+        draft.patch(key, { holder: event.holder });
       return;
     }
     case "leave": {
       const tab = draft.tabs.get(event.tab);
-      if (tab?.visit === event.visit) draft.mark(tab.request, { left: true });
+      if (tab?.request && tab.visit === event.visit) draft.mark(tab.request, { left: true });
       return;
     }
     case "holder": {
-      const known = draft.tabs.get(event.tab)?.holder;
-      if (!event.holder) return draft.patch(event.tab, { live: false, sought: null });
+      const { tab: key, holder } = event;
+      const known = draft.tabs.get(key)?.holder;
+      if (!holder) return draft.close(key);
       // A view can still tell about a period that a reply has already ended.
-      const newer = !known || event.holder.generation >= known.generation;
-      return draft.patch(event.tab, { live: true, ...(newer && { holder: event.holder }) });
+      const newer = !known || holder.generation >= known.generation;
+      const granted = holder.generation;
+      return draft.patch(key, { live: true, granted, ...(newer && { holder }) });
     }
     case "thread":
-      for (const asked of event.asked) draft.learn(asked);
+      for (const asked of event.asked) draft.learn(asked, true);
       return;
-    case "resolved": {
-      const pending = new Set(event.pending);
-      for (const { id, at, page } of draft.requests.values())
-        if (at !== undefined && page.remoteBrowser.thread === event.thread && !pending.has(id))
-          draft.gone(id);
-      for (const { back, remote } of draft.tabs.values())
-        if (back && remote.thread === event.thread && !pending.has(back.request))
-          draft.gone(back.request);
+    case "ended":
+      for (const id of event.requests) draft.gone(id);
       return;
-    }
     case "listed": {
       const ids = new Set(event.asked.map(({ id }) => id));
       const before = draft.listed.get(event.source) ?? new Set();
-      if (ids.size !== before.size || [...ids].some((id) => !before.has(id))) {
-        draft.changed = true;
-        draft.listed.set(event.source, ids);
-      }
+      if (ids.size !== before.size || [...ids].some((id) => !before.has(id)))
+        draft.write("listed").set(event.source, ids);
       // Only what this very list named before is gone from it. Of the rest it may not know yet.
-      for (const id of before)
-        if (!ids.has(id) && draft.requests.get(id)?.at === undefined) draft.gone(id);
-      for (const asked of event.asked) draft.learn(asked);
+      for (const id of before) if (!ids.has(id)) draft.gone(id);
+      for (const asked of event.asked) if (isDated(asked)) draft.learn(asked, false);
       return;
     }
     case "take": {
       if (!fits(draft.tabs.get(event.tab), event.shown)) return;
       // Taking over a page that has a waiting request means following that request.
-      const waiting = draft.waiting(event.tab);
-      if (!event.shown.request && waiting) draft.show(event.tab, waiting.id);
-      const { request: id } = draft.tabs.get(event.tab);
-      const request = id ? draft.requests.get(id) : undefined;
+      const waiting = draft.waiting.get(event.tab);
+      if (!event.shown.request && isDated(waiting)) draft.show(event.tab, waiting.id);
+      const request = onScreen(draft, event.tab);
       if (request && event.private) draft.patch(event.tab, { hidden: true });
       const tab = draft.tabs.get(event.tab);
       return draft.take(event.tab, request ? isPrivate(tab, request) : event.private, false);
     }
     case "release": {
       const tab = draft.tabs.get(event.tab);
-      if (!fits(tab, event.shown) || !isYours(tab)) return;
+      if (!fits(tab, event.shown) || !canRelease(draft, event.tab, event.shown)) return;
       const id = ++draft.operations;
-      const { generation: epoch } = tab.holder;
-      const { request } = event.shown;
+      const { request, epoch } = event.shown;
       draft.patch(event.tab, { operation: { id, kind: "release", epoch, sent: false, request } });
       // Browser drops what still waits when a page changes hands, and an agent must find in it
       // what the person typed. Without a yes nothing is released, now or later.
@@ -325,14 +477,14 @@ function apply(draft, event) {
       return;
     }
     case "settled": {
-      const operation = draft.tabs.get(event.tab)?.operation;
+      const { operation, holder } = draft.tabs.get(event.tab) ?? {};
       if (operation?.id !== event.operation || operation.kind !== "release" || operation.sent)
         return;
-      if (!event.ok) {
-        draft.patch(event.tab, { operation: null });
-        draft.effects.push({ type: "problem", tab: event.tab, problem: "unsent" });
-        return;
-      }
+      // The page changed hands meanwhile, which also takes its view away. No input got lost here.
+      if (holder.generation !== operation.epoch) return draft.problem(event.tab, "not-released");
+      if (!event.ok) return draft.problem(event.tab, "unsent");
+      // That can take seconds, and the person decided about what was on screen before.
+      if (!canRelease(draft, event.tab, operation)) return draft.problem(event.tab, "not-released");
       const { id, epoch, request } = operation;
       draft.patch(event.tab, { operation: { ...operation, sent: true } });
       draft.effects.push({
@@ -347,47 +499,43 @@ function apply(draft, event) {
       return replied(draft, event);
     case "reopen": {
       const key = draft.ensure(event.tab);
-      if (key === null) return;
-      const tab = draft.tabs.get(key);
-      if (tab.operation || tab.request !== event.shown.request) return;
+      if (key === null || draft.moved.has(key)) return;
+      const { operation, request } = draft.tabs.get(key);
+      if (operation || request !== event.shown.request) return;
       const id = ++draft.operations;
-      draft.patch(key, { again: null, operation: { id, kind: "reopen", request: tab.request } });
+      draft.patch(key, { failed: false, operation: { id, kind: "reopen", request } });
       draft.effects.push({ type: "reopen", tab: key, operation: id });
       return;
     }
     case "reopened": {
-      const tab = draft.tabs.get(event.tab);
+      const { tab: from, remote } = event;
+      const tab = draft.tabs.get(from);
       const operation = tab?.operation;
       if (operation?.id !== event.operation || operation.kind !== "reopen") return;
-      const { remote } = event;
-      draft.patch(event.tab, { operation: null, again: remote ?? "failed" });
-      const key = remote && draft.ensure({ environmentId: tab.environmentId, remote });
-      if (!key || key === event.tab) return;
-      const request = operation.request ? draft.requests.get(operation.request) : undefined;
-      if (!request) return;
-      // It takes along whether the person left and whether control was taken once.
-      const from = tabKey(request.page.remoteBrowser);
-      if (from !== key)
-        draft.mark(request.id, {
-          page: { ...request.page, tabId: remote.tab, remoteBrowser: remote },
-          was: from ? [...request.was, from] : request.was,
-        });
-      draft.show(event.tab, null);
-      draft.show(key, request.id);
-      const { visit } = draft.tabs.get(key);
-      return draft.patch(key, { hidden: tab.hidden, visit: visit + 1 });
+      draft.patch(from, { operation: null, failed: remote === null });
+      if (!remote) return;
+      return draft.move(from, placeOf(draft, remote));
     }
     case "reload": {
       // The next look has to wait for the period that begins with the new page.
       const sought = draft.tabs.get(event.tab)?.holder?.generation ?? null;
       return draft.patch(event.tab, { found: null, sought });
     }
-    case "revealed": {
-      const id = draft.tabs.get(event.tab)?.request;
-      if (id && draft.requests.get(id)?.page.field === event.field)
+    case "revealed":
+      if (onScreen(draft, event.tab)?.page.field === event.field)
         draft.patch(event.tab, { found: event.found });
-    }
   }
+}
+
+/** Whether the page is still as the person decided to hand it back. */
+function canRelease(draft, key, { epoch, request }) {
+  const tab = draft.tabs.get(key);
+  return (
+    isYours(tab) &&
+    tab.holder.generation === epoch &&
+    tab.request === request &&
+    !(request && isExposed(tab, onScreen(draft, key)))
+  );
 }
 
 function replied(draft, { tab: key, operation: id, result }) {
@@ -401,15 +549,22 @@ function replied(draft, { tab: key, operation: id, result }) {
     draft.patch(key, {
       holder: {
         canOperate: true,
-        controller: kind === "take" ? "you" : "agent",
+        controller: kind === "release" ? "agent" : "you",
         generation: next,
-        private: kind === "take" && (operation.private || holder.private === true),
+        private: kind !== "release" && (operation.private || holder.private === true),
         // Browser confirmed this very release, so its record names the request too.
         ...(holder.returned !== undefined && {
           returned: kind === "release" && isKnown(request) ? request : holder.returned,
         }),
       },
     });
+  if (kind === "fence") {
+    draft.patch(key, { operation: null });
+    if (result?.changed) return draft.problem(key, "not-released");
+    if (result || tab.lost?.told) return;
+    draft.patch(key, { lost: { ...tab.lost, told: true } });
+    return draft.problem(key, "unknown");
+  }
   if (kind === "take") {
     draft.patch(key, { operation: null });
     // Somebody else changed who has the page first. That is a reason to ask again only while the
@@ -421,22 +576,25 @@ function replied(draft, { tab: key, operation: id, result }) {
     return;
   }
   if (result?.changed) return draft.handedBack(key, operation);
-  draft.patch(key, { operation: null });
-  const problem = !result
-    ? "unknown"
-    : result.unsent
-      ? "unsent"
-      : result.kept
-        ? "kept"
-        : "not-released";
-  draft.effects.push({ type: "problem", tab: key, problem });
+  if (!result) {
+    // A view that has come back meanwhile finds out at once, so there is nothing to say yet.
+    const finds = tab.live && operation.closed === true;
+    draft.patch(key, { operation: null, lost: { epoch, tried: !finds, told: !finds } });
+    if (finds) return;
+  }
+  draft.problem(
+    key,
+    !result ? "unknown" : result.unsent ? "unsent" : result.kept ? "kept" : "not-released",
+  );
 }
 
 export function step(state, event) {
   const draft = new Draft(state);
   apply(draft, event);
-  for (const key of draft.tabs.keys()) draft.hear(key);
-  for (const key of draft.tabs.keys()) draft.advance(key);
+  // What follows from the state has already happened, unless the event changed something.
+  if (!draft.changed) return { state, effects: draft.effects };
+  for (const key of draft.touched()) draft.hear(key);
+  for (const key of draft.touched()) draft.advance(key);
   return { state: draft.state(), effects: draft.effects };
 }
 
@@ -458,23 +616,30 @@ const NOTHING_KNOWN = {
 export function viewOf(state, key) {
   const tab = key === null ? undefined : state.tabs.get(key);
   if (!tab) return NOTHING_KNOWN;
-  const request = (tab.request && state.requests.get(tab.request)) || null;
+  const request = onScreen(state, key) ?? null;
   const { operation, holder, live, back, visit } = tab;
   const exposed = !!request && isExposed(tab, request);
-  const pending =
-    operation?.kind === "take" ? (operation.private ? "private" : "take") : operation?.kind;
+  const unsettled = isUnsettled(tab);
+  const pending = unsettled
+    ? "release"
+    : operation?.kind === "take" && operation.private
+      ? "private"
+      : operation?.kind;
   return {
     holder,
     live,
     pending: pending === "reopen" || !pending ? null : pending,
-    mine: isYours(tab) && !exposed,
+    mine: isYours(tab) && !exposed && !unsettled,
     exposed,
     missing: tab.found === false,
     request,
     private: !!request && isPrivate(tab, request),
     answered: back?.generation === holder?.generation ? (back?.request ?? null) : null,
     visit,
-    again: operation?.kind === "reopen" ? "opening" : tab.again,
+    again:
+      operation?.kind === "reopen"
+        ? "opening"
+        : (state.moved.get(key) ?? (tab.failed ? "failed" : null)),
     shown: { request: tab.request, epoch: holder?.generation ?? null },
   };
 }
@@ -500,10 +665,8 @@ export const askedInThread = (id, createdAt, page, instruction) => ({
 export const cardRequestId = (card) => card.requestId ?? CARD + card.id;
 
 export const askedOnCard = (card, page, instruction) => ({
-  id: cardRequestId(card),
+  ...askedInThread(cardRequestId(card), card.requestId && card.requestedAt, page, instruction),
   known: !!card.requestId,
-  page,
-  instruction,
 });
 
 export const lostItsPage = (request) =>

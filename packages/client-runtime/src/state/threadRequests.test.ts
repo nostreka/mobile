@@ -189,10 +189,21 @@ describe("announcing resolved thread requests", () => {
       { id: second, status: "resolved" },
     ]);
 
+    const ids = { environmentId, threadId };
     expect(recorder.events).toEqual([
-      { environmentId, threadId, pendingRequestIds: [first], unansweredRequestIds: [] },
-      { environmentId, threadId, pendingRequestIds: [second], unansweredRequestIds: [first] },
-      { environmentId, threadId, pendingRequestIds: [], unansweredRequestIds: [first] },
+      { ...ids, pendingRequestIds: [first], endedRequestIds: [], unansweredRequestIds: [] },
+      {
+        ...ids,
+        pendingRequestIds: [second],
+        endedRequestIds: [first],
+        unansweredRequestIds: [first],
+      },
+      {
+        ...ids,
+        pendingRequestIds: [],
+        endedRequestIds: [first, second],
+        unansweredRequestIds: [first],
+      },
     ]);
   });
 });

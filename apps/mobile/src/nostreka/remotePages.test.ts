@@ -8,7 +8,7 @@ import type {
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
 import { createSettler } from "./pageSettler";
-import { CASES, play } from "./remotePages.cases.mjs";
+import { CASES, explore, play } from "./remotePages.cases.mjs";
 import { askedInThread, lostItsPage, NO_PAGES, step, tabKey } from "./remotePages.mjs";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -42,6 +42,10 @@ describe.each(Object.entries(CASES))("%s a page", (_, rows) => {
   });
 });
 
+it("keeps its rules in random sequences with a second device and late, lost and outdated messages", () => {
+  expect(explore({ runs: 5_000, moves: 60 })).toBeNull();
+});
+
 it("looks for the field once per period and view, and again after the page opened anew", () => {
   const viewed = { type: "viewed", tab: { environmentId, remote } } as const;
   const you = (generation: number) => {
@@ -51,6 +55,13 @@ it("looks for the field once per period and view, and again after the page opene
   const events = [
     { type: "follow", environmentId, asked: askedInThread("B", undefined, page, "") } as const,
     viewed,
+    {
+      type: "holder",
+      tab: TAB,
+      holder: { canOperate: true, controller: "agent", generation: 4, private: false },
+    } as const,
+    // The reply is faster than the view, which still shows the page of the agent's period.
+    { type: "replied", tab: TAB, operation: 1, result: { changed: true } } as const,
     you(5),
     you(5),
     viewed,
@@ -67,7 +78,7 @@ it("looks for the field once per period and view, and again after the page opene
     ({ state } = next);
     return next.effects.filter(({ type }) => type === "reveal").length;
   });
-  expect(looks).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1]);
+  expect(looks).toEqual([0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1]);
 });
 
 it("counts only a timely yes of the viewer to the last question", async () => {
@@ -277,5 +288,18 @@ describe("a page of the owner's Browser over Connect", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await lost).toEqual({ changed: true });
     expect(channels.length).toBeGreaterThan(1);
+
+    // Browser has not got it, which does not mean that it never will.
+    held.clear();
+    const third = await open();
+    await third.stream.change({ take: true, private: false, epoch: 5 });
+    held.set("control", []);
+    const late = third.stream.change({ take: false, epoch: 6, request: "asked" });
+    await flush();
+    Object.assign(record, { controller: "owner", generation: 6 });
+    channels.at(-1)!.close();
+    const unknown = expect(late).rejects.toThrow("Browser did not say");
+    await vi.advanceTimersByTimeAsync(1_000);
+    await unknown;
   });
 });

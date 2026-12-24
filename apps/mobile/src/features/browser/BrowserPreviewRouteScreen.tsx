@@ -22,7 +22,7 @@ import { useAppForeground } from "../../lib/appState";
 import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
 import { PageHelpText } from "../../nostreka/RemotePageBar";
 import { useIsConnectHost } from "../../nostreka/useConnectSession";
-import { type Asked, type PageView, tabKey } from "../../nostreka/remotePages.mjs";
+import { type Asked, type PageView, requestOf, tabKey } from "../../nostreka/remotePages.mjs";
 import {
   dispatchPages,
   pagesState,
@@ -133,7 +133,7 @@ function BrowserPreviewScreen({
   const [selectedTabId, setSelectedTabId] = useState(initialTabId);
   // A tab that opens without waiting for the host's list: the one of a request, or a page opened again.
   const [direct, setDirect] = useState(() => {
-    const asked = requestId === null ? undefined : pagesState().requests.get(requestId);
+    const asked = requestId === null ? undefined : requestOf(pagesState(), requestId);
     return asked ? tabOfRequest(asked) : null;
   });
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);

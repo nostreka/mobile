@@ -26,3 +26,19 @@ export function play(row: Case): {
   readonly shows: Shows;
   readonly answers: Readonly<Record<string, ReturnedPage | null>>;
 };
+
+/** What holds in every order of events, in words. */
+export const RULES: Readonly<Record<string, string>>;
+
+/** Plays random sequences, each from its own seed, and returns the first one that breaks a rule. */
+export function explore(options: {
+  readonly seed?: number;
+  readonly runs: number;
+  readonly moves: number;
+}): {
+  readonly seed: number;
+  readonly rule: string;
+  readonly says: string;
+  readonly detail: unknown;
+  readonly trace: ReadonlyArray<PagesEvent>;
+} | null;

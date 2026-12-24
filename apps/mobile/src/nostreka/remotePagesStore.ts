@@ -19,9 +19,12 @@ import {
   askedInThread,
   askedOnCard,
   instructionOf,
+  isOver,
   NO_PAGES,
   type PagesEffect,
   type PagesEvent,
+  placeOf,
+  requestOf,
   returnedPage,
   step,
   tabKey,
@@ -110,12 +113,17 @@ export const pagesState = () => state;
  * comes back after a restart shows the page without taking control. */
 export function followPage(environmentId: EnvironmentId, threadId: string, asked: Asked) {
   dispatchPages({ type: "follow", environmentId, asked });
-  const { visit } = viewOf(state, tabKey(asked.page.remoteBrowser));
+  // The page can have got another tab since the card was made, and another request can wait there.
+  const remote = placeOf(
+    state,
+    requestOf(state, asked.id)?.page.remoteBrowser ?? asked.page.remoteBrowser,
+  );
+  const { request, visit } = viewOf(state, tabKey(remote));
   return {
     environmentId: String(environmentId),
     threadId,
-    tabId: asked.page.tabId,
-    request: asked.id,
+    tabId: remote.tab,
+    request: request?.id ?? asked.id,
     visit: `${LAUNCH}-${visit}`,
   };
 }
@@ -138,8 +146,8 @@ export function openPageViewer(tab: TabRef, viewer: PageViewer) {
   };
 }
 
-onThreadRequestsResolved(({ threadId, pendingRequestIds }) =>
-  dispatchPages({ type: "resolved", thread: threadId, pending: pendingRequestIds }),
+onThreadRequestsResolved(({ endedRequestIds }) =>
+  dispatchPages({ type: "ended", requests: endedRequestIds }),
 );
 
 /** Keeps up with what a thread itself asks, once it is synchronized. */
@@ -261,5 +269,5 @@ export const useReturnedPage = (request: string | null) =>
   useSyncExternalStore(subscribe, () => (request === null ? null : returnedPage(state, request)));
 
 /** Whether a request is over, so nobody is led to its page any more. */
-export const useIsOver = (request: string) =>
-  useSyncExternalStore(subscribe, () => state.over.has(request));
+export const useIsOver = (asked: Asked) =>
+  useSyncExternalStore(subscribe, () => isOver(state, asked));

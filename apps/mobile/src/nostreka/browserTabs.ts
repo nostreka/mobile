@@ -151,7 +151,8 @@ export class BrowserTabs {
         const { controller, generation, returned } = await this.#use(remote.browser, (route) =>
           this.#connections.record(route, remote, environmentId),
         );
-        if (generation === epoch) return { changed: false, kept: true as const };
+        // It can still arrive as long as this period lasts, so nobody can tell yet.
+        if (generation === epoch) break;
         // Browser remembers the request also after somebody else has taken the page again.
         const named = request !== undefined && returned === request;
         return { changed: named || (controller === "executor" && generation === epoch + 1) };

@@ -8,15 +8,18 @@ export interface Asked {
   readonly id: string;
   /** Whether `id` is Seszat's. Only then can a hand-back answer it. */
   readonly known: boolean;
-  /** When it was made, in epoch milliseconds. Only the thread itself says that. */
+  /**
+   * When Seszat made it, in epoch milliseconds. Without it nobody knows its place among the
+   * requests of a tab, so only the person's own choice leads to it.
+   */
   readonly at?: number | undefined;
   readonly page: PageRequest;
   readonly instruction: string;
 }
 
 interface Request extends Asked {
-  /** Tabs that it has left. Nobody moves it back there. */
-  readonly was: ReadonlyArray<string>;
+  /** The thread itself has named it, which knows best on which tab it waits. */
+  readonly own: boolean;
   /** Nobody is on the way to the page: the person did not follow the request, or left since. */
   readonly left: boolean;
   /** Control was taken for it once. Another time is the person's own choice. */
@@ -47,7 +50,15 @@ type Operation = { readonly id: number; readonly request: string | null } & (
       /** It followed from the state, so a refusal is a reason to ask again. */
       readonly auto: boolean;
     }
-  | { readonly kind: "release"; readonly epoch: number; readonly sent: boolean }
+  | {
+      readonly kind: "release";
+      readonly epoch: number;
+      readonly sent: boolean;
+      /** The view went away before the reply. */
+      readonly closed?: boolean;
+    }
+  /** Rules out a hand-back whose reply got lost. */
+  | { readonly kind: "fence"; readonly epoch: number; readonly private: boolean }
   | { readonly kind: "reopen" }
 );
 
@@ -67,21 +78,33 @@ interface Tab extends TabRef {
   readonly found: boolean | null;
   /** The period in which it was asked for the field. */
   readonly sought: number | null;
+  /** The period that the open view itself has reported. A reply can be ahead of it. */
+  readonly granted: number | null;
   readonly operation: Operation | null;
+  /** A hand-back whose reply got lost, in the period in which it can still arrive. */
+  readonly lost: {
+    readonly epoch: number;
+    /** This view has already tried to rule it out, so only the next one tries again. */
+    readonly tried: boolean;
+    readonly told: boolean;
+  } | null;
   /** This app's own confirmed hand-back for a request, and the period it began. */
   readonly back: { readonly request: string; readonly generation: number } | null;
-  /** The tab that took the place of this one, or how opening it again went. */
-  readonly again: RemoteBrowserDescriptor | "failed" | null;
+  /** Opening it again did not work. */
+  readonly failed: boolean;
 }
 
 export interface PagesState {
   readonly tabs: ReadonlyMap<string, Tab>;
-  /** Requests that still wait, as far as anybody knows. */
-  readonly requests: ReadonlyMap<string, Request>;
-  /** Handed back, replaced or gone. */
-  readonly over: ReadonlySet<string>;
-  /** When the newest request of each tab was made. Seszat withdraws the one before it. */
-  readonly newest: ReadonlyMap<string, number>;
+  /** The request that waits on each tab, as far as anybody knows. */
+  readonly waiting: ReadonlyMap<string, Request>;
+  /** The newest request of each tab ever seen. Everything older is over by definition. */
+  readonly newest: ReadonlyMap<
+    string,
+    { readonly at: number; readonly id: string; readonly over: boolean }
+  >;
+  /** The tab that Browser opened in place of a lost one. */
+  readonly moved: ReadonlyMap<string, RemoteBrowserDescriptor>;
   /** What each of Tet's lists named last. */
   readonly listed: ReadonlyMap<string, ReadonlySet<string>>;
   readonly operations: number;
@@ -97,18 +120,30 @@ export interface Shown {
 
 export type PagesEvent =
   /** The person chose to go to the page of a request. */
-  | { readonly type: "follow"; readonly environmentId: EnvironmentId; readonly asked: Asked }
+  | {
+      readonly type: "follow";
+      readonly environmentId: EnvironmentId;
+      readonly asked: Asked;
+      /** Another document already had control for it, or chose private sign-in. */
+      readonly taken?: boolean;
+      readonly private?: boolean;
+    }
   /** A view of the tab opened, which has not heard from Browser yet. */
   | { readonly type: "viewed"; readonly tab: TabRef }
   /** The person left the tab they came to with this visit. */
   | { readonly type: "leave"; readonly tab: string; readonly visit: number }
   /** What Browser says about the tab, or null while no view is connected. */
   | { readonly type: "holder"; readonly tab: string; readonly holder: PageHolder | null }
+  /** What Browser says about the tab to somebody who shows no view of it. */
+  | { readonly type: "record"; readonly tab: TabRef; readonly holder: PageHolder }
   /** What a synchronized thread asks, with the time of each request. */
   | { readonly type: "thread"; readonly asked: ReadonlyArray<Asked> }
-  /** A thread's requests that still wait, after some of them ended. */
-  | { readonly type: "resolved"; readonly thread: string; readonly pending: ReadonlyArray<string> }
-  /** The whole of one of Tet's lists. It can be behind the thread. */
+  /**
+   * Requests that a thread itself says do not wait any more. One that it does not name at all can
+   * be too new for it, so that is no reason.
+   */
+  | { readonly type: "ended"; readonly requests: ReadonlyArray<string> }
+  /** The whole of one of Tet's lists. It can be behind the thread. What leaves it is over. */
   | { readonly type: "listed"; readonly source: string; readonly asked: ReadonlyArray<Asked> }
   | {
       readonly type: "take";
@@ -165,6 +200,8 @@ export type PagesEffect =
       readonly tab: string;
       readonly operation: number;
       readonly change: PageChange;
+      /** Rules out an earlier hand-back, so it is not the person who takes the page. */
+      readonly fence?: true;
     }
   | { readonly type: "reopen"; readonly tab: string; readonly operation: number }
   | { readonly type: "reveal"; readonly tab: string; readonly field: string }
@@ -174,6 +211,18 @@ export type PagesEffect =
 
 /** The name of a tab, or null for one that an incomplete message does not identify. */
 export function tabKey(remote: RemoteBrowserDescriptor | undefined): string | null;
+
+/** The tab that took the place of this one, or this one. */
+export function placeOf(
+  state: Pick<PagesState, "moved">,
+  remote: RemoteBrowserDescriptor,
+): RemoteBrowserDescriptor;
+
+/** Whether the request was handed back, replaced or withdrawn, whatever still names it. */
+export function isOver(state: PagesState, asked: Asked): boolean;
+
+/** The request that waits under this ID, on the tab where it waits now. */
+export function requestOf(state: Pick<PagesState, "waiting">, id: string): Asked | undefined;
 
 export function step(
   state: PagesState,
@@ -197,7 +246,8 @@ export interface PageView {
   /** The request that this app handed the page back for, until the page changes hands again. */
   readonly answered: string | null;
   readonly visit: number;
-  readonly again: Tab["again"] | "opening";
+  /** The tab that took the place of this one, or how opening it again goes. */
+  readonly again: RemoteBrowserDescriptor | "opening" | "failed" | null;
   /** Goes back with every action, see `Shown`. */
   readonly shown: Shown;
 }
@@ -227,7 +277,12 @@ export function askedInThread(
 export function cardRequestId(card: { readonly id: string; readonly requestId?: string }): string;
 
 export function askedOnCard(
-  card: { readonly id: string; readonly requestId?: string },
+  card: {
+    readonly id: string;
+    readonly requestId?: string;
+    /** When Seszat made the request, in ISO form. */
+    readonly requestedAt?: string;
+  },
   page: PageRequest,
   instruction: string,
 ): Asked;

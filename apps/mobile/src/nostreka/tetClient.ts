@@ -245,6 +245,8 @@ export interface TetContactQuestion {
   readonly dismissible: boolean;
   /** The page in the owner's Browser that Tet or its helper needs the person on. */
   readonly page?: PageRequest;
+  /** When Seszat made a page request. Older homes do not send it. */
+  readonly requestedAt?: string;
 }
 
 /** A helper's question on its card. `id` names the card and goes back with an answer in words. */

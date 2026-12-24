@@ -468,6 +468,8 @@ export interface ThreadRequestsResolved {
   readonly threadId: ThreadId;
   /** Every request the thread still waits on; drafts for any other request are stale. */
   readonly pendingRequestIds: ReadonlyArray<RuntimeRequestId>;
+  /** Every request that the thread knows and that is no longer pending, however it closed. */
+  readonly endedRequestIds: ReadonlyArray<RuntimeRequestId>;
   /** Requests that closed without an answer (cancelled or expired), so typed drafts were never sent. */
   readonly unansweredRequestIds: ReadonlyArray<RuntimeRequestId>;
 }
@@ -523,9 +525,11 @@ export function makeThreadRequestsResolvedAnnouncer(
       request.status === "pending" ? [request.id] : [],
     );
     const pending = new Set(pendingRequestIds);
-    const resolvedSome = announced === null || [...announced].some((id) => !pending.has(id));
+    const left = [...(announced ?? [])].filter((id) => !pending.has(id));
+    const resolvedSome = announced === null || left.length > 0;
     announced = pending;
     if (!resolvedSome) return;
+    const known = runtimeRequests.flatMap(({ id }) => (pending.has(id) ? [] : [id]));
     const unansweredRequestIds = runtimeRequests.flatMap((request) =>
       request.status === "cancelled" || request.status === "expired" ? [request.id] : [],
     );
@@ -533,6 +537,7 @@ export function makeThreadRequestsResolvedAnnouncer(
       environmentId,
       threadId,
       pendingRequestIds,
+      endedRequestIds: [...new Set([...known, ...left])],
       unansweredRequestIds,
     });
   };

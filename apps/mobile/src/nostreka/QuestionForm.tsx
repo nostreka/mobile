@@ -217,8 +217,7 @@ export function QuestionForm({
       {page && thread ? (
         <TakeOverPage
           {...thread}
-          // Tet's own question carries Seszat's ID, but not when it was made.
-          asked={askedInThread(request.id, undefined, page, q.question ?? heading)}
+          asked={askedInThread(request.id, request.requestedAt, page, q.question ?? heading)}
         />
       ) : null}
       {q.options.length && (page ? confirms : !lostItsPage(request)) ? (

@@ -18,7 +18,7 @@ import {
 } from "../state/threads";
 import { nostrekaConnectSession as session, type ConnectSessionPhase } from "./connectSession";
 import { notificationTarget, type NotificationTarget } from "./notifications";
-import { type Asked, askedInThread, askedOnCard, instructionOf } from "./remotePages.mjs";
+import { type Asked, askedInThread, askedOnCard, instructionOf, isOver } from "./remotePages.mjs";
 import { followPage, pagesState } from "./remotePagesStore";
 import { nostrekaTetClient as tet, type TetContactPage, type TetMatter } from "./tetClient";
 
@@ -102,7 +102,12 @@ async function waitsInTet(
   if (asked) {
     if (!asked.page) return true;
     const { environmentId, threadId } = target;
-    const own = askedInThread(asked.id, undefined, asked.page, instructionOf(asked.questions));
+    const own = askedInThread(
+      asked.id,
+      asked.requestedAt,
+      asked.page,
+      instructionOf(asked.questions),
+    );
     return { environmentId, threadId, asked: own };
   }
   const { integrationActions } = await tet.refreshCatalog(signal);
@@ -190,7 +195,7 @@ export const encryptedNavigation = {
       const waits = await (inTet ? waitsInTet : waitsInThread)(target, requestId, signal);
       if (signal.aborted || appAtomRegistry.get(notificationRequestAtom) !== target) return;
       if (!waits) appAtomRegistry.set(notificationRequestAtom, { ...target, settled: true });
-      else if (waits !== true && onScreen() === path && !pagesState().over.has(waits.asked.id))
+      else if (waits !== true && onScreen() === path && !isOver(pagesState(), waits.asked))
         rootNavigationRef.navigate(
           "ThreadBrowserPreview",
           followPage(EnvironmentId.make(waits.environmentId), waits.threadId, waits.asked),
