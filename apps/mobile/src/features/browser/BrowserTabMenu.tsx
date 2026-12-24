@@ -16,6 +16,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
 
+import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
 import { useIsConnectHost } from "../../nostreka/useConnectSession";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
@@ -60,6 +61,7 @@ export function BrowserTabMenu({
   gecko,
   onPaste,
   onReleaseControl,
+  onClosing,
 }: {
   readonly environmentId: EnvironmentId;
   readonly tab: PreviewSessionSnapshot;
@@ -68,6 +70,8 @@ export function BrowserTabMenu({
   readonly gecko: boolean;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
+  /** A remote tab is closing, or null once that failed. Its host lists it for a while longer. */
+  readonly onClosing: (tabId: string | null) => void;
 }) {
   const openLocalPreview = useOpenLocalPreview();
   const tunnelOff = useEnvironmentPreviewTunnelOff(environmentId);
@@ -97,7 +101,7 @@ export function BrowserTabMenu({
     id: "close",
     title: gt`Close tab`,
     image: "xmark",
-    attributes: { destructive: true, disabled: !canClose },
+    attributes: { destructive: true, disabled: !canClose && !tab.remoteBrowser },
   };
   // The tunnel to the computer's own ports does not cross Connect.
   const deviceUrl = tunnelOff || connect ? null : loopbackUrlForDevice(browserTabUrl(tab));
@@ -166,6 +170,14 @@ export function BrowserTabMenu({
   };
 
   const onAction = (id: string) => {
+    if (id === "close" && tab.remoteBrowser && tab.remoteBrowserState !== "expired") {
+      onClosing(tab.tabId);
+      nostrekaBrowserTabs.closeTab(tab.remoteBrowser, environmentId).catch(() => {
+        onClosing(null);
+        Dialog.alert(resolveMessage(msg("Could not close this browser tab")));
+      });
+      return;
+    }
     if (id === "close") {
       void close({ environmentId, input: target }).then((result) => {
         if (result._tag === "Failure")

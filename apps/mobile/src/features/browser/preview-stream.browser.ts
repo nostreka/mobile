@@ -172,18 +172,19 @@ export function start(
           labels: configuration.labels,
           interactive,
           send: (data) => connection?.send(data),
-          onState: ({ phase, refused }) => {
+          onState: ({ phase, refused, detail }) => {
             if (stopped) return;
             // The host refuses a watching viewer while someone signs in privately, and tells it
             // only that the tab is held or unclaimed. Stay, so the page returns with control.
             const hidden =
-              phase === "failed" &&
-              (control?.controller === "another-viewer" || control?.controller === "unclaimed");
+              phase === "private" ||
+              (phase === "failed" &&
+                (control?.controller === "another-viewer" || control?.controller === "unclaimed"));
             if (phase === "failed" && !hidden) return post({ type: "status", status: "error" });
             if (phase !== "loading" && !streaming) reportStatus("streaming");
             if (hidden) return showNotice(configuration.labels.hidden);
             if (phase === "empty") showNotice(configuration.labels.emptyPage);
-            else if (refused) showNotice(configuration.labels.refused, NOTICE_MS);
+            else if (refused) showNotice(detail ?? configuration.labels.refused, NOTICE_MS);
             else if (noticeTimer === null) showNotice(null);
           },
         });
@@ -778,7 +779,7 @@ export function start(
     },
     command: (message) => {
       probe = null;
-      if (gecko?.active && message.type !== "takeControl" && message.type !== "releaseControl")
+      if (gecko?.active && !["takeControl", "releaseControl", "stay"].includes(message.type))
         gecko.command(message);
       else send(message);
     },

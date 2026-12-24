@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@f3917bba3d252d2afb08b5100c44594d37554cc9 (remote_tabs/static/transport.js).
+// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/transport.js).
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -25,7 +25,16 @@ const jxl = (async () => {
 const decoder = new TextDecoder();
 export const embedded = window.parent !== window;
 export let interactive = !embedded;
+// Whether everything between here and Firefox can carry files.
+export let receives = false;
 export const updates = new EventTarget();
+// Tells an application that can sign in on this device what the page asks for.
+export let signIn = null;
+export let picked;
+// Every resize of the page gets a new number. The host refuses a position
+// that was read from another shape.
+let shape;
+export const setShape = (value) => (shape = value);
 
 // An embedded document belongs to a single grant. The application replaces
 // the iframe (and closes the old port) when the controller changes.
@@ -39,15 +48,23 @@ function channel() {
       window.removeEventListener("message", bind);
       const port = event.ports[0];
       interactive = event.data.interactive === true;
+      receives = event.data.uploads === true;
+      if (event.data.signIn) signIn = (asked) => port.postMessage({ type: "signIn", ...asked });
       document.body.toggleAttribute("data-watch", !interactive);
       for (const el of document.querySelectorAll("nav, #view, #find, #pages"))
         el.inert = !interactive;
+      if (interactive && event.data.describe) port.postMessage({ type: "pickerReady" });
+      picked = (token, item) => port.postMessage({ type: "picked", token, item });
       port.onmessage = ({ data }) => {
+        if (interactive && data?.type === "pick") {
+          updates.dispatchEvent(new CustomEvent("pick", { detail: data.token }));
+          return;
+        }
         if (data?.type === "refresh") updates.dispatchEvent(new Event("refresh"));
         else pending.get(data?.id)?.(data);
       };
       resolve(
-        (command) =>
+        (command, bytes) =>
           new Promise((accept, reject) => {
             if (
               !interactive &&
@@ -68,7 +85,7 @@ function channel() {
               if (raw instanceof ArrayBuffer) accept(raw);
               else reject(Error(error || "connection"));
             });
-            port.postMessage({ id, command });
+            port.postMessage({ id, command, bytes }, bytes ? [bytes] : []);
           }),
       );
     }
@@ -116,31 +133,50 @@ const delay = () => new Promise((resolve) => setTimeout(resolve, simulatedRTT / 
 const actions = [],
   prefetch = [];
 let busy = 0,
-  interaction = 0;
+  interaction = 0,
+  drawn = Promise.resolve();
 async function request(q, valid, before) {
+  // The host sets a waiting request aside. It takes no turn from the others.
+  // A held button cannot wait for them.
+  if (q.wait || q.op === "grab") return send(q);
   if (busy >= 2)
     await new Promise((resolve) => (q.op === "strip" ? prefetch : actions).push(resolve));
   else busy++;
   try {
-    if (!valid()) return;
+    if (!valid("send")) return;
     // A queued strip may outlive the gesture that requested it. Never drag
     // Firefox back to an old position after the next interaction.
     if (before !== interaction) delete q.follow;
-    const sent = performance.now();
-    const raw = await (await transport)(q);
-    return { raw, elapsed: performance.now() - sent };
+    return await send(q);
   } finally {
     const next = actions.shift() || prefetch.shift();
     if (next) next();
     else busy--;
   }
 }
+async function send(q) {
+  const sent = performance.now();
+  const raw = await (await transport)(q);
+  return { raw, elapsed: performance.now() - sent };
+}
+// File contents have their own small window in uploads.js. They never take
+// a place that an input or an image is waiting for.
+export async function upload(q, bytes) {
+  const raw = await (await transport)(q, bytes);
+  const r = JSON.parse(decoder.decode(new Uint8Array(raw, 4, new DataView(raw).getUint32(0))));
+  if (r.refused) throw Error(r.refused);
+  return r;
+}
 export async function exchange(q, lag, valid) {
   const started = performance.now();
-  if (["point", "drag", "wheel", "key"].includes(q.op)) interaction++;
+  if (["point", "drag", "wheel", "key", "insert"].includes(q.op) || q.step === "start")
+    interaction++;
   const before = interaction;
   if (lag) await delay();
   if (q.op === "go" || q.op === "sample" || q.op === "attach") q.jxl = await jxl;
+  q.shape ??= shape;
+  // Both ends must agree on the units used by the masked editor.
+  if (embedded) q.loginEditor = "codepoints";
   const transfer = await request(q, valid, before);
   if (!transfer) return;
   const { raw, elapsed } = transfer;
@@ -165,10 +201,23 @@ export async function exchange(q, lag, valid) {
     if (i < patches.length) parts.push({ x, y, w, h, blob });
     return decode(blob);
   });
-  const images = await Promise.all(decoding);
+  // Each frame builds on the one before it. A small one can decode first but
+  // must wait until its predecessor is on the screen.
+  let release = () => {};
+  const turn = r.frame && drawn;
+  if (turn) drawn = new Promise((resolve) => (release = resolve));
+  let images = [];
+  try {
+    images = await Promise.all(decoding);
+    await turn;
+  } catch (error) {
+    release();
+    throw error;
+  }
   if (!valid()) {
     for (const img of images) img.close();
+    release();
     return;
   }
-  return { r, images, parts, bytes: raw.byteLength, ms: performance.now() - started };
+  return { r, images, parts, release, bytes: raw.byteLength, ms: performance.now() - started };
 }

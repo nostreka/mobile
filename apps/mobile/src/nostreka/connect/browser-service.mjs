@@ -1,0 +1,405 @@
+// SPDX-License-Identifier: MPL-2.0
+// oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
+// Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
+import { packet } from "./browser-protocol.mjs";
+
+// The web page runs this file too. See browser-page.mjs.
+const utf8 = new TextEncoder();
+function fail(status, message) {
+  throw Object.assign(new Error(message), { status });
+}
+
+async function lookup(service, descriptor, environment) {
+  if (!service) fail(503, "Reconnect to the remote browser.");
+  const { browser, peer, thread, worker, tab } = descriptor;
+  if (service.info.worker !== worker) fail(410, "Firefox restarted. Open a new page.");
+  const { meta } = await service.client.call({ op: "catalog" });
+  if (!meta.tabs) fail(503, "Remote browser unavailable.");
+  const record = meta.tabs.find(
+    (row) =>
+      row.browser === browser &&
+      row.worker === worker &&
+      row.environment === environment &&
+      row.peer === peer &&
+      row.thread === thread &&
+      row.tab === tab,
+  );
+  const present = (id) => meta.tabs.some((row) => row.worker === worker && row.tab === id);
+  if (!record)
+    throw Object.assign(new Error("This remote tab is no longer available."), {
+      status: 410,
+      finished: meta.closed?.includes(tab),
+      present,
+    });
+  const children = meta.tabs.filter((row) => row.worker === worker && row.opener === tab);
+  return { record, children, settings: meta.settings };
+}
+
+// Seed on connect only when unset; update on viewer open when this desktop differs.
+export async function syncBrowserLocale(service, languages, force = false) {
+  if (!service?.client) return null;
+  const { meta } = await service.client.call({ op: "catalog" });
+  const current = meta.settings;
+  if (!current || !Array.isArray(current.languages) || !("timeZone" in current)) return null;
+  if (!force && (current.languages.length || current.timeZone)) return current;
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  const patch = {};
+  if (
+    Array.isArray(languages) &&
+    languages.length &&
+    (languages.length !== current.languages.length ||
+      languages.some((t, i) => t.toLowerCase() !== current.languages[i].toLowerCase()))
+  ) {
+    patch.languages = languages;
+  }
+  if (timeZone && timeZone !== current.timeZone) patch.timeZone = timeZone;
+  if (!Object.keys(patch).length) return current;
+  const reply = await service.client.call({ op: "settings", ...patch, revision: current.revision });
+  return reply.meta.settings ?? current;
+}
+
+export async function closeRemoteTab(service, descriptor, environment) {
+  const { record } = await lookup(service, descriptor, environment);
+  const { meta } = await service.client.call({
+    op: "close",
+    tab: record.tab,
+    worker: record.worker,
+    generation: record.generation,
+  });
+  if (!meta.closed) fail(409, "Could not close the remote tab.");
+}
+
+// Load a lost tab's address in a new tab. The Browser keeps that address and
+// returns the same new tab when asked again.
+export async function reopenRemoteTab(service, { tab }) {
+  if (!service) fail(503, "Reconnect to the remote browser.");
+  const { meta } = await service.client.call({ op: "reopen", tab });
+  if (!meta.record)
+    fail(
+      ["busy", "updating"].includes(meta.refused) ? 503 : 404,
+      "Could not open this page again.",
+    );
+  return meta.record.tab;
+}
+
+export async function browserRequest({ client, signal }, body) {
+  signal.throwIfAborted();
+  const { meta } = await client.call(body);
+  signal.throwIfAborted();
+  if (meta.refused) fail(503, "Browser unavailable.");
+  return meta;
+}
+
+// The sites a Browser stays signed in to, for sign-ins.js. `keep` lets new tabs share them.
+export async function keptSignIns(service, action, { site, keep } = {}) {
+  const request = (body) => browserRequest(service, body);
+  const { keptSignIns: offered } = service.info;
+  if (action === "keepSignIns" && (offered || !keep)) {
+    const { settings } = await request({ op: "catalog" });
+    await request({
+      op: "settings",
+      scope: keep ? "shared" : "thread",
+      revision: settings.revision,
+    });
+  }
+  if (!offered) {
+    // An older Browser cannot list sites or sign out. Somebody who shares
+    // logins there must still be able to stop.
+    const { settings } = await request({ op: "catalog" });
+    const kept = settings.scope === "shared";
+    return { available: kept, kept };
+  }
+  const { sites } = await request(
+    action === "signOut"
+      ? { op: "signout", site }
+      : { op: action === "signOutAll" ? "signoutall" : "signins" },
+  );
+  const { settings } = await request({ op: "catalog" });
+  return { available: true, sites, kept: settings.scope === "shared" };
+}
+
+// Two of these can wait on the host for the page to change, and four while a
+// person drags something in the page. The moves of the drag take four more.
+const maxOutstanding = 10;
+const maxUploads = 8;
+const backlog = 8 * 1024 * 1024;
+
+// Adapt the direct Browser channel to the existing sandboxed Gecko viewer.
+// There is no capture timer. Only a mounted viewer requests a patch.
+export async function remoteViewer(service, descriptor, environment, signal, languages) {
+  let { record, children, settings } = await lookup(service, descriptor, environment);
+  const seen = new Set(children.map((row) => row.tab));
+  // Languages and the time zone belong to all devices. A phone or a web tab leaves them alone.
+  if (!service.route.browser.session)
+    void syncBrowserLocale(service, languages, true).catch(() => {});
+  const { client, route } = service;
+  const { tab, worker } = descriptor;
+  const mine = (row = record) => row.controller === "owner" && row.owner === route.device;
+  const frames = [];
+  let terminal,
+    waiting,
+    control,
+    bytes = 0,
+    refreshing = false,
+    dirty = false;
+  let outstanding = 0,
+    uploading = 0,
+    room,
+    shown,
+    repeat = false,
+    delivered = false;
+  function release() {
+    room?.resolve();
+    room = null;
+  }
+  function publish(always = true) {
+    const next = {
+      type: "control",
+      renderer: "gecko-v1",
+      remoteBrowser: true,
+      epoch: record.generation,
+      generation: record.generation,
+      private: record.private,
+      ...(service.info.describe && mine() && !record.private && { describe: true }),
+      ...(service.info.signIn && { signIn: true }),
+      controller: mine() ? "you" : record.controller === "owner" ? "another-viewer" : "agent",
+      interactive: mine(),
+      canOperate: mine(),
+      uploads: service.info.uploads === true,
+      loginScope: record.partition === "shared" ? "shared" : "thread",
+      newTabScope: settings.scope,
+      canStay: service.info.keptSignIns === true,
+      transport: service.channel.path,
+    };
+    // Every click also announces a catalog change. Do not render it again.
+    const text = JSON.stringify(next);
+    if (!always && text === shown) return;
+    shown = text;
+    control = next;
+    waiting?.resolve();
+  }
+  function apply(next, preference, always) {
+    if (terminal) return;
+    if (preference && preference.revision >= settings.revision) settings = preference;
+    if (next && next.version >= record.version) {
+      if (next.generation !== record.generation) {
+        frames.length = bytes = 0;
+        release();
+      }
+      record = next;
+    }
+    publish(always);
+  }
+  async function refresh(always = true) {
+    dirty = true;
+    repeat ||= always;
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      while (dirty && !terminal) {
+        const answer = repeat;
+        dirty = repeat = false;
+        const next = await lookup(service, descriptor, environment);
+        apply(next.record, next.settings, answer);
+        announce(next.children);
+      }
+    } catch (error) {
+      // A sign-in window that closed itself leads back to the page behind it.
+      const { opener } = record;
+      if (error.finished && opener && mine() && error.present(opener)) end(4405, { opener });
+      else end(error.status === 410 ? 4404 : lost());
+    } finally {
+      refreshing = false;
+    }
+  }
+  // Tell the view about tabs its page has opened since the view began.
+  function announce(rows) {
+    for (const row of rows) {
+      const { tab: tabId, front } = row;
+      if (seen.has(tabId)) continue;
+      seen.add(tabId);
+      // An agent can have opened it just before this device took over.
+      if (terminal || !mine() || !mine(row)) continue;
+      frames.push({ type: "opened", tabId, front: front === true });
+      waiting?.resolve();
+    }
+  }
+  const unsubscribe = client.subscribe(() => void refresh(false));
+  function end(code, details) {
+    if (terminal) return;
+    unsubscribe();
+    signal.removeEventListener("abort", close);
+    service.signal.removeEventListener("abort", drop);
+    frames.length = bytes = 0;
+    terminal = { type: "closed", code, ...details };
+    waiting?.resolve();
+    release();
+  }
+  const close = () => end(4003);
+  // The view reopens by itself after 1012. Ask for that only if this session
+  // has shown a page, or one that breaks its connection would reopen forever.
+  const lost = () => (delivered && service.signal.reason !== "revoked" ? 1012 : 4003);
+  const drop = () => end(lost());
+  signal.addEventListener("abort", close, { once: true });
+  service.signal.addEventListener("abort", drop, { once: true });
+  if (signal.aborted || service.signal.aborted) close();
+  publish();
+  async function read(cancel, binary = false) {
+    cancel?.throwIfAborted();
+    if (!terminal && !control && !frames.length) {
+      const wake = (waiting = Promise.withResolvers());
+      const timer = setTimeout(wake.resolve, 8000);
+      cancel?.addEventListener("abort", wake.resolve, { once: true });
+      await wake.promise;
+      clearTimeout(timer);
+      cancel?.removeEventListener("abort", wake.resolve);
+      waiting = null;
+      cancel?.throwIfAborted();
+    }
+    if (terminal) return terminal;
+    if (control) {
+      const value = control;
+      control = null;
+      return value;
+    }
+    if (!frames.length) return null;
+    const frame = frames.shift();
+    if (!frame.bytes) return frame;
+    bytes -= frame.bytes.length;
+    release();
+    if (binary) return frame;
+    const { bytes: content, ...meta } = frame;
+    return {
+      ...meta,
+      base64: Buffer.from(content.buffer, content.byteOffset, content.length).toString("base64"),
+    };
+  }
+  async function send(data) {
+    if (terminal) fail(403, "Browser access ended.");
+    const generation = record.generation;
+    const target = { tab, worker, generation };
+    if (data.type === "takeControl" || data.type === "releaseControl") {
+      const { meta } = await client.call({
+        ...target,
+        op: "control",
+        controller: data.type === "takeControl" ? "owner" : "executor",
+        private: data.private === true,
+      });
+      if (!meta.record || meta.refused) return refresh();
+      return apply(meta.record);
+    }
+    if (data.type === "stay") {
+      if (!mine() || !service.info.keptSignIns) fail(403, "Take control before keeping a sign-in.");
+      const { meta } = await client.call({ ...target, op: "stay" });
+      return meta.record && !meta.refused ? apply(meta.record, meta.settings) : refresh();
+    }
+    if (data.type !== "gecko") fail(400, "Invalid remote browser action.");
+    const { command, id, epoch } = data;
+    if (
+      generation !== epoch ||
+      !Number.isSafeInteger(id) ||
+      id < 1 ||
+      typeof command?.op !== "string"
+    )
+      return;
+    if (
+      !mine() &&
+      (record.private || !(command.op === "attach" || (command.op === "sync" && !command.scroll)))
+    )
+      fail(403, "Take control before sending input.");
+    // The viewer bounds its own uploads. They pass beside the commands, so
+    // neither waits for the other.
+    if (command.op === "upload") {
+      const contents =
+        typeof data.base64 === "string"
+          ? Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0))
+          : undefined;
+      // A list of long names must not exceed a request, which would end the channel.
+      const refused =
+        !service.info.uploads || uploading >= maxUploads
+          ? "busy"
+          : utf8.encode(JSON.stringify(command)).length > 110 * 1024
+            ? "files"
+            : null;
+      if (refused) return void receive({ meta: { refused } }, id, generation);
+      uploading++;
+      return void client
+        .call({ ...target, op: "command", command }, undefined, contents)
+        .then((result) => receive(result, id, generation))
+        .catch(drop)
+        .finally(() => {
+          uploading--;
+        });
+    }
+    // The next command must not wait for these pixels. Commands leave in order
+    // and the worker runs them in order. Hold back only a view that falls behind.
+    while (outstanding >= maxOutstanding || bytes > backlog) {
+      await (room ??= Promise.withResolvers()).promise;
+      if (terminal || generation !== record.generation) return;
+    }
+    outstanding++;
+    void client
+      .call({ ...target, op: "command", command })
+      .then((result) => receive(result, id, generation))
+      .catch(drop)
+      .finally(() => {
+        outstanding--;
+        release();
+      });
+  }
+  // The window sends this itself. The values and the signed answer never pass
+  // through the page that shows the remote tab.
+  async function signIn(epoch, command) {
+    if (terminal) fail(403, "Browser access ended.");
+    if (!service.info.signIn || !mine() || record.generation !== epoch)
+      fail(409, "The remote tab changed.");
+    const { meta } = await client.call({
+      tab,
+      worker,
+      generation: record.generation,
+      op: "command",
+      command: { ...command, loginEditor: "codepoints" },
+    });
+    return { refused: meta.refused };
+  }
+  function receive(result, id, generation) {
+    if (terminal || generation !== record.generation) return;
+    const { record: next, ...meta } = result.meta;
+    if (
+      (next?.generation !== undefined && next.generation !== generation) ||
+      ["expired", "revoked", "controller", "private"].includes(meta.refused)
+    ) {
+      frames.push({ type: "gecko", id, error: "expired" });
+      waiting?.resolve();
+      return void refresh();
+    }
+    if (next && next.version >= record.version) record = next;
+    delivered = true;
+    const raw = packet(meta, result.bytes).subarray(4);
+    bytes += raw.length;
+    for (let at = 0; at < raw.length; at += 256 * 1024) {
+      const slice = raw.subarray(at, at + 256 * 1024);
+      frames.push({
+        type: "frame",
+        gecko: id,
+        total: raw.length,
+        start: !at,
+        more: at + slice.length < raw.length,
+        bytes: slice,
+      });
+    }
+    waiting?.resolve();
+  }
+  return {
+    send,
+    signIn,
+    read,
+    close,
+    get terminal() {
+      return terminal;
+    },
+    get privateControl() {
+      return !terminal && mine() && record.private;
+    },
+  };
+}

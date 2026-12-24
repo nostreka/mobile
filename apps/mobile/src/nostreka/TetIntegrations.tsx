@@ -30,6 +30,7 @@ import {
   type RegistryServer,
   type UpdatedIntegration,
 } from "./integrations";
+import { KeptSignIns } from "./KeptSignIns";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
@@ -301,6 +302,7 @@ export function TetIntegrationsScreen() {
           />
         ))}
       </View>
+      <KeptSignIns />
     </TetPage>
   );
 }

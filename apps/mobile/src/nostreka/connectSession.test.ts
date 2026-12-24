@@ -7,6 +7,7 @@ import { describe, expect, vi } from "vite-plus/test";
 
 import type { PlatformConnectionRegistration } from "@t3tools/client-runtime/connection";
 
+import { BrowserTabs } from "./browserTabs";
 import type { AttachControlOptions, ConnectAttachInfo } from "./connect/control.d.mts";
 import {
   Connect,
@@ -1338,6 +1339,62 @@ describe("NostrekaConnectSession on a weak network", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Browser tabs", () => {
+  // A phone must not wait forever, or offer a tab it cannot open, after a switch in Fleet or with an old Browser.
+  it("follows the owner's switch and tells an old Browser apart", async () => {
+    const tabs = new BrowserTabs();
+    const route = sampleRoute({ host: "browser", service: "browser" });
+    const dialed: Array<string> = [];
+    const outdated = (
+      { id }: ConnectRouteRecord,
+      options: ConnectChannelOpenOptions,
+    ): ConnectChannelLike => {
+      dialed.push(id);
+      queueMicrotask(() => options.onclose?.(4000, "upgrade_required"));
+      return makeFakeHelloChannel({});
+    };
+    const remote = {
+      browser: "browser",
+      worker: "w",
+      peer: "host-draugr",
+      thread: "t",
+      tab: "tab",
+    };
+    const open = () =>
+      new Promise<number>((resolve) => {
+        tabs.open(remote as never, "work" as never, {
+          open: () => {},
+          message: () => {},
+          close: resolve,
+        });
+      });
+    expect(tabs.access("browser")).toBe("unsupported");
+    expect(tabs.browsers()).toBeNull();
+    tabs.sync([sampleRoute()], true, outdated);
+    expect(tabs.access("browser")).toBe("denied");
+    expect(tabs.browsers()).toEqual([]);
+    tabs.sync([sampleRoute(), route], true, outdated);
+    expect(tabs.access("browser")).toBe("ready");
+    const browsers = tabs.browsers();
+    expect(browsers).toEqual(["browser"]);
+    // A new list on every update would render the screen that reads it without end.
+    tabs.sync([sampleRoute(), route], true, outdated);
+    expect(tabs.browsers()).toBe(browsers);
+    // 1013 lets the viewer try again, 1006 would ask the work host for fresh access.
+    expect(await open()).toBe(1013);
+    expect(dialed).toEqual([route.id]);
+    expect(tabs.access("browser")).toBe("unsupported");
+    tabs.sync([{ ...route, mode: "offline" }], true, outdated);
+    expect(tabs.access("browser")).toBe("ready");
+    expect(await open()).toBe(1013);
+    expect(dialed).toHaveLength(1);
+    tabs.sync([sampleRoute()], true, outdated);
+    expect(tabs.access("browser")).toBe("denied");
+    tabs.clear();
+    expect(tabs.access("browser")).toBe("unsupported");
   });
 });
 

@@ -1,8 +1,12 @@
+import { useNavigation } from "@react-navigation/native";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
 import { Button } from "../components/ui/Button";
+import { latestBrowserTab } from "../features/browser/browserTabs";
+import { useThreadServerBrowserTabs } from "../state/preview";
 import { useLandscapeColors } from "./Landscape";
 import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
@@ -17,6 +21,7 @@ import {
   type TetThreadRef,
 } from "./tetClient";
 import { useMatterActions } from "./useMatterActions";
+import { LeaveSheetContext } from "./useOpenTetLink";
 
 const answerText = (
   questions: ReturnType<typeof useQuestionDraft>["questions"],
@@ -61,6 +66,62 @@ function MatterQuestion({
         if (text.trim()) void send({ text, answers });
       }}
     />
+  );
+}
+
+/** A page that waits for the person: open it here, then tell the helper that it is free again. */
+function PageTakeover({
+  thread,
+  adopted,
+  blocked,
+  send,
+}: {
+  thread: TetThreadRef;
+  adopted: boolean;
+  blocked: boolean;
+  send: (action: MatterAction) => Promise<void>;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const navigation = useNavigation();
+  const leaveSheet = use(LeaveSheetContext);
+  const { tabs } = useThreadServerBrowserTabs({
+    environmentId: EnvironmentId.make(thread.environmentId),
+    threadId: ThreadId.make(thread.threadId),
+    enabled: true,
+  });
+  const tab = latestBrowserTab(tabs);
+  return (
+    <>
+      <View style={[styles.buttons, { flexWrap: "wrap" }]}>
+        <Button
+          tone="primary"
+          label={gt`Take over page`}
+          disabled={blocked || !tab}
+          onPress={() => {
+            leaveSheet?.();
+            navigation.navigate("ThreadBrowserPreview", {
+              environmentId: thread.environmentId,
+              threadId: thread.threadId,
+              ...(tab ? { tabId: tab.tabId } : {}),
+            });
+          }}
+        />
+        {tab ? (
+          <Button
+            tone="outline"
+            label={adopted ? gt`Hand back to agent` : gt`Hand back to helper`}
+            disabled={blocked}
+            onPress={() => void send({ text: gt`The page is yours again.` })}
+          />
+        ) : null}
+      </View>
+      <Text style={{ color: colors.muted, fontSize: 13 }}>
+        {tab
+          ? gt`Release control on the page first, then hand it back here.`
+          : gt`Page unavailable`}
+      </Text>
+    </>
   );
 }
 
@@ -228,10 +289,13 @@ export function TetMatterCard({
             </>
           ) : null}
           {state === "takeover" && request?.kind === "question" ? (
-            <Text selectable style={body}>
-              {request.questions.filter(isQuestion).find((q) => q.header === "Takeover")
-                ?.question ?? request.prompt}
-            </Text>
+            <>
+              <Text selectable style={body}>
+                {request.questions.filter(isQuestion).find((q) => q.header === "Takeover")
+                  ?.question ?? request.prompt}
+              </Text>
+              <PageTakeover thread={thread} adopted={!!adopted} blocked={blocked} send={send} />
+            </>
           ) : null}
           {!stopping && state !== "cancelled" && (!matter.added || matterNeedsReply(matter)) ? (
             question ? (

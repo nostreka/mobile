@@ -1,10 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@f3917bba3d252d2afb08b5100c44594d37554cc9 (remote_tabs/static/main.js).
-// Mobile adaptation: projected fields keep their own name as the label.
-import { $, view, place, Surface, H } from "./surface.js";
+// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
+// Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
+// also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
+// Dragging in the page comes from a later version, nostreka/remote-tabs@74bd2254d7a68efaa8e952012500e77ba07aa2e9.
+import { $, view, place, Surface, H, W } from "./surface.js";
+import { picker } from "./point.js";
+import { Choices } from "./choices.js";
+import { label } from "./labels.js";
 import { Editor } from "./editor.js";
+import { Grab, touchAreas } from "./grab.js";
 import { Finder, PageSelection, paintSelection, previewSelection } from "./text.js";
-import { embedded, exchange, fastLink, interactive, simulatedRTT, updates } from "./transport.js";
+import { showQuestion } from "./question.js";
+import { pageKey } from "./rich.js";
+import { acceptFiles, pageChanged, showPicker } from "./uploads.js";
+import {
+  embedded,
+  exchange,
+  fastLink,
+  interactive,
+  signIn,
+  simulatedRTT,
+  updates,
+} from "./transport.js";
 
 const sites = {
   wiki: "https://pl.wikipedia.org/wiki/Beskid_%C5%9Al%C4%85ski",
@@ -14,15 +31,25 @@ const sites = {
 const errors = {
   request: "Podaj poprawny publiczny adres HTTPS.",
   render: "Firefox nie mógł pokazać tej strony.",
-  protected: "To pole jest wyłączone w sesji testowej.",
+  protected: "To pole jest niedostępne.",
+  get privateCard() {
+    return label("private");
+  },
   moved: "Cel się zmienił. Sprawdź go przed ponownym kliknięciem.",
+  option: "Lista się zmieniła. Otwórz ją ponownie.",
   focus: "Pole straciło fokus. Kliknij je ponownie.",
+  dialog: "Najpierw odpowiedz na pytanie strony.",
   connection: "Przerwano połączenie z przeglądarką.",
   expired: "Sesja wygasła. Otwórz stronę ponownie.",
 };
 const surface = new Surface();
 const editor = new Editor(surface, enqueue, report);
 const selection = new PageSelection(editor, report);
+const choices = new Choices(surface, enqueue, (list) => {
+  // Firefox kept the focus on the control, so its keys work again at once.
+  keyboard = focused = { id: list.id, space: true, list: true };
+  highlight();
+});
 const finder = new Finder(surface, enqueue, report, activity);
 const id = $("url"),
   hint = $("hint");
@@ -38,6 +65,7 @@ let epoch = 0,
 let sceneURL,
   nextPage,
   keyboard = null,
+  focused = null, // The page control that takes keys, highlighted or not.
   pointer = null,
   exact = null,
   down = null;
@@ -45,6 +73,7 @@ let timer,
   due = Infinity,
   lastUser = now(),
   scrollStamp = 0,
+  catchUpAt = 0,
   scrolling = false;
 let empty = false,
   needFrame = 0,
@@ -61,9 +90,35 @@ let lastWheel = null,
   reconnects = 0,
   frameErrors = 0,
   clearNotice;
+// A host that reports changes itself needs no polling.
+let push = false,
+  grabs = false,
+  listening = 0,
+  hovered = null;
 
-function selectText(params) {
-  enqueue({ op: "drag", ...params, gesture: selection.start() });
+if (embedded)
+  picker(surface, report, () => {
+    move++;
+    drop();
+    pointer = exact = null;
+    hint.hidden = true;
+    editor.close();
+    choices.close();
+    selection.clear();
+    askFrame();
+  });
+
+// The end of every gesture that does not come to its own end, whatever stops it.
+function drop() {
+  const start = down;
+  down = null;
+  hint.classList.remove("down");
+  start?.grab?.cancel();
+}
+
+function selectText(params, target) {
+  const draft = target?.rich ? editor.start(target) : null;
+  enqueue({ op: "drag", ...params, gesture: selection.start(), draft });
 }
 
 function report(text = "", warn = false, duration = 3200) {
@@ -78,7 +133,7 @@ function report(text = "", warn = false, duration = 3200) {
   status();
 }
 function status() {
-  const link = exact?.url;
+  const link = embedded && exact?.card ? errors.privateCard : exact?.url;
   const show = notice && (warning || !link);
   $("status").textContent = show ? notice : link || "";
   $("status").classList.toggle("warn", !!(show && warning));
@@ -89,6 +144,10 @@ function activity() {
 }
 function valid() {
   return !!surface.rev && !loading && (thread || !document.hidden);
+}
+// A held image belongs to a different position than the native scroller.
+function canPoint() {
+  return valid() && !surface.holding;
 }
 // A snapshot ref belongs to a particular node. Keep it across idle repaints
 // but disconnect it when the remote target, document or viewport changes.
@@ -123,7 +182,8 @@ function project(scene) {
         editor.close();
         selection.clear();
         move++;
-        keyboard = pointer = exact = down = null;
+        drop();
+        keyboard = focused = pointer = exact = null;
         hint.hidden = true;
         view.focus({ preventScroll: true });
         enqueue({ op: "point", id, x, v, y: scene.y });
@@ -143,16 +203,19 @@ function displayURL(url) {
 }
 function stop(message) {
   project();
+  ask();
   epoch++;
   queue.length = 0;
   surface.clear();
   editor.close();
+  choices.close();
   finder.reset();
   selection.reset();
   $("lookup").disabled = true;
   loading = false;
   $("back").disabled = $("forward").disabled = $("reload").disabled = true;
-  keyboard = pointer = exact = down = null;
+  drop();
+  keyboard = focused = pointer = exact = null;
   report("");
   delete document.body.dataset.ready;
   $("splash").hidden = false;
@@ -167,8 +230,10 @@ function navigate(q) {
   project();
   epoch++;
   editor.close();
+  choices.close();
   queue.length = 0;
-  keyboard = pointer = exact = down = null;
+  drop();
+  keyboard = focused = pointer = exact = null;
   move++;
   loading = true;
   finder.reset();
@@ -190,13 +255,57 @@ function navigate(q) {
   enqueue(q);
 }
 
+function append(list, q) {
+  const previous = list.at(-1);
+  // Rich text and held keys that wait for Firefox travel in one command.
+  if (previous?.op === q.op && previous.id === q.id && previous.rev === q.rev) {
+    if (q.op === "insert" && q.length === undefined && !q.paste && !previous.paste) {
+      if (previous.text.length + q.text.length <= 16000) {
+        previous.text += q.text;
+        return;
+      }
+    } else if (q.op === "key" && q.count && previous.count && previous.key === q.key) {
+      const count = previous.count + q.count;
+      if (!previous.shift === !q.shift && !previous.ctrl === !q.ctrl && count <= 100) {
+        previous.count = count;
+        return;
+      }
+    }
+  }
+  // Edits inside text that has not left this device can travel together.
+  // Never merge across a paste, a focus change or an acknowledged edit.
+  if (
+    q.op === "insert" &&
+    q.length !== undefined &&
+    !q.paste &&
+    previous?.op === "insert" &&
+    !previous.paste &&
+    previous.id === q.id &&
+    previous.rev === q.rev &&
+    previous.start <= q.start
+  ) {
+    const { start, end, length } = previous;
+    const points = [...previous.text];
+    if (start + points.length >= q.end && length - end + start + points.length === q.length) {
+      points.splice(q.start - start, q.end - q.start, q.text);
+      previous.text = points.join("");
+      if (!previous.text && start === end) list.pop();
+      return;
+    }
+  }
+  if (["edit", "wheel", "sync"].includes(q.op) && previous?.op === q.op && previous.id === q.id)
+    list.pop();
+  list.push(q);
+}
 function enqueue(q) {
   if (!interactive && q.op !== "attach") return;
-  const previous = queue.at(-1);
-  if (["edit", "wheel", "sync"].includes(q.op) && previous?.op === q.op && previous.id === q.id)
-    queue.pop();
-  queue.push({ ...q, rev: surface.rev, stamp: scrollStamp });
+  append(queue, { ...q, rev: surface.rev, stamp: scrollStamp, shape: surface.shape });
   pump();
+}
+function cancelEdit(id) {
+  if (editor.el?.remoteId === id && editor.el.confirmed) editor.close();
+  while (queue[0]?.id === id && ["edit", "paste", "insert", "key"].includes(queue[0].op))
+    queue.shift();
 }
 async function pump() {
   if (working) return;
@@ -205,7 +314,7 @@ async function pump() {
     while (queue.length) {
       const { draft, gesture, ...q } = queue.shift();
       if (q.op === "sync" && q.scroll && !(await prepareJump(q))) continue;
-      const result = await perform({ ...q, ...surface.references }, true, draft);
+      const result = await perform({ ...q, ...surface.references, chain: push }, true, draft);
       if (gesture) selection.finish(gesture, result, q.y);
     }
   } finally {
@@ -251,6 +360,38 @@ function schedule(ms = 0) {
     Math.max(0, ms),
   );
 }
+// The host keeps these requests until the page paints. While one reply is on
+// its way the other already waits for the next frame of an animation.
+function listen() {
+  while (
+    push &&
+    listening < (down?.taken ? 4 : 2) &&
+    valid() &&
+    surface.frame &&
+    !scrolling &&
+    !document.hidden
+  ) {
+    listening++;
+    const q = {
+      op: "sync",
+      wait: 8000,
+      chain: true,
+      y: surface.y,
+      rev: surface.rev,
+      stamp: scrollStamp,
+    };
+    perform({ ...q, ...surface.references }, false).then((result) => {
+      listening--;
+      if (result === false) setTimeout(listen, 300);
+      else listen();
+    });
+  }
+}
+// Show what an action changed.
+function follow(ms) {
+  if (push) listen();
+  else askFrame(ms);
+}
 function askFrame(ms = 0) {
   needFrame = now() + ms;
   schedule(ms);
@@ -294,7 +435,15 @@ async function refresh() {
     t = now();
   let q;
   const settled = scrolling && t - quiet >= 52;
-  if ((working || background) && (!scrolling || settled)) return;
+  // Once motion outruns the cache, ask for a complete viewport instead
+  // of queuing strips the gesture will have passed before they arrive.
+  // Keep updating during a long fling even if it never pauses.
+  const behind = scrolling && surface.holding;
+  if (behind && !settled && t < catchUpAt) {
+    schedule(Math.min(catchUpAt - t, 55 - (t - quiet)));
+    return;
+  }
+  if ((working || background) && (!scrolling || settled || behind)) return;
   // Overlap network waits, with one extra request during a fast fling.
   // The host still processes only one capture at a time.
   const needed =
@@ -311,8 +460,9 @@ async function refresh() {
   const overlap =
     scrolling || ($("delay").checked && !loadingPage && !surface.strips.has(needed[0]));
   const slots = (scrolling && surface.speed > 3 ? 3 : overlap ? 2 : 1) - inflight.size;
-  if (settled || (!scrolling && ((needFrame && t >= needFrame) || t >= checkAt))) {
-    q = { op: "sync", scroll: settled, force: !!needFrame };
+  if (settled || behind || (!scrolling && ((needFrame && t >= needFrame) || t >= checkAt))) {
+    q = { op: "sync", scroll: scrolling, force: !!needFrame };
+    catchUpAt = t + 240;
     needFrame = 0;
   } else if (needed.length && slots > 0) {
     for (const top of needed.slice(0, slots)) prefetch(top);
@@ -326,26 +476,103 @@ async function refresh() {
   }
   background = true;
   try {
-    await perform({ y, rev: surface.rev, stamp: scrollStamp, ...surface.references, ...q }, false);
+    await perform(
+      {
+        y,
+        rev: surface.rev,
+        stamp: scrollStamp,
+        chain: push && !q.force,
+        ...surface.references,
+        ...q,
+      },
+      false,
+    );
   } finally {
     background = false;
     schedule(0);
   }
 }
 
+function ask(question) {
+  if (question) {
+    editor.close();
+    choices.close();
+  }
+  // Leaving loads another page. Anything else continues on this one.
+  showQuestion(question, (reply, leaving) => (leaving ? navigate(reply) : enqueue(reply)));
+}
+
+// The application opens the sign-in page. This view only passes on what the
+// remote page shows and asks for. It never sees the values or the answer.
+const wanted = { login: null, passkey: null };
+let told = null;
+function tellSignIn(r) {
+  if (r.boxes) wanted.login = r.login ? { rev: r.rev, ...r.login } : null;
+  else if (!told) return; // Nothing is known before the first full view.
+  wanted.passkey = r.passkey ?? null;
+  const text = JSON.stringify(wanted);
+  if (text === told) return;
+  told = text;
+  signIn(wanted);
+}
+
+// The page takes the size of the view that controls it. A person who drags a
+// window edge gets the old picture scaled until the window rests.
+let resizing, asked;
+function resized() {
+  const { room } = surface;
+  // An on-screen keyboard only covers the page.
+  const keyboard =
+    editor.el &&
+    room.width === asked?.width &&
+    room.height < asked.height &&
+    matchMedia("(pointer: coarse)").matches;
+  $("fit").hidden =
+    !interactive || !surface.pinned || !surface.scene || same(room, { width: W, height: H });
+  if (
+    !interactive ||
+    surface.shape === undefined ||
+    surface.pinned ||
+    keyboard ||
+    same(room, asked)
+  )
+    return;
+  clearTimeout(resizing);
+  resizing = setTimeout(() => {
+    // A question, a list or a file picker stays as it is until the person is done.
+    const busy = !$("question").hidden || !$("upload").hidden || choices.box;
+    if (!valid() || down || busy) return resized();
+    enqueue({ op: "attach" });
+  }, 150);
+}
+const same = (a, b) =>
+  a.width === b?.width &&
+  a.height === b.height &&
+  (b.density === undefined || a.density === b.density);
+window.addEventListener("resize", resized);
+$("fit").onclick = () => enqueue({ op: "attach", fit: true });
+
 async function perform(q, foreground, draft) {
   const gen = epoch;
-  const current = () =>
-    gen === epoch &&
-    (q.op !== "strip" || Math.abs(q.y - (surface.destination ?? surface.y)) <= H * 4);
+  // Skip obsolete work in the queue. Keep strips already on the wire for
+  // a quick reversal, even if the gesture has moved past them.
+  const current = (phase) =>
+    gen === epoch && (phase !== "send" || q.op !== "strip" || surface.priority().includes(q.y));
   let response;
   try {
     if (q.op === "strip" && (await surface.recall(q.y))) return;
     const lag = $("delay").checked;
+    if (q.op === "attach") q.room = asked = surface.room;
     response = await exchange(q, lag, current);
     if (!response) return;
     const { r, images, parts, ms, bytes } = response;
     if (q.op === "attach" || r.reset) reconnects = 0;
+    if (q.op !== "strip") {
+      ask(r.dialog);
+      showPicker(r.picker);
+      if (signIn) tellSignIn(r);
+    }
+    if (r.empty || r.unsized) asked = undefined;
     if (embedded && r.empty) {
       loading = false;
       $("progress").hidden = true;
@@ -358,20 +585,41 @@ async function perform(q, foreground, draft) {
       if (needFrame && !document.hidden) wake();
       return;
     }
-    if (r.reset) {
+    // A resize keeps the document, the open editor and everything typed in it.
+    const reshaped = r.reset && !loading && r.rev === surface.rev && r.shape !== surface.shape;
+    if (reshaped) {
+      inflight.clear();
+      failedStrips.clear();
+      scrolling = false;
+      // Points of the old size mean something else on the new page.
+      drop();
+      exact = lastWheel = null;
+      selection.reset();
+      move++;
+    } else if (r.shape !== surface.shape && !r.reset) {
+      // Pixels from before the resize fit nothing any more.
+      if (q.op === "strip") return;
+      delete r.frame;
+    }
+    if (r.reset && !reshaped) {
       if (!loading && r.frame <= surface.frame) return;
+      pageChanged();
       epoch++;
       inflight.clear();
       queue.length = 0;
       loading = scrolling = false;
+      push = r.push === true;
+      grabs = r.grabs === true;
       needFrame = 0;
       idle = 0;
       editor.close();
+      choices.close();
       finder.reset();
       selection.reset();
       $("lookup").disabled = !interactive;
       move++;
-      keyboard = pointer = down = exact = null;
+      drop();
+      keyboard = focused = pointer = exact = null;
       hint.hidden = true;
       view.style.cursor = "default";
       failedStrips.clear();
@@ -410,9 +658,10 @@ async function perform(q, foreground, draft) {
       const resize = r.height !== surface.height;
       if (!surface.draw(q, r, images, parts)) {
         askFrame();
-        return;
+        if (!draft?.rich) return;
       }
-      if (resize && !r.reset) finder.reflow();
+      if (r.reset) resized();
+      if ((resize && !r.reset) || reshaped) finder.reflow();
       if (!down && selection.current?.text) paintSelection();
       if (r.reset || (q.stamp === scrollStamp && (!scrolling || q.scroll || foreground))) {
         scrolling = false;
@@ -438,11 +687,17 @@ async function perform(q, foreground, draft) {
       if (pointer && !scrolling && !down) {
         exact = r.pointer?.x === pointer.x && r.pointer?.v === pointer.v ? r.pointer : null;
       }
+      const rich = editor.el?.confirmed && editor.el.rich;
+      if (rich && r.rich?.id === editor.el.remoteId) {
+        rich.update(r.rich, !queue.some((a) => a.id === r.rich.id), r.y);
+      } else if (rich) editor.close();
       editor.position();
+      choices.position();
       frameErrors = 0;
       if (!scrolling) {
         project(r);
         highlight();
+        touchAreas(grabs ? r : {});
         if (q.scroll && pointer) hoverSoon(35);
       }
     }
@@ -450,12 +705,31 @@ async function perform(q, foreground, draft) {
       !editor.el &&
       document.activeElement === view &&
       !queue.some((a) => a.op === "point" || a.key === "Tab");
+    if (r.choices && canFocus) choices.open(r.choices);
+    if (["point", "key"].includes(q.op)) focused = r.tabstop || null;
+    const rich = draft?.rich || (r.rich && canFocus && ["point", "drag", "key"].includes(q.op));
+    if (rich && !r.rich) {
+      if (editor.el === draft) editor.close();
+    } else if (rich) {
+      const el = draft || editor.start({ ...r.rich, rich: true });
+      const commands = [];
+      for (const action of el.rich.confirm(r.rich))
+        append(commands, { ...action, rev: q.rev, stamp: q.stamp });
+      queue.unshift(...commands);
+      if (editor.el === el) report("Edycja tekstu");
+    }
     if (q.op === "point") {
-      if (draft) {
-        if (r.focus?.id === q.id && r.focus.multi === (draft.tagName === "TEXTAREA")) {
+      if (draft && !draft.rich) {
+        if (
+          r.focus?.id === q.id &&
+          r.focus.multi === (draft.tagName === "TEXTAREA") &&
+          (r.focus.login || null) === (draft.field.login || null)
+        ) {
           // Send the text before any later click can transfer remote focus.
-          const commands = editor.confirm(draft, r.focus);
-          queue.unshift(...commands.map((action) => ({ ...action, rev: q.rev, stamp: q.stamp })));
+          const commands = [];
+          for (const action of editor.confirm(draft, r.focus))
+            append(commands, { ...action, rev: q.rev, stamp: q.stamp });
+          queue.unshift(...commands);
           if (editor.el === draft) report("Edycja tekstu");
         } else if (editor.el === draft) {
           editor.close();
@@ -464,25 +738,36 @@ async function perform(q, foreground, draft) {
       } else if (r.focus && canFocus && (!thread || r.focus.id === q.id)) {
         editor.open(r.focus);
       }
-      if (!r.frame) askFrame(60);
+      if (!r.frame) follow(60);
     } else if (q.op === "key" && (q.key === "ArrowDown" || q.key === "ArrowUp")) {
       if (r.focus?.id === q.id && !queue.some((a) => a.id === q.id)) editor.update(q.id, r.focus);
-      askFrame();
-    } else if (q.op === "key" && canFocus && !r.reset) {
-      if (r.exited) (q.shift ? $(thread ? "lookup" : "delay") : id).focus();
-      else if (r.focus && q.key === "Tab") editor.open(r.focus);
-      else if (r.tabstop && q.key === "Tab") {
+      if (!r.frame) follow();
+      if (r.tabstop && canFocus) {
         keyboard = r.tabstop;
         highlight();
       }
+    } else if (q.op === "key" && canFocus && !r.reset) {
+      if (r.exited) (q.shift ? $(thread ? "lookup" : "delay") : id).focus();
+      else if (r.focus && q.key === "Tab") editor.open(r.focus);
+      else if (r.tabstop && q.key !== "Enter" && q.key !== " ") {
+        keyboard = r.tabstop;
+        highlight();
+      }
+    } else if (q.op === "insert") {
+      editor.advance(q.id, r);
+      if (r.changed) cancelEdit(q.id);
+      if (!r.frame) follow(q.paste ? 0 : 85);
     } else if (q.op === "edit" || q.op === "paste") {
       if (q.op === "paste") editor.pasted(q, r, queue);
-      askFrame(q.op === "paste" ? 0 : 85);
+      follow(q.op === "paste" ? 0 : 85);
     } else if (q.op === "drag") {
-      askFrame();
+      follow();
       return r;
     } else if (q.op === "wheel" && !queue.some((it) => it.op === "wheel")) lastWheel = null;
-    if (r.frame || q.op === "sync") {
+    if (push) {
+      checkAt = Infinity;
+      listen();
+    } else if (r.frame || q.op === "sync") {
       idle = r.unchanged || !images.length ? Math.min(idle + 1, 5) : 0;
       const wait = r.reset
         ? 65
@@ -491,14 +776,15 @@ async function perform(q, foreground, draft) {
           : [160, 300, 650, 1300, 2600, 4200][idle];
       checkAt = now() + Math.max(wait, now() - lastUser > 4500 ? 1400 : 0);
     }
-    if (q.op === "point" || q.op === "key") {
-      checkAt = Math.min(checkAt, now() + 90);
+    if (["point", "key", "insert"].includes(q.op)) {
+      if (!push) checkAt = Math.min(checkAt, now() + 90);
       if (thread && document.hidden && !r.reset) askFrame(90);
       if (!r.reset && pointer && !editor.el) hoverSoon();
     }
   } catch (e) {
     if (!current()) return;
     const reason = e.message;
+    if (["edit", "paste", "insert", "key"].includes(q.op)) cancelEdit(q.id);
     const disconnected = ["expired", "connection"].includes(reason) || e.name === "TimeoutError";
     if (embedded && disconnected) {
       // The interrupted command may already have run. Only read the live tab.
@@ -536,16 +822,14 @@ async function perform(q, foreground, draft) {
     } else if (!foreground) {
       if (++frameErrors > 4) stop(errors[reason] || errors.render);
       else {
-        checkAt = now() + 360;
+        // The host may already count on the frame that failed here. Only a
+        // forced sync builds on the last one this view has.
+        if (push) askFrame(360);
+        else checkAt = now() + 360;
         scrolling = false;
       }
     } else {
-      if (q.op === "point" && draft && editor.el === draft) editor.close();
-      if (["edit", "paste", "key"].includes(q.op)) {
-        if (editor.el?.remoteId === q.id && editor.el.confirmed) editor.close();
-        while (queue[0]?.id === q.id && ["edit", "paste", "key"].includes(queue[0].op))
-          queue.shift();
-      }
+      if (draft && editor.el === draft) editor.close();
       exact = null;
       report(errors[reason] || errors.render, true);
       askFrame(20);
@@ -554,21 +838,28 @@ async function perform(q, foreground, draft) {
         hoverSoon();
       }
     }
+    return false;
   } finally {
     for (const img of response?.images || []) img.close();
+    response?.release();
   }
 }
 
 function aim() {
-  if (!pointer) return null;
+  if (!pointer || surface.holding) return null;
   const predicted = surface.target(pointer.x, pointer.v);
   if (!exact) return predicted;
   if (exact.blocked || !exact.active) return null;
   if (exact.id === predicted?.id) return predicted;
   const [x, y, w, h] = exact.box || [pointer.x - 3, pointer.v - 3, 6, 6];
-  return { x, y, w, h, id: exact.id, field: exact.field, multi: exact.multi };
+  const { id, field, multi, login, rich } = exact;
+  return { x, y, w, h, id, field, multi, login, rich };
 }
 function highlight() {
+  if (down?.taken) {
+    view.style.cursor = down.cursor;
+    return;
+  }
   let b = aim();
   if (keyboard) {
     const box = surface.scene?.boxes.find((entry) => entry[0] === keyboard.id);
@@ -577,7 +868,13 @@ function highlight() {
       b = { id: keyboard.id, x, y, w, h };
     } else keyboard = null;
   }
-  const cursor = b ? (b.field ? "text" : "pointer") : exact?.cursor === "text" ? "text" : "default";
+  const cursor = b
+    ? b.field || b.rich
+      ? "text"
+      : "pointer"
+    : exact?.cursor === "text"
+      ? "text"
+      : "default";
   view.style.cursor = keyboard ? "default" : cursor;
   hint.hidden = !b || !!down?.drag || editor.el?.remoteId === b?.id;
   if (!hint.hidden) place(hint, b.x, b.y + surface.y, b.w, b.h);
@@ -588,9 +885,9 @@ function hoverSoon(ms = 45) {
   hoverTimer = setTimeout(hover, ms);
 }
 async function hover() {
-  if (!valid() || !pointer || down || scrolling) return;
+  if (!canPoint() || !pointer || down || scrolling) return;
   if (hovering || working) {
-    hoverSoon(50);
+    hoverSoon(push ? 10 : 50);
     return;
   }
   const tick = move,
@@ -606,6 +903,7 @@ async function hover() {
     if (!reply) return;
     exact = reply.r.hit;
     highlight();
+    if (push) return listen();
     checkAt = Math.min(checkAt, now() + 65);
     schedule(65);
   } catch (e) {
@@ -622,24 +920,109 @@ function track(e) {
   pointer = next;
   exact = null;
   highlight();
-  hoverSoon();
+  // Entering a control shows at once. Only movement within one can wait.
+  const id = aim()?.id;
+  hoverSoon(push && id !== hovered ? 0 : undefined);
+  hovered = id;
 }
+// Press the button in the page once the pointer really moves. The page takes
+// the drag, or it selects text as in any browser.
+function startGrab(start) {
+  start.drag = hint.hidden = true;
+  const holds = () => down === start && valid();
+  const show = (r) => {
+    if (r.rects && holds() && start.y === surface.y) paintSelection(r.rects, start.y);
+  };
+  const lost = () => down === start && interrupt();
+  start.grab = new Grab(surface.rev, start, pointer, show, lost);
+  start.grab.answer
+    .then((r) => {
+      if (!holds()) return;
+      if (r.taken) {
+        start.taken = true;
+        start.cursor = { auto: "default", grab: "grabbing" }[r.cursor] || r.cursor;
+        highlight();
+        listen();
+      } else if (start.touch) drop();
+      else {
+        view.style.cursor = "text";
+        show(r);
+      }
+    })
+    .catch((e) => {
+      // The host between this screen and the worker can be older than both.
+      if (e.message === "request") {
+        grabs = false;
+        touchAreas({});
+        if (down === start && !start.touch) {
+          start.grab = null;
+          return previewTo(start);
+        }
+      }
+      if (e.message === "dialog") report(errors.dialog, true);
+      if (down === start) drop();
+    });
+}
+function previewTo(start) {
+  view.style.cursor = "text";
+  previewSelection(
+    surface,
+    start,
+    pointer,
+    () => start === down && start.y === surface.y && valid(),
+  );
+}
+async function finishGrab(start, e) {
+  const gesture = selection.start();
+  const end = surface.location(e);
+  const result = start.grab.end(surface.location(e, true)).catch(() => null);
+  const answer = await start.grab.answer.catch((e) => e);
+  if (answer.message === "request") {
+    const { x, v, y } = start;
+    if (!start.touch)
+      enqueue({ op: "drag", x, v, y, endX: end.x, endY: end.v, gesture, draft: null });
+    return;
+  }
+  const r = await result;
+  selection.finish(gesture, r, start.y, answer.taken);
+  if (!r) return paintSelection();
+  if (down || !valid()) return;
+  focused = r.tabstop || null;
+  if (!editor.el && document.activeElement === view) {
+    if (r.rich) editor.start({ ...r.rich, rich: true }).rich.confirm(r.rich);
+    else if (r.focus) editor.open(r.focus);
+  }
+  hoverSoon(0);
+}
+// A finger that moves the other way scrolls. It must not touch the slider on
+// which it happened to start.
+function begins({ x, v, touch }, to) {
+  const dx = Math.abs(to.x - x),
+    dv = Math.abs(to.v - v);
+  if (touch === "pan-y") return dx > 10 && dx > dv;
+  if (touch === "pan-x") return dv > 10 && dv > dx;
+  return Math.hypot(dx, dv) > (touch ? 10 : 5);
+}
+// One pointer owns a gesture from its press to its end.
+const mine = (e) => down?.by === e.pointerId;
 view.addEventListener("pointermove", (e) => {
-  if (!valid() || e.target === editor.el) return;
+  if (!canPoint() || e.target === editor.el || (down && !mine(e))) return;
   activity();
+  if (down?.grab) {
+    pointer = surface.location(e);
+    // The button can go up where this window does not see it.
+    if (e.buttons & 1) down.grab.move(surface.location(e, true));
+    else lift(e);
+    return;
+  }
   track(e);
-  if (down && Math.hypot(down.x - pointer.x, down.v - pointer.v) > 5) {
+  if (down && begins(down, pointer)) {
+    // The local editor of a field, or the one Firefox shows, selects by itself.
+    if (grabs && !down.drag && !down.target?.field && !down.target?.rich) return startGrab(down);
     down.drag = true;
     hint.hidden = true;
     view.style.cursor = "text";
-    const start = down;
-    if (!start.target?.field)
-      previewSelection(
-        surface,
-        start,
-        pointer,
-        () => start === down && start.y === surface.y && valid(),
-      );
+    if (!down.target?.field) previewTo(down);
   }
 });
 view.addEventListener("pointerleave", () => {
@@ -660,11 +1043,25 @@ view.addEventListener("pointerleave", () => {
   }
 });
 view.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0 || !valid() || e.target === editor.el || e.pointerType === "touch") return;
+  if (down) {
+    // A second finger or a palm. Two fingers do not zoom a page yet.
+    if (!mine(e) && view.hasPointerCapture(down.by)) return;
+    drop();
+  }
+  if (e.button !== 0 || !canPoint() || e.target === editor.el) return;
+  if (e.pointerType === "touch") {
+    // Everywhere else a finger scrolls. A tap arrives as a click.
+    const touch = e.target.style.touchAction;
+    if (!touch) return;
+    track(e);
+    view.setPointerCapture(e.pointerId);
+    down = { ...pointer, y: surface.y, touch, by: e.pointerId };
+    return;
+  }
   activity();
   e.preventDefault();
   editor.close();
-  keyboard = null;
+  keyboard = focused = null;
   selection.clear();
   view.focus({ preventScroll: true });
   view.setPointerCapture(e.pointerId);
@@ -675,56 +1072,97 @@ view.addEventListener("pointerdown", (e) => {
     askFrame();
     return;
   }
-  down = { ...pointer, target, id: target?.id || exact?.id, y: surface.y };
+  down = { ...pointer, target, id: target?.id || exact?.id, y: surface.y, by: e.pointerId };
   move++;
   hint.classList.add("down");
 });
-view.addEventListener("pointercancel", () => {
-  down = null;
+function interrupt() {
+  if (!down) return;
+  drop();
   selection.clear();
-  hint.classList.remove("down");
-});
+}
+view.addEventListener("pointercancel", (e) => mine(e) && interrupt());
+// After an ordinary release there is nothing left to interrupt. A finger first
+// belongs to the area it touched.
+view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && interrupt());
+window.addEventListener("blur", interrupt);
 function activate(start, end) {
-  if (Math.abs(start.y - surface.y) > 0.5) {
+  if (!canPoint() || Math.abs(start.y - surface.y) > 0.5) {
     paintSelection();
     return;
   }
   const { x, v, y, id, target } = start;
   if (start.drag) {
-    selectText({ x, v, y, endX: end.x, endY: end.v });
+    selectText({ x, v, y, endX: end.x, endY: end.v }, target);
   } else if (id) {
-    const draft = target?.field ? editor.start(target) : null;
+    const draft = target?.field || target?.rich ? editor.start(target) : null;
     enqueue({ op: "point", x, v, y, id, draft });
   } else {
-    if (exact?.blocked) report(errors.protected, true);
+    if (exact?.card && embedded) report(errors.privateCard, true);
+    else if (exact?.blocked) {
+      const login = embedded && exact.login;
+      report(login ? label("private") : errors.protected, true);
+    }
     hoverSoon(0);
   }
 }
-view.addEventListener("pointerup", (e) => {
-  if (!down || e.button !== 0) return;
+function lift(e) {
   const start = down;
   down = null;
   hint.classList.remove("down");
-  activate(start, surface.location(e));
+  if (start.grab) {
+    touched = 0; // The click after a drag is no tap.
+    finishGrab(start, e);
+  } else if (!start.touch) activate(start, surface.location(e));
+}
+view.addEventListener("pointerup", (e) => {
+  if (mine(e) && e.button === 0) lift(e);
+});
+// A held finger has no menu here yet, and it must not press what lies under it.
+const HOLD_MS = 500;
+// When the last touch began, or 0 after a mouse. WebKit on iOS calls the click of a tap a mouse's.
+let touched = 0;
+view.addEventListener("pointerdown", (e) => {
+  touched = e.pointerType === "touch" ? e.timeStamp : 0;
+});
+view.addEventListener("contextmenu", (e) => {
+  if (e.target !== editor.el) e.preventDefault();
 });
 view.addEventListener("click", (e) => {
-  if (!valid() || e.pointerType !== "touch" || e.target === editor.el) return;
+  if (!canPoint() || !touched || down || e.target === editor.el) return;
   track(e);
   const target = aim();
+  if (!target?.field && e.timeStamp - touched > HOLD_MS) return;
+  // A tap does not always focus the page, and only a focused one opens its lists.
+  if (!target?.field) view.focus({ preventScroll: true });
   if (target) activate({ ...pointer, target, id: target.id, y: surface.y }, pointer);
+  else void explain();
 });
+// Without a pointer to hover with, a tap is the only way to learn why a field stays closed.
+async function explain() {
+  const tick = move;
+  const q = { op: "hover", rev: surface.rev, y: surface.y, ...pointer };
+  const reply = await exchange(q, false, () => tick === move).catch(() => null);
+  const hit = reply?.r.hit;
+  if (hit?.blocked && (hit.card || hit.login)) report(label("private"), true);
+}
 view.addEventListener("dblclick", (e) => {
-  if (!valid() || e.button !== 0 || e.target === editor.el || e.pointerType === "touch") return;
+  if (!canPoint() || e.button !== 0 || e.target === editor.el || touched) return;
   const { x, v } = surface.location(e);
-  if (surface.target(x, v) || exact?.active || exact?.blocked) return;
+  const target = surface.target(x, v);
+  const rich = target?.rich || exact?.rich;
+  if (!rich && (target || exact?.active || exact?.blocked)) return;
   e.preventDefault();
   selection.clear();
-  selectText({ x, v, y: surface.y, word: true });
+  selectText(
+    { x, v, y: surface.y, word: true },
+    rich && (target?.rich ? target : { ...exact, x, y: v }),
+  );
 });
 view.addEventListener(
   "wheel",
   (e) => {
-    if (!valid() || e.ctrlKey || e.target === editor.el || !e.deltaY) return;
+    if (!canPoint() || e.ctrlKey || e.target === editor.el || !e.deltaY) return;
     activity();
     const p = surface.location(e);
     const inner = surface.target(p.x, p.v, true);
@@ -747,6 +1185,7 @@ view.addEventListener(
     activity();
     move++;
     scrollStamp++;
+    if (!scrolling) catchUpAt = now() + 240;
     scrolling = true;
     project();
     quiet = now();
@@ -764,19 +1203,29 @@ view.addEventListener("blur", () => {
 });
 view.addEventListener("keydown", (e) => {
   activity();
+  const key = e.target === view && focused?.keys && !focused.list && valid() && pageKey(e);
+  if (key && !["Tab", "Enter", "Escape"].includes(key.key)) {
+    e.preventDefault();
+    enqueue({ op: "key", id: focused.id, ...key, count: 1 });
+    return;
+  }
   if (e.target !== view || e.metaKey || e.ctrlKey || e.altKey || !valid()) return;
   if (e.key === "Tab") {
     // At the start of the view Shift+Tab returns to the local toolbar.
     if (e.shiftKey && !keyboard) return;
     e.preventDefault();
     move++;
-    keyboard = pointer = exact = null;
+    keyboard = focused = pointer = exact = null;
     hint.hidden = true;
     selection.clear();
     enqueue({ op: "key", key: "Tab", shift: e.shiftKey });
-  } else if (keyboard && (e.key === "Enter" || (e.key === " " && keyboard.space))) {
+  } else if (focused?.list && ["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) {
+    // Space is the key that opens a list in Firefox on Linux.
     e.preventDefault();
-    if (!e.repeat) enqueue({ op: "key", key: e.key, id: keyboard.id });
+    if (!e.repeat) enqueue({ op: "key", key: " ", id: focused.id });
+  } else if (focused && (e.key === "Enter" || (e.key === " " && focused.space))) {
+    e.preventDefault();
+    if (!e.repeat) enqueue({ op: "key", key: e.key, id: focused.id });
   } else if (!e.shiftKey && ["Home", "End"].includes(e.key)) {
     e.preventDefault();
     enqueue({
@@ -787,12 +1236,17 @@ view.addEventListener("keydown", (e) => {
     });
   }
   if (e.key === "Escape" && finder.box.hidden) {
-    keyboard = null;
+    keyboard = focused = null;
     selection.clear();
     enqueue({ op: "escape" });
     hint.hidden = true;
   }
 });
+acceptFiles(
+  (e) => (canPoint() ? { rev: surface.rev, y: surface.y, ...surface.location(e) } : null),
+  report,
+  askFrame,
+);
 function wake() {
   if (document.hidden) return;
   activity();
@@ -807,6 +1261,7 @@ let trimTimer;
 document.addEventListener("visibilitychange", () => {
   clearTimeout(trimTimer);
   if (document.hidden) {
+    drop();
     trimTimer = setTimeout(() => surface.trim(), 3000);
   } else {
     if (empty) return wake();

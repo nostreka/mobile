@@ -5,13 +5,20 @@ export type GeckoFrameCommand =
       readonly type: "remote-tabs-command";
       readonly command: Extract<PreviewStreamInput, { type: "navigate" | "reload" | "history" }>;
     }
-  | { readonly type: "remote-tabs-labels"; readonly page: string; readonly field: string };
+  | {
+      readonly type: "remote-tabs-labels";
+      readonly page: string;
+      readonly texts: Readonly<Record<string, string>>;
+    };
 
 export interface GeckoFrameState {
   readonly type: "remote-tabs-state";
-  readonly phase: "loading" | "ready" | "empty" | "failed";
+  /** "private" while another of the owner's devices hides the page. */
+  readonly phase: "loading" | "ready" | "empty" | "failed" | "private";
   /** Firefox turned the last action down, for example because its target moved. */
   readonly refused: boolean;
+  /** Why, when the person can do something about it. */
+  readonly detail?: string;
 }
 
 const ACK = JSON.stringify({ type: "ack" });
@@ -25,7 +32,11 @@ const MAX_PATCH_BYTES = 32 * 1024 * 1024;
 export function createGeckoPane(options: {
   readonly container: HTMLElement;
   readonly viewer: string;
-  readonly labels: { readonly page: string; readonly pageInput: string };
+  readonly labels: {
+    readonly page: string;
+    readonly pageInput: string;
+    readonly viewer: Readonly<Record<string, string>>;
+  };
   readonly interactive: boolean;
   readonly send: (data: string) => void;
   readonly onState: (state: GeckoFrameState) => void;
@@ -34,6 +45,8 @@ export function createGeckoPane(options: {
   let frame: HTMLIFrameElement | null = null;
   let port: MessagePort | null = null;
   let grant = "";
+  // Browser runs a command only under the grant that the person saw when giving it.
+  let epoch: number | undefined;
   let phase: GeckoFrameState["phase"] = "loading";
   let repeated = false;
   let sequence = 0;
@@ -53,6 +66,7 @@ export function createGeckoPane(options: {
   // The frame belongs to one grant: a change of control replaces it, so nothing queued under the
   // old one can run or paint under the next.
   const attach = (interactive: boolean) => {
+    const shown = epoch;
     const next = document.createElement("iframe");
     next.setAttribute("sandbox", "allow-scripts");
     next.title = options.labels.page;
@@ -83,13 +97,13 @@ export function createGeckoPane(options: {
         }
         // Numbers stay unique for the whole stream, so a late patch never reaches a new frame.
         pending.set(++sequence, id);
-        options.send(JSON.stringify({ type: "gecko", id: sequence, command }));
+        options.send(JSON.stringify({ type: "gecko", id: sequence, epoch: shown, command }));
       });
       own.start();
       const labels: GeckoFrameCommand = {
         type: "remote-tabs-labels",
         page: options.labels.page,
-        field: options.labels.pageInput,
+        texts: { ...options.labels.viewer, field: options.labels.pageInput },
       };
       next.contentWindow?.postMessage(labels, "*");
       next.contentWindow?.postMessage({ type: "remote-tabs", interactive }, "*", [channel.port2]);
@@ -137,7 +151,7 @@ export function createGeckoPane(options: {
 
   return {
     get active() {
-      return frame !== null;
+      return frame !== null || phase === "private";
     },
     /** True when the message was the viewer's own and the stream client must not see it. */
     receive(data: string | ArrayBuffer): boolean {
@@ -154,6 +168,7 @@ export function createGeckoPane(options: {
       }
       if (message.type === "control") {
         if (message.renderer !== "gecko-v1") return false;
+        epoch = message.remoteBrowser === true ? (message.epoch as number) : undefined;
         const next = JSON.stringify([
           message.generation,
           message.private,
@@ -162,7 +177,17 @@ export function createGeckoPane(options: {
         ]);
         // The host repeats an unchanged grant once a private sign-in has really ended. A frame
         // refused before that asks again.
-        if (next !== grant || phase === "failed") replace(next);
+        if (
+          message.remoteBrowser === true &&
+          message.private === true &&
+          message.controller !== "you"
+        ) {
+          // Browser refuses every request of this viewer, so there is nothing to load.
+          detach();
+          grant = next;
+          phase = "private";
+          options.onState({ type: "remote-tabs-state", phase, refused: false });
+        } else if (next !== grant || phase === "failed") replace(next);
         else if (phase === "loading") repeated = true;
         return false;
       }
