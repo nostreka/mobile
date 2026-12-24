@@ -1,4 +1,6 @@
+import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
 import type { OrchestrationMessageContext } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 import { nostrekaTetClient } from "./tetClient";
 
@@ -21,6 +23,17 @@ export function withSpaceGuidance(
 export const NO_TET_ACCESS = msg(
   "This device no longer has access to Tet, which keeps this thread in its Space. Add access to write here.",
 );
+
+export class TetAccessError extends Schema.TaggedError<TetAccessError>()("TetAccessError", {}) {
+  override get message(): string {
+    return markedTextEnglish(this.i18nMessage);
+  }
+  get i18nMessage(): MarkedText {
+    return [NO_TET_ACCESS];
+  }
+}
+
+export const isTetAccessError = Schema.is(TetAccessError);
 
 /** Why a thread that carries on another one did not start: nobody confirmed its Space. */
 export const NO_TET_ANSWER = msg(

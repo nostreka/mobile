@@ -5,6 +5,7 @@ import {
   MessageId,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -118,7 +119,13 @@ vi.mock("./threads", async () => {
     },
     environmentThreadShells: {
       threadShellsAtom: state.threadShells,
-      threadShellAtom: () => Atom.make(null),
+      threadShellAtom: (ref: { readonly threadId: string }) =>
+        Atom.make(
+          (get) =>
+            get(state.threadShells).find(
+              (shell) => (shell as { readonly id: string }).id === ref.threadId,
+            ) ?? null,
+        ),
     },
     threadFamilies: {
       mount: state.familyMount,
@@ -204,7 +211,10 @@ import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./
 const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueuedMessageIdsAtom));
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
 import { workspaceConnections } from "./workspace";
+import { retryTurn } from "@t3tools/client-runtime/state/own-messages";
+import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { nostrekaTetClient, type TetSpace } from "../nostreka/tetClient";
+import { bySpaceRules, forkPlace } from "../nostreka/threadPlace";
 import { mergeComposerDraftContent, updateComposerDraftSettings } from "./use-composer-drafts";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
@@ -417,6 +427,97 @@ describe("queued PR checkout", () => {
 });
 afterEach(() => {
   state.cleanups.splice(0).forEach((cleanup) => cleanup());
+});
+
+describe("turns that leave outside the queue", () => {
+  const secondary = EnvironmentId.make("secondary");
+  type Rules = ReturnType<typeof nostrekaTetClient.messageRules>;
+  function rulesOf(rules: Record<string, Rules>) {
+    const asked = vi
+      .spyOn(nostrekaTetClient, "messageRules")
+      .mockImplementation(({ threadId }) => rules[threadId] ?? "open");
+    state.cleanups.push(() => asked.mockRestore());
+    return rules;
+  }
+  const command = () => vi.fn(async (_request: unknown) => AsyncResult.success(undefined));
+  const thread = {
+    environmentId: secondary,
+    id: ThreadId.make("thread"),
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+  } as const;
+  const closed = { context: { records: [], excludePersonalGuidance: true } };
+
+  it("tries again by the rules after the permissions are saved", async () => {
+    const rules = rulesOf({ thread: "open" });
+    const startTurn = command();
+    await retryTurn({
+      environmentId: secondary,
+      thread,
+      target: { attempt: "attempt", message: { text: "Again", attachments: [] } } as never,
+      context: undefined,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+      runtimeMode: "full-access",
+      createdAt: "2026-09-05T00:00:00.000Z",
+      setRuntimeMode: async () => {
+        rules.thread = "closed";
+        return AsyncResult.success(undefined);
+      },
+      startTurn: bySpaceRules(startTurn),
+    });
+    expect(startTurn.mock.lastCall?.[0]).toMatchObject({ input: { message: closed } });
+  });
+
+  it("resumes neither a run nor a held queue of a thread that takes no messages", async () => {
+    rulesOf({ thread: "refused" });
+    for (const resumableRunId of [RunId.make("run"), null]) {
+      const startTurn = command();
+      const resumeQueue = command();
+      const result = await resumeThread({
+        thread,
+        resumableRunId,
+        queueHeld: true,
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        modelSelection: null,
+        messageId: MessageId.make("resumed"),
+        createdAt: "2026-09-05T00:00:00.000Z",
+        setRuntimeMode: command(),
+        setInteractionMode: command(),
+        startTurn: bySpaceRules(startTurn),
+        resumeQueue: bySpaceRules(resumeQueue),
+      });
+      expect(startTurn).not.toHaveBeenCalled();
+      expect(resumeQueue).not.toHaveBeenCalled();
+      expect(AsyncResult.isFailure(result) && Cause.squash(result.cause)).toMatchObject({
+        message: expect.stringContaining("no longer has access to Tet"),
+      });
+    }
+  });
+
+  it("starts a thread over by the rules of the new one", async () => {
+    const rules = rulesOf({ fresh: "closed" });
+    const startTurn = command();
+    const start = () =>
+      bySpaceRules(startTurn)({
+        environmentId: secondary,
+        input: { threadId: ThreadId.make("fresh"), message: {} },
+      });
+    await start();
+    expect(startTurn.mock.lastCall?.[0]).toMatchObject({ input: { message: closed } });
+    rules.fresh = "refused";
+    await start();
+    expect(startTurn).toHaveBeenCalledOnce();
+  });
+
+  it("puts a fork where the thread on screen is, not where an inherited reply came from", () => {
+    const place = forkPlace({
+      environmentId: secondary,
+      threadId: ThreadId.make("private-fork"),
+      projectedItem: { sourceThreadId: ThreadId.make("personal-origin") },
+    });
+    expect(place).toEqual({ environmentId: "secondary", threadId: "private-fork" });
+  });
 });
 
 describe("queued task operation access", () => {

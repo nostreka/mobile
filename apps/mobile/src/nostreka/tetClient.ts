@@ -1859,8 +1859,7 @@ export class NostrekaTetClient {
       throw error;
     }
     // Confirmed, so its rules hold now and not only from the next catalog on.
-    if (generation === this.#generation && home === this.#home())
-      this.#place(ref, to);
+    if (generation === this.#generation && home === this.#home()) this.#place(ref, to);
     // Lists hide a private Space's titles by the catalog, so it must follow at once.
     await this.refreshCatalog().catch(lost);
   }

@@ -12,8 +12,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { MessageId, ScopedThreadRef } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -29,8 +27,7 @@ import {
 } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { NO_TET_ACCESS, withSpaceGuidance } from "../../nostreka/spaceGuidance";
-import { placedThread, refusesThread } from "../../nostreka/threadPlace";
+import { bySpaceRules } from "../../nostreka/threadPlace";
 import { useThreadAccess } from "../../nostreka/useReading";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
@@ -123,28 +120,20 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       Dialog.alert(gt`Could not send the message again`, denial);
       return;
     }
-    const refuse = () => Dialog.alert(gt`Could not send the message again`, m(NO_TET_ACCESS));
-    if (refusesThread(thread)) return refuse();
-    const last = { refused: false };
     setBusy(true);
     void Haptics.selectionAsync();
     const result = await retryTurn({
       environmentId,
       thread: projection.thread,
       target,
-      context: withSpaceGuidance(placedThread(thread), target.message.context),
+      context: target.message.context,
       modelSelection: withImplicitFastModeSelection(modelSelection, config?.providers ?? []),
       runtimeMode,
       createdAt: new Date().toISOString(),
       setRuntimeMode,
-      // Access to Tet can end while the permissions are saved.
-      startTurn: async (request) => {
-        last.refused = refusesThread(thread);
-        return last.refused ? AsyncResult.failure(Cause.interrupt()) : startTurn(request);
-      },
+      startTurn: bySpaceRules(startTurn),
     });
     setBusy(false);
-    if (last.refused) return refuse();
     if (result._tag === "Success") onSent();
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);

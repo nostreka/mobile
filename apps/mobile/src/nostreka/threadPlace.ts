@@ -1,8 +1,18 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { isListedThreadLineage, ThreadId } from "@t3tools/contracts";
+import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import {
+  isListedThreadLineage,
+  ThreadId,
+  type EnvironmentId,
+  type OrchestrationMessageContext,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+
+import { AsyncResult } from "effect/reactivity";
 
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentThreadShells } from "../state/threads";
+import { TetAccessError, withSpaceGuidance } from "./spaceGuidance";
 import { nostrekaTetClient, type TetThreadRef } from "./tetClient";
 
 type Placed = Pick<EnvironmentThreadShell, "environmentId" | "id" | "lineage" | "delegatedFrom">;
@@ -26,6 +36,52 @@ export function placedThread(thread: Placed) {
     current = shell;
   }
 }
+
+/** `placedThread` for a thread known by its ID. A new or archived one has no shell here. */
+export function placeOf(ref: ScopedThreadRef): TetThreadRef {
+  const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+  return shell ? placedThread(shell) : ref;
+}
+
+/** A fork goes where the thread on screen is, although its reply may be inherited from another. */
+export const forkPlace = ({
+  environmentId,
+  threadId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly projectedItem: { readonly sourceThreadId: ThreadId };
+}) => placeOf({ environmentId, threadId });
+
+type Leaving = {
+  readonly environmentId: EnvironmentId;
+  readonly input: {
+    readonly threadId: ThreadId;
+    readonly message?: { readonly context?: OrchestrationMessageContext | undefined };
+  };
+};
+
+/**
+ * A command that makes a thread work, run by the rules its Space has at that moment. They can change
+ * during any wait before it, so callers need not ask on their own.
+ */
+export const bySpaceRules =
+  <Request extends Leaving, A, E>(
+    command: (request: Request) => Promise<AtomCommandResult<A, E>>,
+  ) =>
+  async (request: Request): Promise<AtomCommandResult<A, E | TetAccessError>> => {
+    const { environmentId, input } = request;
+    const place = placeOf({ environmentId, threadId: input.threadId });
+    if (nostrekaTetClient.messageRules(place) === "refused")
+      return AsyncResult.fail(new TetAccessError());
+    if (!input.message) return command(request);
+    const context = withSpaceGuidance(place, input.message.context);
+    return command(
+      context
+        ? { ...request, input: { ...input, message: { ...input.message, context } } }
+        : request,
+    );
+  };
 
 /** Whether a thread takes no messages, since access to the Tet that had it in a closed Space ended. */
 export function refusesThread(thread: Placed) {

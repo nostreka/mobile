@@ -787,10 +787,7 @@ export function useThreadComposerState(input: {
                   sideChatCommand.prompt,
                   prepared.attachments.length > 0,
                 ),
-                withSpaceGuidance(
-                  placedThread(thread),
-                  uploadedComposerContext(draft.context, attachments, prepared.attachments),
-                ),
+                uploadedComposerContext(draft.context, attachments, prepared.attachments),
               ),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed(

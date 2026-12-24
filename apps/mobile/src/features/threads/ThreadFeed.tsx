@@ -412,7 +412,7 @@ import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import { nostrekaTetClient } from "../../nostreka/tetClient";
 import { NO_TET_ACCESS, NO_TET_ANSWER } from "../../nostreka/spaceGuidance";
-import { continuationId, placedThread } from "../../nostreka/threadPlace";
+import { continuationId, forkPlace } from "../../nostreka/threadPlace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   environmentThreadDetails,
@@ -623,6 +623,7 @@ function AssistantForkButton(props: {
   readonly iconColor: ColorValue;
   readonly buttonSize: number;
   readonly iconSize: number;
+  readonly threadId: ThreadId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly sourceTitle: string;
 }) {
@@ -650,16 +651,7 @@ function AssistantForkButton(props: {
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
       onPress={async () => {
-        const { sourceThreadId } = props.projectedItem;
-        const source = appAtomRegistry.get(
-          environmentThreadShells.threadShellAtom(
-            scopeThreadRef(props.environmentId, sourceThreadId),
-          ),
-        );
-        // An archived source is not among the threads here, but the home still knows its place.
-        const place = source
-          ? placedThread(source)
-          : { environmentId: props.environmentId, threadId: sourceThreadId };
+        const place = forkPlace(props);
         if (nostrekaTetClient.messageRules(place) === "refused") {
           Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ACCESS));
           return;
@@ -2299,6 +2291,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           {message.projectedItem ? (
             <AssistantForkButton
               environmentId={props.environmentId}
+              threadId={props.threadId}
               iconColor={iconSubtleColor}
               buttonSize={props.replyActionSize.button}
               iconSize={props.replyActionSize.icon}
