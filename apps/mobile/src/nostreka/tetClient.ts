@@ -1030,9 +1030,10 @@ export class NostrekaTetClient {
     const { catalog, isolatedThreads } = this.getSnapshot();
     const isIn = (threads: ReadonlyArray<TetThreadRef>) =>
       isTetContactThreadIn(threads, thread.environmentId, thread.threadId);
-    const closed = isIn(isolatedThreads);
-    if (this.#accessEnded && (closed || Object.values(this.#closedThreads).some(isIn)))
-      return "refused";
+    const remembered = Object.values(this.#closedThreads).some(isIn);
+    // Signed in again, the home has yet to say where its threads are.
+    const closed = isIn(isolatedThreads) || (remembered && !this.#placesKnown);
+    if (this.#accessEnded && (closed || remembered)) return "refused";
     if (meant !== "personal") {
       if (!catalog) return this.#accessEnded ? "refused" : "waiting";
       const space = catalog.spaces.find(({ id }) => id === meant);
@@ -2084,7 +2085,10 @@ export class NostrekaTetClient {
     if (Object.keys({ ...patch, ...changed }).length || !current.contactThreadsReady)
       this.#update({ ...patch, ...changed, contactThreadsReady: true });
     const home = this.#home();
-    if (home) this.#closedThreads = { ...this.#closedThreads, [home]: next.isolatedThreads };
+    // Without places from this home, what it last said stands.
+    const before = (!this.#placesKnown && home && this.#closedThreads[home]) || [];
+    const added = next.isolatedThreads.filter((ref) => !before.some((at) => isSameThread(at, ref)));
+    if (home) this.#closedThreads = { ...this.#closedThreads, [home]: [...before, ...added] };
     this.#saveThreads();
   }
 
@@ -2124,7 +2128,8 @@ export class NostrekaTetClient {
     this.#catalogRun?.abort();
     this.#catalogRun = null;
     this.#stopFollow?.();
-    this.#update({
+    const empty: NostrekaTetSnapshot = {
+      ...this.#snapshot,
       grant: "none",
       catalog: null,
       contactThreads: [],
@@ -2134,7 +2139,9 @@ export class NostrekaTetClient {
       isolatedThreads: [],
       contactThreadsReady: this.#threadsRead,
       contact: IDLE_CONTACT,
-    });
+    };
+    // The session says so again on every change, and nothing needs to render for that.
+    if (JSON.stringify(empty) !== JSON.stringify(this.#snapshot)) this.#update(empty);
     this.#saveThreads();
   }
 

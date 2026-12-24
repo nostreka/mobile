@@ -1036,6 +1036,27 @@ describe("NostrekaTetClient", () => {
       expect(client.messageRules(thread)).not.toBe("refused");
     });
 
+    it("keeps a closed thread closed after signing in again, until the home has spoken", async () => {
+      const { client, session, tet, learn } = await placed("closed");
+      session.emit({ phase: "signed-out", tetGrant: null });
+      session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, online: false } });
+      expect(client.messageRules(thread)).toBe("closed");
+      const sent = client.sendTet({
+        commandId: "8b0c2f59-3f43-4b0e-9f43-5b2a2f7e9a10",
+        text: "Hi",
+      });
+      (await tet.next()).answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+      await sent;
+      expect(client.isTetContactThread(HOME, "tet-thread")).toBe(true);
+      expect(client.messageRules(thread)).toBe("closed");
+      session.emit({ tetGrant: null });
+      expect(client.messageRules(thread)).toBe("refused");
+
+      session.emit({ tetGrant: { ...TET_GRANT, online: false } });
+      await learn("open");
+      expect(client.messageRules(thread)).toBe("open");
+    });
+
     it("treats a thread with an unknown place as closed and private, also after a restart", async () => {
       const { client, session, start, tet, learn } = await placed("open");
       expect(client.messageRules(thread)).toBe("open");
