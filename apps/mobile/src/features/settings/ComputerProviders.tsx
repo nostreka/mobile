@@ -1,4 +1,4 @@
-import { StackActions, useNavigation } from "@react-navigation/native";
+import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import { ProviderReading } from "./ProviderReading";
 import type {
   AcpRegistrySearchAgent,
@@ -14,10 +14,13 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ListActionRow as Action } from "../../components/ui/ListActionRow";
 import { Progress } from "../../components/ui/Progress";
 import * as Dialog from "../../components/ui/Dialog";
+import { isAppActive, subscribeAppActive } from "../../lib/appState";
 import type { ComputerManagement, ManagedProvider } from "../../nostreka/computerManagement";
 import {
   createProviderAccount,
+  followRegistrySignIn,
   linkDeadline,
+  pollProviderProgress,
   providerForAuth,
   registryLinkState,
   type RegistryLink,
@@ -72,12 +75,18 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
       ? gt({ context: "provider status" })`Ready`
       : gt({ context: "provider status" })`Needs attention`;
   }
-  const query = useComputerRead(panel, async () => {
+  const follow = useRef<ReturnType<typeof followRegistrySignIn> | undefined>(undefined);
+  const query = useComputerRead(panel, async (signal) => {
+    const check = follow.current;
+    const until = Math.min(check?.until ?? 0, panel.criticalUntil);
+    const refresh = check && Date.now() < until && check.refresh();
     const [providers, settings] = await Promise.all([
-      panel.request("listProviders", {}),
+      panel.request("listProviders", refresh ? { refresh } : {}),
       panel.request("getHostSettings"),
     ]);
-    return { providers, settings };
+    const waiting = check && check.waiting(providers) && Date.now() < until;
+    if (!signal.aborted && !waiting && follow.current === check) follow.current = undefined;
+    return { providers, settings, followUntil: waiting ? until : undefined };
   });
   const limits = useComputerRead(
     panel.supports("getUsageLimits") ? panel : undefined,
@@ -102,16 +111,26 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
       .request("server.updateProvider", { provider: driver, instanceId })
       .finally(() => setUpdates((count) => count - 1));
   };
-  const pollUpdates = (updates > 0 || query.data?.providers.some(updating)) && !login && !action;
+  const focused = useIsFocused();
+  const pollUpdates = updates > 0 || !!query.data?.providers.some(updating);
+  const followUntil = query.data?.followUntil;
   const refreshProviders = useEffectEvent(() => {
-    if (!query.refreshing) query.reload();
+    if (!query.refreshing && panel.active && isAppActive()) query.reload();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- update status is only available in provider snapshots
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- updates and browser sign-ins are published through provider snapshots
   useEffect(() => {
-    if (!pollUpdates) return;
-    const timer = setInterval(() => refreshProviders(), 1500);
-    return () => clearInterval(timer);
-  }, [pollUpdates]);
+    if (!focused || login || action) return;
+    const stop = pollProviderProgress(panel, pollUpdates, followUntil, () => refreshProviders());
+    const unsubscribe = followUntil
+      ? subscribeAppActive(() => {
+          if (Date.now() < followUntil) refreshProviders();
+        })
+      : undefined;
+    return () => {
+      stop?.();
+      unsubscribe?.();
+    };
+  }, [focused, login, action, panel, pollUpdates, followUntil]);
   useSignInInterruption(panel, !!login || !!action, onInterrupted);
   const closeAction = (row: ManagedProvider, outcome: "expired" | "cancelled") => {
     setAction(undefined);
@@ -167,6 +186,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
           if (client.active) Dialog.alert(gt`Something went wrong`);
         });
       } else {
+        follow.current = undefined;
         setLastLink(undefined);
         if (fresh.auth.action) setAction(fresh);
         else setLogin(fresh);
@@ -200,6 +220,9 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
                 instanceId: action.instanceId,
                 elicitationId,
               });
+              if (result.accepted) {
+                follow.current = followRegistrySignIn(action.instanceId, elicitationId);
+              }
               setLastLink({
                 instanceId: action.instanceId,
                 elicitationId,

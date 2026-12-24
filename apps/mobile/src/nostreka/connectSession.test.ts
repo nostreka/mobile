@@ -29,7 +29,13 @@ import {
   type SecureProfileStore,
 } from "./connectSession";
 import { ComputerManagement } from "./computerManagement";
-import { createProviderAccount, providerForAuth, registryLinkState } from "./providerAccounts";
+import {
+  createProviderAccount,
+  followRegistrySignIn,
+  pollProviderProgress,
+  providerForAuth,
+  registryLinkState,
+} from "./providerAccounts";
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
 import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
@@ -641,15 +647,64 @@ it("does not expire an accepted browser handoff while waiting or after an unknow
   const panel = await providerPanel(() =>
     [false, true].map((canLogout) => ({
       instanceId: last.instanceId,
+      enabled: true,
       driver: "acpRegistry",
       auth: { status: "unknown", canAuthenticate: false, canLogout },
     })),
   );
   const [waiting, signedIn] = await panel.request("listProviders", {});
+  const check = followRegistrySignIn(last.instanceId, last.elicitationId);
+  expect(check.waiting([waiting!])).toBe(true);
+  expect(check.waiting([signedIn!])).toBe(false);
   expect(registryLinkState(waiting!, last)).toEqual({});
   expect(registryLinkState(signedIn!, last)).toEqual({});
   expect(registryLinkState(waiting!, { ...last, outcome: "cancelled" }).problem).toBeUndefined();
   panel.close();
+});
+
+it("recovers an abandoned registry sign-in and stops checking on leaving the page", async () => {
+  vi.useFakeTimers({ now: 0 });
+  try {
+    const last = { instanceId: "agent", elicitationId: "first", outcome: "accepted" } as const;
+    let probes = 0;
+    const panel = await providerPanel((_, input) => {
+      if (input.refresh) probes++;
+      return [
+        {
+          instanceId: last.instanceId,
+          driver: "acpRegistry",
+          enabled: true,
+          auth: {
+            status: "unknown",
+            canAuthenticate: false,
+            canLogout: false,
+            action: probes ? { elicitationId: "next", url: "https://example.org/" } : undefined,
+          },
+        },
+      ];
+    });
+    const check = followRegistrySignIn(last.instanceId, last.elicitationId);
+    let rows = await panel.request("listProviders", {});
+    const reload = async () => {
+      rows = await panel.request("listProviders", { refresh: check.refresh() });
+    };
+    const read = vi.fn();
+    const leave = pollProviderProgress(panel, false, check.until, read);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(read).toHaveBeenCalledOnce();
+    leave?.();
+    const stop = pollProviderProgress(panel, false, check.until, () => void reload());
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(read).toHaveBeenCalledOnce();
+    expect(probes).toBe(1);
+    expect(rows[0]?.auth.action?.elicitationId).toBe("next");
+    expect(registryLinkState(rows[0]!, last).problem).toBeUndefined();
+    expect(check.waiting(rows)).toBe(false);
+    stop?.();
+    panel.close();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("offers a replacement ACP link only on retry, still checking the original account", async () => {

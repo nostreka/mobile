@@ -23,6 +23,49 @@ export function registryLinkState(row: ManagedProvider, last?: RegistryLink) {
   return { deadline: linkDeadline(row) };
 }
 
+// The host publishes the result asynchronously. A probe that times out can leave
+// the cached snapshot without a replacement link until a fresh check is requested.
+export function followRegistrySignIn(instanceId: string, elicitationId: string) {
+  const started = Date.now();
+  let refreshed = false;
+  return {
+    until: started + 90_000,
+    refresh() {
+      if (refreshed || Date.now() < started + 60_000) return false;
+      refreshed = true;
+      return true;
+    },
+    waiting(rows: ManagedProvider[]) {
+      const row = rows.find((p) => p.instanceId === instanceId);
+      if (!row?.enabled || row.driver !== "acpRegistry" || row.applicationOnly) return false;
+      const { action, status, canAuthenticate, canLogout } = row.auth;
+      if (status === "authenticated" || canLogout) return false;
+      return action ? action.elicitationId === elicitationId : !canAuthenticate;
+    },
+  };
+}
+
+export function pollProviderProgress(
+  panel: ComputerManagement,
+  updating: boolean,
+  followUntil: number | undefined,
+  reload: () => void,
+) {
+  if (!updating && !followUntil) return;
+  const until = updating ? Infinity : (followUntil ?? 0);
+  const timer = setInterval(
+    () => {
+      if (!panel.active || Date.now() >= until) {
+        clearInterval(timer);
+        return;
+      }
+      reload();
+    },
+    updating ? 1500 : 4000,
+  );
+  return () => clearInterval(timer);
+}
+
 export async function providerForAuth(
   panel: ComputerManagement,
   row: ManagedProvider,
