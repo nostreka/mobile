@@ -16808,9 +16808,6 @@
   "6e109210f54cbee7": "Brak odczytu",
   "4b8560b4d78dbb4a": ["Zostało ", ["remaining"], "%"],
   "b8e5660e06e9dc86": ["Odnowienie ", ["time"]],
-  "27df1d1a6d8946dc": "Minimum w hubie",
-  "fc28bf3f28e211e4": ["Pozostało ", ["remaining"], "%"],
   "e6ae0a349f79d84d": "Wszystkie zarządzane komputery",
-  "cc23b0d6baad3c73": "Szacunek według cen API. To nie jest rachunek.",
-  "77ae7d43de967b5d": "Brak aktualnego odczytu"
+  "cc23b0d6baad3c73": "Szacunek według cen API. To nie jest rachunek."
 }

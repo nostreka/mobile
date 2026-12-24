@@ -59,6 +59,7 @@ it("sums readable computers once, naming offline and failed computers", async ()
       if (id === "Failed") throw new Error("Disconnected");
       return summary(id === "Atlas" ? "Studio" : id);
     },
+    () => {},
   );
   expect(rows.filter((r) => !r.summary).map((r) => r.label)).toEqual(["Offline", "Failed"]);
   const merged = mergeUsage(
@@ -69,4 +70,19 @@ it("sums readable computers once, naming offline and failed computers", async ()
   expect(merged.costUsd).toBe(3);
   expect(merged.models[0]?.totalTokens).toBe(76);
   expect(merged.daily[0]?.costUsd).toBe(3);
+});
+
+it("publishes readable totals while another computer is silent", async () => {
+  const slow = Promise.withResolvers<UsageSummary>();
+  const partial = Promise.withResolvers<void>();
+  const reads = readManagedUsage(
+    ["Fast", "Slow"].map((name) => ({ hostId: name, name, status: "online" })),
+    async (id) => (id === "Fast" ? summary(id) : slow.promise),
+    (rows) => {
+      if (rows[0]?.summary && rows[1]?.isPending) partial.resolve();
+    },
+  );
+  await partial.promise;
+  slow.resolve(summary("Slow"));
+  expect((await reads).every((row) => row.summary && !row.isPending)).toBe(true);
 });

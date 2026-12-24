@@ -429,9 +429,9 @@ export function UsageScreen(props: {
                   ) : null}
                   {props.computer
                     ? selectedEnvironments.map((row) =>
-                        row.error ? (
+                        row.error || row.isPending ? (
                           <Text key={row.environmentId} className="text-foreground-muted">
-                            {row.label} · {row.error}
+                            {row.label} · {row.error ?? gt`Loading usage…`}
                           </Text>
                         ) : null,
                       )
@@ -443,7 +443,11 @@ export function UsageScreen(props: {
                     <Text className="text-sm text-foreground-muted">
                       <T>
                         Counted once across computers sharing a transcript directory:{" "}
-                        <Var>{merged.duplicateSources.join(", ")}</Var>
+                        <Var>
+                          {merged.duplicateSources
+                            .map((source) => source.replace(/: .*[/\\]([^/\\]+)[/\\]?$/, ": $1"))
+                            .join(", ")}
+                        </Var>
                       </T>
                     </Text>
                   ) : null}

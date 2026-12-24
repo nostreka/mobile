@@ -1,3 +1,4 @@
+import type { LimitAccount } from "@t3tools/shared/usageLimits";
 import type { ModelRoutingStateResult, ModelRoutingWindowState } from "@t3tools/contracts";
 
 type Reading = ModelRoutingWindowState & { remaining: number | null };
@@ -47,4 +48,8 @@ export function collectRoutingLimits(
   return [...groups.values()]
     .map((g) => ({ ...g, hosts: [...g.hosts], windows: [...g.windows.values()].sort(byRemaining) }))
     .sort((a, b) => byRemaining(a.windows[0], b.windows[0]));
+}
+
+export function accountOrigin(account: Pick<LimitAccount, "sourceLabel" | "environments">) {
+  return account.sourceLabel ? { source: account.sourceLabel } : { signedIn: account.environments };
 }

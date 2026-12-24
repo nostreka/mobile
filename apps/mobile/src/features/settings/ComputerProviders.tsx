@@ -218,7 +218,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
               onPress={() => select(provider === row ? undefined : row.instanceId)}
             />
             {row.enabled && row.installed && !row.applicationOnly ? (
-              <ProviderReading row={row} sources={limits.data ?? []} />
+              <ProviderReading hostId={hostId} row={row} sources={limits.data ?? []} />
             ) : null}
             {provider === row ? (
               <ProviderDetails row={row} panel={panel} auth={auth} reload={query.reload} />

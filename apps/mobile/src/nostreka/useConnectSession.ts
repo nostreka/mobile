@@ -59,7 +59,7 @@ export function useTetDictationHosts(home: string | null) {
 
 export function useComputerRead<T>(
   panel: ComputerManagement | undefined,
-  load: (signal: AbortSignal) => Promise<T>,
+  load: (signal: AbortSignal, publish: (data: T) => void) => Promise<T>,
   key = "",
 ) {
   const [revision, reload] = useState(0);
@@ -75,14 +75,12 @@ export function useComputerRead<T>(
   useEffect(() => {
     if (!panel) return;
     const controller = new AbortController();
-    void read(controller.signal).then(
-      (data) => {
-        if (!controller.signal.aborted) set({ panel, key, revision, data });
-      },
-      () => {
-        if (!controller.signal.aborted) set({ panel, key, revision, failed: true });
-      },
-    );
+    const publish = (data: T) => {
+      if (!controller.signal.aborted) set({ panel, key, revision, data });
+    };
+    void read(controller.signal, publish).then(publish, () => {
+      if (!controller.signal.aborted) set({ panel, key, revision, failed: true });
+    });
     return () => {
       controller.abort();
     };

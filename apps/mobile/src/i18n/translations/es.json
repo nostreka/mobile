@@ -15607,9 +15607,6 @@
   "6e109210f54cbee7": "Sin lectura",
   "4b8560b4d78dbb4a": ["Queda un ", ["remaining"], "%"],
   "b8e5660e06e9dc86": ["Se restablece ", ["time"]],
-  "27df1d1a6d8946dc": "Mínimo del hub",
-  "fc28bf3f28e211e4": ["Queda un ", ["remaining"], "%"],
   "e6ae0a349f79d84d": "Todos los equipos administrados",
-  "cc23b0d6baad3c73": "Estimación según los precios de la API. No es tu factura.",
-  "77ae7d43de967b5d": "Sin lectura actual"
+  "cc23b0d6baad3c73": "Estimación según los precios de la API. No es tu factura."
 }
