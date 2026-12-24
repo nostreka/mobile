@@ -1,4 +1,5 @@
-import { withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { NO_TET_ACCESS, withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { placedThread, refusesThread } from "../nostreka/threadPlace";
 import { NOSTREKA_NAME } from "../components/brandAssets";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -530,6 +531,10 @@ export function useThreadComposerState(input: {
     const edit = getQueuedRunEdit(threadKey);
     if (edit === null) return;
     const draftKey = queuedEditDraftKey(threadKey, edit.runId);
+    if (refusesThread(thread)) {
+      Dialog.alert(resolve(msg("Could not save the queued message")), resolve(NO_TET_ACCESS));
+      return;
+    }
     if (hasComposerDraftOperations(draftKey)) {
       Dialog.alert(
         resolve(msg("Could not save the queued message")),
@@ -605,10 +610,15 @@ export function useThreadComposerState(input: {
       draftAttachments: draft.attachments,
       uploaded: prepared.value.attachments,
     });
-    const context = withSpaceGuidance(
-      { environmentId: thread.environmentId, threadId: thread.lineage.rootThreadId },
-      payload.context,
-    );
+    // Access to Tet can end while files upload.
+    if (refusesThread(thread)) {
+      savingQueuedEditRef.current = false;
+      setIsSavingQueuedEdit(false);
+      finishSave(false);
+      Dialog.alert(resolve(msg("Could not save the queued message")), resolve(NO_TET_ACCESS));
+      return;
+    }
+    const context = withSpaceGuidance(placedThread(thread), payload.context);
     const result = await editQueuedRun({
       environmentId: thread.environmentId,
       input: {
@@ -735,6 +745,8 @@ export function useThreadComposerState(input: {
     if (sideChatCommand) {
       if (sideChatUnavailableReason !== null) {
         Dialog.alert(resolve(msg("Side thread not started")), sideChatUnavailableReason);
+      } else if (refusesThread(thread)) {
+        Dialog.alert(resolve(msg("Side thread not started")), resolve(NO_TET_ACCESS));
       } else if (
         sideChatCommand.prompt.length === 0 &&
         attachments.length === 0 &&
@@ -765,6 +777,8 @@ export function useThreadComposerState(input: {
             }),
           );
           if (prepared.status !== "ready") return false;
+          // Access to Tet can end while files upload.
+          if (refusesThread(thread)) return "refused" as const;
           return input.startSideChat(
             { environmentId: thread.environmentId, threadId: thread.id },
             {
@@ -773,13 +787,7 @@ export function useThreadComposerState(input: {
                   sideChatCommand.prompt,
                   prepared.attachments.length > 0,
                 ),
-                withSpaceGuidance(
-                  {
-                    environmentId: thread.environmentId,
-                    threadId: thread.lineage.rootThreadId,
-                  },
-                  uploadedComposerContext(draft.context, attachments, prepared.attachments),
-                ),
+                uploadedComposerContext(draft.context, attachments, prepared.attachments),
               ),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed(
@@ -793,7 +801,7 @@ export function useThreadComposerState(input: {
             },
           );
         });
-        if (AsyncResult.isSuccess(started) && started.value) {
+        if (AsyncResult.isSuccess(started) && started.value === true) {
           scheduleUnusedComposerAttachmentCleanup(attachments);
         } else {
           // Restore with uncapped append; a capped merge could drop attachments added meanwhile.
@@ -804,6 +812,9 @@ export function useThreadComposerState(input: {
             attachments: [],
           }).catch(() => undefined);
           appendComposerDraftAttachments(threadKey, attachments, { restore: true });
+          if (AsyncResult.isSuccess(started) && started.value === "refused") {
+            Dialog.alert(resolve(msg("Side thread not started")), resolve(NO_TET_ACCESS));
+          }
           if (AsyncResult.isFailure(started)) {
             const error = squashAtomCommandFailure(started);
             const m = await getMessages();

@@ -2,6 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 
 const ENV_FILES = [".env", NodePath.join("infra", "relay", ".env")];
 
@@ -14,9 +15,26 @@ const markerDir = NodePath.join(worktree, ".t3");
 const runningMarker = NodePath.join(markerDir, "setup-running");
 const doneMarker = NodePath.join(markerDir, "setup-done");
 const failedMarker = NodePath.join(markerDir, "setup-failed");
+NodeFS.mkdirSync(markerDir, { recursive: true });
+// One setup at a time; a second waits here, then reruns the cheap install. The OS
+// drops a SQLite lock when its process dies, so a stale one needs no takeover.
+// Signal handlers come later: cancelling a waiter must not touch the owner's markers.
+if (NodeFS.existsSync(runningMarker)) {
+  process.stdout.write("Waiting for any other setup of this worktree to finish.\n");
+}
+// Keep the lock in per-worktree Git metadata. Leftover ignored files prevent
+// cleanup of an otherwise empty checkout after its dependencies expire.
+const lockPath = NodeChildProcess.execFileSync(
+  "git",
+  ["rev-parse", "--path-format=absolute", "--git-path", "mobile-setup.lock"],
+  { cwd: worktree, encoding: "utf8" },
+);
+const setupLock = new NodeSqlite.DatabaseSync(lockPath.trimEnd(), {
+  timeout: 2 ** 31 - 1,
+});
+setupLock.exec("BEGIN EXCLUSIVE");
 NodeFS.rmSync(doneMarker, { force: true });
 NodeFS.rmSync(failedMarker, { force: true });
-NodeFS.mkdirSync(markerDir, { recursive: true });
 NodeFS.writeFileSync(runningMarker, `${process.pid}\n`);
 let failureDetail = "";
 process.on("uncaughtExceptionMonitor", (error) => {
@@ -26,6 +44,7 @@ process.on("exit", (code) => {
   if (code === 0) NodeFS.writeFileSync(doneMarker, "");
   else NodeFS.writeFileSync(failedMarker, `Setup exited with code ${code}.\n${failureDetail}\n`);
   NodeFS.rmSync(runningMarker, { force: true });
+  setupLock.close();
 });
 // A cancelled setup must still leave a marker, or agents would wait forever.
 // During install, the signal goes on to the installer and setup exits when the

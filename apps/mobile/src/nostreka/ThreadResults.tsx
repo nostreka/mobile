@@ -12,9 +12,7 @@ import { useHardwareKeyboardCommand } from "../features/keyboard/hardwareKeyboar
 import { threadJumpIndex } from "../features/keyboard/threadKeyboardShortcuts";
 import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
 import { buildThreadListItems } from "../features/threads/threadList";
-import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useThreadListSearchMatches } from "../features/threads/useThreadListSearchMatches";
-import { useFormattingLocale } from "../i18n/formattingLocale";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useProjects, useTitledThreads } from "../state/entities";
@@ -24,7 +22,7 @@ import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { useLandscapeColors } from "./Landscape";
 import { timelineRow } from "./shell";
 import { Action } from "./TetControls";
-import { ThreadRow, type ThreadRowContext } from "./ThreadRow";
+import { ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSelectionBar } from "./ThreadSelectionBar";
 import { ThreadSwipeList } from "./ThreadSwipe";
 
@@ -57,8 +55,6 @@ export function ThreadResults({
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const formatTime = useMessageTimeFormatter();
-  const locale = useFormattingLocale();
   const { hosts, live, shownState, spaceOf, now } = rowContext;
   const { remember } = useThreadSearchHistory(() => {});
   // Live rows, so a match that arrives while searching shows.
@@ -113,19 +109,7 @@ export function ThreadResults({
     if (row && !rowContext.selection.active) open(row);
     return true;
   });
-  const today = new Date(now);
-  // Results are not in order of time, so an older one needs its date.
-  const when = (date: string, time: number) => {
-    const day = new Date(time);
-    if (!Number.isFinite(time) || day.toDateString() === today.toDateString())
-      return formatTime(date, time);
-    return day.toLocaleDateString(
-      locale,
-      day.getFullYear() === today.getFullYear()
-        ? { day: "numeric", month: "short" }
-        : { month: "numeric", year: "numeric" },
-    );
-  };
+  const rowTime = useRowTime(now);
   const empty = search.isPending
     ? gt`Searching…`
     : search.failed
@@ -185,7 +169,7 @@ export function ThreadResults({
                   {...rowContext}
                   row={item}
                   match={item.match}
-                  time={when(item.date, item.time)}
+                  time={rowTime(item)}
                   first
                   last
                   onPress={() => open(item)}

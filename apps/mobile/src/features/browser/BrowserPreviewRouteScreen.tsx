@@ -2,9 +2,15 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId, type PreviewSessionSnapshot } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type PreviewSessionSnapshot,
+  RemoteBrowserDescriptor,
+  ThreadId,
+} from "@t3tools/contracts";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
@@ -51,10 +57,15 @@ type BrowserPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
   readonly threadId: string;
   readonly tabId?: string;
+  /** The exact page to show. Unlike a request, it never takes control. */
+  readonly remoteBrowser?: RemoteBrowserDescriptor;
   /** The request that the person followed here. `followPage` has already told the store. */
   readonly request?: string;
   readonly visit?: string;
 }>;
+
+// A link can put anything in the route.
+const decodeRemote = Schema.decodeUnknownOption(RemoteBrowserDescriptor);
 
 export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenProps) {
   const navigation = useNavigation();
@@ -63,9 +74,11 @@ export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenPr
   if (!environmentId?.trim() || !threadId?.trim()) {
     return <BrowserUnavailableScreen onClose={onClose} />;
   }
+  const remote = Option.getOrNull(decodeRemote(route.params.remoteBrowser));
   return (
     <BrowserPreviewScreen
-      key={`${route.params.request ?? ""}:${route.params.visit ?? ""}`}
+      key={`${route.params.request ?? ""}:${route.params.visit ?? ""}:${tabKey(remote ?? undefined) ?? ""}`}
+      initialRemote={remote}
       requestId={route.params.request ?? null}
       environmentId={EnvironmentId.make(environmentId)}
       threadId={ThreadId.make(threadId)}
@@ -93,15 +106,18 @@ function BrowserUnavailableScreen({ onClose }: { readonly onClose: () => void })
   );
 }
 
-/** The tab a request names, before or without the host's list of tabs. Browser knows it by itself. */
-const tabOfRequest = ({ page }: Asked): PreviewSessionSnapshot => ({
-  threadId: page.remoteBrowser.thread,
-  tabId: page.tabId,
-  navStatus: { _tag: "Success", url: page.origin, title: "" },
+/** A named tab, before or without the host's list of tabs. Browser knows it by itself. */
+const tabOf = (
+  remote: RemoteBrowserDescriptor,
+  navStatus: PreviewSessionSnapshot["navStatus"],
+): PreviewSessionSnapshot => ({
+  threadId: remote.thread,
+  tabId: remote.tab,
+  navStatus,
   canGoBack: false,
   canGoForward: false,
   runtime: "server",
-  remoteBrowser: page.remoteBrowser,
+  remoteBrowser: remote,
   updatedAt: "",
 });
 
@@ -110,12 +126,14 @@ function BrowserPreviewScreen({
   environmentId,
   threadId,
   initialTabId,
+  initialRemote,
   onClose,
 }: {
   readonly requestId: string | null;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly initialTabId: string | null;
+  readonly initialRemote: RemoteBrowserDescriptor | null;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -130,11 +148,15 @@ function BrowserPreviewScreen({
   const keyboardHeight = useKeyboardState((state) =>
     Platform.OS === "android" && state.isVisible ? state.height : 0,
   );
-  const [selectedTabId, setSelectedTabId] = useState(initialTabId);
-  // A tab that opens without waiting for the host's list: the one of a request, or a page opened again.
+  const [selectedTabId, setSelectedTabId] = useState(initialRemote?.tab ?? initialTabId);
+  // A tab that opens without waiting for the host's list: the one of a request or of the list of remote tabs, or a page opened again.
   const [direct, setDirect] = useState(() => {
     const asked = requestId === null ? undefined : requestOf(pagesState(), requestId);
-    return asked ? tabOfRequest(asked) : null;
+    if (asked) {
+      const { remoteBrowser, origin } = asked.page;
+      return tabOf(remoteBrowser, { _tag: "Success", url: origin, title: "" });
+    }
+    return initialRemote && tabOf(initialRemote, { _tag: "Idle" });
   });
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
@@ -154,20 +176,20 @@ function BrowserPreviewScreen({
   const [followedTabId, setFollowedTabId] = useState<string | null>(null);
   // A window can leave the list before its view hears that it closed.
   const [openerTabId, setOpenerTabId] = useState<string | null>(null);
-  // Another tab of the same thread never stands in for the one in the request.
+  // Another tab of the same thread never stands in for the one that was named.
   const directKey = direct && selectedTabId === direct.tabId ? tabKey(direct.remoteBrowser) : null;
-  const requested =
+  const named =
     directKey === null
       ? undefined
       : (tabs.find((entry) => tabKey(entry.remoteBrowser) === directKey) ?? direct ?? undefined);
   const tab =
     tabs.find((entry) => entry.tabId === followedTabId) ??
-    requested ??
+    named ??
     tabs.find((entry) => entry.tabId === selectedTabId) ??
     tabs.find((entry) => entry.tabId === openerTabId) ??
     latestBrowserTab(tabs);
   const remote = tab?.remoteBrowser;
-  const hasRequest = requested !== undefined;
+  const hasNamed = named !== undefined;
   const remoteTab = tabKey(remote);
   const page = useRemotePage(remoteTab);
   useWatchedPages(environmentId, threadId, remoteTab !== null);
@@ -195,8 +217,8 @@ function BrowserPreviewScreen({
   if (followedTabId !== null && followedTabId === tabId) setFollowedTabId(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the focused route through the navigator once the thread has no browser tabs left
   useEffect(() => {
-    if (focused && loaded && tabs.length === 0 && !hasRequest) onClose();
-  }, [focused, loaded, tabs.length, hasRequest, onClose]);
+    if (focused && loaded && tabs.length === 0 && !hasNamed) onClose();
+  }, [focused, loaded, tabs.length, hasNamed, onClose]);
   const onPictureInPicture = (state: PreviewPictureInPictureState, detail?: string) => {
     setPictureInPicture({ supported: state.supported, active: state.active });
     if (detail) Dialog.alert(resolveMessage(msg("Picture in picture is unavailable")), detail);

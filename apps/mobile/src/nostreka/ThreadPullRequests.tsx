@@ -166,7 +166,7 @@ export function ThreadPullRequestsButton({
   );
 }
 
-/** Marks a thread in the list, in the row's own line, only for a failed check or a conflict. */
+/** Starts a list row's line, where long text can't cut it off, only for a failed check or a conflict. */
 export function PullRequestMark({ thread }: { readonly thread: EnvironmentThreadShell }) {
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -175,12 +175,12 @@ export function PullRequestMark({ thread }: { readonly thread: EnvironmentThread
   const name = linkedPullRequestMenuTitle(link);
   return (
     <>
-      {" · "}
       <Text style={{ color: colors.danger, fontWeight: "500" }}>
         {hasPullRequestConflict(link.snapshot)
           ? gt`${{ name }}: conflict`
           : gt`${{ name }}: CI failed`}
       </Text>
+      {" · "}
     </>
   );
 }

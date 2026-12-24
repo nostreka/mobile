@@ -1,6 +1,6 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { type EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
@@ -16,6 +16,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThreadSnapshots";
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
+import { isWorking } from "../../nostreka/shell";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
@@ -147,6 +148,35 @@ function liveThread(thread: EnvironmentThreadShell): EnvironmentThreadShell {
       .get(environmentThreadShells.threadShellsAtom)
       .find((row) => row.id === thread.id && row.environmentId === thread.environmentId) ?? thread
   );
+}
+
+/** Withdraws the Undo of a settled thread that is active again, so it cannot reopen it later. */
+function endUndoWhenActive(
+  thread: EnvironmentThreadShell,
+  claim: ReturnType<typeof ThreadUndo.begin>,
+) {
+  const { environmentId, id: threadId } = thread;
+  const wasActive = isWorking(thread);
+  let settled = false;
+  const stopWatching = appAtomRegistry.subscribe(
+    environmentThreadShells.threadShellsAtom,
+    (shells) => {
+      const shell = shells.find(
+        (row) => row.id === threadId && row.environmentId === environmentId,
+      );
+      const active = shell !== undefined && isWorking(shell);
+      const rests = shell?.settledOverride === "settled" && !active;
+      if (settled ? !rests : active && !wasActive) claim.finish();
+      settled ||= rests;
+    },
+    { immediate: true },
+  );
+  if (!claim.isCurrent()) return stopWatching();
+  const stopListening = ThreadUndo.subscribe(() => {
+    if (claim.isCurrent()) return;
+    stopWatching();
+    stopListening();
+  });
 }
 
 /** One undo for several threads. `current` holds those nothing has changed since. */
@@ -515,10 +545,12 @@ export function useThreadListActions(): {
       ThreadUndo.invalidate("pin", key);
       ThreadUndo.invalidate("snooze", key);
       claim = ThreadUndo.begin("settle", key);
+      // Watched from here, because it can come back before the answer does.
+      endUndoWhenActive(thread, claim);
     });
     if (claim) {
-      if (succeeded) offerUndo(thread, "Settled", claim, plan, sequence);
-      else claim.finish();
+      if (!succeeded) claim.finish();
+      else if (claim.isCurrent()) offerUndo(thread, "Settled", claim, plan, sequence);
     }
     return succeeded;
   };

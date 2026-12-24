@@ -12,8 +12,16 @@ import {
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { relativeTime } from "../lib/time";
+import type { BrowserCatalogTab } from "./connect/browser-page.mjs";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
-import { isTetContactThreadIn, type TetThreadRef, type TetWaitingItem } from "./tetClient";
+import { isProjectlessDraftKey } from "../state/new-task-draft-key";
+import type { ComposerDraft } from "../state/use-composer-drafts";
+import {
+  isTetContactThreadIn,
+  type TetSpace,
+  type TetThreadRef,
+  type TetWaitingItem,
+} from "./tetClient";
 
 export type ReadingState = "live" | "cached" | "expired";
 export function readingState(
@@ -68,6 +76,34 @@ export function visibleHostThreads(
       !isTetContactThreadIn(hidden, thread.environmentId, thread.id) &&
       state(thread.environmentId) !== "expired",
   );
+}
+
+/** What the list of remote tabs may say about a page, and whether its viewer can open here. */
+export function remoteTabRow(
+  tab: BrowserCatalogTab,
+  hidden: readonly TetThreadRef[],
+  state: (id: string) => ReadingState,
+  isPrivate: (environmentId: string, threadId: string) => boolean,
+  spaceOf: (environmentId: string, threadId: string) => TetSpace | undefined,
+  lineage: EnvironmentThreadShell["lineage"] | null,
+) {
+  const { environmentId, remote } = tab;
+  const reading = state(environmentId);
+  if (!lineage || reading === "expired")
+    return { page: null, thread: "unknown", reachable: false } as const;
+  // A subagent has its own Browser identity, but inherits its parent's Space.
+  const parent = lineage.relationshipToParent === "subagent" ? lineage.parentThreadId : null;
+  const threadId = parent ?? remote.thread;
+  const tet = isTetContactThreadIn(hidden, environmentId, threadId);
+  const space = spaceOf(environmentId, threadId);
+  // `isPrivate` leaves out Tet's own threads, so an unknown Space of theirs counts as private.
+  const masked =
+    isPrivate(environmentId, threadId) || (tet && (!space || space.visibleToOthers === false));
+  return {
+    page: masked || tab.private ? null : { title: tab.title, origin: tab.origin },
+    thread: masked ? "private" : tet ? "tet" : "listed",
+    reachable: reading === "live",
+  } as const;
 }
 
 export function draftDestination<T extends { environmentId: string }>(
@@ -130,6 +166,13 @@ export function timelineOfflineNotice(
     .join("\n");
 }
 
+/** Whether a thread is at work, here or on another computer. */
+export const isWorking = (
+  thread: EnvironmentThreadShell,
+  // The row names a lost connection on its own, so it must not hide the thread's state.
+  status = resolveThreadListRowStatus({ ...thread, connectionPhase: "connected" }),
+) => thread.remoteWorking === true || threadRuntimeIsActive(thread.runtime) || status === "waiting";
+
 type TimelineThread = EnvironmentThreadShell & { readonly pendingSend?: boolean };
 
 /** What a thread's row says, in the list and in search. */
@@ -145,10 +188,7 @@ export function timelineRow(
   const live = state(thread.environmentId) === "live";
   const questions = !pending && resolveThreadRequest(thread) !== null;
   // Nobody can tell whether an unreachable computer still works on it.
-  const running =
-    !pending &&
-    live &&
-    (thread.remoteWorking || threadRuntimeIsActive(thread.runtime) || status === "waiting");
+  const running = !pending && live && isWorking(thread, status);
   const fresh =
     !pending &&
     !questions &&
@@ -178,6 +218,30 @@ export function timelineRow(
   } as const;
 }
 export type TimelineRow = ReturnType<typeof timelineRow>;
+
+type RowDraft = Pick<ComposerDraft, "text" | "attachments" | "project" | "spaceId">;
+
+/** Unsent new threads for the list, or for a search in `spaceIds`, by the rules for thread rows. */
+export function draftRows<T extends RowDraft>(
+  drafts: Readonly<Record<string, T>>,
+  query: string,
+  spaceIds: readonly string[],
+  findSpace: (id: string) => Pick<TetSpace, "visibleToOthers"> | undefined,
+  owningSpaceOf: (id: string) => string,
+) {
+  return Object.entries(drafts).flatMap(([key, draft]) => {
+    if (draft.project?.projectId !== null && !isProjectlessDraftKey(key)) return [];
+    if (!draft.text.trim() && !draft.attachments.length) return [];
+    const { spaceId = "personal" } = draft;
+    if (spaceIds.length && !spaceIds.includes(owningSpaceOf(spaceId))) return [];
+    const space = findSpace(spaceId);
+    const masked = spaceId !== "personal" && (!space || space.visibleToOthers === false);
+    // A match would tell what a hidden text says.
+    if (query && (masked || !draft.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+      return [];
+    return [{ key, draft, masked }];
+  });
+}
 
 export type TimelineFilter = "all" | "new" | "running" | "questions";
 export function timeline(
@@ -269,8 +333,11 @@ export function handoffBlock(
   spaceId: string | null,
   hostReserves: boolean,
   isTetConversation: boolean,
+  /** Its Space is that of the thread it came from. The home cannot reserve a place for it alone. */
+  followsThread: boolean,
 ) {
   if (isTetConversation) return "tet-conversation" as const;
   if (spaceId === null) return "tet-offline" as const;
+  if (followsThread && spaceId !== "personal") return "follows-thread" as const;
   return spaceId === "personal" || hostReserves ? null : ("host-update" as const);
 }

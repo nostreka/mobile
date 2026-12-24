@@ -12,6 +12,13 @@ import pl from "./translations/pl.json";
 const STAYS = new Set([
   // A project inside a Space.
   "96f7af84a1c5fd09",
+  "e3969f228ab28c2b",
+  "163f4428ce01220c",
+  "24d45360c5287137",
+  "857638f79cb52690",
+  "d2c643ede3df5836",
+  "1352c1b27aed8aa4",
+  "3d037aa774fb408f",
   // An open-source project on the licenses page.
   "3b9f6d1b64931317",
   "4fa0e35cea153c02",

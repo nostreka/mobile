@@ -55,10 +55,18 @@ export function TetFrame({
   );
 }
 
-export function TetPage({ title, children }: { title: string; children: ReactNode }) {
+export function TetPage({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const { bottom } = useSafeAreaInsets();
   return (
-    <TetFrame title={title}>
+    <TetFrame title={title} action={action}>
       <Animated.ScrollView
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never"
@@ -116,17 +124,41 @@ export function Heading({ children }: { children: ReactNode }) {
   );
 }
 
-/** `keep` shows the previous answer while `reload` fetches a new one. */
-export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>, keep = false) {
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  return (
+    <View>
+      <Text
+        accessibilityRole="alert"
+        style={{ color: colors.danger }}
+      >{gt`Could not load data.`}</Text>
+      <Action label={gt`Try again`} onPress={onRetry} />
+    </View>
+  );
+}
+
+/**
+ * `keep` shows the previous answer while `reload` fetches a new one, and so does a new `revision`.
+ * `last` also stays while Tet is offline and after a read that failed. `lastError` is how the
+ * latest finished read failed, and stays until another one finishes.
+ */
+export function useTetRead<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  keep = false,
+  revision = "",
+) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
-  const [version, setVersion] = useState(0);
+  const [reloads, setReloads] = useState(0);
+  const version = `${reloads}/${revision}`;
   const [result, setResult] = useState<{
     load: typeof load;
-    version: number;
+    version: string;
     data?: T;
     error?: unknown;
+    last?: T | undefined;
   }>();
   useFocusEffect(
     useCallback(() => {
@@ -135,16 +167,22 @@ export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>, keep = 
       const { signal } = controller;
       void load(signal).then(
         (data) => {
-          if (!signal.aborted) setResult({ load, version, data });
+          if (!signal.aborted) setResult({ load, version, data, last: data });
         },
         (error: unknown) => {
-          if (!signal.aborted) setResult({ load, version, error });
+          if (signal.aborted) return;
+          setResult((before) => ({
+            load,
+            version,
+            error,
+            last: before?.load === load ? before.last : undefined,
+          }));
         },
       );
       return () => controller.abort();
     }, [load, grant, version]),
   );
-  const reload = () => setVersion((v) => v + 1);
+  const reload = () => setReloads((count) => count + 1);
   const own = grant === "online" && result?.load === load ? result : null;
   const current = own?.version === version || (keep && own?.data !== undefined) ? own : null;
   const status =
@@ -155,13 +193,15 @@ export function useTetRead<T>(load: (signal: AbortSignal) => Promise<T>, keep = 
     ) : !current ? (
       <Text style={{ color: colors.muted }}>{gt`Loading…`}</Text>
     ) : current.data === undefined ? (
-      <View>
-        <Text
-          accessibilityRole="alert"
-          style={{ color: colors.danger }}
-        >{gt`Could not load data.`}</Text>
-        <Action label={gt`Try again`} onPress={reload} />
-      </View>
+      <LoadFailed onRetry={reload} />
     ) : null;
-  return { data: current?.data, error: current?.error, status, reload };
+  const last = grant !== "none" && result?.load === load ? result.last : undefined;
+  return {
+    data: current?.data,
+    error: current?.error,
+    last,
+    lastError: own?.error,
+    status,
+    reload,
+  };
 }

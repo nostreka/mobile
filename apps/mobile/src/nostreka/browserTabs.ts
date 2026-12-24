@@ -143,6 +143,11 @@ export class BrowserTabs {
     return lost;
   }
 
+  /** Every page of one Browser, whichever thread it belongs to. Opens and changes none of them. */
+  catalog(browser: string) {
+    return this.#use(browser, (route) => this.#connections.catalog(route));
+  }
+
   closeTab(remote: RemoteBrowserDescriptor, environmentId: EnvironmentId) {
     return this.#use(remote.browser, (route) =>
       this.#connections.end(route, remote, environmentId),

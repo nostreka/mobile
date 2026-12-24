@@ -2,13 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   EnvironmentId,
-  MessageId,
   ThreadId,
 } from "@t3tools/contracts";
-import { trimMessageText } from "@t3tools/shared/model";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
@@ -20,7 +17,6 @@ import {
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ComposerEditorHandle } from "../components/ComposerEditor";
-import * as Dialog from "../components/ui/Dialog";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { connectionTone } from "../features/connection/connectionTone";
@@ -34,21 +30,17 @@ import {
 import { useDraftModel } from "./useModelRouting";
 import { ThreadScreenBinding, ThreadScreenFallback } from "../features/threads/ThreadScreenHost";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
-import { abortComposerDraftOperations } from "../state/composerDraftOperations";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useAtomCommand } from "../state/use-atom-command";
 import { projectlessDraftKey } from "../state/new-task-draft-key";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
-import { enqueueThreadOutboxMessage } from "../state/thread-outbox";
 import { useComposerAttachmentActions } from "../state/use-composer-attachment-actions";
 import {
-  clearComposerDraftContent,
+  composerDraftsAtom,
   composerDraftsLoadedAtom,
-  getComposerDraftSnapshot,
   removeComposerDraftAttachment,
   retargetNewTaskDraft,
-  scheduleUnusedComposerAttachmentCleanup,
   setComposerDraftText,
   updateComposerDraftSettings,
   useComposerDraft,
@@ -60,7 +52,8 @@ import { useLandscapeColors } from "./Landscape";
 import { DraftPermissions } from "./DraftPermissions";
 import { pickerStyle } from "./pickerStyle";
 import { draftDestination } from "./shell";
-import { nostrekaTetClient } from "./tetClient";
+import { startingDraftsAtom } from "./startingDrafts";
+import { startDraftThread } from "./startThread";
 import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -132,7 +125,9 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const navigation = useNavigation();
   const reconnect = useRetryEnvironment();
   const editorRef = useRef<ComposerEditorHandle>(null);
-  const [sending, setSending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const starting = useAtomValue(startingDraftsAtom).has(draftKey);
+  const sending = submitting || starting;
   const [choosing, setChoosing] = useState(false);
   const live = environmentId !== null && state(environmentId) === "live";
   const allowed = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && live;
@@ -152,22 +147,31 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
   const { spaces, owningSpaceOf } = useThreadSpaces();
-  const [spaceId, setSpaceId] = useState("personal");
+  // Kept with the text, so that a restart does not turn it into a message for Personal.
+  const spaceId =
+    useAtomValue(composerDraftsAtom, (drafts) => drafts[draftKey]?.spaceId) ?? "personal";
   const space = spaces.find((item) => item.id === owningSpaceOf(spaceId));
-  const selectedSpaceId = space?.id ?? "personal";
+  // A chosen Space that is gone never turns into Personal by itself. The person picks again.
+  const selectedSpaceId = space?.id ?? spaceId;
+  const lostSpace = !space && spaceId !== "personal";
+  const spaceChoices = spaces.length ? spaces : [{ id: "personal", name: gt`Personal` }];
   const spacePicker =
-    spaces.length > 1 ? (
+    spaces.length > 1 || lostSpace ? (
       <Menu
         accessible
         accessibilityRole="button"
         accessibilityLabel={gt`Space for this thread`}
-        actions={spaces.map((item) => ({
+        actions={spaceChoices.map((item) => ({
           id: item.id,
           title: item.name ?? item.id,
           state: item.id === selectedSpaceId ? "on" : "off",
         }))}
         onPressAction={({ nativeEvent }) => {
-          if (!sending) setSpaceId(nativeEvent.event);
+          if (sending || !loaded) return;
+          const { event } = nativeEvent;
+          updateComposerDraftSettings(draftKey, {
+            spaceId: event === "personal" ? undefined : event,
+          });
         }}
       >
         <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
@@ -176,7 +180,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
             numberOfLines={1}
             style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
           >
-            {space?.name ?? gt`Personal`}
+            {space?.name ?? (lostSpace ? gt`Choose a Space` : gt`Personal`)}
           </Text>
           <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
         </View>
@@ -284,68 +288,31 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
     )
       return null;
-    const current = getComposerDraftSnapshot(draftKey);
-    const text = trimMessageText(current.text);
-    if (!text && !current.attachments.length) return null;
-    const messageId = MessageId.make(metadata.messageId);
-    const routing = autoTier ? { routedComplexity: autoTier } : {};
-    setSending(true);
-    let threadId = draftThreadId;
-    if (selectedSpaceId !== "personal") {
-      try {
-        threadId = ThreadId.make(
-          await nostrekaTetClient.reserveThread(environmentId, selectedSpaceId),
-        );
-      } catch {
-        setSending(false);
-        Dialog.alert(
-          gt`Could not start in this Space`,
-          gt`Tet did not confirm the Space. Your draft is still here.`,
-        );
-        return null;
-      }
-    }
-    try {
-      await enqueueThreadOutboxMessage({
+    setSubmitting(true);
+    const started = await startDraftThread(
+      {
+        draftKey,
         environmentId,
-        threadId,
-        messageId,
-        commandId: CommandId.make(metadata.commandId),
-        text,
-        attachments: current.attachments,
-        context: current.context,
-        modelSelection: model,
-        runtimeMode: mode,
-        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-        creation: {
-          ...routing,
-          projectId: null,
-          workspaceMode: "local",
-          branch: null,
-          worktreePath: null,
-        },
-        createdAt: metadata.createdAt,
-      });
-    } catch {
-      setSending(false);
-      Dialog.alert(gt`Could not queue task`, gt`The task could not be saved to the outbox.`);
+        spaceId: selectedSpaceId,
+        metadata,
+        model,
+        mode,
+        ...(autoTier ? { autoTier } : {}),
+      },
+      gt,
+    );
+    if (!started) {
+      setSubmitting(false);
       return null;
     }
     void save({ lastThreadComputer: environmentId });
     editorRef.current?.blur();
     conversation?.settleDraft();
-    navigation.dispatch(CommonActions.setParams(submittedThreadParams(environmentId, threadId)));
-    abortComposerDraftOperations(draftKey);
-    const latest = getComposerDraftSnapshot(draftKey);
-    if (latest.text === current.text && latest.attachments === current.attachments) {
-      clearComposerDraftContent(draftKey, {
-        clearModelSelection: true,
-        clearWorkspaceSelection: true,
-        deferAttachmentCleanup: true,
-      });
-      scheduleUnusedComposerAttachmentCleanup(current.attachments);
-    }
-    return messageId;
+    navigation.dispatch(
+      CommonActions.setParams(submittedThreadParams(environmentId, started.threadId)),
+    );
+    started.clearDraft();
+    return started.messageId;
   };
   return (
     <ThreadScreenBinding

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable unicorn/no-useless-spread -- The loops remove entries from the maps they read.
 // Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-page.mjs).
+// The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
 // threadMediaControl comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // Mobile adaptation: record.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
@@ -10,6 +11,7 @@ import {
   closeRemoteTab,
   keptSignIns,
   remoteRecord,
+  remoteTabCatalog,
   remoteViewer,
   reopenRemoteTab,
 } from "./browser-service.mjs";
@@ -113,6 +115,7 @@ export function browserTabs(dial) {
       for (const id of [...viewers.keys()]) stop(id);
       for (const entry of [...services.values()]) entry.end("revoked");
     },
+    catalog: (route) => use(route, remoteTabCatalog),
     open: (route, remote, { view, environmentId, signal }) =>
       use(route, async (service, keep) => {
         const controller = new AbortController();

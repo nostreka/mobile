@@ -6,6 +6,7 @@ import {
 import {
   EnvironmentId,
   MessageId,
+  PreviewTabId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -19,6 +20,7 @@ import {
   handoffArrived,
   handoffBlock,
   draftDestination,
+  draftRows,
   liveSearchHosts,
   timelineOfflineNotice,
   proWorkspace,
@@ -26,10 +28,11 @@ import {
   hostReadingState,
   threadAccess,
   readingState,
+  remoteTabRow,
   timeline,
   visibleHostThreads,
 } from "./shell";
-import { isOpenSpace, NostrekaTetClient, tetWaiting } from "./tetClient";
+import { isOpenSpace, NostrekaTetClient, type TetSpace, tetWaiting } from "./tetClient";
 
 it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
   const a = EnvironmentId.make("a");
@@ -355,6 +358,48 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
   expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(7);
 });
 
+it("shows a draft only in its own Space, and none of its text where titles are hidden", () => {
+  const draft = (text: string, spaceId?: string) => ({ text, attachments: [], spaceId });
+  const key = (name: string) => `new-task:projectless-${name}`;
+  const drafts = {
+    [key("own")]: draft("Shopping list"),
+    [key("garden")]: draft("Water the shopping trees", "garden-project"),
+    [key("hidden")]: draft("Secret shopping", "hidden"),
+    // Its Space is gone, or nobody has said yet what it is.
+    [key("gone")]: draft("Old shopping", "gone"),
+    [key("empty")]: draft(" ", "garden"),
+    "new-task:in-a-project": draft("Shopping in a project"),
+  };
+  const spaces: Record<string, { visibleToOthers?: boolean }> = {
+    personal: {},
+    garden: {},
+    "garden-project": {},
+    hidden: { visibleToOthers: false },
+  };
+  const rows = (query = "", spaceIds: readonly string[] = []) =>
+    draftRows(
+      drafts,
+      query,
+      spaceIds,
+      (id) => spaces[id],
+      (id) => (id === "garden-project" ? "garden" : id),
+    ).map((row) => [row.key.slice(key("").length), row.masked]);
+  expect(rows()).toEqual([
+    ["own", false],
+    ["garden", false],
+    ["hidden", true],
+    ["gone", true],
+  ]);
+  expect(rows("", ["garden"])).toEqual([["garden", false]]);
+  expect(rows("", ["personal"])).toEqual([["own", false]]);
+  expect(rows("", ["hidden"])).toEqual([["hidden", true]]);
+  // A match would tell what a hidden draft says.
+  expect(rows("shopping")).toEqual([
+    ["own", false],
+    ["garden", false],
+  ]);
+});
+
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {
   const first = { spaceId: "own", issue: "a", threadIds: ["root"] };
   const child = { spaceId: "own", issue: "b", threadIds: ["child"], closed: true };
@@ -413,8 +458,8 @@ it("ends an abandoned reservation only on proof", () => {
 
 // Tet's conversation counts as Personal, so an iPad's command palette could send it away.
 it("never moves Tet's own conversation", () => {
-  expect(handoffBlock("personal", true, true)).toBe("tet-conversation");
-  expect(handoffBlock("personal", true, false)).toBe(null);
+  expect(handoffBlock("personal", true, true, false)).toBe("tet-conversation");
+  expect(handoffBlock("personal", true, false, false)).toBe(null);
 });
 
 it("treats open Spaces like Personal and reaches a Space's own projects even when hidden", () => {
@@ -452,4 +497,66 @@ it("hides threads from a hidden Personal under another Space's task", () => {
   expect(taskCanShowThread(workProject, hiddenPersonal)).toBe(false);
   expect(taskCanShowThread(workProject, visiblePersonal)).toBe(true);
   expect(taskCanShowThread(personalProject, hiddenPersonal)).toBe(true);
+});
+
+it("names a remote tab only when neither its page nor its thread is private", () => {
+  const thread = { environmentId: "a", threadId: "t" };
+  const tab = {
+    remote: {
+      browser: "b",
+      worker: "w",
+      peer: "p",
+      thread: ThreadId.make("t"),
+      tab: PreviewTabId.make("tab"),
+    },
+    environmentId: "a",
+    title: "Payroll",
+    origin: "https://example.com",
+    private: false,
+    controller: "agent",
+    edited: false,
+    idle: 0,
+  } as const;
+  const row = ({
+    page = tab as Parameters<typeof remoteTabRow>[0],
+    hidden = false,
+    masked = false,
+    space = { id: "personal" } as TetSpace | null,
+    known = true,
+    state = "live" as "live" | "cached" | "expired",
+  } = {}) =>
+    remoteTabRow(
+      page,
+      hidden ? [thread] : [],
+      () => state,
+      () => masked,
+      () => space ?? undefined,
+      known
+        ? { rootThreadId: tab.remote.thread, relationshipToParent: null, parentThreadId: null }
+        : null,
+    );
+  const page = { title: "Payroll", origin: "https://example.com" };
+  expect(row()).toEqual({ page, thread: "listed", reachable: true });
+  expect(row({ page: { ...tab, private: true } })).toMatchObject({ page: null, thread: "listed" });
+  expect(row({ masked: true })).toMatchObject({ page: null, thread: "private" });
+  expect(row({ hidden: true })).toMatchObject({ page, thread: "tet" });
+  const child = remoteTabRow(
+    tab,
+    [],
+    () => "live",
+    (_, id) => id === "parent",
+    () => undefined,
+    {
+      rootThreadId: ThreadId.make("parent"),
+      parentThreadId: ThreadId.make("parent"),
+      relationshipToParent: "subagent",
+    },
+  );
+  expect(child).toMatchObject({ page: null, thread: "private" });
+  // The list of private threads leaves out a helper that works in a private Space.
+  for (const space of [null, { id: "secret", visibleToOthers: false } as TetSpace])
+    expect(row({ hidden: true, space })).toMatchObject({ page: null, thread: "private" });
+  expect(row({ state: "cached" })).toMatchObject({ thread: "listed", reachable: false });
+  expect(row({ state: "expired" })).toEqual({ page: null, thread: "unknown", reachable: false });
+  expect(row({ known: false })).toEqual({ page: null, thread: "unknown", reachable: false });
 });

@@ -27,7 +27,7 @@ import {
 } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { withSpaceGuidance } from "../../nostreka/spaceGuidance";
+import { bySpaceRules } from "../../nostreka/threadPlace";
 import { useThreadAccess } from "../../nostreka/useReading";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
@@ -126,15 +126,12 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       environmentId,
       thread: projection.thread,
       target,
-      context: withSpaceGuidance(
-        { environmentId, threadId: thread.lineage.rootThreadId },
-        target.message.context,
-      ),
+      context: target.message.context,
       modelSelection: withImplicitFastModeSelection(modelSelection, config?.providers ?? []),
       runtimeMode,
       createdAt: new Date().toISOString(),
       setRuntimeMode,
-      startTurn,
+      startTurn: bySpaceRules(startTurn),
     });
     setBusy(false);
     if (result._tag === "Success") onSent();

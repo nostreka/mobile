@@ -26,9 +26,12 @@ const SwipeListContext = createContext<{
 /** Holds a list of `ThreadSwipe` rows. The list must take the scroll handlers it is given. */
 export function ThreadSwipeList({
   visible,
+  bottom = 8,
   children,
 }: {
   visible: boolean;
+  /** Where Undo shows, above the bottom of the list. */
+  bottom?: number;
   children: (
     scrollHandlers: ReturnType<typeof useSwipeableScrollGate>["scrollGateHandlers"],
   ) => ReactNode;
@@ -62,7 +65,7 @@ export function ThreadSwipeList({
       {notice ? (
         <ThreadUndoNotice
           visible={visible}
-          bottom={8}
+          bottom={bottom}
           onOpenThread={(params) => select({ name: "Thread", params })}
         />
       ) : null}
