@@ -2,7 +2,7 @@
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
 // Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
 // The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
-// Personal tabs and invitations come from its branch feat/owner-browser.
+// Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
 import { packet } from "./browser-protocol.mjs";
