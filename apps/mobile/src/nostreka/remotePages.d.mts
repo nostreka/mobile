@@ -2,17 +2,12 @@ import type { EnvironmentId, PageRequest, RemoteBrowserDescriptor } from "@t3too
 
 import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
 
-/** A request as Seszat's thread, Tet's card or the person's own choice names it. */
+/** A page request as its thread or one of Tet's cards names it. */
 export interface Asked {
-  /** Seszat's request ID, or the ID of a card whose older Tet home does not say it. */
+  /** Seszat's request ID. */
   readonly id: string;
-  /** Whether `id` is Seszat's. Only then can a hand-back answer it. */
-  readonly known: boolean;
-  /**
-   * When Seszat made it, in epoch milliseconds. Without it nobody knows its place among the
-   * requests of a tab, so only the person's own choice leads to it.
-   */
-  readonly at?: number | undefined;
+  /** When Seszat made it, in epoch milliseconds. A newer one for the same tab replaces it. */
+  readonly at: number;
   readonly page: PageRequest;
   readonly instruction: string;
 }
@@ -96,16 +91,15 @@ interface Tab extends TabRef {
 
 export interface PagesState {
   readonly tabs: ReadonlyMap<string, Tab>;
-  /** The request that waits on each tab, as far as anybody knows. */
-  readonly waiting: ReadonlyMap<string, Request>;
+  /** What is known about each request that is not over. `requestOf` says whether it waits. */
+  readonly requests: ReadonlyMap<string, Request>;
+  /** Ended by their thread, handed back or replaced. That is final, whenever it is heard. */
+  readonly over: ReadonlySet<string>;
   /** The newest request of each tab ever seen. Everything older is over by definition. */
-  readonly newest: ReadonlyMap<
-    string,
-    { readonly at: number; readonly id: string; readonly over: boolean }
-  >;
+  readonly newest: ReadonlyMap<string, { readonly at: number; readonly id: string }>;
   /** The tab that Browser opened in place of a lost one. */
   readonly moved: ReadonlyMap<string, RemoteBrowserDescriptor>;
-  /** What each of Tet's lists named last. */
+  /** What each of Tet's lists names now. */
   readonly listed: ReadonlyMap<string, ReadonlySet<string>>;
   readonly operations: number;
 }
@@ -139,11 +133,14 @@ export type PagesEvent =
   /** What a synchronized thread asks, with the time of each request. */
   | { readonly type: "thread"; readonly asked: ReadonlyArray<Asked> }
   /**
-   * Requests that a thread itself says do not wait any more. One that it does not name at all can
-   * be too new for it, so that is no reason.
+   * Requests that a thread itself says do not wait any more, which is final. One that it does not
+   * name at all can be too new for it, so that is no reason.
    */
   | { readonly type: "ended"; readonly requests: ReadonlyArray<string> }
-  /** The whole of one of Tet's lists. It can be behind the thread. What leaves it is over. */
+  /**
+   * The whole of one of Tet's lists. It can be behind the thread, and it can leave out a request
+   * that still waits, for example one of a hidden Space.
+   */
   | { readonly type: "listed"; readonly source: string; readonly asked: ReadonlyArray<Asked> }
   | {
       readonly type: "take";
@@ -221,8 +218,11 @@ export function placeOf(
 /** Whether the request was handed back, replaced or withdrawn, whatever still names it. */
 export function isOver(state: PagesState, asked: Asked): boolean;
 
-/** The request that waits under this ID, on the tab where it waits now. */
-export function requestOf(state: Pick<PagesState, "waiting">, id: string): Asked | undefined;
+/** The request with this ID while it waits, on the tab where it waits now. */
+export function requestOf(
+  state: Pick<PagesState, "requests" | "listed">,
+  id: string,
+): Asked | undefined;
 
 export function step(
   state: PagesState,
@@ -271,24 +271,21 @@ export function returnedPage(
 /** A request as its own thread names it. */
 export function askedInThread(
   id: string,
-  createdAt: string | undefined,
+  createdAt: string,
   page: PageRequest,
   instruction: string,
 ): Asked;
 
-/** The name of a request on one of Tet's cards, whose own `id` Seszat does not know. */
-export function cardRequestId(card: { readonly id: string; readonly requestId?: string }): string;
-
+/** The same from one of Tet's cards, or null from an older home, which leads nobody to a page. */
 export function askedOnCard(
   card: {
-    readonly id: string;
-    readonly requestId?: string;
+    readonly requestId?: string | undefined;
     /** When Seszat made the request, in ISO form. */
-    readonly requestedAt?: string;
+    readonly requestedAt?: string | undefined;
   },
   page: PageRequest,
   instruction: string,
-): Asked;
+): Asked | null;
 
 /**
  * A page request whose page an older host left out. Nothing was handed back, so the ready answer

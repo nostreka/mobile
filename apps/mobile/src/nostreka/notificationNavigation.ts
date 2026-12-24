@@ -100,15 +100,10 @@ async function waitsInTet(
   const page = await tet.call<TetContactPage>("contact", "personal", {}, signal);
   const asked = page.requests.find((request) => request.id === requestId);
   if (asked) {
-    if (!asked.page) return true;
     const { environmentId, threadId } = target;
-    const own = askedInThread(
-      asked.id,
-      asked.requestedAt,
-      asked.page,
-      instructionOf(asked.questions),
-    );
-    return { environmentId, threadId, asked: own };
+    const card = { ...asked, requestId: asked.id };
+    const own = asked.page && askedOnCard(card, asked.page, instructionOf(asked.questions));
+    return own ? { environmentId, threadId, asked: own } : true;
   }
   const { integrationActions } = await tet.refreshCatalog(signal);
   if (integrationActions?.some(({ id, status }) => id === requestId && status === "pending"))
@@ -128,7 +123,7 @@ async function waitsInTet(
   if (!thread || request?.kind !== "question" || !request.page) return true;
   const { environmentId, threadId } = thread;
   const helper = askedOnCard(request, request.page, instructionOf(request.questions));
-  return { environmentId, threadId, asked: helper };
+  return helper ? { environmentId, threadId, asked: helper } : true;
 }
 
 async function waitsInThread(

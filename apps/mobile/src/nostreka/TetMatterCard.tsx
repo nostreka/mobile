@@ -9,7 +9,7 @@ import { latestBrowserTab } from "../features/browser/browserTabs";
 import { useThreadServerBrowserTabs } from "../state/preview";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedOnCard, cardRequestId, lostItsPage } from "./remotePages.mjs";
+import { askedOnCard, lostItsPage } from "./remotePages.mjs";
 import { useReturnedPage } from "./remotePagesStore";
 import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
 import { TakeOverPage } from "./TakeOverPage";
@@ -96,12 +96,13 @@ function PageTakeover({
   const navigation = useNavigation();
   const leaveSheet = use(LeaveSheetContext);
   const { page } = request;
+  const asked = page ? askedOnCard(request, page, instruction) : null;
   // Handing the page back answers the helper. Only an old Browser leaves that to the person.
-  const confirms = useReturnedPage(cardRequestId(request)) === "confirm";
+  const confirms = useReturnedPage(asked?.id ?? null) === "confirm";
   const { tabs } = useThreadServerBrowserTabs({
     environmentId: EnvironmentId.make(thread.environmentId),
     threadId: ThreadId.make(thread.threadId),
-    enabled: !page,
+    enabled: !asked,
   });
   const handBack = (
     <Button
@@ -111,17 +112,13 @@ function PageTakeover({
       onPress={() => void send({ text: gt`The page is yours again.` })}
     />
   );
-  if (page)
+  if (asked)
     return (
       <>
         <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>
-          {pageNeedLabel(needOf(page), m)}
+          {pageNeedLabel(needOf(asked.page), m)}
         </Text>
-        <TakeOverPage
-          {...thread}
-          asked={askedOnCard(request, page, instruction)}
-          onOpen={leaveSheet ?? undefined}
-        />
+        <TakeOverPage {...thread} asked={asked} onOpen={leaveSheet ?? undefined} />
         {confirms ? <View style={styles.buttons}>{handBack}</View> : null}
       </>
     );

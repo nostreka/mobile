@@ -190,18 +190,11 @@ export function watchTetPages() {
     for (const list of lists) {
       if (!list) continue;
       const { source, requests } = list;
-      const asked = requests.flatMap((request) =>
-        request.page
-          ? [
-              // Tet's own questions carry Seszat's ID, only a helper's card has one of its own.
-              askedOnCard(
-                source === "contact" ? { ...request, requestId: request.id } : request,
-                request.page,
-                instructionOf(request.questions),
-              ),
-            ]
-          : [],
-      );
+      const asked = requests.flatMap(({ page, questions, ...request }) => {
+        // Tet's own questions carry Seszat's ID, only a helper's card has one of its own.
+        const card = source === "contact" ? { ...request, requestId: request.id } : request;
+        return (page && askedOnCard(card, page, instructionOf(questions))) || [];
+      });
       const text = JSON.stringify(asked);
       if (told.get(source) === text) continue;
       told.set(source, text);

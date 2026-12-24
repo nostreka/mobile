@@ -33,9 +33,10 @@ const page: PageRequest = {
 
 describe.each(Object.entries(CASES))("%s a page", (_, rows) => {
   it.each(rows)("$name", (row) => {
-    const { does, looks, shows, answers } = play(row);
+    const { does, looks, over, shows, answers } = play(row);
     expect(does).toEqual(row.does);
     if (row.looks) expect(looks).toEqual(row.looks);
+    if (row.over) expect(over).toEqual(row.over);
     expect(shows).toMatchObject(row.shows ?? {});
     expect(answers).toEqual(row.answers ?? {});
   });

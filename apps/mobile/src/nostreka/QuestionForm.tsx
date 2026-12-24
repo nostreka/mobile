@@ -14,7 +14,7 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { askedInThread, lostItsPage } from "./remotePages.mjs";
+import { askedOnCard, lostItsPage } from "./remotePages.mjs";
 import { useReturnedPage } from "./remotePagesStore";
 import { TakeOverPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
@@ -131,9 +131,11 @@ export function QuestionForm({
   useEffect(() => {
     if (!disabled) return () => clearTimeout(timer.current);
   }, [disabled]);
-  const { page } = request;
-  const heading = page
-    ? pageNeedLabel(needOf(page), m)
+  const asked = request.page
+    ? askedOnCard({ ...request, requestId: request.id }, request.page, q?.question ?? "")
+    : null;
+  const heading = asked
+    ? pageNeedLabel(needOf(asked.page), m)
     : !q?.header
       ? request.prompt
       : q.header === "Question"
@@ -214,13 +216,8 @@ export function QuestionForm({
       {title}
       {q.question && q.question !== heading ? <TetMarkdown text={q.question} user /> : null}
       {hint ? <Text style={{ color: colors.muted, fontSize: 12 }}>{hint}</Text> : null}
-      {page && thread ? (
-        <TakeOverPage
-          {...thread}
-          asked={askedInThread(request.id, request.requestedAt, page, q.question ?? heading)}
-        />
-      ) : null}
-      {q.options.length && (page ? confirms : !lostItsPage(request)) ? (
+      {asked && thread ? <TakeOverPage {...thread} asked={asked} /> : null}
+      {q.options.length && (asked ? confirms : !lostItsPage(request)) ? (
         <View>
           {q.options.map((option) => {
             const value = option.value ?? option.label;
@@ -277,7 +274,7 @@ export function QuestionForm({
           editable={!disabled}
           value={field.customAnswer}
           placeholder={
-            page
+            asked
               ? gt`Or answer in words, for example why it can’t be done…`
               : gt`Write your own answer…`
           }
@@ -301,7 +298,7 @@ export function QuestionForm({
       ) : null}
       <View style={styles.buttons}>
         <Button
-          tone={page ? "outline" : "primary"}
+          tone={asked ? "outline" : "primary"}
           label={last ? sendLabel : gt({ context: "goes to the next question" })`Next`}
           disabled={disabled || !answered || (last && !ready)}
           onPress={() => advance(fields)}

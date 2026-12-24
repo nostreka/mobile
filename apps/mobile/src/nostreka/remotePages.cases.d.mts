@@ -12,6 +12,8 @@ export interface Case {
   readonly does: ReadonlyArray<string>;
   /** The periods in which a view was asked for the field, where that matters. */
   readonly looks?: ReadonlyArray<number>;
+  /** Which of the three requests of the table are over in the end, where that matters. */
+  readonly over?: ReadonlyArray<string>;
   /** What the tab shows in the end. */
   readonly shows?: Partial<Shows>;
   /** What each question says about its page in the end. */
@@ -26,6 +28,7 @@ export const CASES: Readonly<Record<string, ReadonlyArray<Case>>>;
 export function play(row: Case): {
   readonly does: ReadonlyArray<string>;
   readonly looks: ReadonlyArray<number>;
+  readonly over: ReadonlyArray<string>;
   readonly shows: Shows;
   readonly answers: Readonly<Record<string, ReturnedPage | null>>;
 };
