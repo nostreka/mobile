@@ -25,3 +25,8 @@ export function withSpaceGuidance(
 export const NO_TET_ACCESS = msg(
   "This device no longer has access to Tet, which keeps this thread in its Space. Add access to write here.",
 );
+
+/** Why a thread that carries on another one did not start: nobody confirmed its Space. */
+export const NO_TET_ANSWER = msg(
+  "Tet could not keep the new thread in the same Space, so it was not started. Try again.",
+);

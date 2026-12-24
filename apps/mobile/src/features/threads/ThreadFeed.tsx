@@ -411,7 +411,8 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import { nostrekaTetClient } from "../../nostreka/tetClient";
-import { NO_TET_ACCESS } from "../../nostreka/spaceGuidance";
+import { NO_TET_ACCESS, NO_TET_ANSWER } from "../../nostreka/spaceGuidance";
+import { continuationId, placedThread } from "../../nostreka/threadPlace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   environmentThreadDetails,
@@ -648,22 +649,30 @@ function AssistantForkButton(props: {
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
-      onPress={() => {
+      onPress={async () => {
         const { sourceThreadId } = props.projectedItem;
         const source = appAtomRegistry.get(
           environmentThreadShells.threadShellAtom(
             scopeThreadRef(props.environmentId, sourceThreadId),
           ),
         );
-        const rootThreadId = source?.lineage.rootThreadId ?? sourceThreadId;
-        if (nostrekaTetClient.refusesMessages(props.environmentId, rootThreadId)) {
+        // An archived source is not among the threads here, but the home still knows its place.
+        const place = source
+          ? placedThread(source)
+          : { environmentId: props.environmentId, threadId: sourceThreadId };
+        if (nostrekaTetClient.refusesMessages(place.environmentId, place.threadId)) {
           Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ACCESS));
           return;
         }
-        const targetThreadId = ThreadId.make(uuidv4());
         const stillOnSourcePage = watchShownPage();
         setBusy(true);
         void Haptics.selectionAsync();
+        const targetThreadId = await continuationId(place, uuidv4()).catch(() => null);
+        if (targetThreadId === null) {
+          setBusy(false);
+          Dialog.alert(gt`Could not fork this thread`, m(NO_TET_ANSWER));
+          return;
+        }
         void forkFromRun({
           environmentId: props.environmentId,
           input: {

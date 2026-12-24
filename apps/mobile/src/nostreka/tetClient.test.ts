@@ -916,6 +916,58 @@ describe("NostrekaTetClient", () => {
     expect(refused()).toEqual([]);
   });
 
+  it("reserves a fork in its source's Space, and asks nobody about Personal", async () => {
+    const tet = makeTetOnlyRouter();
+    const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });
+    const storage = makeMemoryStorage();
+    const start = (from = session) => {
+      const client = new NostrekaTetClient({
+        router: tet.router,
+        session: from,
+        storage: storage.store,
+        draftStorage: makeMemoryStorage().store,
+      });
+      client.start();
+      return client;
+    };
+    const ref = (threadId: string) => ({ environmentId: "work", threadId });
+    const withoutTet = start(makeSession({ tetGrant: null }));
+    await withoutTet.threadsLoaded();
+    expect(await withoutTet.reserveBeside(ref("own"))).toBeNull();
+
+    const client = start();
+    // Before the home has said anything, the source could be anywhere.
+    await expect(client.reserveBeside(ref("own"))).rejects.toThrow("Tet is offline.");
+    const read = client.refreshCatalog();
+    (await tet.next()).answer(200, {
+      value: {
+        homeEnvironmentId: HOME,
+        available: true,
+        spaces: [{ id: "personal" }, { id: "secret", kind: "space", seesOthers: false }],
+        assignments: [{ ref: ref("private"), spaceId: "secret" }],
+      },
+    });
+    await read;
+    expect(await client.reserveBeside(ref("own"))).toBeNull();
+    expect(tet.count).toBe(1);
+
+    const fork = client.reserveBeside(ref("private"));
+    const call = await tet.next();
+    expect([call.method, call.spaceId, call.params]).toEqual([
+      "reserve",
+      "secret",
+      { environmentId: "work" },
+    ]);
+    call.answer(200, { value: { source: "seszat", ...ref("fork") } });
+    expect(await fork).toBe("fork");
+    // Its first message can leave before the home lists it.
+    expect(client.getSnapshot().isolatedThreads).toContainEqual(ref("fork"));
+
+    const refused = client.reserveBeside(ref("private"));
+    (await tet.next()).answer(503, { error: "Offline." });
+    await expect(refused).rejects.toThrow("Offline.");
+  });
+
   it("ignores a catalog that comes after access ended", async () => {
     const tet = makeTetOnlyRouter();
     const session = makeSession({ tetGrant: { ...TET_GRANT, online: false } });

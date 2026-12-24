@@ -5,7 +5,9 @@ import { NewThread } from "../../nostreka/NewThread";
 import { useReading, useContactThreads } from "../../nostreka/useReading";
 import { timelineOfflineNotice } from "../../nostreka/shell";
 import { useConnectSession } from "../../nostreka/useConnectSession";
+import { NO_TET_ANSWER, withSpaceGuidance } from "../../nostreka/spaceGuidance";
 import { isTetContactThreadIn } from "../../nostreka/tetClient";
+import { continuationId, placedThread } from "../../nostreka/threadPlace";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1415,6 +1417,15 @@ function ThreadRouteContent(
     if (!selectedThread || !selectedThreadProject || !setupMessage || localResendBusy.current)
       return;
     localResendBusy.current = true;
+    const metadata = makeTurnCommandMetadata();
+    // Before the setup is cancelled, so that a refusal leaves it running.
+    const place = placedThread(selectedThread);
+    const threadId = await continuationId(place, metadata.threadId).catch(() => null);
+    if (threadId === null) {
+      localResendBusy.current = false;
+      Dialog.alert(gt`Could not start in this Space`, m(NO_TET_ANSWER));
+      return;
+    }
     const result = await cancelWorktreeSetup({
       environmentId: selectedThread.environmentId,
       input: { threadId: selectedThread.id },
@@ -1424,17 +1435,18 @@ function ThreadRouteContent(
       return;
     }
     // V2 accepts launch before setup; cancellation cannot reject that delivery, so reuse server-owned prompt and uploads.
-    const metadata = makeTurnCommandMetadata();
+    const context = withSpaceGuidance(place, setupMessage.context);
     const launched = await startLocalThread({
       environmentId: selectedThread.environmentId,
       input: buildProjectThreadStartTurnInput(
         {
           ...metadata,
+          threadId,
           projectId: selectedThreadProject.id,
           projectCwd: selectedThreadProject.workspaceRoot,
           text: setupMessage.text,
           titleText: selectedThread.title,
-          ...(setupMessage.context ? { context: setupMessage.context } : {}),
+          ...(context ? { context } : {}),
           uploadedAttachments: setupMessage.attachments,
           modelSelection: selectedThread.modelSelection,
           runtimeMode: selectedThread.runtimeMode,
@@ -1457,7 +1469,7 @@ function ThreadRouteContent(
     navigation.dispatch(
       StackActions.replace("Thread", {
         environmentId: String(selectedThread.environmentId),
-        threadId: metadata.threadId,
+        threadId,
       }),
     );
   };

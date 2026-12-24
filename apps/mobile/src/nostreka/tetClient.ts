@@ -1033,6 +1033,34 @@ export class NostrekaTetClient {
     return threadId;
   }
 
+  /**
+   * The ID for a thread that carries on another one's conversation, reserved in the same Space.
+   * Null for Personal, where the phone picks the ID itself. Throws when nobody confirms the Space.
+   */
+  async reserveBeside(source: TetThreadRef): Promise<string | null> {
+    const spaceId = this.#lastSpace(source);
+    if (spaceId === null) throw new TetCallError({ status: null, message: "Tet is offline." });
+    if (spaceId === "personal") return null;
+    const threadId = await this.reserveThread(source.environmentId, spaceId);
+    if (this.#lastSpace(source) !== spaceId)
+      throw new TetCallError({ status: 409, message: "The thread's Space changed." });
+    return threadId;
+  }
+
+  /** A thread's Space by the last word of the home, or null while only the home could tell. */
+  #lastSpace({ environmentId, threadId }: TetThreadRef) {
+    const { catalog, contactThreadsReady, placementReady, unplacedThreads } = this.#snapshot;
+    const isIt = (ref: TetThreadRef) =>
+      ref.environmentId === environmentId && ref.threadId === threadId;
+    if (unplacedThreads.some(isIt)) return null;
+    if (catalog?.assignments)
+      return catalog.assignments.find(({ ref }) => isIt(ref))?.spaceId ?? "personal";
+    // A phone that never had Tet has no saved places either, also while it reconnects.
+    const neverHadTet =
+      this.#session.getSnapshot().tetGrant === null && contactThreadsReady && !placementReady;
+    return this.#accessEnded() || neverHadTet ? "personal" : null;
+  }
+
   /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */
   async reserveHandoff(spaceId: string, environmentId: string, handoffFrom: TetThreadRef) {
     const generation = this.#generation;

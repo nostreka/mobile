@@ -14684,6 +14684,7 @@
   "d8072d71df885321": "Det gick inte att slutföra inloggningen",
   "1392046079c7eb11": "Starta den igen från Integrationer.",
   "5bb6a524928b8f1e": "Den här enheten har inte längre åtkomst till Tet, som håller tråden i sitt Space. Lägg till åtkomst för att skriva här.",
+  "5a0e8a6f505b7c00": "Tet kunde inte hålla den nya tråden i samma Space, så den startades inte. Försök igen.",
   "478622a036d1b6fc": "Tets egen konversation stannar på datorn där Tet körs.",
   "c3e174b8cb224854": "Tet måste vara online innan tråden kan flyttas.",
   "8385d41296bbfa29": "Tråden finns i ett annat Space än Personligt. Uppdatera Nostreka AI på dess dator för att flytta den.",
