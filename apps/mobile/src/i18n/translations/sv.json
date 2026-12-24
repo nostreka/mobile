@@ -12528,6 +12528,15 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Inte läst än",
+  "92fc0bb1371db230": [
+    "Läst för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sedan"
+  ],
   "5d3da5cb08b16c80": ["Kunde inte läsa in utdata: ", ["error"]],
   "e9f53146af220eef": "Anslut för att interagera",
   "46825d7858411a48": [["label"], " kan inte nås från den här enheten"],
@@ -12871,6 +12880,7 @@
   "5576fbfe6ee82d77": "Läser in trådar…",
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
   "de4527462589ccca": ["Inga trådar i ", ["project"]],
+  "6e1d3d2b5e3d9495": "Vissa resultat kunde inte uppdateras.",
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "5d10a3131a8d5949": "Automatisering",
   "022c99ada8671b50": "Ta bort utan att kunna ångra?",
@@ -14872,6 +14882,15 @@
   "03f87597b7c94633": "Flytta till…",
   "151baa0070a01896": "Vänta tills turen är klar",
   "c1e4445bd9ff0bbf": "Vänta tills dess underagenter är klara",
+  "33d36718d2b1cd42": "Okänd",
+  "eb25e783391a191f": "CI misslyckades",
+  "4fd25d0be0915f38": "CI godkänd",
+  "a7d2f9201cdc53fe": "CI körs",
+  "3eb1ab9a8d4e02b0": "Konflikt",
+  "4ee612eabb27f627": ["Pull requests: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": konflikt"],
+  "f49ee0a3e24b6381": [["name"], ": CI misslyckades"],
   "48d13bc9ce37be5e": "Trådåtgärder",
   "923f23c203c37117": "Uppgifter",
   "31f3e26db7dcb1b2": "Uppgifter och dokument",

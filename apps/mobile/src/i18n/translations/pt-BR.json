@@ -12622,6 +12622,14 @@
       }
     ]
   ],
+  "bbeda6dc03ed8585": "Ainda não lido",
+  "92fc0bb1371db230": [
+    "Lido há ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "5d3da5cb08b16c80": ["Não foi possível carregar a saída: ", ["error"]],
   "e9f53146af220eef": "Conectar para interagir",
   "46825d7858411a48": [["label"], " não está acessível a partir deste dispositivo"],
@@ -12972,6 +12980,7 @@
   "5576fbfe6ee82d77": "Carregando threads…",
   "234faf7d865dd9e7": "Não foi possível pesquisar nas mensagens das threads",
   "de4527462589ccca": ["Nenhuma thread em ", ["project"]],
+  "6e1d3d2b5e3d9495": "Não foi possível atualizar alguns resultados.",
   "660cc8dae49b790d": "Não foi possível enviar a mensagem na fila",
   "5d10a3131a8d5949": "Automação",
   "022c99ada8671b50": "Remover sem poder desfazer?",
@@ -15001,6 +15010,15 @@
   "03f87597b7c94633": "Mover para…",
   "151baa0070a01896": "Aguarde o turno terminar",
   "c1e4445bd9ff0bbf": "Aguarde os subagentes dele terminarem",
+  "33d36718d2b1cd42": "Desconhecido",
+  "eb25e783391a191f": "CI com falha",
+  "4fd25d0be0915f38": "CI aprovada",
+  "a7d2f9201cdc53fe": "CI em andamento",
+  "3eb1ab9a8d4e02b0": "Conflito",
+  "4ee612eabb27f627": ["Pull requests: ", ["count"], ". ", ["status"]],
+  "b268ea7db904891d": ["Pull request ", ["number"], ". ", ["status"]],
+  "74135f3789bb1ec9": [["name"], ": conflito"],
+  "f49ee0a3e24b6381": [["name"], ": CI com falha"],
   "48d13bc9ce37be5e": "Ações da conversa",
   "923f23c203c37117": "Tarefas",
   "31f3e26db7dcb1b2": "Tarefas e documentos",

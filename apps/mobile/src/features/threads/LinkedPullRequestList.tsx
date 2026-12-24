@@ -232,11 +232,12 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
             {snapshot === null ? (
               gt`Not read yet`
             ) : (
-              <T context="when the state of a pull request was last read, such as 5m ago">
+              <T context="when the state of a pull request was last read">
                 Read{" "}
                 <Var>
                   <RelativeTime timestamp={snapshot.syncedAt} />
-                </Var>
+                </Var>{" "}
+                ago
               </T>
             )}
           </Text>
