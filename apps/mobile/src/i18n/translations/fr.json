@@ -11495,6 +11495,17 @@
   ],
   "52df2c66071357de": "Filtrer les fils par projet",
   "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil archivé"],
+        "other": [["count"], " fils archivés"]
+      }
+    ]
+  ],
+  "19cdc1eff3e9c519": "Fil archivé",
   "c9490daa2b447b64": "Supprimer le brouillon ?",
   "002002033d8524aa": ["« ", ["title"], " » sera supprimé."],
   "1abf6226cbbaa6cb": "Abandonner",
@@ -15222,6 +15233,16 @@
   "fe84ec9b0299a2e9": "Envoyer à l’agent",
   "4bffb36b35a74d00": "Envoyer à l’assistant",
   "36c258eec7481a28": "Ordinateur en veille",
+  "5e50708474c89753": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de mettre à jour ", ["count"], " fil"],
+        "other": ["Impossible de mettre à jour ", ["count"], " fils"]
+      }
+    ]
+  ],
   "b019cd43ab26c8be": ["Rien trouvé dans ", ["space"]],
   "319986eaba54af67": "Essayer de se reconnecter",
   "28d8001318e60084": "Certains fils sont des copies enregistrées.",
@@ -15411,6 +15432,7 @@
   "e00822079f1960cd": "Le serveur de cet environnement ne permet pas encore de désactiver la clôture automatique par fil. Mettez à jour le serveur pour l’utiliser.",
   "3eae1fe18028a6e6": "Le serveur de cet environnement ne prend pas encore en charge la régénération des titres. Mettez à jour le serveur pour régénérer les titres des fils.",
   "f8babd6cd317ef51": "Le serveur de cet environnement ne permet pas de réordonner ces fils. Mettez à jour le serveur pour les organiser.",
+  "01b4f41a4481d2d5": "Seul un fil avec une réponse terminée peut être marqué comme non lu.",
   "53ed728036a33183": "Gérer les environnements",
   "f39d879d3d5ea5b9": "Sur cette machine",
   "f9a8a18bfb7111d4": "Aucun environnement connecté",

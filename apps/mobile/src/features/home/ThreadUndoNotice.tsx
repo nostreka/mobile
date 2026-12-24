@@ -124,18 +124,28 @@ export function ThreadUndoNotice(props: {
                   other: part`Snoozed ${{ count: noticeCount }} threads`,
                 },
               )}`
-            : gt`${plural(
-                { count: noticeCount },
-                {
-                  one: part`Unpinned ${{ count: noticeCount }} thread`,
-                  other: part`Unpinned ${{ count: noticeCount }} threads`,
-                },
-              )}`
+            : notice.action === "Archived"
+              ? gt`${plural(
+                  { count: noticeCount },
+                  {
+                    one: part`Archived ${{ count: noticeCount }} thread`,
+                    other: part`Archived ${{ count: noticeCount }} threads`,
+                  },
+                )}`
+              : gt`${plural(
+                  { count: noticeCount },
+                  {
+                    one: part`Unpinned ${{ count: noticeCount }} thread`,
+                    other: part`Unpinned ${{ count: noticeCount }} threads`,
+                  },
+                )}`
         : notice.action === "Settled"
           ? gt`Settled thread`
           : notice.action === "Snoozed"
             ? gt`Snoozed thread`
-            : gt`Unpinned thread`;
+            : notice.action === "Archived"
+              ? gt({ context: "notice after archiving one thread" })`Archived thread`
+              : gt`Unpinned thread`;
   return (
     <View
       key={hasSelectionBar ? "selection-bar" : instance.key}

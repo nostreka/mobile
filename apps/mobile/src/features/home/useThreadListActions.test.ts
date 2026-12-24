@@ -832,6 +832,25 @@ describe("bulk thread actions", () => {
     expect(state.alerts.at(-1)?.title).toBe("Could not mark thread unread");
   });
 
+  it("reports which threads archiveThreads changed and undoes only those", async () => {
+    const actions = useThreadListActions();
+    const archived = makeThread({ id: ThreadId.make("ok") });
+    const denied = makeThread({ id: ThreadId.make("no"), environmentId: otherEnvironmentId });
+    const settled = vi.fn();
+
+    await actions.archiveThreads([archived, denied], settled);
+    expect(settled).toHaveBeenCalledExactlyOnceWith(new Set(["primary:ok"]), [
+      "This connection cannot change threads.",
+    ]);
+    expect(state.alerts).toEqual([]);
+
+    state.requests = [];
+    await readThreadUndoNotice()!.undo();
+    expect(state.requests).toEqual([
+      expect.objectContaining({ action: "unarchive", input: { threadId: "ok" } }),
+    ]);
+  });
+
   it("ignores concurrent bulk delete while confirmation or deletion is in flight", async () => {
     const actions = useThreadListActions();
     const first = makeThread({ id: ThreadId.make("dup-1"), title: "One" });
