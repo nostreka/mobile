@@ -8,7 +8,6 @@ import {
   type SubagentThreadTarget,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import type { EnvironmentId, ThreadId, ThreadPullRequestLink } from "@t3tools/contracts";
 import {
   isPullRequestWatchTask,
@@ -16,7 +15,7 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Haptics from "expo-haptics";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,6 +26,7 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { cn } from "../../lib/cn";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { backgroundCommandName } from "../../nostreka/backgroundCommandName";
 import {
   isOwnBackgroundCommand,
   refreshBackgroundCommands,
@@ -47,7 +47,6 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { useSubagentElapsed } from "./ThreadAgentsSheet";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
-import { CommandCodeText } from "./thread-work-log";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentElapsed>[0] }) {
@@ -121,6 +120,13 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
     .filter((row) => row.item.kind === "subagent")
     .sort((a, b) => Number(!!b.request) - Number(!!a.request));
   const work = rows.filter((row) => row.item.kind !== "subagent");
+  const commands = work.filter(
+    ({ item, pending, turnItem }) =>
+      item.kind === "command" ||
+      item.kind === "monitor" ||
+      pending?.command !== undefined ||
+      turnItem?.type === "command_execution",
+  );
   const reach = useLinkedThreadReach(target.environmentId, agents);
   const openThread = (child: SubagentThreadTarget, title: string) => {
     void Haptics.selectionAsync();
@@ -221,57 +227,44 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
           ) : null}
           {work.length ? (
             <View className={cn("gap-3 py-3", agents.length > 0 && "border-t border-border")}>
-              {work.map(({ item, pending, turnItem }) => {
+              {work.map((row) => {
+                const { item, pending, turnItem } = row;
                 const execution = turnItem?.type === "command_execution" ? turnItem : null;
-                const command = commandDisplayText(pending?.command ?? execution?.input ?? "");
-                const title =
-                  command && (!pending?.description || command === item.label) ? null : item.label;
-                const showHeader = !!title || item.needsUserAction;
-                const elapsed = execution?.startedAt ? <AgentElapsed subagent={execution} /> : null;
-                const actionLabel =
-                  title ?? gt({ context: "noun, a running shell command" })`Command`;
+                const index = commands.indexOf(row);
+                const name =
+                  backgroundCommandName(
+                    pending?.command || execution?.input || pending?.description || "",
+                  ) ?? gt({ context: "noun, a running shell command" })`Command`;
+                const title = index < 0 ? item.label : `${name} · ${index + 1}`;
                 return (
                   <View key={item.taskId} className="gap-1.5">
-                    {showHeader ? (
-                      <View className="flex-row items-center gap-2">
+                    <View className="flex-row items-center gap-2">
+                      {item.needsUserAction ? (
+                        <SymbolView
+                          name="user.exclamation"
+                          size={15}
+                          tintColorClassName="accent-foreground"
+                        />
+                      ) : null}
+                      <Text className="min-w-0 flex-1 font-t3-medium text-sm" numberOfLines={2}>
                         {item.needsUserAction ? (
-                          <SymbolView
-                            name="user.exclamation"
-                            size={15}
-                            tintColorClassName="accent-foreground"
-                          />
-                        ) : null}
-                        <Text className="min-w-0 flex-1 font-t3-medium text-sm" numberOfLines={2}>
-                          {item.needsUserAction ? (
-                            <T>
-                              Waiting on you · <Var>{actionLabel}</Var>
-                            </T>
-                          ) : (
-                            title
-                          )}
-                        </Text>
-                        {elapsed}
-                      </View>
-                    ) : null}
-                    {command || execution ? (
-                      <View className="overflow-hidden rounded-xl border border-border">
-                        {command ? (
-                          <BackgroundCommand
-                            command={command}
-                            theme={themeAppearance}
-                            elapsed={showHeader ? null : elapsed}
-                          />
-                        ) : null}
-                        {streams && execution?.status === "running" ? (
-                          <ThreadCommandOutput
-                            environmentId={target.environmentId}
-                            threadId={pending?.sourceThreadId ?? execution.threadId}
-                            itemId={execution.id}
-                            themeAppearance={themeAppearance}
-                            resizeLabel={title ?? command.slice(0, 100)}
-                          />
-                        ) : null}
-                      </View>
+                          <T>
+                            Waiting on you · <Var>{title}</Var>
+                          </T>
+                        ) : (
+                          title
+                        )}
+                      </Text>
+                      {execution?.startedAt ? <AgentElapsed subagent={execution} /> : null}
+                    </View>
+                    {streams && execution?.status === "running" ? (
+                      <ThreadCommandOutput
+                        environmentId={target.environmentId}
+                        threadId={pending?.sourceThreadId ?? execution.threadId}
+                        itemId={execution.id}
+                        themeAppearance={themeAppearance}
+                        resizeLabel={title}
+                      />
                     ) : null}
                     {pending && isOwnBackgroundCommand(pending, target.threadId) ? (
                       <StopBackgroundCommand
@@ -330,51 +323,6 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
           ) : null}
         </ScrollView>
       </ScreenContent>
-    </View>
-  );
-}
-
-function BackgroundCommand({
-  command,
-  theme,
-  elapsed,
-}: {
-  command: string;
-  theme: "light" | "dark";
-  elapsed: ReactNode;
-}) {
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const [clipped, setClipped] = useState(false);
-  const toggleLabel = expanded ? gt`Show less` : gt`Show more`;
-  return (
-    <View className="flex-row items-start gap-2 bg-row-hover px-3 py-2">
-      <Pressable
-        disabled={!clipped}
-        accessibilityRole={clipped ? "button" : "text"}
-        accessibilityLabel={clipped ? [toggleLabel, command.slice(0, 100)].join(", ") : command}
-        accessibilityState={clipped ? { expanded } : {}}
-        onPress={() => setExpanded(!expanded)}
-        className="min-w-0 flex-1 flex-row gap-2 active:opacity-70"
-      >
-        <Text className="font-mono text-2xs leading-normal text-foreground-muted">$</Text>
-        <View className="min-w-0 flex-1">
-          <CommandCodeText
-            command={command}
-            theme={theme}
-            numberOfLines={clipped && !expanded ? 4 : undefined}
-            onTextLayout={
-              clipped && !expanded
-                ? undefined
-                : (event) => setClipped(event.nativeEvent.lines.length > 4)
-            }
-          />
-          {clipped ? (
-            <Text className="pt-1 text-xs text-foreground-muted">{toggleLabel}</Text>
-          ) : null}
-        </View>
-      </Pressable>
-      {elapsed}
     </View>
   );
 }
