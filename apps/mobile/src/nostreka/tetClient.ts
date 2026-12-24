@@ -247,6 +247,12 @@ export interface TetContactQuestion {
   readonly page?: PageRequest;
 }
 
+/** A helper's question on its card. `id` names the card and goes back with an answer in words. */
+export interface TetHelperQuestion extends TetContactQuestion {
+  /** Seszat's ID of a page request, which Browser needs. Older homes do not send it. */
+  readonly requestId?: string;
+}
+
 export interface TetContactPage {
   readonly ref: TetSeszatRef | null;
   readonly version: string;
@@ -375,7 +381,7 @@ export interface TetMatter {
   readonly runId?: string;
   readonly stopping?: boolean;
   readonly request?:
-    | TetContactQuestion
+    | TetHelperQuestion
     | {
         readonly kind: "approval";
         readonly id: string;

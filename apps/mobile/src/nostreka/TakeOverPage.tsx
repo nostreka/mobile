@@ -5,12 +5,12 @@ import { useSyncExternalStore } from "react";
 
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
-import { follow, returnedPages } from "./pageRequest";
+import { type AskedRequest, follow, returnedPages } from "./pageRequest";
 
 /** Whether this phone has already handed back the page of a request. */
-export const useReturnedPage = (requestId: string | undefined) =>
+export const useReturnedPage = (request: AskedRequest | undefined) =>
   useSyncExternalStore(returnedPages.subscribe, () =>
-    requestId === undefined ? undefined : returnedPages.get(requestId),
+    request === undefined ? undefined : returnedPages.get(request),
   );
 
 /** Following a request is a fresh choice each time. The route only names it. */
@@ -19,10 +19,10 @@ export function pageRoute(input: {
   readonly threadId: string;
   readonly page: PageRequest;
   readonly instruction: string;
-  readonly requestId: string;
+  readonly request: AskedRequest;
 }) {
   const { environmentId, threadId, page } = input;
-  const help = follow(page, input.instruction, input.requestId);
+  const help = follow(page, input.instruction, input.request);
   return { environmentId, threadId, tabId: page.tabId, help: help.id };
 }
 
@@ -30,7 +30,7 @@ export function pageRoute(input: {
 export function TakeOverPage({
   disabled,
   onOpen,
-  ...request
+  ...target
 }: Parameters<typeof pageRoute>[0] & {
   readonly disabled?: boolean;
   /** Closes what would stay in front of the page. */
@@ -38,7 +38,7 @@ export function TakeOverPage({
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const returned = useReturnedPage(request.requestId);
+  const returned = useReturnedPage(target.request);
   if (returned)
     return (
       <AppText accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
@@ -55,7 +55,7 @@ export function TakeOverPage({
       disabled={disabled}
       onPress={() => {
         onOpen?.();
-        navigation.navigate("ThreadBrowserPreview", pageRoute(request));
+        navigation.navigate("ThreadBrowserPreview", pageRoute(target));
       }}
     />
   );

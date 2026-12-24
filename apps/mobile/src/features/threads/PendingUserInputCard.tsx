@@ -27,7 +27,7 @@ import { ControlPill } from "../../components/ui/ControlPill";
 
 import { cn } from "../../lib/cn";
 import { needOf, pageNeedLabel } from "../../nostreka/pageNeed";
-import { lostItsPage } from "../../nostreka/pageRequest";
+import { askedInThread, lostItsPage } from "../../nostreka/pageRequest";
 import { TakeOverPage, useReturnedPage } from "../../nostreka/TakeOverPage";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
@@ -151,7 +151,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const draft = question && props.drafts[question.id];
   const { page, requestId, questions } = props.pendingUserInput;
   // Handing the page back answers the question. Only an old Browser leaves that to the person.
-  const confirms = useReturnedPage(requestId) === "confirm";
+  const confirms = useReturnedPage(askedInThread(requestId)) === "confirm";
   const offersOptions = page ? confirms : !lostItsPage({ id: requestId, questions });
   const displaced = draft?.displaced;
   const last = index === count - 1;
@@ -380,7 +380,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                       threadId={props.threadId}
                       page={page}
                       instruction={question.question}
-                      requestId={requestId}
+                      request={askedInThread(requestId)}
                       disabled={!canRespond || (!props.canOperateThread && !props.offline)}
                     />
                   </>

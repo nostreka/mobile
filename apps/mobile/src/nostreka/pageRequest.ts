@@ -6,13 +6,30 @@ import type { PageRequest, RemoteBrowserDescriptor } from "@t3tools/contracts";
 
 import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
 
+/** The request that a page belongs to. */
+export interface AskedRequest {
+  /** Remembers that its page went back. */
+  readonly key: string;
+  /** Seszat's own ID, which Browser passes on. The card of an older Tet home does not have it. */
+  readonly requestId?: string;
+}
+
+/** A request as its own thread names it. */
+export const askedInThread = (requestId: string): AskedRequest => ({ key: requestId, requestId });
+
+/** A request as Tet's card for a helper names it. The `id` there is the card's, unknown to Seszat. */
+export const askedOnCard = (card: {
+  readonly id: string;
+  readonly requestId?: string;
+}): AskedRequest => (card.requestId ? askedInThread(card.requestId) : { key: card.id });
+
 /** A request that the person followed to its page. */
 export interface PageHelp {
   readonly id: string;
   readonly page: PageRequest;
   readonly instruction: string;
   /** Browser keeps it with the page that goes back, and the host answers it for the person. */
-  readonly requestId: string;
+  readonly request: AskedRequest;
 }
 
 /**
@@ -38,8 +55,8 @@ const followed = new Map<string, PageHelp>();
 const MAX_FOLLOWED = 8;
 
 /** The person chose to go to the page. The screen finds the request by its ID in the route. */
-export function follow(page: PageRequest, instruction: string, requestId: string) {
-  const help: PageHelp = { id: `${launch}-${++follows}`, page, instruction, requestId };
+export function follow(page: PageRequest, instruction: string, request: AskedRequest) {
+  const help: PageHelp = { id: `${launch}-${++follows}`, page, instruction, request };
   followed.set(help.id, help);
   for (const id of followed.keys()) {
     if (followed.size <= MAX_FOLLOWED) break;
@@ -52,17 +69,13 @@ export const followedHelp = (id: string | undefined) => (id ? followed.get(id) :
 
 /** Browser gives the fields of an expired tab to the new one, under the same IDs. */
 export const reopenedHelp = (help: PageHelp, remoteBrowser: RemoteBrowserDescriptor) =>
-  follow(
-    { ...help.page, tabId: remoteBrowser.tab, remoteBrowser },
-    help.instruction,
-    help.requestId,
-  );
+  follow({ ...help.page, tabId: remoteBrowser.tab, remoteBrowser }, help.instruction, help.request);
 
 /** What is left of a request whose page this phone handed back. */
 export type ReturnedPage =
   /** The host answers it within seconds. */
   | "answered"
-  /** This Browser is too old to tell the host, so the person confirms it in the conversation. */
+  /** The host cannot hear of it from an older Browser or Tet home, so the person confirms it. */
   | "confirm";
 
 // The host's answer takes a moment. If none comes, the page is offered again.
@@ -74,25 +87,46 @@ export const returnedPages = {
     returnedListeners.add(listener);
     return () => void returnedListeners.delete(listener);
   },
-  get: (requestId: string) => returned.get(requestId),
+  get: ({ key }: AskedRequest) => returned.get(key),
 };
-function setReturned(requestId: string, state: ReturnedPage | null) {
+function setReturned(key: string, state: ReturnedPage | null) {
   const next = new Map(returned);
-  if (state) next.set(requestId, state);
-  else next.delete(requestId);
+  if (state) next.set(key, state);
+  else next.delete(key);
   returned = next;
   for (const listener of returnedListeners) listener();
 }
-function handedBack(requestId: string, passedOn: boolean) {
-  setReturned(requestId, passedOn ? "answered" : "confirm");
-  if (passedOn) setTimeout(() => setReturned(requestId, null), ANSWER_MS);
+function handedBack({ key }: AskedRequest, passedOn: boolean) {
+  setReturned(key, passedOn ? "answered" : "confirm");
+  if (passedOn) setTimeout(() => setReturned(key, null), ANSWER_MS);
 }
 
 const IDENTITY = ["browser", "worker", "peer", "thread", "tab"] as const;
 export const isSameTab = (
   left: RemoteBrowserDescriptor | undefined,
   right: RemoteBrowserDescriptor | undefined,
-) => !!left && !!right && IDENTITY.every((key) => left[key] === right[key]);
+) => !!left?.tab && !!right && IDENTITY.every((key) => left[key] === right[key]);
+
+/**
+ * The request that waits for a tab, if any. Handing the tab back answers it, also when the person
+ * came from the list of tabs. A helper's own thread and its card on Tet name the same request.
+ */
+export function waitingPageRequest(
+  remote: RemoteBrowserDescriptor | undefined,
+  inThread: ReadonlyArray<{ readonly id: string; readonly page?: PageRequest | undefined }>,
+  onCards: ReadonlyArray<{
+    readonly id: string;
+    readonly requestId?: string;
+    readonly page?: PageRequest | undefined;
+  }>,
+): AskedRequest | undefined {
+  return [
+    ...inThread.map(({ id, page }) => ({ page, request: askedInThread(id) })),
+    ...onCards.map((card) => ({ page: card.page, request: askedOnCard(card) })),
+  ].find(
+    ({ page, request }) => isSameTab(page?.remoteBrowser, remote) && !returnedPages.get(request),
+  )?.request;
+}
 
 // A view unmounts whenever the app leaves the screen. What a request did must outlive that, or
 // coming back would take control from an agent that has it again.
@@ -151,7 +185,7 @@ export interface PageControlState {
   /** The field that the agent asked about is not on the page any more. */
   readonly missing: boolean;
   /** The request that the last hand-back answered. */
-  readonly answered: string | null;
+  readonly answered: AskedRequest | null;
 }
 
 export const NO_PAGE_CONTROL: PageControlState = {
@@ -180,7 +214,7 @@ interface PageControlOptions {
   readonly settle: () => Promise<boolean>;
   readonly reveal: (field: string) => void;
   /** The request that waits for this page, also if the person did not come here through it. */
-  readonly waitingRequest: () => string | undefined;
+  readonly waitingRequest: () => AskedRequest | undefined;
   /** The page of a request is back. The view can be gone by now. */
   readonly onHandedBack: () => void;
   /** Whether this Browser tells the host which request a page that goes back answers. */
@@ -284,7 +318,8 @@ export class PageControl {
     if (!holder || pending) return;
     const help = this.#help;
     const { change, settle, passesOn, waitingRequest, onHandedBack, onProblem } = this.#options;
-    const request = help?.requestId ?? waitingRequest();
+    const request = help?.request ?? waitingRequest();
+    const requestId = request?.requestId;
     const epoch = holder.generation;
     this.#since = epoch;
     this.#update({ pending: "release" });
@@ -297,7 +332,7 @@ export class PageControl {
           this.#released = () => resolve({ changed: true });
         });
         const { changed, unsent } = await Promise.race([
-          change({ take: false, epoch, ...(request && { request }) }),
+          change({ take: false, epoch, ...(requestId && { request: requestId }) }),
           shown,
         ]);
         if (!changed) problem = unsent ? "unsent" : "not-released";
@@ -309,7 +344,7 @@ export class PageControl {
     if (problem) onProblem(problem);
     else if (request) {
       if (help) once(help, "back");
-      handedBack(request, passesOn());
+      handedBack(request, !!requestId && passesOn());
       this.#update({ answered: request });
       onHandedBack();
     }

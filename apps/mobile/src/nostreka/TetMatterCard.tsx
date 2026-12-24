@@ -9,7 +9,7 @@ import { latestBrowserTab } from "../features/browser/browserTabs";
 import { useThreadServerBrowserTabs } from "../state/preview";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
-import { lostItsPage } from "./pageRequest";
+import { askedOnCard, lostItsPage } from "./pageRequest";
 import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
 import { TakeOverPage, useReturnedPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
@@ -20,6 +20,7 @@ import {
   nostrekaTetClient as tet,
   type MatterAction,
   type TetContactQuestion,
+  type TetHelperQuestion,
   type TetMatter,
   type TetThreadRef,
 } from "./tetClient";
@@ -81,7 +82,7 @@ function PageTakeover({
   blocked,
   send,
 }: {
-  request: TetContactQuestion;
+  request: TetHelperQuestion;
   instruction: string;
   thread: TetThreadRef;
   adopted: boolean;
@@ -94,8 +95,9 @@ function PageTakeover({
   const navigation = useNavigation();
   const leaveSheet = use(LeaveSheetContext);
   const { page } = request;
+  const asked = askedOnCard(request);
   // Handing the page back answers the helper. Only an old Browser leaves that to the person.
-  const confirms = useReturnedPage(request.id) === "confirm";
+  const confirms = useReturnedPage(asked) === "confirm";
   const { tabs } = useThreadServerBrowserTabs({
     environmentId: EnvironmentId.make(thread.environmentId),
     threadId: ThreadId.make(thread.threadId),
@@ -119,7 +121,7 @@ function PageTakeover({
           {...thread}
           page={page}
           instruction={instruction}
-          requestId={request.id}
+          request={asked}
           onOpen={leaveSheet ?? undefined}
         />
         {confirms ? <View style={styles.buttons}>{handBack}</View> : null}

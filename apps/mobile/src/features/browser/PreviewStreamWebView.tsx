@@ -42,6 +42,7 @@ import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { createMediaBridge } from "../../nostreka/mediaBridge";
 import {
+  type AskedRequest,
   createSettler,
   NO_PAGE_CONTROL,
   PageControl,
@@ -98,7 +99,7 @@ type NativeStreamBridge = {
   /** The request that led the person to this tab. */
   readonly help?: PageHelp | undefined;
   /** The request that waits for this tab, however the person came here. */
-  readonly waitingRequest?: string | undefined;
+  readonly waitingRequest?: AskedRequest | undefined;
   /** The page opened a window, or closed itself: the tab to show next. */
   readonly onFollow?: (tabId: string) => void;
   /** Opens the list of sites the owner's Browser stays signed in to. */

@@ -85,7 +85,7 @@ export function RemotePageBar({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const answered = page.answered ?? followed?.requestId;
+  const answered = page.answered ?? followed?.request;
   const returned = useReturnedPage(answered);
   const back = page.answered !== null || (!!followed && isHandedBack(followed));
   const help = back ? undefined : followed;

@@ -9,6 +9,9 @@ import type {
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
 import {
+  askedInThread,
+  askedOnCard,
+  type AskedRequest,
   createSettler,
   follow,
   followedHelp,
@@ -20,7 +23,9 @@ import {
   type PageHolder,
   returnedPages,
   returnToHelp,
+  waitingPageRequest,
 } from "./pageRequest";
+import type { TetHelperQuestion } from "./tetClient";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -42,7 +47,7 @@ const page: PageRequest = {
 };
 let requests = 0;
 const ask = (more: Partial<PageRequest> = {}) =>
-  follow({ ...page, ...more }, "Type the code", `request-${++requests}`);
+  follow({ ...page, ...more }, "Type the code", askedInThread(`request-${++requests}`));
 
 const agent = (generation: number): PageHolder => ({
   canOperate: true,
@@ -56,7 +61,7 @@ const you = (generation: number, hidden: boolean): PageHolder => ({
   private: hidden,
 });
 
-function view(help?: PageHelp, waiting?: string) {
+function view(help?: PageHelp, waiting?: AskedRequest) {
   const changes: Array<{
     readonly change: PageChange;
     readonly answer: (result: PageChangeResult) => void;
@@ -173,7 +178,7 @@ describe("taking the page of a request", () => {
 });
 
 describe("handing the page back", () => {
-  async function working(help?: PageHelp, waiting?: string) {
+  async function working(help?: PageHelp, waiting?: AskedRequest) {
     const shown = view(help, waiting);
     shown.control.show(you(5, help?.page.private ?? false));
     void shown.control.release();
@@ -188,12 +193,12 @@ describe("handing the page back", () => {
     settler.answer(settles[0]!, true);
     await flush();
     expect(changes.map(({ change }) => change)).toEqual([
-      { take: false, epoch: 5, request: help.requestId },
+      { take: false, epoch: 5, request: help.request.requestId },
     ]);
-    expect(returnedPages.get(help.requestId)).toBeUndefined();
+    expect(returnedPages.get(help.request)).toBeUndefined();
     changes[0]!.answer({ changed: true });
     await flush();
-    expect(returnedPages.get(help.requestId)).toBe("answered");
+    expect(returnedPages.get(help.request)).toBe("answered");
     expect(problems).toEqual([]);
     // From here on it is a tab like any other, whose next hand-back answers nothing.
     control.show(agent(6));
@@ -247,14 +252,14 @@ describe("handing the page back", () => {
     other.changes[0]!.answer({ changed: false });
     await flush();
     expect(other.problems).toEqual(["not-released"]);
-    expect(returnedPages.get(refused.requestId)).toBeUndefined();
+    expect(returnedPages.get(refused.request)).toBeUndefined();
 
     const uncertain = ask();
     const lost = await release(uncertain);
     lost.changes[0]!.lose();
     await flush();
     expect(lost.problems).toEqual(["unknown"]);
-    expect(returnedPages.get(uncertain.requestId)).toBeUndefined();
+    expect(returnedPages.get(uncertain.request)).toBeUndefined();
 
     // The reply got lost, but the page shows the period that only this hand-back could begin.
     const seen = ask();
@@ -262,20 +267,68 @@ describe("handing the page back", () => {
     shown.control.show(null);
     shown.control.show(agent(6));
     await flush();
-    expect(returnedPages.get(seen.requestId)).toBe("answered");
+    expect(returnedPages.get(seen.request)).toBe("answered");
     expect(shown.problems).toEqual([]);
   });
 
-  it("answers the request that waits for a tab opened from the list", async () => {
-    const shown = await working(undefined, "waiting");
+  // What Tet's home sends for a helper: the card has its own ID, and Seszat only knows `requestId`.
+  const card: TetHelperQuestion = {
+    id: "5f2b7c0e9d1a4e6f8b3c",
+    requestId: "page:1",
+    kind: "question",
+    prompt: "Question",
+    dismissible: true,
+    page,
+    questions: [
+      {
+        id: "takeover",
+        header: "Takeover",
+        question: "Enter the code",
+        options: [{ label: "The page is yours again" }],
+      },
+    ],
+  };
+
+  it("answers a helper by the ID that Seszat knows, from its card and from the list of tabs", async () => {
+    const waiting = waitingPageRequest(remote, [], [card]);
+    for (const [help, listed] of [
+      [follow(page, "Enter the code", askedOnCard(card)), undefined],
+      [undefined, waiting],
+    ] as const) {
+      const shown = await working(help, listed);
+      shown.settler.answer(shown.settles[0]!, true);
+      await flush();
+      expect(shown.changes[0]!.change).toMatchObject({ take: false, request: "page:1" });
+      expect(shown.checks).toBe(0);
+      shown.changes[0]!.answer({ changed: true });
+      await flush();
+      expect(shown.checks).toBe(1);
+      expect(returnedPages.get(askedOnCard(card))).toBe("answered");
+      // The helper's thread and its card name the same request, so neither offers it again.
+      expect(waitingPageRequest(remote, [{ id: "page:1", page }], [card])).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(returnedPages.get(askedOnCard(card))).toBeUndefined();
+    }
+  });
+
+  it("releases without a request when an older home does not say Seszat's ID", async () => {
+    const { requestId: _, ...older } = card;
+    const shown = await working(undefined, waitingPageRequest(remote, [], [older]));
     shown.settler.answer(shown.settles[0]!, true);
     await flush();
-    expect(shown.changes[0]!.change).toEqual({ take: false, epoch: 5, request: "waiting" });
-    expect(shown.checks).toBe(0);
+    expect(shown.changes[0]!.change).toEqual({ take: false, epoch: 5 });
     shown.changes[0]!.answer({ changed: true });
     await flush();
-    expect(returnedPages.get("waiting")).toBe("answered");
-    expect(shown.checks).toBe(1);
+    expect(returnedPages.get(askedOnCard(older))).toBe("confirm");
+  });
+
+  it("matches a waiting request only by a tab that has an ID", () => {
+    const nameless = { ...remote, tab: undefined } as unknown as typeof remote;
+    const asked = { ...card, page: { ...page, remoteBrowser: nameless } };
+    expect(waitingPageRequest(nameless, [], [asked])).toBeUndefined();
+    expect(waitingPageRequest(undefined, [], [{ id: "plain" }])).toBeUndefined();
+    const other = { ...remote, tab: PreviewTabId.make("other") };
+    expect(waitingPageRequest(other, [], [card])).toBeUndefined();
   });
 
   it("leaves the answer to the person when an older Browser cannot pass it on", async () => {
@@ -286,7 +339,7 @@ describe("handing the page back", () => {
     await flush();
     shown.changes[0]!.answer({ changed: true });
     await flush();
-    expect(returnedPages.get(help.requestId)).toBe("confirm");
+    expect(returnedPages.get(help.request)).toBe("confirm");
   });
 });
 
