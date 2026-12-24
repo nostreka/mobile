@@ -263,7 +263,10 @@ export type ReturnedPage =
   /** Somebody has had the page since, so nothing can be said about it. */
   | "changed";
 
-export function returnedPage(state: PagesState, request: string): ReturnedPage | null;
+export function returnedPage(
+  state: PagesState,
+  request: string | null | undefined,
+): ReturnedPage | null;
 
 /** A request as its own thread names it. */
 export function askedInThread(

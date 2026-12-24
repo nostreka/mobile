@@ -536,6 +536,103 @@ const handing = [
     shows: { request: "B" },
   },
   {
+    name: "a card without an ID has no page that went back, whatever is unknown about a tab",
+    events: [viewed],
+    does: [],
+    answers: { "": null },
+  },
+  {
+    name: "nor with an older Browser, which names no request either",
+    events: [viewed, older("agent", 4)],
+    does: [],
+    answers: { "": null },
+  },
+  {
+    name: "a request chosen while the page goes back is taken once after that, in its own mode",
+    events: [
+      follow(A),
+      viewed,
+      you(5, true),
+      release("A", 5),
+      settled(1),
+      follow(B),
+      you(5, true),
+      replied(1, true),
+      replied(2, true),
+      you(7, true, { returned: "A" }),
+      agent(8, { returned: "A" }),
+    ],
+    does: ["settle", "release 5 for A", "take private 6"],
+    shows: { request: "B", mine: false },
+    answers: { A: "answered", B: null },
+  },
+  {
+    name: "also when only Browser's record tells that the page went back",
+    events: [
+      follow(A),
+      viewed,
+      you(5),
+      release("A", 5),
+      settled(1),
+      follow(B),
+      agent(6, { returned: "A" }),
+      replied(1, null),
+    ],
+    does: ["settle", "release 5 for A", "take private 6"],
+    shows: { request: "B", pending: "private" },
+  },
+  {
+    name: "if the page does not go back, the person has it for the new request",
+    events: [
+      follow(A),
+      viewed,
+      you(5, true),
+      release("A", 5),
+      settled(1),
+      follow(B),
+      replied(1, false, { kept: true }),
+      agent(6),
+    ],
+    does: ["settle", "release 5 for A", "kept"],
+    shows: { request: "B", mine: false },
+  },
+  {
+    name: "and in shared control it is taken in private, as the new request asks",
+    events: [
+      follow(A),
+      viewed,
+      you(5),
+      release("A", 5),
+      settled(1),
+      follow(B),
+      replied(1, false, { kept: true }),
+      replied(2, true),
+      agent(7),
+    ],
+    does: ["settle", "release 5 for A", "kept", "take private 5"],
+    shows: { request: "B", mine: false },
+  },
+  {
+    name: "lost input keeps the page here, for the new request too",
+    events: [
+      follow(A),
+      viewed,
+      you(5, true),
+      release("A", 5),
+      follow(B),
+      settled(1, false),
+      agent(6),
+    ],
+    does: ["settle", "unsent"],
+    shows: { request: "B", mine: false },
+  },
+  {
+    name: "a request that nobody chose meanwhile is not taken",
+    events: [follow(A), viewed, you(5), release("A", 5), settled(1), thread(B), replied(1, true)],
+    does: ["settle", "release 5 for A"],
+    shows: { request: "B", mine: false, pending: null },
+  },
+  {
     name: "a silent host leaves nothing to confirm, because Browser keeps the note",
     events: [
       follow(A),
@@ -961,7 +1058,9 @@ export function play({ events, tab = TAB, answers = {} }) {
     does,
     looks,
     shows: { ...view, request: view.request?.id ?? null },
-    answers: Object.fromEntries(Object.keys(answers).map((id) => [id, returnedPage(state, id)])),
+    answers: Object.fromEntries(
+      Object.keys(answers).map((id) => [id, returnedPage(state, id || undefined)]),
+    ),
   };
 }
 
@@ -1254,7 +1353,9 @@ class World {
       if (view.request && this.dead.has(view.request.id) && this.pageOfTab(key))
         this.fail("over", view.request.id);
       if (!live || !view.mine) continue;
-      if (this.way?.key === key && this.way.id === view.request?.id) this.way.used = true;
+      // Having the page counts as control for the request, unless it is just going back.
+      if (view.pending !== "release" && this.way?.key === key && this.way.id === view.request?.id)
+        this.way.used = true;
       const newest = this.newestAt(key);
       if (newest && view.request?.id !== newest.id) this.fail("covered", newest);
       if (view.request?.page.private && !view.holder.private) this.fail("covered", newest);

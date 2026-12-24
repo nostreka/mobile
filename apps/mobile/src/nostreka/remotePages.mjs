@@ -64,6 +64,7 @@ const fits = (tab, shown) =>
 /** Whether the request was handed back, replaced or withdrawn, whatever still names it. */
 export function isOver(state, asked) {
   const { id } = asked;
+  if (!id) return false;
   // Its page can have got another tab since it went back.
   for (const { holder, back } of state.tabs.values())
     if (holder?.returned === id || back?.request === id) return true;
@@ -369,7 +370,8 @@ class Draft {
     }
     if (!waiting || !holder || !live) return;
     if (isYours(tab) && !isExposed(tab, waiting)) {
-      this.mark(waiting.id, { taken: true });
+      // A page that is going back is not taken for the request that the person chose meanwhile.
+      if (operation?.kind !== "release") this.mark(waiting.id, { taken: true });
       // A refusal that comes only now is no reason to ask again.
       if (operation?.kind === "take" && operation.auto)
         this.patch(key, { operation: { ...operation, auto: false } });
@@ -652,6 +654,8 @@ export function viewOf(state, key) {
 }
 
 export function returnedPage(state, request) {
+  // A card of an older Tet home has no ID, and neither has a tab that nobody has heard of.
+  if (!request) return null;
   for (const { holder, back } of state.tabs.values()) {
     if (holder?.returned === request)
       return ["you", "another-viewer"].includes(holder.controller) ? "changed" : "answered";
