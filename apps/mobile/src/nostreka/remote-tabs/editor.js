@@ -1,35 +1,85 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/editor.js).
-// Settling comes from a later version, nostreka/remote-tabs@6cf64daf5370dc268e8532f8edeace54e8f3db97.
+// Vendored from nostreka/remote-tabs@e7504562282b0a07f321ffb3487df8ca7064d50f (remote_tabs/static/editor.js).
 // Mobile adaptation: the field label comes from the app in its language.
 import { RichEditor } from "./rich.js";
 import { $, place, view } from "./surface.js";
 import { label } from "./labels.js";
 import { settles } from "./transport.js";
 
+const tooLong = "Wpisany tekst przekracza limit pola.";
+const again = "To nie trafiło do pola. Wpisz to jeszcze raz.";
+const BULLET = "•";
+
 // One bullet per code point. A Backspace in the masked field must never
 // leave half a surrogate pair in Firefox, even after reconnecting.
 function mask(el, length, start, end = start) {
   el.masked = length;
-  el.value = "•".repeat(length);
+  el.at = [start, end];
+  el.value = BULLET.repeat(length);
   el.setSelectionRange(start, end);
 }
 
-function loginEdit(el, text, start, end, paste) {
-  const length = el.masked;
-  const added = [...text].length;
+// A masked field shows what Firefox has as bullets. So everything else in it is
+// new, and the missing bullets are what it replaced. That holds for typing,
+// deleting, autocorrect, composed text and a value filled in at once, whatever
+// events a browser reports and wherever the cursor is.
+function difference(el) {
+  const after = [...el.value],
+    { masked } = el;
+  if (after.every((c) => c === BULLET)) {
+    // Only the cursor tells which ones are gone.
+    const added = after.length - masked,
+      at = el.selectionStart;
+    if (added < 0) return { start: at, end: at - added, text: "" };
+    const start = Math.max(0, at - added);
+    return added ? { start, end: start, text: BULLET.repeat(added) } : null;
+  }
+  let start = 0,
+    kept = 0;
+  while (start < masked && after[start] === BULLET) start++;
+  while (kept < masked - start && after.at(-1 - kept) === BULLET) kept++;
+  return { start, end: masked - kept, text: after.slice(start, after.length - kept).join("") };
+}
+
+// Put a change into the local field and return the command for Firefox. It is
+// null if nothing has to leave yet, and false if the change doesn't fit.
+function put(el, { start, end, text, paste = false }) {
+  const boxes = el.field.login === "otp" && el.limit === 1;
+  if (boxes && (!paste || el.waiting)) {
+    const digits = text.replace(/[\s-]/g, "");
+    if (/^\d*$/.test(digits)) return putCode(el, start, end, digits);
+  }
+  // Bullets between new characters could be old ones or not. A paste is exact.
+  if (!paste && text.includes(BULLET) && /[^•]/.test(text)) return false;
+  const length = el.masked,
+    added = [...text].length;
   const size = length - (end - start) + added;
-  if (size > 16000 || (size > el.maxLength && !(paste && el.field.login === "otp"))) return null;
+  if (size > 16000 || (size > el.limit && !(paste && el.field.login === "otp"))) return false;
   mask(el, size, start + added);
-  if (!paste && el.field.login === "otp" && el.maxLength === 1 && /^\d$/.test(text)) el.digits = "";
   return { op: "insert", id: el.remoteId, length, start, end, text, paste };
 }
 
-// Digits that arrive while Firefox still looks for the next box of a code.
-function hold(el, text) {
-  if (el.digits == null || el.masked !== 1 || !/^\d+$/.test(text)) return false;
-  el.digits += text;
-  return true;
+// The first of several boxes holds the whole code here. Firefox gets its first
+// digit, and the others follow once it has found the next box.
+function putCode(el, start, end, digits) {
+  const before = el.code ?? (el.masked ? "?" : ""); // Some digit that was there already.
+  const code = before.slice(0, start) + digits + before.slice(end);
+  const same = code[0] === before[0];
+  if (code.includes("?", 1) || (code.length > 1 && same && !el.waiting)) return false;
+  el.code = code;
+  mask(el, code.length, start + digits.length);
+  if (same) return null;
+  el.waiting = !!code;
+  const length = before ? 1 : 0;
+  return {
+    op: "insert",
+    id: el.remoteId,
+    length,
+    start: 0,
+    end: length,
+    text: code[0] ?? "",
+    paste: false,
+  };
 }
 
 // The OS handles IME, shortcuts and selection in a real local form control.
@@ -53,29 +103,38 @@ export class Editor {
     if (ready) for (const action of this.confirm(el, ready)) this.send(action);
   }
   // What is still held back here will never leave.
-  forfeit() {
-    const el = this.el;
-    if (!el || !(el.digits || el.submit || (el.rich || el).composing)) return;
-    if (el.digits) el.digits = "";
-    el.submit = (el.rich || el).composing = false;
+  forfeit(el = this.el) {
+    if (!el || !(el.code?.length > 1 || el.submit || (el.rich || el).composing)) return;
+    if (el.code) this.filled(el);
+    el.submit = el.waiting = (el.rich || el).composing = false;
+    this.report(again, true);
     this.settle.lose();
   }
+  // Firefox has the first digit. Nobody needs it here any more.
+  filled(el) {
+    el.code = null;
+    mask(el, 1, 1);
+  }
+  // Every way out of a field ends here, also if Firefox confirms it only later.
+  leave(el) {
+    this.forfeit(el);
+    if (!el.field.login) return;
+    el.value = "";
+    el.code = null;
+  }
   close() {
-    this.forfeit();
-    this.el?.rich?.close();
-    if (this.el?.field.login) {
-      this.el.value = "";
-      this.el.digits = null;
-    }
-    this.el?.remove();
+    if (!this.el) return;
+    this.leave(this.el);
+    this.el.rich?.close();
+    this.el.remove();
     this.el = null;
   }
   start(f) {
     this.flush();
     this.close();
     if (f.rich) {
-      this.el = new RichEditor(f, this.surface.y, this.send, this.report).el;
-      this.keep(this.el);
+      this.el = new RichEditor(f, this.surface.y, this.send, this.report, this.settle).el;
+      this.keep(this.el, {});
       this.el.focus({ preventScroll: true });
       return this.el;
     }
@@ -88,40 +147,21 @@ export class Editor {
       if (f.login === "otp") el.inputMode = "numeric";
       el.masked = 0;
       el.changes = [];
-      el.onbeforeinput = (e) => {
-        if (el.composing || e.isComposing) return;
-        // A phone names no key for the next digit, and the box is full.
-        if (el.selectionStart === 1 && el.selectionEnd === 1 && hold(el, e.data ?? ""))
-          e.preventDefault();
-        else el.range = [el.selectionStart, el.selectionEnd];
-      };
     }
     el.autocomplete = "off";
     el.spellcheck = false;
     el.remoteId = f.id;
     el.confirmed = false;
     const changed = () => {
+      // A browser can end a composition after the field is gone.
+      if (el !== this.el && (f.login || el.confirmed)) return;
       el.dirty = true;
       if (!f.login) {
-        if (el.confirmed) this.send(this.edit(el));
+        if (el.confirmed && el.value !== el.sent) this.send(this.edit(el));
         return;
       }
-      // The input that some browsers add after a composition has only bullets.
-      if (!el.range && el.value === "•".repeat(el.masked)) return;
-      // Include deletes that started with a collapsed selection. A committed
-      // IME composition is one change, not a series of intermediate drafts.
-      const [from, to] = el.range || [0, el.masked];
-      const { composed } = el;
-      el.composed = null;
-      if (from === 1 && to === 1 && hold(el, composed ?? "")) {
-        el.range = null;
-        return mask(el, 1, 1);
-      }
-      const start = Math.min(from, el.selectionStart);
-      const tail = Math.min(el.masked - to, el.value.length - el.selectionEnd);
-      const text = el.value.slice(start, el.value.length - tail);
-      el.range = null;
-      if (text || start < el.masked - tail) this.login(el, text, start, el.masked - tail, false);
+      const change = difference(el);
+      if (change) this.login(el, change);
     };
     el.changed = changed;
     el.oninput = (e) => {
@@ -129,17 +169,12 @@ export class Editor {
     };
     // Firefox adds an input event after a composition, and Chrome does not.
     // Send the text at once in both.
-    el.addEventListener("compositionstart", () => {
-      el.composing = true;
-      if (f.login) el.range = [el.selectionStart, el.selectionEnd];
-    });
-    el.addEventListener("compositionupdate", (e) => (el.composed = e.data));
-    el.addEventListener("compositionend", (e) => {
+    el.addEventListener("compositionstart", () => (el.composing = true));
+    el.addEventListener("compositionend", () => {
       const { composing } = el;
       el.composing = false;
-      el.composed = e.data;
       // A masked field that was flushed meanwhile has sent this already.
-      if (f.login && !composing) mask(el, el.masked, el.masked);
+      if (f.login && !composing) mask(el, el.masked, ...el.at);
       else changed();
       this.settled(el);
     });
@@ -153,19 +188,11 @@ export class Editor {
         if (e.key.toLowerCase() === "a" && !el.confirmed) el.replaceAll = true;
         return;
       }
-      // A one-character box would swallow fast keystrokes while its input
-      // handler moves focus. Wait for Firefox to identify the next box.
-      if (el.digits != null && el.selectionStart === 1) {
-        if (/^\d$/.test(e.key) || (el.digits && e.key === "Backspace")) {
-          e.preventDefault();
-          el.digits = e.key === "Backspace" ? el.digits.slice(0, -1) : el.digits + e.key;
-          return;
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          el.submit = true;
-          return;
-        }
+      // Enter belongs behind the whole code, not into its first box.
+      if (el.waiting && e.key === "Enter") {
+        e.preventDefault();
+        el.submit = true;
+        return;
       }
       if (
         ["Escape", "Tab"].includes(e.key) ||
@@ -182,7 +209,8 @@ export class Editor {
     this.el = el;
 
     el.field = f.box ? f : { ...f, box: [f.x, f.y, f.w, f.h] };
-    el.maxLength = 16000;
+    // No browser may cut a masked text before the difference is known.
+    el.maxLength = el.limit = 16000;
     this.position();
     el.focus({ preventScroll: true });
     return el;
@@ -192,29 +220,42 @@ export class Editor {
     if (!text) return;
     const insert = el.field.multi ? text.replace(/\r\n?/g, "\n") : text.replace(/[\n\r]/g, "");
     if (!insert) return;
-    const available = el.maxLength - el.value.length + el.selectionEnd - el.selectionStart;
+    const available = el.limit - el.value.length + el.selectionEnd - el.selectionStart;
     if (insert.length > available && el.field.login !== "otp") {
-      this.report("W tym polu zmieści się jeszcze " + available + " znaków.", true);
+      this.report("Pozostałe znaki w tym polu: " + available, true);
+      this.settle.lose();
       return;
     }
-    if (el.field.login) return this.login(el, insert, el.selectionStart, el.selectionEnd, true);
+    if (el.field.login)
+      return this.login(el, {
+        start: el.selectionStart,
+        end: el.selectionEnd,
+        text: insert,
+        paste: true,
+      });
     const value = el.value,
       start = el.selectionStart,
       end = el.selectionEnd;
     el.setRangeText(insert, start, end, "end");
     el.dirty = true;
+    el.sent = el.value;
+    el.from = undefined;
     const action = { op: "paste", id: el.remoteId, value, start, end, text: insert };
     if (el.confirmed) this.send(action);
     else (el.pastes ??= []).push(action);
   }
-  login(el, text, start, end, paste) {
-    const action = loginEdit(el, text, start, end, paste);
-    if (!action) {
-      mask(el, el.masked, start, end);
-      this.report("Wpisany tekst przekracza limit pola.", true);
-      if (!paste) this.settle.lose();
-    } else if (el.confirmed) this.send(action);
-    else el.changes.push(action);
+  login(el, change) {
+    const action = put(el, change);
+    if (action === false) {
+      mask(el, el.masked, change.start);
+      this.refuse(change);
+    } else if (!el.confirmed) el.changes.push(change);
+    else if (action) this.send(action);
+  }
+  // Nobody misses one more key in a full field, as in any browser.
+  refuse({ text, paste }) {
+    this.report(!paste && text.includes(BULLET) ? again : tooLong, true);
+    if (paste || [...text].length > 1) this.settle.lose();
   }
   open(f) {
     this.confirm(this.start(f), f);
@@ -227,11 +268,13 @@ export class Editor {
     const { last } = this;
     if (!last || last.el.remoteId !== q.id) return;
     if (!r || r.refused) {
-      // Commands are merged, so only the lost one says where the person was.
       const { known } = last;
-      if (q.op === "insert" && known?.length === q.length)
+      // Unless Browser never got to it, the field may be another one by now.
+      if (!known || !["busy", "dialog", "updating"].includes(r?.refused)) last.known = null;
+      // Commands are merged, so only the lost one says where the person was.
+      else if (q.op === "insert" && known.length === q.length)
         last.known = { ...known, start: q.start, end: q.end };
-      else if (q.op === "edit" && known) {
+      else if (q.op === "edit") {
         const at = q.start - q.value.length + known.value.length;
         if (at >= 0 && at <= known.value.length) last.known = { ...known, start: at, end: at };
       }
@@ -249,34 +292,39 @@ export class Editor {
   // Go on in that field if Firefox still has its focus there. This sends nothing.
   resume({ rev, field, rich }) {
     if (!this.last) return;
-    const { el, rev: known } = this.last;
-    const there = rev === known && (el.rich ? rich : field)?.id === el.remoteId;
+    const { el, known } = this.last;
+    const there = rev === this.last.rev && (el.rich ? rich : field)?.id === el.remoteId;
     if (this.el && this.el !== el) return;
-    if (!there) return this.close();
+    if (!there || !known) return this.close();
     if (this.el) el.focus({ preventScroll: true });
     else if (el.rich) this.start({ ...rich, rich: true }).rich.confirm(rich);
-    else if (this.last.known) this.open({ ...el.field, ...this.last.known, ...field });
+    else {
+      this.open({ ...el.field, ...known, ...field });
+      // The page can have changed it since. Firefox compares before the first edit.
+      if (!el.field.login) this.el.from = known.value;
+    }
   }
   advance(id, reply) {
     const el = this.el;
-    if (el?.remoteId !== id || el.digits == null) return;
+    if (el?.remoteId !== id || !el.waiting) return;
     // The application takes the focus away while it waits for the last input.
     const inert = settles && document.activeElement === document.body;
     if (document.activeElement !== el && !this.settle.asked && !inert) return;
-    const { digits, submit } = el;
-    el.digits = null;
-    el.submit = false;
+    this.flush();
+    const { submit } = el,
+      rest = el.code.slice(1);
+    this.filled(el);
+    el.waiting = el.submit = false;
     if (reply.focus?.login === "otp" && reply.focus.limit === 1 && !reply.focus.length) {
       this.open(reply.focus);
-      if (digits) {
-        this.login(this.el, digits[0], 0, 0, false);
-        this.el.digits = digits.slice(1);
+      if (rest) {
+        this.login(this.el, { start: 0, end: 0, text: rest });
         this.el.submit = submit;
         return;
       }
-    } else if (reply.changed || digits) {
+    } else if (reply.changed || rest) {
       // Without a focused field the page takes neither digits nor Enter.
-      if (digits || submit) this.settle.lose();
+      if (rest || submit) this.settle.lose();
       return;
     }
     if (submit) this.send(this.key(this.el, "Enter", false));
@@ -295,7 +343,9 @@ export class Editor {
       caret = el.selectionEnd;
     const start = el.replaceAll ? 0 : f.start;
     const end = el.replaceAll ? (f.login ? f.length : f.value.length) : f.end;
-    el.maxLength = f.limit;
+    el.limit = f.limit;
+    if (!f.login) el.maxLength = f.limit;
+    el.sent = f.value;
     el.confirmed = true;
     el.field = f;
     if (el === this.el) {
@@ -314,32 +364,18 @@ export class Editor {
       // Input can arrive before the click reply, even Tab or another click.
       // Replay the local offsets against the acknowledged selection exactly
       // once, keeping a native paste distinct from subsequent keystrokes.
-      const boxed = f.login === "otp" && f.limit === 1;
-      const single = (change) =>
-        boxed && !change.paste && /^\d{2,}$/.test(change.text)
-          ? [...change.text].map((text, i) => ({
-              ...change,
-              text,
-              start: change.start + i,
-              end: change.start + i,
-            }))
-          : [change];
-      for (const change of el.changes.flatMap(single)) {
-        if (el.digits != null && !change.paste && /^\d$/.test(change.text) && change.start > 0) {
-          el.digits += change.text;
-          continue;
-        }
-        const to = commands.length ? start + change.end : end;
-        const action = loginEdit(el, change.text, start + change.start, to, change.paste);
-        if (!action) {
-          this.report("Wpisany tekst przekracza limit pola.", true);
+      for (const [i, change] of el.changes.entries()) {
+        const at = { start: start + change.start, end: i ? start + change.end : end };
+        const action = put(el, { ...change, ...at });
+        if (action === false) {
+          this.refuse(change);
           this.settle.lose();
           break;
         }
-        commands.push(action);
+        if (action) commands.push(action);
       }
       el.changes = null;
-      if (el !== this.el) el.value = "";
+      if (el !== this.el) this.leave(el);
       else if (commands.length) el.setSelectionRange(start + anchor, start + caret);
       if (el.pending) commands.push(el.pending);
       return commands;
@@ -348,7 +384,7 @@ export class Editor {
     el.setSelectionRange(start, end);
     if (el.dirty) {
       if (f.value.length - (end - start) + typed.length > el.maxLength) {
-        this.report("Wpisany tekst przekracza limit pola.", true);
+        this.report(tooLong, true);
         this.settle.lose();
       } else {
         el.setRangeText(typed, start, end, "end");
@@ -369,6 +405,7 @@ export class Editor {
           remote = value.slice(0, from) + paste.text + value.slice(to);
         }
         if (remote !== el.value) commands.push(this.edit(el));
+        el.sent = el.value;
         el.pastes = null;
       }
     }
@@ -385,7 +422,7 @@ export class Editor {
       el.value === result.value
     )
       return;
-    el.value = result.value;
+    el.value = el.sent = result.value;
     el.setSelectionRange(result.start, result.end);
   }
   pasted(q, r, queue) {
@@ -431,12 +468,16 @@ export class Editor {
       .join(" ");
   }
   edit(el) {
+    const { from } = el;
+    el.from = undefined;
+    el.sent = el.value;
     return {
       op: "edit",
       id: el.remoteId,
       value: el.value,
       start: el.selectionStart,
       end: el.selectionEnd,
+      ...(from !== undefined && { from }),
     };
   }
   key(el, key, shift) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/surface.js).
+// Vendored from nostreka/remote-tabs@e7504562282b0a07f321ffb3487df8ca7064d50f (remote_tabs/static/surface.js).
 // The native scroller owns motion. A verified viewport, document strips and
 // sticky surfaces all use the same CSS coordinate system, including half pixels.
 import { decode, fastLink, setShape, simulatedRTT } from "./transport.js";

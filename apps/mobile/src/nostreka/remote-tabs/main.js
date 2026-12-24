@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
+// Vendored from nostreka/remote-tabs@e7504562282b0a07f321ffb3487df8ca7064d50f (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page, revealing a kept field and settling come from a later version, nostreka/remote-tabs@6cf64daf5370dc268e8532f8edeace54e8f3db97.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
@@ -340,8 +339,10 @@ function append(list, q) {
       return;
     }
   }
-  if (["edit", "wheel", "sync"].includes(q.op) && previous?.op === q.op && previous.id === q.id)
+  if (["edit", "wheel", "sync"].includes(q.op) && previous?.op === q.op && previous.id === q.id) {
+    if (previous.from !== undefined) q.from = previous.from;
     list.pop();
+  }
   list.push(q);
 }
 function enqueue(q) {
@@ -1165,9 +1166,9 @@ window.addEventListener("blur", leave);
 // After a failed answer the application makes this frame usable again and gives
 // it the focus, but the focus inside is gone. No event says when. An inert frame
 // keeps no focus, so wait until this view holds it. Then ask Firefox whether it
-// still is in the person's field.
-function goOn() {
-  if (!settle.failed || !editor.last) return;
+// still is in the person's field. After a minute they have to tap it.
+function goOn(until = now() + 60000) {
+  if (!settle.failed || !editor.last || now() > until) return;
   const { activeElement } = document;
   if (document.hasFocus() && activeElement === view) {
     settle.failed = false;
@@ -1176,13 +1177,14 @@ function goOn() {
     return;
   }
   if (document.hasFocus() && activeElement === document.body) view.focus({ preventScroll: true });
-  setTimeout(goOn, 50);
+  setTimeout(goOn, 100, until);
 }
 function resume(r) {
   resuming = false;
   if (document.activeElement === view) editor.resume(r);
 }
-// Whatever the person touches first wins.
+// Whatever the person does first wins.
+document.addEventListener("keydown", () => (resuming = settle.failed = false), true);
 document.addEventListener(
   "pointerdown",
   (e) => {
