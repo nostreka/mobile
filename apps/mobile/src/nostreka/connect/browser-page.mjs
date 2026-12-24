@@ -4,6 +4,7 @@
 // The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
 // Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // threadMediaControl comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
+// 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
 // Mobile adaptation: record.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.
@@ -12,6 +13,7 @@ import {
   closeRemoteTab,
   inviteTab,
   keptSignIns,
+  onePassword,
   personalTab,
   remoteRecord,
   remoteTabCatalog,
@@ -152,7 +154,11 @@ export function browserTabs(dial) {
       use(route, (service) => remoteRecord(service, remote, environmentId)),
     reopen: (route, remote) => use(route, (service) => reopenRemoteTab(service, remote)),
     signIns: (route, action, target) =>
-      use(route, (service) => keptSignIns(service, action, target)),
+      use(route, (service) =>
+        action === "onePassword"
+          ? onePassword(service, target)
+          : keptSignIns(service, action, target),
+      ),
     async call(method, { id, data, change }, signal) {
       const viewer = viewers.get(id);
       if (method === "threadMediaClose") return stop(id);

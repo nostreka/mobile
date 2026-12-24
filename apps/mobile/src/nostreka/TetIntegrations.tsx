@@ -32,6 +32,7 @@ import {
 } from "./integrations";
 import { KeptSignIns } from "./KeptSignIns";
 import { useLandscapeColors } from "./Landscape";
+import { OnePasswordRows } from "./OnePassword";
 import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import { Heading, Row, TetPage, useTetRead } from "./TetPage";
@@ -301,6 +302,7 @@ export function TetIntegrationsScreen() {
             onPress={() => navigation.navigate("TetIntegration", { id: entry.id })}
           />
         ))}
+        <OnePasswordRows />
       </View>
       <KeptSignIns />
     </TetPage>

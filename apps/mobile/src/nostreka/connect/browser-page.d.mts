@@ -18,6 +18,26 @@ export interface KeptSignIns {
   readonly sites?: ReadonlyArray<string>;
 }
 
+/** What a Browser may use from 1Password. It never says the key or a user name. */
+export type OnePassword =
+  /** An older Browser. */
+  | { readonly available: false }
+  | {
+      readonly available: true;
+      readonly connected: boolean;
+      readonly vaults: ReadonlyArray<string>;
+      readonly sites: ReadonlyArray<{ readonly site: string; readonly title: string }>;
+      readonly readAt: string | null;
+      readonly requests: { readonly used: number; readonly limit: number };
+      readonly pausedUntil: string | null;
+      readonly problem: "key" | "limit" | "offline" | "empty" | null;
+    };
+
+/** Only `connect` and `refresh` make Browser ask 1Password. */
+export type OnePasswordRequest =
+  | { readonly action: "status" | "refresh" | "disconnect" }
+  | { readonly action: "connect"; readonly key: string };
+
 /** A tab as Browser keeps it. Every change of control raises `generation` by one. */
 export interface BrowserTabRecord {
   readonly tab: string;
@@ -106,6 +126,11 @@ export interface BrowserTabConnections {
     action: KeptSignInsAction,
     target?: { readonly site?: string; readonly keep?: boolean },
   ): Promise<KeptSignIns>;
+  signIns(
+    route: ConnectRouteRecord,
+    action: "onePassword",
+    target: OnePasswordRequest,
+  ): Promise<OnePassword>;
   call(method: "threadMediaClose", params: { readonly id: string }): Promise<void>;
   call(
     method: "threadMediaSend",
