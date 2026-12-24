@@ -474,6 +474,15 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
                     ) : null}
                   </Pressable>
                 </Menu>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={m(REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL)}
+                  disabled={!controls.canDismiss}
+                  onPress={() => void act(run.id, "remove")}
+                  className="w-11 shrink-0 items-center justify-center self-stretch active:opacity-70 disabled:opacity-40"
+                >
+                  <SymbolView name="trash" size={16} tintColorClassName="accent-foreground-muted" />
+                </Pressable>
                 {workflow?.canPromoteToSteer || workflow?.canSendNow ? (
                   // Outside the edit row and full row height, so a near miss never opens the editor.
                   <Pressable
@@ -481,7 +490,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
                     accessibilityLabel={gt`Send now, queued message ${{ number: index + 1 }}`}
                     disabled={!controls.canSend}
                     onPress={() => void act(run.id, "steer")}
-                    className="shrink-0 justify-center self-stretch pl-4 active:opacity-70 disabled:opacity-40"
+                    className="shrink-0 justify-center self-stretch pl-1 active:opacity-70 disabled:opacity-40"
                   >
                     <View className="min-h-9 flex-row items-center gap-1.5 rounded-full bg-primary px-4">
                       <SymbolView
@@ -524,7 +533,6 @@ function QueueRowSwipeable(props: {
 }) {
   const swipeableRef = useRef<SwipeableMethods | null>(null);
   const gt = useGT();
-  const m = useMessages();
   return (
     <ReanimatedSwipeable
       ref={swipeableRef}
@@ -543,22 +551,26 @@ function QueueRowSwipeable(props: {
         props.onRemove();
       }}
       renderRightActions={() => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={m(REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL)}
-          disabled={!props.enabled}
-          onPress={() => {
-            swipeableRef.current?.close();
-            props.onRemove();
-          }}
-          className="items-center justify-center bg-danger active:opacity-70 disabled:opacity-40"
+        // Screen readers have the row's own button for this.
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={{ width: REMOVE_ACTION_WIDTH }}
         >
-          <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
-          <Text className="pt-1 text-2xs font-t3-medium text-danger-foreground">
-            {gt({ context: "verb, menu action" })`Remove`}
-          </Text>
-        </Pressable>
+          <Pressable
+            disabled={!props.enabled}
+            onPress={() => {
+              swipeableRef.current?.close();
+              props.onRemove();
+            }}
+            className="flex-1 items-center justify-center bg-danger active:opacity-70 disabled:opacity-40"
+          >
+            <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
+            <Text className="pt-1 text-2xs font-t3-medium text-danger-foreground">
+              {gt({ context: "verb, menu action" })`Remove`}
+            </Text>
+          </Pressable>
+        </View>
       )}
     >
       {props.children}
