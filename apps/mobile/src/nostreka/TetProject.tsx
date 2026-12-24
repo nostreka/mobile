@@ -2,7 +2,7 @@ import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -12,10 +12,11 @@ import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../st
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetFile } from "./TetAttachment";
-import { TetMarkdown } from "./TetMessage";
+import { TetMarkdown, TetTime } from "./TetMessage";
 import { readSpaceDocument } from "./spaceFiles";
 import {
   MoreRow,
+  Muted,
   noteItem,
   PageList,
   PageRow,
@@ -25,15 +26,30 @@ import {
   type PageItem,
 } from "./SpaceLists";
 import { SpacePage } from "./SpacePage";
+import { boardTaskOf, commonSettings, isClosed, stageOf, type BoardTask } from "./taskBoard";
+import { TaskPreferences, TaskSwitches } from "./TaskSettings";
+import { STAGES, StageMark, TaskState } from "./TaskState";
 import type { ProjectTask, ProjectTasks } from "./spaceActivity";
 import { Heading, LoadFailed, Row, TetFrame, TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from "./tetClient";
 import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
+import {
+  readTask,
+  useEditedTask,
+  useKnownTasks,
+  useTaskChanges,
+  useTaskRevision,
+} from "./useTaskBoard";
 import { bytesToBase64 } from "./remoteClient";
 
 type Proposal = { id: string; reason: string; duplicate?: string; evidence: string };
-type Detail = ProjectTask & { body: string; proposal?: Proposal };
+type Detail = ProjectTask &
+  Partial<BoardTask> & {
+    body: string;
+    proposal?: Proposal;
+    comments?: ReadonlyArray<{ author: string; body: string; createdAt: string }>;
+  };
 type DocumentRef = { name: string; revisionId: string };
 type DocumentData =
   | { text: string }
@@ -285,10 +301,16 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   ) : tasks.last && documents.last ? null : (
     tasks.status
   );
+  const hasBoard = useSyncExternalStore(
+    tet.subscribe,
+    () => tet.getSnapshot().catalog?.taskBoard === true,
+  );
   const taskList = useTaskList({
     projects: data ? [{ ...data, id: spaceId, name }] : null,
     loading: !settled,
-    incomplete: data?.truncated === true,
+    // The board has what is cut here.
+    incomplete: data?.truncated === true && !hasBoard,
+    onAll: hasBoard && !archived ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({
@@ -425,35 +447,132 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
 
 export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; issue: string }>) {
   const { spaceId, issue } = route.params;
+  const gt = useGT();
   const colors = useLandscapeColors();
   const read = useCallback(
-    (signal: AbortSignal) => tet.call<Detail>("projectTasks", spaceId, { issue }, signal),
+    (signal: AbortSignal) => readTask<Detail>(spaceId, issue, signal),
     [spaceId, issue],
   );
-  const { data, status, reload } = useTetRead(read);
+  const { last: data, status, reload } = useTetRead(read, true, useTaskRevision(spaceId));
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const link = catalog?.taskLinks?.find((row) => row.spaceId === spaceId && row.issue === issue);
+  const { change, toast } = useTaskChanges(spaceId, reload);
+  // Undefined from a home that has no task board yet.
+  const task = useEditedTask(boardTaskOf(data, spaceId, issue), data?.readAt ?? 0);
   return (
-    <TetPage title={`#${issue}`}>
-      {status}
-      {data && (
-        <>
-          <Heading>{data.title}</Heading>
-          {data.owner && <Text style={{ color: colors.muted }}>{data.owner}</Text>}
-          {data.proposal && (
-            <Decision
-              key={data.proposal.id}
-              proposal={data.proposal}
-              spaceId={spaceId}
-              reload={reload}
-            />
-          )}
-          {data.body ? <TetMarkdown text={data.body} spaceId={spaceId} /> : null}
-          <RelatedThreads spaceId={spaceId} ids={data.threadIds ?? link?.threadIds ?? []} />
-          <ProjectLink spaceId={spaceId} />
-        </>
-      )}
-    </TetPage>
+    <View style={{ flex: 1 }}>
+      <TetPage title={`#${issue}`}>
+        {status}
+        {data && (
+          <>
+            <Heading>{data.title}</Heading>
+            {task ? (
+              <View
+                style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}
+              >
+                <StageMark task={task} size={15} />
+                {task.at ? <TetTime at={task.at} /> : null}
+              </View>
+            ) : null}
+            {data.owner && <Text style={{ color: colors.muted }}>{data.owner}</Text>}
+            {data.proposal && (
+              <Decision
+                key={data.proposal.id}
+                proposal={data.proposal}
+                spaceId={spaceId}
+                reload={reload}
+              />
+            )}
+            {task ? (
+              <>
+                {data.proposal ? null : <TaskState task={task} onAnswered={reload} />}
+                <TaskSwitches task={task} onChange={(set) => change([task], set)} />
+                {isClosed(task) ? null : (
+                  <TaskPreferences
+                    settings={commonSettings([task])}
+                    onChange={(set) => change([task], set)}
+                  />
+                )}
+              </>
+            ) : null}
+            {data.body ? (
+              <>
+                {task ? (
+                  <Heading>{gt({
+                    context: "the text that describes a task",
+                  })`Description`}</Heading>
+                ) : null}
+                <TetMarkdown text={data.body} spaceId={spaceId} />
+              </>
+            ) : null}
+            {data.comments?.length ? (
+              <View style={{ gap: 12 }}>
+                <Heading>{gt`Latest comments`}</Heading>
+                {data.comments.map((comment) => (
+                  <View key={`${comment.createdAt}/${comment.author}`} style={{ gap: 4 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ color: colors.text, fontWeight: "600", flexShrink: 1 }}>
+                        {comment.author === "owner" ? gt`You` : comment.author}
+                      </Text>
+                      <TetTime at={comment.createdAt} />
+                    </View>
+                    <TetMarkdown text={comment.body} spaceId={spaceId} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <RelatedThreads spaceId={spaceId} ids={data.threadIds ?? link?.threadIds ?? []} />
+            {task && (task.parent || task.children?.total) ? (
+              <RelatedTasks spaceId={spaceId} task={task} />
+            ) : null}
+            <ProjectLink spaceId={spaceId} />
+          </>
+        )}
+      </TetPage>
+      {toast()}
+    </View>
+  );
+}
+
+/** The task this one is part of, and its own parts, by name once their board has been read. */
+function RelatedTasks({ spaceId, task }: { spaceId: string; task: BoardTask }) {
+  const gt = useGT();
+  const m = useMessages();
+  const navigation = useNavigation();
+  const { findSpace } = useThreadSpaces();
+  // A related task can be in another project of the same Space.
+  const known = useKnownTasks([findSpace(spaceId)?.parentId ?? spaceId, spaceId]);
+  const row = (related: BoardTask) => (
+    <Row
+      key={related.uid}
+      title={related.title}
+      subtitle={m(STAGES[stageOf(related)].label)}
+      onPress={() =>
+        navigation.dispatch(
+          StackActions.push("TetTask", { spaceId: related.project, issue: related.ref }),
+        )
+      }
+    />
+  );
+  const parent = known.find(({ uid }) => uid === task.parent);
+  const children = known.filter((child) => child.parent === task.uid);
+  const { total = 0, open = 0 } = task.children ?? {};
+  return (
+    <>
+      {parent ? (
+        <View>
+          <Heading>{gt`Part of`}</Heading>
+          {row(parent)}
+        </View>
+      ) : null}
+      {total ? (
+        <View>
+          <Heading>{gt`Subtasks`}</Heading>
+          <Muted>{gt`${{ closed: total - open }} of ${{ total }} subtasks closed`}</Muted>
+          {children.map(row)}
+        </View>
+      ) : null}
+    </>
   );
 }
 

@@ -67,7 +67,7 @@ export function useQuestionDraft(request: TetContactQuestion, key = "personal") 
   return { key, questions, fields, setFields, build, answers: build(fields), index, setIndex };
 }
 
-function OptionMark({ selected, multiple }: { selected: boolean; multiple: boolean }) {
+export function OptionMark({ selected, multiple }: { selected: boolean; multiple: boolean }) {
   const colors = useLandscapeColors();
   return (
     <View

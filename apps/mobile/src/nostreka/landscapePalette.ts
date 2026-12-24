@@ -16,6 +16,8 @@ export function landscapePalette(night: boolean) {
     quiet: night ? "#1c294a" : "#ffffff",
     success: night ? "#69d7ae" : "#087558",
     danger: night ? "#ffa59a" : "#b02a3f",
+    review: night ? "#cdb8ff" : "#6a3fc0",
+    decision: night ? "#ffa8c8" : "#ab2560",
     system: {
       background: night ? "#342d21" : "#fff8e9",
       border: night ? "#5f4c2b" : "#eedbb5",

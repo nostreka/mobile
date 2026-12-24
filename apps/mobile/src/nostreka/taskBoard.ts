@@ -1,0 +1,232 @@
+import { foldLatinDiacritics } from "@t3tools/shared/path";
+
+export const TASK_STAGES = [
+  "decide",
+  "accept",
+  "working",
+  "review",
+  "check",
+  "waiting",
+  "blocked",
+  "paused",
+  "assigned",
+  "ready",
+  "answered",
+  "live",
+  "done",
+] as const;
+export type TaskStage = (typeof TASK_STAGES)[number];
+export type Involvement = "report" | "accept" | "decide";
+/** 0 is "First in line". */
+export type TaskPriority = 0 | 1 | 2 | 3 | 4;
+
+/** A task as the home's `taskBoard` sends it. The home derives everything here. */
+export interface BoardTask {
+  /** Space ID of the project. */
+  readonly project: string;
+  readonly ref: string;
+  readonly uid: string;
+  readonly title: string;
+  /** A newer home can send a stage this version does not know. */
+  readonly stage: string;
+  readonly text?: string;
+  readonly next?: string;
+  readonly at?: string;
+  readonly priority?: TaskPriority | null;
+  readonly watch?: boolean;
+  readonly deep?: boolean;
+  readonly paused?: boolean;
+  readonly involve?: Involvement;
+  readonly labels?: readonly string[];
+  readonly parent?: string;
+  readonly children?: { readonly open: number; readonly total: number };
+  readonly threadIds?: readonly string[];
+  readonly updatedAt: string;
+  readonly closedAt?: string;
+}
+export interface TaskBoard {
+  readonly projects: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  readonly partial: boolean;
+  readonly tasks: readonly BoardTask[];
+}
+
+export interface TaskSettings {
+  readonly watch: boolean;
+  readonly deep: boolean;
+  readonly paused: boolean;
+  readonly involve: Involvement;
+  readonly priority: TaskPriority | null;
+}
+export type TaskSet = Partial<TaskSettings>;
+export interface TaskChange {
+  readonly project: string;
+  readonly ref: string;
+  readonly set: TaskSet;
+}
+
+export const taskKey = ({ project, ref }: { project: string; ref: string }) => `${project}/${ref}`;
+export const isClosed = (task: BoardTask) => task.stage === "done" || task.closedAt !== undefined;
+export const stageOf = (task: BoardTask): TaskStage =>
+  TASK_STAGES.find((stage) => stage === task.stage) ?? "assigned";
+
+/** The board's part of one task's details, or undefined from a home that does not send it. */
+export const boardTaskOf = (
+  detail: Partial<BoardTask> | null | undefined,
+  project: string,
+  ref: string,
+): BoardTask | undefined =>
+  detail?.stage === undefined
+    ? undefined
+    : { uid: ref, title: "", updatedAt: "", ...detail, stage: detail.stage, project, ref };
+
+const settingsOf = (task: BoardTask): TaskSettings => ({
+  watch: task.watch === true,
+  deep: task.deep === true,
+  paused: task.paused === true,
+  involve: task.involve ?? "report",
+  priority: task.priority ?? null,
+});
+const SETTINGS = ["watch", "deep", "paused", "involve", "priority"] as const;
+
+/** What the tasks have in common. A setting that differs between them is missing. */
+export function commonSettings(tasks: readonly BoardTask[]): TaskSet {
+  const [first, ...rest] = tasks.map(settingsOf);
+  if (!first) return {};
+  return Object.fromEntries(
+    SETTINGS.filter((name) => rest.every((settings) => settings[name] === first[name])).map(
+      (name) => [name, first[name]],
+    ),
+  );
+}
+
+/** What to send for `set`: only tasks and settings that change. A closed task can only be watched. */
+export function changesFor(tasks: readonly BoardTask[], set: TaskSet): TaskChange[] {
+  return tasks.flatMap((task) => {
+    const before = settingsOf(task);
+    const names = SETTINGS.filter(
+      (name) =>
+        set[name] !== undefined &&
+        set[name] !== before[name] &&
+        (name === "watch" || !isClosed(task)),
+    );
+    return names.length
+      ? [
+          {
+            project: task.project,
+            ref: task.ref,
+            set: Object.fromEntries(names.map((name) => [name, set[name]])),
+          },
+        ]
+      : [];
+  });
+}
+
+/** Sends back what `changes` replaced. */
+export function undoOf(tasks: readonly BoardTask[], changes: readonly TaskChange[]): TaskChange[] {
+  const before = new Map(tasks.map((task) => [taskKey(task), settingsOf(task)]));
+  return changes.flatMap((change) => {
+    const settings = before.get(taskKey(change));
+    if (!settings) return [];
+    const names = SETTINGS.filter((name) => name in change.set);
+    return [{ ...change, set: Object.fromEntries(names.map((name) => [name, settings[name]])) }];
+  });
+}
+
+/** What this phone changed and a read may not know yet. */
+export interface TaskEdits {
+  /** Sent and not answered yet, the oldest first. */
+  readonly pending: ReadonlyArray<readonly TaskChange[]>;
+  /** The home's answers, with the time each came. */
+  readonly saved: ReadonlyMap<string, { readonly task: BoardTask; readonly at: number }>;
+}
+
+/** The tasks of a read that started at `readAt`, with newer changes on top. */
+export function withEdits(
+  tasks: readonly BoardTask[],
+  readAt: number,
+  { pending, saved }: TaskEdits,
+): readonly BoardTask[] {
+  const changes = new Map<string, TaskSet>();
+  for (const change of pending.flat())
+    changes.set(taskKey(change), { ...changes.get(taskKey(change)), ...change.set });
+  return tasks.map((read) => {
+    const key = taskKey(read);
+    const answer = saved.get(key);
+    const task = answer && answer.at >= readAt ? answer.task : read;
+    const set = changes.get(key);
+    if (!set) return task;
+    return { ...task, ...set, ...(set.paused && !isClosed(task) ? { stage: "paused" } : {}) };
+  });
+}
+
+export type BoardTab = "open" | "watch" | "closed";
+export type TaskSort = "recent" | "priority" | "oldest";
+export interface TaskFilters {
+  readonly stage?: TaskStage | undefined;
+  readonly project?: string | undefined;
+  readonly priority?: TaskPriority | "none" | undefined;
+  readonly involve?: Involvement | "deep" | undefined;
+}
+export interface TaskView {
+  readonly tab: BoardTab;
+  readonly query: string;
+  readonly filters: TaskFilters;
+  readonly sort: TaskSort;
+}
+
+export const inTab = (task: BoardTask, tab: BoardTab) =>
+  tab === "watch" ? task.watch === true : isClosed(task) === (tab === "closed");
+
+export const matchesFilters = (task: BoardTask, filters: TaskFilters) =>
+  (filters.stage === undefined || stageOf(task) === filters.stage) &&
+  (filters.project === undefined || task.project === filters.project) &&
+  (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
+  (filters.involve === undefined ||
+    (filters.involve === "deep"
+      ? task.deep === true
+      : (task.involve ?? "report") === filters.involve));
+
+const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
+
+/** The text a search looks in, prepared once for all its keystrokes. */
+export function searchIndex({
+  tasks,
+  projects,
+}: Pick<TaskBoard, "tasks" | "projects">): ReadonlyMap<string, string> {
+  const names = new Map(projects.map((project) => [project.id, project.name]));
+  return new Map(
+    tasks.map((task) => [
+      taskKey(task),
+      fold(
+        [task.title, `#${task.ref}`, names.get(task.project), task.text, task.next]
+          .filter(Boolean)
+          .join("\n"),
+      ),
+    ]),
+  );
+}
+
+const byRecent = (a: BoardTask, b: BoardTask) => b.updatedAt.localeCompare(a.updatedAt);
+const ORDER: Record<TaskSort, (a: BoardTask, b: BoardTask) => number> = {
+  // As the home sorts them: what is first in line, then the newest change.
+  recent: (a, b) => Number(b.priority === 0) - Number(a.priority === 0) || byRecent(a, b),
+  priority: (a, b) => (a.priority ?? 5) - (b.priority ?? 5) || byRecent(a, b),
+  oldest: (a, b) => byRecent(b, a),
+};
+
+/** The tasks a view shows. A search looks through open and closed ones, whatever the tab. */
+export function viewTasks(
+  tasks: readonly BoardTask[],
+  { tab, query, filters, sort }: TaskView,
+  index: ReadonlyMap<string, string>,
+): BoardTask[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  return tasks
+    .filter(
+      (task) =>
+        (words.length
+          ? words.every((word) => index.get(taskKey(task))?.includes(word))
+          : inTab(task, tab)) && matchesFilters(task, filters),
+    )
+    .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)) || ORDER[sort](a, b));
+}

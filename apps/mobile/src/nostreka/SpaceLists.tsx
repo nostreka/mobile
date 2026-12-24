@@ -8,6 +8,7 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
+import { RefreshControl } from "../components/ui/RefreshControl";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useLandscapeColors } from "./Landscape";
 import { mixTasks, type SpaceProjectTasks, type TaskTab } from "./spaceActivity";
@@ -27,10 +28,13 @@ export function PageList({
   header,
   extraData,
   scrollHandlers,
+  refresh,
 }: {
   items: readonly PageItem[];
   header?: ReactElement;
   extraData?: unknown;
+  /** Pulling the list down reads it again. */
+  refresh?: { readonly active: boolean; readonly onRefresh: () => void };
   scrollHandlers?: Pick<
     ComponentProps<typeof AnimatedLegendList>,
     "onScrollBeginDrag" | "onScrollEndDrag" | "onMomentumScrollBegin" | "onMomentumScrollEnd"
@@ -56,6 +60,13 @@ export function PageList({
       contentContainerStyle={{ paddingTop: 14, paddingBottom: bottom + 24 }}
       style={{ flex: 1 }}
       {...(header ? { ListHeaderComponent: header } : {})}
+      {...(refresh
+        ? {
+            refreshControl: (
+              <RefreshControl refreshing={refresh.active} onRefresh={refresh.onRefresh} />
+            ),
+          }
+        : {})}
     />
   );
 }
@@ -193,12 +204,15 @@ export function useTaskList({
   projects,
   loading,
   incomplete,
+  onAll,
 }: {
   /** Null while there is nothing to show, not even an older answer. */
   projects: readonly SpaceProjectTasks[] | null;
   /** Whether the first answer is still on its way. */
   loading: boolean;
   incomplete: boolean;
+  /** Opens every task. Missing for a home that cannot list them. */
+  onAll?: (() => void) | undefined;
 }): PageItem[] {
   const gt = useGT();
   const openCount = useOpenCount();
@@ -242,7 +256,24 @@ export function useTaskList({
   const missing = incomplete
     ? [noteItem("tasks/incomplete", <Muted>{gt`Some results may be missing.`}</Muted>)]
     : [];
-  if (!filled) return missing;
+  const everything: PageItem[] = onAll
+    ? [
+        {
+          key: "tasks/all",
+          kind: "more",
+          render: () => <MoreRow label={gt`All tasks`} onPress={onAll} />,
+        },
+      ]
+    : [];
+  // Tasks that are open but neither ready nor taken are only on the board.
+  if (!filled)
+    return onAll && projects.some((project) => project.open)
+      ? [
+          { key: "tasks", kind: "heading", render: () => <SectionHeading title={title} /> },
+          ...everything,
+          ...missing,
+        ]
+      : missing;
   const counts = from.flatMap((project) => project.open ?? []);
   const count = counts.reduce((sum, open) => sum + open, 0);
   const rows = mixTasks(from, tab);
@@ -269,7 +300,8 @@ export function useTaskList({
         />
       ),
     })),
-    ...(rows.length > SHOWN && !all
+    // The board has all but the tasks closed more than a week ago.
+    ...(rows.length > SHOWN && !all && (!onAll || tab === "closed")
       ? [
           {
             key: "tasks/more",
@@ -278,6 +310,7 @@ export function useTaskList({
           },
         ]
       : []),
+    ...everything,
     ...missing,
   ];
 }
@@ -314,6 +347,39 @@ export function MoreRow({
           tintColor={colors.accent}
         />
       )}
+    </Pressable>
+  );
+}
+
+export function TabPill({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={{ minHeight: 44, justifyContent: "center" }}
+    >
+      <View
+        style={{
+          paddingHorizontal: 11,
+          paddingVertical: 7,
+          borderRadius: 17,
+          backgroundColor: selected ? colors.surface : undefined,
+        }}
+      >
+        <Text style={{ color: selected ? colors.accent : colors.muted, fontWeight: "600" }}>
+          {label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -364,28 +430,13 @@ function TaskTabs({
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         {(["inProgress", "ready", "closed"] as const).map((key) => {
-          const selected = key === tab;
           return (
-            <Pressable
+            <TabPill
               key={key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              label={labels[key]}
+              selected={key === tab}
               onPress={() => onTab(key)}
-              style={{ minHeight: 44, justifyContent: "center" }}
-            >
-              <View
-                style={{
-                  paddingHorizontal: 11,
-                  paddingVertical: 7,
-                  borderRadius: 17,
-                  backgroundColor: selected ? colors.surface : undefined,
-                }}
-              >
-                <Text style={{ color: selected ? colors.accent : colors.muted, fontWeight: "600" }}>
-                  {labels[key]}
-                </Text>
-              </View>
-            </Pressable>
+            />
           );
         })}
       </View>

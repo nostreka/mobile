@@ -144,7 +144,7 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
  * latest finished read failed, and stays until another one finishes.
  */
 export function useTetRead<T>(
-  load: (signal: AbortSignal) => Promise<T>,
+  load: (signal: AbortSignal, revision: string) => Promise<T>,
   keep = false,
   revision = "",
 ) {
@@ -165,7 +165,7 @@ export function useTetRead<T>(
       if (grant !== "online") return;
       const controller = new AbortController();
       const { signal } = controller;
-      void load(signal).then(
+      void load(signal, revision).then(
         (data) => {
           if (!signal.aborted) setResult({ load, version, data, last: data });
         },
@@ -180,7 +180,7 @@ export function useTetRead<T>(
         },
       );
       return () => controller.abort();
-    }, [load, grant, version]),
+    }, [load, grant, version, revision]),
   );
   const reload = () => setReloads((count) => count + 1);
   const own = grant === "online" && result?.load === load ? result : null;

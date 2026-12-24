@@ -14604,6 +14604,35 @@
   "cd510d9826cff631": "Question",
   "33db9717f03232b4": "Unread",
   "ca2dbffc58db3479": ["Offline · saved ", ["time"]],
+  "3cd0c3ec69c24550": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task"],
+        "other": [["count"], " tasks"]
+      }
+    ]
+  ],
+  "ad8cda80e2e76d1a": ["Could not change: ", ["list"], ". Check the task and try again."],
+  "2210882de49ac9a9": [
+    "Could not change: ",
+    ["list"],
+    " and ",
+    ["more"],
+    " more. Check the tasks and try again."
+  ],
+  "eeea5ada8d72f6e2": ["Could not change: ", ["list"], ". Check the tasks and try again."],
+  "a474058e8cd7f6a6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Changed ", ["count"], " task"],
+        "other": ["Changed ", ["count"], " tasks"]
+      }
+    ]
+  ],
   "449d7c48b8113f6a": "Today",
   "481c4287ed5320ed": "Yesterday",
   "4ad878e8511ebf78": "Private thread",
@@ -14880,6 +14909,87 @@
   "9838e5b3d3849221": ["Files in ", ["name"]],
   "5265432a647f1b41": "No tasks to show.",
   "7b0aa21dde485b57": "Open",
+  "831b797a13eb53b4": "All",
+  "e631c4b64bd20e21": "Edit",
+  "5ab64f8f5ef464a3": "Search tasks",
+  "0fb52e6957480895": "Recently changed",
+  "3d069a895440eea4": "By priority",
+  "0519ad78517a2e4d": "Longest untouched",
+  "70269238eb04242b": "Sort",
+  "e77caf7cb9ce391c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task waits for your decision"],
+        "other": [["count"], " tasks wait for your decision"]
+      }
+    ]
+  ],
+  "0cffd574afbc892d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task to try"],
+        "other": [["count"], " tasks to try"]
+      }
+    ]
+  ],
+  "895dec04fb1043ed": "Watching",
+  "5e93a5972022876a": "Deeper analysis",
+  "82272e19a6536db4": [["closed"], " of ", ["total"], " subtasks closed"],
+  "0bfc8442874304a1": "Select",
+  "40ad0d6f9084c028": ["Remove filter: ", ["label"]],
+  "edbf20fd9c940163": "Clear filters",
+  "2b5eee8c76e26751": "Stage",
+  "ec8bdf68055eb21e": "Project",
+  "a4627c1533e29c7d": "Priority",
+  "a8fabfd0805f9d69": "When you step in",
+  "50c8d16fe223e3a2": "No priority",
+  "d4d9d7bde70489ce": "First in line",
+  "59c1ae2fe76c6e7a": "When it’s done",
+  "66d93b76b9b15718": "You get a summary once everything works.",
+  "6a37d05c9f26d545": "To accept the result",
+  "a55f7391217a2b16": "The task closes only after you accept it.",
+  "ef1cbe2af923a0ae": "For important decisions",
+  "1a89f6cc3085fdc5": "Agents bring options and wait for your choice.",
+  "6c2d033bde4d8800": "Agents compare solutions and check assumptions.",
+  "692194a0b80b7c29": "When do you want to step in?",
+  "7d21ddeac77f1368": "These tasks have different answers. They stay as they are unless you choose one.",
+  "0809143d6b29678f": "Watch",
+  "af4bb7abfa8ef03d": "Resume",
+  "107a396767db440c": "Pause",
+  "90bf401e04454885": ["Will change: ", ["tasks"]],
+  "9d3731a7ec41af97": "Closed tasks change only whether you watch them.",
+  "8c806bc8fffa3009": "Nothing to change yet.",
+  "58a4e8eb64fdc43f": "Ready",
+  "727c23b6eeafcde3": "Assigned",
+  "60cd3d2d420297f0": "In progress",
+  "369dd69cb1e96364": "In review",
+  "c47aa848d321459f": "Waiting for a result",
+  "d603c6ddcd28a54c": "To verify",
+  "b88bcd298ca1f5ee": "Live",
+  "89f58bfb427fc2d7": "Your decision",
+  "5745964c0328fd41": "Ready for you to try",
+  "3d5c237fb931a720": "Decided",
+  "1a3fd25690ac19dc": "Blocked",
+  "142ca01cc668a5bd": "Paused",
+  "9ce56509e80a1812": "Closed",
+  "adbf0fb9cfceb586": "Try this",
+  "aeb981d8559be27f": "Next step",
+  "3ad97052a46b73ce": "The task still has open subtasks.",
+  "6b274b2b04b9df1e": "The task changed in the meantime. This is how it stands now.",
+  "7ecae58f46c56e54": ["Take on the task ", ["task"]],
+  "d7f323a8fa83e873": "An agent takes this up when you hand it over.",
+  "41bbb8460e92e71e": "Hand to an agent",
+  "e5a5d10245844ec4": "What still needs to change?",
+  "2809aeaf6482b9b8": "Your answer",
+  "e8b8c27de8168fad": "Could not confirm that your answer was saved. Your text is still here, so you can try again.",
+  "f3e289f58230ca50": "Could not confirm that your answer was saved. Try again.",
+  "5bab7be3246f5ac8": "Save decision",
+  "4bea090cf6ff88f1": "Accept",
+  "2c6bd7a994ed30ce": "Not yet",
   "9f6c523d5c8281ea": "In progress",
   "9e765017152682b2": "Ready",
   "e817f0784ba21bae": "Done",
@@ -14887,12 +14997,17 @@
   "163f4428ce01220c": ["Filter by project, ", ["project"]],
   "24d45360c5287137": "Filter by project",
   "6646f6d882e5bafe": "Update Nostreka AI on the computer where Tet runs to see tasks and recent documents here.",
+  "3a63b9cf5cc13d86": ["A task in the project ", ["project"], " is ready for you to try."],
   "857638f79cb52690": ["A task in the project ", ["project"], " is waiting for your decision."],
   "e0f3b107305f4b67": "Archived",
   "585819e58407f97f": "Your turn",
   "2f0785ddbef95e07": "Documents",
   "77f469d1ce34a32c": "Archived.",
   "d2c643ede3df5836": "The project where agents keep the tasks and documents of its repositories.",
+  "56ccaacd732e6c0f": "Description",
+  "1c54db6d165a9f64": "Latest comments",
+  "e9d6c66984c031f2": "Part of",
+  "0f5ed0c30a8b5f1c": "Subtasks",
   "5ff35c2b2ad332f7": "Empty file",
   "5b244ccb8a5d771e": [
     [
@@ -14917,12 +15032,20 @@
   "0d7e6272f140f6bd": "Stop",
   "c4aff948b6212d58": "The page is back. The agent goes on when its computer answers.",
   "080c2795fba01267": "The page is back. Confirm it here, so that the agent goes on.",
+  "db53975fdd6dae10": "No matching tasks.",
+  "54d0295cc9b76d5f": "No open tasks.",
+  "5f4cd984d1ced695": "You are not watching any tasks yet. Open a task to watch it, or hold one to select several.",
+  "6db15d214354ecee": "Nothing was closed in the last 7 days.",
+  "69f1c4a51b34556a": "Open",
+  "ba5a00a0ffa68363": "Watching",
+  "45ce5bd0fa00d222": "Closed",
   "9700c9049eca60f7": "Related threads",
   "cf6824cf21ab1243": "Some threads are unavailable.",
   "297f415036fbc412": "History",
   "f04855155c117a04": "Find a passage or file",
   "61b20a14d11ff2a9": "Could not load data.",
   "4877434bca41924c": "Some results may be missing.",
+  "744120d6c35abb5d": "All tasks",
   "841101d1bb9a087d": "Nobody is working on a task right now.",
   "61411fa7cde1b17d": "Nothing is waiting for an agent.",
   "13c16a5c3529aa75": "Nothing was closed in the last 30 days.",
