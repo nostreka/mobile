@@ -283,6 +283,7 @@ function Connected({
       {unlock}
       {page === "providers" ? (
         <ComputerProviders
+          hostId={hostId}
           panel={panel}
           onInterrupted={onInterrupted}
           authorize={(action) => {

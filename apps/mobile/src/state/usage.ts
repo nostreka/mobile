@@ -22,6 +22,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
+import { readManagedUsage } from "./managedUsage";
+import { nostrekaConnectSession, type ManagedComputer } from "../nostreka/connectSession";
 import { useComputerRead } from "../nostreka/useConnectSession";
 import type { ComputerManagement } from "../nostreka/computerManagement";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
@@ -141,6 +143,7 @@ export function useUsage(
   /** Off, it lists the environments without loading their usage. */
   load = true,
   computer?: UsageComputer,
+  others: readonly ManagedComputer[] = [],
 ): UsageView {
   const windowKey = useMemo(
     () =>
@@ -170,8 +173,21 @@ export function useUsage(
   );
   const managed = useComputerRead(
     load ? computer?.panel : undefined,
-    async () => computer?.panel.request("server.getUsageSummary", input),
-    windowKey,
+    async (signal) => {
+      if (!computer) return [];
+      const range = { ...input, awaitRefresh: true };
+      return readManagedUsage(
+        [{ hostId: computer.hostId, name: computer.name, status: "online" }, ...others],
+        async (hostId, routeId) => {
+          if (hostId === computer.hostId)
+            return computer.panel.request("server.getUsageSummary", range);
+          if (!routeId) throw new Error("Access ended.");
+          const panel = await nostrekaConnectSession.openManagement(hostId, routeId, signal);
+          return panel.request("server.getUsageSummary", range).finally(() => panel.close());
+        },
+      );
+    },
+    JSON.stringify([windowKey, others]),
   );
   const localEnvironments = useMemo(
     () =>
@@ -183,18 +199,21 @@ export function useUsage(
     [markedEnvironments, messages],
   );
   const environments: readonly EnvironmentUsageStatus[] = computer
-    ? [
+    ? (managed.data?.map((row) => ({
+        ...row,
+        error: row.summary ? null : messages(msg("This computer could not report usage.")),
+      })) ?? [
         {
           environmentId: EnvironmentId.make(computer.hostId),
           label: computer.name,
-          isPending: !managed.data && !managed.failed,
+          isPending: !managed.failed,
           isConnected: computer.panel.active,
           canReadDiagnostics: true,
           error: managed.failed ? messages(msg("This computer could not report usage.")) : null,
-          accessRequests: managed.data?.accessRequests ?? [],
-          summary: managed.data ?? null,
+          accessRequests: [],
+          summary: null,
         },
-      ]
+      ])
     : localEnvironments;
   const selectedEnvironments = useMemo(
     () =>

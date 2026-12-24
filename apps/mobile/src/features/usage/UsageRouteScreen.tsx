@@ -1,3 +1,4 @@
+import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -167,12 +168,20 @@ export function UsageScreen(props: {
   const [hiddenProviders, setHiddenProviders] = useState<ReadonlySet<UsageProviderKind>>(
     () => new Set(),
   );
+  const [together, setTogether] = useState(false);
+  const others = props.computer
+    ? (computers?.filter(
+        (c) =>
+          c.hostId !== props.computer?.hostId && (c.status === "online" || c.status === "offline"),
+      ) ?? [])
+    : [];
   const { merged, environments, selectedEnvironments, isPending, refresh } = useUsage(
     window,
     selectedEnvironmentIds,
     hiddenProviders,
     !headerOnly,
     props.computer,
+    together && selection.view !== "limits" ? others : [],
   );
   // A managed computer reads history through its separate diagnostics grant.
   const history = environments.some((environment) => environment.canReadDiagnostics);
@@ -406,9 +415,27 @@ export function UsageScreen(props: {
                       size="compact"
                     />
                   )}
-                  {props.computer && selectedEnvironments[0]?.error ? (
-                    <Text className="text-foreground-muted">{selectedEnvironments[0].error}</Text>
+                  {others.length > 0 ? (
+                    <SettingsSection>
+                      <SettingsSwitchRow
+                        label={gt`All managed computers`}
+                        value={together}
+                        onValueChange={setTogether}
+                      />
+                    </SettingsSection>
                   ) : null}
+                  {metric === "cost" ? (
+                    <Text className="text-sm text-foreground-muted">{gt`Estimated cost at API prices. This isn’t your bill.`}</Text>
+                  ) : null}
+                  {props.computer
+                    ? selectedEnvironments.map((row) =>
+                        row.error ? (
+                          <Text key={row.environmentId} className="text-foreground-muted">
+                            {row.label} · {row.error}
+                          </Text>
+                        ) : null,
+                      )
+                    : null}
                   {props.computer || hiddenProviders.has("codex") ? null : (
                     <ChatGptUsageSummary selectedEnvironmentIds={selectedEnvironmentIds} />
                   )}
@@ -442,7 +469,10 @@ export function UsageScreen(props: {
                         </Text>
                       ))}
                     </View>
-                  ) : hiddenProviders.size > 0 &&
+                  ) : props.computer &&
+                    selectedEnvironments.every(
+                      (row) => !row.summary,
+                    ) ? null : hiddenProviders.size > 0 &&
                     merged.providers.length === 0 &&
                     sourceMessages.length === 0 &&
                     progress.label === null ? (

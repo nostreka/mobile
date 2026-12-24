@@ -15669,5 +15669,10 @@
   "f1d4ff69c36c28e2": "Aktualisiere Nostreka AI auf diesem Computer, um alle Limits zu sehen.",
   "6e109210f54cbee7": "Kein Messwert",
   "4b8560b4d78dbb4a": [["remaining"], " % übrig"],
-  "b8e5660e06e9dc86": ["Zurücksetzung ", ["time"]]
+  "b8e5660e06e9dc86": ["Zurücksetzung ", ["time"]],
+  "27df1d1a6d8946dc": "Hub-Minimum",
+  "fc28bf3f28e211e4": [["remaining"], " % übrig"],
+  "e6ae0a349f79d84d": "Alle verwalteten Computer",
+  "cc23b0d6baad3c73": "Geschätzte Kosten zu API-Preisen. Dies ist keine Rechnung.",
+  "77ae7d43de967b5d": "Kein aktueller Messwert"
 }
