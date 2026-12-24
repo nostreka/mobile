@@ -101,7 +101,7 @@ export interface ManagedComputer {
   readonly hostId: string;
   readonly name: string;
   readonly routeId?: string;
-  readonly status: "online" | "offline" | "confirm" | "withdrawn" | "update";
+  readonly status: "online" | "offline" | "confirm" | "withdrawn" | "blocked" | "update";
 }
 
 export interface ConnectSessionSnapshot {
@@ -394,6 +394,7 @@ export class NostrekaConnectSession {
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
   #hostTokens = new Map<string, string>();
   #supportsManagement = false;
+  readonly #blockedComputers = new Set<string>();
   readonly #management = new Map<string, RegisteredRouteSlot & { abort: AbortController }>();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #hostPaths = new Map<string, "direct" | "relay">();
@@ -949,7 +950,7 @@ export class NostrekaConnectSession {
 
     this.#connectPush();
     this.#connectedAt = Date.now();
-    this.#applyRoutes(routes, control, generation, initialStatus.sessionManage === 1);
+    this.#applyRoutes(routes, control, generation, initialStatus);
     this.#applyBrowserRoutes(initialStatus, routes, control);
     this.#setSnapshot({
       ...this.#snapshot,
@@ -985,7 +986,7 @@ export class NostrekaConnectSession {
           if (status.version !== undefined) {
             this.#lastAppliedVersion = status.version;
           }
-          this.#applyRoutes(routes, control, generation, status.sessionManage === 1);
+          this.#applyRoutes(routes, control, generation, status);
           this.#applyBrowserRoutes(status, routes, control);
         } catch (error) {
           if (generation !== this.#generation) return;
@@ -1041,12 +1042,16 @@ export class NostrekaConnectSession {
     routes: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
     generation: number,
-    supported: boolean,
+    status: ConnectStatusResponse,
   ): void {
-    this.#supportsManagement = supported;
+    this.#blockedComputers.clear();
+    for (const device of status.devices ?? []) {
+      if (device.blocked) this.#blockedComputers.add(device.id);
+    }
+    this.#supportsManagement = status.sessionManage === 1;
     const management = routes.filter(
       (route) =>
-        supported &&
+        this.#supportsManagement &&
         route.service === "manage" &&
         this.#activeProfile?.hosts.some(
           (pin) => pin.id === route.host && pin.manage === route.id,
@@ -1422,6 +1427,9 @@ export class NostrekaConnectSession {
       computers: this.#activeProfile?.hosts
         .filter((h) => h.manage || h.services.includes("host") || h.services.includes("tet"))
         .map(({ id, name, manage, services }) => {
+          if (this.#blockedComputers.has(id)) {
+            return { hostId: id, name, runsAgents: false, status: "blocked" };
+          }
           const route = this.#management.get(id)?.route;
           return {
             runsAgents: services.includes("host") && hostRoutes.some((r) => r.host === id),
@@ -1557,7 +1565,7 @@ export class NostrekaConnectSession {
       return;
     }
     this.#lastAppliedVersion = status.version ?? this.#lastAppliedVersion;
-    this.#applyRoutes(routes, control, generation, true);
+    this.#applyRoutes(routes, control, generation, status);
     this.#applyBrowserRoutes(status, routes, control);
   }
 
@@ -1612,6 +1620,7 @@ export class NostrekaConnectSession {
 
   #teardownLiveState(retain: ConnectClientLike | null = null): void {
     this.#clearManagement();
+    this.#blockedComputers.clear();
     this.#controlAbortController?.abort();
     this.#controlAbortController = null;
     this.#control?.close();
