@@ -39,6 +39,8 @@ export interface PageViewer {
   /** Resolves with what Browser says, also once the view is closed. Rejects when nobody can tell. */
   readonly change: (change: PageChange) => Promise<PageChangeResult>;
   readonly reveal: (field: string) => void;
+  /** Goes on where the person was typing before a hand-back that failed. */
+  readonly refocus: () => void;
 }
 
 let state = NO_PAGES;
@@ -82,7 +84,10 @@ function run(effect: PagesEffect) {
     case "reveal":
       return viewers.get(effect.tab)?.reveal(effect.field);
     case "problem":
-      return void reportPageProblem(effect.problem);
+      // The dialog has the focus until the person closes it.
+      return void reportPageProblem(effect.problem, () => {
+        if (effect.problem === "unsent") viewers.get(effect.tab)?.refocus();
+      });
     case "check": {
       const { environmentId, remote } = state.tabs.get(effect.tab)!;
       return checkThreadBrowserTabs(environmentId, remote.thread);

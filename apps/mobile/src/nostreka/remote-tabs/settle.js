@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@103190eed669683c5f1500ec079bde4d9922b338 (remote_tabs/static/settle.js).
+// Vendored from nostreka/remote-tabs@6cf64daf5370dc268e8532f8edeace54e8f3db97 (remote_tabs/static/settle.js).
 // Before a person hands the page back, the application asks whether everything
 // they did has arrived. Only this view knows what it still holds or has lost.
 import { replies, settled, updates } from "./transport.js";
-import { transfer } from "./uploads.js";
+import { failures, transfer } from "./uploads.js";
 
 // The application gives up after 20 seconds.
 const LIMIT = 19000;
@@ -19,18 +19,22 @@ export const isInput = (q) => !LOOKS.includes(q.op) && (q.op !== "sync" || !!q.s
 
 // Text that waits in a field until Firefox confirms the click on it.
 function waits(draft) {
-  if (!draft || draft.confirmed) return false;
-  return draft.rich
-    ? draft.rich.held.length > 0
-    : !!(draft.dirty || draft.changes?.length || draft.pending);
+  if (!draft || draft.confirmed || draft.ready) return false;
+  if (draft.rich) return draft.rich.composing || draft.rich.held.length > 0;
+  return !!(draft.dirty || draft.composing || draft.changes?.length || draft.pending);
 }
 
 export class Settle {
   // work() lists what is still on its way, and flush() sends what is held back.
-  constructor(work, flush) {
+  // In the end forfeit() gives up what could not leave. After a failed answer
+  // goOn() brings the person back to their field, once.
+  constructor(work, flush, forfeit, goOn) {
     Object.assign(this, {
       work,
       flush,
+      forfeit,
+      goOn,
+      failed: false,
       lost: false,
       asked: null,
       told: new WeakSet(),
@@ -40,8 +44,13 @@ export class Settle {
   }
   async settle(attempt) {
     const asked = (this.asked = { attempt });
+    this.failed = false;
     const until = performance.now() + LIMIT;
-    this.flush();
+    try {
+      this.flush();
+    } catch {
+      this.lost = true;
+    }
     for (let left; (left = this.open()).length;) {
       if (performance.now() >= until) {
         // The person hears about these now, so the next attempt needn't wait.
@@ -53,12 +62,14 @@ export class Settle {
       if (this.asked !== asked) return;
     }
     this.asked = null;
-    const files = transfer();
-    if (files?.failed && !this.told.has(files.turn)) {
-      this.told.add(files.turn);
-      this.lost = true;
+    this.forfeit();
+    for (const turn of failures()) {
+      this.lose(turn);
+      this.told.add(turn);
     }
+    this.failed = this.lost;
     settled(attempt, !this.lost);
+    if (this.lost) setTimeout(this.goOn);
     this.lost = false;
   }
   open() {
@@ -77,10 +88,11 @@ export class Settle {
     promise.finally(() => this.running.delete(item));
   }
   // A command from the queue has run. Its reply counts even if the page or the
-  // connection has changed since.
+  // connection has changed since. A refusal can also mean that Browser did it
+  // and only had no picture afterwards.
   done(item, q) {
     const reply = replies.get(q);
-    const refused = reply ? reply.refused : "connection";
+    const refused = reply ? reply.outcome !== "done" && reply.refused : "connection";
     // A rich text editor lost the focus before the last character.
     const cut = q.op === "insert" && q.length === undefined && reply?.changed;
     if (TYPED.includes(q.op) ? refused || cut : this.missed(q, refused)) this.lose(item);

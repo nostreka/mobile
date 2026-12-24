@@ -330,7 +330,7 @@ function apply(draft, event) {
         return;
       if (!event.ok) {
         draft.patch(event.tab, { operation: null });
-        draft.effects.push({ type: "problem", problem: "unsent" });
+        draft.effects.push({ type: "problem", tab: event.tab, problem: "unsent" });
         return;
       }
       const { id, epoch, request } = operation;
@@ -429,7 +429,7 @@ function replied(draft, { tab: key, operation: id, result }) {
       : result.kept
         ? "kept"
         : "not-released";
-  draft.effects.push({ type: "problem", problem });
+  draft.effects.push({ type: "problem", tab: key, problem });
 }
 
 export function step(state, event) {

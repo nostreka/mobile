@@ -25,6 +25,7 @@ export function pageChanged() {}
 
 /** The files on their way to the page, which are never any here. */
 export const transfer = () => null;
+export const failures = () => [];
 
 export function acceptFiles(_locate, _report, refresh) {
   $("forget").onclick = () => {

@@ -66,6 +66,8 @@ export function createGeckoPane(options: {
   let settling: { attempt?: number; readonly finish: (ok: boolean) => void } | null = null;
   let leaving: ReturnType<typeof setTimeout> | undefined;
   let held: PageHold = null;
+  // Whether a hand-back or a question about it took the focus from the page.
+  let typing = false;
   let packet: { readonly id: number; readonly bytes: Uint8Array; filled: number } | null = null;
 
   const seek = () => {
@@ -85,6 +87,13 @@ export function createGeckoPane(options: {
     ended?.finish(ok);
   };
 
+  const leave = (shown: HTMLIFrameElement) => {
+    if (document.activeElement !== shown) return false;
+    typing = true;
+    shown.blur();
+    return true;
+  };
+
   const detach = () => {
     port?.close();
     port = null;
@@ -92,6 +101,7 @@ export function createGeckoPane(options: {
     sought = null;
     // The viewer took along whatever it had not sent.
     endSettling(false);
+    typing = false;
     pending.clear();
     frame?.remove();
     frame = null;
@@ -284,8 +294,8 @@ export function createGeckoPane(options: {
     hold(next: PageHold) {
       held = next;
       if (frame === null) return;
-      frame.inert = held !== null;
-      if (held !== null && document.activeElement === frame) frame.blur();
+      frame.inert = held !== null || settling !== null;
+      if (held !== null) leave(frame);
     },
     /** Outlines a field that an agent kept. A Browser that cannot find one never answers. */
     reveal(kept: string) {
@@ -303,22 +313,28 @@ export function createGeckoPane(options: {
       if (shown === null) return Promise.resolve(false);
       // The keyboard finishes the word it composes, and may still correct it, once the page loses
       // the focus. Only then can the viewer tell what is left to send.
-      const typing = document.activeElement === shown;
-      if (typing) shown.blur();
+      const left = leave(shown);
       return new Promise((resolve) => {
         const finish = (ok: boolean) => {
-          if (!ok && typing && frame === shown) shown.focus();
+          shown.inert = held !== null;
           resolve(ok);
         };
         leaving = setTimeout(
           () => {
+            // The viewer goes on in the person's field only once an inert frame has lost its focus.
+            shown.inert = true;
             settling = { finish };
             settle();
           },
-          typing ? LEAVE_MS : 0,
+          left ? LEAVE_MS : 0,
         );
         settling = { attempt: 0, finish };
       });
+    },
+    /** After a failed hand-back, goes on where the person was typing. */
+    refocus() {
+      if (typing && held === null) frame?.focus();
+      typing = false;
     },
     /** The connection ended; the next one brings its own grant. */
     disconnect() {

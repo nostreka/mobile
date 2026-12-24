@@ -29,6 +29,7 @@ import {
 } from "react";
 import { type M, getMessages, msg, useGT, useLocale, useMessages } from "gt-react-native";
 import { AccessibilityInfo, Platform, Pressable, TextInput, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";
@@ -330,6 +331,7 @@ function PreviewStreamDocumentView({
   readonly onStreaming: () => void;
   readonly onRecoverProcess: () => boolean;
 }) {
+  const navigation = useNavigation();
   const webView = useRef<WebView<object>>(null);
   const [token] = useState(uuidv4);
   const bridge = useRef<ReturnType<typeof createMediaBridge> | null>(null);
@@ -428,6 +430,12 @@ function PreviewStreamDocumentView({
     onControl?.(null);
   });
   const followTab = useEffectEvent((next: string) => onFollow?.(next));
+  const refocus = useEffectEvent(() => {
+    // The person can have opened another screen while the hand-back was still going on.
+    if (!navigation.isFocused()) return;
+    webView.current?.requestFocus();
+    webView.current?.injectJavaScript("window.T3PreviewStream?.refocus(); true;");
+  });
   // The stream lives exactly as long as this view.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
   useLayoutEffect(() => {
@@ -458,6 +466,7 @@ function PreviewStreamDocumentView({
         closeViewer = openPageViewer(opened, {
           settle: wait,
           change: media.change,
+          refocus: () => refocus(),
           reveal: (field) =>
             view?.injectJavaScript(
               `window.T3PreviewStream?.reveal(${JSON.stringify(field)}); true;`,

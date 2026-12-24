@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/transport.js).
-// Revealing a kept field and settling come from a later version, nostreka/remote-tabs@103190eed669683c5f1500ec079bde4d9922b338.
+// Revealing a kept field and settling come from a later version, nostreka/remote-tabs@6cf64daf5370dc268e8532f8edeace54e8f3db97.
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -40,6 +40,8 @@ export let settled = () => {};
 export let settles = false;
 // What the host said to each command, also if nobody waits for it any more.
 export const replies = new WeakMap();
+// The commands that have left this view.
+export const left = new WeakSet();
 // Every resize of the page gets a new number. The host refuses a position
 // that was read from another shape.
 let shape;
@@ -187,6 +189,7 @@ async function request(q, valid, before) {
 }
 async function send(q) {
   const sent = performance.now();
+  left.add(q);
   const raw = await (await transport)(q);
   return { raw, elapsed: performance.now() - sent };
 }

@@ -55,6 +55,7 @@ interface Viewer {
   readonly togglePictureInPicture: () => void;
   readonly reveal: (kept: string) => void;
   readonly settle: (attempt: number) => void;
+  readonly refocus: () => void;
   readonly hold: (hold: PageHold) => void;
 }
 
@@ -82,6 +83,11 @@ export function hold(next: PageHold) {
 /** Answers with `settled` once everything the person did in the page has arrived. */
 export function settle(attempt: number) {
   activeViewer?.settle(attempt);
+}
+
+/** Goes on where the person was typing before a hand-back that failed. */
+export function refocus() {
+  activeViewer?.refocus();
 }
 
 export function pictureInPicture() {
@@ -808,6 +814,7 @@ export function start(
       void (gecko?.settle() ?? Promise.resolve(false)).then((ok) =>
         post({ type: "settled", attempt, ok }),
       ),
+    refocus: () => gecko?.refocus(),
     togglePictureInPicture,
   };
   window.addEventListener("pagehide", stop, { once: true });

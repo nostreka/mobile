@@ -168,7 +168,7 @@ export type PagesEffect =
     }
   | { readonly type: "reopen"; readonly tab: string; readonly operation: number }
   | { readonly type: "reveal"; readonly tab: string; readonly field: string }
-  | { readonly type: "problem"; readonly problem: PageProblem }
+  | { readonly type: "problem"; readonly tab: string; readonly problem: PageProblem }
   /** The host looks at Browser at once instead of within seconds. */
   | { readonly type: "check"; readonly tab: string };
 

@@ -2,7 +2,7 @@
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page, revealing a kept field and settling come from a later version, nostreka/remote-tabs@103190eed669683c5f1500ec079bde4d9922b338.
+// Dragging in the page, revealing a kept field and settling come from a later version, nostreka/remote-tabs@6cf64daf5370dc268e8532f8edeace54e8f3db97.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
@@ -20,6 +20,8 @@ import {
   exchange,
   fastLink,
   interactive,
+  left,
+  replies,
   settles,
   signIn,
   simulatedRTT,
@@ -46,7 +48,7 @@ const errors = {
   expired: "Sesja wygasła. Otwórz stronę ponownie.",
 };
 const surface = new Surface();
-const settle = new Settle(unsettled, flush);
+const settle = new Settle(unsettled, flush, () => editor.forfeit(), goOn);
 const editor = new Editor(surface, enqueue, report, settle);
 const selection = new PageSelection(editor, report);
 const choices = new Choices(surface, enqueue, (list) => {
@@ -104,7 +106,8 @@ let lastWheel = null,
 let push = false,
   grabs = false,
   listening = 0,
-  hovered = null;
+  hovered = null,
+  resuming = false; // Whether to go on in the last field.
 
 if (embedded)
   picker(surface, report, () => {
@@ -119,10 +122,10 @@ if (embedded)
   });
 
 // What the person did and Firefox has not answered yet. A navigation can take
-// long to load. It only has to leave this queue.
+// long to load. It only has to leave this view.
 function unsettled() {
-  const running =
-    doing && isInput(doing) && !["go", "back", "forward", "reload"].includes(doing.op);
+  const loads = doing?.leaves || ["go", "back", "forward", "reload"].includes(doing?.op);
+  const running = doing && isInput(doing) && !(loads && left.has(doing.command));
   return [
     ...queue.filter(isInput),
     ...(running ? [doing] : []),
@@ -136,11 +139,14 @@ function flush() {
 // End a drag where the pointer is. A press alone is no click yet.
 function letGo() {
   const start = down;
-  if (!start?.drag) return interrupt();
+  // Tab in the middle of a drag takes the pointer away.
+  if (!start?.drag || (!start.grab && (start.touch || !pointer))) return interrupt();
   down = null;
   hint.classList.remove("down");
-  if (start.grab) settle.during(start, finishGrab(start, pointer, start.grab.at));
-  else activate(start, pointer);
+  if (start.grab) {
+    touched = false;
+    settle.during(start, finishGrab(start, pointer || start, start.grab.at));
+  } else activate(start, pointer);
 }
 function clearQueue(reason) {
   for (const item of queue.splice(0)) settle.dropped(item, reason);
@@ -346,6 +352,7 @@ function enqueue(q) {
   pump();
 }
 function cancelEdit(id) {
+  if (!id) return; // Tab from outside any field.
   if (editor.el?.remoteId === id && editor.el.confirmed) editor.close();
   while (queue[0]?.id === id && ["edit", "paste", "insert", "key"].includes(queue[0].op))
     settle.dropped(queue.shift());
@@ -356,15 +363,16 @@ async function pump() {
   try {
     while (queue.length) {
       doing = queue.shift();
-      const { draft, gesture, search, ...q } = doing;
+      const { draft, gesture, search, leaves: _leaves, ...q } = doing;
       if (q.op === "sync" && q.scroll && !(await prepareJump(q))) continue;
       if (search && down) {
         kept.answer(search);
         continue;
       }
-      const command = { ...q, ...surface.references, chain: push };
+      const command = (doing.command = { ...q, ...surface.references, chain: push });
       const result = await perform(command, true, draft);
       settle.done(doing, command);
+      editor.heard(command, replies.get(command));
       if (gesture) selection.finish(gesture, result, q.y);
       if (search) kept.answer(search, result);
     }
@@ -551,7 +559,9 @@ function ask(question) {
     choices.close();
   }
   // Leaving loads another page. Anything else continues on this one.
-  showQuestion(question, (reply, leaving) => (leaving ? navigate(reply) : enqueue(reply)));
+  showQuestion(question, (reply, leaves) =>
+    leaves ? navigate({ ...reply, leaves }) : enqueue(reply),
+  );
 }
 
 // The application opens the sign-in page. This view only passes on what the
@@ -745,6 +755,7 @@ async function perform(q, foreground, draft) {
       if (rich && r.rich?.id === editor.el.remoteId) {
         rich.update(r.rich, !queue.some((a) => a.id === r.rich.id), r.y);
       } else if (rich) editor.close();
+      if (resuming && (q.force || r.reset)) resume(r);
       editor.position();
       choices.position();
       kept.follow(q.op);
@@ -1122,6 +1133,7 @@ view.addEventListener("pointerdown", (e) => {
   }
   activity();
   e.preventDefault();
+  editor.flush();
   editor.close();
   keyboard = focused = null;
   selection.clear();
@@ -1150,6 +1162,35 @@ view.addEventListener("pointercancel", (e) => mine(e) && interrupt());
 const leave = () => (settles ? letGo() : interrupt());
 view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && leave());
 window.addEventListener("blur", leave);
+// After a failed answer the application makes this frame usable again and gives
+// it the focus, but the focus inside is gone. No event says when. An inert frame
+// keeps no focus, so wait until this view holds it. Then ask Firefox whether it
+// still is in the person's field.
+function goOn() {
+  if (!settle.failed || !editor.last) return;
+  const { activeElement } = document;
+  if (document.hasFocus() && activeElement === view) {
+    settle.failed = false;
+    resuming = true;
+    if (valid()) askFrame();
+    return;
+  }
+  if (document.hasFocus() && activeElement === document.body) view.focus({ preventScroll: true });
+  setTimeout(goOn, 50);
+}
+function resume(r) {
+  resuming = false;
+  if (document.activeElement === view) editor.resume(r);
+}
+// Whatever the person touches first wins.
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    resuming = settle.failed = false;
+    if (e.target !== editor.el) editor.last = null;
+  },
+  true,
+);
 function activate(start, end) {
   if (!canPoint() || Math.abs(start.y - surface.y) > 0.5) {
     paintSelection();
