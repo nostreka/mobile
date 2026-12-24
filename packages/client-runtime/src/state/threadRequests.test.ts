@@ -188,6 +188,15 @@ describe("announcing resolved thread requests", () => {
       { id: first, status: "cancelled" },
       { id: second, status: "resolved" },
     ]);
+    // The third came and went while the client was away. It is named once, not with every request.
+    const third = RuntimeRequestId.make("third");
+    const after = [
+      { id: first, status: "cancelled" as const },
+      { id: second, status: "resolved" as const },
+      { id: third, status: "cancelled" as const },
+    ];
+    announce(after);
+    announce([...after, pending(RuntimeRequestId.make("fourth"))]);
 
     const ids = { environmentId, threadId };
     expect(recorder.events).toEqual([
@@ -203,6 +212,12 @@ describe("announcing resolved thread requests", () => {
         pendingRequestIds: [],
         endedRequestIds: [first, second],
         unansweredRequestIds: [first],
+      },
+      {
+        ...ids,
+        pendingRequestIds: [],
+        endedRequestIds: [first, second, third],
+        unansweredRequestIds: [first, third],
       },
     ]);
   });

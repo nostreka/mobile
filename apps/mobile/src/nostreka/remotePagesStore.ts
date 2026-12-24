@@ -54,8 +54,12 @@ function run(effect: PagesEffect) {
   switch (effect.type) {
     case "settle": {
       const { tab, operation } = effect;
+      const { remote, holder } = state.tabs.get(tab)!;
       const settled = viewers.get(tab)?.settle() ?? Promise.resolve(false);
-      return void settled.then((ok) => dispatchPages({ type: "settled", tab, operation, ok }));
+      return void settled.then((ok) => {
+        const lost = nostrekaBrowserTabs.lostInput(remote, holder?.generation ?? null);
+        dispatchPages({ type: "settled", tab, operation, ok: ok && !lost });
+      });
     }
     case "change": {
       const { tab, operation, change } = effect;

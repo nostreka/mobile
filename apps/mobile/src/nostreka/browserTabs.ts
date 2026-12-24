@@ -13,6 +13,7 @@ import type {
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
 import type { MediaEvents, MediaStream } from "./mediaChannel";
+import { tabKey } from "./remotePages.mjs";
 
 /** A tab in the owner's Browser, whose control a view takes and hands back. */
 export interface BrowserTabStream extends MediaStream {
@@ -43,6 +44,9 @@ const MAX_UNCONFIRMED = 4;
 // A phone often loses its connection for a moment. Browser still knows how a hand-back ended.
 const RELEASE_CHECKS_MS = [1_000, 2_000, 5_000, 10_000, 10_000, 10_000, 10_000, 10_000];
 
+// Losing one of these loses something that the person did in the page, as in the viewer's settle.js.
+const INPUTS = new Set(["edit", "insert", "paste", "key", "select", "dialog", "point", "grab"]);
+
 const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const statusOf = (error: unknown) => (error as { readonly status?: unknown } | null)?.status;
 
@@ -58,6 +62,8 @@ export class BrowserTabs {
   #browsers: ReadonlyArray<string> | null = null;
   #outdated: ReadonlySet<string> = new Set();
   #supported = false;
+  /** The control period of each tab in which a view ended before Browser had answered its input. */
+  readonly #lostInputs = new Map<string, number>();
   #dial: Dial | null = null;
 
   readonly subscribe = (listener: () => void) => {
@@ -125,6 +131,18 @@ export class BrowserTabs {
     }
   }
 
+  /**
+   * Whether input got lost with an earlier view of this control period. A new view cannot know
+   * about it, and a WebView does not outlive a reconnect. Says so only once.
+   */
+  lostInput(remote: RemoteBrowserDescriptor, epoch: number | null) {
+    const key = tabKey(remote);
+    if (key === null) return false;
+    const lost = this.#lostInputs.get(key) === epoch;
+    this.#lostInputs.delete(key);
+    return lost;
+  }
+
   closeTab(remote: RemoteBrowserDescriptor, environmentId: EnvironmentId) {
     return this.#use(remote.browser, (route) =>
       this.#connections.end(route, remote, environmentId),
@@ -186,9 +204,17 @@ export class BrowserTabs {
     let confirmed: (() => void) | null = null;
     let sending = Promise.resolve();
     let changing: Promise<unknown> = Promise.resolve();
+    const key = tabKey(remote);
+    // Input without an answer, by the number of its command, with its control period.
+    const inputs = new Map<unknown, number>();
+    const lose = () => {
+      for (const epoch of inputs.values()) if (key !== null) this.#lostInputs.set(key, epoch);
+      inputs.clear();
+    };
 
     const stop = () => {
       ended = true;
+      lose();
       confirmed?.();
       const closing = id;
       id = null;
@@ -210,9 +236,11 @@ export class BrowserTabs {
             JSON.stringify({ ...message, canOperate: true, interactive: true, dialog: null }),
           );
         case "gecko":
+          inputs.delete(message.id);
           return events.message(JSON.stringify(message));
         case "frame": {
           const { gecko, total, start, bytes } = message;
+          inputs.delete(gecko);
           if (start) events.message(JSON.stringify({ type: "gecko", id: gecko, bytes: total }));
           unconfirmed++;
           events.message(bytes as Uint8Array<ArrayBuffer>);
@@ -249,8 +277,18 @@ export class BrowserTabs {
 
     return {
       send: (data) => {
-        if (id === null || typeof data !== "string") return;
-        const input = JSON.parse(data) as { readonly type?: unknown };
+        if (typeof data !== "string") return;
+        const input = JSON.parse(data) as {
+          readonly type?: unknown;
+          readonly id?: unknown;
+          readonly epoch?: number;
+          readonly command?: { readonly op?: string };
+        };
+        if (input.type === "gecko" && INPUTS.has(input.command?.op ?? "") && input.epoch)
+          inputs.set(input.id, input.epoch);
+        // The WebView hears a moment later that its stream has ended.
+        if (ended) lose();
+        if (id === null) return;
         if (input.type === "ack") {
           unconfirmed = Math.max(0, unconfirmed - 1);
           return confirmed?.();

@@ -503,14 +503,16 @@ function notifyThreadRequestsResolved(event: ThreadRequestsResolved): void {
 
 /**
  * Tracks one thread's announced pending requests. Feed it the runtime requests
- * of each authoritative projection; it notifies on the first one and whenever an
- * announced request is no longer pending. New requests alone stay quiet.
+ * of each authoritative projection; it notifies on the first one and whenever a
+ * request has ended, also one that came and went between two projections. New
+ * requests alone stay quiet.
  */
 export function makeThreadRequestsResolvedAnnouncer(
   environmentId: EnvironmentId,
   threadId: ThreadId,
 ) {
   let announced: ReadonlySet<RuntimeRequestId> | null = null;
+  let ended: ReadonlySet<RuntimeRequestId> = new Set();
   let lastRuntimeRequests: ReadonlyArray<
     Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status">
   > | null = null;
@@ -526,10 +528,12 @@ export function makeThreadRequestsResolvedAnnouncer(
     );
     const pending = new Set(pendingRequestIds);
     const left = [...(announced ?? [])].filter((id) => !pending.has(id));
-    const resolvedSome = announced === null || left.length > 0;
-    announced = pending;
-    if (!resolvedSome) return;
     const known = runtimeRequests.flatMap(({ id }) => (pending.has(id) ? [] : [id]));
+    const resolvedSome =
+      announced === null || left.length > 0 || known.some((id) => !ended.has(id));
+    announced = pending;
+    ended = new Set(known);
+    if (!resolvedSome) return;
     const unansweredRequestIds = runtimeRequests.flatMap((request) =>
       request.status === "cancelled" || request.status === "expired" ? [request.id] : [],
     );

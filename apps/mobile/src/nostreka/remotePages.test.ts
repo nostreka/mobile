@@ -187,7 +187,7 @@ describe("a page of the owner's Browser over Connect", () => {
     };
     const controls = () => asked.filter(({ op }) => op === "control");
     const refuse = (reason: string) => (refused = reason);
-    return { record, channels, held, open, controls, refuse };
+    return { tabs, record, channels, held, open, controls, refuse };
   }
 
   it("binds each change to the period on screen and tells the host the request", async () => {
@@ -233,6 +233,44 @@ describe("a page of the owner's Browser over Connect", () => {
       kept: true,
     });
     expect(record).toMatchObject({ controller: "owner", generation: 2 });
+  });
+
+  it("remembers input that got lost with the connection until the next hand-back", async () => {
+    const { tabs, open, channels, held } = browser({ returns: true });
+    const reconnect = async () => {
+      channels.at(-1)!.close();
+      await flush();
+      return (await open()).stream;
+    };
+    const send = async (
+      stream: { readonly send: (data: string) => void },
+      id: number,
+      op: string,
+      epoch = 2,
+    ) => {
+      stream.send(JSON.stringify({ type: "gecko", id, epoch, command: { op } }));
+      await flush();
+    };
+    let { stream } = await open();
+    await stream.change({ take: true, private: true, epoch: 1 });
+    await send(stream, 1, "edit");
+    stream = await reconnect();
+    expect(tabs.lostInput(remote, 2)).toBe(false);
+
+    held.set("command", []);
+    // Looking at the page is nothing that the person did there.
+    await send(stream, 2, "sync");
+    stream = await reconnect();
+    expect(tabs.lostInput(remote, 2)).toBe(false);
+    await send(stream, 3, "edit");
+    stream = await reconnect();
+    // The person hears about it once, and the second attempt goes through.
+    expect(tabs.lostInput(remote, 2)).toBe(true);
+    expect(tabs.lostInput(remote, 2)).toBe(false);
+    // After a change of control it is no longer about the page that goes back.
+    await send(stream, 4, "edit");
+    stream.close();
+    expect(tabs.lostInput(remote, 3)).toBe(false);
   });
 
   it("finishes a hand-back whose screen closed and reads how one ended whose reply got lost", async () => {
