@@ -2149,6 +2149,19 @@ export function clearComposerDraftContent(
   }
 }
 
+/** Empties a draft whose content was sent, unless the person has changed it meanwhile. */
+export function clearSentComposerDraft(draftKey: string, sent: ComposerDraft): void {
+  const { text, attachments } = getComposerDraftSnapshot(draftKey);
+  // A finished upload replaces the list with the same files.
+  if (text !== sent.text || !sameDraftAttachmentIds(attachments, sent.attachments)) return;
+  clearComposerDraftContent(draftKey, {
+    clearModelSelection: true,
+    clearWorkspaceSelection: true,
+    deferAttachmentCleanup: true,
+  });
+  scheduleUnusedComposerAttachmentCleanup(attachments);
+}
+
 /** Carries an unsent message to the thread its own thread continues as on another computer. */
 export async function moveComposerDraftContent(
   fromKey: string,

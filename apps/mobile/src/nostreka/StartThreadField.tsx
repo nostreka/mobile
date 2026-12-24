@@ -27,12 +27,12 @@ import { useOpenFromPage } from "./useOpenFromPage";
 import { useReading } from "./useReading";
 
 /** Starts a thread in this Space at once, on the computer that started the last one. */
-export function StartThreadField({ spaceId }: { spaceId: string }) {
+export function StartThreadField({ home, spaceId }: { home: string; spaceId: string }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const open = useOpenFromPage();
-  const draftKey = spaceFieldDraftKey(spaceId);
+  const draftKey = spaceFieldDraftKey(home, spaceId);
   const draft = useComposerDraft(draftKey);
   const loaded = useAtomValue(composerDraftsLoadedAtom);
   const { hosts, state } = useReading();

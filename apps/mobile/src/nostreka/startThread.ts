@@ -17,10 +17,9 @@ import { appAtomRegistry } from "../state/atom-registry";
 import { abortComposerDraftOperations } from "../state/composerDraftOperations";
 import { enqueueThreadOutboxMessage } from "../state/thread-outbox";
 import {
-  clearComposerDraftContent,
+  clearSentComposerDraft,
   flushComposerDrafts,
   getComposerDraftSnapshot,
-  scheduleUnusedComposerAttachmentCleanup,
 } from "../state/use-composer-drafts";
 import { nostrekaTetClient } from "./tetClient";
 
@@ -118,14 +117,7 @@ async function startDraft(
   }
   const clearDraft = () => {
     abortComposerDraftOperations(draftKey);
-    const latest = getComposerDraftSnapshot(draftKey);
-    if (latest.text !== current.text || latest.attachments !== current.attachments) return;
-    clearComposerDraftContent(draftKey, {
-      clearModelSelection: true,
-      clearWorkspaceSelection: true,
-      deferAttachmentCleanup: true,
-    });
-    scheduleUnusedComposerAttachmentCleanup(current.attachments);
+    clearSentComposerDraft(draftKey, current);
     // At once, so that an app closed now does not come back with a text that has been sent.
     void flushComposerDrafts().catch(() => undefined);
   };

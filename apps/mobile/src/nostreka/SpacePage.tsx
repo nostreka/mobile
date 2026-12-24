@@ -329,7 +329,9 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
             scrollHandlers={scrollHandlers}
             header={
               <View style={{ paddingHorizontal: 12 }}>
-                <StartThreadField spaceId={spaceId} />
+                {catalog ? (
+                  <StartThreadField home={catalog.homeEnvironmentId} spaceId={spaceId} />
+                ) : null}
               </View>
             }
           />

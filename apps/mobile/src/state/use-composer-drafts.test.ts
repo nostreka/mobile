@@ -192,6 +192,7 @@ import {
   clearComposerDraftContentState,
   subscribeComposerDraftModelReconciliation,
   clearComposerDraftsEnvironment,
+  clearSentComposerDraft,
   composerDraftsAtom,
   composerCloudDraftsAtom,
   createNewTaskDraft,
@@ -1365,6 +1366,37 @@ describe("mobile composer drafts", () => {
     },
   );
 
+  it("empties a sent draft whose file finished uploading meanwhile, but not one that changed", () => {
+    const key = "space-field:home:space";
+    const file = {
+      id: "file",
+      type: "file",
+      name: "notes.txt",
+      mimeType: "text/plain",
+      sizeBytes: 1,
+      fileUri: "file:///notes.txt",
+    } as const;
+    const write = () => {
+      setComposerDraftText(key, "Send this");
+      replaceComposerDraftAttachments(key, [file]);
+      return getComposerDraftSnapshot(key);
+    };
+    const uploaded = { uploadedAttachmentId: "up", uploadEnvironmentId: EnvironmentId.make("a") };
+    let sent = write();
+    replaceComposerDraftAttachments(key, [{ ...file, ...uploaded }]);
+    clearSentComposerDraft(key, sent);
+    expect(getComposerDraftSnapshot(key)).toEqual({ text: "", attachments: [] });
+
+    sent = write();
+    replaceComposerDraftAttachments(key, [file, { ...file, id: "added" }]);
+    clearSentComposerDraft(key, sent);
+    expect(getComposerDraftSnapshot(key).text).toBe("Send this");
+    setComposerDraftText(key, "Something else");
+    replaceComposerDraftAttachments(key, [file]);
+    clearSentComposerDraft(key, sent);
+    expect(getComposerDraftSnapshot(key).text).toBe("Something else");
+  });
+
   it("restores both projectless key formats without inventing a host on relaunch", () => {
     const draft = { text: "keep me", attachments: [] };
     const key = "new-task:projectless-1234";
@@ -1373,7 +1405,10 @@ describe("mobile composer drafts", () => {
       const second = decodePersistedComposerState({ schemaVersion: 1, drafts: first.drafts });
       expect(second.drafts).toEqual({ [key]: draft });
     }
-    const field = { [spaceFieldDraftKey("space-1")]: draft };
+    // Every home has a Personal, so its text must not wait there for the next account on this phone.
+    const own = spaceFieldDraftKey("home-a", "personal");
+    expect(own).not.toBe(spaceFieldDraftKey("home-b", "personal"));
+    const field = { [own]: draft };
     expect(decodePersistedComposerState({ schemaVersion: 1, drafts: field }).drafts).toEqual(field);
   });
 
