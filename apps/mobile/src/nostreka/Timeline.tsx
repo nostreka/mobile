@@ -36,23 +36,22 @@ import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui
 import * as Dialog from "../components/ui/Dialog";
 import { useActiveNewTask } from "../state/active-new-task";
 import { useSidebarRowThreadKey } from "../features/threads/useSidebarRowThreadKey";
-import { appAtomRegistry } from "../state/atom-registry";
-import {
-  steadyNavigationThreadShellsAtom,
-  tetHelperRequestAtom,
-  useThreadListOnScreen,
-} from "../state/threads";
-import { isProjectlessDraftKey } from "../state/new-task-draft-key";
+import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
 import { clearComposerDraft, newTaskComposerDraftsAtom } from "../state/use-composer-drafts";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { TimelineLandscape, TRAVEL, useLandscapeColors } from "./Landscape";
-import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilter } from "./shell";
+import {
+  draftRows,
+  timelineOfflineNotice,
+  timeline,
+  visibleHostThreads,
+  type TimelineFilter,
+} from "./shell";
 import { TetAvatar } from "./TetAvatar";
-import { TetDecision } from "./TetDecision";
 import { SpaceProjectsSheet } from "./TetProject";
 import { ThreadPageRequests } from "./PageRequests";
-import { TetWaitingRow } from "./TetWaiting";
-import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
+import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
+import { nostrekaTetClient, tetWaiting } from "./tetClient";
 import {
   OFFLINE_SHOW_DELAY_MS,
   useHiddenTetThreads,
@@ -128,7 +127,7 @@ function SpaceLink({
   label,
   onPress,
 }: {
-  icon: "folder" | "doc.text";
+  icon: "square.grid.2x2" | "folder" | "doc.text";
   label: string;
   onPress: () => void;
 }) {
@@ -224,8 +223,7 @@ export function Timeline({
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const [scope, setScope] = useState<SearchScope>("threads");
-  const { spaces, projects, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } =
-    useThreadSpaces();
+  const { spaces, projects, findSpace, owningSpaceOf, spaceOf, isPrivate } = useThreadSpaces();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   // Widens one search; the list keeps its filter.
   const [everywhere, setEverywhere] = useState(false);
@@ -257,20 +255,8 @@ export function Timeline({
     ),
   );
   const navigation = useNavigation();
-  const [decision, setDecision] = useState<{ spaceId: string; issue: string } | null>(null);
+  const waiting = useOpenWaiting(select);
   const [showingProjects, setShowingProjects] = useState(false);
-  const openWaiting = (item: TetWaitingItem) => {
-    if (item.kind === "decision") {
-      setDecision(item);
-      return;
-    }
-    if (item.kind === "signIn") {
-      navigation.navigate("TetIntegration", { id: item.integration });
-      return;
-    }
-    if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
-    select({ name: "Tet", params: undefined });
-  };
   const actions = useThreadListActions();
   const labels = {
     all: gt`All`,
@@ -331,12 +317,7 @@ export function Timeline({
     if (next !== "search") setFilter(next);
   };
   const drafts = useAtomValue(newTaskComposerDraftsAtom);
-  const saved = Object.entries(drafts).filter(
-    ([key, draft]) =>
-      (draft.project?.projectId === null || isProjectlessDraftKey(key)) &&
-      (draft.text.trim() || draft.attachments.length) &&
-      draft.text.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-  );
+  const saved = draftRows(drafts, query, listSpaces, findSpace, owningSpaceOf);
   const deleteDraft = (key: string, title: string) =>
     void Dialog.confirm({
       title: gt`Delete draft?`,
@@ -345,8 +326,10 @@ export function Timeline({
       destructive: true,
       onConfirm: () => clearComposerDraft(key),
     });
-  const draftRows = saved.map(([key, draft]) => {
-    const title = draft.text.trim() || draft.attachments[0]?.name || gt`Draft`;
+  const draftList = saved.map(({ key, draft, masked }) => {
+    const title = masked
+      ? gt`Private draft`
+      : draft.text.trim() || draft.attachments[0]?.name || gt`Draft`;
     return (
       <Menu
         key={key}
@@ -380,10 +363,10 @@ export function Timeline({
       </Menu>
     );
   });
+  const openSpace = (spaceId: string) => navigation.navigate("Space", { spaceId });
   const openFiles = (spaceId: string) => navigation.navigate("SpaceFiles", { spaceId });
   const openProject = (spaceId: string) => navigation.navigate("TetProject", { spaceId });
   const withProject = spaces.filter((space) => space.kataProject);
-  const onlySpaceProjects = onlySpace ? projectsOf(onlySpace.id) : [];
   const spaceMenu: AppBarMenuItem[] = [
     {
       id: "all",
@@ -402,6 +385,16 @@ export function Timeline({
             : [...spaceIds, space.id],
         ),
     })),
+    {
+      id: "open",
+      title: gt`Open a Space`,
+      icon: "square.grid.2x2",
+      items: spaces.map((space) => ({
+        id: `open:${space.id}`,
+        title: space.name ?? space.id,
+        onPress: () => openSpace(space.id),
+      })),
+    },
     {
       id: "files",
       title: gt`Files`,
@@ -684,7 +677,7 @@ export function Timeline({
           header={
             <>
               {banner}
-              {draftRows}
+              {draftList}
             </>
           }
           hasDrafts={saved.length > 0}
@@ -716,17 +709,16 @@ export function Timeline({
                     {onlySpace && search === null ? (
                       <View style={styles.spaceLinks}>
                         <SpaceLink
+                          icon="square.grid.2x2"
+                          label={gt`Open ${{ space: onlySpace.name ?? onlySpace.id }}`}
+                          onPress={() => openSpace(onlySpace.id)}
+                        />
+                        <SpaceLink
                           icon="folder"
                           label={gt`Files`}
                           onPress={() => openFiles(onlySpace.id)}
                         />
-                        {onlySpaceProjects.length ? (
-                          <SpaceLink
-                            icon="doc.text"
-                            label={gt({ context: "projects inside a Space" })`Projects`}
-                            onPress={() => openProject(onlySpace.id)}
-                          />
-                        ) : onlySpace.kataProject ? (
+                        {onlySpace.kataProject ? (
                           <SpaceLink
                             icon="doc.text"
                             label={gt`Tasks and documents`}
@@ -735,7 +727,7 @@ export function Timeline({
                         ) : null}
                       </View>
                     ) : null}
-                    {section === "all" || section === "search" ? draftRows : null}
+                    {section === "all" || section === "search" ? draftList : null}
                     {section === "questions" ? (
                       <>
                         {list.waiting.map((item) => (
@@ -747,7 +739,7 @@ export function Timeline({
                                 ? undefined
                                 : findSpace(item.spaceId)?.name
                             }
-                            onOpen={() => openWaiting(item)}
+                            onOpen={() => waiting.open(item)}
                           />
                         ))}
                         {tet.grant === "online" && tet.catalog?.decisionsPartial ? (
@@ -886,7 +878,7 @@ export function Timeline({
           </Pressable>
         </Dock>
       )}
-      {decision ? <TetDecision {...decision} onClose={() => setDecision(null)} /> : null}
+      {waiting.sheet}
       {showingProjects ? <SpaceProjectsSheet onClose={() => setShowingProjects(false)} /> : null}
     </View>
   );
@@ -939,6 +931,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     minHeight: 44,
+    maxWidth: "100%",
     paddingHorizontal: 14,
     borderRadius: 22,
     borderWidth: 1,

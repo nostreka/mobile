@@ -59,6 +59,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
   routedComplexity: Schema.optional(TaskComplexity),
+  spaceId: Schema.optional(Schema.String),
 });
 
 export const QueuedThreadMessageSchema = Schema.Struct({
@@ -100,6 +101,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   /** Auto launch: the host checks this tier's budget for the pinned `modelSelection`. */
   readonly routedComplexity?: TaskComplexityType;
+  /** The Space other than Personal it was written for. Without that Space it does not leave. */
+  readonly spaceId?: string;
 }
 
 export interface QueuedThreadMessage {

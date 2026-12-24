@@ -6,6 +6,7 @@ import {
   type SpaceChunk,
   type StorageSpaceRef,
 } from "./connect/storage";
+import { bytesToBase64 } from "./remoteClient";
 import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
 import {
   isSpace,
@@ -139,6 +140,31 @@ export async function downloadSpaceFile(
     offset += length;
     progress(offset, size);
   }
+}
+
+/** A document at the top of a Space: Markdown with its text, anything else to open on demand. */
+export async function readSpaceDocument(spaceId: string, name: string, signal: AbortSignal) {
+  const files = await openSpaceFiles(spaceId, signal);
+  const entry = await files.call<SpaceEntry>("stat", { path: name }, signal);
+  if (entry.kind !== "file") throw new StorageError({ status: 404, message: "File not found." });
+  if (name.toLowerCase().endsWith(".md")) {
+    const params = { path: name, allowHydrate: true };
+    const { text } = await files.call<{ text?: string }>("read", params, signal);
+    if (text !== undefined) return { text };
+  }
+  const load = async (abort: AbortSignal) => {
+    const chunks: Uint8Array[] = [];
+    const write = async (bytes: Uint8Array) => void chunks.push(bytes);
+    await downloadSpaceFile(files, name, write, abort, () => {});
+    const whole = new Uint8Array(chunks.reduce((size, bytes) => size + bytes.length, 0));
+    let offset = 0;
+    for (const bytes of chunks) {
+      whole.set(bytes, offset);
+      offset += bytes.length;
+    }
+    return { base64: bytesToBase64(whole) };
+  };
+  return { mime: entry.mime, load };
 }
 
 export interface UploadSource {

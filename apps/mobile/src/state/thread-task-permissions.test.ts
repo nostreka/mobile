@@ -262,6 +262,8 @@ vi.mock("../lib/copyTextWithHaptic", () => ({ copyTextWithHaptic: vi.fn() }));
 vi.mock("./use-remote-environment-registry", () => ({ setPendingConnectionError: vi.fn() }));
 
 import { Alert } from "react-native";
+import { prepareTurnAttachments } from "../lib/attachmentUpload";
+import { nostrekaTetClient } from "../nostreka/tetClient";
 import { useThreadComposerState } from "./use-thread-composer-state";
 import { useSelectedThreadRequests } from "./use-selected-thread-requests";
 import { appAtomRegistry } from "./atom-registry";
@@ -522,6 +524,48 @@ describe("mobile task permissions", () => {
     state.draft = { ...state.draft, attachments: [] };
     expect(await useThreadComposerState({ startSideChat }).onSendMessage()).toBeNull();
     expect(startSideChat).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledOnce();
+  });
+
+  it("sends neither a side chat nor a queued edit when access to Tet ends while files upload", async () => {
+    state.grantedEnvironments.add("secondary");
+    state.serverConfig = {
+      ...state.serverConfig,
+      environment: { capabilities: { sideChats: true } },
+    } as ServerConfig;
+    const rules = vi.spyOn(nostrekaTetClient, "messageRules");
+    const upload = vi.mocked(prepareTurnAttachments).getMockImplementation()!;
+    const endAccessDuringUpload = () => {
+      rules.mockReturnValue("closed");
+      vi.mocked(prepareTurnAttachments).mockImplementationOnce((input) => {
+        rules.mockReturnValue("refused");
+        return upload(input);
+      });
+    };
+    const startSideChat = vi.fn(async () => true);
+    state.draft = { ...state.draft, text: "/side secret question" };
+    state.mergeDraft.mockResolvedValueOnce(undefined);
+    endAccessDuringUpload();
+    expect(await useThreadComposerState({ startSideChat }).onSendMessage()).toBeNull();
+    expect(startSideChat).not.toHaveBeenCalled();
+    expect(state.mergeDraft).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ text: "/side secret question" }),
+    );
+    expect(Alert.alert).toHaveBeenCalledOnce();
+
+    vi.clearAllMocks();
+    state.draft = { ...state.draft, text: "Secret edit" };
+    state.queuedEdit = {
+      runId: RunId.make("run"),
+      messageId: MessageId.make("queued"),
+    } as QueuedRunEdit;
+    endAccessDuringUpload();
+    await useThreadComposerState(NO_SIDE_CHATS).onSendMessage();
+    state.queuedEdit = null;
+    rules.mockRestore();
+    expect(state.editQueuedRun).not.toHaveBeenCalled();
+    expect(state.clearDraft).not.toHaveBeenCalled();
     expect(Alert.alert).toHaveBeenCalledOnce();
   });
 

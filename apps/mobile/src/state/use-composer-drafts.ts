@@ -529,6 +529,8 @@ export interface ComposerDraft {
   readonly unconfirmedMessageId?: string;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
   readonly project?: ComposerDraftProject;
+  /** The Space other than Personal that a new thread's text is meant for. */
+  readonly spaceId?: string;
 }
 
 export interface ComposerDraftProject {
@@ -542,6 +544,8 @@ export interface ComposerDraftContent {
   readonly context?: OrchestrationMessageContext;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly sourceShareId?: string;
+  /** The Space the text is meant for, saved with it so that it is never without one. */
+  readonly spaceId?: string | undefined;
 }
 
 export interface ComposerDraftWorkspaceSelection {
@@ -573,6 +577,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "unconfirmedMessageId"
   | "workspaceSelection"
   | "project"
+  | "spaceId"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -611,6 +616,7 @@ const ComposerDraftSchema = Schema.Struct({
   unconfirmedMessageId: Schema.optional(Schema.String),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
+  spaceId: Schema.optional(Schema.String),
 });
 
 const PersistedComposerDraftsSchema = Schema.Struct({
@@ -804,7 +810,8 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.runtimeMode === undefined &&
     draft.interactionMode === undefined &&
     draft.freshContext !== true &&
-    draft.workspaceSelection === undefined
+    draft.workspaceSelection === undefined &&
+    draft.spaceId === undefined
   );
 }
 
@@ -1869,6 +1876,7 @@ export function clearComposerDraftContentState(
     routedComplexity,
     workspaceSelection,
     project: _project,
+    spaceId: _spaceId,
     ...retained
   } = existing;
   const draft = {
@@ -1985,6 +1993,7 @@ export function mergeComposerDraftContentState(
         attachments,
         context,
         ...(importedShareIds ? { importedShareIds } : {}),
+        ...(content.spaceId === undefined ? {} : { spaceId: content.spaceId }),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],
     ),
@@ -2037,7 +2046,8 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
     a.interactionMode === b.interactionMode &&
     a.freshContext === b.freshContext &&
     a.unconfirmedMessageId === b.unconfirmedMessageId &&
-    a.workspaceSelection === b.workspaceSelection
+    a.workspaceSelection === b.workspaceSelection &&
+    a.spaceId === b.spaceId
   );
 }
 
@@ -2068,7 +2078,8 @@ export function undoComposerDraftMergeState(
       | "interactionMode"
       | "freshContext"
       | "unconfirmedMessageId"
-      | "workspaceSelection",
+      | "workspaceSelection"
+      | "spaceId",
   >(
     key: K,
   ): ComposerDraft[K] => (existing[key] === merged[key] ? snapshot[key] : existing[key]);
@@ -2091,6 +2102,7 @@ export function undoComposerDraftMergeState(
     freshContext: undoSetting("freshContext"),
     unconfirmedMessageId: undoSetting("unconfirmedMessageId"),
     workspaceSelection: undoSetting("workspaceSelection"),
+    spaceId: undoSetting("spaceId"),
   };
   return withComposerDraft(current, draftKey, draft);
 }
@@ -2135,6 +2147,31 @@ export function clearComposerDraftContent(
   if (!options?.deferAttachmentCleanup) {
     scheduleUnusedComposerAttachmentCleanup(previousAttachments);
   }
+}
+
+/** Empties a draft whose content was sent, unless the person has changed it meanwhile. */
+export function clearSentComposerDraft(draftKey: string, sent: ComposerDraft): void {
+  const { text, attachments } = getComposerDraftSnapshot(draftKey);
+  // A finished upload replaces the list with the same files.
+  if (text !== sent.text || !sameDraftAttachmentIds(attachments, sent.attachments)) return;
+  clearComposerDraftContent(draftKey, {
+    clearModelSelection: true,
+    clearWorkspaceSelection: true,
+    deferAttachmentCleanup: true,
+  });
+  scheduleUnusedComposerAttachmentCleanup(attachments);
+}
+
+/** The message a screen's written draft was sent as before, which may still arrive. */
+export function unconfirmedMessageIn(
+  drafts: Readonly<Record<string, ComposerDraft>>,
+  threadRef: ScopedThreadRef | null,
+  newThreadDraftKey: string | null,
+): string | undefined {
+  const key = threadRef ? scopedThreadKey(threadRef) : newThreadDraftKey;
+  const draft = key === null ? undefined : drafts[key];
+  const isWritten = draft && (draft.text.trim() !== "" || draft.attachments.length > 0);
+  return isWritten ? draft.unconfirmedMessageId : undefined;
 }
 
 /** Carries an unsent message to the thread its own thread continues as on another computer. */

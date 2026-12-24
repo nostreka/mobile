@@ -29,6 +29,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { bySpaceRules } from "../../nostreka/threadPlace";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { waitForThreadShell } from "./threadForkNavigation";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -58,7 +59,9 @@ export function useStartSideChat() {
   const forkSideChat = useAtomCommand(threadEnvironment.forkSideChat, { reportFailure: false });
   const deleteThread = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const setRuntimeMode = useAtomCommand(threadEnvironment.setRuntimeMode, { reportFailure: false });
-  const startTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
+  const startTurn = bySpaceRules(
+    useAtomCommand(threadEnvironment.startTurn, { reportFailure: false }),
+  );
   const openLinkedThread = useOpenLinkedThread();
 
   const alertFailure = (
@@ -152,7 +155,11 @@ export function useStartSideChat() {
       environmentId: source.environmentId,
       input: {
         threadId: targetThreadId,
-        message: { messageId: MessageId.make(uuidv4()), role: "user", ...content },
+        message: {
+          messageId: MessageId.make(uuidv4()),
+          role: "user",
+          ...content,
+        },
         modelSelection: settings.modelSelection,
         titleSeed,
         runtimeMode: settings.runtimeMode,

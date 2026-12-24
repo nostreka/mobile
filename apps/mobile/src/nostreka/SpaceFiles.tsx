@@ -512,7 +512,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
               <View style={{ alignItems: "flex-start", marginStart: -8 }}>
                 <Action
                   label={gt({ context: "projects inside a Space" })`Projects`}
-                  onPress={() => navigation.navigate("TetProject", { spaceId })}
+                  onPress={() => navigation.navigate("Space", { spaceId }, { pop: true })}
                 />
               </View>
             ) : null}

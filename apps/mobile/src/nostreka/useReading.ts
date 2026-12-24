@@ -61,7 +61,7 @@ const placementKey = (environmentId: string, threadId: string) =>
 
 /** Where each thread belongs, by the home's catalog. A thread without a record is Personal. */
 export function useThreadSpaces() {
-  const { catalog, privateThreads } = useSyncExternalStore(
+  const { catalog, privateThreads, unplacedThreads } = useSyncExternalStore(
     nostrekaTetClient.subscribe,
     nostrekaTetClient.getSnapshot,
   );
@@ -82,6 +82,9 @@ export function useThreadSpaces() {
   const masked = new Set(
     privateThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
   );
+  const unplaced = new Set(
+    unplacedThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
+  );
   return {
     spaces,
     projects,
@@ -91,10 +94,16 @@ export function useThreadSpaces() {
       const entry = byId.get(id);
       return entry ? owningSpaceId(entry) : id;
     },
-    spaceOf: (environmentId: string, threadId: string) =>
-      byId.get(placement.get(placementKey(environmentId, threadId)) ?? "personal"),
-    isPrivate: (environmentId: string, threadId: string) =>
-      masked.has(placementKey(environmentId, threadId)),
+    /** Undefined while the home has yet to say where a thread went. */
+    spaceOf: (environmentId: string, threadId: string) => {
+      const key = placementKey(environmentId, threadId);
+      return unplaced.has(key) ? undefined : byId.get(placement.get(key) ?? "personal");
+    },
+    // A thread that may be in a private Space by now keeps its title to itself.
+    isPrivate: (environmentId: string, threadId: string) => {
+      const key = placementKey(environmentId, threadId);
+      return masked.has(key);
+    },
   };
 }
 
