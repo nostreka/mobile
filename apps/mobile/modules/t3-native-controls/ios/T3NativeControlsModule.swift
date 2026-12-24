@@ -89,7 +89,7 @@ public final class T3NativeControlsModule: Module {
     }.runOnQueue(.main)
 
     // A nil URL is still resolving in JS and arrives later through updateFile.
-    AsyncFunction("presentFiles") { (urls: [URL?], titles: [String], selectedIndex: Int, sourceIdentifiers: [String], identifier: String, promise: Promise) in
+    AsyncFunction("presentFiles") { (urls: [URL?], titles: [String], selectedIndex: Int, sourceIdentifiers: [String], identifier: String, saveErrorTitle: String, photosDenied: String, promise: Promise) in
       guard !urls.isEmpty, urls.count == titles.count, urls.count == sourceIdentifiers.count,
         urls.indices.contains(selectedIndex)
       else {
@@ -102,6 +102,7 @@ public final class T3NativeControlsModule: Module {
       else { throw URLError(.cannotLoadFromNetwork) }
       let viewer = T3NativeImageViewer(
         identifier: identifier, sources: self.presentationSources, sourceIdentifiers: sourceIdentifiers,
+        saveErrorTitle: saveErrorTitle, photosDenied: photosDenied,
         onFinish: { [weak self] in self?.setFinishedFilePreview(identifier) },
         completion: { [weak self] error in
           if self?.imageViewer?.identifier == identifier { self?.imageViewer = nil }
@@ -363,11 +364,7 @@ public final class T3NativeControlsModule: Module {
     let isVideo = mimeType.hasPrefix("video/")
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
       guard status == .authorized || status == .limited else {
-        promise.reject(NSError(
-          domain: "T3NativePhotos",
-          code: 1,
-          userInfo: [NSLocalizedDescriptionKey: "Allow T3 Code to add photos in Settings."]
-        ))
+        promise.reject("ERR_PHOTOS_DENIED", "Allow Nostreka AI to add photos in Settings.")
         return
       }
       PHPhotoLibrary.shared().performChanges({

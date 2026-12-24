@@ -3,6 +3,7 @@ import { requireNativeModule } from "expo";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
+import { photosDeniedMessage } from "../../lib/saveToMediaLibrary";
 import type {
   FilePreviewImage,
   FilePreviewModalProps,
@@ -29,6 +30,8 @@ const NativeControls = requireNativeModule<{
     selectedIndex: number,
     sourceIdentifiers: readonly string[],
     identifier: string,
+    saveErrorTitle: string,
+    photosDenied: string,
   ): Promise<void>;
   updateFile(identifier: string, index: number, uri: string | null): Promise<void>;
   dismissFile(identifier: string): Promise<void>;
@@ -71,6 +74,8 @@ function NativeFilePreview(props: FilePreviewViewerProps) {
         selectedIndex,
         images.map((image) => image.sourceIdentifier ?? ""),
         identifier,
+        readMessages()(msg("Could not save image")),
+        readMessages()(photosDeniedMessage),
       );
     } else {
       const { uri, name, sourceIdentifier } = presented;
