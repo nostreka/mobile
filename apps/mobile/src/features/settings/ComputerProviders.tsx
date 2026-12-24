@@ -221,7 +221,11 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
                 elicitationId,
               });
               if (result.accepted) {
-                follow.current = followRegistrySignIn(action.instanceId, elicitationId);
+                follow.current = followRegistrySignIn(
+                  action.instanceId,
+                  elicitationId,
+                  result.openUntil,
+                );
               }
               setLastLink({
                 instanceId: action.instanceId,

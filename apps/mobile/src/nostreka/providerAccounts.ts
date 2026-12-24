@@ -25,13 +25,20 @@ export function registryLinkState(row: ManagedProvider, last?: RegistryLink) {
 
 // The host publishes the result asynchronously. A probe that times out can leave
 // the cached snapshot without a replacement link until a fresh check is requested.
-export function followRegistrySignIn(instanceId: string, elicitationId: string) {
+export function followRegistrySignIn(
+  instanceId: string,
+  elicitationId: string,
+  openUntil?: string,
+) {
+  const deadline = Date.parse(openUntil ?? "");
+  const tracked = Number.isFinite(deadline);
   const started = Date.now();
   let refreshed = false;
   return {
-    until: started + 90_000,
+    // Allow one cached read after the host closes the link and offers a retry.
+    until: tracked ? deadline + 4000 : started + 90_000,
     refresh() {
-      if (refreshed || Date.now() < started + 60_000) return false;
+      if (tracked || refreshed || Date.now() < started + 60_000) return false;
       refreshed = true;
       return true;
     },

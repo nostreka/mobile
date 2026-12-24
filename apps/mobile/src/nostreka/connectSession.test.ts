@@ -1,7 +1,8 @@
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { AcpRegistryAcceptUrlAuthResult, ProviderInstanceId } from "@t3tools/contracts";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { describe, expect, vi } from "vite-plus/test";
 
@@ -660,6 +661,26 @@ it("does not expire an accepted browser handoff while waiting or after an unknow
   expect(registryLinkState(signedIn!, last)).toEqual({});
   expect(registryLinkState(waiting!, { ...last, outcome: "cancelled" }).problem).toBeUndefined();
   panel.close();
+});
+
+it("uses the host browser deadline without restarting a slow sign-in", async () => {
+  vi.useFakeTimers({ now: 0 });
+  try {
+    const decode = Schema.decodeUnknownSync(AcpRegistryAcceptUrlAuthResult);
+    const openUntil = "1970-01-01T00:10:00.000Z";
+    const current = decode({ accepted: true, openUntil });
+    const legacy = decode({ accepted: true });
+    const follow = followRegistrySignIn("agent", "first", current.openUntil);
+    const older = followRegistrySignIn("agent", "first", legacy.openUntil);
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(follow.refresh()).toBe(false);
+    expect(follow.until).toBeGreaterThan(180_000);
+    expect(older.until).toBe(90_000);
+    await vi.advanceTimersByTimeAsync(420_000);
+    expect(follow.refresh()).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("recovers an abandoned registry sign-in and stops checking on leaving the page", async () => {
