@@ -20,6 +20,7 @@ import {
   buildIncomingShareDraft,
   isOwnedShareFileUri,
   selectIncomingShareAttachmentsForServer,
+  sharedPageUrl,
   type IncomingShareDestination,
   type IncomingShareDraft,
 } from "./incoming-share-model";
@@ -366,13 +367,29 @@ async function addShareToTet(share: IncomingShareDraft) {
   }
 }
 
-async function askForDestination(share: IncomingShareDraft) {
+async function askForDestination(share: IncomingShareDraft, tet: boolean, url: string | null) {
   const m = await getMessages();
   Dialog.alert(
     m(msg("Where should this go?")),
     undefined,
     [
-      { text: m(msg("Message to Tet")), onPress: () => void addShareToTet(share) },
+      ...(tet
+        ? [{ text: m(msg("Message to Tet")), onPress: () => void addShareToTet(share) }]
+        : []),
+      ...(url
+        ? [
+            {
+              text: m(msg("Remote tabs")),
+              onPress: () => {
+                rootNavigationRef.navigate("RemoteTabs", { url });
+                void discardShare(share).catch(() => {
+                  choice = null;
+                  Dialog.alert(m(msg("Could not import shared content")));
+                });
+              },
+            },
+          ]
+        : []),
       {
         text: m(msg("New thread")),
         onPress: () => {
@@ -399,15 +416,17 @@ async function askForDestination(share: IncomingShareDraft) {
   );
 }
 
-/** Whether the person still has to choose between Tet and a thread. Asks at most once. */
+/** Ask once per share, even when navigating to the chosen destination. */
 function awaitsDestination(): boolean {
   const share = snapshot.drafts[0];
   if (choice?.id !== share?.id) choice = null;
   // A share with a destination was already on its way into a thread.
   if (!share || share.destination) return false;
-  if (!choice && nostrekaTetClient.getSnapshot().grant !== "none") {
+  const tet = nostrekaTetClient.getSnapshot().grant !== "none";
+  const url = sharedPageUrl(share);
+  if (!choice && (tet || url)) {
     choice = { id: share.id, open: true };
-    void askForDestination(share);
+    void askForDestination(share, tet, url);
   }
   return choice?.open === true;
 }

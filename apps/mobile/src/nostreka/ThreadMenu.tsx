@@ -21,6 +21,7 @@ import { useEnvironmentScope } from "../state/session";
 import { useCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
+import { nostrekaBrowserTabs } from "./browserTabs";
 import { useLandscapeColors } from "./Landscape";
 import { ThreadSwipe } from "./ThreadSwipe";
 import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
@@ -96,6 +97,7 @@ function useThreadMenu({
   spaceId = "personal",
   masked = false,
   onSelect,
+  remoteTabs = false,
 }: ThreadMenuProps & {
   readonly spaces: readonly TetSpace[];
   readonly spaceId: string | undefined;
@@ -103,6 +105,8 @@ function useThreadMenu({
   readonly masked?: boolean;
   /** Starts selecting several threads, in a list. */
   readonly onSelect?: () => void;
+  /** Offers a remote tab that this thread can see. */
+  readonly remoteTabs?: boolean;
 }) {
   const gt = useGT();
   const { environmentId, id: threadId } = thread;
@@ -158,6 +162,14 @@ function useThreadMenu({
       title: gt`Mark unread`,
       icon: "envelope.badge",
       onPress: () => void actions.markThreadsUnread([thread]),
+    });
+  }
+  if (remoteTabs) {
+    items.push({
+      id: "new-remote-tab",
+      title: gt`New remote tab`,
+      icon: "globe",
+      onPress: () => navigation.navigate("RemoteTabs", { environmentId, threadId }),
     });
   }
   items.push({
@@ -257,8 +269,13 @@ export function ThreadMenuButton(props: ThreadMenuProps) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const { spaces, spaceOf } = useThreadSpaces();
+  const remoteTabs = useSyncExternalStore(
+    nostrekaBrowserTabs.subscribe,
+    () => !!nostrekaBrowserTabs.browsers()?.length,
+  );
   const { menu, sheet } = useThreadMenu({
     ...props,
+    remoteTabs,
     spaces,
     spaceId: spaceOf(props.thread.environmentId, props.thread.id)?.id,
   });

@@ -12,6 +12,7 @@ import {
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { relativeTime } from "../lib/time";
+import { isUninvited } from "./browserTabs";
 import type { BrowserCatalogTab } from "./connect/browser-page.mjs";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
 import {
@@ -76,7 +77,7 @@ export function visibleHostThreads(
   );
 }
 
-/** What the list of remote tabs may say about a page, and whether its viewer can open here. */
+/** What the list of remote tabs may say about a page, and whether its thread's computer answers. */
 export function remoteTabRow(
   tab: BrowserCatalogTab,
   hidden: readonly TetThreadRef[],
@@ -86,6 +87,8 @@ export function remoteTabRow(
   lineage: EnvironmentThreadShell["lineage"] | null,
 ) {
   const { environmentId, remote } = tab;
+  const named = tab.private ? null : { title: tab.title, origin: tab.origin };
+  if (isUninvited(remote)) return { page: named, thread: "none", reachable: true } as const;
   const reading = state(environmentId);
   if (!lineage || reading === "expired")
     return { page: null, thread: "unknown", reachable: false } as const;
@@ -98,7 +101,7 @@ export function remoteTabRow(
   const masked =
     isPrivate(environmentId, threadId) || (tet && (!space || space.visibleToOthers === false));
   return {
-    page: masked || tab.private ? null : { title: tab.title, origin: tab.origin },
+    page: masked ? null : named,
     thread: masked ? "private" : tet ? "tet" : "listed",
     reachable: reading === "live",
   } as const;

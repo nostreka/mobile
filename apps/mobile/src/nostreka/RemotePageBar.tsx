@@ -52,6 +52,9 @@ export function RemotePageBar({
   onShare,
   onStay,
   onKeptSignIns,
+  threadTitle,
+  onInvite,
+  onStopSharing,
 }: {
   readonly tab: string;
   readonly control: PreviewStreamControl | null;
@@ -61,12 +64,19 @@ export function RemotePageBar({
   readonly onShare: (sharing: Shown | null) => void;
   readonly onStay: () => void;
   readonly onKeptSignIns: (() => void) | undefined;
+  /** The thread that sees the page, if this phone knows it. */
+  readonly threadTitle: string | null;
+  readonly onInvite: (() => void) | undefined;
+  readonly onStopSharing: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const returned = useReturnedPage(page.answered);
   const { pending, request, mine, shown } = page;
   const hidden = mine && page.holder?.private === true;
+  const personal = control?.personal;
+  // Nobody could take this page over from the person.
+  const alone = mine && personal?.invited === false;
   const signIns = mine ? control?.signIns : undefined;
   const [stayed, setStayed] = useState<"first" | "again" | null>(null);
   if (stayed && control && !mine) setStayed(null);
@@ -196,7 +206,23 @@ export function RemotePageBar({
           </View>
         ) : control ? (
           <View className="max-w-full flex-row flex-wrap justify-end gap-2">
-            {hidden ? (
+            {personal?.invited ? (
+              <Button
+                label={gt`Stop sharing`}
+                accessibilityHint={gt`No agent sees the page any more. It stays open.`}
+                tone="secondary"
+                disabled={blocked}
+                onPress={() => onStopSharing?.()}
+              />
+            ) : null}
+            {hidden && alone ? (
+              <Button
+                label={gt`End private sign-in`}
+                tone="secondary"
+                disabled={blocked}
+                onPress={() => take(false)}
+              />
+            ) : hidden ? (
               <Button
                 label={gt`Share again`}
                 tone="secondary"
@@ -211,20 +237,37 @@ export function RemotePageBar({
                   disabled={blocked}
                   onPress={() => take(true)}
                 />
-                <Button
-                  label={mine ? gt`Release control` : gt`Take control`}
-                  tone="secondary"
-                  disabled={blocked}
-                  onPress={() => (mine ? release(shown) : take(false))}
-                />
+                {alone ? (
+                  <Button
+                    label={gt`Invite agent`}
+                    tone="secondary"
+                    disabled={blocked}
+                    onPress={() => onInvite?.()}
+                  />
+                ) : (
+                  <Button
+                    label={mine ? gt`Release control` : gt`Take control`}
+                    tone="secondary"
+                    disabled={blocked}
+                    onPress={() => (mine ? release(shown) : take(false))}
+                  />
+                )}
               </>
             )}
           </View>
         ) : null}
       </View>
-      {hidden ? (
+      {hidden || personal ? (
         <AppText className="text-xs text-foreground-muted">
-          {gt`Hidden from agents and your other devices until you share it again.`}
+          {hidden
+            ? alone
+              ? gt`Hidden from your other devices until you end the private sign-in.`
+              : gt`Hidden from agents and your other devices until you share it again.`
+            : !personal?.invited
+              ? gt`No agent sees this page.`
+              : threadTitle
+                ? gt`The agent in “${{ title: threadTitle }}” sees this page.`
+                : gt`An agent sees this page.`}
         </AppText>
       ) : null}
       {stayed && signIns?.kept ? (

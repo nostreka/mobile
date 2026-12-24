@@ -469,6 +469,8 @@ it("names a remote tab only when neither its page nor its thread is private", ()
     environmentId: "a",
     title: "Payroll",
     origin: "https://example.com",
+    personal: false,
+    generation: 1,
     private: false,
     controller: "agent",
     edited: false,
@@ -516,4 +518,11 @@ it("names a remote tab only when neither its page nor its thread is private", ()
   expect(row({ state: "cached" })).toMatchObject({ thread: "listed", reachable: false });
   expect(row({ state: "expired" })).toEqual({ page: null, thread: "unknown", reachable: false });
   expect(row({ known: false })).toEqual({ page: null, thread: "unknown", reachable: false });
+  // The person's own page has no computer that could be offline.
+  const own = { ...tab, personal: true, remote: { ...tab.remote, peer: "@personal" } };
+  expect(row({ page: own, known: false, state: "expired" })).toEqual({
+    page,
+    thread: "none",
+    reachable: true,
+  });
 });

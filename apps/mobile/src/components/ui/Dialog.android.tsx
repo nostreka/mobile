@@ -128,7 +128,7 @@ export function Host() {
     const actions: AlertButton[] = presented.request.choiceList
       ? [...(buttons ?? []), { text: m(msg("Cancel")), style: "cancel" }]
       : buttons?.length
-        ? buttons.slice(0, 3)
+        ? buttons
         : [{}];
     return (
       <DialogPresentation
@@ -141,7 +141,7 @@ export function Host() {
         alertActions={actions.map((action, index) =>
           index === actions.length - 1 ? { ...action, text: action.text || m(msg("OK")) } : action,
         )}
-        choiceList={presented.request.choiceList === true}
+        choiceList={presented.request.choiceList === true || actions.length > 3}
         dismissable={presented.request.options?.cancelable ?? false}
         onAlertAction={(action) => {
           dismiss(presented.id);

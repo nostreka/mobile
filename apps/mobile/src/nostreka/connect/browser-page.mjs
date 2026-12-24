@@ -2,6 +2,7 @@
 // oxlint-disable unicorn/no-useless-spread -- The loops remove entries from the maps they read.
 // Vendored from nostreka/nostreka@bac729e42e826cf34fe9183f8dfad54810c107e7 (client/browser-page.mjs).
 // The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
+// Personal tabs and invitations come from its branch feat/owner-browser.
 // threadMediaControl comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // Mobile adaptation: record.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
@@ -9,7 +10,9 @@
 import { browserClient } from "./browser-protocol.mjs";
 import {
   closeRemoteTab,
+  inviteTab,
   keptSignIns,
+  personalTab,
   remoteRecord,
   remoteTabCatalog,
   remoteViewer,
@@ -116,6 +119,11 @@ export function browserTabs(dial) {
       for (const entry of [...services.values()]) entry.end("revoked");
     },
     catalog: (route) => use(route, remoteTabCatalog),
+    capabilities: (route) =>
+      use(route, ({ info }) => ({ personalTabs: info.personalTabs === true })),
+    personal: (route, url, ref) => use(route, (service) => personalTab(service, url, ref)),
+    invite: (route, page, target, ref) =>
+      use(route, (service) => inviteTab(service, page, target, ref)),
     open: (route, remote, { view, environmentId, signal }) =>
       use(route, async (service, keep) => {
         const controller = new AbortController();

@@ -58,8 +58,10 @@ import { ConversationContext } from "./conversationContext";
 import { ConversationHeader } from "./ConversationHeader";
 import { useLandscapeColors } from "./Landscape";
 import { DraftPermissions } from "./DraftPermissions";
+import { inviteDraftThread, setDraftPage, useDraftPage } from "./pageInvites";
 import { pickerStyle } from "./pickerStyle";
 import { draftDestination } from "./shell";
+import { Action } from "./TetControls";
 import { nostrekaTetClient } from "./tetClient";
 import { useReading, useThreadSpaces } from "./useReading";
 
@@ -126,6 +128,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   }, [draftKey, environmentId, loaded]);
   const config = useEnvironmentServerConfig(environmentId);
   const { model, mode, blocked, autoTier } = useDraftModel(draftKey, config, environmentId);
+  const page = useDraftPage(draftKey);
   const gt = useGT();
   const m = useMessages();
   const colors = useLandscapeColors();
@@ -241,6 +244,21 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
           />
         ) : null}
       </View>
+      {page ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <SymbolView name="globe" size={17} tintColor={colors.muted} />
+          <Text style={{ color: colors.text, flexShrink: 1 }}>
+            {page.site
+              ? gt`The agent will see your page on ${{ site: page.site }}.`
+              : gt`The agent will see your remote tab.`}
+          </Text>
+          <Action
+            label={gt`Remove`}
+            disabled={sending}
+            onPress={() => setDraftPage(draftKey, null)}
+          />
+        </View>
+      ) : null}
       {!hosts.length ? (
         <Pressable
           style={{ minHeight: 44, justifyContent: "center" }}
@@ -304,6 +322,14 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         );
         return null;
       }
+    }
+    if (!(await inviteDraftThread(draftKey, environmentId, threadId))) {
+      setSending(false);
+      Dialog.alert(
+        gt`The agent can’t see your remote tab`,
+        gt`Your draft is still here. Send it again to start without the tab.`,
+      );
+      return null;
     }
     try {
       await enqueueThreadOutboxMessage({

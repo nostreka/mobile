@@ -22,6 +22,8 @@ export interface KeptSignIns {
 export interface BrowserTabRecord {
   readonly tab: string;
   readonly worker: string;
+  readonly peer: string;
+  readonly thread: string;
   readonly controller: "owner" | "executor";
   readonly generation: number;
   /** The request that the last hand-back answered. */
@@ -51,6 +53,9 @@ export type KeptSignInsAction = "signIns" | "signOut" | "signOutAll" | "keepSign
 export interface BrowserCatalogTab {
   readonly remote: RemoteBrowserDescriptor;
   readonly environmentId: string;
+  /** The person's own page, also while a thread is invited to it. */
+  readonly personal: boolean;
+  readonly generation: number;
   readonly title: string;
   readonly origin: string;
   readonly private: boolean;
@@ -59,8 +64,25 @@ export interface BrowserCatalogTab {
   readonly idle: number;
 }
 
+/** The one thread that sees a personal page. */
+export interface InvitedThread {
+  readonly peer: string;
+  readonly environment: string;
+  readonly thread: string;
+}
+
 export interface BrowserTabConnections {
   catalog(route: ConnectRouteRecord): Promise<ReadonlyArray<BrowserCatalogTab>>;
+  capabilities(route: ConnectRouteRecord): Promise<{ readonly personalTabs: boolean }>;
+  /** The same `ref` returns the same page. */
+  personal(route: ConnectRouteRecord, url: string, ref: string): Promise<BrowserCatalogTab>;
+  /** Without a target nobody is invited any more. */
+  invite(
+    route: ConnectRouteRecord,
+    page: Pick<BrowserCatalogTab, "remote" | "generation">,
+    target: InvitedThread | null,
+    ref: string,
+  ): Promise<BrowserCatalogTab>;
   sync(routes: ReadonlyArray<ConnectRouteRecord>): void;
   close(): void;
   open(

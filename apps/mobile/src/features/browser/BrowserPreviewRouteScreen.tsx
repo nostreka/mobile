@@ -1,7 +1,13 @@
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
-import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import {
+  CommonActions,
+  useIsFocused,
+  useNavigation,
+  useRoute,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import {
   EnvironmentId,
   type PreviewSessionSnapshot,
@@ -25,19 +31,29 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 
 import { useAppForeground } from "../../lib/appState";
 
-import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
+import { isUninvited, nostrekaBrowserTabs } from "../../nostreka/browserTabs";
+import type { BrowserCatalogTab, InvitedThread } from "../../nostreka/connect/browser-page.mjs";
+import { InviteAgent } from "../../nostreka/InviteAgent";
+import { setDraftPage } from "../../nostreka/pageInvites";
+import { pageSite } from "../../nostreka/pageNeed";
 import { PageHelpText } from "../../nostreka/RemotePageBar";
 import { useConnectSession, useIsConnectHost } from "../../nostreka/useConnectSession";
 import { type Asked, type PageView, requestOf, tabKey } from "../../nostreka/remotePages.mjs";
 import {
   dispatchPages,
   pagesState,
+  settlePage,
   usePageVisit,
   useRemotePage,
   useWatchedPages,
 } from "../../nostreka/remotePagesStore";
-import { useRefreshThreadBrowserTabs, useThreadServerBrowserTabs } from "../../state/preview";
+import { useThreadSpaces } from "../../nostreka/useReading";
+import { uuidv4 } from "../../lib/uuid";
+import { useQuietThreadShell } from "../../state/entities";
+import { projectlessDraftKey } from "../../state/new-task-draft-key";
+import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
 import { FleetConfirmation } from "../settings/ComputerSettingsRouteScreen";
@@ -70,6 +86,20 @@ const decodeRemote = Schema.decodeUnknownOption(RemoteBrowserDescriptor);
 export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenProps) {
   const navigation = useNavigation();
   const onClose = () => navigation.goBack();
+  const { key: source } = useRoute();
+  // The page keeps its place on the way back, whichever thread it belongs to now.
+  const onShow = ({ environmentId, remote }: BrowserCatalogTab) =>
+    navigation.dispatch({
+      ...CommonActions.setParams({
+        environmentId,
+        threadId: remote.thread,
+        tabId: remote.tab,
+        remoteBrowser: remote,
+        request: undefined,
+        visit: undefined,
+      }),
+      source,
+    });
   const { environmentId, threadId } = route.params;
   if (!environmentId?.trim() || !threadId?.trim()) {
     return <BrowserUnavailableScreen onClose={onClose} />;
@@ -84,6 +114,7 @@ export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenPr
       threadId={ThreadId.make(threadId)}
       initialTabId={route.params.tabId ?? null}
       onClose={onClose}
+      onShow={onShow}
     />
   );
 }
@@ -128,6 +159,7 @@ function BrowserPreviewScreen({
   initialTabId,
   initialRemote,
   onClose,
+  onShow,
 }: {
   readonly requestId: string | null;
   readonly environmentId: EnvironmentId;
@@ -135,6 +167,7 @@ function BrowserPreviewScreen({
   readonly initialTabId: string | null;
   readonly initialRemote: RemoteBrowserDescriptor | null;
   readonly onClose: () => void;
+  readonly onShow: (page: BrowserCatalogTab) => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -167,32 +200,28 @@ function BrowserPreviewScreen({
   const { tabs: listed, loaded } = useThreadServerBrowserTabs({
     environmentId,
     threadId,
-    enabled: true,
+    // No host knows a page that no thread sees.
+    enabled: initialRemote === null || !isUninvited(initialRemote),
   });
   const [closingTabId, setClosingTabId] = useState<string | null>(null);
   const tabs = listed.filter((entry) => entry.tabId !== closingTabId);
-  const refreshTabs = useRefreshThreadBrowserTabs({ environmentId, threadId });
-  // A window opened by the page shows as soon as the host lists it.
-  const [followedTabId, setFollowedTabId] = useState<string | null>(null);
-  // A window can leave the list before its view hears that it closed.
-  const [openerTabId, setOpenerTabId] = useState<string | null>(null);
   // Another tab of the same thread never stands in for the one that was named.
-  const directKey = direct && selectedTabId === direct.tabId ? tabKey(direct.remoteBrowser) : null;
+  const directKey =
+    direct && selectedTabId === direct.tabId && closingTabId !== direct.tabId
+      ? tabKey(direct.remoteBrowser)
+      : null;
   const named =
     directKey === null
       ? undefined
       : (tabs.find((entry) => tabKey(entry.remoteBrowser) === directKey) ?? direct ?? undefined);
   const tab =
-    tabs.find((entry) => entry.tabId === followedTabId) ??
-    named ??
-    tabs.find((entry) => entry.tabId === selectedTabId) ??
-    tabs.find((entry) => entry.tabId === openerTabId) ??
-    latestBrowserTab(tabs);
+    named ?? tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
   const remote = tab?.remoteBrowser;
   const hasNamed = named !== undefined;
   const remoteTab = tabKey(remote);
   const page = useRemotePage(remoteTab);
-  useWatchedPages(environmentId, threadId, remoteTab !== null);
+  const uninvited = remote !== undefined && isUninvited(remote);
+  useWatchedPages(environmentId, threadId, remoteTab !== null && !uninvited);
   usePageVisit(remoteTab);
   const again = page.again !== null && typeof page.again === "object" ? page.again : null;
   if (tab && again && again.tab !== tab.tabId) {
@@ -214,19 +243,50 @@ function BrowserPreviewScreen({
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
     setSelectedTabId(tabId);
   }
-  if (followedTabId !== null && followedTabId === tabId) setFollowedTabId(null);
+  const shell = useQuietThreadShell(
+    remote && !uninvited ? { environmentId, threadId: remote.thread } : null,
+  );
+  const thread = shell?.archivedAt ? null : shell;
+  const { isPrivate } = useThreadSpaces();
+  const select = useSelectWorkspaceDetail();
+  const [choosing, setChoosing] = useState(false);
+  // Browser drops what still waits when an invitation changes, so everything typed arrives first.
+  const settled = async () => {
+    if (!page.mine || remoteTab === null || (await settlePage(remoteTab))) return true;
+    Dialog.alert(
+      gt`Your last input did not arrive`,
+      gt`Check the page before you change who sees it.`,
+    );
+    return false;
+  };
+  const invite = async (target: InvitedThread | null) => {
+    const { epoch } = page.shown;
+    if (!remote || epoch === null || !(await settled())) return;
+    try {
+      onShow(await nostrekaBrowserTabs.invite({ remote, generation: epoch }, target, uuidv4()));
+    } catch {
+      Dialog.alert(
+        gt`Could not change who sees this page`,
+        gt`Its control changed in the meantime. Check the page and try again.`,
+      );
+    }
+  };
+  const inviteNewThread = async () => {
+    if (!remote || !tab || !(await settled())) return;
+    const draftId = projectlessDraftKey(uuidv4());
+    setDraftPage(draftId, { remote, site: pageSite(browserTabUrl(tab)) });
+    select({ name: "Thread", params: { draft: { projectless: true, draftId } } });
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the focused route through the navigator once the thread has no browser tabs left
   useEffect(() => {
-    if (focused && loaded && tabs.length === 0 && !hasNamed) onClose();
-  }, [focused, loaded, tabs.length, hasNamed, onClose]);
+    if (focused && (loaded || closingTabId !== null) && tabs.length === 0 && !hasNamed) onClose();
+  }, [focused, loaded, closingTabId, tabs.length, hasNamed, onClose]);
   const onPictureInPicture = (state: PreviewPictureInPictureState, detail?: string) => {
     setPictureInPicture({ supported: state.supported, active: state.active });
     if (detail) Dialog.alert(resolveMessage(msg("Picture in picture is unavailable")), detail);
   };
   const selectTab = (next: string) => {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
-    setFollowedTabId(null);
-    setOpenerTabId(null);
     setSelectedTabId(next);
   };
   const live = (focused && foreground) || pictureInPicture.active;
@@ -318,10 +378,16 @@ function BrowserPreviewScreen({
                   onReleaseControl={
                     ready && !remote ? () => command({ type: "releaseControl" }) : undefined
                   }
-                  onClosing={(closing) => {
-                    setClosingTabId(closing);
-                    if (closing !== null && closing === direct?.tabId) setDirect(null);
-                  }}
+                  onOpenThread={
+                    remote && thread
+                      ? () =>
+                          select({
+                            name: "Thread",
+                            params: { environmentId, threadId: remote.thread },
+                          })
+                      : undefined
+                  }
+                  onClosing={setClosingTabId}
                 />
               ) : null}
             </>
@@ -343,6 +409,7 @@ function BrowserPreviewScreen({
             <WithHelp request={page.request}>
               <ExpiredTab
                 again={page.again}
+                uninvited={uninvited}
                 onOpen={() =>
                   dispatchPages({
                     type: "reopen",
@@ -363,11 +430,13 @@ function BrowserPreviewScreen({
                 remoteBrowser={remote}
                 onGone={() => setLostTabId(tab.tabId)}
                 onKeptSignIns={() => navigation.navigate("TetIntegrations")}
-                onFollow={(next) => {
-                  setFollowedTabId(next);
-                  setOpenerTabId(tab.tabId);
-                  refreshTabs();
-                }}
+                onFollow={onShow}
+                threadTitle={
+                  thread &&
+                  (isPrivate(environmentId, thread.id) ? gt`Private thread` : thread.title)
+                }
+                onInvite={() => setChoosing(true)}
+                onStopSharing={() => void invite(null)}
                 ref={streamRef}
                 interactive
                 background={themeVariables["--color-sheet-solid"]}
@@ -391,6 +460,19 @@ function BrowserPreviewScreen({
           )
         }
       </BrowserChrome>
+      {choosing ? (
+        <InviteAgent
+          onClose={() => setChoosing(false)}
+          onInvite={(target) => {
+            setChoosing(false);
+            void invite(target);
+          }}
+          onNewThread={() => {
+            setChoosing(false);
+            void inviteNewThread();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -488,9 +570,11 @@ export function NoTabAccess({
 /** Browser keeps the address of a lost page, so the page can come back as a new tab. */
 function ExpiredTab({
   again,
+  uninvited,
   onOpen,
 }: {
   readonly again: PageView["again"];
+  readonly uninvited: boolean;
   readonly onOpen: () => void;
 }) {
   const gt = useGT();
@@ -506,7 +590,9 @@ function ExpiredTab({
       }
     >
       {again === "failed"
-        ? gt`Couldn’t open this page again. Ask the agent to open it.`
+        ? uninvited
+          ? gt`Couldn’t open this page again. Open its address in a new remote tab.`
+          : gt`Couldn’t open this page again. Ask the agent to open it.`
         : gt`This remote tab has expired. Unsaved changes are gone.`}
     </TabNotice>
   );

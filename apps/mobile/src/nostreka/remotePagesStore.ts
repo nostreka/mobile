@@ -11,7 +11,7 @@ import { isAppForeground, subscribeAppState } from "../lib/appState";
 import { appAtomRegistry } from "../state/atom-registry";
 import { checkThreadBrowserTabs, previewEnvironment } from "../state/preview";
 import { environmentThreadDetails } from "../state/threads";
-import { nostrekaBrowserTabs } from "./browserTabs";
+import { isUninvited, nostrekaBrowserTabs } from "./browserTabs";
 import type { PageChange, PageChangeResult } from "./connect/browser-page.d.mts";
 import { reportPageProblem } from "./pageProblem";
 import {
@@ -50,16 +50,20 @@ let state = NO_PAGES;
 const listeners = new Set<() => void>();
 const viewers = new Map<string, PageViewer>();
 
+/** Whether everything the person did in the page has arrived, so that it can change hands. */
+export async function settlePage(tab: string) {
+  const { remote, holder } = state.tabs.get(tab)!;
+  const settled = (await viewers.get(tab)?.settle()) ?? false;
+  return !nostrekaBrowserTabs.lostInput(remote, holder?.generation ?? null) && settled;
+}
+
 function run(effect: PagesEffect) {
   switch (effect.type) {
     case "settle": {
       const { tab, operation } = effect;
-      const { remote, holder } = state.tabs.get(tab)!;
-      const settled = viewers.get(tab)?.settle() ?? Promise.resolve(false);
-      return void settled.then((ok) => {
-        const lost = nostrekaBrowserTabs.lostInput(remote, holder?.generation ?? null);
-        dispatchPages({ type: "settled", tab, operation, ok: ok && !lost });
-      });
+      return void settlePage(tab).then((ok) =>
+        dispatchPages({ type: "settled", tab, operation, ok }),
+      );
     }
     case "change": {
       const { tab, operation, change } = effect;
@@ -77,6 +81,7 @@ function run(effect: PagesEffect) {
       return void nostrekaBrowserTabs.reopenTab(remote).then(
         (next) => {
           dispatchPages({ type: "reopened", tab, operation, remote: next });
+          if (isUninvited(remote)) return;
           // Closing the lost tab makes its host look for the thread's current ones.
           return runAtomCommand(
             appAtomRegistry,
@@ -262,6 +267,22 @@ export const useRemotePage = (key: string | null) =>
     const view = shown.get(key) ?? viewOf(state, key);
     shown.set(key, view);
     return view;
+  });
+
+let waitingFor = state;
+let waiting: ReadonlySet<string> = new Set();
+/** The pages on which an agent waits for the person. */
+export const useWaitingPages = () =>
+  useSyncExternalStore(subscribe, () => {
+    if (waitingFor !== state) {
+      waitingFor = state;
+      const next = [...state.newest].flatMap(([key, { id }]) =>
+        requestOf(state, id) ? [key] : [],
+      );
+      if (next.length !== waiting.size || next.some((key) => !waiting.has(key)))
+        waiting = new Set(next);
+    }
+    return waiting;
   });
 
 /** What is left of a request whose page has gone back. */

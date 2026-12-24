@@ -1,8 +1,17 @@
-import { type EnvironmentId, PreviewTabId, type RemoteBrowserDescriptor } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  PreviewTabId,
+  type RemoteBrowserDescriptor,
+  ThreadId,
+} from "@t3tools/contracts";
+
+import { normalizePreviewUrl } from "@t3tools/shared/preview";
 
 import {
   browserTabs,
+  type BrowserCatalogTab,
   type BrowserMessage,
+  type InvitedThread,
   type KeptSignInsAction,
   type PageChange,
   type PageChangeResult,
@@ -46,6 +55,30 @@ const RELEASE_CHECKS_MS = [1_000, 2_000, 5_000, 10_000, 10_000, 10_000, 10_000, 
 
 // Losing one of these loses something that the person did in the page, as in the viewer's settle.js.
 const INPUTS = new Set(["edit", "insert", "paste", "key", "select", "dialog", "point", "grab"]);
+
+/** Stands in for the computer of a page that no thread sees. */
+const PERSONAL = "@personal";
+export const isUninvited = (remote: RemoteBrowserDescriptor) => remote.peer === PERSONAL;
+// Such a page can also be reached from the thread that was invited to it before.
+const environmentOf = (remote: RemoteBrowserDescriptor, environmentId: string) =>
+  isUninvited(remote) ? "personal" : environmentId;
+
+/** The address as the owner's Browser takes it, which is public HTTPS only, or null. */
+export function remotePageUrl(value: string): string | null {
+  try {
+    const url = new URL(normalizePreviewUrl(value));
+    const open =
+      url.protocol === "https:" &&
+      url.hostname.includes(".") &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      url.href.length <= 4096;
+    return open ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const statusOf = (error: unknown) => (error as { readonly status?: unknown } | null)?.status;
@@ -148,18 +181,53 @@ export class BrowserTabs {
     return this.#use(browser, (route) => this.#connections.catalog(route));
   }
 
-  closeTab(remote: RemoteBrowserDescriptor, environmentId: EnvironmentId) {
-    return this.#use(remote.browser, (route) =>
-      this.#connections.end(route, remote, environmentId),
+  /** Whether the person can open pages of their own there. */
+  personalTabs(browser: string) {
+    return this.#use(browser, (route) => this.#connections.capabilities(route)).then(
+      ({ personalTabs }) => personalTabs,
     );
   }
 
-  /** Loads the address of a lost tab in a new one, which belongs to the same thread. */
+  /** Opens a page that no agent sees. A retry with the same `ref` returns the same page. */
+  openPersonal(browser: string, url: string, ref: string) {
+    return this.#use(browser, (route) => this.#connections.personal(route, url, ref));
+  }
+
+  /** Lets one thread see a personal page, or no thread any more. Starts nothing there. */
+  invite(
+    page: Pick<BrowserCatalogTab, "remote" | "generation">,
+    target: InvitedThread | null,
+    ref: string,
+  ) {
+    return this.#use(page.remote.browser, (route) =>
+      this.#connections.invite(route, page, target, ref),
+    );
+  }
+
+  /** The page as Browser lists it now. An invitation changes its thread, never its tab. */
+  async locate({ browser, worker }: RemoteBrowserDescriptor, tab: string) {
+    const tabs = await this.catalog(browser);
+    return tabs.find(({ remote }) => remote.worker === worker && remote.tab === tab);
+  }
+
+  closeTab(remote: RemoteBrowserDescriptor, environmentId: EnvironmentId) {
+    return this.#use(remote.browser, (route) =>
+      this.#connections.end(route, remote, environmentOf(remote, environmentId)),
+    );
+  }
+
+  /** Loads the address of a lost tab in a new one, in the same thread. A personal one is uninvited. */
   async reopenTab(remote: RemoteBrowserDescriptor): Promise<RemoteBrowserDescriptor> {
-    const { tab, worker } = await this.#use(remote.browser, (route) =>
+    const { tab, worker, peer, thread } = await this.#use(remote.browser, (route) =>
       this.#connections.reopen(route, remote),
     );
-    return { ...remote, worker, tab: PreviewTabId.make(tab) };
+    return {
+      browser: remote.browser,
+      worker,
+      peer,
+      thread: ThreadId.make(thread),
+      tab: PreviewTabId.make(tab),
+    };
   }
 
   /** How a hand-back ended whose answer got lost. Only this device could make that very change. */
@@ -172,7 +240,7 @@ export class BrowserTabs {
       await waitFor(wait);
       try {
         const { controller, generation, returned } = await this.#use(remote.browser, (route) =>
-          this.#connections.record(route, remote, environmentId),
+          this.#connections.record(route, remote, environmentOf(remote, environmentId)),
         );
         // It can still arrive as long as this period lasts, so nobody can tell yet.
         if (generation === epoch) break;
@@ -199,8 +267,11 @@ export class BrowserTabs {
     remote: RemoteBrowserDescriptor,
     environmentId: EnvironmentId,
     events: MediaEvents,
-    /** Receives the tab to show next: a window this page opened, or the page behind this one. */
-    follow?: (tabId: string) => void,
+    /**
+     * Receives the page to show next: a window this page opened, the page behind this one, or this
+     * one after its invitation changed.
+     */
+    follow?: (page: BrowserCatalogTab) => void,
   ): BrowserTabStream {
     const connections = this.#connections;
     let id: string | null = null;
@@ -233,6 +304,15 @@ export class BrowserTabs {
       events.close(code, "");
     };
 
+    const lead = async (tab: string) => {
+      const page = await this.locate(remote, tab).catch(() => undefined);
+      if (!ended && page && tabKey(page.remote) !== key) follow?.(page);
+    };
+    const gone = async (tab: string = remote.tab) => {
+      await lead(tab);
+      end(CLOSE_GONE);
+    };
+
     const deliver = async (message: BrowserMessage) => {
       switch (message.type) {
         case "control":
@@ -255,20 +335,20 @@ export class BrowserTabs {
           return;
         }
         case "opened":
-          if (message.front) follow?.(String(message.tabId));
+          if (message.front) void lead(String(message.tabId));
           return;
         case "closed":
-          if (message.code === CLOSE_FINISHED) {
-            follow?.(String(message.opener));
-            return end(CLOSE_GONE);
-          }
-          return end(message.code === CLOSE_GONE ? CLOSE_GONE : CLOSE_RETRY);
+          if (message.code === CLOSE_FINISHED) return gone(String(message.opener));
+          return message.code === CLOSE_GONE ? gone() : end(CLOSE_RETRY);
       }
     };
 
     const run = async () => {
       const opened = await this.#use(remote.browser, (route) =>
-        connections.open(route, remote, { view: this, environmentId }),
+        connections.open(route, remote, {
+          view: this,
+          environmentId: environmentOf(remote, environmentId),
+        }),
       );
       if (ended) return void connections.call("threadMediaClose", opened);
       ({ id } = opened);
@@ -278,7 +358,7 @@ export class BrowserTabs {
         if (!ended && message) await deliver(message);
       }
     };
-    void run().catch((error: unknown) => end(statusOf(error) === 410 ? CLOSE_GONE : CLOSE_RETRY));
+    void run().catch((error: unknown) => (statusOf(error) === 410 ? gone() : end(CLOSE_RETRY)));
 
     return {
       send: (data) => {
