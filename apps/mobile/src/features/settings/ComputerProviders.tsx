@@ -19,6 +19,8 @@ import {
   createProviderAccount,
   linkDeadline,
   providerForAuth,
+  registryLinkState,
+  type RegistryLink,
 } from "../../nostreka/providerAccounts";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -92,7 +94,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
   const scroll = use(ComputerPageScroll);
   const addedRow = useRef<ViewInstance>(null);
   const added = useRef<string | undefined>(undefined);
-  const [lastLink, setLastLink] = useState<{ instanceId: string; expired: boolean }>();
+  const [lastLink, setLastLink] = useState<RegistryLink>();
   const [updates, setUpdates] = useState(0);
   const update = async ({ driver, instanceId }: ManagedProvider) => {
     setUpdates((count) => count + 1);
@@ -111,26 +113,28 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
     return () => clearInterval(timer);
   }, [pollUpdates]);
   useSignInInterruption(panel, !!login || !!action, onInterrupted);
-  const closeAction = (row: ManagedProvider, timedOut = false) => {
+  const closeAction = (row: ManagedProvider, outcome: "expired" | "cancelled") => {
     setAction(undefined);
-    setLastLink({ instanceId: row.instanceId, expired: timedOut });
+    if (row.auth.action) {
+      setLastLink({
+        instanceId: row.instanceId,
+        elicitationId: row.auth.action.elicitationId,
+        outcome,
+      });
+    }
     query.reload();
   };
   const provider = query.data?.providers.find((p) => p.instanceId === selected);
-  const expiring =
-    action ??
-    (provider?.auth.action && !login && !(lastLink?.instanceId === selected && lastLink?.expired)
-      ? provider
-      : undefined);
-  const expireAction = useEffectEvent((row: ManagedProvider) => closeAction(row, true));
+  const link = provider && registryLinkState(provider, lastLink);
+  const expireAction = useEffectEvent((row: ManagedProvider) => closeAction(row, "expired"));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the ACP link and the owner's confirmation have separate deadlines
   useEffect(() => {
-    if (!expiring) return;
-    const deadline = Math.min(linkDeadline(expiring), action ? panel.criticalUntil : Infinity);
-    if (!Number.isFinite(deadline)) return;
+    const expiring = action ?? provider;
+    const deadline = action ? Math.min(linkDeadline(action), panel.criticalUntil) : link?.deadline;
+    if (login || !expiring || deadline === undefined || !Number.isFinite(deadline)) return;
     const timer = setTimeout(() => expireAction(expiring), Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
-  }, [expiring, action, panel]);
+  }, [provider, link?.deadline, login, action, panel]);
   const visibleId = login || action ? undefined : provider?.instanceId;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- position the new account once its details are laid out, including on return from sign-in
   useLayoutEffect(() => {
@@ -149,13 +153,8 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
       const retry = !logout && lastLink?.instanceId === instanceId;
       const fresh = await providerForAuth(client, row, retry).catch(() => undefined);
       if (!client.active) return;
-      if (
-        fresh &&
-        !logout &&
-        fresh.driver === "acpRegistry" &&
-        (linkDeadline(fresh) <= Date.now() || (!fresh.auth.action && !fresh.auth.canAuthenticate))
-      ) {
-        closeAction(fresh, true);
+      if (fresh && !logout && fresh.driver === "acpRegistry" && linkDeadline(fresh) <= Date.now()) {
+        closeAction(fresh, "expired");
         return;
       }
       if (!fresh || (!logout && !canSignIn(fresh))) {
@@ -167,8 +166,11 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
         await client.request("provider.auth.logout", { instanceId }).then(query.reload, () => {
           if (client.active) Dialog.alert(gt`Something went wrong`);
         });
-      } else if (fresh.auth.action) setAction(fresh);
-      else setLogin(fresh);
+      } else {
+        setLastLink(undefined);
+        if (fresh.auth.action) setAction(fresh);
+        else setLogin(fresh);
+      }
     });
   if (login)
     return (
@@ -198,12 +200,16 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
                 instanceId: action.instanceId,
                 elicitationId,
               });
-              setLastLink({ instanceId: action.instanceId, expired: !result.accepted });
+              setLastLink({
+                instanceId: action.instanceId,
+                elicitationId,
+                outcome: result.accepted ? "accepted" : "failed",
+              });
               setAction(undefined);
             })
           }
         />
-        <Action label={gt`Cancel`} onPress={() => closeAction(action)} />
+        <Action label={gt`Cancel`} onPress={() => closeAction(action, "cancelled")} />
       </SettingsSection>
     );
   }
@@ -269,9 +275,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
                 panel={panel}
                 auth={auth}
                 reload={query.reload}
-                expired={
-                  lastLink?.instanceId === row.instanceId && (lastLink.expired || !canSignIn(row))
-                }
+                signInProblem={link?.problem}
                 update={update}
               />
             ) : null}
@@ -287,10 +291,10 @@ function ProviderDetails({
   panel,
   reload,
   auth,
-  expired,
+  signInProblem,
   update,
 }: {
-  expired: boolean;
+  signInProblem: "expired" | "failed" | undefined;
   update: (row: ManagedProvider) => Promise<void>;
   row: ManagedProvider;
   panel: ComputerManagement;
@@ -323,11 +327,12 @@ function ProviderDetails({
           : undefined;
   const operationId = operation?.operationId;
   const active = !!operationId && !!phase;
-  const progress =
-    updating(row) || pending === "update"
-      ? row.updateState?.status === "queued"
-        ? gt`Queued`
-        : gt`Updating…`
+  const progress = updating(row)
+    ? row.updateState?.status === "queued"
+      ? gt`Queued`
+      : gt`Updating…`
+    : pending === "update"
+      ? gt`Checking…`
       : (phase ?? (pending ? gt`Installing…` : undefined));
   const failure =
     error ??
@@ -474,14 +479,14 @@ function ProviderDetails({
           ) : null}
         </>
       ) : null}
-      {!progress &&
-      enabled &&
-      driver === "acpRegistry" &&
-      expired &&
-      row.auth.status !== "authenticated" ? (
+      {!progress && enabled && driver === "acpRegistry" && signInProblem ? (
         <Action
           label={gt`Sign in again`}
-          description={gt`Sign-in expired. Start again.`}
+          description={
+            signInProblem === "expired"
+              ? gt`Sign-in expired. Start again.`
+              : gt`The sign-in couldn't continue. Try again.`
+          }
           disabled={busy}
           onPress={() => auth(row)}
         />

@@ -5,6 +5,24 @@ export function linkDeadline(row: ManagedProvider) {
   return Number.isFinite(expires) ? expires : Infinity;
 }
 
+export type RegistryLink = {
+  instanceId: string;
+  elicitationId: string;
+  outcome: "accepted" | "cancelled" | "expired" | "failed";
+};
+
+export function registryLinkState(row: ManagedProvider, last?: RegistryLink) {
+  const { action, status } = row.auth;
+  const same =
+    last?.instanceId === row.instanceId && (!action || action.elicitationId === last.elicitationId);
+  // An accepted handoff consumes the link. Its deadline no longer describes the sign-in.
+  if (status === "authenticated" || (same && last.outcome === "accepted")) return {};
+  if (same && (last.outcome === "expired" || last.outcome === "failed")) {
+    return { problem: last.outcome };
+  }
+  return { deadline: linkDeadline(row) };
+}
+
 export async function providerForAuth(
   panel: ComputerManagement,
   row: ManagedProvider,
