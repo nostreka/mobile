@@ -367,7 +367,7 @@ function cachePeers(pins, fleet, status) {
   const enabled = enabledPeers(fleet, status);
   for (const pin of pins) {
     const host = hosts.find((h) => h.id === pin.id && h.services.includes("host"));
-    if (!host || !pin.services.includes("host")) {
+    if (!host || !pin.services.includes("host") || !eligiblePeer(host, status, fleet.owner)) {
       delete pin.peer;
       continue;
     }
@@ -1851,8 +1851,11 @@ export class Connect {
   async mobilePeer(id, signal) {
     const fleet = this.#fleet;
     const pin = fleet?.hosts.find((h) => h.id === id && h.services.includes("host"));
-    if (!this.#credentials.mobile || !pin?.peer) return;
+    if (!this.#credentials.mobile || !pin) return;
+    if (this.#directory?.devices?.some((d) => d.id === id && d.blocked))
+      return { choice: "blocked", retry: false, alone: false };
     const peer = pin.peer;
+    if (!peer) return;
     try {
       const { box } = await this.#request("vault", {}, signal);
       if (
@@ -1896,6 +1899,12 @@ export class Connect {
         const self = status.devices.find((d) => d.id === this.id);
         if (!host || !eligiblePeer(host, status, manager.id)) {
           delete pin.peer;
+          if (status.devices.some((d) => d.id === id && d.blocked)) {
+            throw Object.assign(new Error("This computer is blocked."), {
+              code: "peer-blocked",
+              status: 409,
+            });
+          }
           requireValid(false, 409);
         }
         requireValid(

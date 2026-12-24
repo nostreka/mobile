@@ -426,6 +426,10 @@ it("retries a failed peer withdrawal in both directions with a new passphrase ch
   phone.lock();
   await phone.resumeMobile(saved.hosts);
   expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: false, retry: true });
+  const review = vi.fn(async () => undefined);
+  await phone.changeMobilePeer(id, phrase, undefined, review, signal);
+  expect(review).toHaveBeenCalledWith(false, true);
+  expect(routes).toHaveLength(2);
   const retry = { seen: false, enabled: false };
   faults.revoke = false;
   await expect(phone.changeMobilePeer(id, "", retry, vi.fn(), signal)).rejects.toThrow();
@@ -436,6 +440,16 @@ it("retries a failed peer withdrawal in both directions with a new passphrase ch
   expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: false, retry: false });
   expect(await phone.mobilePeer(hosts[1]!.id, signal)).toMatchObject({ choice: true, alone: true });
   expect(phone.authorized).toBe(false);
+  const other = await Connect.restore(saved.credentials);
+  try {
+    await other.resumeMobile(saved.hosts);
+    await other.changeMobilePeer(id, phrase, { seen: false, enabled: true }, vi.fn(), signal);
+    phone.lock();
+    await phone.resumeMobile(saved.hosts);
+    expect(await phone.mobilePeer(id, signal)).toBeUndefined();
+  } finally {
+    other.lock();
+  }
 });
 
 it("keeps retry visible while a withdrawal prevents one direction from linking again", async () => {
@@ -496,7 +510,9 @@ it("rejects a host blocked during review, pending or no longer listed", async ()
       },
       signal,
     ),
-  ).rejects.toMatchObject({ status: 409 });
+  ).rejects.toMatchObject({ status: 409, code: "peer-blocked" });
+  await phone.status();
+  expect(await phone.mobilePeer(id, signal)).toMatchObject({ choice: "blocked", retry: false });
   host.blocked = false;
   host.pending = true;
   const review = vi.fn();
@@ -1109,6 +1125,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         expect(session.getSnapshot().phase).toBe("connected");
         expect(profileStore.deleteCount).toBe(0);
         expect(session.getRegistrations()).toHaveLength(0);
+        expect(
+          session.getSnapshot().computers?.find((c) => c.hostId === hostRoute.host)?.runsAgents,
+        ).toBe(false);
         expect(
           yield* Effect.promise(() => storageRoutes.use("env-nas", async () => "reachable")),
         ).toBe("reachable");

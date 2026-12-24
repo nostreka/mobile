@@ -12,7 +12,7 @@ export interface FleetHostPin {
 }
 
 export interface PeerSetting {
-  readonly choice: boolean | null;
+  readonly choice: boolean | null | "blocked";
   readonly retry: boolean;
   readonly alone: boolean;
 }

@@ -1424,7 +1424,7 @@ export class NostrekaConnectSession {
         .map(({ id, name, manage, services }) => {
           const route = this.#management.get(id)?.route;
           return {
-            runsAgents: services.includes("host"),
+            runsAgents: services.includes("host") && hostRoutes.some((r) => r.host === id),
             hostId: id,
             name,
             routeId: route?.id,

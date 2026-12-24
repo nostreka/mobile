@@ -22,7 +22,7 @@ export function ComputerPeer({
   connected: boolean;
 }) {
   const focused = useIsFocused();
-  if (!focused) return null;
+  if (!focused || computer.status === "withdrawn") return null;
   return <PeerRow computer={computer} available={connected} />;
 }
 
@@ -31,7 +31,7 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
   const [active, setActive] = useState(AppState.currentState === "active");
   const [setting, setSetting] = useState<PeerSetting>();
   const [sheet, setSheet] = useState<{ intent?: PeerIntent }>();
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<"changed" | "blocked">();
   const label = gt`Link to my other computers`;
   const explanation = gt`Agents on linked computers can start work and read threads on each other.`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drop the displayed choice until the vault is checked again on foreground
@@ -57,13 +57,19 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
     setNotice(undefined);
     setSheet({ intent });
   };
-  const close = (message?: string) => {
+  const close = (message?: "changed" | "blocked") => {
     setNotice(message);
     setSheet(undefined);
     setSetting(undefined);
   };
   const choice = available ? setting?.choice : undefined;
-  const retry = gt`The setting was saved, but some links may still need updating.`;
+  if (choice === "blocked" || notice === "blocked")
+    return (
+      <AppText
+        accessibilityRole="alert"
+        className="text-foreground-muted"
+      >{gt`This computer is blocked.`}</AppText>
+    );
   return (
     <>
       <SettingsSection
@@ -87,16 +93,12 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
           />
         )}
         {setting?.retry && typeof choice === "boolean" ? (
-          <ListActionRow
-            label={gt`Try again`}
-            description={retry}
-            onPress={() => open({ seen: choice, enabled: choice })}
-          />
+          <PeerRetry enabled={choice} onPress={() => open({ seen: choice, enabled: choice })} />
         ) : null}
       </SettingsSection>
-      {notice && !setting?.retry ? (
+      {notice === "changed" && !setting?.retry ? (
         <AppText accessibilityRole="alert" className="text-foreground-muted">
-          {notice}
+          {gt`This setting or computer changed. Check it again.`}
         </AppText>
       ) : null}
       {sheet ? (
@@ -106,11 +108,25 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
           computer={computer}
           label={label}
           explanation={explanation}
-          retry={retry}
           close={close}
         />
       ) : null}
     </>
+  );
+}
+
+function PeerRetry({ enabled, onPress }: { enabled: boolean; onPress: () => void }) {
+  const gt = useGT();
+  return (
+    <ListActionRow
+      label={gt`Try again`}
+      description={
+        enabled
+          ? gt`The setting was saved, but some links may still need updating.`
+          : gt`Other computers may still have access until the links are removed.`
+      }
+      onPress={onPress}
+    />
   );
 }
 
@@ -120,7 +136,6 @@ function PeerSheet({
   available,
   label,
   explanation,
-  retry,
   close,
 }: {
   computer: ManagedComputer;
@@ -128,8 +143,7 @@ function PeerSheet({
   available: boolean;
   label: string;
   explanation: string;
-  retry: string;
-  close: (message?: string) => void;
+  close: (message?: "changed" | "blocked") => void;
 }) {
   const gt = useGT();
   const [value, setValue] = useState("");
@@ -159,7 +173,6 @@ function PeerSheet({
       pending.current?.abort();
     };
   }, []);
-  const changed = gt`This setting or computer changed. Check it again.`;
   const action = !intent
     ? gt`Check setting`
     : intent.seen === intent.enabled
@@ -185,12 +198,12 @@ function PeerSheet({
       if (!request.signal.aborted) close();
     } catch (error) {
       if (request.signal.aborted) return;
+      if (error instanceof Error && "code" in error) {
+        if (error.code === "peer-blocked") return close("blocked");
+        if (error.code === "peer-retry" || error.code === "peer-cancelled") return close();
+      }
       if (error instanceof Error && "status" in error && error.status === 409)
-        return close(changed);
-      if (error instanceof Error && "code" in error && error.code === "peer-retry")
-        return close(retry);
-      if (error instanceof Error && "code" in error && error.code === "peer-cancelled")
-        return close();
+        return close("changed");
       pending.current = null;
       setReview(undefined);
       setBusy(false);
@@ -215,6 +228,12 @@ function PeerSheet({
             </AppText>
             <AppText className="font-t3-medium">{label}</AppText>
             <AppText className="text-foreground-muted">{explanation}</AppText>
+            {!available ? (
+              <AppText
+                accessibilityRole="alert"
+                className="text-foreground-muted"
+              >{gt`Your phone is offline.`}</AppText>
+            ) : null}
             {review ? (
               <>
                 {intent ? (
@@ -230,9 +249,8 @@ function PeerSheet({
                   }
                 >
                   {review.retry && typeof review.choice === "boolean" ? (
-                    <ListActionRow
-                      label={gt`Try again`}
-                      description={retry}
+                    <PeerRetry
+                      enabled={review.choice}
                       onPress={() => choose(review.choice === true)}
                     />
                   ) : null}
