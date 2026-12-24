@@ -31,6 +31,8 @@ export function installAgentNotificationNavigation(
       notification: Notifications.Notification,
       navigate: (href: string) => void,
       signal: AbortSignal,
+      /** The conversation on screen, as a deep link. */
+      onScreen: () => string | null,
     ) => Promise<void>;
   },
 ): () => void {
@@ -56,7 +58,7 @@ export function installAgentNotificationNavigation(
         if (controller.signal.aborted) return;
         const timer = setTimeout(() => controller.abort(), 20_000);
         void encrypted
-          .open(response.notification, navigate, controller.signal)
+          .open(response.notification, navigate, controller.signal, () => deepLinkOnScreen)
           .finally(() => clearTimeout(timer));
       });
       return;

@@ -50,6 +50,7 @@ import { timelineOfflineNotice, timeline, visibleHostThreads, type TimelineFilte
 import { TetAvatar } from "./TetAvatar";
 import { TetDecision } from "./TetDecision";
 import { SpaceProjectsSheet } from "./TetProject";
+import { ThreadPageRequests } from "./PageRequests";
 import { TetWaitingRow } from "./TetWaiting";
 import { nostrekaTetClient, tetWaiting, type TetWaitingItem } from "./tetClient";
 import {
@@ -780,6 +781,9 @@ export function Timeline({
                       last={last}
                       onPress={() => openThread(item.thread)}
                     />
+                    {section === "questions" && !item.masked ? (
+                      <ThreadPageRequests thread={item.thread} isPrivate={isPrivate} />
+                    ) : null}
                   </View>
                 );
               }}

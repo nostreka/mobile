@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { brandHeading } from "../components/brandAssets";
@@ -8,7 +8,11 @@ import { Button } from "../components/ui/Button";
 import { latestBrowserTab } from "../features/browser/browserTabs";
 import { useThreadServerBrowserTabs } from "../state/preview";
 import { useLandscapeColors } from "./Landscape";
+import { needOf, pageNeedLabel } from "./pageNeed";
+import { askedOnCard, lostItsPage } from "./remotePages.mjs";
+import { useReturnedPage } from "./remotePagesStore";
 import { isQuestion, QuestionForm, useQuestionDraft } from "./QuestionForm";
+import { TakeOverPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
 import { TetAttachment } from "./TetAttachment";
 import { TetMarkdown } from "./TetMessage";
@@ -17,6 +21,7 @@ import {
   nostrekaTetClient as tet,
   type MatterAction,
   type TetContactQuestion,
+  type TetHelperQuestion,
   type TetMatter,
   type TetThreadRef,
 } from "./tetClient";
@@ -71,26 +76,54 @@ function MatterQuestion({
 
 /** A page that waits for the person: open it here, then tell the helper that it is free again. */
 function PageTakeover({
+  request,
+  instruction,
   thread,
   adopted,
   blocked,
   send,
 }: {
+  request: TetHelperQuestion;
+  instruction: string;
   thread: TetThreadRef;
   adopted: boolean;
   blocked: boolean;
   send: (action: MatterAction) => Promise<void>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const leaveSheet = use(LeaveSheetContext);
+  const { page } = request;
+  const asked = page ? askedOnCard(request, page, instruction) : null;
+  // Handing the page back answers the helper. Only an old Browser leaves that to the person.
+  const confirms = useReturnedPage(asked?.id ?? null) === "confirm";
   const { tabs } = useThreadServerBrowserTabs({
     environmentId: EnvironmentId.make(thread.environmentId),
     threadId: ThreadId.make(thread.threadId),
-    enabled: true,
+    enabled: !asked,
   });
+  const handBack = (
+    <Button
+      tone="outline"
+      label={adopted ? gt`Hand back to agent` : gt`Hand back to helper`}
+      disabled={blocked}
+      onPress={() => void send({ text: gt`The page is yours again.` })}
+    />
+  );
+  if (asked)
+    return (
+      <>
+        <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>
+          {pageNeedLabel(needOf(asked.page), m)}
+        </Text>
+        <TakeOverPage {...thread} asked={asked} onOpen={leaveSheet ?? undefined} />
+        {confirms ? <View style={styles.buttons}>{handBack}</View> : null}
+      </>
+    );
   const tab = latestBrowserTab(tabs);
+  const canHandBack = tab && !lostItsPage(request);
   return (
     <>
       <View style={[styles.buttons, { flexWrap: "wrap" }]}>
@@ -107,19 +140,14 @@ function PageTakeover({
             });
           }}
         />
-        {tab ? (
-          <Button
-            tone="outline"
-            label={adopted ? gt`Hand back to agent` : gt`Hand back to helper`}
-            disabled={blocked}
-            onPress={() => void send({ text: gt`The page is yours again.` })}
-          />
-        ) : null}
+        {canHandBack ? handBack : null}
       </View>
       <Text style={{ color: colors.muted, fontSize: 13 }}>
-        {tab
+        {canHandBack
           ? gt`Release control on the page first, then hand it back here.`
-          : gt`Page unavailable`}
+          : tab
+            ? gt`Release control on the page first, then answer here in words.`
+            : gt`Page unavailable`}
       </Text>
     </>
   );
@@ -179,6 +207,11 @@ export function TetMatterCard({
   const { label, color } = useMatterStatus(matter);
   const body = { color: colors.text, fontSize: 15, lineHeight: 21 };
   const question = state === "question" && request?.kind === "question" ? request : null;
+  const takeover = state === "takeover" && request?.kind === "question" ? request : null;
+  const instruction =
+    takeover?.questions.filter(isQuestion).find((q) => q.header === "Takeover")?.question ??
+    takeover?.prompt ??
+    "";
   return (
     <View
       style={[
@@ -288,13 +321,19 @@ export function TetMatterCard({
               </View>
             </>
           ) : null}
-          {state === "takeover" && request?.kind === "question" ? (
+          {takeover ? (
             <>
               <Text selectable style={body}>
-                {request.questions.filter(isQuestion).find((q) => q.header === "Takeover")
-                  ?.question ?? request.prompt}
+                {instruction}
               </Text>
-              <PageTakeover thread={thread} adopted={!!adopted} blocked={blocked} send={send} />
+              <PageTakeover
+                request={takeover}
+                instruction={instruction}
+                thread={thread}
+                adopted={!!adopted}
+                blocked={blocked}
+                send={send}
+              />
             </>
           ) : null}
           {!stopping && state !== "cancelled" && (!matter.added || matterNeedsReply(matter)) ? (

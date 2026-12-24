@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/question.js).
-// Mobile adaptation: the texts come from the app in its language.
+// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/question.js).
+// Mobile adaptation: the texts come from the app in its language, and the note about a blocked window is left out.
 // The page stands still until somebody answers its alert, confirm, prompt or
 // leave question. Watchers see the same card without the buttons.
 import { $, view } from "./surface.js";

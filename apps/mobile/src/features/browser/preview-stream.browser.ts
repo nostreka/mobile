@@ -10,7 +10,7 @@ import {
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 
 import { connectSocketClass, deliverSocketEvent } from "./connect-socket.browser";
-import { createGeckoPane } from "./gecko-pane.browser";
+import { createGeckoPane, type PageHold } from "./gecko-pane.browser";
 import type { PreviewStreamConfiguration, PreviewStreamMessage } from "./preview-stream-document";
 
 export { deliverSocketEvent };
@@ -53,6 +53,10 @@ interface Viewer {
   readonly stop: () => void;
   readonly command: (input: PreviewStreamInput) => void;
   readonly togglePictureInPicture: () => void;
+  readonly reveal: (kept: string) => void;
+  readonly settle: (attempt: number) => void;
+  readonly refocus: () => void;
+  readonly hold: (hold: PageHold) => void;
 }
 
 let activeViewer: Viewer | null = null;
@@ -64,6 +68,26 @@ export function stop() {
 
 export function command(input: PreviewStreamInput) {
   activeViewer?.command(input);
+}
+
+/** Outlines a field in a tab of the owner's Browser. */
+export function reveal(kept: string) {
+  activeViewer?.reveal(kept);
+}
+
+/** Keeps input away from a tab of the owner's Browser. */
+export function hold(next: PageHold) {
+  activeViewer?.hold(next);
+}
+
+/** Answers with `settled` once everything the person did in the page has arrived. */
+export function settle(attempt: number) {
+  activeViewer?.settle(attempt);
+}
+
+/** Goes on where the person was typing before a hand-back that failed. */
+export function refocus() {
+  activeViewer?.refocus();
 }
 
 export function pictureInPicture() {
@@ -172,6 +196,7 @@ export function start(
           labels: configuration.labels,
           interactive,
           send: (data) => connection?.send(data),
+          onRevealed: (kept, found) => post({ type: "revealed", kept, found }),
           onState: ({ phase, refused, detail }) => {
             if (stopped) return;
             // The host refuses a watching viewer while someone signs in privately, and tells it
@@ -783,6 +808,13 @@ export function start(
         gecko.command(message);
       else send(message);
     },
+    reveal: (kept) => gecko?.reveal(kept),
+    hold: (next) => gecko?.hold(next),
+    settle: (attempt) =>
+      void (gecko?.settle() ?? Promise.resolve(false)).then((ok) =>
+        post({ type: "settled", attempt, ok }),
+      ),
+    refocus: () => gecko?.refocus(),
     togglePictureInPicture,
   };
   window.addEventListener("pagehide", stop, { once: true });

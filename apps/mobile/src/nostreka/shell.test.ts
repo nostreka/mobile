@@ -301,6 +301,7 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
     environmentId: work,
     hasPendingUserInput: true,
   });
+  const page = { step: "code", site: "example.org" };
   const soon = { createdAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-01T01:00:00Z" };
   const items = tetWaiting(
     {
@@ -313,7 +314,8 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
         contactWaiting: true,
         waitingJobs: [
           { environmentId: work, threadId: "added", spaceId: "personal", title: "Added" },
-          { environmentId: work, threadId: "own", spaceId: "secret" },
+          { environmentId: work, threadId: "own", spaceId: "secret", page },
+          { environmentId: work, threadId: "other", spaceId: "personal", title: "Other", page },
         ],
         integrationActions: [
           { id: "hidden", spaceId: "secret", status: "pending", ...soon },
@@ -337,17 +339,20 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
   const list = timeline([added], "questions", () => "live", undefined, items);
   expect(list.questions).toBe(list.rows.length + list.waiting.length);
   expect(
-    list.waiting.map(({ kind, spaceId, masked, title }) => [kind, spaceId, masked, title]),
+    list.waiting.map(({ kind, spaceId, masked, title, page }) =>
+      [kind, spaceId, masked, title, page?.site].slice(0, page ? 5 : 4),
+    ),
   ).toEqual([
     ["question", "personal", false, undefined],
     ["helper", "secret", true, undefined],
+    ["helper", "personal", false, "Other", "example.org"],
     ["action", "secret", true, undefined],
     ["decision", "secret", true, undefined],
     ["signIn", "personal", false, "Mail"],
     ["signIn", "secret", true, undefined],
   ]);
   // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
-  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(6);
+  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(7);
 });
 
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {

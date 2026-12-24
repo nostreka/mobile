@@ -732,10 +732,21 @@ describe("v2 thread shell lists", () => {
     });
     expect(registry.get(parent)?.pendingSubagentRequest).toBe("user_input");
 
+    // Its newest question is no input for the parent once its run has ended. An older one can still
+    // need the person, and only the thread itself tells.
+    const waiting = threads.childThreadsWithRequestAtom({ environmentId, threadId: root.id });
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [root, child, { ...question, status: "completed", activityRunStatus: null }],
+    });
+    expect(registry.get(inputs)).toEqual([]);
+    expect(registry.get(waiting).map((thread) => thread.id)).toEqual([grandchild.id]);
+
     registry.set(snapshotAtom(environmentId), {
       ...v2ShellSnapshot,
       threads: [root, child, grandchild],
     });
+    expect(registry.get(waiting)).toEqual([]);
     expect(registry.get(parent)?.pendingSubagentRequest).toBeNull();
     expect(isThreadWorking(registry.get(parent)!)).toBe(true);
     disposeInputs();

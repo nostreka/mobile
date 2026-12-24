@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
+// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page comes from a later version, nostreka/remote-tabs@74bd2254d7a68efaa8e952012500e77ba07aa2e9.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
 import { label } from "./labels.js";
 import { Editor } from "./editor.js";
 import { Grab, touchAreas } from "./grab.js";
+import { KeptField } from "./kept.js";
 import { Finder, PageSelection, paintSelection, previewSelection } from "./text.js";
 import { showQuestion } from "./question.js";
 import { pageKey } from "./rich.js";
+import { isInput, Settle } from "./settle.js";
 import { acceptFiles, pageChanged, showPicker } from "./uploads.js";
 import {
   embedded,
   exchange,
   fastLink,
   interactive,
+  left,
+  replies,
+  settles,
   signIn,
   simulatedRTT,
   updates,
@@ -43,7 +47,8 @@ const errors = {
   expired: "Sesja wygasła. Otwórz stronę ponownie.",
 };
 const surface = new Surface();
-const editor = new Editor(surface, enqueue, report);
+const settle = new Settle(unsettled, flush, () => editor.forfeit(), goOn);
+const editor = new Editor(surface, enqueue, report, settle);
 const selection = new PageSelection(editor, report);
 const choices = new Choices(surface, enqueue, (list) => {
   // Firefox kept the focus on the control, so its keys work again at once.
@@ -51,6 +56,10 @@ const choices = new Choices(surface, enqueue, (list) => {
   highlight();
 });
 const finder = new Finder(surface, enqueue, report, activity);
+// The page takes nothing else while it asks a question.
+const fieldState = () =>
+  down ? "held" : empty ? "empty" : valid() && $("question").hidden ? "ready" : "busy";
+const kept = new KeptField(surface, fieldState, enqueue, report);
 const id = $("url"),
   hint = $("hint");
 const thread = document.body.hasAttribute("data-thread");
@@ -60,6 +69,7 @@ const queue = [];
 const inflight = new Map();
 let epoch = 0,
   working = false,
+  doing = null, // The command from the queue that runs now.
   loading = false,
   background = false;
 let sceneURL,
@@ -73,6 +83,7 @@ let timer,
   due = Infinity,
   lastUser = now(),
   scrollStamp = 0,
+  scrolled = {}, // The last scroll of the person.
   catchUpAt = 0,
   scrolling = false;
 let empty = false,
@@ -94,7 +105,8 @@ let lastWheel = null,
 let push = false,
   grabs = false,
   listening = 0,
-  hovered = null;
+  hovered = null,
+  resuming = false; // Whether to go on in the last field.
 
 if (embedded)
   picker(surface, report, () => {
@@ -107,6 +119,37 @@ if (embedded)
     selection.clear();
     askFrame();
   });
+
+// What the person did and Firefox has not answered yet. A navigation can take
+// long to load. It only has to leave this view.
+function unsettled() {
+  const loads = doing?.leaves || ["go", "back", "forward", "reload"].includes(doing?.op);
+  const running = doing && isInput(doing) && !(loads && left.has(doing.command));
+  return [
+    ...queue.filter(isInput),
+    ...(running ? [doing] : []),
+    ...(scrolling && valid() ? [scrolled] : []),
+  ];
+}
+function flush() {
+  editor.flush();
+  letGo();
+}
+// End a drag where the pointer is. A press alone is no click yet.
+function letGo() {
+  const start = down;
+  // Tab in the middle of a drag takes the pointer away.
+  if (!start?.drag || (!start.grab && (start.touch || !pointer))) return interrupt();
+  down = null;
+  hint.classList.remove("down");
+  if (start.grab) {
+    touched = false;
+    settle.during(start, finishGrab(start, pointer || start, start.grab.at));
+  } else activate(start, pointer);
+}
+function clearQueue(reason) {
+  for (const item of queue.splice(0)) settle.dropped(item, reason);
+}
 
 // The end of every gesture that does not come to its own end, whatever stops it.
 function drop() {
@@ -205,7 +248,9 @@ function stop(message) {
   project();
   ask();
   epoch++;
-  queue.length = 0;
+  clearQueue("connection");
+  if (down?.taken) settle.lose();
+  kept.stop();
   surface.clear();
   editor.close();
   choices.close();
@@ -231,7 +276,8 @@ function navigate(q) {
   epoch++;
   editor.close();
   choices.close();
-  queue.length = 0;
+  clearQueue("changed");
+  kept.stop();
   drop();
   keyboard = focused = pointer = exact = null;
   move++;
@@ -293,32 +339,47 @@ function append(list, q) {
       return;
     }
   }
-  if (["edit", "wheel", "sync"].includes(q.op) && previous?.op === q.op && previous.id === q.id)
+  if (["edit", "wheel", "sync"].includes(q.op) && previous?.op === q.op && previous.id === q.id) {
+    if (previous.from !== undefined) q.from = previous.from;
     list.pop();
+  }
   list.push(q);
 }
 function enqueue(q) {
   if (!interactive && q.op !== "attach") return;
   append(queue, { ...q, rev: surface.rev, stamp: scrollStamp, shape: surface.shape });
+  // It can have joined text that the person was already told about.
+  if (queue.length) settle.told.delete(queue.at(-1));
   pump();
 }
 function cancelEdit(id) {
+  if (!id) return; // Tab from outside any field.
   if (editor.el?.remoteId === id && editor.el.confirmed) editor.close();
   while (queue[0]?.id === id && ["edit", "paste", "insert", "key"].includes(queue[0].op))
-    queue.shift();
+    settle.dropped(queue.shift());
 }
 async function pump() {
   if (working) return;
   working = true;
   try {
     while (queue.length) {
-      const { draft, gesture, ...q } = queue.shift();
+      doing = queue.shift();
+      const { draft, gesture, search, leaves: _leaves, ...q } = doing;
       if (q.op === "sync" && q.scroll && !(await prepareJump(q))) continue;
-      const result = await perform({ ...q, ...surface.references, chain: push }, true, draft);
+      if (search && down) {
+        kept.answer(search);
+        continue;
+      }
+      const command = (doing.command = { ...q, ...surface.references, chain: push });
+      const result = await perform(command, true, draft);
+      settle.done(doing, command);
+      editor.heard(command, replies.get(command));
       if (gesture) selection.finish(gesture, result, q.y);
+      if (search) kept.answer(search, result);
     }
   } finally {
     working = false;
+    doing = null;
     schedule(0);
   }
 }
@@ -499,7 +560,9 @@ function ask(question) {
     choices.close();
   }
   // Leaving loads another page. Anything else continues on this one.
-  showQuestion(question, (reply, leaving) => (leaving ? navigate(reply) : enqueue(reply)));
+  showQuestion(question, (reply, leaves) =>
+    leaves ? navigate({ ...reply, leaves }) : enqueue(reply),
+  );
 }
 
 // The application opens the sign-in page. This view only passes on what the
@@ -606,7 +669,7 @@ async function perform(q, foreground, draft) {
       pageChanged();
       epoch++;
       inflight.clear();
-      queue.length = 0;
+      clearQueue("changed");
       loading = scrolling = false;
       push = r.push === true;
       grabs = r.grabs === true;
@@ -638,6 +701,7 @@ async function perform(q, foreground, draft) {
       report("");
       activity();
     }
+    if (q.op === "reveal" && !r.found) return;
     if (!r.reset && r.rev !== surface.rev) return;
     // A quick reversal can land on the same frame Firefox already confirmed.
     // Finish this gesture even when the host has no pixels to send.
@@ -661,6 +725,7 @@ async function perform(q, foreground, draft) {
         if (!draft?.rich) return;
       }
       if (r.reset) resized();
+      if (r.reset && !reshaped && q.op !== "reveal") kept.restart();
       if ((resize && !r.reset) || reshaped) finder.reflow();
       if (!down && selection.current?.text) paintSelection();
       if (r.reset || (q.stamp === scrollStamp && (!scrolling || q.scroll || foreground))) {
@@ -691,8 +756,10 @@ async function perform(q, foreground, draft) {
       if (rich && r.rich?.id === editor.el.remoteId) {
         rich.update(r.rich, !queue.some((a) => a.id === r.rich.id), r.y);
       } else if (rich) editor.close();
+      if (resuming && (q.force || r.reset)) resume(r);
       editor.position();
       choices.position();
+      kept.follow(q.op);
       frameErrors = 0;
       if (!scrolling) {
         project(r);
@@ -781,6 +848,7 @@ async function perform(q, foreground, draft) {
       if (thread && document.hidden && !r.reset) askFrame(90);
       if (!r.reset && pointer && !editor.el) hoverSoon();
     }
+    if (q.op === "reveal") return r;
   } catch (e) {
     if (!current()) return;
     const reason = e.message;
@@ -933,7 +1001,11 @@ function startGrab(start) {
   const show = (r) => {
     if (r.rects && holds() && start.y === surface.y) paintSelection(r.rects, start.y);
   };
-  const lost = () => down === start && interrupt();
+  const lost = () => {
+    if (down !== start) return;
+    if (start.taken) settle.lose();
+    interrupt();
+  };
   start.grab = new Grab(surface.rev, start, pointer, show, lost);
   start.grab.answer
     .then((r) => {
@@ -959,6 +1031,7 @@ function startGrab(start) {
           return previewTo(start);
         }
       }
+      if (settle.missed({ op: "grab" }, e.message)) settle.lose();
       if (e.message === "dialog") report(errors.dialog, true);
       if (down === start) drop();
     });
@@ -972,10 +1045,9 @@ function previewTo(start) {
     () => start === down && start.y === surface.y && valid(),
   );
 }
-async function finishGrab(start, e) {
+async function finishGrab(start, end, at) {
   const gesture = selection.start();
-  const end = surface.location(e);
-  const result = start.grab.end(surface.location(e, true)).catch(() => null);
+  const result = start.grab.end(at).catch(() => null);
   const answer = await start.grab.answer.catch((e) => e);
   if (answer.message === "request") {
     const { x, v, y } = start;
@@ -984,6 +1056,7 @@ async function finishGrab(start, e) {
     return;
   }
   const r = await result;
+  if (!r && answer.taken) settle.lose(start);
   selection.finish(gesture, r, start.y, answer.taken);
   if (!r) return paintSelection();
   if (down || !valid()) return;
@@ -1017,6 +1090,7 @@ view.addEventListener("pointermove", (e) => {
   }
   track(e);
   if (down && begins(down, pointer)) {
+    kept.dragged();
     // The local editor of a field, or the one Firefox shows, selects by itself.
     if (grabs && !down.drag && !down.target?.field && !down.target?.rich) return startGrab(down);
     down.drag = true;
@@ -1060,6 +1134,7 @@ view.addEventListener("pointerdown", (e) => {
   }
   activity();
   e.preventDefault();
+  editor.flush();
   editor.close();
   keyboard = focused = null;
   selection.clear();
@@ -1084,8 +1159,40 @@ function interrupt() {
 view.addEventListener("pointercancel", (e) => mine(e) && interrupt());
 // After an ordinary release there is nothing left to interrupt. A finger first
 // belongs to the area it touched.
-view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && interrupt());
-window.addEventListener("blur", interrupt);
+// An application that settles takes the focus away before it asks.
+const leave = () => (settles ? letGo() : interrupt());
+view.addEventListener("lostpointercapture", (e) => e.target === view && mine(e) && leave());
+window.addEventListener("blur", leave);
+// After a failed answer the application makes this frame usable again and gives
+// it the focus, but the focus inside is gone. No event says when. An inert frame
+// keeps no focus, so wait until this view holds it. Then ask Firefox whether it
+// still is in the person's field. After a minute they have to tap it.
+function goOn(until = now() + 60000) {
+  if (!settle.failed || !editor.last || now() > until) return;
+  const { activeElement } = document;
+  if (document.hasFocus() && activeElement === view) {
+    settle.failed = false;
+    resuming = true;
+    if (valid()) askFrame();
+    return;
+  }
+  if (document.hasFocus() && activeElement === document.body) view.focus({ preventScroll: true });
+  setTimeout(goOn, 100, until);
+}
+function resume(r) {
+  resuming = false;
+  if (document.activeElement === view) editor.resume(r);
+}
+// Whatever the person does first wins.
+document.addEventListener("keydown", () => (resuming = settle.failed = false), true);
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    resuming = settle.failed = false;
+    if (e.target !== editor.el) editor.last = null;
+  },
+  true,
+);
 function activate(start, end) {
   if (!canPoint() || Math.abs(start.y - surface.y) > 0.5) {
     paintSelection();
@@ -1112,7 +1219,7 @@ function lift(e) {
   hint.classList.remove("down");
   if (start.grab) {
     touched = 0; // The click after a drag is no tap.
-    finishGrab(start, e);
+    settle.during(start, finishGrab(start, surface.location(e), surface.location(e, true)));
   } else if (!start.touch) activate(start, surface.location(e));
 }
 view.addEventListener("pointerup", (e) => {
@@ -1133,8 +1240,15 @@ view.addEventListener("click", (e) => {
   track(e);
   const target = aim();
   if (!target?.field && e.timeStamp - touched > HOLD_MS) return;
+  const editable = target?.field || target?.rich;
+  // A tap elsewhere ends the typing, like the press of a mouse. Otherwise the
+  // next tap on that field would stay in this screen and never reach Firefox.
+  if (target && !editable) {
+    editor.flush();
+    editor.close();
+  }
   // A tap does not always focus the page, and only a focused one opens its lists.
-  if (!target?.field) view.focus({ preventScroll: true });
+  if (!editable) view.focus({ preventScroll: true });
   if (target) activate({ ...pointer, target, id: target.id, y: surface.y }, pointer);
   else void explain();
 });
@@ -1185,6 +1299,7 @@ view.addEventListener(
     activity();
     move++;
     scrollStamp++;
+    scrolled = {};
     if (!scrolling) catchUpAt = now() + 240;
     scrolling = true;
     project();

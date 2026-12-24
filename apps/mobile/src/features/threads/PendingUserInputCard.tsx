@@ -9,7 +9,7 @@ import {
   type TextDirection,
 } from "@t3tools/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
-import { T, useGT, plural, part } from "gt-react-native";
+import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
@@ -26,6 +26,10 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
 
 import { cn } from "../../lib/cn";
+import { needOf, pageNeedLabel } from "../../nostreka/pageNeed";
+import { askedInThread, lostItsPage } from "../../nostreka/remotePages.mjs";
+import { useReturnedPage } from "../../nostreka/remotePagesStore";
+import { TakeOverPage } from "../../nostreka/TakeOverPage";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -135,6 +139,7 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
+  const m = useMessages();
   const { colorScheme } = useControlTheme();
   const count = props.pendingUserInput.questions.length;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
@@ -145,6 +150,10 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const [confirm, setConfirm] = useState(false);
   const question = props.pendingUserInput.questions[index];
   const draft = question && props.drafts[question.id];
+  const { page, requestId, questions, createdAt } = props.pendingUserInput;
+  // Handing the page back answers the question. Only an old Browser leaves that to the person.
+  const confirms = useReturnedPage(requestId) === "confirm";
+  const offersOptions = page ? confirms : !lostItsPage({ id: requestId, questions });
   const displaced = draft?.displaced;
   const last = index === count - 1;
   const canAdvance = last
@@ -276,8 +285,8 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         ) : null}
         <View className="min-w-0 flex-1">
           <RequestHeading
-            icon="questionmark.bubble"
-            title={question?.header.trim() || gt`Question`}
+            icon={page ? "globe" : "questionmark.bubble"}
+            title={page ? pageNeedLabel(needOf(page), m) : question?.header.trim() || gt`Question`}
           />
         </View>
         {count > 1 ? (
@@ -362,7 +371,20 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     <T>Select all that apply</T>
                   </Text>
                 ) : null}
-                {question.options.length ? (
+                {page ? (
+                  <>
+                    <Text textRole="footnote" className="text-foreground-secondary">
+                      {page.origin}
+                    </Text>
+                    <TakeOverPage
+                      environmentId={props.environmentId}
+                      threadId={props.threadId}
+                      asked={askedInThread(requestId, createdAt, page, question.question)}
+                      disabled={!canRespond || (!props.canOperateThread && !props.offline)}
+                    />
+                  </>
+                ) : null}
+                {question.options.length && offersOptions ? (
                   <View className="overflow-hidden rounded-[17px] border border-border bg-card">
                     {question.options.map((option, index) => {
                       const optionValue = option.value ?? option.label.trim();
@@ -452,6 +474,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     questions={props.pendingUserInput.questions}
                     disabled={responseDisabled}
                     value={draft?.customAnswer ?? ""}
+                    placeholder={
+                      page ? gt`Or answer in words, for example why it can’t be done…` : undefined
+                    }
                     onChangeText={(value) =>
                       props.onChangeCustomAnswer(
                         props.pendingUserInput.requestId,
@@ -483,7 +508,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           <View className="flex-row flex-wrap gap-2">
             <Button
               label={last ? gt`Send answer` : gt`Next`}
-              tone="primary"
+              tone={page ? "outline" : "primary"}
               disabled={submitDisabled || !canAdvance}
               onPress={() => {
                 cancelAdvance();

@@ -20,14 +20,18 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAppForeground } from "../../lib/appState";
 
 import { nostrekaBrowserTabs } from "../../nostreka/browserTabs";
-import { useIsConnectHost } from "../../nostreka/useConnectSession";
+import { PageHelpText } from "../../nostreka/RemotePageBar";
+import { useConnectSession, useIsConnectHost } from "../../nostreka/useConnectSession";
+import { type Asked, type PageView, requestOf, tabKey } from "../../nostreka/remotePages.mjs";
 import {
-  previewEnvironment,
-  useRefreshThreadBrowserTabs,
-  useThreadServerBrowserTabs,
-} from "../../state/preview";
+  dispatchPages,
+  pagesState,
+  usePageVisit,
+  useRemotePage,
+  useWatchedPages,
+} from "../../nostreka/remotePagesStore";
+import { useRefreshThreadBrowserTabs, useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
 import { FleetConfirmation } from "../settings/ComputerSettingsRouteScreen";
@@ -41,13 +45,15 @@ import {
 
 const NO_PICTURE_IN_PICTURE: PreviewPictureInPictureState = { supported: false, active: false };
 
-const REOPENED_TAB_WAIT_MS = 20_000;
 const ACCESS_WAIT_MS = 10_000;
 
 type BrowserPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
   readonly threadId: string;
   readonly tabId?: string;
+  /** The request that the person followed here. `followPage` has already told the store. */
+  readonly request?: string;
+  readonly visit?: string;
 }>;
 
 export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenProps) {
@@ -59,6 +65,8 @@ export function BrowserPreviewRouteScreen({ route }: BrowserPreviewRouteScreenPr
   }
   return (
     <BrowserPreviewScreen
+      key={`${route.params.request ?? ""}:${route.params.visit ?? ""}`}
+      requestId={route.params.request ?? null}
       environmentId={EnvironmentId.make(environmentId)}
       threadId={ThreadId.make(threadId)}
       initialTabId={route.params.tabId ?? null}
@@ -85,12 +93,26 @@ function BrowserUnavailableScreen({ onClose }: { readonly onClose: () => void })
   );
 }
 
+/** The tab a request names, before or without the host's list of tabs. Browser knows it by itself. */
+const tabOfRequest = ({ page }: Asked): PreviewSessionSnapshot => ({
+  threadId: page.remoteBrowser.thread,
+  tabId: page.tabId,
+  navStatus: { _tag: "Success", url: page.origin, title: "" },
+  canGoBack: false,
+  canGoForward: false,
+  runtime: "server",
+  remoteBrowser: page.remoteBrowser,
+  updatedAt: "",
+});
+
 function BrowserPreviewScreen({
+  requestId,
   environmentId,
   threadId,
   initialTabId,
   onClose,
 }: {
+  readonly requestId: string | null;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly initialTabId: string | null;
@@ -109,6 +131,11 @@ function BrowserPreviewScreen({
     Platform.OS === "android" && state.isVisible ? state.height : 0,
   );
   const [selectedTabId, setSelectedTabId] = useState(initialTabId);
+  // A tab that opens without waiting for the host's list: the one of a request, or a page opened again.
+  const [direct, setDirect] = useState(() => {
+    const asked = requestId === null ? undefined : requestOf(pagesState(), requestId);
+    return asked ? tabOfRequest(asked) : null;
+  });
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
   const [canControl, setCanControl] = useState(false);
@@ -123,34 +150,53 @@ function BrowserPreviewScreen({
   const [closingTabId, setClosingTabId] = useState<string | null>(null);
   const tabs = listed.filter((entry) => entry.tabId !== closingTabId);
   const refreshTabs = useRefreshThreadBrowserTabs({ environmentId, threadId });
-  // A window opened by the page, or a page opened again, shows as soon as the host lists it.
+  // A window opened by the page shows as soon as the host lists it.
   const [followedTabId, setFollowedTabId] = useState<string | null>(null);
   // A window can leave the list before its view hears that it closed.
   const [openerTabId, setOpenerTabId] = useState<string | null>(null);
+  // Another tab of the same thread never stands in for the one in the request.
+  const directKey = direct && selectedTabId === direct.tabId ? tabKey(direct.remoteBrowser) : null;
+  const requested =
+    directKey === null
+      ? undefined
+      : (tabs.find((entry) => tabKey(entry.remoteBrowser) === directKey) ?? direct ?? undefined);
   const tab =
     tabs.find((entry) => entry.tabId === followedTabId) ??
+    requested ??
     tabs.find((entry) => entry.tabId === selectedTabId) ??
     tabs.find((entry) => entry.tabId === openerTabId) ??
     latestBrowserTab(tabs);
   const remote = tab?.remoteBrowser;
+  const hasRequest = requested !== undefined;
+  const remoteTab = tabKey(remote);
+  const page = useRemotePage(remoteTab);
+  useWatchedPages(environmentId, threadId, remoteTab !== null);
+  usePageVisit(remoteTab);
+  const again = page.again !== null && typeof page.again === "object" ? page.again : null;
+  if (tab && again && again.tab !== tab.tabId) {
+    const { remoteBrowserState: _, ...opened } = tab;
+    setDirect({ ...opened, tabId: again.tab, remoteBrowser: again });
+    setSelectedTabId(again.tab);
+  }
   const browserAccess = useSyncExternalStore(nostrekaBrowserTabs.subscribe, () =>
     remote ? nostrekaBrowserTabs.access(remote.browser) : "ready",
   );
+  // Until the phone is connected, nobody knows what it may open.
+  const { phase } = useConnectSession();
+  const reconnecting = ["idle", "unlocked", "connecting", "offline"].includes(phase);
   const [lostTabId, setLostTabId] = useState<string | null>(null);
-  // The lost tab leaves the list before the one that replaces it arrives.
-  const [awaitsTab, setAwaitsTab] = useState(false);
   const pdfUri =
     tab?.navStatus._tag === "Success" ? previewPdfAssetUrl(tab.navStatus.url, httpBaseUrl) : null;
   const tabId = tab?.tabId ?? null;
-  if (tabId !== null && tabId !== selectedTabId) {
+  if (tabId !== null && tabId !== selectedTabId && !again) {
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
     setSelectedTabId(tabId);
   }
   if (followedTabId !== null && followedTabId === tabId) setFollowedTabId(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the focused route through the navigator once the thread has no browser tabs left
   useEffect(() => {
-    if (focused && loaded && tabs.length === 0 && !awaitsTab) onClose();
-  }, [focused, loaded, tabs.length, awaitsTab, onClose]);
+    if (focused && loaded && tabs.length === 0 && !hasRequest) onClose();
+  }, [focused, loaded, tabs.length, hasRequest, onClose]);
   const onPictureInPicture = (state: PreviewPictureInPictureState, detail?: string) => {
     setPictureInPicture({ supported: state.supported, active: state.active });
     if (detail) Dialog.alert(resolveMessage(msg("Picture in picture is unavailable")), detail);
@@ -163,7 +209,7 @@ function BrowserPreviewScreen({
   };
   const live = (focused && foreground) || pictureInPicture.active;
 
-  const ready = streaming && canControl;
+  const ready = streaming && (remoteTab ? page.mine && !page.pending : canControl);
   const command: PreviewStreamRef["command"] = (input) => streamRef.current?.command(input);
   const showPictureInPicture =
     // Android WebView cannot play video in picture in picture.
@@ -250,7 +296,10 @@ function BrowserPreviewScreen({
                   onReleaseControl={
                     ready && !remote ? () => command({ type: "releaseControl" }) : undefined
                   }
-                  onClosing={setClosingTabId}
+                  onClosing={(closing) => {
+                    setClosingTabId(closing);
+                    if (closing !== null && closing === direct?.tabId) setDirect(null);
+                  }}
                 />
               ) : null}
             </>
@@ -259,22 +308,28 @@ function BrowserPreviewScreen({
       >
         {({ onScrollDirection }) =>
           tab && remote && browserAccess !== "ready" ? (
-            browserAccess === "denied" ? (
-              <NoTabAccess />
-            ) : (
-              <TabNotice>{gt`This tab opens in Nostreka on a computer.`}</TabNotice>
-            )
+            <WithHelp request={page.request}>
+              {browserAccess === "denied" ? (
+                <NoTabAccess />
+              ) : (
+                <TabNotice>
+                  {reconnecting ? gt`Reconnecting…` : gt`This tab opens in Nostreka on a computer.`}
+                </TabNotice>
+              )}
+            </WithHelp>
           ) : tab && remote && (tab.remoteBrowserState === "expired" || lostTabId === tabId) ? (
-            <ExpiredTab
-              key={tab.tabId}
-              environmentId={environmentId}
-              tab={tab}
-              onOpened={(next) => {
-                setFollowedTabId(next);
-                setAwaitsTab(true);
-                setTimeout(() => setAwaitsTab(false), REOPENED_TAB_WAIT_MS);
-              }}
-            />
+            <WithHelp request={page.request}>
+              <ExpiredTab
+                again={page.again}
+                onOpen={() =>
+                  dispatchPages({
+                    type: "reopen",
+                    tab: { environmentId, remote },
+                    shown: page.shown,
+                  })
+                }
+              />
+            </WithHelp>
           ) : tab ? (
             live ? (
               <PreviewStreamWebView
@@ -315,6 +370,26 @@ function BrowserPreviewScreen({
         }
       </BrowserChrome>
     </SafeAreaView>
+  );
+}
+
+/** The request stays above a page that cannot show itself. */
+function WithHelp({
+  request,
+  children,
+}: {
+  readonly request: Asked | null;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View className="flex-1">
+      {request ? (
+        <View className="border-b border-secondary-border px-3 py-2">
+          <PageHelpText instruction={request.instruction} />
+        </View>
+      ) : null}
+      {children}
+    </View>
   );
 }
 
@@ -390,43 +465,25 @@ export function NoTabAccess({
 
 /** Browser keeps the address of a lost page, so the page can come back as a new tab. */
 function ExpiredTab({
-  environmentId,
-  tab,
-  onOpened,
+  again,
+  onOpen,
 }: {
-  readonly environmentId: EnvironmentId;
-  readonly tab: PreviewSessionSnapshot;
-  readonly onOpened: (tabId: string) => void;
+  readonly again: PageView["again"];
+  readonly onOpen: () => void;
 }) {
   const gt = useGT();
-  const forget = useAtomCommand(previewEnvironment.close, "browser tab close");
-  const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
-  const reopen = async () => {
-    if (!tab.remoteBrowser) return;
-    setState("opening");
-    try {
-      onOpened(await nostrekaBrowserTabs.reopenTab(tab.remoteBrowser));
-      // Closing the lost tab makes its host look for the thread's current ones.
-      await forget({
-        environmentId,
-        input: { threadId: ThreadId.make(tab.threadId), tabId: tab.tabId },
-      });
-    } catch {
-      setState("failed");
-    }
-  };
   return (
     <TabNotice
       action={
         <Button
           label={gt`Open again`}
           tone="secondary"
-          disabled={state === "opening"}
-          onPress={() => void reopen()}
+          disabled={again === "opening"}
+          onPress={onOpen}
         />
       }
     >
-      {state === "failed"
+      {again === "failed"
         ? gt`Couldn’t open this page again. Ask the agent to open it.`
         : gt`This remote tab has expired. Unsaved changes are gone.`}
     </TabNotice>

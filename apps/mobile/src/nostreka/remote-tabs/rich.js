@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-hermes-unsupported-apis -- Runs in the WebView, never in Hermes.
-// Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/rich.js).
+// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/rich.js).
 // Mobile adaptation: the field label comes from the app in its language.
 import { $, view } from "./surface.js";
 import { label } from "./labels.js";
@@ -45,8 +45,8 @@ const SEED = "\u200b".repeat(4);
 // remote caret, so the OS can compose text, correct a word and offer paste.
 // It sends each change in order, and the result arrives as pixels.
 export class RichEditor {
-  constructor({ id, x = 0, y = 0 }, origin, send, report) {
-    Object.assign(this, { send, report, held: [] });
+  constructor({ id, x = 0, y = 0 }, origin, send, report, settle) {
+    Object.assign(this, { send, report, settle, held: [] });
     const el = (this.el = document.createElement("textarea"));
     Object.assign(el, {
       id: "edit",
@@ -131,7 +131,10 @@ export class RichEditor {
   paste(text) {
     text = text.replace(/\r\n?/g, "\n");
     if (!text) return;
-    if (text.length > 16000) return this.report("Wklej naraz najwyżej 16 000 znaków.", true);
+    if (text.length > 16000) {
+      this.settle.lose();
+      return this.report("Wklej naraz najwyżej 16 000 znaków.", true);
+    }
     this.put({ op: "insert", text, paste: true });
     this.reseed();
   }

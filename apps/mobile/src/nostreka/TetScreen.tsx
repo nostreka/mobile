@@ -68,12 +68,12 @@ import { useConnectSession } from "./useConnectSession";
 function TetQuestion({
   request,
   focused,
-  threadId,
+  thread,
   disabled,
 }: {
   request: TetContactQuestion;
   focused: boolean;
-  threadId: string;
+  thread: TetThreadRef;
   disabled: boolean;
 }) {
   const colors = useLandscapeColors();
@@ -90,7 +90,7 @@ function TetQuestion({
     setSending(true);
     setFailed(false);
     try {
-      await tet.respondTet({ targetThreadId: threadId, requestId: request.id, ...response });
+      await tet.respondTet({ targetThreadId: thread.threadId, requestId: request.id, ...response });
       tet.setAnswer(request.id, null);
       setHidden(true);
     } catch {
@@ -134,6 +134,7 @@ function TetQuestion({
       ) : (
         <QuestionForm
           request={request}
+          thread={thread}
           draft={draft}
           focused={focused}
           disabled={disabled || sending}
@@ -437,18 +438,21 @@ export function TetScreen({
         (matter) => !matter.consultation && matter.state === "working" && !matter.stopping,
       ).length
     : 0;
-  const card =
+  const asking =
     requestId && contact.workReady
-      ? contact.matters.find((matter) => matter.request?.id === requestId)?.id
+      ? contact.matters.find((matter) => matter.request?.id === requestId)
       : undefined;
+  const card = asking?.id;
+  const cardHasPage = asking?.request?.kind === "question" && !!asking.request.page;
   const questions = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const opened = useRef<typeof target>(null);
   useFocusEffect(
     useCallback(() => {
       if (!card || !target || opened.current === target) return;
       opened.current = target;
-      setHelpers({ target: card, focused: true });
-    }, [card, target]),
+      // The notification leads on to the page, and a sheet would stay in front of it.
+      if (!cardHasPage) setHelpers({ target: card, focused: true });
+    }, [card, cardHasPage, target]),
   );
   const approval = catalog?.integrationActions?.find(({ id }) => id === requestId);
   const approvalRow =
@@ -793,7 +797,7 @@ export function TetScreen({
                 }
               >
                 <TetQuestion
-                  threadId={threadId}
+                  thread={page.ref!}
                   request={request}
                   focused={focused}
                   disabled={disabled}

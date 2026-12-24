@@ -50,6 +50,10 @@ export type PreviewStreamMessage =
   /** The direction a drag scrolls the page, sent every few dozen pixels of it. */
   | { readonly type: "scroll"; readonly direction: "up" | "down" }
   | { readonly type: "clipboard"; readonly text: string }
+  /** Whether the field that the agent asked about is on the page. */
+  | { readonly type: "revealed"; readonly kept: string; readonly found: boolean }
+  /** Whether everything the person did in the page has arrived. */
+  | { readonly type: "settled"; readonly attempt: number; readonly ok: boolean }
   | ({ readonly type: "download" } & PreviewStreamDownload)
   | { readonly type: "fileChooser"; readonly chooser: PreviewStreamFileChooser | null }
   | { readonly type: "selectMenu"; readonly menu: PreviewStreamSelectMenu | null }

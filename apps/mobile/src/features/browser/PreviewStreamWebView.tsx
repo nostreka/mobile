@@ -19,6 +19,7 @@ import type {
   RemoteBrowserDescriptor,
 } from "@t3tools/contracts";
 import {
+  useEffect,
   useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
@@ -27,7 +28,8 @@ import {
   type Ref,
 } from "react";
 import { type M, getMessages, msg, useGT, useLocale, useMessages } from "gt-react-native";
-import { Platform, Pressable, TextInput, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, TextInput, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";
@@ -41,7 +43,11 @@ import { removePickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { createMediaBridge } from "../../nostreka/mediaBridge";
+import { createSettler } from "../../nostreka/pageSettler";
 import { RelayLimitNotice, useRelayLimit } from "../../nostreka/RelayLimit";
+import { RemotePageBar } from "../../nostreka/RemotePageBar";
+import { type Shown, tabKey } from "../../nostreka/remotePages.mjs";
+import { dispatchPages, openPageViewer, useRemotePage } from "../../nostreka/remotePagesStore";
 import { BROWSER_STREAM_ACCESS, usePreviewStreamAccess } from "../../state/preview";
 import { uuidv4 } from "../../lib/uuid";
 import { previewPromptText } from "./previewPromptText";
@@ -250,6 +256,7 @@ function AuthorizedPreviewStream({
         ok: gt`OK`,
         cancel: gt`Cancel`,
         files: gt`The page asks for a file. You can’t send files from the phone yet.`,
+        outlined: gt`The field to fill in is outlined.`,
       },
     },
   } satisfies PreviewStreamConfiguration);
@@ -269,7 +276,9 @@ function AuthorizedPreviewStream({
       onRetry={() => {
         processRetried.current = false;
         unauthorized.current = 0;
-        props.onUnauthorized();
+        // Its access never changes, so only a new view connects again.
+        if (props.remoteBrowser) setAttempt((current) => current + 1);
+        else props.onUnauthorized();
       }}
       onStreaming={() => {
         processRetried.current = false;
@@ -322,9 +331,24 @@ function PreviewStreamDocumentView({
   readonly onStreaming: () => void;
   readonly onRecoverProcess: () => boolean;
 }) {
+  const navigation = useNavigation();
   const webView = useRef<WebView<object>>(null);
   const [token] = useState(uuidv4);
   const bridge = useRef<ReturnType<typeof createMediaBridge> | null>(null);
+  // A tab in the owner's Browser changes hands in remotePagesStore.ts, never through the WebView.
+  const settler = useRef<ReturnType<typeof createSettler> | null>(null);
+  const remoteTab = tabKey(remoteBrowser);
+  const page = useRemotePage(remoteTab);
+  // The answer about sharing belongs to the request and the control period it was asked about.
+  const [sharing, setSharing] = useState<Shown | null>(null);
+  if (
+    sharing &&
+    (!page.live ||
+      page.shown.epoch !== sharing.epoch ||
+      page.shown.request !== sharing.request ||
+      page.holder?.private !== true)
+  )
+    setSharing(null);
   const gt = useGT();
   const messages = useMessages();
   const active = useRef(false);
@@ -386,6 +410,8 @@ function PreviewStreamDocumentView({
     if (!active.current || failed.current) return;
     failed.current = true;
     clearBootstrapTimer();
+    settler.current?.stop();
+    if (remoteTab) dispatchPages({ type: "holder", tab: remoteTab, holder: null });
     bridge.current?.stop();
     webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
     onStreamingChange?.(false);
@@ -404,13 +430,20 @@ function PreviewStreamDocumentView({
     onControl?.(null);
   });
   const followTab = useEffectEvent((next: string) => onFollow?.(next));
+  const refocus = useEffectEvent(() => {
+    // The person can have opened another screen while the hand-back was still going on.
+    if (!navigation.isFocused()) return;
+    webView.current?.requestFocus();
+    webView.current?.injectJavaScript("window.T3PreviewStream?.refocus(); true;");
+  });
   // The stream lives exactly as long as this view.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
   useLayoutEffect(() => {
     active.current = true;
     const view = webView.current;
+    let closeViewer = () => {};
     if (connectBaseUrl !== null) {
-      bridge.current = createMediaBridge(
+      const media = createMediaBridge(
         nostrekaHostRouter,
         connectBaseUrl,
         { threadId, tabId, interactive },
@@ -423,18 +456,49 @@ function PreviewStreamDocumentView({
           onFollow: (next) => followTab(next),
         },
       );
+      bridge.current = media;
+      const opened = openedBrowser.current;
+      if (opened) {
+        const { wait, ...answers } = createSettler((attempt) =>
+          view?.injectJavaScript(`window.T3PreviewStream?.settle(${attempt}); true;`),
+        );
+        settler.current = { wait, ...answers };
+        closeViewer = openPageViewer(opened, {
+          settle: wait,
+          change: media.change,
+          refocus: () => refocus(),
+          reveal: (field) =>
+            view?.injectJavaScript(
+              `window.T3PreviewStream?.reveal(${JSON.stringify(field)}); true;`,
+            ),
+        });
+      }
     }
     bootstrapTimer.current = setTimeout(bootstrapTimedOut, 15_000);
     return () => {
       if (bootstrapTimer.current !== null) clearTimeout(bootstrapTimer.current);
       bootstrapTimer.current = null;
       active.current = false;
+      settler.current?.stop();
+      settler.current = null;
+      closeViewer();
       bridge.current?.stop();
       bridge.current = null;
       view?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
       streamEnded();
     };
   }, [connectBaseUrl, threadId, tabId, interactive]);
+  // A covered page takes no key either, whatever keyboard or screen reader sends it. While a question
+  // about it is open it only rests, so that what was typed before still arrives.
+  const hold = page.exposed ? "cover" : sharing ? "rest" : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- passes the state on to the WebView's document
+  useEffect(() => {
+    // Before Browser has answered, the document may not be there yet.
+    if (page.live)
+      webView.current?.injectJavaScript(
+        `window.T3PreviewStream?.hold(${JSON.stringify(hold)}); true;`,
+      );
+  }, [hold, page.live]);
   const source = {
     html: previewStreamDocument(
       configuration,
@@ -460,8 +524,19 @@ function PreviewStreamDocumentView({
   };
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
-      {remoteBrowser ? (
-        <BrowserControlBar control={control} command={command} onKeptSignIns={onKeptSignIns} />
+      {remoteTab ? (
+        <RemotePageBar
+          tab={remoteTab}
+          control={control}
+          page={page}
+          sharing={sharing}
+          onShare={setSharing}
+          onStay={() => {
+            dispatchPages({ type: "reload", tab: remoteTab });
+            command({ type: "stay" });
+          }}
+          onKeptSignIns={onKeptSignIns}
+        />
       ) : /* With control, the bar's menu offers releasing it, so the row would only take space. */
       !compact && control?.controller !== "you" ? (
         <View className="flex-row items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
@@ -478,9 +553,15 @@ function PreviewStreamDocumentView({
           ) : null}
         </View>
       ) : null}
-      <View className="relative flex-1">
+      <View
+        className="relative flex-1"
+        // What the person does while the page changes hands would reach nobody.
+        pointerEvents={page.pending || hold ? "none" : "auto"}
+      >
         <WebView<object>
           ref={webView}
+          accessibilityElementsHidden={hold !== null}
+          importantForAccessibility={hold ? "no-hide-descendants" : "auto"}
           source={source}
           originWhitelist={["*"]}
           scrollEnabled={false}
@@ -527,8 +608,25 @@ function PreviewStreamDocumentView({
                 setPromptText((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 setPassword((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 onControl?.(message);
+                if (remoteTab) dispatchPages({ type: "holder", tab: remoteTab, holder: message });
                 return;
               }
+              case "revealed":
+                if (remoteTab)
+                  dispatchPages({
+                    type: "revealed",
+                    tab: remoteTab,
+                    field: message.kept,
+                    found: message.found,
+                  });
+                if (message.found)
+                  AccessibilityInfo.announceForAccessibility(
+                    messages(msg("The field to fill in is outlined.")),
+                  );
+                return;
+              case "settled":
+                settler.current?.answer(message.attempt, message.ok);
+                return;
               case "unauthorized":
                 if (!onUnauthorized()) {
                   fail(
@@ -591,12 +689,30 @@ function PreviewStreamDocumentView({
                   dialogRef.current = null;
                   setControl(null);
                   onControl?.(null);
+                  if (remoteTab) dispatchPages({ type: "holder", tab: remoteTab, holder: null });
                 }
                 onStreamingChange?.(message.status === "streaming");
                 if (message.status === "streaming") onStreaming();
             }
           }}
         />
+        {page.exposed ? (
+          <View
+            className="absolute inset-0 items-center justify-center px-6"
+            style={{ backgroundColor: background }}
+          >
+            {page.pending ? (
+              <AppActivityIndicator colorClassName="accent-icon" />
+            ) : (
+              <AppText
+                accessibilityLiveRegion="polite"
+                className="text-center text-sm text-foreground-muted"
+              >
+                {gt`Agents can see this page now. Take it over to go on in private.`}
+              </AppText>
+            )}
+          </View>
+        ) : null}
         {pdfUri && showsPdf ? (
           <View className="absolute inset-0">
             <PdfPreview key={pdfUri} uri={pdfUri} />
@@ -780,104 +896,6 @@ function PreviewStreamDocumentView({
             </View>
           ) : null}
         </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Who controls a tab of the owner's Browser. Private control also hides it from agents. */
-function BrowserControlBar({
-  control,
-  command,
-  onKeptSignIns,
-}: {
-  readonly control: PreviewTabControl | null;
-  readonly command: (input: PreviewStreamInput) => void;
-  readonly onKeptSignIns: (() => void) | undefined;
-}) {
-  const gt = useGT();
-  const messages = useMessages();
-  const mine = control?.controller === "you";
-  const hidden = mine && control.private === true;
-  const signIns = mine ? control.signIns : undefined;
-  const [stayed, setStayed] = useState<"first" | "again" | null>(null);
-  if (stayed && control && !mine) setStayed(null);
-  const stay = () => {
-    // Turning the shared session on is the one moment to say who can use it.
-    setStayed(signIns?.shared ? "again" : "first");
-    command({ type: "stay" });
-  };
-  const release = () => command({ type: "releaseControl" });
-  const share = () =>
-    Dialog.alert(
-      gt`Share again?`,
-      gt`Agents and your other devices will see this page again, including anything still on screen.`,
-      [
-        { text: gt`Cancel`, style: "cancel" },
-        { text: gt`Share again`, onPress: release },
-      ],
-    );
-  return (
-    <View className="gap-1 border-b border-secondary-border px-3 py-2">
-      <View className="flex-row flex-wrap items-center justify-end gap-2">
-        {/* Room for a whole word, or the buttons move to their own line together. */}
-        <AppText
-          accessibilityLiveRegion="polite"
-          className="min-w-20 flex-1 text-xs text-foreground-muted"
-        >
-          {hidden ? gt`Private sign-in` : previewStreamControlLabel(control, messages)}
-        </AppText>
-        {signIns ? (
-          // Beside the buttons that change control, never between them.
-          <View className="max-w-full">
-            {signIns.kept ? (
-              <Button
-                label={gt`Kept sign-ins`}
-                tone="secondary"
-                onPress={() => onKeptSignIns?.()}
-              />
-            ) : (
-              <Button
-                label={gt`Stay signed in here`}
-                accessibilityHint={gt`The page will reopen. Sign in after that.`}
-                tone="secondary"
-                onPress={stay}
-              />
-            )}
-          </View>
-        ) : null}
-        {control ? (
-          <View className="max-w-full flex-row flex-wrap justify-end gap-2">
-            {hidden ? (
-              <Button label={gt`Share again`} tone="secondary" onPress={share} />
-            ) : (
-              <>
-                <Button
-                  label={gt`Private sign-in`}
-                  tone="secondary"
-                  onPress={() => command({ type: "takeControl", private: true })}
-                />
-                <Button
-                  label={mine ? gt`Release control` : gt`Take control`}
-                  tone="secondary"
-                  onPress={mine ? release : () => command({ type: "takeControl" })}
-                />
-              </>
-            )}
-          </View>
-        ) : null}
-      </View>
-      {hidden ? (
-        <AppText className="text-xs text-foreground-muted">
-          {gt`Hidden from agents and your other devices until you share it again.`}
-        </AppText>
-      ) : null}
-      {stayed && signIns?.kept ? (
-        <AppText accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
-          {stayed === "first"
-            ? gt`Once you sign in here, you’ll stay signed in. All of Tet’s helpers can use logins kept here.`
-            : gt`Once you sign in here, you’ll stay signed in.`}
-        </AppText>
       ) : null}
     </View>
   );
