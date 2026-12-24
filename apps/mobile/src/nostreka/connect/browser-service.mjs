@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-rpc-permission-bypass -- `client` is a Browser channel, not an environment RPC client.
 // Vendored from nostreka/nostreka@48020dcdbd7755abcdb07c8cbab46963933f2589 (client/browser-service.mjs).
+// The tab catalog comes from nostreka/nostreka@1431c2057aec3bafdfd8de288a01410b87d10d89.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // Mobile adaptation: remoteRecord, and reopenRemoteTab returns the whole record of the new tab.
 import { packet } from "./browser-protocol.mjs";
@@ -95,6 +96,49 @@ export async function browserRequest({ client, signal }, body) {
   signal.throwIfAborted();
   if (meta.refused) fail(503, "Browser unavailable.");
   return meta;
+}
+
+// The switcher needs the identity of a page, never its address, owner or control credentials.
+export async function remoteTabCatalog(service) {
+  if (service.info.scope !== "owner") fail(403, "Browser access unavailable.");
+  const { tabs } = await browserRequest(service, { op: "catalog" });
+  if (!Array.isArray(tabs)) fail(503, "Remote browser unavailable.");
+  const pages = [];
+  for (const row of tabs) {
+    const { browser, worker, peer, thread, tab, environment: environmentId } = row;
+    if (
+      browser !== service.info.browser ||
+      worker !== service.info.worker ||
+      ![peer, thread, tab, environmentId].every((value) => typeof value === "string" && value)
+    )
+      continue;
+    const hidden = !!row.private;
+    const title = !hidden && typeof row.title === "string" ? row.title.trim() : "";
+    let origin = "";
+    if (!hidden && /^https?:\/\//i.test(row.origin)) {
+      try {
+        origin = new URL(row.origin).origin;
+      } catch {
+        /* No usable origin. */
+      }
+    }
+    pages.push({
+      remote: { browser, worker, peer, thread, tab },
+      environmentId,
+      title: /^\w[\w+.-]*:\/\//.test(title) ? "" : title,
+      origin,
+      private: hidden,
+      controller:
+        row.controller !== "owner"
+          ? "agent"
+          : row.owner === service.route.device
+            ? "you"
+            : "another-viewer",
+      edited: !hidden && !!row.edited,
+      idle: row.idle ?? 0,
+    });
+  }
+  return pages;
 }
 
 // The sites a Browser stays signed in to, for sign-ins.js. `keep` lets new tabs share them.

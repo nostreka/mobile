@@ -12,6 +12,7 @@ import {
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { relativeTime } from "../lib/time";
+import type { BrowserCatalogTab } from "./connect/browser-page.mjs";
 import { verificationKey, type OfflineWindowSnapshot } from "./offlineWindow";
 import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import type { ComposerDraft } from "../state/use-composer-drafts";
@@ -75,6 +76,34 @@ export function visibleHostThreads(
       !isTetContactThreadIn(hidden, thread.environmentId, thread.id) &&
       state(thread.environmentId) !== "expired",
   );
+}
+
+/** What the list of remote tabs may say about a page, and whether its viewer can open here. */
+export function remoteTabRow(
+  tab: BrowserCatalogTab,
+  hidden: readonly TetThreadRef[],
+  state: (id: string) => ReadingState,
+  isPrivate: (environmentId: string, threadId: string) => boolean,
+  spaceOf: (environmentId: string, threadId: string) => TetSpace | undefined,
+  lineage: EnvironmentThreadShell["lineage"] | null,
+) {
+  const { environmentId, remote } = tab;
+  const reading = state(environmentId);
+  if (!lineage || reading === "expired")
+    return { page: null, thread: "unknown", reachable: false } as const;
+  // A subagent has its own Browser identity, but inherits its parent's Space.
+  const parent = lineage.relationshipToParent === "subagent" ? lineage.parentThreadId : null;
+  const threadId = parent ?? remote.thread;
+  const tet = isTetContactThreadIn(hidden, environmentId, threadId);
+  const space = spaceOf(environmentId, threadId);
+  // `isPrivate` leaves out Tet's own threads, so an unknown Space of theirs counts as private.
+  const masked =
+    isPrivate(environmentId, threadId) || (tet && (!space || space.visibleToOthers === false));
+  return {
+    page: masked || tab.private ? null : { title: tab.title, origin: tab.origin },
+    thread: masked ? "private" : tet ? "tet" : "listed",
+    reachable: reading === "live",
+  } as const;
 }
 
 export function draftDestination<T extends { environmentId: string }>(
