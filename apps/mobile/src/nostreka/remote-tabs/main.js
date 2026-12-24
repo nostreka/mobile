@@ -2,7 +2,7 @@
 // Vendored from nostreka/remote-tabs@076f8ecfefcadb2bc3645e2a4d18deed280992e2 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
-// Dragging in the page comes from a later version, nostreka/remote-tabs@eed6c1ef0044279faecca0593d1a7266e1279cdf.
+// Dragging in the page comes from a later version, nostreka/remote-tabs@74bd2254d7a68efaa8e952012500e77ba07aa2e9.
 import { $, view, place, Surface, H, W } from "./surface.js";
 import { picker } from "./point.js";
 import { Choices } from "./choices.js";
