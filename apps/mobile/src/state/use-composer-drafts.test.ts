@@ -178,6 +178,7 @@ vi.mock("../features/sharing/incoming-share-storage", () => ({
 
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import { startingDraftsAtom, writeDraftText } from "../nostreka/startingDrafts";
 import { appAtomRegistry } from "./atom-registry";
 import { spaceFieldDraftKey } from "./new-task-draft-key";
 import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
@@ -1396,6 +1397,17 @@ describe("mobile composer drafts", () => {
     replaceComposerDraftAttachments(key, [file]);
     clearSentComposerDraft(key, sent);
     expect(getComposerDraftSnapshot(key).text).toBe("Something else");
+  });
+
+  it("clears a sent text that the keyboard corrects while it is on its way", () => {
+    const key = "new-task:space-field";
+    onTestFinished(() => appAtomRegistry.set(startingDraftsAtom, new Set()));
+    writeDraftText(key, "Another startq");
+    const sent = getComposerDraftSnapshot(key);
+    appAtomRegistry.set(startingDraftsAtom, new Set([key]));
+    writeDraftText(key, "Another starts");
+    clearSentComposerDraft(key, sent);
+    expect(getComposerDraftSnapshot(key).text).toBe("");
   });
 
   it("warns of a message that may still arrive on a thread and on a new one", () => {

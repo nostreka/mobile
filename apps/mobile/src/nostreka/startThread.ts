@@ -9,7 +9,6 @@ import {
   type TaskComplexity,
 } from "@t3tools/contracts";
 import { trimMessageText } from "@t3tools/shared/model";
-import { Atom } from "effect/reactivity";
 import type { useGT } from "gt-react-native";
 import * as Dialog from "../components/ui/Dialog";
 import type { TurnCommandMetadata } from "../lib/commandMetadata";
@@ -21,12 +20,9 @@ import {
   flushComposerDrafts,
   getComposerDraftSnapshot,
 } from "../state/use-composer-drafts";
+import { startingDraftsAtom } from "./startingDrafts";
 import { nostrekaTetClient } from "./tetClient";
 
-/** Drafts on their way out. Kept here, so that a screen opened meanwhile does not send one again. */
-export const startingDraftsAtom = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(
-  Atom.keepAlive,
-);
 const setStarting = (draftKey: string, starting: boolean) =>
   appAtomRegistry.update(startingDraftsAtom, (current) => {
     const next = new Set(current);

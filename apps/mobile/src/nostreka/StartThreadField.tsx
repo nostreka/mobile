@@ -13,14 +13,11 @@ import { spaceFieldDraftKey } from "../state/new-task-draft-key";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
-import {
-  composerDraftsLoadedAtom,
-  setComposerDraftText,
-  useComposerDraft,
-} from "../state/use-composer-drafts";
+import { composerDraftsLoadedAtom, useComposerDraft } from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import { draftDestination } from "./shell";
-import { startDraftThread, startingDraftsAtom } from "./startThread";
+import { startingDraftsAtom, writeDraftText } from "./startingDrafts";
+import { startDraftThread } from "./startThread";
 import { Action } from "./TetControls";
 import { useDraftModel } from "./useModelRouting";
 import { useOpenFromPage } from "./useOpenFromPage";
@@ -109,7 +106,7 @@ export function StartThreadField({ home, spaceId }: { home: string; spaceId: str
           returnKeyType="send"
           onSubmitEditing={() => void start()}
           value={draft.text}
-          onChangeText={(text) => setComposerDraftText(draftKey, text)}
+          onChangeText={(text) => writeDraftText(draftKey, text)}
           style={{
             flex: 1,
             minHeight: 48,

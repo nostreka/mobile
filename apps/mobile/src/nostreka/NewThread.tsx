@@ -52,7 +52,8 @@ import { useLandscapeColors } from "./Landscape";
 import { DraftPermissions } from "./DraftPermissions";
 import { pickerStyle } from "./pickerStyle";
 import { draftDestination } from "./shell";
-import { startDraftThread, startingDraftsAtom } from "./startThread";
+import { startingDraftsAtom } from "./startingDrafts";
+import { startDraftThread } from "./startThread";
 import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
