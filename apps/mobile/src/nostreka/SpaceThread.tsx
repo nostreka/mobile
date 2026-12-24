@@ -20,7 +20,11 @@ import { appAtomRegistry } from "../state/atom-registry";
 import { questionAttachmentDraftPrefix } from "../state/question-attachments";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { composerDraftsAtom, questionAttachmentDraftsAtom } from "../state/use-composer-drafts";
+import {
+  composerDraftsAtom,
+  isAnswerBegun,
+  questionAttachmentDraftsAtom,
+} from "../state/use-composer-drafts";
 import { collectAnsweredRequestDrafts } from "../state/use-selected-thread-requests";
 import { useLandscapeColors } from "./Landscape";
 import { ThreadPageRequests } from "./PageRequests";
@@ -100,16 +104,10 @@ export function AskingThread(
     peek && requestIdOf(peek) === thread.source.pendingRuntimeRequest?.id ? peek.request : null;
   const question = request?.kind === "question" ? request.question : null;
   const approval = request?.kind === "approval" ? request.approval : null;
-  const drafts = useAtomValue(
-    questionAttachmentDraftsAtom(questionAttachmentDraftPrefix(environmentId, threadId)),
-  );
-  // An answer begun in the thread, in words or with files, is finished there.
-  const begun = Object.values(drafts).some(
-    (draft) =>
-      draft.attachments.length > 0 ||
-      Object.values(draft.questionAnswers ?? {}).some(
-        (answer) => answer.customAnswer || answer.displaced,
-      ),
+  const begun = isAnswerBegun(
+    useAtomValue(
+      questionAttachmentDraftsAtom(questionAttachmentDraftPrefix(environmentId, threadId)),
+    ),
   );
   const { canOperate } = useThreadAccess(environmentId);
   const ready = canOperate && !begun ? readyQuestion(question) : null;

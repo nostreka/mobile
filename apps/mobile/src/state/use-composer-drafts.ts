@@ -2399,6 +2399,15 @@ export const questionAttachmentDraftsAtom = Atom.family((prefix: string) =>
     return matching.length === 0 ? EMPTY_DRAFTS : Object.fromEntries(matching);
   }).pipe(Atom.withEquality(sameDrafts)),
 );
+/** An answer begun in the thread, in words or with files, is finished there. Answering elsewhere drops it. */
+export const isAnswerBegun = (drafts: ComposerDraftsByKey) =>
+  Object.values(drafts).some(
+    (draft) =>
+      draft.attachments.length > 0 ||
+      Object.values(draft.questionAnswers ?? {}).some(
+        (answer) => answer.customAnswer || answer.displaced,
+      ),
+  );
 
 export const newTaskComposerDraftsAtom = Atom.make((get): ComposerDraftsByKey => {
   const matching = Object.entries(get(composerDraftsAtom)).filter(([key]) =>
