@@ -1,4 +1,5 @@
 import { withCommandNames } from "../../nostreka/backgroundCommandName";
+import { ConversationUndoNotice } from "../../nostreka/ConversationUndoNotice";
 import { ChildPageRequests } from "../../nostreka/PageRequests";
 import { SettledRequestNotice } from "../../nostreka/SettledRequestNotice";
 import { LinkedTasks } from "../../nostreka/TetProject";
@@ -2454,6 +2455,15 @@ function ThreadDetailBody(
               </Animated.View>
             </Animated.View>
           </ComposerPopoverHost>
+          {props.draftMode ? null : (
+            <ConversationUndoNotice
+              bottom={
+                composerOverlapHeight +
+                (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0) +
+                8
+              }
+            />
+          )}
         </KeyboardStickyView>
       ) : null}
       {goalSheetOpen ? (

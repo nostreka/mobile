@@ -13096,6 +13096,7 @@
   "172c38e93cdcebc6": "Fermeture...",
   "f65f3bee24798a3c": "Ne répond pas à Arrêter",
   "5274e0fdc6fa45c5": "Arrêt…",
+  "8b4f05c25f96a235": "Arrêter maintenant",
   "27164853a02e45f0": "Approbation requise",
   "a069b8e067b76254": "En attente de votre intervention",
   "c7833cf9956f8ca1": "En cours…",
@@ -15382,16 +15383,29 @@
   "5c06d04dad6a4ba2": "Update Nostreka AI on the computer where Tet runs to delete Spaces safely.",
   "670a16ae69ed8515": "Could not check whether this Space is empty. Try again.",
   "6714a9994f70671e": "Toute la conversation est déplacée avec ses pièces jointes. Les fichiers enregistrés restent dans leurs Spaces.",
-  "4c4cb98ff45aa515": ["Auront accès à tout l’historique, citations comprises : ", ["spaces"]],
-  "db4e549697e25f65": ["Ne sera plus disponible ici : ", ["sources"]],
-  "69b7b06c04c8126a": ["Déplacer vers ", ["space"], " ?"],
-  "f10883af9e20ca07": "Déplacer",
-  "b8532cd3f7a9f189": "La conversation ou son accès a changé. Vérifiez à nouveau le déplacement.",
-  "6ff11aa2c25e093a": "Attendez la fin de la conversation avant de la déplacer.",
+  "45a8f903395536c9": ["Déplacé vers « ", ["space"], " »."],
+  "9d15275f1a4b4d01": "Annuler change la visibilité future, mais pas les données déjà lues.",
+  "9c4703228c0c6892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nouvel accès : ", ["count"], " Space"],
+        "other": ["Nouvel accès : ", ["count"], " Spaces"]
+      }
+    ]
+  ],
+  "d11d81596503384d": ["Nouvel accès : ", ["spaces"]],
+  "873a49e48a89e156": ["Le fil perd l’accès à des éléments enregistrés : ", ["count"]],
+  "9186c3c85019d9a8": ["Le fil perd l’accès à : ", ["items"]],
+  "b497582084730ae7": "Personne d’autre n’obtient l’accès",
+  "40bef3a27178c6ba": ["Le sujet de Tet reste dans ", ["space"], "."],
+  "0e624c4982419a3e": "Tet ne peut pas le poursuivre ici.",
   "b3890d3cce275034": ["Commandes en arrière-plan (", ["count"], ")"],
   "2a8a775041a05483": "Marquer comme lu",
   "f514d666b2f4de07": "Nouvel onglet distant",
   "03f87597b7c94633": "Déplacer vers…",
+  "e09dd18277339b26": "Le déplacement se fera à la fin de la conversation. Gardez ce panneau ouvert.",
   "151baa0070a01896": "Attendez la fin du tour",
   "c1e4445bd9ff0bbf": "Attendez la fin de ses sous-agents",
   "33d36718d2b1cd42": "Inconnu",
@@ -15669,6 +15683,13 @@
       }
     ]
   ],
+  "a00426a046372775": "L’accès a changé. Vérifiez et choisissez à nouveau.",
+  "c12fbdb64f4314b0": "Impossible de déplacer le fil. Réessayez.",
+  "ed09df695052ae0b": "Se trouve ici",
+  "125988c7cb4700a3": "Vérification de l’accès…",
+  "381c367c0341c0bd": "Impossible de vérifier l’accès.",
+  "0e8a610b501284fd": "L’accès sera vérifié à la fin de la conversation.",
+  "da1c5098c7011b18": "Le déplacement se fera à la fin de la conversation.",
   "6127c8cf5b30f592": "Tâche indisponible",
   "6141727c7c761a4b": "Retour",
   "cf303a1123a66bf1": "Ignorer",

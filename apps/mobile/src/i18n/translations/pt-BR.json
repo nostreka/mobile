@@ -13032,6 +13032,7 @@
   "172c38e93cdcebc6": "Dispensando...",
   "f65f3bee24798a3c": "Não está respondendo a Parar",
   "5274e0fdc6fa45c5": "Parando…",
+  "8b4f05c25f96a235": "Parar agora",
   "27164853a02e45f0": "Aprovação necessária",
   "a069b8e067b76254": "Aguardando você",
   "c7833cf9956f8ca1": "Em andamento…",
@@ -15302,16 +15303,29 @@
   "5c06d04dad6a4ba2": "Update Nostreka AI on the computer where Tet runs to delete Spaces safely.",
   "670a16ae69ed8515": "Could not check whether this Space is empty. Try again.",
   "6714a9994f70671e": "A conversa inteira é movida com os anexos. Os arquivos salvos ficam em seus Spaces.",
-  "4c4cb98ff45aa515": ["Terão acesso ao histórico completo, incluindo citações: ", ["spaces"]],
-  "db4e549697e25f65": ["Não estará mais disponível aqui: ", ["sources"]],
-  "69b7b06c04c8126a": ["Mover para ", ["space"], "?"],
-  "f10883af9e20ca07": "Mover",
-  "b8532cd3f7a9f189": "A conversa ou o acesso a ela mudou. Revise a movimentação novamente.",
-  "6ff11aa2c25e093a": "Espere a conversa terminar antes de movê-la.",
+  "45a8f903395536c9": ["Movido para “", ["space"], "”."],
+  "9d15275f1a4b4d01": "Desfazer muda a visibilidade futura, mas não os dados que já foram lidos.",
+  "9c4703228c0c6892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Novo acesso: ", ["count"], " Space"],
+        "other": ["Novo acesso: ", ["count"], " Spaces"]
+      }
+    ]
+  ],
+  "d11d81596503384d": ["Novo acesso: ", ["spaces"]],
+  "873a49e48a89e156": ["A conversa perde o acesso a itens salvos: ", ["count"]],
+  "9186c3c85019d9a8": ["A conversa perde o acesso a: ", ["items"]],
+  "b497582084730ae7": "Ninguém mais ganha acesso",
+  "40bef3a27178c6ba": ["O assunto do Tet fica em ", ["space"], "."],
+  "0e624c4982419a3e": "O Tet não pode continuá-lo aqui.",
   "b3890d3cce275034": ["Comandos em segundo plano (", ["count"], ")"],
   "2a8a775041a05483": "Marcar como lida",
   "f514d666b2f4de07": "Nova aba remota",
   "03f87597b7c94633": "Mover para…",
+  "e09dd18277339b26": "Será movida quando a conversa terminar. Mantenha este painel aberto.",
   "151baa0070a01896": "Aguarde o turno terminar",
   "c1e4445bd9ff0bbf": "Aguarde os subagentes dele terminarem",
   "33d36718d2b1cd42": "Desconhecido",
@@ -15589,6 +15603,13 @@
       }
     ]
   ],
+  "a00426a046372775": "O acesso mudou. Revise e escolha novamente.",
+  "c12fbdb64f4314b0": "Não foi possível mover a conversa. Tente novamente.",
+  "ed09df695052ae0b": "Está aqui",
+  "125988c7cb4700a3": "Verificando o acesso…",
+  "381c367c0341c0bd": "Não foi possível verificar o acesso.",
+  "0e8a610b501284fd": "O acesso será verificado quando a conversa terminar.",
+  "da1c5098c7011b18": "Será movida quando a conversa terminar.",
   "6127c8cf5b30f592": "Tarefa indisponível",
   "6141727c7c761a4b": "Voltar",
   "cf303a1123a66bf1": "Dispensar",

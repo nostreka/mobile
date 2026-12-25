@@ -1,13 +1,15 @@
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 export interface ThreadUndoClaim {
   readonly isCurrent: () => boolean;
   readonly finish: () => void;
 }
 
-type UndoNotice = {
-  readonly action: "Settled" | "Snoozed" | "Unpinned" | "Archived";
+type UndoNotice = (
+  | { readonly action: "Settled" | "Snoozed" | "Unpinned" | "Archived" }
+  | { readonly action: "Moved"; readonly message: string; readonly description?: string }
+) & {
   readonly count?: number;
   readonly sequence?: number;
   readonly claim: ThreadUndoClaim;
@@ -57,14 +59,38 @@ export function showThreadUndoNotice(options: UndoNotice) {
     },
   };
   notify();
-  expiry = setTimeout(dismissThreadUndoNotice, 5_000);
+  // A move says more to read, and what it opened up matters more than a hidden row.
+  expiry = setTimeout(dismissThreadUndoNotice, options.action === "Moved" ? 10_000 : 5_000);
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function useThreadUndoNotice() {
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, readThreadUndoNotice);
+  return useSyncExternalStore(subscribe, readThreadUndoNotice);
+}
+
+let visibleLists = 0;
+
+function registerVisibleList() {
+  visibleLists++;
+  notify();
+  return () => {
+    visibleLists--;
+    notify();
+  };
+}
+
+/** Called by a thread list that shows the notice, so a conversation beside it does not repeat it. */
+export function useListsThreadUndoNotice(visible: boolean) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this list with the notice store while it is on screen
+  useEffect(() => (visible ? registerVisibleList() : undefined), [visible]);
+}
+
+export function useThreadUndoNoticeListed() {
+  return useSyncExternalStore(subscribe, () => visibleLists > 0);
 }

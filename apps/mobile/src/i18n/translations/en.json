@@ -12836,6 +12836,7 @@
   "172c38e93cdcebc6": "Dismissing...",
   "f65f3bee24798a3c": "Not responding to Stop",
   "5274e0fdc6fa45c5": "Stopping…",
+  "8b4f05c25f96a235": "Stop now",
   "27164853a02e45f0": "Approval required",
   "a069b8e067b76254": "Waiting for you",
   "c7833cf9956f8ca1": "Running…",
@@ -15077,16 +15078,29 @@
   "5c06d04dad6a4ba2": "Update Nostreka AI on the computer where Tet runs to delete Spaces safely.",
   "670a16ae69ed8515": "Could not check whether this Space is empty. Try again.",
   "6714a9994f70671e": "The whole conversation moves with its attachments. Saved files stay in their Spaces.",
-  "4c4cb98ff45aa515": [["spaces"], " will be able to find the full history, including quotes."],
-  "db4e549697e25f65": ["No longer available here: ", ["sources"]],
-  "69b7b06c04c8126a": ["Move to ", ["space"], "?"],
-  "f10883af9e20ca07": "Move",
-  "b8532cd3f7a9f189": "The conversation or its access changed. Review the move again.",
-  "6ff11aa2c25e093a": "Wait for the conversation to finish before moving it.",
+  "45a8f903395536c9": ["Moved to \"", ["space"], "\"."],
+  "9d15275f1a4b4d01": "Undoing changes future visibility, but cannot undo data already read.",
+  "9c4703228c0c6892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["New access: ", ["count"], " Space"],
+        "other": ["New access: ", ["count"], " Spaces"]
+      }
+    ]
+  ],
+  "d11d81596503384d": ["New access: ", ["spaces"]],
+  "873a49e48a89e156": ["The thread loses access to saved items: ", ["count"]],
+  "9186c3c85019d9a8": ["The thread loses access to: ", ["items"]],
+  "b497582084730ae7": "No one else gains access",
+  "40bef3a27178c6ba": ["Tet's matter stays in ", ["space"], "."],
+  "0e624c4982419a3e": "Tet can't continue it here.",
   "b3890d3cce275034": ["Background commands (", ["count"], ")"],
   "2a8a775041a05483": "Mark read",
   "f514d666b2f4de07": "New remote tab",
   "03f87597b7c94633": "Move to…",
+  "e09dd18277339b26": "Will move when the conversation finishes. Keep this sheet open.",
   "151baa0070a01896": "Wait for the turn to finish",
   "c1e4445bd9ff0bbf": "Wait for its subagents to finish",
   "33d36718d2b1cd42": "Unknown",
@@ -15362,6 +15376,13 @@
       }
     ]
   ],
+  "a00426a046372775": "Access changed. Review and choose again.",
+  "c12fbdb64f4314b0": "Could not move thread. Try again.",
+  "ed09df695052ae0b": "Here now",
+  "125988c7cb4700a3": "Checking access…",
+  "381c367c0341c0bd": "Could not check access.",
+  "0e8a610b501284fd": "Access will be checked when the conversation finishes.",
+  "da1c5098c7011b18": "Will move when the conversation finishes.",
   "6127c8cf5b30f592": "Task unavailable",
   "6141727c7c761a4b": "Back",
   "cf303a1123a66bf1": "Dismiss",

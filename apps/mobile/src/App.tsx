@@ -26,6 +26,7 @@ import { Image } from "expo-image";
 import { nostrekaIcon } from "./components/brandAssets";
 import { prepareAssetCache } from "./nostreka/hostRouter";
 import { offeredScreens } from "./nostreka/leftOut";
+import { MoveThreadHost } from "./nostreka/MoveThread";
 import { nostrekaTetClient } from "./nostreka/tetClient";
 import { ThreadListFilterContext } from "./state/entities";
 import { installSignInReturns } from "./nostreka/signInReturns";
@@ -494,6 +495,7 @@ function AppContent() {
                   />
                   <Dialog.Host />
                   <ThreadArrangementHost />
+                  <MoveThreadHost />
                   <AccountSheetHost />
                   <ProjectChipIconRasterizer />
                 </NativeLayoutMetricsProvider>
