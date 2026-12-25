@@ -1420,7 +1420,7 @@ export class Connect {
         (target.id !== vault.owner && target.approvedBy !== vault.owner)
       )
         continue;
-      for (const service of this.#missing(status, target).selected) {
+      for (const service of this.#missing(status, target, { desktop: true }).selected) {
         if (service.host !== host) continue;
         const route = await manager.#route(status.devices, target, service);
         requireValid(this.#fleet === fleet, 403);
@@ -1433,7 +1433,7 @@ export class Connect {
   // Pending withdrawals still occupy the route until the host confirms them.
   // Older vaults with multiple Tet pins need the owner's choice of home.
   // A pin missing from the roster must not make the remaining home ambiguous.
-  #missing(status, target, { web = false, session = web } = {}) {
+  #missing(status, target, { web = false, session = web, desktop = false } = {}) {
     const { hosts, owner } = this.#vault ?? this.#fleet;
     const { hosts: listed, unlistedHosts } = fleetHosts(hosts, status.devices);
     const homes = unlistedHosts.some((h) => h.roles?.home)
@@ -1460,7 +1460,13 @@ export class Connect {
           (r) => r.device === target.id && r.host === host && r.service === service,
         );
         if (existing?.pending) continue;
-        const spec = { host, service, web, allowTools: service === "tet" };
+        const spec = {
+          host,
+          service,
+          web,
+          allowTools: service === "tet",
+          ...(service === "host" && desktop && { desktop: true }),
+        };
         if (service === "manage" && sessionManage) spec.sessionGrant = existing?.id ?? random();
         pins.push(spec);
         if (!existing) selected.push(spec);
@@ -1589,7 +1595,12 @@ export class Connect {
     );
     if (sidebar) requireValid(status.sidebar && !target.sidebar, 403);
 
-    const { selected, manageable, pins } = this.#missing(status, target, { web, session: scoped });
+    const desktop = !scoped && fleet.installed === true;
+    const { selected, manageable, pins } = this.#missing(status, target, {
+      web,
+      session: scoped,
+      desktop,
+    });
     requireValid(manage === undefined || manageable.includes(manage), 403);
     if (edit !== undefined) {
       requireValid(
@@ -1744,7 +1755,7 @@ export class Connect {
     const target = { id: next.id, publicKey: next.#credentials.publicKey };
     const status = await manager.status(signal);
     const routes = await Promise.all(
-      this.#missing(status, target).selected.map((service) =>
+      this.#missing(status, target, { desktop: true }).selected.map((service) =>
         manager.#route(status.devices, target, service),
       ),
     );
@@ -2991,6 +3002,7 @@ export class Connect {
       backupWriter,
       allowTools,
       sessionGrant,
+      desktop,
     },
   ) {
     requireValid(service !== "browser", 403);
@@ -3028,12 +3040,17 @@ export class Connect {
       deviceToken = random();
     const prefix = sessionGrant ? "extension/fleet/1/session-manage" : "fleet/1/route";
     const purpose = `${prefix}/${id}/${host}/${target.id}/${service}`;
+    // Only the manager attests an installed desktop browser in the route envelope.
+    desktop =
+      (service === "host" && !peerServices && !web && expires === undefined && desktop === true) ||
+      undefined;
     const grant = {
       secret,
       expires,
       guidance,
       tetRouteId,
       web: sessionGrant ? web : web || undefined,
+      desktop,
     };
     const receiver = { ...grant, token: deviceToken };
     // A storage host cannot see its peers in the directory, so the manager
@@ -3157,9 +3174,10 @@ export class Connect {
       // The relay cannot strip the session marker to get desktop sign-in privileges.
       const prefix = sessionManage ? "extension/fleet/1/session-manage" : "fleet/1/route";
       const purpose = `${prefix}/${id}/${host}/${device}/${service}/${side}`;
-      const { secret, token, expires, guidance, tetRouteId, web, backupWriter, browser } = tabEdit
-        ? await open(fleet.edits.get(id), purpose, route.box)
-        : await this.#unwrap(route, purpose);
+      const { secret, token, expires, guidance, tetRouteId, web, backupWriter, browser, desktop } =
+        tabEdit
+          ? await open(fleet.edits.get(id), purpose, route.box)
+          : await this.#unwrap(route, purpose);
       requireValid(
         validId(secret) &&
           validId(token) &&
@@ -3173,6 +3191,15 @@ export class Connect {
           ? typeof web === "boolean"
           : web === undefined || (web === true && service !== "tools")) &&
           (operatorPin || (!!web === !!fleet.web && (!web || tabEdit || expires === undefined))),
+        403,
+      );
+      requireValid(
+        desktop === undefined ||
+          (desktop === true &&
+            service === "host" &&
+            !web &&
+            expires === undefined &&
+            (operatorPin || !this.#credentials.mobile)),
         403,
       );
       // Another tab can have refreshed the same browser's scope. Authenticate
@@ -3270,6 +3297,7 @@ export class Connect {
         token,
         expires,
         fleetUnlocked: !operatorPin,
+        ...(desktop === true && { desktop: true }),
         ...(sessionManage && operatorPin && { sessionManager: sender }),
         ...(sessionManage && !operatorPin && { sessionManage: 1 }),
         ...(service === "browser" && { browser }),
