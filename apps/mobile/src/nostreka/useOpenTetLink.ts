@@ -13,6 +13,7 @@ import { resolveThreadLink } from "../state/entities";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { environmentPresentations } from "../state/presentation";
 import { documentLink } from "./documentLink";
+import { openSpaceFiles } from "./spaceFiles";
 import { isTetContactThreadIn, nostrekaTetClient as tet } from "./tetClient";
 import { useOpenPassage } from "./TetHistory";
 
@@ -66,14 +67,26 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
   const openDocument = async (href: string) => {
     const name = documentLink(href, document);
     if (!name || !spaceId) return false;
-    const documents = await tet
-      .call<ReadonlyArray<{ name: string; revisionId: string }>>("projectDocuments", spaceId)
-      .catch(() => []);
-    const found = documents.find((entry) => entry.name === name);
-    if (!found) return false;
-    const { revisionId } = found;
+    const isProject = !!tet.getSnapshot().catalog?.spaces.find((space) => space.id === spaceId)
+      ?.kataProject;
+    if (isProject) {
+      const documents = await tet
+        .call<ReadonlyArray<{ name: string; revisionId: string }>>("projectDocuments", spaceId)
+        .catch(() => []);
+      const found = documents.find((entry) => entry.name === name);
+      if (!found) return false;
+      const { revisionId } = found;
+      leaveSheet?.();
+      navigation.dispatch(StackActions.push("TetDocument", { spaceId, name, revisionId }));
+      return true;
+    }
+    const exists = await openSpaceFiles(spaceId)
+      .then((files) => files.call<{ readonly kind: string }>("stat", { path: name }))
+      .then((entry) => entry.kind === "file")
+      .catch(() => false);
+    if (!exists) return false;
     leaveSheet?.();
-    navigation.dispatch(StackActions.push("TetDocument", { spaceId, name, revisionId }));
+    navigation.dispatch(StackActions.push("TetDocument", { spaceId, name, revisionId: "" }));
     return true;
   };
 
