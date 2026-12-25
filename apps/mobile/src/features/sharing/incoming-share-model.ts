@@ -42,14 +42,15 @@ export function sharedPageUrl(
     return null;
   try {
     const { hostname, username, password, port } = new URL(url);
+    const name = hostname.replace(/\.$/, "");
     if (
       username ||
       password ||
       port ||
-      !hostname.includes(".") ||
-      hostname.endsWith(".localhost") ||
-      hostname.endsWith(".local") ||
-      /^[\d.]+$/.test(hostname)
+      !name.includes(".") ||
+      name.includes("[") ||
+      /\.(localhost|local|internal)$/.test(name) ||
+      /^[\d.]+$/.test(name)
     )
       return null;
     return url;
