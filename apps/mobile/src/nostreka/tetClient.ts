@@ -768,8 +768,11 @@ export function waitingThread(
   const space = catalog?.spaces.find(({ id }) => id === item.spaceId);
   const personal = catalog?.spaces.find(({ id }) => id === "personal");
   if (!space || owningSpaceId(space) === "personal") return undefined;
+  const owner = space.parentId ? catalog?.spaces.find(({ id }) => id === space.parentId) : space;
   // Tet's conversation shows no question from a Space that Personal cannot see.
-  return space.visibleToOthers === false || personal?.seesOthers === false
+  return space.visibleToOthers === false ||
+    owner?.visibleToOthers === false ||
+    personal?.seesOthers === false
     ? item.thread
     : undefined;
 }

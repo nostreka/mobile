@@ -11,6 +11,7 @@ import {
   matterDraftKey,
   canOpenWorkThread,
   NostrekaTetClient,
+  waitingThread,
   type TetContactPage,
 } from "./tetClient";
 
@@ -1624,6 +1625,28 @@ describe("NostrekaTetClient", () => {
       id: "job/search",
       reply: undefined,
     });
+  });
+
+  it("opens a helper question in its own thread when its project's owning Space is hidden", () => {
+    const thread = { environmentId: HOME, threadId: "helper-thread" };
+    const item = {
+      id: "helper:job-1",
+      kind: "helper" as const,
+      spaceId: "proj-1",
+      title: "Secret job",
+      thread,
+      masked: false,
+    };
+    const catalog = {
+      homeEnvironmentId: HOME,
+      available: true,
+      spaces: [
+        { id: "personal" },
+        { id: "secret", visibleToOthers: false },
+        { id: "proj-1", parentId: "secret" },
+      ],
+    };
+    expect(waitingThread(item, { catalog, contactThreads: [] })).toEqual(thread);
   });
 });
 

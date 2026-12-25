@@ -496,6 +496,7 @@ it("finds a passage's own Space, also a hidden one, and none for an unknown Spac
     ref("offer"),
     ref("live", "seszat"),
     ref("note", "library"),
+    ref("tet-old", "tet"),
     ref("lost"),
     ref("offer", "backup"),
     ref("unplaced", "seszat"),
@@ -503,6 +504,7 @@ it("finds a passage's own Space, also a hidden one, and none for an unknown Spac
   expect(refs.map((hit) => passageSpace(catalog, hit, spaceOf)?.id)).toEqual([
     "secret",
     "secret",
+    "personal",
     "personal",
     undefined,
     undefined,

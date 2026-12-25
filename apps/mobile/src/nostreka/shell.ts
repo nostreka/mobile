@@ -241,6 +241,7 @@ export function passageSpace(
 ) {
   const { source, environmentId, threadId } = ref;
   if (source === "seszat") return spaceOf(environmentId, threadId);
+  if (source === "tet") return catalog?.spaces.find(({ id }) => id === "personal");
   const row =
     source === "library"
       ? catalog?.files?.find(({ id }) => id === threadId)
