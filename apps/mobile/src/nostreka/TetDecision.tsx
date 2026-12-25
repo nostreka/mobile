@@ -69,7 +69,10 @@ export function TetDecision({
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
+        // On iOS a sheet reports each touch twice. With "handled", the second one takes the tap away
+        // from the button while the keyboard is open.
+        keyboardShouldPersistTaps="always"
+        keyboardDismissMode="interactive"
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16 }}
       >
