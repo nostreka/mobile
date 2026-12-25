@@ -15088,6 +15088,43 @@
   "0750bec3311c9eac": "Jak utworzyć konto usługi",
   "cfdb2640c9c35f50": "Ustawienia zostaną, ale zapisane logowanie i hasła zostaną usunięte.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Wyłączony",
+  "6c200708aaf8c299": "Pilnuje",
+  "85c346ae97469732": "Działa",
+  "96d18e33d95d32f9": "Nic nie rusza samo. Zadania przekazujesz agentom ręcznie.",
+  "53e20f8c5e187e72": "Kończy zaczęte prace, sprawdza to, co wygląda na gotowe, i wydaje zmiany. Z nowych zadań zaczyna tylko te z pierwszeństwem.",
+  "dda24c2494b3a726": "Robi to samo, a do tego sam bierze kolejne zadania z listy, dopóki go nie przełączysz.",
+  "3b86e0c9e34bac9d": ["Teraz zajmuje się: ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "W toku: ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zadanie"],
+        "few": [["count"], " zadania"],
+        "many": [["count"], " zadań"],
+        "other": [["count"], " zadań"]
+      }
+    ],
+    "."
+  ],
+  "6da1a53d03111438": [
+    "Rozpoczęte wątki dokończą jeszcze ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zadanie"],
+        "few": [["count"], " zadania"],
+        "many": [["count"], " zadań"],
+        "other": [["count"], " zadań"]
+      }
+    ],
+    "."
+  ],
+  "25791df7f0805ba7": "Teraz nie może zacząć nowej pracy: komputer jest niedostępny albo skończyły się limity modeli. Próbuje dalej.",
+  "da4e8364d9093dae": ["Po nieudanej próbie nie zaczyna nic nowego do ", ["time"], "."],
   "6631e34afbf38bc0": ["Odpowiedź wysłana: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Wątek się zaczął",
   "dd41e6db04a6fbbc": "Znajdziesz go w Wątkach.",
@@ -16259,6 +16296,7 @@
   "d1f4d7591991e81a": "Przypięte",
   "b46bc318d6244cac": "Może brakować części zadań.",
   "6fa77c25ea50eb16": "Agenci pracują",
+  "43991ef1ea303123": "Opiekun",
   "551de46bd25000ab": "Ostatnie dokumenty",
   "02662c444962cc78": "Wszystkie pliki",
   "c74e2fa142da7e5e": "Może brakować części dokumentów.",
@@ -16357,6 +16395,7 @@
   "c47aa848d321459f": "Czeka na wynik",
   "d603c6ddcd28a54c": "Do sprawdzenia",
   "b88bcd298ca1f5ee": "Wdrożone",
+  "e2ade4d9be14a543": "Do wydania",
   "89f58bfb427fc2d7": "Do decyzji",
   "5745964c0328fd41": "Do wypróbowania",
   "3d5c237fb931a720": "Ustalono",
@@ -16368,6 +16407,7 @@
   "3ad97052a46b73ce": "Zadanie ma jeszcze otwarte podzadania.",
   "6b274b2b04b9df1e": "Zadanie zmieniło się w międzyczasie. Tak wygląda teraz.",
   "7ecae58f46c56e54": ["Zajmij się zadaniem ", ["task"]],
+  "f7564005c93f8bbe": "Opiekun zaraz się tym zajmie.",
   "d7f323a8fa83e873": "Agent zajmie się tym, gdy mu to przekażesz.",
   "41bbb8460e92e71e": "Przekaż agentowi",
   "e5a5d10245844ec4": "Co jeszcze trzeba zmienić?",

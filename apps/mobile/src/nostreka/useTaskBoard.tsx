@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { part, plural, useGT } from "gt-react-native";
+import { part, plural, useGT, useLocale } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,7 +20,12 @@ import {
   type TaskEdits,
   type TaskSet,
 } from "./taskBoard";
-import { nostrekaTetClient as tet, type TetTask } from "./tetClient";
+import {
+  nostrekaTetClient as tet,
+  type CaretakerMode,
+  type CaretakerState,
+  type TetTask,
+} from "./tetClient";
 import { useTetRead } from "./TetPage";
 
 /** The most changes the home takes at once. */
@@ -175,6 +180,82 @@ async function sendChanges(spaceId: string, changes: readonly TaskChange[]) {
     }));
   }
   return changes.filter((change) => failed.has(taskKey(change)));
+}
+
+/** Shared across SpacePage and task details so both agree on whether the caretaker is active. */
+const caretakersAtom = Atom.make<ReadonlyMap<string, CaretakerState>>(new Map()).pipe(
+  Atom.keepAlive,
+);
+const caretakerTrackers = new Map<
+  string,
+  { version: number; pending: number; confirmed?: CaretakerState }
+>();
+const caretakerTrackerOf = (spaceId: string) => {
+  let tracker = caretakerTrackers.get(spaceId);
+  if (!tracker) {
+    tracker = { version: 0, pending: 0 };
+    caretakerTrackers.set(spaceId, tracker);
+  }
+  return tracker;
+};
+
+/** Reads and switches a Space's caretaker, showing a choice at once and keeping newer choices over slow replies. */
+export function useCaretaker(spaceId: string | undefined, enabled: boolean, revision = "") {
+  const appLocale = useLocale();
+  const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
+  const caretakers = useAtomValue(caretakersAtom);
+  const [failedSpace, setFailedSpace] = useState<string | null>(null);
+  const read = useCallback(
+    async (signal: AbortSignal) => {
+      if (!enabled || !spaceId) return null;
+      const tracker = caretakerTrackerOf(spaceId);
+      if (tracker.pending > 0) return null;
+      const startVersion = tracker.version;
+      const next = await tet.caretaker(spaceId, undefined, signal);
+      if (signal.aborted || tracker.pending > 0 || tracker.version !== startVersion) return null;
+      tracker.confirmed = next;
+      appAtomRegistry.update(caretakersAtom, (map) => new Map(map).set(spaceId, next));
+      return next;
+    },
+    [enabled, spaceId],
+  );
+  const { reload } = useTetRead(read, true, revision);
+  const choose = async (mode: CaretakerMode) => {
+    if (!enabled || !spaceId) return;
+    const current = appAtomRegistry.get(caretakersAtom).get(spaceId);
+    if (!current || current.mode === mode) return;
+    const tracker = caretakerTrackerOf(spaceId);
+    const before = tracker.confirmed ?? current;
+    const mine = ++tracker.version;
+    tracker.pending++;
+    setFailedSpace((prev) => (prev === spaceId ? null : prev));
+    appAtomRegistry.update(caretakersAtom, (map) =>
+      new Map(map).set(spaceId, { ...current, mode }),
+    );
+    try {
+      const next = await inOrder(() =>
+        tet.caretaker(spaceId, { mode, language: appLocale.startsWith("pl") ? "pl" : "en" }),
+      );
+      tracker.confirmed = next;
+      if (tracker.version === mine) {
+        appAtomRegistry.update(caretakersAtom, (map) => new Map(map).set(spaceId, next));
+      }
+    } catch {
+      if (tracker.version === mine) {
+        appAtomRegistry.update(caretakersAtom, (map) =>
+          new Map(map).set(spaceId, tracker.confirmed ?? before),
+        );
+        setFailedSpace(spaceId);
+      }
+    }
+    tracker.pending--;
+  };
+  return {
+    state: enabled && spaceId && grant !== "none" ? caretakers.get(spaceId) : undefined,
+    saveError: enabled && spaceId !== undefined && failedSpace === spaceId,
+    choose,
+    reload,
+  };
 }
 
 /** Shows changed settings at once, puts them back when the home does not confirm them, and offers Undo. */

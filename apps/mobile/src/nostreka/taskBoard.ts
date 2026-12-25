@@ -13,6 +13,7 @@ export const TASK_STAGES = [
   "ready",
   "answered",
   "live",
+  "release",
   "done",
 ] as const;
 export type TaskStage = (typeof TASK_STAGES)[number];
