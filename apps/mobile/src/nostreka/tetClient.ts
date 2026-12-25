@@ -43,7 +43,7 @@ export interface TetSpace {
   readonly id: string;
   readonly name?: string;
   readonly archived?: boolean;
-  /** False for a private Space, whose titles stay out of lists that mix Spaces. */
+  /** False for a Space that Tet and agents elsewhere cannot read. The person's own lists name it. */
   readonly visibleToOthers?: boolean;
   /** False for a Space kept apart, where the person's own rules stay out of new messages. */
   readonly seesOthers?: boolean;
@@ -95,9 +95,14 @@ export interface TetIntegrationAction {
   readonly always?: string;
   /** Mail the home sent without a card, by a rule or the person's own clear request. */
   readonly receipt?: { readonly recipients: ReadonlyArray<string>; readonly subject?: string };
+  /** The conversation that asked, when one did. */
+  readonly origin?: {
+    readonly environmentId?: string | null;
+    readonly threadId?: string | null;
+  };
 }
 
-/** A hidden Space's action arrives without its content; the owner decides there. */
+/** An action without its content: its Space is gone, or an older home hides it. */
 type RedactedIntegrationAction = Pick<
   TetIntegrationAction,
   "id" | "spaceId" | "status" | "createdAt" | "expiresAt"
@@ -148,7 +153,7 @@ export interface TetCatalog {
     }
   >;
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
-  /** Tasks that wait for the person; a hidden Space's task has no title. */
+  /** Tasks that wait for the person. An older home leaves out the title of a hidden Space's task. */
   readonly decisions?: ReadonlyArray<{
     readonly spaceId: string;
     readonly issue: string;
@@ -161,7 +166,7 @@ export interface TetCatalog {
   readonly taskBoard?: boolean;
   /** Whether the home answers `caretaker`. */
   readonly caretaker?: boolean;
-  /** Integrations that lost their sign-in; one used only in hidden Spaces has no name. */
+  /** Integrations that lost their sign-in; an older home does not name one used only in hidden Spaces. */
   readonly integrationSignIns?: ReadonlyArray<{
     readonly id: string;
     readonly spaceId: string;
@@ -399,7 +404,7 @@ export interface NostrekaTetSnapshot {
   readonly helperThreads: ReadonlyArray<TetThreadRef>;
   /** Caretaker threads (also in `helperThreads`), which Space pages show while they are at work. */
   readonly caretakerThreads: ReadonlyArray<TetThreadRef>;
-  /** Threads of private Spaces, saved so their titles never show before the first catalog. */
+  /** Threads whose Space nobody can name, saved so their titles never show before the first catalog. */
   readonly privateThreads: ReadonlyArray<TetThreadRef>;
   /** Threads that left their Space, until a newer catalog places them. Private and closed so far. */
   readonly unplacedThreads: ReadonlyArray<TetThreadRef>;
@@ -636,7 +641,7 @@ export type TetWaitingItem = {
   readonly id: string;
   readonly spaceId: string;
   readonly title?: string;
-  /** From a hidden Space: a list says only that something waits. */
+  /** Its Space is unknown or its content did not come: a list says only that something waits. */
   readonly masked: boolean;
   /** What the person is needed for on a page. */
   readonly page?: PageNeed;
@@ -660,13 +665,9 @@ export function tetWaiting(
 ): readonly TetWaitingItem[] {
   if (grant !== "online") return [];
   const known = new Set(catalog?.spaces.map((space) => space.id));
-  const hidden = new Set(
-    catalog?.spaces.flatMap((space) => (space.visibleToOthers === false ? [space.id] : [])),
-  );
-  const isHidden = (spaceId: string) =>
-    hidden.has(spaceId) || (spaceId !== "personal" && !known.has(spaceId));
+  const isUnknown = (spaceId: string) => spaceId !== "personal" && !known.has(spaceId);
   const content = (spaceId: string, title: string | undefined) =>
-    title === undefined || isHidden(spaceId) ? { masked: true } : { masked: false, title };
+    title === undefined || isUnknown(spaceId) ? { masked: true } : { masked: false, title };
   const items: TetWaitingItem[] = [];
 
   const asked = { kind: "question", spaceId: "personal", masked: false } as const;
@@ -687,7 +688,7 @@ export function tetWaiting(
     page,
     thread,
   }));
-  // A private Space's card comes without its thread, which a list needs to count it once.
+  // A card from a Space hidden from Tet comes without its thread and question. The catalog has both.
   const helpers = contact.workReady
     ? [
         ...contact.matters
@@ -699,7 +700,10 @@ export function tetWaiting(
             page: request?.kind === "question" && request.page ? needOf(request.page) : undefined,
             thread,
           })),
-        ...jobs.filter(({ spaceId }) => isHidden(spaceId)),
+        ...jobs.filter(
+          (job) =>
+            !contact.matters.some(({ thread }) => thread && isSameThread(thread, job.thread)),
+        ),
       ]
     : jobs;
   for (const { id, spaceId, title, page, thread } of helpers) {
@@ -708,7 +712,7 @@ export function tetWaiting(
       id: `helper/${id}`,
       spaceId,
       ...content(spaceId, title),
-      ...(page && !isHidden(spaceId) ? { page } : {}),
+      ...(page && !isUnknown(spaceId) ? { page } : {}),
       ...(thread ? { thread } : {}),
     });
   }
@@ -717,7 +721,7 @@ export function tetWaiting(
     if (action.status !== "pending" || Date.parse(action.expiresAt) <= now) continue;
     const item = { kind: "action", id: `action/${action.id}`, spaceId: action.spaceId } as const;
     items.push(
-      "summary" in action && !isHidden(action.spaceId)
+      "summary" in action && !isUnknown(action.spaceId)
         ? { ...item, masked: false, action }
         : { ...item, masked: true },
     );
@@ -741,11 +745,36 @@ export function tetWaiting(
       id: `sign-in/${id}`,
       spaceId,
       integration: id,
-      // Named also when `spaceId` is hidden, if a visible Space uses the integration too.
-      ...(name === undefined ? { masked: true } : { masked: false, title: name }),
+      ...(name === undefined || isUnknown(spaceId)
+        ? { masked: true }
+        : { masked: false, title: name }),
     });
   }
   return items;
+}
+
+/** The work thread where an item is answered, or undefined for Tet's own conversation. */
+export function waitingThread(
+  item: TetWaitingItem,
+  { catalog, contactThreads }: Pick<NostrekaTetSnapshot, "catalog" | "contactThreads">,
+): TetThreadRef | undefined {
+  if (item.kind === "action") {
+    const origin = item.masked ? null : threadRef(item.action.origin);
+    return origin && !isTetContactThreadIn(contactThreads, origin.environmentId, origin.threadId)
+      ? origin
+      : undefined;
+  }
+  if (item.kind !== "helper") return undefined;
+  const space = catalog?.spaces.find(({ id }) => id === item.spaceId);
+  const personal = catalog?.spaces.find(({ id }) => id === "personal");
+  if (!space || owningSpaceId(space) === "personal") return undefined;
+  const owner = space.parentId ? catalog?.spaces.find(({ id }) => id === space.parentId) : space;
+  // Tet's conversation shows no question from a Space that Personal cannot see.
+  return space.visibleToOthers === false ||
+    owner?.visibleToOthers === false ||
+    personal?.seesOthers === false
+    ? item.thread
+    : undefined;
 }
 
 /** `status` is null when Tet could not be reached at all. */
@@ -907,7 +936,6 @@ interface NewerPlace {
 
 function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignments" | "spaces">) {
   const known = new Set(spaces.map((s) => s.id));
-  const masked = new Set(spaces.flatMap((s) => (s.visibleToOthers === false ? [s.id] : [])));
   const shared = new Set(
     spaces.flatMap((s) => (s.archived || s.seesOthers === false ? [] : [s.id])),
   );
@@ -916,7 +944,7 @@ function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignm
   const privateThreads: TetThreadRef[] = [];
   const isolatedThreads: TetThreadRef[] = [];
   for (const { ref, spaceId, helper, hiddenHelper } of assignments) {
-    const isPrivate = masked.has(spaceId) || (spaceId !== "personal" && !known.has(spaceId));
+    const isPrivate = spaceId !== "personal" && !known.has(spaceId);
     if (hiddenHelper || helper?.added === false) {
       helperThreads.push(ref);
       if (hiddenHelper === "caretaker") {
@@ -2009,7 +2037,7 @@ export class NostrekaTetClient {
     }
     // Confirmed, so its rules hold now and not only from the next catalog on.
     if (generation === this.#generation && home === this.#home()) this.#place(ref, to);
-    // Lists hide a private Space's titles by the catalog, so it must follow at once.
+    // Lists name a thread's Space by the catalog, so it must follow at once.
     await this.refreshCatalog().catch(lost);
   }
 

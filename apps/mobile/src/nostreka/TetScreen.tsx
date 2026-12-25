@@ -683,7 +683,15 @@ export function TetScreen({
               showHelper={() => setHelpers({ target: item.matter.id })}
             />
           ) : "action" in item ? (
-            <TetIntegrationCard action={item.action} disabled={disabled} />
+            <TetIntegrationCard
+              action={item.action}
+              disabled={disabled}
+              space={
+                item.action.spaceId === "personal"
+                  ? undefined
+                  : catalog?.spaces.find(({ id }) => id === item.action.spaceId)?.name
+              }
+            />
           ) : (
             <View
               style={

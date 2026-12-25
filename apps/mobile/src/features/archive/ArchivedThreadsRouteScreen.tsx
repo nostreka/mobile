@@ -78,7 +78,7 @@ export function ArchivedThreadsRouteScreen() {
         .filter((group) => group.threads.length > 0),
     [activeSelectedEnvironmentId, environmentLabels, searchQuery, snapshots, sortOrder, filter],
   );
-  // A private Space's titles stay out of lists that mix Spaces, and out of their search.
+  // A thread whose Space is unknown shows no title, and a search does not find it.
   const gt = useGT();
   const { isPrivate } = useThreadSpaces();
   const title = gt`Private thread`;

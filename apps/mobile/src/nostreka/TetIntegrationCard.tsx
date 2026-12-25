@@ -6,7 +6,7 @@ import { Button } from "../components/ui/Button";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useNowMinuteMs } from "../lib/clock";
 import { useLandscapeColors } from "./Landscape";
-import { styles } from "./TetControls";
+import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import { isTetRejection, nostrekaTetClient as tet, type TetIntegrationAction } from "./tetClient";
 
@@ -88,9 +88,15 @@ function MailDraft({ args }: Pick<TetIntegrationAction, "args">) {
 export function TetIntegrationCard({
   action,
   disabled,
+  space,
+  source,
 }: {
   action: TetIntegrationAction;
   disabled: boolean;
+  /** The Space's name, when it is worth telling apart. */
+  space?: string | undefined;
+  /** The conversation that asked, for a card shown elsewhere. */
+  source?: { readonly label: string; readonly onOpen: () => void };
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
@@ -202,6 +208,12 @@ export function TetIntegrationCard({
         <Text style={{ color: colors.text, fontWeight: "600", flexShrink: 1 }}>{name}</Text>
         <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{labels[status]}</Text>
       </View>
+      {space || source ? (
+        <View style={[styles.actions, { gap: 8 }]}>
+          <Text style={{ color: colors.muted, fontSize: 13, flexShrink: 1 }}>{space}</Text>
+          {source ? <Action label={source.label} onPress={source.onOpen} /> : null}
+        </View>
+      ) : null}
       {draft ? (
         <MailDraft args={action.args} />
       ) : (

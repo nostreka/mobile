@@ -9,12 +9,12 @@ import { useLandscapeColors } from "./Landscape";
 import { pageNeedLabel } from "./pageNeed";
 import { TetDecision } from "./TetDecision";
 import { TetIntegrationCard } from "./TetIntegrationCard";
-import type { TetWaitingItem } from "./tetClient";
+import { nostrekaTetClient as tet, waitingThread, type TetWaitingItem } from "./tetClient";
 import { useConnectSession } from "./useConnectSession";
 
 /**
  * Opens what waits where the person can answer it. Render `sheet` beside the list. `show` opens
- * Tet's conversation: in place of a list's current page, or on top of a page.
+ * a conversation: in place of a list's current page, or on top of a page.
  */
 export function useOpenWaiting(show: (detail: WorkspaceDetail) => void) {
   const navigation = useNavigation();
@@ -26,6 +26,11 @@ export function useOpenWaiting(show: (detail: WorkspaceDetail) => void) {
     }
     if (item.kind === "signIn") {
       navigation.navigate("TetIntegration", { id: item.integration });
+      return;
+    }
+    const thread = waitingThread(item, tet.getSnapshot());
+    if (thread) {
+      show({ name: "Thread", params: thread });
       return;
     }
     if (item.kind === "helper") appAtomRegistry.set(tetHelperRequestAtom, { thread: item.thread });
@@ -56,11 +61,19 @@ export function TetWaitingRow({
   if (item.kind === "action" && !item.masked) {
     return (
       <View style={{ paddingHorizontal: 14 }}>
-        <TetIntegrationCard action={item.action} disabled={!connected} />
+        <TetIntegrationCard
+          action={item.action}
+          disabled={!connected}
+          space={space}
+          source={{
+            label: waitingThread(item, tet.getSnapshot()) ? gt`Open thread` : gt`Open Tet`,
+            onOpen,
+          }}
+        />
       </View>
     );
   }
-  // A hidden Space's request came without its content, so there is nothing to answer here.
+  // This request came without its content, so there is nothing to answer here.
   const elsewhere = item.kind === "action";
   const title = item.masked
     ? item.kind === "signIn"

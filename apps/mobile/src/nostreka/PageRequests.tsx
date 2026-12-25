@@ -183,7 +183,7 @@ export function ThreadPageRequests({
   thread: EnvironmentThreadShell;
   /** The request that the row above already says in its title. */
   titled?: string | undefined;
-  /** A subagent can work in a hidden Space of its own. */
+  /** A subagent's own thread can be in a Space nobody can name. */
   isPrivate: (environmentId: string, threadId: string) => boolean;
 }) {
   const ref = { environmentId: thread.environmentId, threadId: thread.id };

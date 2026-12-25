@@ -11,6 +11,7 @@ import {
   matterDraftKey,
   canOpenWorkThread,
   NostrekaTetClient,
+  waitingThread,
   type TetContactPage,
 } from "./tetClient";
 
@@ -778,6 +779,7 @@ describe("NostrekaTetClient", () => {
           { ref: ref("other-space"), spaceId: "personal", hiddenHelper: true },
           { ref: ref("caretaker"), spaceId: "personal", hiddenHelper: "caretaker" },
           { ref: ref("caretaker-secret"), spaceId: "secret", hiddenHelper: "caretaker" },
+          { ref: ref("unknown"), spaceId: "gone" },
         ],
       },
     });
@@ -794,8 +796,8 @@ describe("NostrekaTetClient", () => {
       ref("caretaker-secret"),
     ]);
     expect(client.getSnapshot()).toMatchObject({
-      privateThreads: [ref("masked"), ref("caretaker-secret")],
-      isolatedThreads: [ref("masked"), ref("caretaker-secret")],
+      privateThreads: [ref("unknown")],
+      isolatedThreads: [ref("masked"), ref("caretaker-secret"), ref("unknown")],
     });
     // A list leaves the helper out, and its card can still open it.
     expect(canOpenWorkThread(client.getSnapshot(), "work", "private")).toBe(true);
@@ -856,7 +858,7 @@ describe("NostrekaTetClient", () => {
     (await tet.next()).answer(200, { value: { source: "seszat", ...ref("fresh") } });
     expect(await reserved).toBe("fresh");
     expect(client.getSnapshot()).toMatchObject({
-      privateThreads: [ref("fresh")],
+      privateThreads: [],
       isolatedThreads: [ref("fresh")],
     });
   });
@@ -1035,7 +1037,6 @@ describe("NostrekaTetClient", () => {
             { id: "personal" },
             { id: "open", kind: "space" },
             { id: "closed", kind: "space", seesOthers: false },
-            { id: "hidden", kind: "space", visibleToOthers: false },
           ],
           assignments: spaceId ? [{ ref: thread, spaceId }] : [],
           contact: CONTACT,
@@ -1149,7 +1150,7 @@ describe("NostrekaTetClient", () => {
     });
 
     it("keeps what is hidden through any number of offline restarts", async () => {
-      const { client, start } = await placed("hidden");
+      const { client, start } = await placed("gone");
       const { privateThreads, contactThreads } = client.getSnapshot();
       expect([privateThreads, contactThreads]).toMatchObject([
         [thread],
@@ -1444,7 +1445,7 @@ describe("NostrekaTetClient", () => {
     expect(drafts.value).toBeNull();
   });
 
-  it("moves a thread as previewed and hides its title before the move resolves", async () => {
+  it("moves a thread as previewed and knows its new Space before the move resolves", async () => {
     const tet = makeTetOnlyRouter();
     const client = new NostrekaTetClient({
       router: tet.router,
@@ -1471,7 +1472,11 @@ describe("NostrekaTetClient", () => {
       },
     });
     await moving;
-    expect(client.getSnapshot().privateThreads).toEqual([ref]);
+    expect(client.getSnapshot()).toMatchObject({
+      catalog: { assignments: [{ ref, spaceId: "secret" }] },
+      // The switch limits agents, so the person's lists still name the thread.
+      privateThreads: [],
+    });
   });
 
   it("keeps a thread out of the Space it has left until a newer catalog places it", async () => {
@@ -1620,6 +1625,28 @@ describe("NostrekaTetClient", () => {
       id: "job/search",
       reply: undefined,
     });
+  });
+
+  it("opens a helper question in its own thread when its project's owning Space is hidden", () => {
+    const thread = { environmentId: HOME, threadId: "helper-thread" };
+    const item = {
+      id: "helper:job-1",
+      kind: "helper" as const,
+      spaceId: "proj-1",
+      title: "Secret job",
+      thread,
+      masked: false,
+    };
+    const catalog = {
+      homeEnvironmentId: HOME,
+      available: true,
+      spaces: [
+        { id: "personal" },
+        { id: "secret", visibleToOthers: false },
+        { id: "proj-1", parentId: "secret" },
+      ],
+    };
+    expect(waitingThread(item, { catalog, contactThreads: [] })).toEqual(thread);
   });
 });
 

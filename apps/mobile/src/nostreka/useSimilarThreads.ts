@@ -27,7 +27,7 @@ export function useSimilarThreads(search: string): SimilarThreads {
       .call<{ refs: readonly SimilarRef[] }>(
         "similarThreads",
         "personal",
-        { query },
+        { query, everywhere: true },
         controller.signal,
       )
       .then(({ refs }) => {

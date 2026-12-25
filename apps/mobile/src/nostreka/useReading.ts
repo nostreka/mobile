@@ -99,7 +99,7 @@ export function useThreadSpaces() {
       const key = placementKey(environmentId, threadId);
       return unplaced.has(key) ? undefined : byId.get(placement.get(key) ?? "personal");
     },
-    // A thread that may be in a private Space by now keeps its title to itself.
+    // A thread whose Space nobody can name now keeps its title to itself.
     isPrivate: (environmentId: string, threadId: string) => {
       const key = placementKey(environmentId, threadId);
       return masked.has(key);
