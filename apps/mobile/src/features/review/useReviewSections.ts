@@ -198,7 +198,7 @@ export function useReviewSections(input: {
           : {}),
         resolve: messages,
       });
-  const threadResourceSections: ReadonlyArray<ReviewSectionItem> = useMemo(() => {
+  const threadResourceSections: ReadonlyArray<ReviewSectionItem> = (() => {
     if (!useThreadResources) return [];
     const workingTrees = threadResourceSources.filter((item) => item.rangeId === null);
     const multipleWorkingTrees = workingTrees.length > 1;
@@ -234,7 +234,7 @@ export function useReviewSections(input: {
         threadResource: { locationId: item.locationId, rangeId: item.rangeId, cwd: item.cwd },
       };
     });
-  }, [useThreadResources, threadResourceSources, input.cwd, messages]);
+  })();
   const cachedSections = useThreadResources
     ? threadResourceSections
     : [
@@ -279,13 +279,10 @@ export function useReviewSections(input: {
       : null;
   const rangeDiff = useEnvironmentQuery(rangeQuery);
   const rangeDiffData = rangeDiff.data;
-  const rangeSource = useMemo(
-    () =>
-      rangeDiffData && selectedRange
-        ? { ...rangeDiffData, kind: "commits" as const, range: selectedRange }
-        : null,
-    [rangeDiffData, selectedRange],
-  );
+  const rangeSource =
+    rangeDiffData && selectedRange
+      ? { ...rangeDiffData, kind: "commits" as const, range: selectedRange }
+      : null;
 
   const selectedThreadResource =
     cachedSections.find((section) => section.id === selectedSectionId)?.threadResource ?? null;
@@ -304,19 +301,16 @@ export function useReviewSections(input: {
       : null;
   const threadDiff = useEnvironmentQuery(threadDiffQuery);
   const threadDiffData = threadDiff.data;
-  const threadDiffSource = useMemo(
-    () =>
-      threadDiffData && selectedThreadResource && threadId !== undefined
-        ? {
-            kind: "thread-resource" as const,
-            threadId,
-            locationId: selectedThreadResource.locationId,
-            rangeId: selectedThreadResource.rangeId,
-            ...threadDiffData,
-          }
-        : null,
-    [threadDiffData, selectedThreadResource, threadId],
-  );
+  const threadDiffSource =
+    threadDiffData && selectedThreadResource && threadId !== undefined
+      ? {
+          kind: "thread-resource" as const,
+          threadId,
+          locationId: selectedThreadResource.locationId,
+          rangeId: selectedThreadResource.rangeId,
+          ...threadDiffData,
+        }
+      : null;
 
   const reviewSections = cachedSections.map((section): ReviewSectionItem => {
     if (useThreadResources) {
