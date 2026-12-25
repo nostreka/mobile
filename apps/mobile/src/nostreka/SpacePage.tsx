@@ -385,6 +385,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
                   <StartThreadField
                     home={catalog.homeEnvironmentId}
                     spaceId={spaceId}
+                    spaceName={name}
                     hasProjects={projects.length > 0}
                   />
                 ) : null}
