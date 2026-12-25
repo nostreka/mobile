@@ -1,7 +1,7 @@
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useState, type ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { Sheet } from "../components/ui/Sheet";
@@ -11,6 +11,8 @@ import {
   conflictOriginals,
   openSpaceFiles,
   parentPath,
+  type DeletedTextRow,
+  type DeletedTextsResult,
   type SpaceConflict,
   type SpaceEntry,
   type SpaceFile,
@@ -317,6 +319,133 @@ export function CompareCopies({
           onOpen={() => onOpen(original)}
         />
       ) : null}
+    </FileSheet>
+  );
+}
+
+export function DeletedTexts({
+  spaceId,
+  computerName,
+  writable,
+  onRestore,
+  onClose,
+}: {
+  spaceId: string;
+  computerName: string;
+  writable: boolean;
+  onRestore: (row: DeletedTextRow) => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  const colors = useLandscapeColors();
+  const [filter, setFilter] = useState("");
+  const [selected, setSelected] = useState<DeletedTextRow | null>(null);
+  const readList = useCallback(
+    async (signal: AbortSignal) =>
+      (await openSpaceFiles(spaceId, signal)).call<DeletedTextsResult>("deletedTexts", {}, signal),
+    [spaceId],
+  );
+  const list = useTetRead(readList, true);
+  const readSnap = useCallback(
+    async (signal: AbortSignal) =>
+      selected
+        ? (await openSpaceFiles(spaceId, signal)).call<{ text?: string; binary?: boolean }>(
+            "undoRead",
+            { path: selected.path, revisionId: selected.revisionId },
+            signal,
+          )
+        : null,
+    [spaceId, selected],
+  );
+  const snap = useTetRead(readSnap, selected !== null);
+
+  const host = list.data?.computer?.name || computerName;
+  const query = filter.trim().toLocaleLowerCase();
+  const rows = (list.data?.rows ?? []).filter((row) =>
+    row.path.toLocaleLowerCase().includes(query),
+  );
+
+  if (selected) {
+    const name = selected.path.split("/").at(-1) ?? selected.path;
+    const when = new Date(selected.deletedAt).toLocaleString(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    return (
+      <FileSheet title={name} onClose={onClose}>
+        <View style={[styles.actions, { justifyContent: "space-between", marginLeft: -8 }]}>
+          <Action label={gt`Back`} onPress={() => setSelected(null)} />
+          {writable ? <Action label={gt`Restore`} onPress={() => onRestore(selected)} /> : null}
+        </View>
+        <Text style={{ color: colors.muted, fontSize: 13 }}>
+          {`${selected.path} · ${when} · ${formatAttachmentSize(selected.size, m, locale)}`}
+        </Text>
+        {snap.status}
+        {snap.data?.binary ? (
+          <Text style={{ color: colors.muted }}>{gt`No preview available.`}</Text>
+        ) : snap.data ? (
+          <View style={[styles.card, { marginHorizontal: 0, backgroundColor: colors.quiet }]}>
+            <Text selectable style={{ color: colors.text, fontSize: 14, lineHeight: 20 }}>
+              {snap.data.text ?? ""}
+            </Text>
+          </View>
+        ) : null}
+      </FileSheet>
+    );
+  }
+
+  return (
+    <FileSheet title={gt`Deleted texts`} onClose={onClose}>
+      <Text style={{ color: colors.muted, fontSize: 13 }}>
+        {gt`Text history in Nostreka. For other files, look in the Trash on ${{ computer: host }}.`}
+      </Text>
+      <TextInput
+        accessibilityLabel={gt`Filter deleted texts`}
+        placeholder={gt`Filter deleted texts`}
+        placeholderTextColor={colors.muted}
+        value={filter}
+        onChangeText={setFilter}
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.quiet,
+            borderColor: colors.rim,
+            borderWidth: 1,
+            color: colors.text,
+          },
+        ]}
+      />
+      {list.status}
+      {list.data && rows.length === 0 ? (
+        <Text style={{ color: colors.muted }}>
+          {query ? gt`No matches.` : gt`No deleted texts.`}
+        </Text>
+      ) : null}
+      <View>
+        {rows.map((row) => {
+          const name = row.path.split("/").at(-1) ?? row.path;
+          const dir = parentPath(row.path);
+          const when = new Date(row.deletedAt).toLocaleString(locale, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          });
+          const subtitle = [dir, when, formatAttachmentSize(row.size, m, locale)]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <Row
+              key={row.revisionId}
+              title={name}
+              subtitle={subtitle}
+              onPress={() => setSelected(row)}
+            />
+          );
+        })}
+      </View>
     </FileSheet>
   );
 }
