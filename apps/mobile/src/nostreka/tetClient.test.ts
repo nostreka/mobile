@@ -1042,6 +1042,7 @@ describe("NostrekaTetClient", () => {
             { id: "open", kind: "space" },
             { id: "closed", kind: "space", archived: true },
             { id: "sealed", kind: "space", seesOthers: false, visibleToOthers: false },
+            { id: "hidden", kind: "space", seesOthers: true, visibleToOthers: false },
           ],
           assignments: spaceId ? [{ ref: thread, spaceId }] : [],
           contact: CONTACT,
@@ -1079,10 +1080,10 @@ describe("NostrekaTetClient", () => {
       expect(client.messageRules(thread)).not.toBe("refused");
     });
 
-    it("takes the person's own rules to a Space that is only kept apart", async () => {
-      const { client, session, start, tet, learn } = await placed("sealed");
+    it.each(["sealed", "hidden"])("takes the person's own rules to a %s Space", async (space) => {
+      const { client, session, start, tet, learn } = await placed(space);
       expect(client.messageRules(thread)).toBe("open");
-      expect(client.messageRules(other, "sealed")).toBe("open");
+      expect(client.messageRules(other, space)).toBe("open");
       expect(client.messageRules(other, "closed")).toBe("closed");
       const fork = client.reserveBeside(thread);
       (await tet.next()).answer(200, reserved("other"));
@@ -1099,7 +1100,7 @@ describe("NostrekaTetClient", () => {
       for (const spaceId of ["closed", "gone"]) {
         await learn(spaceId);
         expect(client.messageRules(thread)).toBe("closed");
-        await learn("sealed");
+        await learn(space);
         expect(client.messageRules(thread)).toBe("open");
       }
     });

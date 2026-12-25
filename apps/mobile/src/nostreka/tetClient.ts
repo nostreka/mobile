@@ -45,7 +45,7 @@ export interface TetSpace {
   readonly archived?: boolean;
   /** False for a Space that Tet and agents elsewhere cannot read. The person's own lists name it. */
   readonly visibleToOthers?: boolean;
-  /** False for a Space kept apart from the others. The person's own rules still apply in it. */
+  /** False for a Space where agents cannot read the others. The person's own rules still apply. */
   readonly seesOthers?: boolean;
 }
 
@@ -56,13 +56,11 @@ export const isSpace = (entry: Pick<TetSpace, "parentId">) => !entry.parentId;
 export const owningSpaceId = (entry: Pick<TetSpace, "id" | "parentId">) =>
   entry.parentId ?? entry.id;
 
-/** True for Personal, or an unarchived Space with both switches on. */
-export const isOpenSpace = (
-  space: Pick<TetSpace, "id" | "archived" | "seesOthers" | "visibleToOthers"> | undefined,
-) =>
-  space !== undefined &&
-  !space.archived &&
-  (space.id === "personal" || (space.seesOthers === true && space.visibleToOthers === true));
+/** Whether the person's own rules apply in a Space: an unarchived one, whatever its switches say. */
+export const takesOwnRules = (spaceId: string, spaces: ReadonlyArray<TetSpace>) => {
+  const space = spaces.find(({ id }) => id === spaceId);
+  return space ? !space.archived : spaceId === "personal";
+};
 
 export interface TetIntegrationAction {
   readonly id: string;
@@ -969,7 +967,8 @@ function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignm
     if (spaceId === "personal") continue;
     const space = known.get(spaceId);
     if (!space || space.archived) isolatedThreads.push(ref);
-    else if (space.seesOthers === false) isolatedThreads.push({ ...ref, ownRules: true });
+    else if (space.seesOthers === false || space.visibleToOthers === false)
+      isolatedThreads.push({ ...ref, ownRules: true });
   }
   return { helperThreads, caretakerThreads, privateThreads, isolatedThreads };
 }

@@ -18,9 +18,9 @@ import {
 } from "./guidance";
 import {
   nostrekaTetClient as tet,
-  isOpenSpace,
   isTetCallError,
   isTetConflict,
+  takesOwnRules,
   type TetContactPage,
   type TetThreadRef,
 } from "./tetClient";
@@ -179,16 +179,12 @@ export function useGuidanceCards(view: Conversation) {
         ({ ref }) => ref.threadId === threadId && ref.environmentId === environmentId,
       )
     : undefined;
-  const assignedSpace = assignment
-    ? catalog?.spaces.find((space) => space.id === assignment.spaceId)
-    : undefined;
   const allowed =
     grant !== "none" &&
     threadId &&
     catalog &&
     (work
-      ? assignment !== undefined &&
-        (assignedSpace ? isOpenSpace(assignedSpace) : assignment.spaceId === "personal")
+      ? assignment !== undefined && takesOwnRules(assignment.spaceId, catalog.spaces)
       : targetThreadId === threadId);
   const online = allowed && grant === "online" && catalog.available && (work || view.live);
   const key = allowed
