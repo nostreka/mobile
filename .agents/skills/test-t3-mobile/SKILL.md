@@ -42,16 +42,28 @@ otherwise here (5-15 minutes, logged to the file it names). The device id may be
 prints one JSON line; on failure it names the next command. Mobile verification
 includes that step unless the user prohibits it.
 
-For a device you opened in an agent-device session elsewhere (a device pool,
-cloud, or remote host), run `vp run mobile:install <ios|android> --session <s>
---config <file>` from the directory you opened the session in, passing the
-`--config` file from `device_open`'s `targetArgs`. Without it, a device pool's
-gateway refuses the install, wrongly saying agent-device is too old. It installs
-the cached build into that session (`--abi arm64-v8a` for an ARM Android device;
-pool Android emulators are x86_64, the default; `--metro <url>` also opens it
-against Metro). Without a cached build for this checkout it builds first, which can
-outlast the lease, so run `vp run mobile:install <ios|android> --prepare` (with
-the same `--abi`) before you open the device.
+For a device you opened through `device_open` (a remote host, device pool, or
+cloud), pass its bound `agent-device` command:
+
+```bash
+vp run mobile:install <ios|android> --agent-device "$agent_device_command" \
+  [--metro <url>] [--abi arm64-v8a]
+```
+
+`device_open` boots the device without starting an app session, so the bound
+launcher supplies the explicit device selector (`--platform`, `--udid`/`--serial`,
+`--config`, `--session`) that `agent-device install` needs on a fresh device. If
+you invoke without `--agent-device`, pass the device ID alongside `--session`
+and `--config`: `vp run mobile:install <ios|android> <device-id> --session <s>
+--config <file>` from the directory you opened the session in. Without
+`--config`, a device pool's gateway refuses the install, wrongly saying
+agent-device is too old. It installs the cached build into that target
+(`--abi arm64-v8a` for an ARM Android device; pool Android emulators are x86_64,
+the default; `--metro <url>` also opens it against Metro). Without a cached
+build for this checkout it builds first (or fails fast if this machine lacks the
+platform SDK), which can outlast a lease, so run
+`vp run mobile:install <ios|android> --prepare` (with the same `--abi`) before
+you open the device.
 
 For the Nitro UI client (`apps/mobile-nitro`), add `--app nitro` to the same
 commands instead of building it with Xcode or Gradle. It installs
@@ -61,12 +73,22 @@ arguments: `-NitroUIDevServerURL <url>` on iOS, `--es NitroUIDevServerURL <url>`
 on Android (`--metro <url>` does this for a session).
 
 Start `vp run dev:client` from `apps/mobile`, or reuse a healthy Metro belonging
-to this checkout. Open its printed development-client URL with AgentDevice
-`open com.nostreka.ai.dev <url>` and all returned target arguments.
-The device must be able to reach both Metro and the isolated backend.
-Append `&disableAutoLaunch=1&disableFab=1` to the development-client URL query
-when developer chrome would obscure screenshots or taps; the SDK 58 dev client
-applies these preferences before the app loads.
+to this checkout (on a remote host, set `REACT_NATIVE_PACKAGER_HOSTNAME` to a
+host address reachable from the device, such as this machine's Tailscale IP).
+Pass `--metro http://<host>:<port>` to `vp run mobile:install`, or open the dev
+client directly with the bound launcher:
+
+```bash
+"$agent_device_command" open com.nostreka.ai.dev --relaunch \
+  --metro-host <host> --metro-port <port> \
+  --launch-url "nostreka-dev://expo-development-client/?url=http%3A%2F%2F<host>%3A<port>&disableOnboarding=1&disableFab=1&disableAutoLaunch=1"
+```
+
+Using `--launch-url` instead of a positional URL lets `agent-device` accept
+iOS's "Open in 'Nostreka Dev'?" confirmation prompt automatically on a fresh
+simulator, and the SDK 58 dev-client query flags keep developer chrome out of
+screenshots and taps. The device must be able to reach both Metro and the
+isolated backend.
 
 ## Pair and verify
 

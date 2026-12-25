@@ -1194,6 +1194,7 @@ export const resolveArtifact = Effect.fn("nativeClient.resolveArtifact")(functio
         `  - Or build it on a machine that may: ${app.install} ${platform} --prepare${abi ? ` --abi ${abi}` : ""}`,
       ].join("\n"),
     });
+  yield* checkLocalBuildPrerequisites(platform, abi, key);
   const log = yield* BuildLog;
   yield* Console.error(
     `No cached client for ${key}. Building it here once for every machine (5-15 min)${log ? `. Log: ${log}` : ""}`,
@@ -1304,52 +1305,161 @@ const reportTelemetry = Effect.fn("nativeClient.reportTelemetry")(
   (effect) => effect.pipe(Effect.timeout("5 seconds"), Effect.ignore),
 );
 
+export const checkLocalBuildPrerequisites = Effect.fn("nativeClient.checkLocalBuildPrerequisites")(
+  function* (platform: NativePlatform, abi: string | null, key: string) {
+    const app = yield* ClientApp;
+    if (platform === "android") {
+      const sdk = yield* androidSdk;
+      if (!sdk)
+        return yield* new NativeClientError({
+          message: [
+            `No cached Android client for ${key}, and Android SDK was not found on this machine.`,
+            "Install Android SDK (or set ANDROID_HOME / ANDROID_SDK_ROOT), or prepare the client on a machine that has it:",
+            `  ${app.install} android --prepare${abi ? ` --abi ${abi}` : ""}`,
+          ].join("\n"),
+        });
+      return;
+    }
+    if (app.name === "nitro" && !(yield* hasXcode))
+      return yield* new NativeClientError({
+        message: "The Nitro iOS client builds with Xcode 27 on an Apple silicon Mac.",
+      });
+  },
+);
+
+/** Build explicit agent-device selector arguments so fresh devices work without an active app session. */
+export function buildAgentDeviceTargetArgs(options: {
+  readonly platform: NativePlatform;
+  readonly device?: string;
+  readonly session?: string;
+  readonly config?: string;
+}): ReadonlyArray<string> {
+  const deviceFlag = options.platform === "ios" ? "--udid" : "--serial";
+  return [
+    "--platform",
+    options.platform,
+    ...(options.device ? [deviceFlag, options.device] : []),
+    ...(options.session ? ["--session", options.session] : []),
+    ...(options.config ? ["--config", options.config] : []),
+  ];
+}
+
+export const buildAgentDeviceOpenArgs = Effect.fn("nativeClient.buildAgentDeviceOpenArgs")(
+  function* (options: {
+    readonly app: ClientApp["name"];
+    readonly platform: NativePlatform;
+    readonly bundleId: string;
+    readonly metro: string;
+  }) {
+    const parsed = URL.parse(options.metro);
+    if (!parsed)
+      return yield* new NativeClientError({
+        message: `Invalid --metro URL "${options.metro}". Expected http://<host>:<port>.`,
+      });
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+      return yield* new NativeClientError({
+        message: `Invalid --metro URL "${options.metro}". Expected http:// or https://.`,
+      });
+    if (options.app === "nitro") {
+      // Nitro's dev launcher reads its server from a launch argument, not a link.
+      const server =
+        options.platform === "ios"
+          ? ["-NitroUIDevServerURL", options.metro]
+          : ["--es", "NitroUIDevServerURL", options.metro];
+      return [
+        "open",
+        options.bundleId,
+        "--relaunch",
+        ...server.flatMap((argument) => ["--launch-args", argument]),
+      ];
+    }
+    const port = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
+    const launchUrl = `nostreka-dev://expo-development-client/?url=${encodeURIComponent(options.metro)}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`;
+    // --launch-url lets agent-device accept iOS's "Open in" prompt on a fresh simulator.
+    return [
+      "open",
+      options.bundleId,
+      "--relaunch",
+      "--metro-host",
+      parsed.hostname,
+      "--metro-port",
+      port,
+      "--launch-url",
+      launchUrl,
+    ];
+  },
+);
+
 /**
- * Install into an agent-device session the caller already opened (a device pool, a cloud
- * provider, or a local device). A cache miss resolves like a local device (Blacksmith, then a
- * build here unless remote-only): the device only runs the client.
+ * Install into an agent-device target (bound device_open launcher, device pool, cloud provider,
+ * or remote host). A cache miss resolves like a local device (Blacksmith, then a build here unless
+ * remote-only or missing local build prerequisites): the device only runs the client.
  */
 const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function* (
   home: string,
   platform: NativePlatform,
-  session: string,
+  device: string | undefined,
+  session: string | undefined,
   abi: string,
   metro: string | undefined,
   config: string | undefined,
+  agentDeviceCommand: string | undefined,
 ) {
   const started = yield* Clock.currentTimeMillis;
+  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const node = yield* HostProcess.ExecutablePath;
-  const agentDevice = path.join(
+  const app = yield* ClientApp;
+  const bundleId = app.bundleId[platform];
+  const openArgs = metro
+    ? yield* buildAgentDeviceOpenArgs({ app: app.name, platform, bundleId, metro })
+    : null;
+  if (agentDeviceCommand && !(yield* fs.exists(agentDeviceCommand)))
+    return yield* new NativeClientError({
+      message: `agent-device command not found: ${agentDeviceCommand}. Call device_open again for a fresh launcher.`,
+    });
+  if (config && !(yield* fs.exists(config)))
+    return yield* new NativeClientError({
+      message: `agent-device config not found: ${config}. Call device_open again for a fresh target.`,
+    });
+  const repoAgentDevice = path.join(
     (yield* roots).repo,
     "scripts/node_modules/agent-device/bin/agent-device.mjs",
   );
   // agent-device scopes session ownership to the workspace (working directory) it runs in.
   const workspace = yield* HostProcess.WorkingDirectory;
-  // A session behind a gateway (a device pool) is reachable only with the config that opened it.
-  const target = ["--session", session, ...(config ? ["--config", config] : [])];
+  const target = buildAgentDeviceTargetArgs({
+    platform,
+    ...(device ? { device } : {}),
+    ...(session ? { session } : {}),
+    ...(config ? { config } : {}),
+  });
   // Daemon variables in the shell (a device-pool login) override the config and authenticate
   // as someone who does not hold this lease; T3 Code's own launcher drops them the same way.
-  const agentDeviceEnvironment = config
-    ? ["AGENT_DEVICE_DAEMON_BASE_URL", "AGENT_DEVICE_DAEMON_AUTH_TOKEN", "AGENT_DEVICE_CONFIG"]
-    : [];
+  const agentDeviceEnvironment =
+    config || agentDeviceCommand
+      ? ["AGENT_DEVICE_DAEMON_BASE_URL", "AGENT_DEVICE_DAEMON_AUTH_TOKEN", "AGENT_DEVICE_CONFIG"]
+      : [];
+  const runAgentDevice = (args: ReadonlyArray<string>) =>
+    agentDeviceCommand
+      ? command(agentDeviceCommand, [...args, ...target], true, workspace, agentDeviceEnvironment)
+      : command(
+          node,
+          [repoAgentDevice, ...args, ...target],
+          true,
+          workspace,
+          agentDeviceEnvironment,
+        );
   const deviceAbi = platform === "android" ? abi : null;
   const current = yield* fingerprint(platform);
-  const app = yield* ClientApp;
   const task = telemetryTask(app, platform, deviceAbi);
-  const bundleId = app.bundleId[platform];
   const key = clientKey(app, platform, deviceAbi, current);
+  const targetLabel = session ?? device ?? "agent-device";
   const source = yield* sharedSource(home, key);
   // The session's host downloads the client itself; uploading a 166 MB APK through a
   // gateway from here takes minutes and can outlast the remote install timeout.
   const downloadOnDevice = source
-    ? command(
-        node,
-        [agentDevice, "install-from-source", source.url, "--header", source.header, ...target],
-        true,
-        workspace,
-        agentDeviceEnvironment,
-      ).pipe(
+    ? runAgentDevice(["install-from-source", source.url, "--header", source.header]).pipe(
         Effect.as(true),
         Effect.catch((error) =>
           Console.error(`The device could not download ${key} (${describe(error)}).`).pipe(
@@ -1365,39 +1475,13 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
     );
     // A build just shared the client, so the device can fetch it now too.
     if (local.source === "build" && (yield* downloadOnDevice)) return local;
-    yield* Console.error(`Installing into agent-device session ${session}...`);
-    yield* command(
-      node,
-      [agentDevice, "install", bundleId, local.file, ...target],
-      true,
-      workspace,
-      agentDeviceEnvironment,
-    );
+    yield* Console.error(`Installing into agent-device target ${targetLabel}...`);
+    yield* runAgentDevice(["install", bundleId, local.file]);
     return local;
   });
   const artifact = fetched ? { source: "remote" as const, buildMs: 0 } : yield* installLocal;
-  if (metro) {
-    const url = encodeURIComponent(metro);
-    // Nitro's dev launcher reads its server from a launch argument, not a link.
-    const server =
-      platform === "ios" ? ["-NitroUIDevServerURL", metro] : ["--es", "NitroUIDevServerURL", metro];
-    yield* command(
-      node,
-      [
-        agentDevice,
-        "open",
-        bundleId,
-        ...(app.name === "nitro"
-          ? ["--relaunch", ...server.flatMap((argument) => ["--launch-args", argument])]
-          : [
-              `nostreka-dev://expo-development-client/?url=${url}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`,
-            ]),
-        ...target,
-      ],
-      true,
-      workspace,
-      agentDeviceEnvironment,
-    );
+  if (openArgs) {
+    yield* runAgentDevice(openArgs);
   }
   yield* reportTelemetry(
     home,
@@ -1407,14 +1491,15 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
   );
   const seconds = Math.round(((yield* Clock.currentTimeMillis) - started) / 1000);
   yield* Console.error(
-    `Installed into session ${session} in ${seconds}s (${artifact.source}).${metro ? "" : " Open it with Metro: --metro http://<this-machine>:8081."}`,
+    `Installed into ${targetLabel} in ${seconds}s (${artifact.source}).${metro ? "" : " Open it with Metro: --metro http://<this-machine>:8081."}`,
   );
   yield* Console.log(
     yield* encodeOutput({
       status: "installed",
       source: artifact.source,
       fingerprint: current,
-      session,
+      ...(session ? { session } : {}),
+      ...(device ? { device } : {}),
       seconds,
     }),
   );
@@ -1426,9 +1511,15 @@ const main = Command.make(
     mode: Argument.Literals("mode", ["check", "ensure"]),
     platform: Argument.Literals("platform", ["ios", "android"]),
     device: Argument.String("device").pipe(Argument.optional),
+    agentDevice: Flag.String("agent-device").pipe(
+      Flag.withDescription(
+        "Install through this agent-device command (such as the bound launcher device_open returns) instead of a local device.",
+      ),
+      Flag.optional,
+    ),
     session: Flag.String("session").pipe(
       Flag.withDescription(
-        "Install into this already-open agent-device session (a device pool, cloud, or remote host) instead of a local device.",
+        "Install into this agent-device session (a device pool, cloud, or remote host) instead of a local device.",
       ),
       Flag.optional,
     ),
@@ -1437,7 +1528,9 @@ const main = Command.make(
       Flag.withDefault("x86_64" as const),
     ),
     metro: Flag.String("metro").pipe(
-      Flag.withDescription("With --session, open the dev client against this Metro URL."),
+      Flag.withDescription(
+        "With --agent-device or --session, open the dev client against this Metro URL.",
+      ),
       Flag.optional,
     ),
     config: Flag.String("config").pipe(
@@ -1467,6 +1560,7 @@ const main = Command.make(
     mode,
     platform,
     device: requested,
+    agentDevice,
     session,
     abi: sessionAbi,
     metro,
@@ -1476,9 +1570,15 @@ const main = Command.make(
   }) {
     const started = yield* Clock.currentTimeMillis;
     if (prepare) {
-      if (mode !== "ensure" || Option.isSome(requested) || Option.isSome(session))
+      if (
+        mode !== "ensure" ||
+        Option.isSome(requested) ||
+        Option.isSome(session) ||
+        Option.isSome(agentDevice)
+      )
         return yield* new NativeClientError({
-          message: "--prepare needs no device; use it with ensure and no device id or --session.",
+          message:
+            "--prepare needs no device; use it with ensure and no device id, --session, or --agent-device.",
         });
       const environment = yield* HostProcess.Environment;
       const home = environment.HOME ?? environment.USERPROFILE;
@@ -1502,11 +1602,11 @@ const main = Command.make(
         yield* encodeOutput({ status: "ready", source: artifact.source, fingerprint: current }),
       );
     }
-    if (Option.isSome(session)) {
-      if (mode !== "ensure" || Option.isSome(requested))
+    if (Option.isSome(session) || Option.isSome(agentDevice)) {
+      if (mode !== "ensure")
         return yield* new NativeClientError({
           message:
-            "--session installs into an agent-device session; use it with ensure and no device id.",
+            "--agent-device and --session install into an agent-device target; use them with ensure.",
         });
       const environment = yield* HostProcess.Environment;
       const home = environment.HOME ?? environment.USERPROFILE;
@@ -1515,10 +1615,12 @@ const main = Command.make(
       return yield* installIntoSession(
         home,
         platform,
-        session.value,
+        Option.getOrUndefined(requested),
+        Option.getOrUndefined(session),
         sessionAbi,
         Option.getOrUndefined(metro),
         Option.getOrUndefined(config),
+        Option.getOrUndefined(agentDevice),
       );
     }
     const target = yield* resolveDevice(platform, Option.getOrUndefined(requested));
