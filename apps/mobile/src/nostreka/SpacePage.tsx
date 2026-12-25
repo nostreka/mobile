@@ -382,7 +382,11 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
             header={
               <View style={{ paddingHorizontal: 12 }}>
                 {catalog ? (
-                  <StartThreadField home={catalog.homeEnvironmentId} spaceId={spaceId} />
+                  <StartThreadField
+                    home={catalog.homeEnvironmentId}
+                    spaceId={spaceId}
+                    hasProjects={projects.length > 0}
+                  />
                 ) : null}
               </View>
             }

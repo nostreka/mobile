@@ -8,12 +8,17 @@ import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
+import { appAtomRegistry } from "../state/atom-registry";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { spaceFieldDraftKey } from "../state/new-task-draft-key";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
-import { composerDraftsLoadedAtom, useComposerDraft } from "../state/use-composer-drafts";
+import {
+  composerDraftsLoadedAtom,
+  getComposerDraftSnapshot,
+  useComposerDraft,
+} from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import { draftDestination } from "./shell";
 import { startingDraftsAtom, writeDraftText } from "./startingDrafts";
@@ -24,7 +29,15 @@ import { useOpenFromPage } from "./useOpenFromPage";
 import { useReading } from "./useReading";
 
 /** Starts a thread in this Space at once, on the computer that started the last one. */
-export function StartThreadField({ home, spaceId }: { home: string; spaceId: string }) {
+export function StartThreadField({
+  home,
+  spaceId,
+  hasProjects,
+}: {
+  home: string;
+  spaceId: string;
+  hasProjects: boolean;
+}) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
@@ -82,7 +95,16 @@ export function StartThreadField({ home, spaceId }: { home: string; spaceId: str
     Keyboard.dismiss();
     open({ name: "Thread", params: { environmentId, threadId: started.threadId } });
   };
-  const label = gt`Start a thread in this Space`;
+  const ask = (question: string) => {
+    if (!loaded || problem || !environmentId || !model || !mode) return;
+    if (appAtomRegistry.get(startingDraftsAtom).has(draftKey)) return;
+    if (getComposerDraftSnapshot(draftKey).text !== "") return;
+    writeDraftText(draftKey, question);
+    void start();
+  };
+  const label = gt`Ask, decide or hand something over`;
+  const statusQuestion = gt`How do things stand?`;
+  const showStatusQuestion = loaded && hasProjects && !sending && draft.text === "" && !problem;
   const disabled = !loaded || sending || !written || problem !== null;
   return (
     <View style={{ gap: 6 }}>
@@ -160,6 +182,27 @@ export function StartThreadField({ home, spaceId }: { home: string; spaceId: str
         >
           {sending ? gt`Starting…` : problem}
         </Text>
+      ) : showStatusQuestion ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => ask(statusQuestion)}
+          style={({ pressed }) => ({
+            alignSelf: "flex-start",
+            minHeight: 44,
+            maxWidth: "100%",
+            justifyContent: "center",
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: colors.rim,
+            backgroundColor: pressed ? colors.surface : colors.quiet,
+          })}
+        >
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: "600" }}>
+            {statusQuestion}
+          </Text>
+        </Pressable>
       ) : null}
     </View>
   );
