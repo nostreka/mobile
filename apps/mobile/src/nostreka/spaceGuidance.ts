@@ -5,7 +5,8 @@ import { msg } from "gt-react-native";
 import { nostrekaTetClient } from "./tetClient";
 
 /**
- * Leaves the person's own rules out of a message to a Space kept apart, as the desktop does.
+ * Leaves the person's own rules out of a message to an archived or unknown Space, as the desktop
+ * does. A Space that is only kept apart from the others still gets them.
  * `thread` is the one the home places in a Space, as `placedThread` finds it.
  * Decided when the message leaves, since the thread can move while it waits in the outbox.
  */
@@ -19,7 +20,7 @@ export function withSpaceGuidance(
   return { version: 1, records: [], ...context, excludePersonalGuidance: true };
 }
 
-/** Why a thread takes no messages any more: Tet had it in a closed Space, and its access ended. */
+/** Why a thread takes no messages any more: Tet had it in an isolated Space, and its access ended. */
 export const NO_TET_ACCESS = msg(
   "This device no longer has access to Tet, which keeps this thread in its Space. Add access to write here.",
 );

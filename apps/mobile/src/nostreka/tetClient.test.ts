@@ -797,7 +797,11 @@ describe("NostrekaTetClient", () => {
     ]);
     expect(client.getSnapshot()).toMatchObject({
       privateThreads: [ref("unknown")],
-      isolatedThreads: [ref("masked"), ref("caretaker-secret"), ref("unknown")],
+      isolatedThreads: [
+        { ...ref("masked"), ownRules: true },
+        { ...ref("caretaker-secret"), ownRules: true },
+        ref("unknown"),
+      ],
     });
     // A list leaves the helper out, and its card can still open it.
     expect(canOpenWorkThread(client.getSnapshot(), "work", "private")).toBe(true);
@@ -859,7 +863,7 @@ describe("NostrekaTetClient", () => {
     expect(await reserved).toBe("fresh");
     expect(client.getSnapshot()).toMatchObject({
       privateThreads: [],
-      isolatedThreads: [ref("fresh")],
+      isolatedThreads: [{ ...ref("fresh"), ownRules: true }],
     });
   });
 
@@ -885,7 +889,7 @@ describe("NostrekaTetClient", () => {
       },
     });
     await learned;
-    expect(client.messageRules(fresh, "secret")).toBe("closed");
+    expect(client.messageRules(fresh, "secret")).toBe("open");
     expect(client.messageRules(fresh, "other")).toBe("refused");
 
     const reserved = client.reserveThread("work", "secret");
@@ -1000,7 +1004,7 @@ describe("NostrekaTetClient", () => {
     call.answer(200, { value: { source: "seszat", ...ref("fork") } });
     expect(await fork).toBe("fork");
     // Its first message can leave before the home lists it.
-    expect(client.getSnapshot().isolatedThreads).toContainEqual(ref("fork"));
+    expect(client.getSnapshot().isolatedThreads).toContainEqual({ ...ref("fork"), ownRules: true });
 
     const refused = client.reserveBeside(ref("private"));
     (await tet.next()).answer(503, { error: "Offline." });
@@ -1036,7 +1040,8 @@ describe("NostrekaTetClient", () => {
           spaces: [
             { id: "personal" },
             { id: "open", kind: "space" },
-            { id: "closed", kind: "space", seesOthers: false },
+            { id: "closed", kind: "space", archived: true },
+            { id: "sealed", kind: "space", seesOthers: false, visibleToOthers: false },
           ],
           assignments: spaceId ? [{ ref: thread, spaceId }] : [],
           contact: CONTACT,
@@ -1072,6 +1077,45 @@ describe("NostrekaTetClient", () => {
       // The home is back, and its word counts again.
       session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, online: false } });
       expect(client.messageRules(thread)).not.toBe("refused");
+    });
+
+    it("takes the person's own rules to a Space that is only kept apart", async () => {
+      const { client, session, start, tet, learn } = await placed("sealed");
+      expect(client.messageRules(thread)).toBe("open");
+      expect(client.messageRules(other, "sealed")).toBe("open");
+      expect(client.messageRules(other, "closed")).toBe("closed");
+      const fork = client.reserveBeside(thread);
+      (await tet.next()).answer(200, reserved("other"));
+      await fork;
+      expect(client.messageRules(other)).toBe("open");
+      // Before the home answers again, after a restart and after a new sign-in.
+      expect((await start()).messageRules(thread)).toBe("open");
+      session.emit({ phase: "signed-out", tetGrant: null });
+      expect(client.messageRules(thread)).toBe("refused");
+      await expect(client.reserveBeside(thread)).rejects.toThrow("Access ended.");
+      session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, online: false } });
+      expect(client.messageRules(thread)).toBe("open");
+      // Archiving the Space or losing its name leaves them out again.
+      for (const spaceId of ["closed", "gone"]) {
+        await learn(spaceId);
+        expect(client.messageRules(thread)).toBe("closed");
+        await learn("sealed");
+        expect(client.messageRules(thread)).toBe("open");
+      }
+    });
+
+    it("leaves the rules out by a saved copy that does not say why a thread is isolated", async () => {
+      const saved = { version: 1, threads: [], helpers: [], private: [], isolated: [thread] };
+      const tet = makeTetOnlyRouter();
+      const client = new NostrekaTetClient({
+        router: tet.router,
+        session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+        storage: makeMemoryStorage({ ...saved, closed: { athena: [thread] } }).store,
+        draftStorage: makeMemoryStorage().store,
+      });
+      client.start();
+      await client.threadsLoaded();
+      expect(client.messageRules(thread)).toBe("closed");
     });
 
     it("keeps a closed thread closed after signing in again, until the home has spoken", async () => {

@@ -45,7 +45,7 @@ export interface TetSpace {
   readonly archived?: boolean;
   /** False for a Space that Tet and agents elsewhere cannot read. The person's own lists name it. */
   readonly visibleToOthers?: boolean;
-  /** False for a Space kept apart, where the person's own rules stay out of new messages. */
+  /** False for a Space kept apart from the others. The person's own rules still apply in it. */
   readonly seesOthers?: boolean;
 }
 
@@ -385,6 +385,12 @@ export interface TetContactState {
   readonly workReady: boolean;
 }
 
+/** A thread that takes no messages once access to Tet ends. */
+export interface IsolatedThread extends TetThreadRef {
+  /** The person's own rules apply: its Space is only kept apart, not archived or unknown. */
+  readonly ownRules?: true;
+}
+
 export interface NostrekaTetSnapshot {
   /** The Tet grant from the Connect session. Tet never travels over a host grant. */
   readonly grant: "none" | "offline" | "online";
@@ -408,8 +414,8 @@ export interface NostrekaTetSnapshot {
   readonly privateThreads: ReadonlyArray<TetThreadRef>;
   /** Threads that left their Space, until a newer catalog places them. Private and closed so far. */
   readonly unplacedThreads: ReadonlyArray<TetThreadRef>;
-  /** Threads whose messages leave the person's own rules out; saved for sending without Tet. */
-  readonly isolatedThreads: ReadonlyArray<TetThreadRef>;
+  /** Threads of isolated, archived or unknown Spaces; saved for when Tet cannot be asked. */
+  readonly isolatedThreads: ReadonlyArray<IsolatedThread>;
   readonly contact: TetContactState;
 }
 
@@ -876,6 +882,15 @@ function threadRefs(value: unknown): ReadonlyArray<TetThreadRef> {
   });
 }
 
+function isolatedRefs(value: unknown): ReadonlyArray<IsolatedThread> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const ref = threadRef(entry);
+    if (ref === null) return [];
+    return [(entry as IsolatedThread).ownRules === true ? { ...ref, ownRules: true } : ref];
+  });
+}
+
 function storedThreads(value: unknown) {
   if (typeof value !== "object" || value === null) return null;
   const {
@@ -893,18 +908,20 @@ function storedThreads(value: unknown) {
     helperThreads: threadRefs(helpers),
     caretakerThreads: threadRefs(caretaker),
     privateThreads: threadRefs(hidden),
-    isolatedThreads: threadRefs(isolated),
+    isolatedThreads: isolatedRefs(isolated),
   };
 }
 
-/** Closed threads by home. A copy from before they were kept by home belongs to no known one. */
+/** Isolated threads by home. A copy from before they were kept by home belongs to no known one. */
 function storedClosedThreads(
   value: unknown,
-): Readonly<Record<string, ReadonlyArray<TetThreadRef>>> {
+): Readonly<Record<string, ReadonlyArray<IsolatedThread>>> {
   const { closed, isolated } = (value ?? {}) as Record<string, unknown>;
   if (typeof closed !== "object" || closed === null)
-    return Array.isArray(isolated) ? { [UNKNOWN_HOME]: threadRefs(isolated) } : {};
-  return Object.fromEntries(Object.entries(closed).map(([home, refs]) => [home, threadRefs(refs)]));
+    return Array.isArray(isolated) ? { [UNKNOWN_HOME]: isolatedRefs(isolated) } : {};
+  return Object.fromEntries(
+    Object.entries(closed).map(([home, refs]) => [home, isolatedRefs(refs)]),
+  );
 }
 
 function storedPage(value: unknown) {
@@ -935,14 +952,11 @@ interface NewerPlace {
 }
 
 function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignments" | "spaces">) {
-  const known = new Set(spaces.map((s) => s.id));
-  const shared = new Set(
-    spaces.flatMap((s) => (s.archived || s.seesOthers === false ? [] : [s.id])),
-  );
+  const known = new Map(spaces.map((s) => [s.id, s]));
   const helperThreads: TetThreadRef[] = [];
   const caretakerThreads: TetThreadRef[] = [];
   const privateThreads: TetThreadRef[] = [];
-  const isolatedThreads: TetThreadRef[] = [];
+  const isolatedThreads: IsolatedThread[] = [];
   for (const { ref, spaceId, helper, hiddenHelper } of assignments) {
     const isPrivate = spaceId !== "personal" && !known.has(spaceId);
     if (hiddenHelper || helper?.added === false) {
@@ -952,15 +966,20 @@ function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignm
         if (isPrivate) privateThreads.push(ref);
       }
     } else if (isPrivate) privateThreads.push(ref);
-    if (spaceId !== "personal" && !shared.has(spaceId)) isolatedThreads.push(ref);
+    if (spaceId === "personal") continue;
+    const space = known.get(spaceId);
+    if (!space || space.archived) isolatedThreads.push(ref);
+    else if (space.seesOthers === false) isolatedThreads.push({ ...ref, ownRules: true });
   }
   return { helperThreads, caretakerThreads, privateThreads, isolatedThreads };
 }
 
 const isSameThread = (left: TetThreadRef, right: TetThreadRef) =>
   left.environmentId === right.environmentId && left.threadId === right.threadId;
-const sameThreads = (left: ReadonlyArray<TetThreadRef>, right: ReadonlyArray<TetThreadRef>) =>
-  left.length === right.length && left.every((ref, index) => isSameThread(ref, right[index]!));
+const isSameIsolated = (left: IsolatedThread, right: IsolatedThread) =>
+  isSameThread(left, right) && left.ownRules === right.ownRules;
+const sameThreads = (left: ReadonlyArray<IsolatedThread>, right: ReadonlyArray<IsolatedThread>) =>
+  left.length === right.length && left.every((ref, index) => isSameIsolated(ref, right[index]!));
 
 /** For render: filter with the snapshot's `contactThreads`, not the client singleton. */
 export function isTetContactThreadIn(
@@ -1117,8 +1136,8 @@ export class NostrekaTetClient {
   /** Where the last catalog, or the copy saved from it, put each thread. */
   #places: ThreadPlaces = NO_PLACES;
   #newerPlaces: ReadonlyArray<NewerPlace> = [];
-  /** By home, the threads it last had in a closed Space. IDs only, so they outlast a sign-out. */
-  #closedThreads: Readonly<Record<string, ReadonlyArray<TetThreadRef>>> = {};
+  /** By home, its last `isolatedThreads`. They name no Space, so they outlast a sign-out. */
+  #closedThreads: Readonly<Record<string, ReadonlyArray<IsolatedThread>>> = {};
   /** Whether this phone lost its access to Tet, or never had any. Not while it only reconnects. */
   #accessEnded = false;
   #placesKnown = false;
@@ -1182,27 +1201,28 @@ export class NostrekaTetClient {
   }
 
   /**
-   * Whether a thread's message may leave now, and with which rules. "closed" leaves the person's own
-   * out. A home that is only offline keeps its last word; without any, what one had in a closed Space
-   * is refused. `meant` is a new thread's Space, which must still be there.
+   * Whether a thread's message may leave now, and with which rules. "closed", for an archived or
+   * unknown Space, leaves the person's own out. A home that is only offline keeps its last word. Once
+   * access ends, every isolated thread is refused. `meant` is a new thread's Space, which must still
+   * be there.
    */
   messageRules(
     thread: TetThreadRef,
     meant = "personal",
   ): "refused" | "waiting" | "closed" | "open" {
     const { catalog, isolatedThreads } = this.getSnapshot();
-    const isIn = (threads: ReadonlyArray<TetThreadRef>) =>
-      isTetContactThreadIn(threads, thread.environmentId, thread.threadId);
-    const remembered = Object.values(this.#closedThreads).some(isIn);
-    const closed = isIn(isolatedThreads) || (remembered && !this.#homeHasSpoken());
-    if (this.#accessEnded && (closed || remembered)) return "refused";
+    const isThread = (ref: IsolatedThread) => isSameThread(ref, thread);
+    const remembered = Object.values(this.#closedThreads).flat().filter(isThread);
+    const isolated = isolatedThreads.filter(isThread);
+    if (this.#accessEnded && (isolated.length || remembered.length)) return "refused";
     if (meant !== "personal") {
       if (!catalog) return this.#accessEnded ? "refused" : "waiting";
       const space = catalog.spaces.find(({ id }) => id === meant);
       if (!space) return "refused";
-      if (space.archived || space.seesOthers === false) return "closed";
+      if (space.archived) return "closed";
     }
-    return closed ? "closed" : "open";
+    const places = this.#homeHasSpoken() ? isolated : [...isolated, ...remembered];
+    return places.some(({ ownRules }) => !ownRules) ? "closed" : "open";
   }
 
   /**
@@ -1253,7 +1273,7 @@ export class NostrekaTetClient {
 
   /** A thread's Space by the last word of the home, or null while only the home could tell. */
   #lastSpace(thread: TetThreadRef) {
-    // Without access there are no Spaces, and what was in a closed one is refused before this.
+    // Without access there are no Spaces, and what was in an isolated one is refused before this.
     if (this.#accessEnded) return "personal";
     const newer = this.#newerPlaces.find(({ ref }) => isSameThread(ref, thread));
     if (newer) return newer.spaceId;
@@ -2285,9 +2305,9 @@ export class NostrekaTetClient {
   }
 
   /** Adds to what a home last said, which stands until its next catalog. */
-  #rememberClosed(home: string, threads: ReadonlyArray<TetThreadRef>) {
+  #rememberClosed(home: string, threads: ReadonlyArray<IsolatedThread>) {
     const before = this.#closedThreads[home] ?? [];
-    const added = threads.filter((ref) => !before.some((at) => isSameThread(at, ref)));
+    const added = threads.filter((ref) => !before.some((at) => isSameIsolated(at, ref)));
     if (added.length)
       this.#closedThreads = { ...this.#closedThreads, [home]: [...before, ...added] };
   }
