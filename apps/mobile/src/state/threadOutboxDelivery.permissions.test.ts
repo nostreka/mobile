@@ -67,7 +67,7 @@ const state = vi.hoisted(() => ({
   config: {
     shellThreadFamilies: false,
     providers: [{ instanceId: "codex", driver: "codex", models: [] }],
-    environment: { capabilities: {} },
+    environment: { capabilities: {} as { fileAttachments?: { maxUploadBytes: number } } },
   },
 }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
@@ -148,7 +148,13 @@ vi.mock("./orchestration", async () => {
     },
   };
 });
-vi.mock("../lib/modelOptions", () => ({ isModelSelectionUnavailable: state.modelUnavailable }));
+vi.mock("../lib/modelOptions", () => ({
+  isModelSelectionUnavailable: state.modelUnavailable,
+  describeUnavailableModelSelection: () => ({
+    title: "Model unavailable",
+    detail: "Choose another model.",
+  }),
+}));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("../lib/attachmentUpload", () => ({ prepareTurnAttachments: state.prepare }));
 vi.mock("./composer-attachment-uploads", () => ({ uploadComposerAttachmentShared: vi.fn() }));
@@ -291,6 +297,7 @@ beforeEach(() => {
   setOperateGrant("secondary", false);
   state.draftText = "Keep this draft separate";
   state.config.shellThreadFamilies = false;
+  state.config.environment.capabilities = {};
   state.knownThreads = {};
   state.onWrite = undefined;
   vi.mocked(updateComposerDraftSettings).mockClear();
@@ -864,6 +871,84 @@ describe("queued task launches", () => {
     expect(state.draftText).toBe("Keep this draft separate\nEdited idea");
     expect(state.start).toHaveBeenCalledOnce();
     expect(remaining()).toEqual([]);
+  });
+
+  it.each([
+    [
+      "the model becomes unavailable",
+      () => {
+        state.modelUnavailable.mockReturnValue(true);
+        return queuedTask();
+      },
+    ],
+    [
+      "file attachments are rejected before dispatch",
+      () => {
+        state.config.environment.capabilities = { fileAttachments: { maxUploadBytes: 10 } };
+        return {
+          ...queuedTask(),
+          attachments: [
+            {
+              id: "file-1",
+              type: "file" as const,
+              name: "big.pdf",
+              mimeType: "application/pdf",
+              sizeBytes: 100,
+              fileUri: "file:///documents/big.pdf",
+            },
+          ],
+        };
+      },
+    ],
+  ])("settles an unconfirmed launch by what the computer has when %s", async (_, setupCase) => {
+    for (const arrived of [true, false]) {
+      state.draftText = "Keep this draft separate";
+      state.modelUnavailable.mockReset().mockReturnValue(false);
+      state.config.environment.capabilities = {};
+      appAtomRegistry.set(pendingThreadCreationOutcomesAtom, {});
+      setOperateGrant("secondary", true);
+      state.knownThreads = arrived ? { "new-thread": {} } : {};
+      await state.manager.enqueue({ ...setupCase(), unconfirmed: true });
+      await runDrain();
+
+      expect(state.start).not.toHaveBeenCalled();
+      expect(remaining()).toEqual([]);
+      expect(state.draftText.includes("My dictated idea")).toBe(!arrived);
+      expect(
+        appAtomRegistry.get(pendingThreadCreationOutcomesAtom)["secondary:new-thread"]?.kind,
+      ).toBe(arrived ? "delivered" : "failed");
+    }
+  });
+
+  it("does not treat an attachment re-upload on retry as a user edit when the launch already arrived", async () => {
+    state.knownThreads = { "new-thread": {} };
+    await loseLaunchReply(queuedTask());
+    state.prepare.mockImplementationOnce(
+      ({
+        attachments,
+        persistUploadedReferences,
+      }: {
+        readonly attachments: ReadonlyArray<unknown>;
+        readonly persistUploadedReferences: (
+          draftAttachments: ReadonlyArray<unknown>,
+        ) => Effect.Effect<"persisted" | "abandon">;
+      }) =>
+        Effect.gen(function* () {
+          yield* persistUploadedReferences(attachments);
+          state.modelUnavailable.mockReturnValue(true);
+          return {
+            status: "ready",
+            attachments: [],
+            draftAttachments: attachments,
+            pendingAttachmentIds: [],
+          };
+        }),
+    );
+    await fireRetry();
+
+    expect(state.start).toHaveBeenCalledOnce();
+    expect(remaining()).toEqual([]);
+    expect(state.draftText).toBe("Keep this draft separate");
   });
 });
 

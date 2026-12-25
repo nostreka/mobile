@@ -924,6 +924,48 @@ export function createThreadOutboxDelivery(): {
     blockedRecoveries.set(queuedMessage.messageId, { message: queuedMessage, unsubscribe });
   });
 
+  const finishQueuedCreation = Effect.fn("ThreadOutbox.finishCreation")(function* (
+    message: QueuedThreadMessage,
+    deliveryRevision: number,
+    sequence?: number,
+  ) {
+    refreshRoutingPreview(message);
+    recordPendingThreadCreationOutcome({ kind: "delivered", message });
+    const outcome = yield* completeQueuedMessageDelivery(message, deliveryRevision, sequence);
+    if (outcome === "edited") {
+      if (isEditingQueuedMessage(message.messageId)) return;
+      return yield* recoverEditedCreationAfterDelivery(message);
+    }
+    if (outcome !== "removed") return yield* retryDelivery;
+  });
+
+  const settleExistingCreation = Effect.fn("ThreadOutbox.settleExistingCreation")(function* (
+    message: QueuedThreadMessage,
+    deliveryRevision: number,
+    editedSinceLaunch: boolean,
+  ) {
+    if (editedSinceLaunch) {
+      if (isEditingQueuedMessage(message.messageId)) return;
+      return yield* recoverEditedCreationAfterDelivery(message);
+    }
+    return yield* finishQueuedCreation(message, deliveryRevision);
+  });
+
+  const restoreQueuedCreation = Effect.fn("ThreadOutbox.restoreQueuedCreation")(function* (
+    message: QueuedThreadMessage,
+    deliveryRevision: number,
+    reason: string,
+    neverLeft: boolean,
+    editedSinceLaunch: boolean,
+    refused = false,
+  ) {
+    // An earlier attempt whose reply was lost may have already created the thread on the host.
+    if (!neverLeft && (yield* queuedMessageThreadExists(message))) {
+      return yield* settleExistingCreation(message, deliveryRevision, editedSinceLaunch);
+    }
+    return yield* restoreQueuedMessage(message, reason, refused);
+  });
+
   const sendQueuedMessage = Effect.fn("ThreadOutbox.sendQueuedMessage")(function* (
     queuedMessage: QueuedThreadMessage,
     thread: EnvironmentThreadShell,
@@ -1168,6 +1210,11 @@ export function createThreadOutboxDelivery(): {
       serverEnvironment.configValueAtom(queuedMessage.environmentId),
     );
     if (!serverConfig) return yield* retryDelivery;
+    let persistedMessage = queuedMessage;
+    let deliveryRevision = threadOutboxRevision(queuedMessage.messageId);
+    const launched = launchedCreations.get(queuedMessage.messageId);
+    const neverLeft = !queuedMessage.unconfirmed && launched === undefined;
+    const editedSinceLaunch = launched !== undefined && launched.revision !== deliveryRevision;
     const settings = resolveQueuedThreadSettings(
       queuedMessage,
       {
@@ -1184,7 +1231,13 @@ export function createThreadOutboxDelivery(): {
         creation.projectId,
         initialMessages,
       );
-      return yield* restoreQueuedMessage(queuedMessage, `${title}. ${detail}`);
+      return yield* restoreQueuedCreation(
+        persistedMessage,
+        deliveryRevision,
+        `${title}. ${detail}`,
+        neverLeft,
+        editedSinceLaunch,
+      );
     }
     const runtimeModeDenial = managedRuntimeModeDenial(
       serverConfig.managedPolicy,
@@ -1192,7 +1245,13 @@ export function createThreadOutboxDelivery(): {
       initialMessages,
     );
     if (runtimeModeDenial !== undefined) {
-      return yield* restoreQueuedMessage(queuedMessage, runtimeModeDenial);
+      return yield* restoreQueuedCreation(
+        persistedMessage,
+        deliveryRevision,
+        runtimeModeDenial,
+        neverLeft,
+        editedSinceLaunch,
+      );
     }
     // Waiting on the shared upload is the one part of a send that may be cut short.
     const preparedExit = yield* Effect.exit(
@@ -1206,16 +1265,25 @@ export function createThreadOutboxDelivery(): {
       if (!hasAccess()) return;
       logThreadOutboxUploadFailure(queuedMessage, error);
       if (!shouldRetryThreadOutboxDelivery(error)) {
-        return yield* restoreQueuedMessage(
-          queuedMessage,
+        return yield* restoreQueuedCreation(
+          persistedMessage,
+          deliveryRevision,
           errorDisplayMessage(error, m) ?? m(msg("An attachment could not upload.")),
+          neverLeft,
+          editedSinceLaunch,
         );
       }
       return yield* retryDelivery;
     }
     if (preparedExit.value.status === "abandoned") return;
     const { prepared } = preparedExit.value;
-    let { persistedMessage, deliveryRevision } = preparedExit.value;
+    ({ persistedMessage, deliveryRevision } = preparedExit.value);
+    if (launched !== undefined && !editedSinceLaunch && launched.revision !== deliveryRevision) {
+      launchedCreations.set(persistedMessage.messageId, {
+        revision: deliveryRevision,
+        workspace: launched.workspace,
+      });
+    }
     yield* Effect.promise(nostrekaTetClient.threadsLoaded);
     if (isEditingQueuedMessage(queuedMessage.messageId)) {
       yield* preserveUploadedAttachmentsForEditor(queuedMessage, persistedMessage);
@@ -1235,7 +1303,13 @@ export function createThreadOutboxDelivery(): {
         creation.projectId,
         m,
       );
-      return yield* restoreQueuedMessage(persistedMessage, `${title}. ${detail}`);
+      return yield* restoreQueuedCreation(
+        persistedMessage,
+        deliveryRevision,
+        `${title}. ${detail}`,
+        neverLeft,
+        editedSinceLaunch,
+      );
     }
     const sendSettings = resolveQueuedThreadSettings(
       queuedMessage,
@@ -1244,8 +1318,7 @@ export function createThreadOutboxDelivery(): {
     );
     if (!hasAccess()) return;
     let workspace = creation;
-    const launched = launchedCreations.get(persistedMessage.messageId);
-    if (launched?.revision === deliveryRevision) {
+    if (launched !== undefined && !editedSinceLaunch) {
       workspace = launched.workspace;
     } else if (creation.pullRequestReference && projectCwd !== null) {
       const checkout = yield* deliveryCommand(gitEnvironment.preparePullRequestThread, {
@@ -1262,7 +1335,13 @@ export function createThreadOutboxDelivery(): {
       const failure = reportCommandFailure(queuedMessage, checkout, "start-turn", m);
       if (failure?.action === "retry") return yield* retryDelivery;
       if (failure?.action === "restore")
-        return yield* restoreQueuedMessage(persistedMessage, failure.message);
+        return yield* restoreQueuedCreation(
+          persistedMessage,
+          deliveryRevision,
+          failure.message,
+          neverLeft,
+          editedSinceLaunch,
+        );
       if (!AsyncResult.isSuccess(checkout)) return yield* retryDelivery;
       if (!checkout.value.worktreePath || !checkout.value.isOnPullRequestHead) {
         const term = changeRequestTermKind(
@@ -1271,8 +1350,9 @@ export function createThreadOutboxDelivery(): {
             sourceControlClients.get(undefined)
           ).changeRequest,
         );
-        return yield* restoreQueuedMessage(
+        return yield* restoreQueuedCreation(
           persistedMessage,
+          deliveryRevision,
           m(
             msg`${select(
               { term },
@@ -1284,6 +1364,8 @@ export function createThreadOutboxDelivery(): {
               },
             )}`,
           ),
+          neverLeft,
+          editedSinceLaunch,
         );
       }
       workspace = {
@@ -1294,34 +1376,22 @@ export function createThreadOutboxDelivery(): {
         startFromOrigin: false,
       };
     }
-    const neverLeft = !persistedMessage.unconfirmed && launched === undefined;
-    const finish = Effect.fn("ThreadOutbox.finishCreation")(function* (sequence?: number) {
-      refreshRoutingPreview(persistedMessage);
-      recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
-      const outcome = yield* completeQueuedMessageDelivery(
-        persistedMessage,
-        deliveryRevision,
-        sequence,
-      );
-      if (outcome === "edited") {
-        if (isEditingQueuedMessage(queuedMessage.messageId)) return;
-        return yield* recoverEditedCreationAfterDelivery(persistedMessage);
-      }
-      if (outcome !== "removed") return yield* retryDelivery;
-    });
     /** Whether the Space still lets it leave. If not, it is delivered, waiting or handed back by now. */
     const mayLeave = Effect.fn("ThreadOutbox.creationMayLeave")(function* () {
       const rules = nostrekaTetClient.messageRules(queuedMessage, creation.spaceId);
       if (rules === "open" || rules === "closed") return true;
       // Its reply was lost, but the thread it started may be there.
-      if (!neverLeft && (yield* queuedMessageThreadExists(persistedMessage))) yield* finish();
-      else if (rules === "waiting") return yield* retryDelivery;
-      else
+      if (!neverLeft && (yield* queuedMessageThreadExists(persistedMessage))) {
+        yield* settleExistingCreation(persistedMessage, deliveryRevision, editedSinceLaunch);
+      } else if (rules === "waiting") {
+        return yield* retryDelivery;
+      } else {
         yield* restoreQueuedMessage(
           persistedMessage,
           m(msg("Tet did not confirm the Space. Your draft is still here.")),
           neverLeft,
         );
+      }
       return false;
     });
     if (!(yield* mayLeave())) return;
@@ -1381,9 +1451,20 @@ export function createThreadOutboxDelivery(): {
       return yield* retryDelivery;
     }
     if (failure?.action === "restore") {
-      return yield* restoreQueuedMessage(persistedMessage, failure.message, failure.refused);
+      return yield* restoreQueuedCreation(
+        persistedMessage,
+        deliveryRevision,
+        failure.message,
+        neverLeft && failure.refused,
+        editedSinceLaunch,
+        failure.refused,
+      );
     }
-    return yield* finish(deliveredSequence(deliveryResult));
+    return yield* finishQueuedCreation(
+      persistedMessage,
+      deliveryRevision,
+      deliveredSequence(deliveryResult),
+    );
   });
 
   /** The head of one thread's queue, as the inputs stand now. */
@@ -1536,6 +1617,17 @@ export function createThreadOutboxDelivery(): {
             return;
           }
           const m = yield* Effect.promise(() => getMessages());
+          if (creation !== undefined) {
+            const deliveryRevision = threadOutboxRevision(messageId);
+            const launched = launchedCreations.get(messageId);
+            return yield* restoreQueuedCreation(
+              nextQueuedMessage,
+              deliveryRevision,
+              dispatchStep.reason(m),
+              !nextQueuedMessage.unconfirmed && launched === undefined,
+              launched !== undefined && launched.revision !== deliveryRevision,
+            );
+          }
           yield* restoreQueuedMessage(nextQueuedMessage, dispatchStep.reason(m));
         }),
       };
