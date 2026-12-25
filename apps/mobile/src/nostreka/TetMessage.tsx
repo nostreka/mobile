@@ -509,7 +509,9 @@ export function TetMessage({
   }
   return (
     <View style={styles.message}>
-      {text ? <TetMarkdown text={message.streaming ? `${text} ▍` : text} /> : null}
+      {text ? (
+        <TetMarkdown text={message.streaming ? `${text} ▍` : text} streaming={message.streaming} />
+      ) : null}
       {attachments}
       {message.streaming ? null : (
         <View style={{ flexDirection: "row", alignItems: "center" }}>

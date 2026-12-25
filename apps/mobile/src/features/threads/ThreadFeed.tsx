@@ -245,7 +245,7 @@ import {
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
 import { useGuidanceCards } from "../../nostreka/GuidanceCards";
-import { MessageTaskLinks, useOpenTaskLink } from "../../nostreka/MessageTaskLinks";
+import { useOpenTaskLink, useTaskLinkStages } from "../../nostreka/useMessageTaskLinks";
 import { taskUid } from "../../nostreka/messageTaskLinks";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { isLeftOut } from "../../nostreka/leftOut";
@@ -1594,16 +1594,21 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly readAloudId?: string | undefined;
   /** The reply is finished, so a selection in it can be read from. */
   readonly readAloudReadable?: boolean;
+  /** While streaming, leave task links untouched until the message settles. */
+  readonly streaming?: boolean;
 }) {
   const m = useMessages();
   const gt = useGT();
-  const liveMarkdown = useLiveThreadLinkLabels(
-    props.markdown,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+  const liveMarkdown = useTaskLinkStages(
+    useLiveThreadLinkLabels(
+      props.markdown,
+      props.environmentId,
+      useLinkedEnvironments(
+        hasThreadLinks(props.markdown) ? props.environmentId : null,
+        linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+      ),
     ),
+    props.streaming,
   );
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
@@ -1782,15 +1787,14 @@ function AssistantMarkdownBlocks(props: {
         ...props.linkHandlers,
         renderImage: props.renderImage,
       };
-      return (
-        <View key={`markdown:${offset}`} style={{ flexShrink: 1, minWidth: 0 }}>
-          {props.readAloud ? (
-            <ReadAloudMarkdownText {...markdownProps} readAloud={props.readAloud} />
-          ) : (
-            <SelectableMarkdownText {...markdownProps} />
-          )}
-          <MessageTaskLinks markdown={segment.markdown} />
-        </View>
+      return props.readAloud ? (
+        <ReadAloudMarkdownText
+          key={`markdown:${offset}`}
+          {...markdownProps}
+          readAloud={props.readAloud}
+        />
+      ) : (
+        <SelectableMarkdownText key={`markdown:${offset}`} {...markdownProps} />
       );
     });
   });
@@ -2261,6 +2265,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             skills={props.skills}
             readAloudId={readAloudId}
             readAloudReadable={showAssistantMeta}
+            streaming={message.streaming}
           />
         </MarkdownImageAvailableWidthContext>
       ) : null}
@@ -3275,12 +3280,14 @@ function UserMessageContent(props: UserMessageContentProps) {
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
-  const liveText = useLiveThreadLinkLabels(
-    props.text,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.text) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.text, props.environmentId),
+  const liveText = useTaskLinkStages(
+    useLiveThreadLinkLabels(
+      props.text,
+      props.environmentId,
+      useLinkedEnvironments(
+        hasThreadLinks(props.text) ? props.environmentId : null,
+        linkedThreadEnvironmentIds(props.text, props.environmentId),
+      ),
     ),
   );
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
@@ -3438,20 +3445,17 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   if (!text) return null;
   if (!hasReviewComment) {
     return (
-      <>
-        <SelectableMarkdownText
-          markdown={text}
-          userMessage
-          contextClipboardFragment={contextClipboardFragment}
-          skills={props.skills}
-          models={models}
-          textStyle={props.markdownStyles.nativeTextStyle}
-          preserveSoftBreaks
-          {...props.linkHandlers}
-          renderImage={props.renderImage}
-        />
-        <MessageTaskLinks markdown={text} />
-      </>
+      <SelectableMarkdownText
+        markdown={text}
+        userMessage
+        contextClipboardFragment={contextClipboardFragment}
+        skills={props.skills}
+        models={models}
+        textStyle={props.markdownStyles.nativeTextStyle}
+        preserveSoftBreaks
+        {...props.linkHandlers}
+        renderImage={props.renderImage}
+      />
     );
   }
 
@@ -3474,20 +3478,18 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
         }
 
         return (
-          <View key={segment.id} style={{ flexShrink: 1, minWidth: 0 }}>
-            <SelectableMarkdownText
-              markdown={text}
-              userMessage
-              contextClipboardFragment={contextClipboardFragment}
-              skills={props.skills}
-              models={models}
-              textStyle={props.markdownStyles.nativeTextStyle}
-              preserveSoftBreaks
-              {...props.linkHandlers}
-              renderImage={props.renderImage}
-            />
-            <MessageTaskLinks markdown={text} />
-          </View>
+          <SelectableMarkdownText
+            key={segment.id}
+            markdown={text}
+            userMessage
+            contextClipboardFragment={contextClipboardFragment}
+            skills={props.skills}
+            models={models}
+            textStyle={props.markdownStyles.nativeTextStyle}
+            preserveSoftBreaks
+            {...props.linkHandlers}
+            renderImage={props.renderImage}
+          />
         );
       })}
     </View>

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
+  annotateTaskLinks,
   createTaskLinkStore,
-  extractTaskLinks,
+  extractTaskLinkUids,
   TASK_LINK_FRESH_MS,
   taskUid,
   type ResolvedTaskLink,
@@ -9,6 +10,7 @@ import {
 
 const UID_A = "01MAPQ765GMS9NPPZQF4244Q4B";
 const UID_B = "01MAPT7Q6CKNV5H3KJVY4RDDW0";
+const UID_C = "01MAPV9X2DLPW6J4MKWZ5SEEX1";
 
 describe("taskUid", () => {
   it("matches strict nostreka://task/<uid> and work.nostreka.dev/kata?issue=<uid> links", () => {
@@ -49,10 +51,10 @@ describe("taskUid", () => {
   });
 });
 
-describe("extractTaskLinks", () => {
-  it("extracts unique links in order, keeping labels and ignoring code blocks", () => {
+describe("extractTaskLinkUids", () => {
+  it("extracts unique task UIDs in order and ignores code blocks and code spans", () => {
     const markdown = [
-      "Check [Fix login](nostreka://task/01MAPQ765GMS9NPPZQF4244Q4B) and",
+      `Check [Fix login](nostreka://task/${UID_A}) and`,
       `also https://work.nostreka.dev/kata?issue=${UID_B}.`,
       `Repeated [again](nostreka://task/${UID_A}).`,
       `Inline \`nostreka://task/01ZZZZZZZZZZZZZZZZZZZZZZZZ\``,
@@ -60,10 +62,87 @@ describe("extractTaskLinks", () => {
       "nostreka://task/01YYYYYYYYYYYYYYYYYYYYYYYY",
       "```",
     ].join("\n");
-    expect(extractTaskLinks(markdown)).toEqual([
-      { uid: UID_A, label: "Fix login" },
-      { uid: UID_B },
-    ]);
+    expect(extractTaskLinkUids(markdown)).toEqual([UID_A, UID_B]);
+  });
+});
+
+describe("annotateTaskLinks", () => {
+  const stages: Record<string, string> = {
+    [UID_A]: "In progress",
+    [UID_B]: "In review",
+  };
+  const labelFor = (uid: string) => stages[uid];
+
+  it("inserts labels for several links on one line", () => {
+    const input = `Check [First](nostreka://task/${UID_A}) and [Second](https://work.nostreka.dev/kata?issue=${UID_B}) today.`;
+    expect(annotateTaskLinks(input, labelFor)).toBe(
+      `Check [First](nostreka://task/${UID_A}) · **In progress** and [Second](https://work.nostreka.dev/kata?issue=${UID_B}) · **In review** today.`,
+    );
+  });
+
+  it("places the label before a trailing period at the end of a sentence", () => {
+    expect(annotateTaskLinks(`Done with [Fix login](nostreka://task/${UID_A}).`, labelFor)).toBe(
+      `Done with [Fix login](nostreka://task/${UID_A}) · **In progress**.`,
+    );
+    expect(annotateTaskLinks(`See https://work.nostreka.dev/kata?issue=${UID_B}.`, labelFor)).toBe(
+      `See https://work.nostreka.dev/kata?issue=${UID_B} · **In review**.`,
+    );
+  });
+
+  it("annotates task links inside lists", () => {
+    const input = [
+      `- [First task](nostreka://task/${UID_A})`,
+      `- [Second task](https://work.nostreka.dev/kata?issue=${UID_B}) — waiting on CI`,
+    ].join("\n");
+    expect(annotateTaskLinks(input, labelFor)).toBe(
+      [
+        `- [First task](nostreka://task/${UID_A}) · **In progress**`,
+        `- [Second task](https://work.nostreka.dev/kata?issue=${UID_B}) · **In review** — waiting on CI`,
+      ].join("\n"),
+    );
+  });
+
+  it("leaves links inside code spans and fenced code blocks untouched", () => {
+    const input = [
+      `Inline \`[Fix](nostreka://task/${UID_A})\` and \`\`nostreka://task/${UID_B}\`\`.`,
+      "```md",
+      `[Fix](nostreka://task/${UID_A})`,
+      "```",
+      "~~~",
+      `https://work.nostreka.dev/kata?issue=${UID_B}`,
+      "~~~",
+      `Real [Fix](nostreka://task/${UID_A}).`,
+    ].join("\n");
+    expect(annotateTaskLinks(input, labelFor)).toBe(
+      [
+        `Inline \`[Fix](nostreka://task/${UID_A})\` and \`\`nostreka://task/${UID_B}\`\`.`,
+        "```md",
+        `[Fix](nostreka://task/${UID_A})`,
+        "```",
+        "~~~",
+        `https://work.nostreka.dev/kata?issue=${UID_B}`,
+        "~~~",
+        `Real [Fix](nostreka://task/${UID_A}) · **In progress**.`,
+      ].join("\n"),
+    );
+  });
+
+  it("handles link titles containing brackets", () => {
+    expect(
+      annotateTaskLinks(`Look at [Fix [iOS] crash](nostreka://task/${UID_A}).`, labelFor),
+    ).toBe(`Look at [Fix [iOS] crash](nostreka://task/${UID_A}) · **In progress**.`);
+    expect(
+      annotateTaskLinks(`Look at [Fix \\[iOS\\] crash](nostreka://task/${UID_A}).`, labelFor),
+    ).toBe(`Look at [Fix \\[iOS\\] crash](nostreka://task/${UID_A}) · **In progress**.`);
+  });
+
+  it("leaves tasks without a known stage unchanged", () => {
+    const input = `Check [Unknown](nostreka://task/${UID_C}) and [Known](nostreka://task/${UID_A}).`;
+    expect(annotateTaskLinks(input, labelFor)).toBe(
+      `Check [Unknown](nostreka://task/${UID_C}) and [Known](nostreka://task/${UID_A}) · **In progress**.`,
+    );
+    const onlyUnknown = `Check [Unknown](nostreka://task/${UID_C}).`;
+    expect(annotateTaskLinks(onlyUnknown, labelFor)).toBe(onlyUnknown);
   });
 });
 
@@ -72,9 +151,7 @@ describe("createTaskLinkStore", () => {
     let clock = 1_000;
     let resolveFirst!: (value: ResolvedTaskLink) => void;
     const resolveTask = vi
-      .fn<
-        (params: { readonly uid: string; readonly paused?: boolean }) => Promise<ResolvedTaskLink>
-      >()
+      .fn<(params: { readonly uid: string }) => Promise<ResolvedTaskLink>>()
       .mockImplementationOnce(
         () =>
           new Promise<ResolvedTaskLink>((resolve) => {
@@ -85,7 +162,6 @@ describe("createTaskLinkStore", () => {
         spaceId: "nostreka",
         issue: "wygt",
         stage: "review",
-        go: true,
       });
 
     const store = createTaskLinkStore({ resolveTask, now: () => clock });
@@ -93,7 +169,7 @@ describe("createTaskLinkStore", () => {
     const second = store.read(UID_A);
     expect(resolveTask).toHaveBeenCalledTimes(1);
 
-    resolveFirst({ spaceId: "nostreka", issue: "wygt", stage: "working", go: true });
+    resolveFirst({ spaceId: "nostreka", issue: "wygt", stage: "working" });
     expect(await first).toMatchObject({ stage: "working" });
     expect(await second).toMatchObject({ stage: "working" });
 
@@ -109,62 +185,10 @@ describe("createTaskLinkStore", () => {
     expect(store.get(UID_A)?.stage).toBe("review");
   });
 
-  it("keeps a newer pause mutation over a slower earlier read", async () => {
-    let clock = 1_000;
-    let finishRead!: (value: ResolvedTaskLink) => void;
-    const resolveTask = vi
-      .fn<
-        (params: { readonly uid: string; readonly paused?: boolean }) => Promise<ResolvedTaskLink>
-      >()
-      .mockImplementationOnce(
-        () =>
-          new Promise<ResolvedTaskLink>((resolve) => {
-            finishRead = resolve;
-          }),
-      )
-      .mockResolvedValueOnce({
-        spaceId: "nostreka",
-        issue: "wygt",
-        stage: "paused",
-        paused: true,
-      });
-
-    const store = createTaskLinkStore({ resolveTask, now: () => clock });
-    const slowRead = store.read(UID_A);
-    clock += 100;
-    await store.setPaused(UID_A, true);
-    expect(store.get(UID_A)).toMatchObject({ stage: "paused", paused: true });
-
-    finishRead({ spaceId: "nostreka", issue: "wygt", stage: "working", go: true });
-    await slowRead;
-    expect(store.get(UID_A)).toMatchObject({ stage: "paused", paused: true });
-  });
-
-  it("re-reads the task after a failed pause mutation", async () => {
-    let clock = 1_000;
-    const resolveTask = vi
-      .fn<
-        (params: { readonly uid: string; readonly paused?: boolean }) => Promise<ResolvedTaskLink>
-      >()
-      .mockResolvedValueOnce({ spaceId: "nostreka", issue: "wygt", stage: "working", go: true })
-      .mockRejectedValueOnce(new Error("conflict"))
-      .mockResolvedValueOnce({ spaceId: "nostreka", issue: "wygt", stage: "done" });
-
-    const store = createTaskLinkStore({ resolveTask, now: () => clock });
-    await store.read(UID_A);
-    clock += 100;
-    await expect(store.setPaused(UID_A, true)).rejects.toThrow("conflict");
-    await Promise.resolve();
-    expect(resolveTask).toHaveBeenCalledTimes(3);
-    expect(store.get(UID_A)?.stage).toBe("done");
-  });
-
   it("skips reads while offline without poisoning freshness, then reads when online", async () => {
     let online = false;
     const resolveTask = vi
-      .fn<
-        (params: { readonly uid: string; readonly paused?: boolean }) => Promise<ResolvedTaskLink>
-      >()
+      .fn<(params: { readonly uid: string }) => Promise<ResolvedTaskLink>>()
       .mockResolvedValue({ spaceId: "nostreka", issue: "wygt", stage: "working" });
 
     const store = createTaskLinkStore({ resolveTask, canRead: () => online, now: () => 5_000 });
@@ -179,9 +203,7 @@ describe("createTaskLinkStore", () => {
 
   it("reuses a cached task on open without calling resolveTask again", async () => {
     const resolveTask = vi
-      .fn<
-        (params: { readonly uid: string; readonly paused?: boolean }) => Promise<ResolvedTaskLink>
-      >()
+      .fn<(params: { readonly uid: string }) => Promise<ResolvedTaskLink>>()
       .mockResolvedValue({ spaceId: "nostreka", issue: "wygt", stage: "working" });
 
     const store = createTaskLinkStore({ resolveTask, now: () => 1_000 });
