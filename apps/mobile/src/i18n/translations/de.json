@@ -14068,7 +14068,7 @@
   "6c200708aaf8c299": "Kümmert sich",
   "85c346ae97469732": "Legt los",
   "96d18e33d95d32f9": "Nichts startet von selbst. Du übergibst Aufgaben manuell an Agenten.",
-  "53e20f8c5e187e72": "Schließt Begonnenes ab, prüft, was fertig aussieht, und gibt Änderungen frei. Von neuen Aufgaben startet er nur die ersten in der Reihe.",
+  "f977b0d22a9b43a9": "Schließt Begonnenes ab, prüft, was fertig aussieht, räumt alte Aufgaben auf und gibt Änderungen frei. Von neuen Aufgaben startet er nur die ersten in der Reihe.",
   "dda24c2494b3a726": "Macht dasselbe und nimmt sich selbst die nächsten Aufgaben aus der Liste, bis du ihn zurückstellst.",
   "3b86e0c9e34bac9d": ["Arbeitet an: ", ["title"], "."],
   "6e19037efaaad08b": [
