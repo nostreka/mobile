@@ -16,6 +16,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsActionManager, vcsEnvironment } from "../../state/vcs";
 import { useVcsActionState } from "../../state/use-vcs-action-state";
+import { useThreadResourceAccess } from "../../nostreka/useConnectSession";
 import { ThreadHeader } from "./ThreadHeader";
 
 export function DraftThreadHeader(props: {
@@ -28,6 +29,7 @@ export function DraftThreadHeader(props: {
   const navigation = useNavigation();
   const environmentId = props.thread.environmentId;
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const { isConnectHost } = useThreadResourceAccess(environmentId);
   const canWriteGit = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const status = useEnvironmentQuery(
     props.cwd ? vcsEnvironment.status({ environmentId, input: { cwd: props.cwd } }) : null,
@@ -39,7 +41,11 @@ export function DraftThreadHeader(props: {
   });
   const pull = useAtomCommand(vcsEnvironment.pull, { reportFailure: false });
   const openFiles = () => {
-    if (!props.cwd || !canReadFiles) return;
+    if (!props.cwd) return;
+    if (!canReadFiles) {
+      if (isConnectHost) requiresThread();
+      return;
+    }
     navigation.navigate("NewTaskFiles", {
       environmentId,
       cwd: props.cwd,
@@ -67,7 +73,7 @@ export function DraftThreadHeader(props: {
         gitOperationLabel: vcsActionLabelText(progress, messages),
         canOpenTerminal: false,
         canOperateTerminal: false,
-        canOpenFiles: canReadFiles && props.cwd !== null,
+        canOpenFiles: (canReadFiles || isConnectHost) && props.cwd !== null,
         projectScripts: [],
         terminalSessions: [],
         onOpenFilesInspector: openFiles,

@@ -228,7 +228,8 @@ function TetGreeting({ examples, onPick }: { examples: boolean; onPick: (text: s
 export function TetScreen({
   route,
 }: StaticScreenProps<{ messageId: string; request: string } | undefined>) {
-  const jump = route.params;
+  // A link to /tet, such as a tapped notification, arrives with empty params instead of none.
+  const jump = route.params?.messageId ? route.params : undefined;
   const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const verified = useOfflineWindow().environments.get(TET_CONTACT_KEY);
   const connected = useConnectSession().phase === "connected";

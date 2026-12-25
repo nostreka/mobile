@@ -95,6 +95,15 @@ import {
   needsWorkspaceFileContents,
 } from "./filePath";
 import { useWorkspaceFileAssetUrlState } from "./workspaceFileAssetUrl";
+import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  isThreadResourceError,
+  threadResourceDownloadAtom,
+  threadResourceFileAtom,
+  threadResourceImageAtom,
+} from "../../nostreka/threadResources";
+import { useThreadResourceAccess } from "../../nostreka/useConnectSession";
 import { MOBILE_FULL_FILE_MAX_BYTES, useFullFileText } from "./useFullFileText";
 
 function FilesBrowserHeader(props: {
@@ -241,6 +250,7 @@ function FileContent(props: {
   readonly environmentId: EnvironmentId;
   readonly previewUri: string | null;
   readonly previewFailure: AssetUrlFailureReason | null;
+  readonly previewErrorDetail?: string | null;
   readonly onRetryPreview: () => void;
   readonly videoSource: MediaVideoPreviewSource | null;
   readonly mediaSource?: MediaActionsSource;
@@ -283,6 +293,7 @@ function FileContent(props: {
       <WorkspaceFilePreviewError
         environmentId={props.environmentId}
         reason={props.previewFailure}
+        detail={props.previewErrorDetail}
         onRetry={props.onRetryPreview}
       />
     );
@@ -513,10 +524,17 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     messages,
   );
   const { canReadFiles } = fileAccess;
+  const threadResources = useThreadResourceAccess(environmentId);
+  const useThreadResources =
+    !canReadFiles && !fileAccess.isPending && threadResources.isConnectHost && threadId !== null;
   const entriesQuery = useFileTreeEntries({
     environmentId,
     cwd: canReadFiles && !hasFileInspector ? cwd : null,
     searchQuery,
+    threadId,
+    useThreadResources: useThreadResources && !hasFileInspector,
+    supportsThreadFileList: threadResources.canList,
+    supportsThreadFileSearch: threadResources.canSearch,
   });
   const handleReturnToThread = () => {
     if (navigation.canGoBack()) {
@@ -534,12 +552,14 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
   };
 
   const handleSelectFile = (path: string) => {
-    if (environmentId === null || cwd === null) {
+    if (environmentId === null || (!useThreadResources && cwd === null)) {
       return;
     }
     const params = {
       environmentId: String(environmentId),
-      ...(threadId === null ? { cwd, projectName } : { threadId: String(threadId), cwd }),
+      ...(threadId === null
+        ? { cwd: cwd!, projectName }
+        : { threadId: String(threadId), ...(cwd !== null ? { cwd } : {}) }),
       path: path.split("/").filter((segment) => segment.length > 0),
     };
     if (threadId === null) {
@@ -553,22 +573,24 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     navigation.navigate("ThreadFile", params);
   };
   const renderInspector = () =>
-    environmentId !== null && cwd !== null ? (
+    environmentId !== null && (cwd !== null || useThreadResources) ? (
       <ThreadFileNavigatorPane
         cwd={cwd}
         environmentId={environmentId}
+        threadId={threadId}
         projectName={projectName}
         selectedPath={null}
         onSelectFile={handleSelectFile}
       />
     ) : null;
   const handlePreviewFile = (relativePath: string) => {
-    if (environmentId === null || cwd === null) {
+    if (environmentId === null || (!useThreadResources && cwd === null)) {
       return;
     }
     preloadWorkspaceFileContents({
       cwd,
       environmentId,
+      threadId,
       relativePath,
       theme: highlightTheme,
     });
@@ -586,7 +608,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     return <LoadingScreen message={gt`Opening files...`} messagePlacement="above-spinner" />;
   }
 
-  if (!canReadFiles) {
+  if (!canReadFiles && !useThreadResources) {
     if (fileAccess.isPending) {
       return (
         <LoadingScreen message={gt`Checking file access...`} messagePlacement="above-spinner" />
@@ -599,7 +621,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
       />
     );
   }
-  if (cwd === null) {
+  if (!useThreadResources && cwd === null) {
     return <FilesUnavailable onBack={handleReturnToThread} />;
   }
 
@@ -679,6 +701,9 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     messages,
   );
   const { canReadFiles } = fileAccess;
+  const threadResources = useThreadResourceAccess(environmentId);
+  const useThreadResources =
+    !canReadFiles && !fileAccess.isPending && threadResources.isConnectHost && threadId !== null;
   const targetPath =
     cwd !== null && relativePath !== null ? resolveWorkspaceFilePath(cwd, relativePath) : null;
   const metadata = useEnvironmentQuery(
@@ -686,7 +711,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
       ? projectEnvironment.fileMetadata({ environmentId, input: { path: targetPath } })
       : null,
   );
-  const metadataPending = !metadata.isSuccess && metadata.error === null;
+  const metadataPending = canReadFiles && !metadata.isSuccess && metadata.error === null;
   const directoryPath = metadata.data?.kind === "directory" ? targetPath : null;
   const [searchQuery, setSearchQuery] = useState("");
   const entriesQuery = useFileTreeEntries({
@@ -744,18 +769,50 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         })
       : null,
   );
+  const threadFileQuery = useEnvironmentQuery(
+    useThreadResources &&
+      environmentId !== null &&
+      threadId !== null &&
+      relativePath !== null &&
+      needsFileContents
+      ? threadResourceFileAtom(environmentId, threadId, relativePath)
+      : null,
+  );
+  const isSvgFile = relativePath !== null && isSvgImagePreviewFile(relativePath);
+  const isRasterImageFile = isImageFile && !isSvgFile;
+  const threadImageQuery = useEnvironmentQuery(
+    useThreadResources &&
+      environmentId !== null &&
+      threadId !== null &&
+      relativePath !== null &&
+      isRasterImageFile
+      ? threadResourceImageAtom(environmentId, threadId, relativePath)
+      : null,
+  );
+  const threadDownloadQuery = useEnvironmentQuery(
+    useThreadResources &&
+      environmentId !== null &&
+      threadId !== null &&
+      relativePath !== null &&
+      (isBrowserFile || isSvgFile || isVideoFile || isAudioFile || isEpubFile)
+      ? threadResourceDownloadAtom(environmentId, threadId, relativePath)
+      : null,
+  );
   const fileData = fileQuery.data as ProjectReadFileResult | null;
   const [fileRefreshCount, setFileRefreshCount] = useState(0);
   const fullText = useFullFileText({
     environmentId,
     threadId,
     absolutePath:
-      fileData?.truncated === true && fileData.byteLength <= MOBILE_FULL_FILE_MAX_BYTES
+      canReadFiles &&
+      fileData?.truncated === true &&
+      fileData.byteLength <= MOBILE_FULL_FILE_MAX_BYTES
         ? targetPath
         : null,
     revision: `${fileData?.byteLength ?? 0}:${fileRefreshCount}`,
   });
   const assetPreviewPath =
+    canReadFiles &&
     !metadataPending &&
     directoryPath === null &&
     (isBrowserFile || isImageFile || isVideoFile || isAudioFile || isEpubFile)
@@ -768,7 +825,13 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     threadId,
     draftCwd: threadId === null ? cwd : null,
   });
-  const assetPreviewUri = assetPreview._tag === "Success" ? assetPreview.url : null;
+  const assetPreviewUri = useThreadResources
+    ? isRasterImageFile
+      ? (threadImageQuery.data?.dataUri ?? null)
+      : (threadDownloadQuery.data?.url ?? null)
+    : assetPreview._tag === "Success"
+      ? assetPreview.url
+      : null;
   // The server reads only UTF-8. Like web, a file it rejects is decoded from its downloaded bytes,
   // which covers GBK/GB18030; mobile never saves, so the decoded text cannot rewrite the file.
   const needsDecodedText =
@@ -806,9 +869,12 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     !AsyncResult.isFailure(decodedTextResult) &&
     !AsyncResult.isFailure(decodedTextUrlResult);
   // Until the full text arrives, the 1 MB preview shows with its partial-file notice.
-  const fileContents = fullText ?? fileData?.contents ?? decodedText?.text ?? null;
-  const fileTruncated =
-    (fileData?.truncated === true && fullText === null) || decodedText?.truncated === true;
+  const fileContents = useThreadResources
+    ? (threadFileQuery.data?.contents ?? null)
+    : (fullText ?? fileData?.contents ?? decodedText?.text ?? null);
+  const fileTruncated = useThreadResources
+    ? threadFileQuery.data?.truncated === true
+    : (fileData?.truncated === true && fullText === null) || decodedText?.truncated === true;
   const mediaSource: MediaActionsSource | undefined =
     environmentId !== null &&
     relativePath !== null &&
@@ -843,11 +909,20 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         }
       : null;
   const previewUri =
-    assetPreviewUri === null || previewRevision === 0
+    assetPreviewUri === null ||
+    previewRevision === 0 ||
+    assetPreviewUri.startsWith("data:") ||
+    assetPreviewUri.startsWith("file:")
       ? assetPreviewUri
       : `${assetPreviewUri}${assetPreviewUri.includes("?") ? "&" : "?"}revision=${previewRevision}`;
   // Remounting the preview after a re-mint is what makes a failed asset URL retryable.
   const handleRetryPreview = () => {
+    if (useThreadResources) {
+      if (isRasterImageFile) threadImageQuery.refresh();
+      else threadDownloadQuery.refresh();
+      setPreviewRevision((current) => current + 1);
+      return;
+    }
     void assetPreview.refresh().finally(() => setPreviewRevision((current) => current + 1));
   };
   const canSelectText =
@@ -937,10 +1012,11 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     else navigation.navigate("ThreadFile", destination);
   };
   const renderInspector = () =>
-    fileInspector.supported && environmentId !== null && cwd !== null ? (
+    fileInspector.supported && environmentId !== null && (cwd !== null || useThreadResources) ? (
       <ThreadFileNavigatorPane
         cwd={directoryPath ?? cwd}
         environmentId={environmentId}
+        threadId={threadId}
         projectName={directoryPath ?? projectName}
         selectedPath={directoryPath === null ? relativePath : null}
         onSelectFile={(path) => {
@@ -1121,7 +1197,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     );
   }
 
-  if (!canReadFiles) {
+  if (!canReadFiles && !useThreadResources) {
     if (fileAccess.isPending) {
       return withInspector(
         <LoadingScreen message={gt`Checking file access...`} messagePlacement="above-spinner" />,
@@ -1134,7 +1210,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
       />,
     );
   }
-  if (cwd === null) {
+  if (!useThreadResources && cwd === null) {
     return withInspector(<FilesUnavailable onBack={handleBack} />);
   }
 
@@ -1194,6 +1270,26 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
 
   const headerSubtitle = fileHeaderSubtitle(projectName, relativePath);
 
+  const activeThreadPreviewQuery = isRasterImageFile ? threadImageQuery : threadDownloadQuery;
+  const threadPreviewFailureReason: AssetUrlFailureReason | null =
+    useThreadResources && activeThreadPreviewQuery.error !== null
+      ? isThreadResourceError(activeThreadPreviewQuery.failure) &&
+        activeThreadPreviewQuery.failure.reason === "offline"
+        ? "disconnected"
+        : "failed"
+      : null;
+  const resolveThreadVideoUri = async (): Promise<string | null> => {
+    if (environmentId === null || threadId === null || relativePath === null) return null;
+    const atom = threadResourceDownloadAtom(environmentId, threadId, relativePath);
+    appAtomRegistry.refresh(atom);
+    const result = await executeAtomQuery(appAtomRegistry, atom, {
+      label: "thread resource video download",
+      reportFailure: false,
+      reportDefect: false,
+    });
+    return result._tag === "Success" ? result.value.url : null;
+  };
+
   return withInspector(
     <View className="flex-1 bg-sheet">
       <FileHeader
@@ -1209,16 +1305,25 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         <FileContent
           key={previewKey}
           activeMode={resolvedActiveMode}
-          cwd={cwd}
+          cwd={cwd ?? ""}
           environmentId={environmentId}
           previewUri={previewUri}
-          previewFailure={assetPreview._tag === "Failure" ? assetPreview.reason : null}
+          previewFailure={
+            useThreadResources
+              ? threadPreviewFailureReason
+              : assetPreview._tag === "Failure"
+                ? assetPreview.reason
+                : null
+          }
+          previewErrorDetail={useThreadResources ? activeThreadPreviewQuery.error : null}
           onRetryPreview={handleRetryPreview}
           videoSource={videoSource}
           mediaSource={mediaSource}
-          resolveVideoUri={assetPreview.refresh}
+          resolveVideoUri={useThreadResources ? resolveThreadVideoUri : assetPreview.refresh}
           fileContents={fileContents}
-          fileError={decodedTextPending ? null : fileQuery.error}
+          fileError={
+            useThreadResources ? threadFileQuery.error : decodedTextPending ? null : fileQuery.error
+          }
           initialLine={targetLine}
           relativePath={relativePath}
           threadId={threadId}
@@ -1232,7 +1337,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           }
           onRefresh={() => {
             setFileRefreshCount((count) => count + 1);
-            return fileQuery.refresh();
+            return useThreadResources ? threadFileQuery.refresh() : fileQuery.refresh();
           }}
         />
         {canQuoteLines ? (

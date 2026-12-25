@@ -4,6 +4,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
+import { formatThreadResourceError } from "../nostreka/threadResources";
 
 const EMPTY_ASYNC_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false)).pipe(
   Atom.withLabel("mobile-environment-query:empty"),
@@ -28,6 +29,8 @@ export function formatEnvironmentQueryError(
 ): string {
   if (Cause.hasInterruptsOnly(cause)) return resolve(ENVIRONMENT_REQUEST_INTERRUPTED);
   const error = Cause.squash(cause);
+  const resourceMessage = formatThreadResourceError(error, resolve);
+  if (resourceMessage !== null) return resourceMessage;
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
     : resolve(msg("The computer request failed."));
