@@ -491,40 +491,12 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     void (async () => {
       setBusy(true);
       setNotice({ text: gt`Checking whether “${{ name: entry.name }}” was deleted…` });
+      let st: DeletionStatusResult;
       try {
         const files = await openSpaceFiles(spaceId);
-        const st = await files.call<DeletionStatusResult>("deletionStatus", {
+        st = await files.call<DeletionStatusResult>("deletionStatus", {
           operationId,
           path: entry.path,
-        });
-        setBusy(false);
-        reload();
-        if (st.state === "done" && st.result) {
-          if (st.result.outcome === "trashed") return setNotice(trashedNotice(entry, st.result));
-          if (st.result.outcome === "deleted")
-            return setNotice(permanentDeletedNotice(entry, st.result));
-          if (st.result.outcome === "partial") {
-            return setNotice({
-              text: gt`Only part of “${{ name: entry.name }}” was deleted. Files left: ${{ count: st.result.remaining }}.`,
-              problem: true,
-            });
-          }
-          if (st.result.outcome === "not-trashed") {
-            setNotice(null);
-            return openPermanentDelete(entry, st.result);
-          }
-        }
-        if (st.state === "not-done" || st.exists) {
-          return setNotice({
-            text: gt`“${{ name: entry.name }}” is still here. Nothing was deleted.`,
-            action: {
-              label: gt`Try again`,
-              onPress: () => (mode === "trash" ? remove(entry) : openPermanentDelete(entry)),
-            },
-          });
-        }
-        setNotice({
-          text: gt`“${{ name: entry.name }}” is no longer here, but it’s unclear whether it’s in the Trash.`,
         });
       } catch {
         setBusy(false);
@@ -536,7 +508,37 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
             onPress: () => checkDeletionStatus(entry, operationId, mode),
           },
         });
+        return;
       }
+      setBusy(false);
+      reload();
+      if (st.state === "done" && st.result) {
+        if (st.result.outcome === "trashed") return setNotice(trashedNotice(entry, st.result));
+        if (st.result.outcome === "deleted")
+          return setNotice(permanentDeletedNotice(entry, st.result));
+        if (st.result.outcome === "partial") {
+          return setNotice({
+            text: gt`Only part of “${{ name: entry.name }}” was deleted. Files left: ${{ count: st.result.remaining }}.`,
+            problem: true,
+          });
+        }
+        if (st.result.outcome === "not-trashed") {
+          setNotice(null);
+          return openPermanentDelete(entry, st.result);
+        }
+      }
+      if (st.state === "not-done" || st.exists) {
+        return setNotice({
+          text: gt`“${{ name: entry.name }}” is still here. Nothing was deleted.`,
+          action: {
+            label: gt`Try again`,
+            onPress: () => (mode === "trash" ? remove(entry) : openPermanentDelete(entry)),
+          },
+        });
+      }
+      setNotice({
+        text: gt`“${{ name: entry.name }}” is no longer here, but it’s unclear whether it’s in the Trash.`,
+      });
     })();
 
   const formatChangedLines = (label: string, group: ChangedPathGroup) => {
@@ -553,41 +555,14 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
     void (async () => {
       setBusy(true);
       setNotice(null);
+      let res: DeletePermanentlyResult;
       try {
         const files = await openSpaceFiles(spaceId);
-        const res = await files.call<DeletePermanentlyResult>("deletePermanently", {
+        res = await files.call<DeletePermanentlyResult>("deletePermanently", {
           path: entry.path,
           confirmToken,
           operationId,
         });
-        setBusy(false);
-        if (res.outcome === "changed") {
-          const directory = "kind" in entry && entry.kind === "directory";
-          const groups = [
-            formatChangedLines(gt`New`, res.added),
-            formatChangedLines(gt`Modified`, res.modified),
-            formatChangedLines(gt`Removed`, res.removed),
-          ].filter(Boolean);
-          void Dialog.confirm({
-            title: directory
-              ? gt`The contents of “${{ name: entry.name }}” changed`
-              : gt`“${{ name: entry.name }}” changed`,
-            message: [gt`Nothing was deleted. Since you confirmed:`, ...groups].join("\n\n"),
-            confirmText: gt`Delete permanently anyway`,
-            destructive: true,
-            onConfirm: () => executePermanentDelete(entry, res.confirmToken),
-          });
-          return;
-        }
-        reload();
-        if (res.outcome === "partial") {
-          setNotice({
-            text: gt`Only part of “${{ name: entry.name }}” was deleted. Files left: ${{ count: res.remaining }}.`,
-            problem: true,
-          });
-          return;
-        }
-        setNotice(permanentDeletedNotice(entry, res));
       } catch (cause) {
         setBusy(false);
         if (isUncertainDeleteError(cause)) {
@@ -595,7 +570,36 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
           return;
         }
         setNotice({ text: explain(cause), problem: true });
+        return;
       }
+      setBusy(false);
+      if (res.outcome === "changed") {
+        const directory = "kind" in entry && entry.kind === "directory";
+        const groups = [
+          formatChangedLines(gt`New`, res.added),
+          formatChangedLines(gt`Modified`, res.modified),
+          formatChangedLines(gt`Removed`, res.removed),
+        ].filter(Boolean);
+        void Dialog.confirm({
+          title: directory
+            ? gt`The contents of “${{ name: entry.name }}” changed`
+            : gt`“${{ name: entry.name }}” changed`,
+          message: [gt`Nothing was deleted. Since you confirmed:`, ...groups].join("\n\n"),
+          confirmText: gt`Delete permanently anyway`,
+          destructive: true,
+          onConfirm: () => executePermanentDelete(entry, res.confirmToken),
+        });
+        return;
+      }
+      reload();
+      if (res.outcome === "partial") {
+        setNotice({
+          text: gt`Only part of “${{ name: entry.name }}” was deleted. Files left: ${{ count: res.remaining }}.`,
+          problem: true,
+        });
+        return;
+      }
+      setNotice(permanentDeletedNotice(entry, res));
     })();
   };
 
@@ -657,6 +661,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
       return;
     }
     const directory = "kind" in entry && entry.kind === "directory";
+    const expectedKind = directory ? "folder" : "file";
     const operationId = makeOperationId();
     void (async () => {
       setBusy(true);
@@ -666,7 +671,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         const res = await files.call<TrashResult>("trash", {
           path: entry.path,
           baseRevisionId: entry.revisionId,
-          expectedKind: directory ? "folder" : "file",
+          expectedKind,
           operationId,
         });
         setBusy(false);

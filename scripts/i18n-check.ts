@@ -8,7 +8,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
+const DEFAULT_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
+const requested = process.argv.slice(2);
+const apps = requested.length > 0 ? requested : DEFAULT_APPS;
 const root = NodePath.resolve(import.meta.dirname, "..");
 let failed = false;
 let drifted = false;
@@ -20,7 +22,7 @@ const gtCliExists = (cwd: string) =>
     ).pipe(Effect.provide(NodeServices.layer)),
   );
 
-for (const app of APPS) {
+for (const app of apps) {
   const cwd = NodePath.join(root, app);
   if (!(await gtCliExists(cwd))) {
     failed = true;
@@ -54,5 +56,5 @@ if (failed) {
   }
   process.exitCode = 1;
 } else {
-  console.log(`i18n catalogs match the source in ${APPS.join(", ")}.`);
+  console.log(`i18n catalogs match the source in ${apps.join(", ")}.`);
 }
