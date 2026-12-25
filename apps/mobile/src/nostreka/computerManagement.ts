@@ -10,6 +10,8 @@ import type {
   IdleCompactionMode,
   ManagedRetention,
   ManagedStoragePreview,
+  McpGatewayServers,
+  McpGatewaySignInStartResult,
   McpServerConfig,
   ProviderAuthState,
   ProviderAuthStartInput,
@@ -84,6 +86,7 @@ type Defaults = Pick<
 > & { idleCompaction: IdleCompactionMode };
 export type ComputerSettings = Defaults & {
   mcpServers: Record<string, McpServerConfig>;
+  mcpGatewayEnabled?: boolean;
   usageLimitSources: Record<string, Source>;
   storageCleanup: Retention;
   managedStorage?: Required<ManagedLimits> & { managedRetention: Required<ManagedRetention> };
@@ -92,6 +95,7 @@ export type ComputerSettings = Defaults & {
 type Patch = Partial<Defaults> & {
   storageCleanup?: ManagedLimits;
   mcpServers?: Record<string, McpServerConfig | null>;
+  mcpGatewayEnabled?: boolean;
   usageLimitSources?: Record<string, (Source & { managementKey?: string }) | null>;
 };
 export type StoragePreview = {
@@ -178,6 +182,13 @@ type Methods = {
   "provider.mcpSignIn.start": [ProviderMcpSignInStartInput, ProviderMcpSignInStartResult];
   "provider.mcpSignIn.complete": [ProviderMcpSignInCompleteInput, ProviderMcpSignInCompleteResult];
   "provider.mcpStartupMessage": [McpStartupMessageInput, McpStartupMessageResult];
+  "mcpGateway.servers": [undefined, McpGatewayServers];
+  "mcpGateway.signIn.start": [{ server: string }, McpGatewaySignInStartResult];
+  "mcpGateway.signIn.complete": [
+    { server: string; callbackUrl: string },
+    ProviderMcpSignInCompleteResult,
+  ];
+  "mcpGateway.signOut": [{ server: string }, void];
   "server.getStorageCleanupReport": [undefined, StorageCleanupReport | null];
   "server.getDatabaseStorage": [undefined, DatabaseStorageStatus | null];
   "server.previewStorageCleanup": [
@@ -212,6 +223,8 @@ const long = new Set([
   "server.runStorageCleanup",
   "server.previewStorageCleanup",
   "server.getUsageSummary",
+  "mcpGateway.servers",
+  "mcpGateway.signIn.complete",
 ]);
 
 // Adapted from nostreka/nostreka@8757258ea1b481d036929978bd5afcc51b7be6fe (client/remote-providers.mjs).
