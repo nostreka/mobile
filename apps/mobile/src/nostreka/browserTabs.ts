@@ -68,9 +68,15 @@ const environmentOf = (remote: RemoteBrowserDescriptor, environmentId: string) =
 export function remotePageUrl(value: string): string | null {
   try {
     const url = new URL(normalizePreviewUrl(value));
+    const name = url.hostname.replace(/\.$/, "");
     const open =
       url.protocol === "https:" &&
-      url.hostname.includes(".") &&
+      name.includes(".") &&
+      !name.includes("[") &&
+      !/\.(localhost|local|internal)$/.test(name) &&
+      !/^(?:0|10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.[\d.]+$/.test(
+        name,
+      ) &&
       !url.username &&
       !url.password &&
       !url.port &&
