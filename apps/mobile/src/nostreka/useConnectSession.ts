@@ -37,6 +37,37 @@ export function useDictationHost(environmentId: EnvironmentId | null) {
   return host?.dictation === true ? host : null;
 }
 
+export interface ThreadResourceAccess {
+  readonly isConnectHost: boolean;
+  readonly online: boolean;
+  readonly threadRead: boolean;
+  readonly canList: boolean;
+  readonly canSearch: boolean;
+  readonly httpBaseUrl: string | null;
+}
+
+export function useThreadResourceAccess(environmentId: EnvironmentId | null): ThreadResourceAccess {
+  const { authorizedHosts } = useConnectSession();
+  const presentation = useAtomValue(
+    environmentId === null
+      ? noPresentation
+      : environmentPresentations.presentationAtom(environmentId),
+  );
+  const host =
+    environmentId === null
+      ? null
+      : (authorizedHosts.find((row) => row.environmentId === environmentId) ?? null);
+  const capabilities = presentation?.serverConfig?.environment.capabilities;
+  return {
+    isConnectHost: host !== null,
+    online: host?.online === true,
+    threadRead: host?.threadRead === true,
+    canList: capabilities?.threadFileList === true,
+    canSearch: capabilities?.threadFileSearch === true,
+    httpBaseUrl: host?.httpBaseUrl ?? null,
+  };
+}
+
 const setUpAtom = Atom.make((get) =>
   // A string, so the message box renders again only when the list changes.
   [...get(environmentPresentations.presentationsAtom)]

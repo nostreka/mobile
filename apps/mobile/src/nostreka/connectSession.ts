@@ -92,6 +92,8 @@ export interface AuthorizedConnectHost {
   readonly relayLimit: { readonly until: number | null } | null;
   /** Whether the computer takes dictation from this person, as it said when last connected. */
   readonly dictation: boolean;
+  /** Whether the computer reads thread files and Git changes over Connect for this device. */
+  readonly threadRead?: boolean;
 }
 
 export interface AuthorizedTetGrant {
@@ -429,6 +431,7 @@ export class NostrekaConnectSession {
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #hostPaths = new Map<string, "direct" | "relay">();
   #dictationHosts = new Set<string>();
+  #threadReadHosts = new Set<string>();
   #relayLimits = new Map<string, { readonly until: number | null }>();
   #registeredHostSlots = new Map<string, RegisteredRouteSlot>();
   #registeredTetSlot: RegisteredRouteSlot | null = null;
@@ -1253,6 +1256,8 @@ export class NostrekaConnectSession {
         this.#hostTokens.set(route.host, randomId());
         if (client.dictation) this.#dictationHosts.add(route.host);
         else this.#dictationHosts.delete(route.host);
+        if (client.readThreadResource) this.#threadReadHosts.add(route.host);
+        else this.#threadReadHosts.delete(route.host);
         if (changed) {
           void this.#persistActiveProfile();
         }
@@ -1438,6 +1443,7 @@ export class NostrekaConnectSession {
         online: this.#reachable(route),
         ...this.#hostConnection(route.host),
         dictation: this.#dictationHosts.has(route.host),
+        threadRead: this.#threadReadHosts.has(route.host),
       });
 
       if (environmentId !== null) {
@@ -1924,6 +1930,7 @@ export class NostrekaConnectSession {
     this.#activeRoutes.clear();
     this.#hostPaths.clear();
     this.#dictationHosts.clear();
+    this.#threadReadHosts.clear();
     this.#relayLimits.clear();
     this.#registeredHostSlots.clear();
     this.#registeredTetSlot = null;

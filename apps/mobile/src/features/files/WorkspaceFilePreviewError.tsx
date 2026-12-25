@@ -11,6 +11,7 @@ import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 export function WorkspaceFilePreviewError(props: {
   readonly environmentId: EnvironmentId | null;
   readonly reason: AssetUrlFailureReason;
+  readonly detail?: string | null;
   readonly onRetry: () => void;
 }) {
   const { environmentId, onRetry } = props;
@@ -48,7 +49,10 @@ export function WorkspaceFilePreviewError(props: {
     <View className="flex-1 items-center justify-center bg-sheet px-6">
       <EmptyState
         title={gt`Preview unavailable`}
-        detail={gt`This file may be missing, unsupported, or unavailable on this computer.`}
+        detail={
+          props.detail ??
+          gt`This file may be missing, unsupported, or unavailable on this computer.`
+        }
         actionLabel={gt`Try again`}
         onAction={props.onRetry}
       />

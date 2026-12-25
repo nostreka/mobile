@@ -5,7 +5,10 @@ import { turnChanges, turnHasChanges } from "@t3tools/client-runtime/state/threa
 import type {
   ConversationRangeDiffInput,
   ConversationRangeDiffResult,
+  LocationId,
+  ReviewDiffFileStat,
   ReviewDiffPreviewSource,
+  ThreadId,
 } from "@t3tools/contracts";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import * as Arr from "effect/Array";
@@ -22,6 +25,16 @@ type ReviewRangeSource = ConversationRangeDiffResult & {
   readonly kind: "commits";
   readonly range: ConversationRangeDiffInput;
 };
+export interface ReviewThreadResourceSource {
+  readonly kind: "thread-resource";
+  readonly threadId: ThreadId;
+  readonly locationId: LocationId | null;
+  readonly rangeId: string | null;
+  readonly diff: string;
+  readonly diffHash: string;
+  readonly truncated: boolean;
+  readonly files: ReadonlyArray<ReviewDiffFileStat>;
+}
 
 const GIT_SECTION_KINDS = ["working-tree", "branch-range"] as const;
 const GIT_PLACEHOLDER_TITLES = {
@@ -48,9 +61,15 @@ export interface ReviewSectionItem {
   readonly isLoading: boolean;
   readonly files?: ReviewDiffPreviewSource["files"];
   readonly truncated?: boolean;
-  readonly source?: ReviewGitSource | ReviewRangeSource;
+  readonly source?: ReviewGitSource | ReviewRangeSource | ReviewThreadResourceSource;
   /** The recorded commits a "commits" section compares. */
   readonly range?: ConversationRangeDiffInput;
+  /** Identifies a Connect `thread.readResource` source for this section. */
+  readonly threadResource?: {
+    readonly locationId: LocationId | null;
+    readonly rangeId: string | null;
+    readonly cwd: string;
+  };
   /** Set when a turn's patch spans more than one folder. */
   readonly repositoryGroups?: ReadonlyArray<ReviewRepositoryGroup>;
   /** Repositories the turn changed that have nothing recorded before it to compare with. */
