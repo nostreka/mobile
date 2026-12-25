@@ -781,6 +781,21 @@ export function waitingThread(
     : undefined;
 }
 
+/** What moving a thread to another Space changes. Older homes leave out `busy` and `matter`. */
+export interface TetMovePlan {
+  /** The Spaces that would gain the conversation. */
+  readonly readers: readonly string[];
+  /** The saved items it would lose. */
+  readonly unavailable: readonly string[];
+  readonly preview: string;
+  readonly busy?: boolean;
+  /** Tet's matter about this thread, which does not move with it. */
+  readonly matter?: { readonly space: string; readonly continues: boolean };
+}
+
+/** `undo` is the `preview` that moves the thread back. Older homes confirm a move without details. */
+export type TetMoveResult = Partial<Omit<TetMovePlan, "busy">> & { readonly undo?: string };
+
 /** `status` is null when Tet could not be reached at all. */
 export class TetCallError extends Schema.TaggedError<TetCallError>()("TetCallError", {
   status: Schema.NullOr(Schema.Number),
@@ -2019,19 +2034,12 @@ export class NostrekaTetClient {
     await this.#saveDraft(key, { ...draft, pendingMatter: undefined, answers, text });
   }
 
-  /**
-   * `readers` are the Spaces that would gain the conversation, `unavailable` the saved items it would
-   * lose. `moveThread` takes the `preview` the person agreed to.
-   */
+  /** `moveThread` takes the `preview` the person agreed to. */
   async previewMove({ environmentId, threadId }: TetThreadRef, from: string, to: string) {
     const ref = { source: "seszat", environmentId, threadId };
     const lost = this.#watchPlace({ environmentId, threadId });
     try {
-      return await this.call<{
-        readonly readers: readonly string[];
-        readonly unavailable: readonly string[];
-        readonly preview: string;
-      }>("previewMove", from, { ref, to });
+      return await this.call<TetMovePlan>("previewMove", from, { ref, to });
     } catch (error) {
       if (isThreadElsewhere(error)) lost();
       throw error;
@@ -2043,13 +2051,14 @@ export class NostrekaTetClient {
     from: string,
     to: string,
     preview: string,
-  ) {
+  ): Promise<TetMoveResult> {
     const ref = { source: "seszat", environmentId, threadId };
     const generation = this.#generation;
     const home = this.#home();
     const lost = this.#watchPlace({ environmentId, threadId });
+    let result: TetMoveResult | true;
     try {
-      await this.call("move", from, { ref, to, preview });
+      result = await this.call<TetMoveResult | true>("move", from, { ref, to, preview });
     } catch (error) {
       if (isThreadElsewhere(error) || isTetOutage(error)) lost();
       throw error;
@@ -2058,6 +2067,7 @@ export class NostrekaTetClient {
     if (generation === this.#generation && home === this.#home()) this.#place(ref, to);
     // Lists name a thread's Space by the catalog, so it must follow at once.
     await this.refreshCatalog().catch(lost);
+    return result === true ? {} : result;
   }
 
   /**

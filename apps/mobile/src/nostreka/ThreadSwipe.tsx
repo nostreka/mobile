@@ -12,7 +12,7 @@ import {
   useSwipeableScrollGate,
 } from "../features/home/thread-swipe-actions";
 import { ThreadUndoNotice } from "../features/home/ThreadUndoNotice";
-import { useThreadUndoNotice } from "../features/home/thread-undo-notice";
+import { useListsThreadUndoNotice, useThreadUndoNotice } from "../features/home/thread-undo-notice";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { useLandscapeColors } from "./Landscape";
 
@@ -42,6 +42,7 @@ export function ThreadSwipeList({
   const open = useRef<SwipeableMethods | null>(null);
   const select = useSelectWorkspaceDetail();
   const notice = useThreadUndoNotice();
+  useListsThreadUndoNotice(visible);
   const { swipeEnabled, scrollGateHandlers } = useSwipeableScrollGate({
     onScrollBeginDrag: () => open.current?.close(),
   });

@@ -13042,6 +13042,7 @@
   "172c38e93cdcebc6": "Descartando...",
   "f65f3bee24798a3c": "No responde a Detener",
   "5274e0fdc6fa45c5": "Deteniendo…",
+  "8b4f05c25f96a235": "Detener ahora",
   "27164853a02e45f0": "Se necesita aprobación",
   "a069b8e067b76254": "Esperando tu intervención",
   "c7833cf9956f8ca1": "En curso…",
@@ -15332,16 +15333,29 @@
   "5c06d04dad6a4ba2": "Update Nostreka AI on the computer where Tet runs to delete Spaces safely.",
   "670a16ae69ed8515": "Could not check whether this Space is empty. Try again.",
   "6714a9994f70671e": "Se mueve toda la conversación con sus archivos adjuntos. Los archivos guardados se quedan en sus Spaces.",
-  "4c4cb98ff45aa515": ["Tendrán acceso al historial completo, incluidas las citas: ", ["spaces"]],
-  "db4e549697e25f65": ["Ya no estará disponible aquí: ", ["sources"]],
-  "69b7b06c04c8126a": ["¿Mover a ", ["space"], "?"],
-  "f10883af9e20ca07": "Mover",
-  "b8532cd3f7a9f189": "La conversación o su acceso ha cambiado. Revisa el traslado de nuevo.",
-  "6ff11aa2c25e093a": "Espera a que termine la conversación antes de moverla.",
+  "45a8f903395536c9": ["Se movió a «", ["space"], "»."],
+  "9d15275f1a4b4d01": "Deshacer cambia la visibilidad futura, pero no los datos que ya se leyeron.",
+  "9c4703228c0c6892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nuevo acceso: ", ["count"], " Space"],
+        "other": ["Nuevo acceso: ", ["count"], " Spaces"]
+      }
+    ]
+  ],
+  "d11d81596503384d": ["Nuevo acceso: ", ["spaces"]],
+  "873a49e48a89e156": ["El hilo pierde el acceso a elementos guardados: ", ["count"]],
+  "9186c3c85019d9a8": ["El hilo pierde el acceso a: ", ["items"]],
+  "b497582084730ae7": "Nadie más obtiene acceso",
+  "40bef3a27178c6ba": ["El asunto de Tet se queda en ", ["space"], "."],
+  "0e624c4982419a3e": "Tet no puede continuarlo aquí.",
   "b3890d3cce275034": ["Comandos en segundo plano (", ["count"], ")"],
   "2a8a775041a05483": "Marcar como leído",
   "f514d666b2f4de07": "Nueva pestaña remota",
   "03f87597b7c94633": "Mover a…",
+  "e09dd18277339b26": "Se moverá cuando termine la conversación. Mantén abierta esta ventana.",
   "151baa0070a01896": "Espera a que termine el turno",
   "c1e4445bd9ff0bbf": "Espera a que terminen sus subagentes",
   "33d36718d2b1cd42": "Desconocido",
@@ -15619,6 +15633,13 @@
       }
     ]
   ],
+  "a00426a046372775": "El acceso ha cambiado. Revísalo y elige de nuevo.",
+  "c12fbdb64f4314b0": "No se pudo mover el hilo. Inténtalo de nuevo.",
+  "ed09df695052ae0b": "Está aquí",
+  "125988c7cb4700a3": "Comprobando el acceso…",
+  "381c367c0341c0bd": "No se pudo comprobar el acceso.",
+  "0e8a610b501284fd": "El acceso se comprobará cuando termine la conversación.",
+  "da1c5098c7011b18": "Se moverá cuando termine la conversación.",
   "6127c8cf5b30f592": "Tarea no disponible",
   "6141727c7c761a4b": "Volver",
   "cf303a1123a66bf1": "Descartar",
