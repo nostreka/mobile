@@ -21,7 +21,11 @@ it("offers remote browsing only for a single HTTPS page with nothing else to imp
     "http://example.org",
     "https://user@example.org",
     "https://localhost",
+    "https://app.localhost",
+    "https://printer.local",
+    "https://api.internal",
     "https://127.0.0.1",
+    "https://[::1]/",
     "https://example.org:8080",
     share.text + "\n" + share.text,
   ]) {
