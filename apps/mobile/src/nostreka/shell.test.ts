@@ -36,12 +36,12 @@ import {
   visibleHostThreads,
 } from "./shell";
 import {
-  isOpenSpace,
   NostrekaTetClient,
   type NostrekaTetSnapshot,
   type TetSpace,
   tetWaiting,
   waitingThread,
+  takesOwnRules,
 } from "./tetClient";
 
 it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
@@ -574,16 +574,20 @@ it("never moves Tet's own conversation", () => {
   expect(handoffBlock("personal", true, false, false)).toBe(null);
 });
 
-it("treats open Spaces like Personal and reaches a Space's own projects even when hidden", () => {
-  expect(isOpenSpace({ id: "personal" })).toBe(true);
-  expect(isOpenSpace({ id: "work", seesOthers: true, visibleToOthers: true })).toBe(true);
-  expect(isOpenSpace({ id: "work", seesOthers: true, visibleToOthers: false })).toBe(false);
-  expect(isOpenSpace({ id: "work", seesOthers: false, visibleToOthers: true })).toBe(false);
-  expect(isOpenSpace({ id: "work", seesOthers: true, visibleToOthers: true, archived: true })).toBe(
-    false,
+it("shows guidance cards in every Space but an archived or unknown one", () => {
+  const spaces = [
+    { id: "open", seesOthers: true, visibleToOthers: true },
+    { id: "blind", seesOthers: false, visibleToOthers: true },
+    { id: "hidden", seesOthers: true, visibleToOthers: false },
+    { id: "archived", seesOthers: true, visibleToOthers: true, archived: true },
+  ];
+  const shown = ["personal", "open", "blind", "hidden", "archived", "gone"].filter((id) =>
+    takesOwnRules(id, spaces),
   );
-  expect(isOpenSpace(undefined)).toBe(false);
+  expect(shown).toEqual(["personal", "open", "blind", "hidden"]);
+});
 
+it("reaches a Space's own projects even when hidden", () => {
   const hidden = { id: "lessmore", seesOthers: false, visibleToOthers: false };
   const project = { ...hidden, id: "game", parentId: "lessmore", kataProject: "game" };
   const other = { id: "other", seesOthers: true, visibleToOthers: true };

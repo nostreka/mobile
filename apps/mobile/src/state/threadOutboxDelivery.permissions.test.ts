@@ -563,7 +563,7 @@ describe("queued task operation access", () => {
     expect(remaining()).toEqual([]);
   });
 
-  it("leaves the person's own rules out of a thread moved to an isolated Space while queued", async () => {
+  it("leaves the person's own rules out of a thread moved to an archived Space while queued", async () => {
     await state.manager.enqueue(message());
     startDelivery();
     const isolated = vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({
@@ -764,7 +764,7 @@ describe("queued task launches", () => {
   });
 
   describe("in a Space other than Personal", () => {
-    const secret = { id: "secret", seesOthers: false } as TetSpace;
+    const secret = { id: "secret", seesOthers: false, visibleToOthers: false } as TetSpace;
     const spaceTask = () => {
       const queued = queuedTask();
       return { ...queued, creation: { ...queued.creation!, spaceId: "secret" } };
@@ -843,14 +843,17 @@ describe("queued task launches", () => {
       expect(remaining()).toHaveLength(1);
     });
 
-    it("keeps the person's own rules out before the home lists the thread", async () => {
-      knowSpaces([secret]);
+    it.each([
+      ["takes the person's own rules to a Space kept apart", secret, undefined],
+      ["leaves them out of an archived Space", { ...secret, archived: true }, true],
+    ])("%s before the home lists the thread", async (_, space, excluded) => {
+      knowSpaces([space]);
       setOperateGrant("secondary", true);
       await state.manager.enqueue(spaceTask());
       await runDrain();
-      expect(state.start.mock.lastCall?.[0]).toMatchObject({
-        input: { message: { context: { excludePersonalGuidance: true } } },
-      });
+      expect(state.start).toHaveBeenCalledOnce();
+      const { context } = state.start.mock.lastCall![0].input.message;
+      expect(context?.excludePersonalGuidance).toBe(excluded);
     });
   });
 

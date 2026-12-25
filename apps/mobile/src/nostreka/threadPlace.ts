@@ -93,7 +93,7 @@ export const bySpaceRules =
     );
   };
 
-/** Whether a thread takes no messages, since access to the Tet that had it in a closed Space ended. */
+/** Whether a thread takes no messages, since access to the Tet that had it in an isolated Space ended. */
 export function refusesThread(thread: Placed) {
   return nostrekaTetClient.messageRules(placedThread(thread)) === "refused";
 }
