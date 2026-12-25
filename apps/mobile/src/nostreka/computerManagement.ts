@@ -128,6 +128,13 @@ export type ComputerDictationSettings = {
     failed: boolean;
   };
 };
+/** Access and state stay open strings, so a newer host can add values this app doesn't know. */
+export type ComputerAddon = {
+  name: string;
+  access: string[] | null;
+  enabled: boolean;
+  state: string;
+};
 type Install = Omit<ProviderInstallState, "canRemove" | "executablePath" | "source">;
 type Methods = {
   listProviders: [{ refresh?: boolean }, ManagedProvider[]];
@@ -186,6 +193,8 @@ type Methods = {
   "dictation.download": [Prefer, true];
   "dictation.cancel": [Prefer, true];
   "dictation.remove": [Prefer, true];
+  "addons.list": [undefined, ComputerAddon[]];
+  "addons.set": [{ name: string; enabled: boolean }, ComputerAddon[]];
   "dictation.setKey": [{ provider: CloudSpeechProvider; key: string | null }, true];
 };
 type Method = keyof Methods;
