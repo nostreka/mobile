@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { displaySpaceName } from "../i18n/spaceName";
+import { displaySpaceName, labeledSpaceName } from "../i18n/spaceName";
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -21,8 +21,11 @@ import { isSpace, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 
 const canSave = () => {
   const { grant, catalog } = tet.getSnapshot();
-  return grant === "online" && !!catalog?.spaces.some((space) => isSpace(space) && !space.archived);
+  return grant === "online" && !!catalog?.spaces.some(isSpace);
 };
+
+const hasArchived = () =>
+  !!tet.getSnapshot().catalog?.spaces.some((space) => isSpace(space) && space.archived);
 
 /** Puts a reply or one of its attachments into a Space's files. */
 export function SaveToSpace({
@@ -36,6 +39,7 @@ export function SaveToSpace({
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const available = useSyncExternalStore(tet.subscribe, canSave);
+  const canChoose = useSyncExternalStore(tet.subscribe, hasArchived);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ file: SavedSpaceFile; space: string } | null>(null);
   if (!available && !saved) return null;
@@ -70,37 +74,53 @@ export function SaveToSpace({
     }
     setBusy(false);
   };
-  const chooseSpace = (item: SpaceSave) => {
+  const chooseSpace = (item: SpaceSave, ask: boolean) => {
     // Read on press, not subscribed: a conversation mounts this in every message.
-    const { spaces, automatic } = saveTargets(tet.getSnapshot().catalog, source);
-    if (automatic) void save(item, automatic);
+    const { spaces, archived, automatic } = saveTargets(tet.getSnapshot().catalog, source);
+    const choices = (of: readonly TetSpace[]) =>
+      of.map((space) => ({
+        text: labeledSpaceName(space, gt) ?? space.id,
+        onPress: () => void save(item, space),
+      }));
+    if (automatic && !ask) void save(item, automatic);
     else
-      void Dialog.choose(
-        title,
-        spaces.map((space) => ({
-          text: displaySpaceName(space, gt) ?? space.id,
-          onPress: () => void save(item, space),
-        })),
-      );
+      void Dialog.choose(title, [
+        ...choices(spaces),
+        ...(archived.length
+          ? [
+              {
+                text: gt`Archived Spaces`,
+                onPress: () => void Dialog.choose(title, choices(archived)),
+              },
+            ]
+          : []),
+      ]);
   };
-  const start = () => {
+  const start = (ask: boolean) => {
     const choices = items();
     const [only] = choices;
-    if (only && choices.length === 1) chooseSpace(only);
+    if (only && choices.length === 1) chooseSpace(only, ask);
     else
       void Dialog.choose(
         title,
-        choices.map((item) => ({ text: item.name, onPress: () => chooseSpace(item) })),
+        choices.map((item) => ({ text: item.name, onPress: () => chooseSpace(item, ask) })),
       );
   };
+  // A tap can save at once, so a long press asks even then and reaches archived Spaces.
+  const choose = canChoose && !busy ? () => start(true) : undefined;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityState={{ busy, disabled: busy }}
+        accessibilityActions={
+          choose ? [{ name: "choose-space", label: gt`Choose a Space` }] : undefined
+        }
+        onAccessibilityAction={choose}
         disabled={busy}
-        onPress={start}
+        onPress={() => start(false)}
+        onLongPress={choose}
         hitSlop={{ top: 6, bottom: 6 }}
         style={{
           width: 44,

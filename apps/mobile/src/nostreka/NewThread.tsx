@@ -29,6 +29,7 @@ import {
 } from "../features/threads/thread-route-state";
 import { useDraftModel } from "./useModelRouting";
 import { ThreadScreenBinding, ThreadScreenFallback } from "../features/threads/ThreadScreenHost";
+import { labeledSpaceName } from "../i18n/spaceName";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
 import { useEnvironmentServerConfig } from "../state/entities";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
@@ -56,6 +57,7 @@ import { draftDestination } from "./shell";
 import { Action } from "./TetControls";
 import { startingDraftsAtom } from "./startingDrafts";
 import { startDraftThread } from "./startThread";
+import type { TetSpace } from "./tetClient";
 import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -149,26 +151,39 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
-  const { spaces, owningSpaceOf } = useThreadSpaces();
+  const { spaces, archivedSpaces, findSpace, owningSpaceOf } = useThreadSpaces();
   // Kept with the text, so that a restart does not turn it into a message for Personal.
   const spaceId =
     useAtomValue(composerDraftsAtom, (drafts) => drafts[draftKey]?.spaceId) ?? "personal";
-  const space = spaces.find((item) => item.id === owningSpaceOf(spaceId));
+  const space = findSpace(owningSpaceOf(spaceId));
   // A chosen Space that is gone never turns into Personal by itself. The person picks again.
   const selectedSpaceId = space?.id ?? spaceId;
   const lostSpace = !space && spaceId !== "personal";
-  const spaceChoices = spaces.length ? spaces : [{ id: "personal", name: gt`Personal` }];
+  const spaceChoices = (of: readonly TetSpace[]) =>
+    of.map((item) => ({
+      id: item.id,
+      title: item.name ?? item.id,
+      state: item.id === selectedSpaceId ? ("on" as const) : ("off" as const),
+    }));
   const spacePicker =
-    spaces.length > 1 || lostSpace ? (
+    spaces.length > 1 || archivedSpaces.length || lostSpace ? (
       <Menu
         accessible
         accessibilityRole="button"
         accessibilityLabel={gt`Space for this thread`}
-        actions={spaceChoices.map((item) => ({
-          id: item.id,
-          title: item.name ?? item.id,
-          state: item.id === selectedSpaceId ? "on" : "off",
-        }))}
+        actions={[
+          ...spaceChoices(spaces.length ? spaces : [{ id: "personal", name: gt`Personal` }]),
+          ...(archivedSpaces.length
+            ? [
+                {
+                  id: "archived",
+                  title: gt`Archived Spaces`,
+                  image: "archivebox",
+                  subactions: spaceChoices(archivedSpaces),
+                },
+              ]
+            : []),
+        ]}
         onPressAction={({ nativeEvent }) => {
           if (sending || !loaded) return;
           const { event } = nativeEvent;
@@ -183,7 +198,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
             numberOfLines={1}
             style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
           >
-            {space?.name ?? (lostSpace ? gt`Choose a Space` : gt`Personal`)}
+            {labeledSpaceName(space, gt) ?? (lostSpace ? gt`Choose a Space` : gt`Personal`)}
           </Text>
           <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
         </View>

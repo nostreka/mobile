@@ -184,6 +184,7 @@ function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
   const canCare =
     catalog?.caretaker === true &&
     owningSpace !== undefined &&
+    // The caretaker takes nothing up in an archived Space, so the person hands the task over.
     !owningSpace.archived &&
     !owningSpace.kataProject;
   const { state: caretaker } = useCaretaker(owningSpace?.id, canCare);

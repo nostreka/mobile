@@ -1,4 +1,4 @@
-import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
+import { displaySpaceName, labeledSpaceName, pageSpaceName } from "../i18n/spaceName";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -85,12 +85,12 @@ export function LinkedTasks({
     <>
       {[...groups].map(([spaceId, tasks]) => {
         const project = findSpace(spaceId);
-        if (!project || project.archived || !project.kataProject) return null;
+        if (!project?.kataProject) return null;
         const count = tasks.filter((t) => !t.closed).length;
         return (
           <Row
             key={spaceId}
-            title={[gt`Tasks`, project.name, count].join(" · ")}
+            title={[gt`Tasks`, labeledSpaceName(project, gt), count].join(" · ")}
             onPress={() => {
               const first = tasks[0];
               if (tasks.length === 1 && first)
@@ -256,13 +256,6 @@ export function TetProjectScreen({
   return <ProjectPage spaceId={spaceId} />;
 }
 
-const NO_TASKS: ProjectTasks & { open?: number } = {
-  inProgress: [],
-  ready: [],
-  closed: [],
-  truncated: false,
-};
-
 /** A project keeps only its own tasks and documents, and leads back to its Space. */
 function ProjectPage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
@@ -271,14 +264,10 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const { findSpace, projectsOf } = useThreadSpaces();
   const project = findSpace(spaceId);
   const holder = project?.parentId ? findSpace(project.parentId) : undefined;
-  const archived = project?.archived === true;
   const readTasks = useCallback(
-    async (signal: AbortSignal) =>
-      // The home keeps the tasks of an archived project out of reach.
-      archived
-        ? NO_TASKS
-        : tet.call<ProjectTasks & { open?: number }>("projectTasks", spaceId, {}, signal),
-    [archived, spaceId],
+    (signal: AbortSignal) =>
+      tet.call<ProjectTasks & { open?: number }>("projectTasks", spaceId, {}, signal),
+    [spaceId],
   );
   const readDocuments = useCallback(
     (signal: AbortSignal) => tet.call<DocumentRef[]>("projectDocuments", spaceId, {}, signal),
@@ -310,7 +299,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
     loading: !settled,
     // The board has what is cut here.
     incomplete: data?.truncated === true && !hasBoard,
-    onAll: hasBoard && !archived ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
+    onAll: hasBoard ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({
@@ -388,8 +377,8 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
               </Pressable>
             ) : null}
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
-              {archived ? gt`Archived.` : null}
-              {archived ? " " : null}
+              {project?.archived ? gt`Archived.` : null}
+              {project?.archived ? " " : null}
               {gt`The project where agents keep the tasks and documents of its repositories.`}
             </Text>
           </View>

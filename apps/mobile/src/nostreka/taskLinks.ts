@@ -28,7 +28,7 @@ export function linkedTasks(
 }
 
 export function taskCanShowThread(project: TetSpace | undefined, space: TetSpace | undefined) {
-  if (!project || project.archived || !space) return false;
+  if (!project || !space) return false;
   return (
     space.id === owningSpaceId(project) ||
     (project.seesOthers !== false && space.visibleToOthers === true)

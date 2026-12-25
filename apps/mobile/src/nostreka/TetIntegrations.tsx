@@ -1,4 +1,4 @@
-import { displaySpaceName } from "../i18n/spaceName";
+import { labeledSpaceName } from "../i18n/spaceName";
 import {
   StackActions,
   useFocusEffect,
@@ -529,10 +529,14 @@ function Settings({
   const [conflict, setConflict] = useState(false);
   const catalogItem = list.catalog.find((item) => item.id === entry.catalogId);
   const takesToken = !managed && !kind && (source !== "catalog" || !!catalogItem?.auth?.token);
-  // Archived Spaces and legacy project assignments stay listed while chosen, so they stay removable.
+  // Legacy project assignments stay listed while chosen, so they stay removable.
   const spaces = (tet.getSnapshot().catalog?.spaces ?? [])
-    .filter((space) => (isSpace(space) && !space.archived) || entry.spaces.includes(space.id))
-    .sort((a, b) => Number(b.id === "personal") - Number(a.id === "personal"));
+    .filter((space) => isSpace(space) || entry.spaces.includes(space.id))
+    .sort(
+      (a, b) =>
+        Number(b.id === "personal") - Number(a.id === "personal") ||
+        Number(a.archived ?? false) - Number(b.archived ?? false),
+    );
   const save = async () => {
     const update = {
       op: "update",
@@ -569,11 +573,7 @@ function Settings({
         {spaces.map((space) => (
           <Toggle
             key={space.id}
-            label={
-              space.archived
-                ? gt`${{ space: displaySpaceName(space, gt) ?? space.id }} · Archived`
-                : (displaySpaceName(space, gt) ?? space.id)
-            }
+            label={labeledSpaceName(space, gt) ?? space.id}
             value={chosen.includes(space.id)}
             disabled={managed || busy}
             onChange={(on) => {

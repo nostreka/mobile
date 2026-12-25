@@ -18,6 +18,7 @@ import { Notice } from "../components/ui/Notice";
 import { Sheet } from "../components/ui/Sheet";
 import { SheetScrollView } from "../components/ui/SheetScrollView";
 import { showThreadUndoNotice } from "../features/home/thread-undo-notice";
+import { labeledSpaceName } from "../i18n/spaceName";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "../state/atom-registry";
 import { useEnvironmentScope } from "../state/session";
@@ -138,7 +139,7 @@ function MoveThread({
 }) {
   const gt = useGT();
   const { environmentId, threadId, undoTo } = request;
-  const { spaces, findSpace, spaceOf } = useThreadSpaces();
+  const { spaces, archivedSpaces, findSpace, spaceOf } = useThreadSpaces();
   const canStop = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
   const attempt = useRef<AbortController | null>(null);
@@ -154,6 +155,7 @@ function MoveThread({
   );
   const [stopping, setStopping] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   // The catalog already names the new Space while a confirmed move is finishing.
   const from = working?.from ?? spaceOf(environmentId, threadId)?.id ?? request.from;
   const [loaded, setLoaded] = useState<{
@@ -161,7 +163,8 @@ function MoveThread({
     readonly destinations: Readonly<Record<string, Destination | undefined>>;
   }>({ from, destinations: {} });
   const destinations = loaded.from === from ? loaded.destinations : {};
-  // An archived Space or a project is no destination, but the thread can be in one or return to it.
+  // Archived Spaces come apart and a project is no destination, but the thread can be in one or
+  // return to it.
   const rows = [
     ...spaces,
     ...[...new Set([from, undoTo])].flatMap((id) => {
@@ -169,6 +172,7 @@ function MoveThread({
       return space ? [space] : [];
     }),
   ];
+  const archived = archivedSpaces.filter((space) => !rows.some(({ id }) => id === space.id));
   const ref = { environmentId, threadId };
 
   const show = (to: string, destination: Destination | undefined) =>
@@ -189,9 +193,10 @@ function MoveThread({
       if (!signal?.aborted) show(to, destination);
     });
   const loadAll = useEffectEvent((signal: AbortSignal) => {
-    for (const { id } of rows) if (id !== from) load(id, signal);
+    for (const { id } of [...rows, ...(showArchived ? archived : [])])
+      if (id !== from) load(id, signal);
   });
-  const rowIds = JSON.stringify(rows.map(({ id }) => id));
+  const rowIds = JSON.stringify([...rows, ...archived].map(({ id }) => id));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the home what a move to each Space would change
   useEffect(() => {
     const controller = new AbortController();
@@ -202,6 +207,13 @@ function MoveThread({
   }, [from, rowIds]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a closed sheet must not move the thread later
   useEffect(() => () => attempt.current?.abort(), []);
+
+  // The home checks each Space, so archived ones wait until the person looks for one.
+  const toggleArchived = () => {
+    if (!showArchived)
+      for (const { id } of archived) if (!destinations[id]) load(id, loading.current);
+    setShowArchived(!showArchived);
+  };
 
   const move = async (space: TetSpace, shown: TetMovePlan | null) => {
     if (attempt.current) return;
@@ -241,7 +253,8 @@ function MoveThread({
   };
 
   const row = (space: TetSpace) => {
-    const label = space.name ?? space.id;
+    const name = space.name ?? space.id;
+    const label = labeledSpaceName(space, gt) ?? space.id;
     if (space.id === from)
       return (
         <ListActionRow
@@ -283,7 +296,7 @@ function MoveThread({
     const reach = plan && {
       ...plan,
       // The Space the person picks gains the conversation by definition.
-      readers: plan.readers.filter((name) => name !== label && name !== rawName(space.id)),
+      readers: plan.readers.filter((reader) => reader !== name && reader !== rawName(space.id)),
     };
     const long =
       reach !== null && (reach.readers.length > NAMED || reach.unavailable.length > NAMED);
@@ -360,6 +373,20 @@ function MoveThread({
                 <Fragment key={space.id}>{row(space)}</Fragment>
               ))}
             </ListSection>
+            {archived.length ? (
+              <ListSection>
+                <ListActionRow
+                  icon="archivebox"
+                  label={gt`Archived Spaces`}
+                  detail={showArchived ? gt`Hide` : gt`Show`}
+                  disabled={working !== null}
+                  onPress={toggleArchived}
+                />
+                {showArchived
+                  ? archived.map((space) => <Fragment key={space.id}>{row(space)}</Fragment>)
+                  : null}
+              </ListSection>
+            ) : null}
           </>
         )}
       </SheetScrollView>

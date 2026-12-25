@@ -72,6 +72,7 @@ export function useThreadSpaces() {
       space.id === "personal" ? { ...space, name: displaySpaceName(space, gt) ?? space.id } : space,
     ) ?? [];
   const spaces = all.filter((space) => isSpace(space) && !space.archived);
+  const archivedSpaces = all.filter((space) => isSpace(space) && space.archived);
   const projects = all.filter((space) => !isSpace(space) && !space.archived);
   const byId = new Map(all.map((space) => [space.id, space]));
   const placement = new Map(
@@ -87,9 +88,16 @@ export function useThreadSpaces() {
     unplacedThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
   );
   return {
+    /** For everyday lists and suggestions. */
     spaces,
+    /** For lists that offer these apart, by name. */
+    archivedSpaces,
     projects,
-    projectsOf: (spaceId: string) => projects.filter((project) => project.parentId === spaceId),
+    /** The home calls every project of an archived Space archived, so there they all count. */
+    projectsOf: (spaceId: string) =>
+      (byId.get(spaceId)?.archived ? all : projects).filter(
+        (project) => project.parentId === spaceId,
+      ),
     findSpace: (id: string) => byId.get(id),
     owningSpaceOf: (id: string) => {
       const entry = byId.get(id);

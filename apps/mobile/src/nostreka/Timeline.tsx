@@ -51,6 +51,7 @@ import { TetAvatar } from "./TetAvatar";
 import { SpaceProjectsSheet } from "./TetProject";
 import { ThreadPageRequests } from "./PageRequests";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
+import { labeledSpaceName } from "../i18n/spaceName";
 import { nostrekaTetClient, tetWaiting } from "./tetClient";
 import {
   OFFLINE_SHOW_DELAY_MS,
@@ -223,7 +224,8 @@ export function Timeline({
   ) : null;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const [scope, setScope] = useState<SearchScope>("threads");
-  const { spaces, projects, findSpace, owningSpaceOf, spaceOf, isPrivate } = useThreadSpaces();
+  const { spaces, archivedSpaces, projects, findSpace, owningSpaceOf, spaceOf, isPrivate } =
+    useThreadSpaces();
   const [chosen, setChosen] = useState<readonly string[]>([]);
   // Widens one search; the list keeps its filter.
   const [everywhere, setEverywhere] = useState(false);
@@ -275,6 +277,7 @@ export function Timeline({
     shownState,
     connected,
     spaces,
+    archivedSpaces,
     spaceOf,
     actions,
     drafted,
@@ -363,6 +366,11 @@ export function Timeline({
       </Menu>
     );
   });
+  const foundSpaces = query
+    ? [...spaces, ...archivedSpaces].filter((space) =>
+        (space.name ?? space.id).toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+      )
+    : [];
   const openSpace = (spaceId: string) => navigation.navigate("Space", { spaceId });
   const openFiles = (spaceId: string) => navigation.navigate("SpaceFiles", { spaceId });
   const openProject = (spaceId: string) => navigation.navigate("TetProject", { spaceId });
@@ -428,6 +436,20 @@ export function Timeline({
             },
           ]
         : []),
+    ...(archivedSpaces.length
+      ? [
+          {
+            id: "archived",
+            title: gt`Archived Spaces`,
+            icon: "archivebox",
+            items: archivedSpaces.map((space) => ({
+              id: `archived:${space.id}`,
+              title: space.name ?? space.id,
+              onPress: () => openSpace(space.id),
+            })),
+          },
+        ]
+      : []),
   ];
   const closeSearch = () => {
     setSearch(null);
@@ -462,7 +484,7 @@ export function Timeline({
           }
           action={
             <View style={{ flexDirection: "row", gap: 8 }}>
-              {spaces.length > 1 ? (
+              {spaces.length > 1 || archivedSpaces.length ? (
                 <Menu
                   accessible
                   accessibilityRole="button"
@@ -677,10 +699,22 @@ export function Timeline({
           header={
             <>
               {banner}
+              {foundSpaces.length ? (
+                <View style={styles.spaceLinks}>
+                  {foundSpaces.map((space) => (
+                    <SpaceLink
+                      key={space.id}
+                      icon="square.grid.2x2"
+                      label={labeledSpaceName(space, gt) ?? space.id}
+                      onPress={() => openSpace(space.id)}
+                    />
+                  ))}
+                </View>
+              ) : null}
               {draftList}
             </>
           }
-          hasDrafts={saved.length > 0}
+          foundOthers={saved.length > 0 || foundSpaces.length > 0}
           onOpen={openThread}
           onSelectionChange={setSelection}
         />
@@ -737,7 +771,7 @@ export function Timeline({
                             space={
                               item.spaceId === "personal"
                                 ? undefined
-                                : findSpace(item.spaceId)?.name
+                                : labeledSpaceName(findSpace(item.spaceId), gt)
                             }
                             onOpen={() => waiting.open(item)}
                           />

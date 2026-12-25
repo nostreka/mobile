@@ -79,7 +79,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     tet.subscribe,
     tet.getSnapshot,
   );
-  const { spaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } = useThreadSpaces();
+  const { spaces, archivedSpaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } =
+    useThreadSpaces();
   const space = findSpace(spaceId);
   const name = displaySpaceName(space, gt);
   const projects = projectsOf(spaceId);
@@ -96,6 +97,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     connected:
       session.phase === "connected" || hosts.some((host) => state(host.environmentId) === "live"),
     spaces,
+    archivedSpaces,
     spaceOf,
     actions: useThreadListActions(),
     drafted: useDraftedThreads(),
@@ -153,6 +155,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     catalog?.caretaker === true &&
     projects.length > 0 &&
     space !== undefined &&
+    // Work goes on in an archived Space, but nothing starts there by itself.
     !space.archived &&
     !space.kataProject;
   const caretaker = useCaretaker(spaceId, canCare, revision);
@@ -211,12 +214,14 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     ),
   });
   const decisionLine = (item: TetWaitingItem) => {
-    const project = findSpace(item.spaceId)?.name;
-    return item.masked || !project
-      ? undefined
-      : item.kind === "decision" && item.accept
+    const source = findSpace(item.spaceId);
+    const project = source?.name;
+    if (item.masked || !project) return undefined;
+    const line =
+      item.kind === "decision" && item.accept
         ? gt`A task in the project ${{ project }} is ready for you to try.`
         : gt`A task in the project ${{ project }} is waiting for your decision.`;
+    return source.archived && !space?.archived ? `${gt`Archived.`} ${line}` : line;
   };
   const recent =
     documents.last?.documents.filter((document) => inside.has(document.spaceId)).slice(0, 5) ?? [];
@@ -230,7 +235,10 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   ]);
   const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
   const held = splitProjects(
-    catalog?.spaces.filter((entry) => entry.parentId === spaceId) ?? [],
+    // In an archived Space only the page itself says so.
+    (catalog?.spaces.filter((entry) => entry.parentId === spaceId) ?? []).map((project) =>
+      space?.archived ? { ...project, archived: false } : project,
+    ),
     tasks.last ? counts : null,
     touched,
     names.compare,
@@ -481,7 +489,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
             extraData={context}
             scrollHandlers={scrollHandlers}
             header={
-              <View style={{ paddingHorizontal: 12 }}>
+              <View style={{ paddingHorizontal: 12, gap: 8 }}>
+                {space?.archived ? <Muted>{gt`Archived.`}</Muted> : null}
                 {catalog ? (
                   <StartThreadField
                     home={catalog.homeEnvironmentId}

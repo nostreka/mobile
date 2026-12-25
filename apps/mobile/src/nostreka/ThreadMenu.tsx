@@ -44,12 +44,14 @@ function useThreadMenu({
   actions,
   onArchived,
   spaces,
+  archivedSpaces,
   spaceId = "personal",
   masked = false,
   onSelect,
   remoteTabs = false,
 }: ThreadMenuProps & {
   readonly spaces: readonly TetSpace[];
+  readonly archivedSpaces: readonly TetSpace[];
   readonly spaceId: string | undefined;
   /** The list hides this thread's title, so nothing here may show it. */
   readonly masked?: boolean;
@@ -127,8 +129,9 @@ function useThreadMenu({
     icon: "link",
     onPress: () => copyTextWithHaptic(hostedThreadLink({ environmentId, threadId })),
   });
+  const hasTarget = [...spaces, ...archivedSpaces].some((space) => space.id !== spaceId);
   // Nobody knows which Space a masked thread would leave.
-  if (movable && sideThreadKindOf(thread) === null && !masked && spaces.length > 1) {
+  if (movable && sideThreadKindOf(thread) === null && !masked && hasTarget) {
     items.push({
       id: "move",
       title: gt`Move to…`,
@@ -214,7 +217,7 @@ export function ThreadMenu({
 export function ThreadMenuButton(props: ThreadMenuProps) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { spaces, spaceOf } = useThreadSpaces();
+  const { spaces, archivedSpaces, spaceOf } = useThreadSpaces();
   const remoteTabs = useSyncExternalStore(
     nostrekaBrowserTabs.subscribe,
     () => !!nostrekaBrowserTabs.browsers()?.length,
@@ -223,6 +226,7 @@ export function ThreadMenuButton(props: ThreadMenuProps) {
     ...props,
     remoteTabs,
     spaces,
+    archivedSpaces,
     spaceId: spaceOf(props.thread.environmentId, props.thread.id)?.id,
   });
   return (

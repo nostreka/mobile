@@ -1040,9 +1040,10 @@ describe("NostrekaTetClient", () => {
           spaces: [
             { id: "personal" },
             { id: "open", kind: "space" },
-            { id: "closed", kind: "space", archived: true },
+            { id: "archived", kind: "space", archived: true },
             { id: "sealed", kind: "space", seesOthers: false, visibleToOthers: false },
             { id: "hidden", kind: "space", seesOthers: true, visibleToOthers: false },
+            { id: "put away", kind: "space", seesOthers: false, archived: true },
           ],
           assignments: spaceId ? [{ ref: thread, spaceId }] : [],
           contact: CONTACT,
@@ -1063,7 +1064,7 @@ describe("NostrekaTetClient", () => {
       ["a revocation", { phase: "revoked", tetGrant: null }],
       ["losing Tet and then the network", { phase: "offline", tetGrant: null }],
     ] as const)("refuses a closed thread after %s, also after a restart", async (_, end) => {
-      const { client, session, start, storage } = await placed("closed");
+      const { client, session, start, storage } = await placed("gone");
       expect(client.messageRules(thread)).toBe("closed");
       if (end.phase === "offline") session.emit({ tetGrant: null });
       session.emit(end);
@@ -1080,29 +1081,39 @@ describe("NostrekaTetClient", () => {
       expect(client.messageRules(thread)).not.toBe("refused");
     });
 
-    it.each(["sealed", "hidden"])("takes the person's own rules to a %s Space", async (space) => {
-      const { client, session, start, tet, learn } = await placed(space);
-      expect(client.messageRules(thread)).toBe("open");
-      expect(client.messageRules(other, space)).toBe("open");
-      expect(client.messageRules(other, "closed")).toBe("closed");
-      const fork = client.reserveBeside(thread);
-      (await tet.next()).answer(200, reserved("other"));
-      await fork;
-      expect(client.messageRules(other)).toBe("open");
-      // Before the home answers again, after a restart and after a new sign-in.
-      expect((await start()).messageRules(thread)).toBe("open");
-      session.emit({ phase: "signed-out", tetGrant: null });
-      expect(client.messageRules(thread)).toBe("refused");
-      await expect(client.reserveBeside(thread)).rejects.toThrow("Access ended.");
-      session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, online: false } });
-      expect(client.messageRules(thread)).toBe("open");
-      // Archiving the Space or losing its name leaves them out again.
-      for (const spaceId of ["closed", "gone"]) {
-        await learn(spaceId);
+    it.each(["sealed", "hidden", "put away"])(
+      "takes the person's own rules to a %s Space",
+      async (space) => {
+        const { client, session, start, tet, learn } = await placed(space);
+        expect(client.messageRules(thread)).toBe("open");
+        expect(client.messageRules(other, space)).toBe("open");
+        expect(client.messageRules(other, "archived")).toBe("open");
+        expect(client.messageRules(other, "gone")).toBe("refused");
+        const fork = client.reserveBeside(thread);
+        (await tet.next()).answer(200, reserved("other"));
+        await fork;
+        expect(client.messageRules(other)).toBe("open");
+        // Before the home answers again, after a restart and after a new sign-in.
+        expect((await start()).messageRules(thread)).toBe("open");
+        session.emit({ phase: "signed-out", tetGrant: null });
+        expect(client.messageRules(thread)).toBe("refused");
+        await expect(client.reserveBeside(thread)).rejects.toThrow("Access ended.");
+        session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, online: false } });
+        expect(client.messageRules(thread)).toBe("open");
+        // Losing the Space's name leaves them out again.
+        await learn("gone");
         expect(client.messageRules(thread)).toBe("closed");
         await learn(space);
         expect(client.messageRules(thread)).toBe("open");
-      }
+      },
+    );
+
+    it("treats an archived Space by its switches alone", async () => {
+      const { client, session } = await placed("archived");
+      expect(client.messageRules(thread)).toBe("open");
+      expect(client.getSnapshot().isolatedThreads).toEqual([]);
+      session.emit({ phase: "signed-out", tetGrant: null });
+      expect(client.messageRules(thread)).toBe("open");
     });
 
     it("leaves the rules out by a saved copy that does not say why a thread is isolated", async () => {
@@ -1120,7 +1131,7 @@ describe("NostrekaTetClient", () => {
     });
 
     it("keeps a closed thread closed after signing in again, until the home has spoken", async () => {
-      const { client, session, tet, learn } = await placed("closed");
+      const { client, session, tet, learn } = await placed("gone");
       session.emit({ phase: "signed-out", tetGrant: null });
       session.emit({ phase: "connected", tetGrant: { ...TET_GRANT, online: false } });
       expect(client.messageRules(thread)).toBe("closed");
@@ -1143,7 +1154,7 @@ describe("NostrekaTetClient", () => {
     it("treats a thread with an unknown place as closed and private, also after a restart", async () => {
       const { client, session, start, tet, learn } = await placed("open");
       expect(client.messageRules(thread)).toBe("open");
-      const preview = client.previewMove(thread, "open", "closed");
+      const preview = client.previewMove(thread, "open", "sealed");
       (await tet.next()).answer(404, { error: "This source is unavailable here." });
       await expect(preview).rejects.toThrow();
       expect(client.messageRules(thread)).toBe("closed");
@@ -1165,7 +1176,7 @@ describe("NostrekaTetClient", () => {
       const { client, tet, catalog, learn } = await placed("open");
       const older = client.refreshCatalog();
       const asked = await tet.next();
-      const fork = client.reserveThread("work", "closed");
+      const fork = client.reserveThread("work", "gone");
       (await tet.next()).answer(200, reserved("other"));
       expect(await fork).toBe("other");
       asked.answer(200, catalog("open"));
@@ -1173,7 +1184,7 @@ describe("NostrekaTetClient", () => {
       expect(client.messageRules(other)).toBe("closed");
       await expect(
         Promise.race([client.reserveBeside(other), tet.next().then(({ spaceId }) => spaceId)]),
-      ).resolves.toBe("closed");
+      ).resolves.toBe("gone");
 
       await learn("open");
       expect(client.messageRules(other)).toBe("open");
@@ -1182,8 +1193,8 @@ describe("NostrekaTetClient", () => {
     it("does not take a reservation from a home that another one has replaced", async () => {
       const { client, session, tet } = await placed("open");
       for (const reserve of [
-        () => client.reserveThread("work", "closed"),
-        () => client.reserveHandoff("closed", "work", thread),
+        () => client.reserveThread("work", "sealed"),
+        () => client.reserveHandoff("sealed", "work", thread),
       ]) {
         session.emit({ tetGrant: { ...TET_GRANT, online: false } });
         const pending = reserve();
@@ -1209,7 +1220,7 @@ describe("NostrekaTetClient", () => {
     });
 
     it("lets nothing replace the saved record before it is read or a home has answered", async () => {
-      const { session, storage, tet, catalog } = await placed("closed");
+      const { session, storage, tet, catalog } = await placed("gone");
       const saved = structuredClone(storage.value);
       const load = Promise.withResolvers<void>();
       session.emit({ tetGrant: { ...TET_GRANT, hostId: "other", online: false } });
@@ -1250,7 +1261,7 @@ describe("NostrekaTetClient", () => {
       const older = client.refreshCatalog();
       const asked = await tet.next();
       const newer = client.refreshCatalog();
-      (await tet.next()).answer(200, catalog("closed"));
+      (await tet.next()).answer(200, catalog("gone"));
       await newer;
       asked.answer(200, catalog("open"));
       await older;
@@ -1259,18 +1270,18 @@ describe("NostrekaTetClient", () => {
 
     it("applies the new Space's rules as soon as the home confirms a move", async () => {
       const { client, tet, catalog } = await placed("open");
-      const moved = client.moveThread(thread, "open", "closed", "preview");
+      const moved = client.moveThread(thread, "open", "gone", "preview");
       const result = { readers: [], unavailable: [], preview: "preview", undo: "back" };
       (await tet.next()).answer(200, { value: result });
       const read = await tet.next();
       expect(read.method).toBe("catalog");
       expect(client.messageRules(thread)).toBe("closed");
-      read.answer(200, catalog("closed"));
+      read.answer(200, catalog("gone"));
       expect(await moved).toEqual(result);
       expect(client.messageRules(thread)).toBe("closed");
 
       // An older home only confirms.
-      const back = client.moveThread(thread, "closed", "open", "back");
+      const back = client.moveThread(thread, "gone", "open", "back");
       (await tet.next()).answer(200, { value: true });
       (await tet.next()).answer(200, catalog("open"));
       expect(await back).toEqual({});
@@ -1286,17 +1297,17 @@ describe("NostrekaTetClient", () => {
     });
 
     it("moves a thread to another computer with the Space its messages follow", async () => {
-      const { client, session, tet, learn } = await placed("closed");
+      const { client, session, tet, learn } = await placed("sealed");
       const online = () => session.emit({ tetGrant: TET_GRANT });
       const offline = () => session.emit({ tetGrant: { ...TET_GRANT, online: false } });
       expect(client.spaceToMoveWith(thread)).toBeNull();
       online();
-      expect(client.spaceToMoveWith(thread)).toBe("closed");
+      expect(client.spaceToMoveWith(thread)).toBe("sealed");
       expect(client.spaceToMoveWith(other)).toBe("personal");
-      const fork = client.reserveThread("work", "closed");
+      const fork = client.reserveThread("work", "sealed");
       (await tet.next()).answer(200, reserved("other"));
       await fork;
-      expect(client.spaceToMoveWith(other)).toBe("closed");
+      expect(client.spaceToMoveWith(other)).toBe("sealed");
 
       session.emit({ tetGrant: null });
       expect(client.spaceToMoveWith(thread)).toBeNull();
@@ -1308,7 +1319,7 @@ describe("NostrekaTetClient", () => {
     });
 
     it("carries a thread from an open Space on once access has ended", async () => {
-      const { client, session, tet } = await placed("closed");
+      const { client, session, tet } = await placed("sealed");
       const fork = client.reserveThread("work", "open");
       (await tet.next()).answer(200, reserved("other"));
       await fork;
@@ -1317,7 +1328,7 @@ describe("NostrekaTetClient", () => {
     });
 
     it("does not carry a closed thread on once access has ended", async () => {
-      const { client, session } = await placed("closed");
+      const { client, session } = await placed("sealed");
       session.emit({ tetGrant: null });
       await expect(client.reserveBeside(thread)).rejects.toThrow("Access ended.");
       expect(await client.reserveBeside(other)).toBeNull();
