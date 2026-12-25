@@ -8,7 +8,13 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { FetchHttpClient } from "effect/http";
 
-import { NativeClientError, nativeBuildMode, resolveArtifact } from "./mobile-native-client.ts";
+import {
+  buildAgentDeviceOpenArgs,
+  buildAgentDeviceTargetArgs,
+  NativeClientError,
+  nativeBuildMode,
+  resolveArtifact,
+} from "./mobile-native-client.ts";
 
 const fingerprint = "b".repeat(40);
 // No PATH and no shared cache: a build or Blacksmith dispatch that slips through fails fast.
@@ -83,6 +89,100 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.la
           Effect.provideService(HostProcess.Environment, env),
         );
         assert.strictEqual(artifact.source, "local");
+      }),
+    );
+
+    it.effect("fails before starting a local Android build when Android SDK is missing", () =>
+      Effect.gen(function* () {
+        const { fs, path, env, home } = yield* isolatedHome();
+        const error = yield* resolveArtifact(home, "android", "x86_64", fingerprint).pipe(
+          Effect.provideService(HostProcess.Environment, env),
+          Effect.flip,
+        );
+        assert.instanceOf(error, NativeClientError);
+        assert.include(error.message, "Android SDK was not found");
+        assert.include(error.message, "vp run mobile:install android --prepare --abi x86_64");
+        const parent = path.join(
+          home,
+          ".cache/t3code/native-clients/artifacts/android/development-x86_64",
+        );
+        const entries = yield* fs.readDirectory(parent);
+        assert.deepStrictEqual(entries, []);
+      }),
+    );
+  },
+);
+
+it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer))(
+  "agent-device target and open args",
+  (it) => {
+    it.effect("includes explicit platform and device selector for fresh sessions", () =>
+      Effect.sync(() => {
+        assert.deepStrictEqual(
+          buildAgentDeviceTargetArgs({
+            platform: "ios",
+            device: "4EBFA151-7EAB-4D87-9493-89EEBC360917",
+            session: "t3-session",
+            config: "/tmp/host.json",
+          }),
+          [
+            "--platform",
+            "ios",
+            "--udid",
+            "4EBFA151-7EAB-4D87-9493-89EEBC360917",
+            "--session",
+            "t3-session",
+            "--config",
+            "/tmp/host.json",
+          ],
+        );
+        assert.deepStrictEqual(
+          buildAgentDeviceTargetArgs({
+            platform: "android",
+            device: "emulator-5554",
+            session: "t3-android",
+          }),
+          ["--platform", "android", "--serial", "emulator-5554", "--session", "t3-android"],
+        );
+        assert.deepStrictEqual(buildAgentDeviceTargetArgs({ platform: "ios" }), [
+          "--platform",
+          "ios",
+        ]);
+      }),
+    );
+
+    it.effect("opens Expo dev client with --relaunch, Metro hints, and --launch-url", () =>
+      Effect.gen(function* () {
+        const args = yield* buildAgentDeviceOpenArgs({
+          app: "expo",
+          platform: "ios",
+          bundleId: "com.nostreka.ai.dev",
+          metro: "http://100.64.0.18:18081",
+        });
+        assert.deepStrictEqual(args, [
+          "open",
+          "com.nostreka.ai.dev",
+          "--relaunch",
+          "--metro-host",
+          "100.64.0.18",
+          "--metro-port",
+          "18081",
+          "--launch-url",
+          "nostreka-dev://expo-development-client/?url=http%3A%2F%2F100.64.0.18%3A18081&disableOnboarding=1&disableFab=1&disableAutoLaunch=1",
+        ]);
+      }),
+    );
+
+    it.effect("rejects invalid --metro URLs before installing", () =>
+      Effect.gen(function* () {
+        const error = yield* buildAgentDeviceOpenArgs({
+          app: "expo",
+          platform: "ios",
+          bundleId: "com.nostreka.ai.dev",
+          metro: "not-a-url",
+        }).pipe(Effect.flip);
+        assert.instanceOf(error, NativeClientError);
+        assert.include(error.message, "Invalid --metro URL");
       }),
     );
   },
