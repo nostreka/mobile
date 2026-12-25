@@ -14107,6 +14107,7 @@
   "dd41e6db04a6fbbc": "Du findest ihn unter Threads.",
   "80ee7c8735ec6202": "Fragen, entscheiden oder etwas abgeben",
   "6f2b327894d0c37e": "Wie ist der Stand?",
+  "d60fe02aa966f5b5": ["Wie ist der Stand im Space ", ["name"], "?"],
   "8b2f484239013d56": "Senden",
   "d78da01f27f83cb2": "Tet kann diese Integration in den ausgewählten Spaces nutzen.",
   "688960d2350c67d4": [["space"], " · Archiviert"],

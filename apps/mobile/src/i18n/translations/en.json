@@ -13829,6 +13829,7 @@
   "dd41e6db04a6fbbc": "You will find it in Threads.",
   "80ee7c8735ec6202": "Ask, decide or hand something over",
   "6f2b327894d0c37e": "How do things stand?",
+  "d60fe02aa966f5b5": ["How do things stand in the Space ", ["name"], "?"],
   "8b2f484239013d56": "Send",
   "d78da01f27f83cb2": "Tet can use this integration in the Spaces you choose.",
   "688960d2350c67d4": [["space"], " · Archived"],

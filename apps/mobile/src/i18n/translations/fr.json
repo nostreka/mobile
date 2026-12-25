@@ -14113,6 +14113,7 @@
   "dd41e6db04a6fbbc": "Vous la trouverez dans Conversations.",
   "80ee7c8735ec6202": "Demander, décider ou confier quelque chose",
   "6f2b327894d0c37e": "Où en est-on ?",
+  "d60fe02aa966f5b5": ["Où en est-on dans le Space ", ["name"], " ?"],
   "8b2f484239013d56": "Envoyer",
   "d78da01f27f83cb2": "Tet peut utiliser cette intégration dans les Spaces que vous choisissez.",
   "688960d2350c67d4": [["space"], " · Archivé"],

@@ -32,10 +32,12 @@ import { useReading } from "./useReading";
 export function StartThreadField({
   home,
   spaceId,
+  spaceName,
   hasProjects,
 }: {
   home: string;
   spaceId: string;
+  spaceName: string | undefined;
   hasProjects: boolean;
 }) {
   const gt = useGT();
@@ -103,8 +105,13 @@ export function StartThreadField({
     void start();
   };
   const label = gt`Ask, decide or hand something over`;
-  const statusQuestion = gt`How do things stand?`;
-  const showStatusQuestion = loaded && hasProjects && !sending && draft.text === "" && !problem;
+  const trimmedSpaceName = spaceName?.trim();
+  const statusQuestionLabel = gt`How do things stand?`;
+  const statusQuestion = trimmedSpaceName
+    ? gt`How do things stand in the Space ${{ name: trimmedSpaceName }}?`
+    : null;
+  const showStatusQuestion =
+    loaded && hasProjects && statusQuestion !== null && !sending && draft.text === "" && !problem;
   const disabled = !loaded || sending || !written || problem !== null;
   return (
     <View style={{ gap: 6 }}>
@@ -182,7 +189,7 @@ export function StartThreadField({
         >
           {sending ? gt`Starting…` : problem}
         </Text>
-      ) : showStatusQuestion ? (
+      ) : showStatusQuestion && statusQuestion ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => ask(statusQuestion)}
@@ -200,7 +207,7 @@ export function StartThreadField({
           })}
         >
           <Text style={{ color: colors.text, fontSize: 14, fontWeight: "600" }}>
-            {statusQuestion}
+            {statusQuestionLabel}
           </Text>
         </Pressable>
       ) : null}
