@@ -245,6 +245,8 @@ import {
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
 import { useGuidanceCards } from "../../nostreka/GuidanceCards";
+import { MessageTaskLinks, useOpenTaskLink } from "../../nostreka/MessageTaskLinks";
+import { taskUid } from "../../nostreka/messageTaskLinks";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { isLeftOut } from "../../nostreka/leftOut";
 import { noteName, type SpaceSave } from "../../nostreka/spaceFiles";
@@ -1780,14 +1782,15 @@ function AssistantMarkdownBlocks(props: {
         ...props.linkHandlers,
         renderImage: props.renderImage,
       };
-      return props.readAloud ? (
-        <ReadAloudMarkdownText
-          key={`markdown:${offset}`}
-          {...markdownProps}
-          readAloud={props.readAloud}
-        />
-      ) : (
-        <SelectableMarkdownText key={`markdown:${offset}`} {...markdownProps} />
+      return (
+        <View key={`markdown:${offset}`} style={{ flexShrink: 1, minWidth: 0 }}>
+          {props.readAloud ? (
+            <ReadAloudMarkdownText {...markdownProps} readAloud={props.readAloud} />
+          ) : (
+            <SelectableMarkdownText {...markdownProps} />
+          )}
+          <MessageTaskLinks markdown={segment.markdown} />
+        </View>
       );
     });
   });
@@ -3435,17 +3438,20 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
   if (!text) return null;
   if (!hasReviewComment) {
     return (
-      <SelectableMarkdownText
-        markdown={text}
-        userMessage
-        contextClipboardFragment={contextClipboardFragment}
-        skills={props.skills}
-        models={models}
-        textStyle={props.markdownStyles.nativeTextStyle}
-        preserveSoftBreaks
-        {...props.linkHandlers}
-        renderImage={props.renderImage}
-      />
+      <>
+        <SelectableMarkdownText
+          markdown={text}
+          userMessage
+          contextClipboardFragment={contextClipboardFragment}
+          skills={props.skills}
+          models={models}
+          textStyle={props.markdownStyles.nativeTextStyle}
+          preserveSoftBreaks
+          {...props.linkHandlers}
+          renderImage={props.renderImage}
+        />
+        <MessageTaskLinks markdown={text} />
+      </>
     );
   }
 
@@ -3468,18 +3474,20 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
         }
 
         return (
-          <SelectableMarkdownText
-            key={segment.id}
-            markdown={text}
-            userMessage
-            contextClipboardFragment={contextClipboardFragment}
-            skills={props.skills}
-            models={models}
-            textStyle={props.markdownStyles.nativeTextStyle}
-            preserveSoftBreaks
-            {...props.linkHandlers}
-            renderImage={props.renderImage}
-          />
+          <View key={segment.id} style={{ flexShrink: 1, minWidth: 0 }}>
+            <SelectableMarkdownText
+              markdown={text}
+              userMessage
+              contextClipboardFragment={contextClipboardFragment}
+              skills={props.skills}
+              models={models}
+              textStyle={props.markdownStyles.nativeTextStyle}
+              preserveSoftBreaks
+              {...props.linkHandlers}
+              renderImage={props.renderImage}
+            />
+            <MessageTaskLinks markdown={text} />
+          </View>
         );
       })}
     </View>
@@ -3703,6 +3711,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const deviceType = useDeviceType();
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
   const openPullRequest = useOpenPullRequest();
+  const openTaskLink = useOpenTaskLink();
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const openLocalPreview = useOpenLocalPreview();
@@ -4063,6 +4072,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       );
       return;
     }
+    if (openTaskLink(href)) return;
     if (parseMessageThreadLink(href)) {
       const target = resolveLinkedThread(href);
       if (target) openThreadLink(target);
@@ -4235,6 +4245,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot, readHomeDirectory());
       if (target) return fileChipMenu(target, m, mediaLibraryKind);
+      if (taskUid(href)) return undefined;
       return remoteTabs && remotePageUrl(href)
         ? {
             title: href,
