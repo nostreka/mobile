@@ -22,6 +22,7 @@ import {
   draftDestination,
   draftRows,
   liveSearchHosts,
+  passageSpace,
   timelineOfflineNotice,
   proWorkspace,
   feedVisibility,
@@ -34,7 +35,14 @@ import {
   timelineRow,
   visibleHostThreads,
 } from "./shell";
-import { isOpenSpace, NostrekaTetClient, type TetSpace, tetWaiting } from "./tetClient";
+import {
+  isOpenSpace,
+  NostrekaTetClient,
+  type NostrekaTetSnapshot,
+  type TetSpace,
+  tetWaiting,
+  waitingThread,
+} from "./tetClient";
 
 it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
   const a = EnvironmentId.make("a");
@@ -314,7 +322,7 @@ it("keeps the answer in Chat and restores tool activity in Pro on the same feed"
   expect(rows(true).map((row) => row.type)).toContain("activity-group");
 });
 
-it("counts what waits in Tet once and reveals nothing from a hidden Space", () => {
+it("counts what waits in Tet once, names a hidden Space's items and masks an unknown one's", () => {
   const work = EnvironmentId.make("work");
   const added = makeThreadShellFixture({
     id: ThreadId.make("added"),
@@ -323,10 +331,19 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
   });
   const page = { step: "code", site: "example.org" };
   const soon = { createdAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-01T01:00:00Z" };
-  const items = tetWaiting(
-    {
+  const action = {
+    ...soon,
+    status: "pending" as const,
+    integration: "mail",
+    tool: "send_mail",
+    summary: "Mail · Send",
+    args: {},
+  };
+  const snapshot = {
+    ...new NostrekaTetClient().getSnapshot(),
+    ...({
       grant: "online",
-      contact: new NostrekaTetClient().getSnapshot().contact,
+      contactThreads: [{ environmentId: "home", threadId: "tet" }],
       catalog: {
         homeEnvironmentId: "home",
         available: true,
@@ -334,11 +351,26 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
         contactWaiting: true,
         waitingJobs: [
           { environmentId: work, threadId: "added", spaceId: "personal", title: "Added" },
-          { environmentId: work, threadId: "own", spaceId: "secret", page },
+          { environmentId: work, threadId: "own", spaceId: "secret", title: "Own", page },
+          { environmentId: work, threadId: "lost", spaceId: "gone", title: "Leaked", page },
           { environmentId: work, threadId: "other", spaceId: "personal", title: "Other", page },
         ],
         integrationActions: [
-          { id: "hidden", spaceId: "secret", status: "pending", ...soon },
+          {
+            ...action,
+            id: "helper",
+            spaceId: "secret",
+            origin: { environmentId: work, threadId: "own" },
+          },
+          {
+            ...action,
+            id: "tet",
+            spaceId: "secret",
+            origin: { environmentId: "home", threadId: "tet" },
+          },
+          { ...action, id: "lost", spaceId: "gone" },
+          // An older home still leaves out what a hidden Space asks.
+          { id: "old", spaceId: "secret", status: "pending", ...soon },
           {
             id: "late",
             spaceId: "personal",
@@ -347,15 +379,18 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
             expiresAt: soon.createdAt,
           },
         ],
-        decisions: [{ spaceId: "secret", issue: "ab12", title: "Leaked" }],
+        decisions: [
+          { spaceId: "secret", issue: "ab12", title: "Decide" },
+          { spaceId: "gone", issue: "cd34", title: "Leaked" },
+        ],
         integrationSignIns: [
           { id: "mail", spaceId: "personal", name: "Mail" },
           { id: "bank", spaceId: "secret" },
         ],
       },
-    },
-    Date.parse("2026-01-01T00:30:00Z"),
-  );
+    } satisfies Partial<NostrekaTetSnapshot>),
+  };
+  const items = tetWaiting(snapshot, Date.parse("2026-01-01T00:30:00Z"));
   const list = timeline([added], "questions", () => "live", undefined, items);
   expect(list.questions).toBe(list.rows.length + list.waiting.length);
   expect(
@@ -364,18 +399,42 @@ it("counts what waits in Tet once and reveals nothing from a hidden Space", () =
     ),
   ).toEqual([
     ["question", "personal", false, undefined],
-    ["helper", "secret", true, undefined],
+    ["helper", "secret", false, "Own", "example.org"],
+    ["helper", "gone", true, undefined],
     ["helper", "personal", false, "Other", "example.org"],
+    ["action", "secret", false, undefined],
+    ["action", "secret", false, undefined],
+    ["action", "gone", true, undefined],
     ["action", "secret", true, undefined],
-    ["decision", "secret", true, undefined],
+    ["decision", "secret", false, "Decide"],
+    ["decision", "gone", true, undefined],
     ["signIn", "personal", false, "Mail"],
     ["signIn", "secret", true, undefined],
   ]);
+  // Tet's conversation cannot show a question from a hidden Space, so its own thread opens.
+  const own = { environmentId: work, threadId: "own" };
+  expect(
+    list.waiting.flatMap((item) => {
+      const thread = waitingThread(item, snapshot);
+      return thread ? [[item.id, thread]] : [];
+    }),
+  ).toEqual([
+    [`helper/${JSON.stringify([work, "own"])}`, own],
+    ["action/helper", own],
+  ]);
+  // A card without its thread does not hide the question, and one with it does not repeat it.
+  const card = { id: "m", spaceId: "secret", state: "question", canStop: false } as const;
+  const helpers = (matters: NostrekaTetSnapshot["contact"]["matters"]) =>
+    tetWaiting({ ...snapshot, contact: { ...snapshot.contact, workReady: true, matters } }, 0)
+      .filter((item) => item.kind === "helper" && item.spaceId === "secret")
+      .map((item) => item.title);
+  expect(helpers([card])).toEqual(["Own"]);
+  expect(helpers([{ ...card, title: "Own", thread: own }])).toEqual(["Own"]);
   // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
-  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(7);
+  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(12);
 });
 
-it("shows a draft only in its own Space, and none of its text where titles are hidden", () => {
+it("shows a draft only in its own Space, and none of its text where that Space is unknown", () => {
   const draft = (text: string, spaceId?: string) => ({ text, attachments: [], spaceId });
   const key = (name: string) => `new-task:projectless-${name}`;
   const drafts = {
@@ -404,16 +463,50 @@ it("shows a draft only in its own Space, and none of its text where titles are h
   expect(rows()).toEqual([
     ["own", false],
     ["garden", false],
-    ["hidden", true],
+    ["hidden", false],
     ["gone", true],
   ]);
   expect(rows("", ["garden"])).toEqual([["garden", false]]);
   expect(rows("", ["personal"])).toEqual([["own", false]]);
-  expect(rows("", ["hidden"])).toEqual([["hidden", true]]);
-  // A match would tell what a hidden draft says.
+  expect(rows("", ["hidden"])).toEqual([["hidden", false]]);
+  // A match would tell what a masked draft says.
   expect(rows("shopping")).toEqual([
     ["own", false],
     ["garden", false],
+    ["hidden", false],
+  ]);
+});
+
+it("finds a passage's own Space, also a hidden one, and none for an unknown Space", () => {
+  const ref = (threadId: string, source = "chatgpt") => ({
+    source,
+    environmentId: "home",
+    threadId,
+  });
+  const catalog = {
+    spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false }],
+    history: [
+      { ref: ref("offer"), spaceId: "secret" },
+      { ref: ref("lost"), spaceId: "gone" },
+    ],
+    files: [{ id: "note", spaceId: "personal" }],
+  };
+  const spaceOf = (_: string, id: string) => (id === "live" ? catalog.spaces[1] : undefined);
+  const refs = [
+    ref("offer"),
+    ref("live", "seszat"),
+    ref("note", "library"),
+    ref("lost"),
+    ref("offer", "backup"),
+    ref("unplaced", "seszat"),
+  ];
+  expect(refs.map((hit) => passageSpace(catalog, hit, spaceOf)?.id)).toEqual([
+    "secret",
+    "secret",
+    "personal",
+    undefined,
+    undefined,
+    undefined,
   ]);
 });
 
@@ -572,9 +665,10 @@ it("names a remote tab only when neither its page nor its thread is private", ()
     },
   );
   expect(child).toMatchObject({ page: null, thread: "private" });
-  // The list of private threads leaves out a helper that works in a private Space.
-  for (const space of [null, { id: "secret", visibleToOthers: false } as TetSpace])
-    expect(row({ hidden: true, space })).toMatchObject({ page: null, thread: "private" });
+  // The list of private threads leaves out Tet's helpers, also one in an unknown Space.
+  expect(row({ hidden: true, space: null })).toMatchObject({ page: null, thread: "private" });
+  const secret = { id: "secret", visibleToOthers: false };
+  expect(row({ hidden: true, space: secret })).toMatchObject({ page, thread: "tet" });
   expect(row({ state: "cached" })).toMatchObject({ thread: "listed", reachable: false });
   expect(row({ state: "expired" })).toEqual({ page: null, thread: "unknown", reachable: false });
   expect(row({ known: false })).toEqual({ page: null, thread: "unknown", reachable: false });

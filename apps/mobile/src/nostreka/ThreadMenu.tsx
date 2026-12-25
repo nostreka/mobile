@@ -179,7 +179,7 @@ function useThreadMenu({
     icon: "link",
     onPress: () => copyTextWithHaptic(hostedThreadLink({ environmentId, threadId })),
   });
-  // The choices would tell which private Space the thread is in.
+  // Nobody knows which Space a masked thread would leave.
   if (movable && own && !masked && spaces.length > 1) {
     items.push({
       id: "move",

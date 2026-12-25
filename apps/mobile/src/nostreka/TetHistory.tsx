@@ -19,6 +19,7 @@ import {
   type TetThreadRef,
   type TetContactPage,
 } from "./tetClient";
+import { passageSpace } from "./shell";
 import { useThreadSpaces } from "./useReading";
 
 export type PassageRef = TetThreadRef & { source: string; messageId?: string };
@@ -33,10 +34,11 @@ const sameThread = (a: TetThreadRef, b: TetThreadRef) =>
 export function useOpenPassage() {
   const navigation = useNavigation();
   const select = useSelectWorkspaceDetail();
-  return (ref: PassageRef, contact = false) => {
+  /** `spaceId` is the passage's own Space, because Personal may not see it. */
+  return (ref: PassageRef, contact = false, spaceId?: string) => {
     const { messageId, environmentId, threadId } = ref;
     if (ref.source !== "seszat") {
-      navigation.navigate("TetHistory", { ref });
+      navigation.navigate("TetHistory", { ref, spaceId });
       return;
     }
     if (contact || tet.getSnapshot().contactThreads.some((row) => sameThread(row, ref))) {
@@ -54,8 +56,10 @@ export function useOpenPassage() {
   };
 }
 
-export function TetHistoryScreen({ route }: StaticScreenProps<{ ref: PassageRef }>) {
-  const { ref } = route.params;
+export function TetHistoryScreen({
+  route,
+}: StaticScreenProps<{ ref: PassageRef; spaceId?: string | undefined }>) {
+  const { ref, spaceId = "personal" } = route.params;
   const gt = useGT();
   const colors = useLandscapeColors();
   const read = useCallback(
@@ -63,16 +67,16 @@ export function TetHistoryScreen({ route }: StaticScreenProps<{ ref: PassageRef 
       if (ref.source === "library")
         return tet.call<{ name: string; mime: string; base64: string }>(
           "openSaved",
-          "personal",
+          spaceId,
           { id: ref.threadId, versionId: ref.messageId },
           signal,
         );
-      const { messages } = await tet.call<History>("history", "personal", { ref }, signal);
+      const { messages } = await tet.call<History>("history", spaceId, { ref }, signal);
       const index = messages.findIndex((m) => m.id === ref.messageId);
       if (index < 0) throw new Error("Missing message");
       return { messages: messages.slice(index, index + 6) };
     },
-    [ref],
+    [ref, spaceId],
   );
   const { data, status } = useTetRead(read);
   return (
@@ -199,7 +203,8 @@ export function HistorySearch({
       .call<Results>(
         scope === "tet" ? "contactSearch" : "search",
         "personal",
-        { query: sent },
+        // The person's own search covers every Space. Agents still search by the switches.
+        { query: sent, ...(scope === "history" ? { everywhere: true } : {}) },
         signal,
       )
       .then(
@@ -222,18 +227,10 @@ export function HistorySearch({
       );
     return () => controller.abort();
   }, [scope, grant, sent, query, key]);
-  const spaceOfHit = (ref: PassageRef) => {
-    if (ref.source === "seszat" && scope !== "tet") return spaceOf(ref.environmentId, ref.threadId);
-    const id =
-      scope === "tet"
-        ? "personal"
-        : ref.source === "library"
-          ? catalog?.files?.find((f) => f.id === ref.threadId)?.spaceId
-          : catalog?.history?.find(
-              (row) => row.ref.source === ref.source && sameThread(row.ref, ref),
-            )?.spaceId;
-    return catalog?.spaces.find((space) => space.id === id);
-  };
+  const spaceOfHit = (ref: PassageRef) =>
+    scope === "tet"
+      ? catalog?.spaces.find((space) => space.id === "personal")
+      : passageSpace(catalog, ref, spaceOf);
   const filtered = scope === "history" && spaceIds.length > 0;
   const hits = (result?.hits ?? []).filter(({ ref }) => {
     if (!filtered) return true;
@@ -277,15 +274,12 @@ export function HistorySearch({
           ))}
           {hits.map(({ ref, title, text, createdAt }) => {
             const space = spaceOfHit(ref);
-            const masked =
-              !space ||
-              space.visibleToOthers === false ||
-              isPrivate(ref.environmentId, ref.threadId);
+            const masked = !space || isPrivate(ref.environmentId, ref.threadId);
             return (
               <Pressable
                 key={JSON.stringify(ref)}
                 accessibilityRole="button"
-                onPress={() => open(ref, scope === "tet")}
+                onPress={() => open(ref, scope === "tet", space?.id)}
                 style={{
                   minHeight: 44,
                   paddingVertical: 10,

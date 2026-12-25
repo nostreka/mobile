@@ -87,7 +87,7 @@ function TetButton({ onPress }: { onPress: () => void }) {
   const name = "Tet";
   const gt = useGT();
   const now = useNowMinuteMs(true);
-  // Tasks, sign-ins and requests from private Spaces are not in the conversation this opens.
+  // Tasks, sign-ins and requests without their content are not in the conversation this opens.
   const waiting = tetWaiting(snapshot, now).filter(
     (item) =>
       item.kind !== "decision" &&

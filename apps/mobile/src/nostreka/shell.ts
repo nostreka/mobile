@@ -19,6 +19,7 @@ import { isProjectlessDraftKey } from "../state/new-task-draft-key";
 import type { ComposerDraft } from "../state/use-composer-drafts";
 import {
   isTetContactThreadIn,
+  type TetCatalog,
   type TetSpace,
   type TetThreadRef,
   type TetWaitingItem,
@@ -100,8 +101,7 @@ export function remoteTabRow(
   const tet = isTetContactThreadIn(hidden, environmentId, threadId);
   const space = spaceOf(environmentId, threadId);
   // `isPrivate` leaves out Tet's own threads, so an unknown Space of theirs counts as private.
-  const masked =
-    isPrivate(environmentId, threadId) || (tet && (!space || space.visibleToOthers === false));
+  const masked = isPrivate(environmentId, threadId) || (tet && !space);
   return {
     page: masked ? null : named,
     thread: masked ? "private" : tet ? "tet" : "listed",
@@ -233,6 +233,24 @@ export function timelineRow(
 }
 export type TimelineRow = ReturnType<typeof timelineRow>;
 
+/** The Space a found passage belongs to, or undefined when nobody can name it. */
+export function passageSpace(
+  catalog: Pick<TetCatalog, "spaces" | "files" | "history"> | null,
+  ref: TetThreadRef & { readonly source: string },
+  spaceOf: (environmentId: string, threadId: string) => TetSpace | undefined,
+) {
+  const { source, environmentId, threadId } = ref;
+  if (source === "seszat") return spaceOf(environmentId, threadId);
+  const row =
+    source === "library"
+      ? catalog?.files?.find(({ id }) => id === threadId)
+      : catalog?.history?.find(
+          ({ ref: at }) =>
+            at.source === source && at.environmentId === environmentId && at.threadId === threadId,
+        );
+  return row && catalog?.spaces.find(({ id }) => id === row.spaceId);
+}
+
 type RowDraft = Pick<ComposerDraft, "text" | "attachments" | "project" | "spaceId">;
 
 /** Unsent new threads for the list, or for a search in `spaceIds`, by the rules for thread rows. */
@@ -240,7 +258,7 @@ export function draftRows<T extends RowDraft>(
   drafts: Readonly<Record<string, T>>,
   query: string,
   spaceIds: readonly string[],
-  findSpace: (id: string) => Pick<TetSpace, "visibleToOthers"> | undefined,
+  findSpace: (id: string) => object | undefined,
   owningSpaceOf: (id: string) => string,
 ) {
   return Object.entries(drafts).flatMap(([key, draft]) => {
@@ -248,8 +266,7 @@ export function draftRows<T extends RowDraft>(
     if (!draft.text.trim() && !draft.attachments.length) return [];
     const { spaceId = "personal" } = draft;
     if (spaceIds.length && !spaceIds.includes(owningSpaceOf(spaceId))) return [];
-    const space = findSpace(spaceId);
-    const masked = spaceId !== "personal" && (!space || space.visibleToOthers === false);
+    const masked = spaceId !== "personal" && !findSpace(spaceId);
     // A match would tell what a hidden text says.
     if (query && (masked || !draft.text.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
       return [];

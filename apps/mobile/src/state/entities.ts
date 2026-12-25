@@ -130,7 +130,7 @@ export function useHostThreads(threads: Shells) {
   return filter(threads);
 }
 
-/** For lists and searches that show titles: also leaves out threads from private Spaces. */
+/** For lists and searches that show titles: also leaves out threads whose Space is unknown. */
 export function useTitledThreads(threads: Shells) {
   const filter = use(ThreadListFilterContext);
   return filter(threads, true);
