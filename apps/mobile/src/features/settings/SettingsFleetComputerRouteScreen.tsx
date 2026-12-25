@@ -17,6 +17,7 @@ import type {
   FleetHostPin,
 } from "../../nostreka/connect/NostrekaConnect.d.mts";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
+import { ComputerAddons } from "./ComputerAddons";
 import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
 import { Field } from "./computerSettings";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -442,6 +443,10 @@ export function SettingsFleetComputerRouteScreen({
                 }
               />
             </SettingsSection>
+
+            {computer.hosts.map((host) => (
+              <ComputerAddons key={host.id} hostId={host.id} />
+            ))}
 
             {/* 3. Providers, usage and storage */}
             {manageableHost ? (
