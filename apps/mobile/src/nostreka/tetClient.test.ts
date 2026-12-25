@@ -1639,9 +1639,21 @@ it("does not undo a newer change from an old receipt, even for the same entry", 
 it("decodes caretaker replies with missing, unknown, and extra fields", () => {
   expect(decodeCaretaker(null)).toEqual({ mode: "off", work: [] });
   expect(decodeCaretaker({ mode: "future" })).toEqual({ mode: "off", work: [] });
+  for (const invalid of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "3", null]) {
+    expect(decodeCaretaker({ mode: "care", threads: invalid })).toEqual({
+      mode: "care",
+      work: [],
+    });
+  }
+  expect(decodeCaretaker({ mode: "act", threads: 12 })).toEqual({
+    mode: "act",
+    threads: 12,
+    work: [],
+  });
   expect(
     decodeCaretaker({
       mode: "care",
+      threads: 3,
       host: false,
       rest: "2026-12-25T09:30:00.000Z",
       extraField: 42,
@@ -1657,6 +1669,7 @@ it("decodes caretaker replies with missing, unknown, and extra fields", () => {
     }),
   ).toEqual({
     mode: "care",
+    threads: 3,
     host: false,
     rest: "2026-12-25T09:30:00.000Z",
     work: [

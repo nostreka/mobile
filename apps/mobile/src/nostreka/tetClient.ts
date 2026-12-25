@@ -193,9 +193,15 @@ export interface CaretakerWork {
 
 export interface CaretakerState {
   readonly mode: CaretakerMode;
+  readonly threads?: number;
   readonly rest?: string;
   readonly host?: boolean;
   readonly work: readonly CaretakerWork[];
+}
+
+export interface CaretakerChange {
+  readonly mode?: CaretakerMode;
+  readonly threads?: number;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -235,8 +241,13 @@ export function decodeCaretaker(raw: unknown): CaretakerState {
         ];
       })
     : [];
+  const threads =
+    typeof raw.threads === "number" && Number.isInteger(raw.threads) && raw.threads >= 1
+      ? raw.threads
+      : undefined;
   return {
     mode,
+    ...(threads !== undefined ? { threads } : {}),
     ...(typeof raw.rest === "string" && raw.rest ? { rest: raw.rest } : {}),
     ...(typeof raw.host === "boolean" ? { host: raw.host } : {}),
     work,
@@ -2023,7 +2034,7 @@ export class NostrekaTetClient {
 
   async caretaker(
     spaceId: string,
-    set?: { readonly mode: CaretakerMode; readonly language: "pl" | "en" },
+    set?: CaretakerChange & { readonly language?: "pl" | "en" },
     signal?: AbortSignal,
   ): Promise<CaretakerState> {
     const raw = await this.call<unknown>("caretaker", spaceId, set ? { ...set } : {}, signal);

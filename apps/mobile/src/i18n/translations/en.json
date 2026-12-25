@@ -13823,6 +13823,7 @@
   ],
   "25791df7f0805ba7": "It can’t start new work right now: no computer is ready or the models are at their limits. It keeps trying.",
   "da4e8364d9093dae": ["After a failed try it starts nothing new until ", ["time"], "."],
+  "b24368adedb14af5": "Threads at once",
   "6631e34afbf38bc0": ["Answer sent: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Thread started",
   "dd41e6db04a6fbbc": "You will find it in Threads.",

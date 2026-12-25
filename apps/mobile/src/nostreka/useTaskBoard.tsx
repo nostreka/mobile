@@ -22,7 +22,7 @@ import {
 } from "./taskBoard";
 import {
   nostrekaTetClient as tet,
-  type CaretakerMode,
+  type CaretakerChange,
   type CaretakerState,
   type TetTask,
 } from "./tetClient";
@@ -220,21 +220,33 @@ export function useCaretaker(spaceId: string | undefined, enabled: boolean, revi
     [enabled, spaceId],
   );
   const { reload } = useTetRead(read, true, revision);
-  const choose = async (mode: CaretakerMode) => {
+  const choose = async (change: CaretakerChange) => {
     if (!enabled || !spaceId) return;
     const current = appAtomRegistry.get(caretakersAtom).get(spaceId);
-    if (!current || current.mode === mode) return;
+    if (!current) return;
+    const modeChanged = change.mode !== undefined && change.mode !== current.mode;
+    const threadsChanged = change.threads !== undefined && change.threads !== current.threads;
+    if (!modeChanged && !threadsChanged) return;
+    const nextChange: CaretakerChange = {
+      ...(modeChanged ? { mode: change.mode } : {}),
+      ...(threadsChanged ? { threads: change.threads } : {}),
+    };
     const tracker = caretakerTrackerOf(spaceId);
     const before = tracker.confirmed ?? current;
     const mine = ++tracker.version;
     tracker.pending++;
     setFailedSpace((prev) => (prev === spaceId ? null : prev));
     appAtomRegistry.update(caretakersAtom, (map) =>
-      new Map(map).set(spaceId, { ...current, mode }),
+      new Map(map).set(spaceId, { ...current, ...nextChange }),
     );
     try {
       const next = await inOrder(() =>
-        tet.caretaker(spaceId, { mode, language: appLocale.startsWith("pl") ? "pl" : "en" }),
+        tet.caretaker(spaceId, {
+          ...nextChange,
+          ...(nextChange.mode !== undefined
+            ? { language: appLocale.startsWith("pl") ? "pl" : "en" }
+            : {}),
+        }),
       );
       tracker.confirmed = next;
       if (tracker.version === mine) {

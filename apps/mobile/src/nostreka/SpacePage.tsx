@@ -5,6 +5,10 @@ import { part, plural, useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Keyboard, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { AppBarMenuItem } from "../components/ui/AppBar.types";
+import { SymbolView } from "../components/ui/AppSymbol";
+import { Menu } from "../components/ui/Menu";
+import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
@@ -38,6 +42,7 @@ import {
   isTetContactThreadIn,
   nostrekaTetClient as tet,
   tetWaiting,
+  type CaretakerChange,
   type CaretakerMode,
   type CaretakerState,
   type TetSpace,
@@ -301,7 +306,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
               <CaretakerSection
                 state={state}
                 saveError={caretaker.saveError}
-                onChoose={(mode) => void caretaker.choose(mode)}
+                onChoose={(change) => void caretaker.choose(change)}
               />
             ),
           },
@@ -389,6 +394,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   );
 }
 
+const THREAD_LIMITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
 function CaretakerSection({
   state,
   saveError,
@@ -396,7 +403,7 @@ function CaretakerSection({
 }: {
   state: CaretakerState;
   saveError: boolean;
-  onChoose: (mode: CaretakerMode) => void;
+  onChoose: (change: CaretakerChange) => void;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -450,12 +457,64 @@ function CaretakerSection({
   ]
     .filter(Boolean)
     .join(" ");
+  const threadsLabel = gt`Threads at once`;
+  const threadChoices: AppBarMenuItem[] = THREAD_LIMITS.map((count) => ({
+    id: String(count),
+    title: String(count),
+    selected: count === state.threads,
+    onPress: () => onChoose({ threads: count }),
+  }));
   return (
     <View style={{ paddingHorizontal: 16, gap: 8 }}>
-      <SegmentedControl options={options} selected={state.mode} onSelect={onChoose} />
+      <SegmentedControl
+        options={options}
+        selected={state.mode}
+        onSelect={(mode) => onChoose({ mode })}
+      />
       <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, lineHeight: 20 }}>
         {hint}
       </Text>
+      {on && state.threads !== undefined ? (
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={`${threadsLabel}, ${state.threads}`}
+          title={threadsLabel}
+          actions={menuActionsFromAppBarItems(threadChoices)}
+          onPressAction={({ nativeEvent }) =>
+            findAppBarMenuItem(threadChoices, nativeEvent.event)?.onPress()
+          }
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              columnGap: 12,
+              rowGap: 4,
+              minHeight: 44,
+              paddingVertical: 6,
+            }}
+          >
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: "500", flexShrink: 1 }}>
+              {threadsLabel}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 }}>
+              <Text
+                style={{
+                  color: colors.muted,
+                  fontSize: 15,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {state.threads}
+              </Text>
+              <SymbolView name="chevron.down" size={12} tintColor={colors.muted} />
+            </View>
+          </View>
+        </Menu>
+      ) : null}
       {saveError ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
           {gt`Couldn’t confirm the change. This is how it is now.`}
