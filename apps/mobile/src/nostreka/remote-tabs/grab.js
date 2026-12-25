@@ -1,35 +1,44 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/grab.js).
+// Vendored from nostreka/remote-tabs@9953e1504cdc6e22fec14145905457262b8e567a (remote_tabs/static/grab.js).
 import { $, place } from "./surface.js";
 import { exchange } from "./transport.js";
 
 // A resting pointer says this often that the button is still down. The page
 // lets go by itself after three seconds without a word.
 const BEAT = 1000;
-// Moves on their way at once. Nostreka's clients allow ten commands per view,
-// and four of them wait for pictures.
+// Grab commands on their way at once across all drags. Nostreka's clients
+// allow ten commands per view, and up to four of them wait for pictures.
 const FLYING = 4;
 // The worker takes this many points besides the newest one.
 const TRAIL = 32;
+let flying = 0,
+  active = null;
 
 // One drag in the page. Moves leave with every display frame and never wait
 // for the answer to the press or for a picture.
 export class Grab {
   constructor(rev, start, end, show, lost) {
     // The page may be gone from the screen by the time this ends.
-    Object.assign(this, { rev, show, lost, at: end, path: [], flying: 0 });
+    Object.assign(this, { rev, show, lost, at: end, path: [] });
+    active = this;
     this.id = 1 + crypto.getRandomValues(new Uint32Array(1))[0];
     const { x, v, y } = start;
     this.answer = this.send("start", { x, v, y, endX: end.x, endY: end.v });
     this.answer.catch(() => this.stop());
     this.beat = setInterval(() => {
-      if (performance.now() - this.sent >= BEAT && this.flying < FLYING) this.flush();
+      if (performance.now() - this.sent >= BEAT && flying < FLYING) this.flush();
     }, 200);
   }
   async send(step, more) {
     this.sent = performance.now();
     const q = { op: "grab", step, hold: this.id, rev: this.rev, ...more };
-    return (await exchange(q, $("delay").checked, () => true)).r;
+    flying++;
+    try {
+      return (await exchange(q, $("delay").checked, () => true)).r;
+    } finally {
+      flying--;
+      if (flying < FLYING && active?.path.length && !active.over) active.flush();
+    }
   }
   move(point) {
     if (point.x === this.at.x && point.v === this.at.v) return;
@@ -37,7 +46,7 @@ export class Grab {
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
       this.path.push(this.at);
-      if (this.flying < FLYING) this.flush();
+      if (flying < FLYING) this.flush();
     });
   }
   // A page that draws a line needs the points between two moves as well.
@@ -47,7 +56,6 @@ export class Grab {
     return { ...this.at, path: path.slice(-TRAIL) };
   }
   flush() {
-    this.flying++;
     // Whoever refuses a move no longer holds the button for this window. If the
     // press failed already, that answer says what to do.
     const refused = () =>
@@ -59,15 +67,11 @@ export class Grab {
         },
         () => {},
       );
-    this.send("move", this.take())
-      .then(this.show, refused)
-      .finally(() => {
-        this.flying--;
-        if (this.path.length && !this.over) this.flush();
-      });
+    this.send("move", this.take()).then(this.show, refused);
   }
   stop() {
     this.over = true;
+    if (active === this) active = null;
     clearInterval(this.beat);
     cancelAnimationFrame(this.frame);
   }
