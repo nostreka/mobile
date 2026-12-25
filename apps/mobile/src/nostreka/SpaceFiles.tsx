@@ -21,6 +21,7 @@ import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useLandscapeColors } from "./Landscape";
 import {
   CompareCopies,
+  DeletedTexts,
   FileSheet,
   INLINE_TEXT_BYTES,
   MoveFile,
@@ -33,13 +34,22 @@ import {
   downloadSpaceFile,
   fileErrorStatus,
   openSpaceFiles,
+  parentPath,
   uploadPickedFiles,
+  type ChangedPathGroup,
+  type DeletedTextRow,
+  type DeletePermanentlyResult,
+  type DeletePreviewResult,
+  type DeleteSummary,
+  type DeletionStatusResult,
   type PickedFile,
   type SpaceConflict,
   type SpaceEntry,
   type SpaceFile,
   type SpaceFiles,
   type SpaceListing,
+  type TrashResult,
+  type UndoRestoreResult,
   type UploadCollision,
   type TransferProgress,
 } from "./spaceFiles";
@@ -102,7 +112,7 @@ const moveEntry = (files: SpaceFiles, entry: SpaceEntry, to: string) =>
     expectedKind: entry.kind === "directory" ? "folder" : "file",
   });
 
-function IconMenu({
+export function IconMenu({
   label,
   icon,
   items,
@@ -129,8 +139,9 @@ function IconMenu({
 
 interface Notice {
   readonly text: string;
+  readonly detail?: string;
   readonly problem?: boolean;
-  readonly undo?: () => void;
+  readonly action?: { readonly label: string; readonly onPress: () => void };
 }
 type OpenSheet =
   | {
@@ -139,9 +150,18 @@ type OpenSheet =
       readonly finish: (selected: ReadonlySet<UploadCollision>) => void;
     }
   | { readonly kind: "new-text" }
+  | { readonly kind: "deleted-texts" }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
   | { readonly kind: "compare"; readonly conflict: SpaceConflict }
   | { readonly kind: "text"; readonly name: string; readonly text: string };
+
+const makeOperationId = () =>
+  `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+const isUncertainDeleteError = (cause: unknown) => {
+  const code = fileErrorStatus(cause);
+  return code === undefined || code === null || code === 502 || code === 503 || code === 504;
+};
 
 export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string; path?: string }>) {
   const { spaceId, path = "" } = route.params;
@@ -346,41 +366,333 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         void create(value.trim(), (files, target) => files.call("mkdir", { path: target })),
     });
 
-  const remove = (entry: SpaceEntry | SpaceConflict) => {
+  const computerName = data?.computer?.name || gt`the storage computer`;
+
+  const formatSummaryText = (entry: SpaceEntry | SpaceConflict, summary: DeleteSummary) => {
     const directory = "kind" in entry && entry.kind === "directory";
-    const restorable = "canUndoDelete" in entry && entry.canUndoDelete === true;
-    void Dialog.confirm({
-      title: gt`Delete “${{ name: entry.name }}”?`,
-      message: directory
-        ? gt`Everything in the folder will be deleted. Recovery depends on your cloud provider’s recycle bin or a folder backup.`
-        : restorable
-          ? gt`You can undo this right after deleting.`
-          : gt`Recovery depends on your cloud provider’s recycle bin or a folder backup.`,
-      confirmText: gt`Delete`,
-      destructive: true,
-      onConfirm: () =>
-        void run(async (files) => {
-          const { undoRevisionId } = await files.call<{ undoRevisionId?: string }>("remove", {
-            path: entry.path,
-            baseRevisionId: entry.revisionId,
-            expectedKind: directory ? "folder" : "file",
-            recursive: directory,
-          });
-          const restore = () =>
-            void run(async (again) => {
-              await again.call("undoRestore", {
-                path: entry.path,
-                revisionId: undoRevisionId,
-                baseRevisionId: null,
-              });
-              return null;
-            });
-          return {
-            text: gt`Deleted ${{ name: entry.name }}`,
-            ...(undoRevisionId ? { undo: restore } : {}),
-          };
-        }),
+    const size = formatAttachmentSize(summary.bytes, m, locale);
+    const what = directory
+      ? gt`Everything inside will be gone. Files: ${{ files: summary.files }} · Folders: ${{ folders: summary.folders }} · ${{ size }}`
+      : gt`This file will be gone (${{ size }}).`;
+    const history =
+      summary.textsKept > 0 && summary.textsKept >= summary.files && summary.files > 0
+        ? gt`The text stays in Nostreka’s history.`
+        : summary.textsKept > 0
+          ? gt`Texts kept in Nostreka’s history: ${{ count: summary.textsKept }}. The rest can’t be recovered.`
+          : gt`Nostreka won’t keep a copy.`;
+    return `${what}\n\n${history}`;
+  };
+
+  const formatReasonText = (
+    entry: SpaceEntry | SpaceConflict,
+    reason: string,
+    detail: string | undefined,
+    host: string,
+  ) => {
+    const directory = "kind" in entry && entry.kind === "directory";
+    if (reason === "no-trash") {
+      return directory
+        ? gt`The drive with this folder on ${{ computer: host }} has no Trash.`
+        : gt`The drive with this file on ${{ computer: host }} has no Trash.`;
+    }
+    if (reason === "no-access") {
+      return gt`Nostreka can’t access the Trash on ${{ computer: host }}.`;
+    }
+    return detail
+      ? gt`Couldn’t move this to the Trash on ${{ computer: host }}. ${{ detail }}`
+      : gt`Couldn’t move this to the Trash on ${{ computer: host }}.`;
+  };
+
+  const restoreCollision = (
+    origPath: string,
+    revisionId: string,
+    suggestedName: string,
+    fromTrash: boolean,
+  ) => {
+    const origName = origPath.split("/").at(-1) ?? origPath;
+    const dir = parentPath(origPath);
+    void Dialog.prompt({
+      title: gt`“${{ name: origName }}” already exists`,
+      message: gt`It will stay as it is. Enter a name for the restored file.`,
+      initialValue: suggestedName,
+      confirmText: gt`Restore`,
+      onConfirm: (value) => {
+        const nextName = value.trim();
+        if (!nextName || /[/\\]/.test(nextName)) return;
+        const toPath = childPath(dir, nextName);
+        void restoreFromUndo(origPath, revisionId, toPath, fromTrash);
+      },
     });
+  };
+
+  const restoreFromUndo = (
+    origPath: string,
+    revisionId: string,
+    toPath: string,
+    fromTrash: boolean,
+  ) =>
+    run(async (files) => {
+      const res = await files.call<UndoRestoreResult>("undoRestore", {
+        path: origPath,
+        revisionId,
+        toPath,
+      });
+      if (res.outcome === "exists") {
+        restoreCollision(origPath, revisionId, res.suggestedName, fromTrash);
+        return null;
+      }
+      const restoredPath = res.path || toPath;
+      const name = restoredPath.split("/").at(-1) ?? restoredPath;
+      return {
+        text: fromTrash
+          ? gt`Restored “${{ name }}” from text history. The copy in the Trash is still there.`
+          : gt`Restored “${{ path: restoredPath }}”.`,
+      };
+    });
+
+  const trashedNotice = (
+    entry: SpaceEntry | SpaceConflict,
+    result: Extract<TrashResult, { readonly outcome: "trashed" }>,
+  ): Notice => ({
+    text: gt`Moved “${{ name: entry.name }}” to the Trash on ${{ computer: result.computer.name }}: ${{ location: result.location }}`,
+    ...(result.undoRevisionId
+      ? {
+          detail: gt`Undo restores the text from Nostreka’s history, not from the Trash.`,
+          action: {
+            label: gt`Undo`,
+            onPress: () =>
+              void restoreFromUndo(entry.path, result.undoRevisionId!, entry.path, true),
+          },
+        }
+      : {}),
+  });
+
+  const permanentDeletedNotice = (
+    entry: SpaceEntry | SpaceConflict,
+    result: Extract<DeletePermanentlyResult, { readonly outcome: "deleted" }>,
+  ): Notice => ({
+    text: gt`Permanently deleted “${{ name: entry.name }}”.`,
+    ...(result.undoRevisionId
+      ? {
+          action: {
+            label: gt`Undo`,
+            onPress: () =>
+              void restoreFromUndo(entry.path, result.undoRevisionId!, entry.path, false),
+          },
+        }
+      : {}),
+  });
+
+  const checkDeletionStatus = (
+    entry: SpaceEntry | SpaceConflict,
+    operationId: string,
+    mode: "trash" | "permanent",
+  ) =>
+    void (async () => {
+      setBusy(true);
+      setNotice({ text: gt`Checking whether “${{ name: entry.name }}” was deleted…` });
+      try {
+        const files = await openSpaceFiles(spaceId);
+        const st = await files.call<DeletionStatusResult>("deletionStatus", {
+          operationId,
+          path: entry.path,
+        });
+        setBusy(false);
+        reload();
+        if (st.state === "done" && st.result) {
+          if (st.result.outcome === "trashed") return setNotice(trashedNotice(entry, st.result));
+          if (st.result.outcome === "deleted")
+            return setNotice(permanentDeletedNotice(entry, st.result));
+          if (st.result.outcome === "partial") {
+            return setNotice({
+              text: gt`Only part of “${{ name: entry.name }}” was deleted. Files left: ${{ count: st.result.remaining }}.`,
+              problem: true,
+            });
+          }
+          if (st.result.outcome === "not-trashed") {
+            setNotice(null);
+            return openPermanentDelete(entry, st.result);
+          }
+        }
+        if (st.state === "not-done" || st.exists) {
+          return setNotice({
+            text: gt`“${{ name: entry.name }}” is still here. Nothing was deleted.`,
+            action: {
+              label: gt`Try again`,
+              onPress: () => (mode === "trash" ? remove(entry) : openPermanentDelete(entry)),
+            },
+          });
+        }
+        setNotice({
+          text: gt`“${{ name: entry.name }}” is no longer here, but it’s unclear whether it’s in the Trash.`,
+        });
+      } catch {
+        setBusy(false);
+        setNotice({
+          text: gt`It’s unclear whether “${{ name: entry.name }}” was deleted. ${{ computer: computerName }} is offline.`,
+          problem: true,
+          action: {
+            label: gt`Check`,
+            onPress: () => checkDeletionStatus(entry, operationId, mode),
+          },
+        });
+      }
+    })();
+
+  const formatChangedLines = (label: string, group: ChangedPathGroup) => {
+    if (!group.count) return null;
+    const more = group.count - group.paths.length;
+    const list = group.paths.join("\n");
+    return more > 0
+      ? `${label}:\n${list}\n${gt`and ${{ count: more }} more`}`
+      : `${label}:\n${list}`;
+  };
+
+  const executePermanentDelete = (entry: SpaceEntry | SpaceConflict, confirmToken: string) => {
+    const operationId = makeOperationId();
+    void (async () => {
+      setBusy(true);
+      setNotice(null);
+      try {
+        const files = await openSpaceFiles(spaceId);
+        const res = await files.call<DeletePermanentlyResult>("deletePermanently", {
+          path: entry.path,
+          confirmToken,
+          operationId,
+        });
+        setBusy(false);
+        if (res.outcome === "changed") {
+          const directory = "kind" in entry && entry.kind === "directory";
+          const groups = [
+            formatChangedLines(gt`New`, res.added),
+            formatChangedLines(gt`Modified`, res.modified),
+            formatChangedLines(gt`Removed`, res.removed),
+          ].filter(Boolean);
+          void Dialog.confirm({
+            title: directory
+              ? gt`The contents of “${{ name: entry.name }}” changed`
+              : gt`“${{ name: entry.name }}” changed`,
+            message: [gt`Nothing was deleted. Since you confirmed:`, ...groups].join("\n\n"),
+            confirmText: gt`Delete permanently anyway`,
+            destructive: true,
+            onConfirm: () => executePermanentDelete(entry, res.confirmToken),
+          });
+          return;
+        }
+        reload();
+        if (res.outcome === "partial") {
+          setNotice({
+            text: gt`Only part of “${{ name: entry.name }}” was deleted. Files left: ${{ count: res.remaining }}.`,
+            problem: true,
+          });
+          return;
+        }
+        setNotice(permanentDeletedNotice(entry, res));
+      } catch (cause) {
+        setBusy(false);
+        if (isUncertainDeleteError(cause)) {
+          checkDeletionStatus(entry, operationId, "permanent");
+          return;
+        }
+        setNotice({ text: explain(cause), problem: true });
+      }
+    })();
+  };
+
+  const openPermanentDelete = (
+    entry: SpaceEntry | SpaceConflict,
+    initial?: Extract<TrashResult, { readonly outcome: "not-trashed" }>,
+  ) => {
+    const showConfirm = (summary: DeleteSummary, confirmToken: string, reasonBlock?: string) => {
+      const body = reasonBlock
+        ? `${reasonBlock}\n${gt`Nothing was deleted.`}\n\n${formatSummaryText(entry, summary)}`
+        : formatSummaryText(entry, summary);
+      void Dialog.confirm({
+        title: gt`Delete “${{ name: entry.name }}” permanently?`,
+        message: body,
+        confirmText: gt`Delete permanently`,
+        destructive: true,
+        onConfirm: () => executePermanentDelete(entry, confirmToken),
+      });
+    };
+    if (initial) {
+      const reasonBlock = formatReasonText(
+        entry,
+        initial.reason,
+        initial.detail,
+        initial.computer.name || computerName,
+      );
+      showConfirm(initial.summary, initial.confirmToken, reasonBlock);
+      return;
+    }
+    const directory = "kind" in entry && entry.kind === "directory";
+    setBusy(true);
+    setNotice({ text: gt`Checking contents…` });
+    void openSpaceFiles(spaceId)
+      .then((files) =>
+        files.call<DeletePreviewResult>("deletePreview", {
+          path: entry.path,
+          expectedKind: directory ? "folder" : "file",
+        }),
+      )
+      .then(
+        (preview) => {
+          setBusy(false);
+          setNotice(null);
+          showConfirm(preview.summary, preview.confirmToken);
+        },
+        (cause) => {
+          setBusy(false);
+          setNotice({ text: explain(cause), problem: true });
+        },
+      );
+  };
+
+  const remove = (entry: SpaceEntry | SpaceConflict) => {
+    if (!data?.trash) {
+      setNotice({
+        text: gt`Update Nostreka on ${{ computer: computerName }} to delete files to the Trash.`,
+        problem: true,
+      });
+      return;
+    }
+    const directory = "kind" in entry && entry.kind === "directory";
+    const operationId = makeOperationId();
+    void (async () => {
+      setBusy(true);
+      setNotice(null);
+      try {
+        const files = await openSpaceFiles(spaceId);
+        const res = await files.call<TrashResult>("trash", {
+          path: entry.path,
+          baseRevisionId: entry.revisionId,
+          expectedKind: directory ? "folder" : "file",
+          operationId,
+        });
+        setBusy(false);
+        if (res.outcome === "not-trashed") {
+          openPermanentDelete(entry, res);
+          return;
+        }
+        reload();
+        setNotice(trashedNotice(entry, res));
+      } catch (cause) {
+        setBusy(false);
+        if (fileErrorStatus(cause) === 409) {
+          reload();
+          setNotice({
+            text: gt`“${{ name: entry.name }}” changed in the meantime. Nothing was deleted.`,
+            problem: true,
+          });
+          return;
+        }
+        if (isUncertainDeleteError(cause)) {
+          checkDeletionStatus(entry, operationId, "trash");
+          return;
+        }
+        setNotice({ text: explain(cause), problem: true });
+      }
+    })();
   };
 
   const menuItems = (entry: SpaceEntry): AppBarMenuItem[] => [
@@ -418,6 +730,14 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
             destructive: true,
             disabled: blocked,
             onPress: () => remove(entry),
+          },
+          {
+            id: "delete-permanently",
+            title: gt`Delete permanently…`,
+            icon: "trash.slash",
+            destructive: true,
+            disabled: blocked,
+            onPress: () => openPermanentDelete(entry),
           },
         ]
       : []),
@@ -588,6 +908,25 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
             </Text>
           ) : undefined
         }
+        ListFooterComponent={
+          data && !path ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSheet({ kind: "deleted-texts" })}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                paddingHorizontal: 16,
+                minHeight: 52,
+                marginTop: 8,
+              }}
+            >
+              <SymbolView name="doc" size={18} tintColor={colors.muted} />
+              <Text style={{ color: colors.accent, fontSize: 15 }}>{gt`Deleted texts`}</Text>
+            </Pressable>
+          ) : undefined
+        }
         renderItem={({ item: entry }) => {
           const items = menuItems(entry);
           const directory = entry.kind === "directory";
@@ -674,6 +1013,8 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
               <Text style={{ color: colors.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
                 {progress ?? gt`Loading…`}
               </Text>
+            ) : notice?.detail ? (
+              <Text style={{ color: colors.muted, fontSize: 12 }}>{notice.detail}</Text>
             ) : null}
           </View>
           {transfer ? (
@@ -687,8 +1028,12 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
             />
           ) : (
             <>
-              {notice?.undo ? (
-                <Action label={gt`Undo`} disabled={busy} onPress={notice.undo} />
+              {notice?.action ? (
+                <Action
+                  label={notice.action.label}
+                  disabled={busy}
+                  onPress={notice.action.onPress}
+                />
               ) : null}
               <Action
                 label={gt({ context: "verb, closes a message" })`Close`}
@@ -707,6 +1052,17 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
               files.call("write", { path: target, text, baseRevisionId: null }),
             )
           }
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "deleted-texts" ? (
+        <DeletedTexts
+          spaceId={spaceId}
+          computerName={computerName}
+          writable={writable}
+          onRestore={(row: DeletedTextRow) => {
+            setSheet(null);
+            void restoreFromUndo(row.path, row.revisionId, row.path, false);
+          }}
           onClose={() => setSheet(null)}
         />
       ) : sheet?.kind === "move" ? (

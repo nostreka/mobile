@@ -42,9 +42,116 @@ export type SpaceEntry = SpaceFile | SpaceFolder;
 /** A copy a cloud sync client left beside the original. */
 export type SpaceConflict = Omit<SpaceFile, "kind" | "mime" | "canUndoDelete">;
 
+export interface StorageComputer {
+  readonly id: string | null;
+  readonly name: string;
+}
+
+export interface DeleteSummary {
+  readonly files: number;
+  readonly folders: number;
+  readonly bytes: number;
+  readonly textsKept: number;
+}
+
+export interface ChangedPathGroup {
+  readonly count: number;
+  readonly paths: ReadonlyArray<string>;
+}
+
+export type TrashResult =
+  | {
+      readonly outcome: "trashed";
+      readonly path: string;
+      readonly computer: StorageComputer;
+      readonly location: string;
+      readonly undoRevisionId?: string;
+    }
+  | {
+      readonly outcome: "not-trashed";
+      readonly path: string;
+      readonly reason: string;
+      readonly detail?: string;
+      readonly computer: StorageComputer;
+      readonly summary: DeleteSummary;
+      readonly confirmToken: string;
+    };
+
+export interface DeletePreviewResult {
+  readonly path: string;
+  readonly computer: StorageComputer;
+  readonly summary: DeleteSummary;
+  readonly confirmToken: string;
+}
+
+export type DeletePermanentlyResult =
+  | { readonly outcome: "deleted"; readonly path: string; readonly undoRevisionId?: string }
+  | {
+      readonly outcome: "changed";
+      readonly path: string;
+      readonly added: ChangedPathGroup;
+      readonly modified: ChangedPathGroup;
+      readonly removed: ChangedPathGroup;
+      readonly summary: DeleteSummary;
+      readonly confirmToken: string;
+    }
+  | { readonly outcome: "partial"; readonly path: string; readonly remaining: number };
+
+export interface DeletionStatusResult {
+  readonly state: "running" | "done" | "not-done" | "unknown";
+  readonly exists: boolean;
+  readonly result?: TrashResult | DeletePermanentlyResult;
+}
+
+export interface DeletedTextRow {
+  readonly path: string;
+  readonly revisionId: string;
+  readonly deletedAt: string;
+  readonly size: number;
+  readonly mime: string;
+}
+
+export interface DeletedTextsResult {
+  readonly rows: ReadonlyArray<DeletedTextRow>;
+  readonly next: number | null;
+  readonly computer?: StorageComputer;
+}
+
+export type UndoRestoreResult =
+  | { readonly outcome: "restored"; readonly path: string; readonly revisionId: string }
+  | { readonly outcome: "exists"; readonly path: string; readonly suggestedName: string };
+
+export interface SpaceDeletePreviewResult {
+  readonly id: string;
+  readonly name: string;
+  readonly archived: boolean;
+  readonly personal: boolean;
+  readonly isProject: boolean;
+  readonly blockers: {
+    readonly projects: number;
+    readonly threads: number;
+    readonly files: number;
+    readonly saved: number;
+  };
+  readonly versions: number;
+  readonly computer: StorageComputer | null;
+  readonly folder: string | null;
+  readonly available: boolean;
+}
+
+export type DeleteSpaceResult =
+  | {
+      readonly outcome: "deleted";
+      readonly computer: StorageComputer | null;
+      readonly folder: string | null;
+    }
+  | { readonly outcome: "changed"; readonly preview: SpaceDeletePreviewResult };
+
 export interface SpaceListing {
   readonly entries: ReadonlyArray<SpaceEntry>;
   readonly conflicts: ReadonlyArray<SpaceConflict>;
+  readonly trash?: boolean;
+  readonly computer?: StorageComputer;
 }
 
 type SpaceAction =
@@ -55,6 +162,12 @@ type SpaceAction =
   | "mkdir"
   | "move"
   | "remove"
+  | "trash"
+  | "deletePreview"
+  | "deletePermanently"
+  | "deletionStatus"
+  | "deletedTexts"
+  | "undoRead"
   | "undoRestore"
   | "uploadStart"
   | "uploadCommit"

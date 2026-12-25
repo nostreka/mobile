@@ -12,7 +12,10 @@ import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
+import * as Dialog from "../components/ui/Dialog";
 import { useFormattingLocale } from "../i18n/formattingLocale";
+import { IconMenu } from "./SpaceFiles";
+import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
 import { displaySpaceName } from "../i18n/spaceName";
 import { useAppForeground } from "../lib/appState";
 import { useNowMinuteMs } from "../lib/clock";
@@ -371,8 +374,106 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       : []),
     ...(showQuiet ? held.quiet.map(projectItem) : []),
   ];
+  const canDeleteSpace =
+    grant === "online" && space !== undefined && space.id !== "personal" && !space.kataProject;
+
+  const deleteSpace = () => {
+    if (!space) return;
+    const handlePreview = (preview: SpaceDeletePreviewResult) => {
+      if (!preview.available) {
+        const computer = preview.computer?.name || gt`The storage computer`;
+        Dialog.alert(
+          gt`Delete the Space “${{ name: space.name }}”?`,
+          gt`${{ computer }} is offline, so we can’t check whether the Space is empty.`,
+        );
+        return;
+      }
+      const { projects: pCount, threads: tCount, files: fCount, saved: sCount } = preview.blockers;
+      const total = pCount + tCount + fCount + sCount;
+      if (preview.personal || preview.isProject || total > 0) {
+        const parts = [
+          pCount ? gt`Projects: ${{ count: pCount }}` : null,
+          tCount ? gt`Threads: ${{ count: tCount }}` : null,
+          fCount ? gt`Files: ${{ count: fCount }}` : null,
+          sCount ? gt`Saved: ${{ count: sCount }}` : null,
+        ].filter(Boolean);
+        Dialog.alert(
+          gt`Delete the Space “${{ name: space.name }}”?`,
+          [gt`This Space can’t be deleted because it isn’t empty.`, parts.join(" · ")]
+            .filter(Boolean)
+            .join("\n\n"),
+        );
+        return;
+      }
+      const finishDelete = (versions: number) =>
+        void tet
+          .call<DeleteSpaceResult>("deleteSpace", spaceId, { id: spaceId, versions })
+          .then((res) => {
+            if (res.outcome === "changed") {
+              handlePreview(res.preview);
+              return;
+            }
+            const place =
+              res.computer?.name && res.folder
+                ? `${res.computer.name} · ${res.folder}`
+                : res.folder || res.computer?.name || "";
+            if (navigation.canGoBack()) navigation.goBack();
+            Dialog.alert(
+              gt`Deleted the Space “${{ name: space.name }}”`,
+              place
+                ? gt`Its folder is still on disk: ${{ place }}`
+                : gt`Its folder is still on disk.`,
+            );
+          })
+          .catch(() => {
+            Dialog.alert(gt`Delete Space`, gt`Could not delete this Space. Try again.`);
+          });
+      if (!preview.versions) {
+        finishDelete(0);
+        return;
+      }
+      void Dialog.confirm({
+        title: gt`Delete the Space “${{ name: space.name }}”?`,
+        message: gt`Saved file versions that will be lost: ${{ count: preview.versions }}. The folder on disk stays.`,
+        confirmText: gt`Delete Space`,
+        destructive: true,
+        onConfirm: () => finishDelete(preview.versions),
+      });
+    };
+    void tet
+      .call<SpaceDeletePreviewResult>("spaceDeletePreview", spaceId, { id: spaceId })
+      .then(handlePreview)
+      .catch((cause) => {
+        Dialog.alert(
+          gt`Delete Space`,
+          isUnknownMethod(cause)
+            ? gt`Update Nostreka AI on the computer where Tet runs to delete Spaces safely.`
+            : gt`Could not check whether this Space is empty. Try again.`,
+        );
+      });
+  };
+
   return (
-    <TetFrame title={name ?? gt`Spaces`}>
+    <TetFrame
+      title={name ?? gt`Spaces`}
+      action={
+        canDeleteSpace ? (
+          <IconMenu
+            icon="ellipsis"
+            label={gt`Space actions`}
+            items={[
+              {
+                id: "delete-space",
+                title: gt`Delete Space`,
+                icon: "trash",
+                destructive: true,
+                onPress: deleteSpace,
+              },
+            ]}
+          />
+        ) : null
+      }
+    >
       <ThreadSwipeList visible={visible} bottom={bottom + 8}>
         {(scrollHandlers) => (
           <PageList
