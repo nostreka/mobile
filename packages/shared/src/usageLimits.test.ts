@@ -165,7 +165,9 @@ describe("new thread model fallback", () => {
     const creditBacked = provider({
       usageLimits: {
         checkedAt: limited.checkedAt,
-        windows: [{ ...window, id: "secondary", kind: "weekly", usedPercent: 100, exhausted: false }],
+        windows: [
+          { ...window, id: "secondary", kind: "weekly", usedPercent: 100, exhausted: false },
+        ],
       },
     });
     expect(exhaustedUsageWindow(creditBacked, now)).toBeUndefined();
