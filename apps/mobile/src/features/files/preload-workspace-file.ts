@@ -1,12 +1,12 @@
-import { AuthFilesystemReadScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
 import {
   isWorkspaceBrowserPreviewPath,
   isWorkspaceImagePreviewPath,
 } from "@t3tools/shared/filePreview";
 
+import { isConnectHostEnvironment, threadResourceFileAtom } from "../../nostreka/threadResources";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { isVideoPreviewFile } from "./filePath";
@@ -18,21 +18,32 @@ const inFlightPreloads = new Map<string, Promise<void>>();
 const MAX_HIGHLIGHT_PRELOAD_CHARACTERS = 256 * 1024;
 
 function preloadKey(input: {
-  readonly cwd: string;
+  readonly cwd: string | null;
   readonly environmentId: EnvironmentId;
+  readonly threadId?: ThreadId | null;
   readonly relativePath: string;
 }): string {
-  return JSON.stringify([input.environmentId, input.cwd, input.relativePath]);
+  return JSON.stringify([
+    input.environmentId,
+    input.cwd,
+    input.threadId ?? null,
+    input.relativePath,
+  ]);
 }
 
 export function preloadWorkspaceFileContents(input: {
-  readonly cwd: string;
+  readonly cwd: string | null;
   readonly environmentId: EnvironmentId;
+  readonly threadId?: ThreadId | null;
   readonly relativePath: string;
   readonly theme: HighlightScheme;
 }): void {
+  const canReadFiles = readEnvironmentScope(input.environmentId, AuthFilesystemReadScope);
+  const useThreadResource =
+    !canReadFiles && input.threadId != null && isConnectHostEnvironment(input.environmentId);
   if (
-    !readEnvironmentScope(input.environmentId, AuthFilesystemReadScope) ||
+    (!canReadFiles && !useThreadResource) ||
+    (canReadFiles && input.cwd === null) ||
     isWorkspaceBrowserPreviewPath(input.relativePath) ||
     isWorkspaceImagePreviewPath(input.relativePath) ||
     isVideoPreviewFile(input.relativePath)
@@ -45,17 +56,29 @@ export function preloadWorkspaceFileContents(input: {
     return;
   }
 
-  const preload = executeAtomQuery(
-    appAtomRegistry,
-    projectEnvironment.readFile({
-      environmentId: input.environmentId,
-      input: { cwd: input.cwd, relativePath: input.relativePath },
-    }),
-    {
-      label: "workspace file preload",
-      reportDefect: false,
-      reportFailure: false,
-    },
+  const preload = (
+    useThreadResource
+      ? executeAtomQuery(
+          appAtomRegistry,
+          threadResourceFileAtom(input.environmentId, input.threadId!, input.relativePath),
+          {
+            label: "workspace file preload",
+            reportDefect: false,
+            reportFailure: false,
+          },
+        )
+      : executeAtomQuery(
+          appAtomRegistry,
+          projectEnvironment.readFile({
+            environmentId: input.environmentId,
+            input: { cwd: input.cwd!, relativePath: input.relativePath },
+          }),
+          {
+            label: "workspace file preload",
+            reportDefect: false,
+            reportFailure: false,
+          },
+        )
   )
     .then(async (result) => {
       if (result._tag === "Success") {

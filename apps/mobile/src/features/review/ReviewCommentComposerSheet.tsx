@@ -1,6 +1,7 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { TextInputWrapper } from "expo-paste-input";
 import { useThreadAccess } from "../../nostreka/useReading";
+import { useThreadResourceAccess } from "../../nostreka/useConnectSession";
 import { useEnvironmentScope } from "../../state/session";
 import { AuthFilesystemReadScope, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
@@ -56,7 +57,8 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   const { environmentId, threadId } = props.route.params;
   const { readable, canOperate } = useThreadAccess(environmentId);
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
-  const target = readable && canReadFiles ? selection : null;
+  const { isConnectHost } = useThreadResourceAccess(environmentId);
+  const target = readable && (canReadFiles || isConnectHost) ? selection : null;
   const [commentText, setCommentText] = useState("");
   const [pickingImages, setPickingImages] = useState(false);
   const [attachments, setAttachments] = useState<ReadonlyArray<DraftComposerImageAttachment>>([]);

@@ -147,6 +147,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   backgroundCommand: Schema.optionalKey(Schema.Boolean),
   /** Seszat 1.2.52+: finds files in a thread's folder by name, also for a Connect session. */
   threadFileSearch: Schema.optionalKey(Schema.Boolean),
+  /** Answers `thread.readResource` with `kind: "list"`; older servers reject the request. */
+  threadFileList: Schema.optionalKey(Schema.Boolean),
   /** Serves `orchestration.forceStopThread`; hide Force stop where it is absent. */
   threadForceStop: Schema.optionalKey(Schema.Boolean),
   /** Sends `hostPressureUpdated` to config subscribers that ask for it. */

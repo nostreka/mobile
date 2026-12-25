@@ -25,6 +25,7 @@ import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { ConversationContext } from "./conversationContext";
 import { preferredPrepareSource, proWorkspace } from "./shell";
+import { useThreadResourceAccess } from "./useConnectSession";
 import { useLandscapeColors } from "./Landscape";
 
 function Action({
@@ -132,6 +133,8 @@ export function ProTools({
   const retry = useAtomCommand(api.retry);
   const allowed = useAtomValue(api.retry.permissionAtom(environmentId));
   const read = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const threadResources = useThreadResourceAccess(environmentId);
+  const canOpenThreadViews = read || threadResources.isConnectHost;
   const terminalRead = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const targeting = !active && (locations.isPending || !!locations.error);
@@ -191,7 +194,11 @@ export function ProTools({
           <Action
             icon="file.diff"
             label={gt`Changes`}
-            disabled={targeting || !read || (!cwd && !locations.data)}
+            disabled={
+              targeting ||
+              !canOpenThreadViews ||
+              (!threadResources.isConnectHost && !cwd && !locations.data)
+            }
             onPress={() =>
               navigation.navigate("ThreadReview", { ...target, ...(cwd ? { cwd } : {}) })
             }
@@ -199,9 +206,11 @@ export function ProTools({
           <Action
             icon="folder"
             label={gt`Files`}
-            disabled={targeting || !read || !cwd}
+            disabled={targeting || !canOpenThreadViews || (!threadResources.isConnectHost && !cwd)}
             onPress={() => {
-              if (cwd) navigation.navigate("ThreadFiles", { ...target, cwd });
+              if (cwd || threadResources.isConnectHost) {
+                navigation.navigate("ThreadFiles", { ...target, ...(cwd ? { cwd } : {}) });
+              }
             }}
           />
           {terminalRead ? (

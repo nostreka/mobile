@@ -1,7 +1,12 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import { ProjectListEntriesError, type EnvironmentId, type ProjectEntry } from "@t3tools/contracts";
+import {
+  ProjectListEntriesError,
+  type EnvironmentId,
+  type ProjectEntry,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -9,6 +14,11 @@ import { Atom } from "effect/reactivity";
 import { useMessages, msg } from "gt-react-native";
 
 import { environmentCatalog } from "../../connection/catalog";
+import {
+  formatThreadResourceError,
+  threadResourceListAtom,
+  threadResourceSearchAtom,
+} from "../../nostreka/threadResources";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
@@ -109,27 +119,60 @@ export function useFileTreeEntries(input: {
   readonly cwd: string | null;
   readonly environmentId: EnvironmentId | null;
   readonly searchQuery: string;
+  readonly threadId?: ThreadId | null;
+  readonly useThreadResources?: boolean;
+  readonly supportsThreadFileList?: boolean;
+  readonly supportsThreadFileSearch?: boolean;
 }) {
   const m = useMessages();
   const { cwd, environmentId } = input;
+  const threadId = input.threadId ?? null;
+  const useThreadResources = input.useThreadResources === true && threadId !== null;
+  const supportsThreadFileList = input.supportsThreadFileList === true;
+  const supportsThreadFileSearch = input.supportsThreadFileSearch === true;
   const searching = input.searchQuery.trim().length > 0;
   const query = input.searchQuery.trim().slice(0, 256);
   const debouncedQuery = useDebouncedValue(query, 200);
-  const root = useEnvironmentQuery(
-    cwd !== null && environmentId !== null
-      ? projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath: "" } })
-      : null,
-  );
+  const rootAtom =
+    environmentId === null
+      ? null
+      : useThreadResources
+        ? threadResourceListAtom(
+            environmentId,
+            threadId,
+            "",
+            supportsThreadFileList,
+            supportsThreadFileSearch,
+          )
+        : cwd !== null
+          ? projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath: "" } })
+          : null;
+  const root = useEnvironmentQuery(rootAtom);
   const { refresh: refreshRoot } = root;
-  const search = useEnvironmentQuery(
-    searching && debouncedQuery.length > 0 && cwd !== null && environmentId !== null
-      ? projectEnvironment.searchEntries({
-          environmentId,
-          input: { cwd, query: debouncedQuery, limit: 200 },
-        })
-      : null,
-  );
-  const workspaceKey = JSON.stringify([environmentId, cwd]);
+  const searchAtom =
+    searching && debouncedQuery.length > 0 && environmentId !== null
+      ? useThreadResources
+        ? threadResourceSearchAtom(
+            environmentId,
+            threadId,
+            debouncedQuery,
+            supportsThreadFileSearch,
+          )
+        : cwd !== null
+          ? projectEnvironment.searchEntries({
+              environmentId,
+              input: { cwd, query: debouncedQuery, limit: 200 },
+            })
+          : null
+      : null;
+  const search = useEnvironmentQuery(searchAtom);
+  const workspaceKey = JSON.stringify([
+    environmentId,
+    useThreadResources ? threadId : cwd,
+    useThreadResources,
+    supportsThreadFileList,
+    supportsThreadFileSearch,
+  ]);
   const [cache, setCache] = useState(() => ({
     key: workspaceKey,
     workspaces: new Map([[workspaceKey, createDirectories()]]),
@@ -207,8 +250,8 @@ export function useFileTreeEntries(input: {
     if (
       !requests.active ||
       missingRoot ||
-      cwd === null ||
       environmentId === null ||
+      (!useThreadResources && cwd === null) ||
       (!refresh && directories.validatedDirectories.has(directoryPath)) ||
       requests.pending.has(directoryPath)
     ) {
@@ -221,7 +264,15 @@ export function useFileTreeEntries(input: {
       errors.delete(directoryPath);
       return { ...current, errors, loading: new Set(current.loading).add(directoryPath) };
     });
-    const atom = projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath } });
+    const atom = useThreadResources
+      ? threadResourceListAtom(
+          environmentId,
+          threadId,
+          directoryPath,
+          supportsThreadFileList,
+          supportsThreadFileSearch,
+        )
+      : projectEnvironment.listEntries({ environmentId, input: { cwd: cwd!, directoryPath } });
     appAtomRegistry.refresh(atom);
     return executeAtomQuery(appAtomRegistry, atom, {
       signal: controller.signal,
@@ -267,15 +318,17 @@ export function useFileTreeEntries(input: {
           };
         }
         const error = Cause.squash(result.cause);
+        const resourceError = formatThreadResourceError(error, m);
         return {
           ...current,
           loading,
           validatedDirectories,
           errors: new Map(current.errors).set(
             directoryPath,
-            error instanceof Error
-              ? (errorDisplayMessage(error, m) ?? error.message)
-              : m(msg("Files unavailable")),
+            resourceError ??
+              (error instanceof Error
+                ? (errorDisplayMessage(error, m) ?? error.message)
+                : m(msg("Files unavailable"))),
           ),
         };
       });
@@ -480,20 +533,10 @@ export function useFileTreeEntries(input: {
         await loadDirectory(next.value, true);
       }
     };
-    const queries =
-      cwd !== null && environmentId !== null
-        ? [
-            projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath: "" } }),
-            ...(searching && !missingRoot
-              ? [
-                  projectEnvironment.searchEntries({
-                    environmentId,
-                    input: { cwd, query: debouncedQuery, limit: 200 },
-                  }),
-                ]
-              : []),
-          ]
-        : [];
+    const queries = [
+      ...(rootAtom ? [rootAtom] : []),
+      ...(searching && !missingRoot && searchAtom ? [searchAtom] : []),
+    ];
     const work = [
       ...queries.map((atom) =>
         executeAtomQuery(appAtomRegistry, atom, { reportFailure: false, reportDefect: false }),

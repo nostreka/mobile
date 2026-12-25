@@ -13,6 +13,8 @@ import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/t
 import type { EnvironmentId, ReviewDiffPreviewSource, ThreadId } from "@t3tools/contracts";
 
 import { useThreadAccess } from "../../nostreka/useReading";
+import { threadResourceChangesAtom, threadResourceDiffAtom } from "../../nostreka/threadResources";
+import { useThreadResourceAccess } from "../../nostreka/useConnectSession";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { checkpointDiffQuery } from "../../state/queries";
 import { useReviewRefresh } from "./useReviewRefresh";
@@ -91,18 +93,31 @@ export function useReviewSections(input: {
     messages,
   );
   const { canReadFiles } = fileAccess;
+  const threadResources = useThreadResourceAccess(environmentId ?? null);
+  const useThreadResources =
+    !canReadFiles &&
+    !fileAccess.isPending &&
+    threadResources.isConnectHost &&
+    threadId !== undefined;
   const selectedThread = useSelectedThreadProjection();
   const { selectedThreadCwd: defaultCwd } = useSelectedThreadWorktree();
+  const threadChangesQuery =
+    useThreadResources && enabled && environmentId !== undefined && threadId !== undefined
+      ? threadResourceChangesAtom(environmentId, threadId)
+      : null;
+  const threadChanges = useEnvironmentQuery(threadChangesQuery);
   const changesQuery =
     canReadFiles && enabled && environmentId !== undefined && threadId !== undefined
       ? conversationLocationEnvironment.changes({ environmentId, input: { threadId } })
       : null;
   const changes = useEnvironmentQuery(changesQuery);
   const locations = reviewLocations(changes.data, defaultCwd);
+  const threadResourceSources = threadChanges.data ?? [];
   const cwd =
     input.cwd ??
     defaultCwd ??
     (locations.find((location) => location.live) ?? locations[0])?.cwd ??
+    threadResourceSources[0]?.cwd ??
     null;
   const location = locations.find((item) => item.cwd === cwd) ?? null;
   const elsewhere = cwd !== defaultCwd;
@@ -183,10 +198,49 @@ export function useReviewSections(input: {
           : {}),
         resolve: messages,
       });
-  const cachedSections = [
-    ...nameReviewCheckout(threadSections, cwd, defaultCwd),
-    ...(threadId === undefined ? [] : reviewRangeSections(location, threadId, messages)),
-  ];
+  const threadResourceSections: ReadonlyArray<ReviewSectionItem> = useMemo(() => {
+    if (!useThreadResources) return [];
+    const workingTrees = threadResourceSources.filter((item) => item.rangeId === null);
+    const multipleWorkingTrees = workingTrees.length > 1;
+    const preferredWorkingTree =
+      (input.cwd ? workingTrees.find((item) => item.cwd === input.cwd) : undefined) ??
+      workingTrees[0];
+    return threadResourceSources.map((item): ReviewSectionItem => {
+      if (item.rangeId === null) {
+        const id =
+          item === preferredWorkingTree
+            ? "working-tree"
+            : `working-tree:${item.locationId ?? item.cwd}`;
+        const baseTitle = messages(msg({ context: "diff section: working tree" })`Uncommitted`);
+        return {
+          id,
+          kind: "working-tree",
+          title: multipleWorkingTrees ? `${baseTitle} · ${item.title}` : baseTitle,
+          commentTitle: item.title,
+          subtitle: item.cwd,
+          diff: null,
+          isLoading: false,
+          threadResource: { locationId: item.locationId, rangeId: null, cwd: item.cwd },
+        };
+      }
+      return {
+        id: `commits:${item.locationId ?? "default"}:${item.rangeId}`,
+        kind: "commits",
+        title: item.title,
+        commentTitle: item.title,
+        subtitle: item.cwd,
+        diff: null,
+        isLoading: false,
+        threadResource: { locationId: item.locationId, rangeId: item.rangeId, cwd: item.cwd },
+      };
+    });
+  }, [useThreadResources, threadResourceSources, input.cwd, messages]);
+  const cachedSections = useThreadResources
+    ? threadResourceSections
+    : [
+        ...nameReviewCheckout(threadSections, cwd, defaultCwd),
+        ...(threadId === undefined ? [] : reviewRangeSections(location, threadId, messages)),
+      ];
   const checkoutSections = cachedSections.filter((section) => section.kind !== "turn");
   const storedSectionId = currentRangeSectionId(cachedSections, reviewCache.selectedSectionId);
   const selectedSectionId =
@@ -233,7 +287,53 @@ export function useReviewSections(input: {
     [rangeDiffData, selectedRange],
   );
 
+  const selectedThreadResource =
+    cachedSections.find((section) => section.id === selectedSectionId)?.threadResource ?? null;
+  const threadDiffQuery =
+    useThreadResources &&
+    enabled &&
+    environmentId !== undefined &&
+    threadId !== undefined &&
+    selectedThreadResource !== null
+      ? threadResourceDiffAtom({
+          environmentId,
+          threadId,
+          locationId: selectedThreadResource.locationId,
+          rangeId: selectedThreadResource.rangeId,
+        })
+      : null;
+  const threadDiff = useEnvironmentQuery(threadDiffQuery);
+  const threadDiffData = threadDiff.data;
+  const threadDiffSource = useMemo(
+    () =>
+      threadDiffData && selectedThreadResource && threadId !== undefined
+        ? {
+            kind: "thread-resource" as const,
+            threadId,
+            locationId: selectedThreadResource.locationId,
+            rangeId: selectedThreadResource.rangeId,
+            ...threadDiffData,
+          }
+        : null,
+    [threadDiffData, selectedThreadResource, threadId],
+  );
+
   const reviewSections = cachedSections.map((section): ReviewSectionItem => {
+    if (useThreadResources) {
+      if (section.id !== selectedSectionId) return section;
+      return {
+        ...section,
+        isLoading: threadDiff.isPending,
+        ...(threadDiffSource
+          ? {
+              diff: threadDiffSource.diff,
+              files: threadDiffSource.files,
+              truncated: threadDiffSource.truncated,
+              source: threadDiffSource,
+            }
+          : {}),
+      };
+    }
     if (section.kind === "commits") {
       if (section.id !== selectedSectionId) return section;
       return {
@@ -264,8 +364,9 @@ export function useReviewSections(input: {
   const selectedSection =
     reviewSections.find((section) => section.id === selectedSectionId) ?? null;
 
-  const selectedPreview =
-    selectedSection?.kind === "working-tree"
+  const selectedPreview = useThreadResources
+    ? threadDiff
+    : selectedSection?.kind === "working-tree"
       ? workingTreePreview
       : selectedSection?.kind === "branch-range"
         ? branchPreview
@@ -275,16 +376,23 @@ export function useReviewSections(input: {
 
   const { isPullRefreshing, refreshSelectedSection } = useReviewRefresh(
     selectedSection?.kind,
-    {
-      turn: turnQuery,
-      "working-tree": workingTreeQuery,
-      "branch-range": branchQuery,
-      // The diff between two commits never changes, so only a failed one is read again.
-      commits: rangeDiff.error === null ? null : rangeQuery,
-    },
-    changesQuery,
+    useThreadResources
+      ? {
+          turn: null,
+          "working-tree": threadDiffQuery,
+          "branch-range": null,
+          commits: threadDiffQuery,
+        }
+      : {
+          turn: turnQuery,
+          "working-tree": workingTreeQuery,
+          "branch-range": branchQuery,
+          // The diff between two commits never changes, so only a failed one is read again.
+          commits: rangeDiff.error === null ? null : rangeQuery,
+        },
+    useThreadResources ? threadChangesQuery : changesQuery,
     (sourceKind) => {
-      if (environmentId !== undefined && selectedThreadCwd !== null) {
+      if (!useThreadResources && environmentId !== undefined && selectedThreadCwd !== null) {
         reviewEnvironment.markDiffPreviewUserRefresh(atomRegistry, {
           environmentId,
           input: { cwd: selectedThreadCwd, sourceKind },
@@ -308,15 +416,17 @@ export function useReviewSections(input: {
     cwd,
     location,
     locations,
-    error:
-      (selectedSection?.kind === "turn"
-        ? activeTurnDiff.error
-        : (selectedPreview?.error ?? null)) ??
-      (selectedSection === null && !fileAccess.isPending && !canReadFiles
-        ? (fileAccess.error ?? messages(msg("This connection cannot read local diffs.")))
-        : null),
-    isSelectedSectionPending:
-      selectedSection?.kind === "turn"
+    error: useThreadResources
+      ? (threadChanges.error ?? threadDiff.error ?? null)
+      : ((selectedSection?.kind === "turn"
+          ? activeTurnDiff.error
+          : (selectedPreview?.error ?? null)) ??
+        (selectedSection === null && !fileAccess.isPending && !canReadFiles
+          ? (fileAccess.error ?? messages(msg("This connection cannot read local diffs.")))
+          : null)),
+    isSelectedSectionPending: useThreadResources
+      ? threadChanges.isPending || threadDiff.isPending
+      : selectedSection?.kind === "turn"
         ? activeTurnDiff.isPending
         : (selectedPreview?.isPending ?? false),
     reviewSections,

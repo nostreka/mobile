@@ -250,6 +250,26 @@ interface NotificationSource {
   readonly notificationKey?: (publicKey: string, kinds: readonly string[]) => Promise<void>;
 }
 
+export type RemoteThreadResourceInput =
+  | { readonly threadId: string; readonly kind: "changes" }
+  | {
+      readonly threadId: string;
+      readonly kind: "diff";
+      readonly locationId: string | null;
+      readonly rangeId: string | null;
+      readonly path?: string;
+    }
+  | { readonly threadId: string; readonly kind: "list"; readonly directoryPath: string }
+  | { readonly threadId: string; readonly kind: "search"; readonly query: string }
+  | { readonly threadId: string; readonly kind: "file"; readonly path: string }
+  | {
+      readonly threadId: string;
+      readonly kind: "image";
+      readonly path: string;
+      readonly inline: boolean;
+    }
+  | { readonly threadId: string; readonly kind: "download"; readonly path: string };
+
 export interface RemoteHostClient extends NotificationSource {
   readonly kind: "host";
   readonly channel: ConnectChannelLike;
@@ -270,9 +290,9 @@ export interface RemoteHostClient extends NotificationSource {
   ) => Promise<Uint8Array<ArrayBuffer>>;
   /** Null when the host has no reading. */
   readonly hostLoad: (signal?: AbortSignal) => Promise<HostLoad | null>;
-  /** Reads one thread's files. Absent when the host does not offer it to this device. */
+  /** Reads one thread's files and Git changes. Absent when the host does not offer it to this device. */
   readonly readThreadResource?: (
-    input: { readonly threadId: string; readonly kind: "search"; readonly query: string },
+    input: RemoteThreadResourceInput,
     signal?: AbortSignal,
   ) => Promise<unknown>;
   /** Absent for anyone but the computer's owner, and on hosts without it. Decoded by dictation.ts. */

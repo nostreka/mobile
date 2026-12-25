@@ -25,6 +25,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { conversationLocationEnvironment, reviewEnvironment } from "../../state/review";
+import { threadResourceDiffAtom } from "../../nostreka/threadResources";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   filterPullRequestTestFiles,
@@ -193,7 +194,11 @@ export function useReviewDiffData(input: {
     environmentId,
     cwd,
     lazySource?.kind,
-    source?.kind === "commits" ? source.range : source?.baseRef,
+    source?.kind === "commits"
+      ? source.range
+      : source?.kind === "thread-resource"
+        ? [source.threadId, source.locationId, source.rangeId]
+        : source?.baseRef,
   ]);
   const hideTestFilesPreference = useHideTestFilesPreference();
   const { hideTestFiles } = hideTestFilesPreference;
@@ -212,38 +217,47 @@ export function useReviewDiffData(input: {
   );
   const queries = useMemo(
     () =>
-      !environmentId || !cwd || !lazySource
+      !environmentId || !lazySource || (lazySource.kind !== "thread-resource" && !cwd)
         ? []
         : (lazySource.files ?? []).map((file, index): FilePatchAtom | null =>
             !indices.has(index)
               ? null
-              : lazySource.kind === "commits"
-                ? conversationLocationEnvironment.rangeDiff({
+              : lazySource.kind === "thread-resource"
+                ? threadResourceDiffAtom({
                     environmentId,
-                    input: {
-                      ...lazySource.range,
-                      file: { path: file.path, previousPath: file.previousPath },
-                    },
+                    threadId: lazySource.threadId,
+                    locationId: lazySource.locationId,
+                    rangeId: lazySource.rangeId,
+                    path: file.path,
+                    revision: lazySource.diffHash,
                   })
-                : reviewEnvironment.diffFilePatch({
-                    environmentId,
-                    input: {
-                      cacheKey: scope,
-                      // Newer preview revisions refresh patches read under an older one.
-                      preview: { cwd, sourceKind: lazySource.kind },
-                      request: {
-                        cwd,
-                        ...(lazySource.baseRef ? { baseRef: lazySource.baseRef } : {}),
-                        ...(lazySource.mergeBase ? { mergeBase: lazySource.mergeBase } : {}),
-                        file: {
-                          path: file.path,
-                          previousPath: file.previousPath,
-                          ...(file.changeType ? { changeType: file.changeType } : {}),
-                          sourceKind: lazySource.kind,
+                : lazySource.kind === "commits"
+                  ? conversationLocationEnvironment.rangeDiff({
+                      environmentId,
+                      input: {
+                        ...lazySource.range,
+                        file: { path: file.path, previousPath: file.previousPath },
+                      },
+                    })
+                  : reviewEnvironment.diffFilePatch({
+                      environmentId,
+                      input: {
+                        cacheKey: scope,
+                        // Newer preview revisions refresh patches read under an older one.
+                        preview: { cwd: cwd!, sourceKind: lazySource.kind },
+                        request: {
+                          cwd: cwd!,
+                          ...(lazySource.baseRef ? { baseRef: lazySource.baseRef } : {}),
+                          ...(lazySource.mergeBase ? { mergeBase: lazySource.mergeBase } : {}),
+                          file: {
+                            path: file.path,
+                            previousPath: file.previousPath,
+                            ...(file.changeType ? { changeType: file.changeType } : {}),
+                            sourceKind: lazySource.kind,
+                          },
                         },
                       },
-                    },
-                  }),
+                    }),
           ),
     [environmentId, cwd, lazySource, indices, scope],
   );
