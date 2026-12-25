@@ -14,7 +14,11 @@ export interface EncryptedChannelLink {
   signal(data: string): void;
   forward(packet: Uint8Array): void;
   useRelay(want: boolean): void;
+  /** Both ends keep the channel while the recipient has no connection. */
+  resumes?: boolean;
   live?: () => boolean;
+  opened?: () => boolean;
+  unanswered?: () => boolean;
   receive?: (packet: Uint8Array) => void;
   connected?: (nonce: string) => void;
   signaled?: (data: string) => void;

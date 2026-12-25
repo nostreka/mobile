@@ -19,6 +19,7 @@ import { relativeTime } from "../lib/time";
 import { nostrekaOfflineWindow, verificationKey, confirmedHost } from "./offlineWindow";
 import { hostReadingState, threadAccess, visibleHostThreads } from "./shell";
 import { isSpace, nostrekaTetClient, owningSpaceId, type TetThreadRef } from "./tetClient";
+import { nostrekaConnectSession } from "./connectSession";
 import { useConnectSession } from "./useConnectSession";
 
 export function useOfflineWindow() {
@@ -107,17 +108,26 @@ export function useThreadSpaces() {
   };
 }
 
+const connectOnline = Atom.make((get) => {
+  const online = () => nostrekaConnectSession.getSnapshot().phase === "connected";
+  get.addFinalizer(nostrekaConnectSession.subscribe(() => get.setSelf(online())));
+  return online();
+});
+
 const hostConnections = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
   return get(workspaceConnections.environmentsAtom).map((host) => {
     const id = host.environmentId;
     const target = catalog.entries.get(id)?.target;
     const connectionId = target && "connectionId" in target ? target.connectionId : undefined;
+    const key = verificationKey(id, connectionId);
+    // A computer's own connection can wait, still open, while Connect is out of reach.
+    const reached = key !== id || get(connectOnline);
     const confirmed = confirmedHost(
-      host.isEnabled && host.connectionState === "connected",
+      reached && host.isEnabled && host.connectionState === "connected",
       get(unconfirmedEnvironmentAtom(id)),
     );
-    return { id, connectionId, confirmed, key: verificationKey(id, connectionId) };
+    return { id, connectionId, confirmed, key };
   });
 });
 

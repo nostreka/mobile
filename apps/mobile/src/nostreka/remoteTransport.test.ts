@@ -1012,6 +1012,105 @@ describe("connectWebSocket adapter and control.mjs bufferedAmount guard", () => 
     control.close();
   });
 
+  // A dropout used to close every channel. Only Connect's refusal may end them now.
+  it("keeps a channel through a lost socket until Connect refuses to resume it", async () => {
+    type Sent = { readonly type?: string; readonly nonce?: string; readonly data?: string };
+    class Socket {
+      static readonly all: Array<Socket> = [];
+      readyState = 1;
+      binaryType = "arraybuffer";
+      readonly sent: Array<Sent & { readonly resume?: string }> = [];
+      onopen: ((event: unknown) => void) | null = null;
+      onmessage: ((event: { readonly data: unknown }) => void) | null = null;
+      onclose: ((event: { readonly code?: number }) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      constructor(readonly url: string) {
+        Socket.all.push(this);
+        queueMicrotask(() => this.onopen?.({}));
+      }
+      send(data: string | ArrayBuffer | Uint8Array) {
+        if (typeof data !== "string") return host.receive?.(new Uint8Array(data as Uint8Array));
+        const message = JSON.parse(data) as Sent;
+        this.sent.push(message);
+        if (message.type === "signal") host.signaled?.(message.data!);
+      }
+      close() {
+        this.readyState = 3;
+      }
+      say(message: unknown) {
+        this.onmessage?.({ data: JSON.stringify(message) });
+      }
+    }
+    const last = (path: string) => Socket.all.filter(({ url }) => url.endsWith(path)).at(-1)!;
+    const random = () => encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const ready = { type: "ready", wire: 2, leaseMs: 15_000, maxFrame: 65_536 };
+    const lost: Array<number | undefined> = [];
+    const attaching = attachControl(
+      "https://connect.nos.re",
+      { wire: 2, ticket: random(), relay: "wss://connect.nos.re/v2/relay" },
+      { WebSocket: Socket, onlost: (code) => lost.push(code) },
+    );
+    let hostAlive = true;
+    const host = {
+      id: 1,
+      nonce: random(),
+      route: "",
+      resumes: true,
+      alive: () => hostAlive,
+      stop: () => {
+        hostAlive = false;
+        host.finish?.();
+      },
+      signal: (data) => last("/v2/control").say({ type: "signal", channel: 1, data }),
+      forward: (packet) => last("/v2/relay").onmessage?.({ data: packet.slice().buffer }),
+      useRelay: () => {},
+    } as Parameters<typeof encryptedChannel>[1];
+    last("/v2/control").say({ ...ready, resume: "secret", resumeMs: 180_000, relayTicket: "t" });
+    const control = await attaching;
+    const route = {
+      id: random(),
+      host: random(),
+      device: random(),
+      service: "host" as const,
+      mode: "control" as const,
+      origin: "https://connect.nos.re",
+      secret: random(),
+      token: random(),
+    };
+    const received = Promise.withResolvers<unknown>();
+    encryptedChannel({ ...route, side: "host" }, host, {
+      Peer: null,
+      onopen: (channel) => {
+        channel.onmessage = received.resolve;
+      },
+    });
+    const opened = Promise.withResolvers<ConnectChannelLike>();
+    control.open({ ...route, side: "device" }, { Peer: null, onopen: opened.resolve });
+    const { nonce } = last("/v2/control").sent.find(({ type }) => type === "open")!;
+    const socket = last("/v2/control");
+    socket.say({ type: "pending", id: route.id, request: nonce, channel: 1 });
+    socket.say({ type: "connected", id: route.id, channel: 1, nonce: host.nonce, resumes: true });
+    host.connected?.(nonce!);
+    const channel = await opened.promise;
+
+    socket.onclose?.({ code: 1006 });
+    expect(control.waiting).toBeTruthy();
+    await channel.send({ id: "held" });
+    await Promise.resolve();
+    expect(last("/v2/control").sent[0]!.resume).toBe("secret");
+    last("/v2/control").say({ ...ready, resumeMs: 180_000, channels: [1] });
+    last("/v2/relay").say({ type: "ready" });
+    last("/v2/control").say({ type: "relayed", channel: 1 });
+    host.relayed?.(true);
+    expect(await received.promise).toEqual({ id: "held" });
+    expect([control.waiting, channel.active, lost]).toEqual([null, true, []]);
+
+    last("/v2/control").onclose?.({ code: 1006 });
+    last("/v2/control").onclose?.({ code: 4003 });
+    expect([channel.active, control.active, lost]).toEqual([false, false, [4000]]);
+    host.stop();
+  });
+
   it("streaming gunzip rejects oversized payloads early across 16 KiB compressed slices", () => {
     // 60 MiB of zero bytes compresses to ~60 KiB (~4 x 16 KiB slices) and exceeds the 50 MiB cap.
     const oversized = new Uint8Array(60 * 1024 * 1024);

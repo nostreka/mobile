@@ -64,8 +64,6 @@ const RECONNECT_AFTER_LOSS_MS = 250;
 /** A connection that lasted this long starts the retries over when it drops. */
 const STABLE_CONNECTION_MS = 30_000;
 const WAKE_PROBE_TIMEOUT_MS = 3_000;
-/** Longer in the middle of work, because an upload can fill a slow connection and delay the answer. */
-const USE_PROBE_TIMEOUT_MS = 10_000;
 /** The first limit for a retry's opening request. It doubles, so a slow network still gets through. */
 const RETRY_REQUEST_TIMEOUT_MS = 6_000;
 
@@ -805,8 +803,9 @@ export class NostrekaConnectSession {
     ) {
       return false;
     }
-    if (this.#snapshot.phase === "connected" && this.#control?.active === true) {
-      // The socket can have died while the app slept, without a close event.
+    if (this.#snapshot.phase !== "connecting" && this.#control?.active === true) {
+      // The socket can have died while the app slept, without a close event. While its
+      // channels already wait, this looks for a new connection at once.
       this.#reconnectAttempt = 0;
       this.#control.probe(WAKE_PROBE_TIMEOUT_MS);
       return true;
@@ -965,6 +964,10 @@ export class NostrekaConnectSession {
           if (generation !== this.#generation) return;
           void this.#handleHostHint(client, hostId, generation);
         },
+        onwaiting: () => {
+          if (generation !== this.#generation) return;
+          this.#handleWaiting(client, generation);
+        },
         onlost: (code) => {
           if (generation !== this.#generation) return;
           void this.#handleControlLost(code, generation);
@@ -990,10 +993,37 @@ export class NostrekaConnectSession {
     this.#applyBrowserRoutes(initialStatus, routes, control);
     this.#setSnapshot({
       ...this.#snapshot,
-      phase: "connected",
+      phase: control.waiting ? "offline" : "connected",
       signIn: null,
       lastError: null,
     });
+  }
+
+  /** Channels outlive a lost connection for a while. Only the state people see says offline. */
+  #handleWaiting(client: ConnectClientLike, generation: number): void {
+    const control = this.#control;
+    // Still attaching, which reads the state when it is done.
+    if (control === null || this.#snapshot.phase === "connecting") return;
+    const waiting = Boolean(control.waiting);
+    this.#snapshot = {
+      ...this.#snapshot,
+      phase: waiting ? "offline" : "connected",
+      lastError: null,
+    };
+    this.#rebuildSnapshotFromActiveRoutes();
+    if (waiting) return;
+    renewConnectConnection();
+    // The new HTTP session dropped a directory request that was still under way.
+    if (this.#directoryRefreshInFlight || control.version !== this.#lastAppliedVersion)
+      void this.#handleDirectoryChange(client, generation);
+    for (const route of this.#activeRoutes.values()) {
+      if (route.service === "host" && route.mode === "control")
+        void this.#probeHostHello(route.host, generation);
+    }
+  }
+
+  #reachable(route: DirectoryRoute): boolean {
+    return route.mode === "control" && !this.#control?.waiting;
   }
 
   async #handleDirectoryChange(client: ConnectClientLike, generation: number): Promise<void> {
@@ -1211,7 +1241,6 @@ export class NostrekaConnectSession {
     this.#router.registerHost({
       hostId: route.host,
       openChannel,
-      onUse: () => control.probe(USE_PROBE_TIMEOUT_MS),
       onClientReady: (client) => {
         if (generation !== this.#generation) return;
         const previous = this.#hostHints.get(route.host);
@@ -1239,7 +1268,6 @@ export class NostrekaConnectSession {
   ): void {
     this.#router.registerTet({
       openChannel: (signal) => this.#openRouteChannel(route, control, generation, signal),
-      onUse: () => control.probe(USE_PROBE_TIMEOUT_MS),
       onClientReady: (client) => {
         if (generation !== this.#generation) return;
         if (this.#snapshot.tetGrant?.routeId === route.id) {
@@ -1407,7 +1435,7 @@ export class NostrekaConnectSession {
         environmentId,
         httpBaseUrl,
         wsBaseUrl,
-        online: route.mode === "control",
+        online: this.#reachable(route),
         ...this.#hostConnection(route.host),
         dictation: this.#dictationHosts.has(route.host),
       });
@@ -1454,7 +1482,7 @@ export class NostrekaConnectSession {
               this.#snapshot.tetGrant?.routeId === tetRoute.id
                 ? this.#snapshot.tetGrant.homeEnvironmentId
                 : null,
-            online: tetRoute.mode === "control",
+            online: this.#reachable(tetRoute),
           };
 
     this.#setSnapshot({
@@ -1479,7 +1507,7 @@ export class NostrekaConnectSession {
                 ? "confirm"
                 : !route
                   ? "withdrawn"
-                  : route.mode === "control"
+                  : this.#reachable(route)
                     ? "online"
                     : "offline",
           };

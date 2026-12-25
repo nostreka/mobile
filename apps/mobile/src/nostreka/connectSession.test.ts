@@ -1713,6 +1713,8 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
 /** Connect's sockets. While not `alive` they look open and never answer, as after a long sleep. */
 function makeConnectSockets() {
   const network = { alive: true };
+  /** With `resume`, Connect keeps the endpoint and its channels until `forgotten`. */
+  const connect = { resume: undefined as string | undefined, forgotten: false };
   const controls: Array<FakeSocket> = [];
   class FakeSocket {
     readyState = 1;
@@ -1720,25 +1722,38 @@ function makeConnectSockets() {
     onopen: (() => void) | null = null;
     onmessage: ((event: { data: string }) => void) | null = null;
     onclose: ((event: { code: number }) => void) | null = null;
-    constructor() {
+    constructor(url: string) {
+      if (!url.endsWith("/v2/control")) return;
       controls.push(this);
       queueMicrotask(() => this.onopen?.());
     }
     send(data: string) {
       if (!network.alive) return;
-      const message = JSON.parse(data) as { ticket?: string; type?: string; challenge?: string };
+      const message = JSON.parse(data) as {
+        ticket?: string;
+        resume?: string;
+        type?: string;
+        challenge?: string;
+      };
+      if (message.resume && connect.forgotten) {
+        queueMicrotask(() => this.onclose?.({ code: 4003 }));
+        return;
+      }
+      const ready = { type: "ready", wire: 2, leaseMs: 15_000, maxFrame: 65_536, version: 1 };
       const answer = message.ticket
-        ? { type: "ready", wire: 2, leaseMs: 15_000, maxFrame: 65_536, version: 1 }
-        : message.type === "lease"
-          ? { type: "lease", channels: [], challenge: message.challenge }
-          : null;
+        ? { ...ready, resume: connect.resume, resumeMs: 180_000 }
+        : message.resume
+          ? { ...ready, channels: [] }
+          : message.type === "lease"
+            ? { type: "lease", channels: [], challenge: message.challenge }
+            : null;
       if (answer) queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(answer) }));
     }
     close() {
       this.readyState = 3;
     }
   }
-  return { network, controls, WebSocket: FakeSocket as never };
+  return { network, connect, controls, WebSocket: FakeSocket as never };
 }
 
 describe("NostrekaConnectSession on a weak network", () => {
@@ -1814,6 +1829,36 @@ describe("NostrekaConnectSession on a weak network", () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(session.getSnapshot().phase).toBe("connected");
       expect(sockets.controls).toHaveLength(2);
+
+      // A Connect that keeps channels gets its next socket without a new sign-in.
+      sockets.connect.resume = "secret";
+      const attached = session.reconnect();
+      await vi.advanceTimersByTimeAsync(0);
+      answers.at(-1)!.resolve(status);
+      await attached;
+      answers = [];
+      sockets.network.alive = false;
+      sockets.controls.at(-1)!.onclose?.({ code: 1006 });
+      expect(session.getSnapshot()).toMatchObject({
+        phase: "offline",
+        authorizedHosts: [{ online: false }],
+      });
+      sockets.network.alive = true;
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(session.getSnapshot()).toMatchObject({
+        phase: "connected",
+        authorizedHosts: [{ online: true }],
+      });
+      expect(answers).toHaveLength(0);
+
+      // Once Connect has forgotten them, only a full reconnect helps.
+      sockets.connect.forgotten = true;
+      sockets.controls.at(-1)!.onclose?.({ code: 1006 });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(answers).toHaveLength(1);
+      answers[0]!.resolve(status);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.getSnapshot().phase).toBe("connected");
       await session.signOut();
     } finally {
       vi.useRealTimers();

@@ -88,13 +88,10 @@ export interface RegisteredHostEntry {
   readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
   readonly onClientReady?: (client: RemoteHostClient) => void;
   readonly onChannelClosed?: () => void;
-  /** A new socket or call is about to use the route. */
-  readonly onUse?: () => void;
 }
 
 export interface RegisteredTetEntry {
   readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
-  readonly onUse?: () => void;
   readonly onClientReady?: (client: RemoteTetClient) => void;
   readonly onChannelClosed?: () => void;
 }
@@ -137,7 +134,6 @@ interface HostSlot {
   readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
   readonly onClientReady?: (client: RemoteHostClient) => void;
   readonly onChannelClosed?: () => void;
-  readonly onUse?: () => void;
   readonly abortController: AbortController;
   remote: RemoteHostClient | null;
   opening: Promise<RemoteHostClient> | null;
@@ -148,7 +144,6 @@ interface TetSlot {
   readonly openChannel: (signal?: AbortSignal) => Promise<ConnectChannelLike>;
   readonly onClientReady?: (client: RemoteTetClient) => void;
   readonly onChannelClosed?: () => void;
-  readonly onUse?: () => void;
   readonly abortController: AbortController;
   remote: RemoteTetClient | null;
   opening: Promise<RemoteTetClient> | null;
@@ -428,7 +423,6 @@ export class NostrekaHostRouter {
       openChannel: entry.openChannel,
       ...(entry.onClientReady ? { onClientReady: entry.onClientReady } : {}),
       ...(entry.onChannelClosed ? { onChannelClosed: entry.onChannelClosed } : {}),
-      ...(entry.onUse ? { onUse: entry.onUse } : {}),
       abortController: new AbortController(),
       remote: null,
       opening: null,
@@ -476,7 +470,6 @@ export class NostrekaHostRouter {
       openChannel: entry.openChannel,
       ...(entry.onClientReady ? { onClientReady: entry.onClientReady } : {}),
       ...(entry.onChannelClosed ? { onChannelClosed: entry.onChannelClosed } : {}),
-      ...(entry.onUse ? { onUse: entry.onUse } : {}),
       abortController: new AbortController(),
       remote: null,
       opening: null,
@@ -729,7 +722,6 @@ export class NostrekaHostRouter {
     if (slot === undefined) {
       return new DeferredRemoteWebSocket(url, () => Promise.reject(new TypeError("Unknown host.")));
     }
-    slot.onUse?.();
     if (slot.remote !== null && slot.remote.channel.active) {
       return slot.remote.connectSocket(url);
     }
@@ -778,7 +770,6 @@ export class NostrekaHostRouter {
     signal?: AbortSignal,
     foreground = false,
   ): Promise<TetCallResult<T>> {
-    this.#tetSlot?.onUse?.();
     const client = await this.#ensureTetClient(signal);
     if (foreground) client.channel.recordUse?.();
     return client.request<T>(
