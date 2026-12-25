@@ -141,6 +141,10 @@ vi.mock("expo", () => ({
     return player;
   },
 }));
+vi.mock("../nostreka/useMessageTaskLinks", () => ({
+  useOpenTaskLink: () => vi.fn(),
+  useTaskLinkStages: (markdown: string) => markdown,
+}));
 vi.mock("expo-video", () => ({
   useVideoPlayer: () => audio.video,
   VideoView: () => null,
