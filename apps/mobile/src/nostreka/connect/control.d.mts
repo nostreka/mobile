@@ -37,6 +37,8 @@ export interface AttachControlOptions {
   readonly onlost?: (code: number | undefined, control: ConnectControlLike) => void;
   readonly onhint?: (id: string, control: ConnectControlLike) => void;
   readonly onwatch?: (services: ReadonlyArray<string>, control: ConnectControlLike) => void;
+  /** The connection was lost while its channels wait for the next one, or is back. */
+  readonly onwaiting?: (waiting: boolean, control: ConnectControlLike) => void;
   readonly canOpen?: () => boolean;
   readonly WebSocket?: ControlWebSocketConstructor;
 }

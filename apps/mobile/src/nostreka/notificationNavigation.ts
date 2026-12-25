@@ -40,7 +40,8 @@ function sessionLeaves(phase: ConnectSessionPhase, signal: AbortSignal) {
 async function resume(signal: AbortSignal) {
   await session.initialize();
   signal.throwIfAborted();
-  await session.handleAppForeground();
+  // A connection that is coming back keeps saying offline until it is there.
+  if (await session.handleAppForeground()) await sessionLeaves("offline", signal);
   await sessionLeaves("connecting", signal);
   return !signal.aborted && session.getSnapshot().phase === "connected";
 }

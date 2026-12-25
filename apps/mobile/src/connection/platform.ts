@@ -37,6 +37,21 @@ const mobileNetworkState = createMobileNetworkState({
 const layerConnectivity = mobileNetworkState.layerConnectivity;
 const networkPathChanges = mobileNetworkState.networkPathChanges;
 
+/** A connection to Connect that came back with its channels. Computers may have started to back off. */
+const connectReturns = Stream.callback<"network-changed">((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      let previous = nostrekaConnectSession.getSnapshot().phase;
+      return nostrekaConnectSession.subscribe(({ phase }) => {
+        if (previous === "offline" && phase === "connected")
+          Queue.offerUnsafe(queue, "network-changed");
+        previous = phase;
+      });
+    }),
+    (unsubscribe) => Effect.sync(unsubscribe),
+  ).pipe(Effect.asVoid),
+);
+
 const layerWakeups = Wakeups.layer({
   changes: Stream.mergeAll(
     [
@@ -64,6 +79,7 @@ const layerWakeups = Wakeups.layer({
         Stream.map(() => "credentials-changed" as const),
       ),
       networkPathChanges,
+      connectReturns,
     ],
     { concurrency: "unbounded" },
   ),
