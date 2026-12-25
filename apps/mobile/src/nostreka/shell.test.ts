@@ -25,6 +25,7 @@ import {
   passageSpace,
   timelineOfflineNotice,
   proWorkspace,
+  preferredPrepareSource,
   feedVisibility,
   hostReadingState,
   threadAccess,
@@ -685,4 +686,35 @@ it("names a remote tab only when neither its page nor its thread is private", ()
     thread: "none",
     reachable: true,
   });
+});
+
+it("prefers an attached reference when preparing a fresh workspace for an expired location", () => {
+  const refSameDir = {
+    attachment: { role: "reference" },
+    location: { id: "loc-ref", gitDirectory: "/repo/.git", gitCommonDirectoryIdentity: "repo-1" },
+    repository: { canonicalKey: "github.com/nostreka/app" },
+  };
+  const expired = {
+    attachment: { role: "working" },
+    location: {
+      id: "loc-exp",
+      gitDirectory: "/repo/.git/worktrees/old",
+      gitCommonDirectoryIdentity: "repo-1",
+    },
+    repository: { canonicalKey: "github.com/nostreka/app" },
+  };
+  expect(preferredPrepareSource(expired, [refSameDir])).toBe("loc-ref");
+
+  const refSameCanonical = {
+    attachment: { role: "reference" },
+    location: {
+      id: "loc-clone",
+      gitDirectory: "/clone/.git",
+      gitCommonDirectoryIdentity: "repo-2",
+    },
+    repository: { canonicalKey: "github.com/Nostreka/App" },
+  };
+  expect(preferredPrepareSource(expired, [refSameCanonical])).toBe("loc-clone");
+
+  expect(preferredPrepareSource(expired, [])).toBe("loc-exp");
 });
