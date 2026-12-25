@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka, branch feat/weak-network-transport (shared/channel.mjs).
+// Vendored from nostreka/nostreka@ccda313564396ce9313497b6321eddc9f3c6f05c (shared/channel.mjs).
 // Mobile adaptation: time the app slept through does not count as a stalled peer.
 import { directPath, encode, decode } from "./transport.mjs";
 

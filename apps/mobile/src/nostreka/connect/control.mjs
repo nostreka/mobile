@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka, branch feat/weak-network-transport (shared/control.mjs).
+// Vendored from nostreka/nostreka@ccda313564396ce9313497b6321eddc9f3c6f05c (shared/control.mjs).
 // Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor;
 // timers are numbers here, so the probe's deadline has its own variable; a pending open counts as
 // unanswered; a return after a longer sleep than Connect waits starts over at once.
