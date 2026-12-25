@@ -9,7 +9,7 @@ import {
   type ManagedComputer,
   nostrekaConnectSession as session,
 } from "../../nostreka/connectSession";
-import { FleetConfirmation, type FleetConfirmationResult } from "./ComputerSettingsRouteScreen";
+import { FleetConfirmation, type FleetConfirmationResult } from "./FleetConfirmation";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
