@@ -14107,6 +14107,7 @@
   ],
   "25791df7f0805ba7": "Impossible de commencer un nouveau travail pour le moment : aucun ordinateur n’est prêt ou les modèles ont atteint leur limite. Il continue d’essayer.",
   "da4e8364d9093dae": ["Après un échec, rien de nouveau ne démarre avant ", ["time"], "."],
+  "b24368adedb14af5": "Conversations à la fois",
   "6631e34afbf38bc0": ["Réponse envoyée : ", ["answer"]],
   "ddb2ccd4a8b666ac": "Conversation commencée",
   "dd41e6db04a6fbbc": "Vous la trouverez dans Conversations.",
