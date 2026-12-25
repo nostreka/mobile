@@ -1,10 +1,11 @@
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { Keyboard, View } from "react-native";
+import { Keyboard, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
 import { useFormattingLocale } from "../i18n/formattingLocale";
@@ -13,6 +14,7 @@ import { useAppForeground } from "../lib/appState";
 import { useNowMinuteMs } from "../lib/clock";
 import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
+import { useLandscapeColors } from "./Landscape";
 import { timeline, visibleHostThreads, type TimelineRow } from "./shell";
 import { StartThreadField } from "./StartThreadField";
 import {
@@ -35,6 +37,8 @@ import {
   isTetCallError,
   nostrekaTetClient as tet,
   tetWaiting,
+  type CaretakerMode,
+  type CaretakerState,
   type TetSpace,
   type TetWaitingItem,
 } from "./tetClient";
@@ -44,6 +48,7 @@ import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
+import { useCaretaker } from "./useTaskBoard";
 
 /** A home from before these two reads refuses the methods themselves. */
 const isUnknownMethod = (error: unknown) => isTetCallError(error) && error.status === 403;
@@ -63,7 +68,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const waiting = useOpenWaiting(open);
   const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const { spaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } = useThreadSpaces();
-  const name = displaySpaceName(findSpace(spaceId), gt);
+  const space = findSpace(spaceId);
+  const name = displaySpaceName(space, gt);
   const projects = projectsOf(spaceId);
 
   useThreadListOnScreen(focused);
@@ -126,6 +132,13 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   );
   const tasks = useTetRead(readTasks, true, revision);
   const documents = useTetRead(readDocuments, true, revision);
+  const canCare =
+    catalog?.caretaker === true &&
+    projects.length > 0 &&
+    space !== undefined &&
+    !space.archived &&
+    !space.kataProject;
+  const caretaker = useCaretaker(spaceId, canCare, revision);
   // An answer can still name a project that has been archived or has left the Space since.
   const taskProjects = tasks.last?.projects.filter((project) => inside.has(project.id));
   const failed = tasks.lastError ?? documents.lastError;
@@ -137,6 +150,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       onRetry={() => {
         tasks.reload();
         documents.reload();
+        caretaker.reload();
       }}
     />
   ) : grant !== "online" && !(tasks.last && documents.last) ? (
@@ -268,6 +282,22 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
         />
       )),
     ),
+    ...(caretaker.state
+      ? ((state) => [
+          heading("caretaker", gt`Caretaker`),
+          {
+            key: "caretaker/control",
+            kind: "caretaker",
+            render: () => (
+              <CaretakerSection
+                state={state}
+                saveError={caretaker.saveError}
+                onChoose={(mode) => void caretaker.choose(mode)}
+              />
+            ),
+          },
+        ])(caretaker.state)
+      : []),
     ...taskList,
     ...(status ? [noteItem("status", status)] : []),
     ...(recent.length
@@ -347,5 +377,81 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       </ThreadSwipeList>
       {waiting.sheet}
     </TetFrame>
+  );
+}
+
+function CaretakerSection({
+  state,
+  saveError,
+  onChoose,
+}: {
+  state: CaretakerState;
+  saveError: boolean;
+  onChoose: (mode: CaretakerMode) => void;
+}) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const colors = useLandscapeColors();
+  const options: ReadonlyArray<{ readonly value: CaretakerMode; readonly label: string }> = [
+    { value: "off", label: gt({ context: "caretaker mode" })`Off` },
+    { value: "care", label: gt({ context: "caretaker mode" })`Looks after` },
+    { value: "act", label: gt({ context: "caretaker mode" })`Gets on with it` },
+  ];
+  const descriptions: Record<CaretakerMode, string> = {
+    off: gt`Nothing starts by itself. You hand tasks to agents.`,
+    care: gt`Finishes what was started, checks what looks done and releases changes. Of new tasks it starts only the ones first in line.`,
+    act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back.`,
+  };
+  const tasks = state.work.flatMap((row) => row.tasks);
+  const [firstTask] = tasks;
+  const on = state.mode !== "off";
+  const workLine =
+    tasks.length === 0
+      ? null
+      : on
+        ? tasks.length === 1 && firstTask
+          ? gt`Working on: ${{ title: firstTask.title }}.`
+          : gt`Working on ${plural(
+              { count: tasks.length },
+              {
+                one: part`${{ count: tasks.length }} task`,
+                other: part`${{ count: tasks.length }} tasks`,
+              },
+            )} now.`
+        : gt`Threads that already started will finish ${plural(
+            { count: tasks.length },
+            {
+              one: part`${{ count: tasks.length }} task`,
+              other: part`${{ count: tasks.length }} tasks`,
+            },
+          )}.`;
+  const restMs = state.rest ? Date.parse(state.rest) : Number.NaN;
+  const restTime = Number.isFinite(restMs)
+    ? new Date(restMs).toLocaleTimeString(locale, { timeStyle: "short" })
+    : null;
+  const hint = [
+    descriptions[state.mode],
+    workLine,
+    on && state.host === false
+      ? gt`It can’t start new work right now: no computer is ready or the models are at their limits. It keeps trying.`
+      : null,
+    on && restTime
+      ? gt`After a failed try it starts nothing new until ${{ time: restTime }}.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <View style={{ paddingHorizontal: 16, gap: 8 }}>
+      <SegmentedControl options={options} selected={state.mode} onSelect={onChoose} />
+      <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, lineHeight: 20 }}>
+        {hint}
+      </Text>
+      {saveError ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
+          {gt`Couldn’t confirm the change. This is how it is now.`}
+        </Text>
+      ) : null}
+    </View>
   );
 }

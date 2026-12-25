@@ -13993,6 +13993,39 @@
   "0750bec3311c9eac": "Como criar uma conta de serviço",
   "cfdb2640c9c35f50": "As configurações permanecem, mas o login e os segredos salvos serão excluídos.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Desativado",
+  "6c200708aaf8c299": "Cuida",
+  "85c346ae97469732": "Segue em frente",
+  "96d18e33d95d32f9": "Nada começa sozinho. Você entrega as tarefas aos agentes.",
+  "53e20f8c5e187e72": "Termina o que foi iniciado, verifica o que parece pronto e publica as alterações. Das tarefas novas, inicia apenas as prioritárias.",
+  "dda24c2494b3a726": "Faz o mesmo e pega por conta própria as próximas tarefas da lista até você mudar de volta.",
+  "3b86e0c9e34bac9d": ["Trabalhando em: ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "Trabalhando em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarefa"],
+        "other": [["count"], " tarefas"]
+      }
+    ],
+    " agora."
+  ],
+  "6da1a53d03111438": [
+    "As conversas já iniciadas ainda vão terminar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarefa"],
+        "other": [["count"], " tarefas"]
+      }
+    ],
+    "."
+  ],
+  "25791df7f0805ba7": "Não é possível iniciar um novo trabalho agora: nenhum computador está pronto ou os modelos atingiram o limite. Continua tentando.",
+  "da4e8364d9093dae": ["Após uma tentativa que falhou, nada novo começa até ", ["time"], "."],
   "6631e34afbf38bc0": ["Resposta enviada: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Conversa iniciada",
   "dd41e6db04a6fbbc": "Você a encontrará em Threads.",
@@ -15101,6 +15134,7 @@
   "d1f4d7591991e81a": "Fixada",
   "b46bc318d6244cac": "Algumas tarefas podem estar faltando.",
   "6fa77c25ea50eb16": "Agentes trabalhando",
+  "43991ef1ea303123": "Cuidador",
   "551de46bd25000ab": "Documentos recentes",
   "02662c444962cc78": "Todos os arquivos",
   "c74e2fa142da7e5e": "Alguns documentos podem estar faltando.",
@@ -15197,6 +15231,7 @@
   "c47aa848d321459f": "Aguardando um resultado",
   "d603c6ddcd28a54c": "A verificar",
   "b88bcd298ca1f5ee": "No ar",
+  "e2ade4d9be14a543": "Para publicar",
   "89f58bfb427fc2d7": "Sua decisão",
   "5745964c0328fd41": "Pronta para você testar",
   "3d5c237fb931a720": "Decidida",
@@ -15208,6 +15243,7 @@
   "3ad97052a46b73ce": "A tarefa ainda tem subtarefas abertas.",
   "6b274b2b04b9df1e": "A tarefa mudou nesse meio-tempo. Ela está assim agora.",
   "7ecae58f46c56e54": ["Assuma a tarefa ", ["task"]],
+  "f7564005c93f8bbe": "O cuidador assume isso em um instante.",
   "d7f323a8fa83e873": "Um agente assume isso quando você passar a tarefa.",
   "41bbb8460e92e71e": "Passar para um agente",
   "e5a5d10245844ec4": "O que ainda precisa mudar?",

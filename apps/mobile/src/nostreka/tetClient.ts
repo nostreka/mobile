@@ -159,6 +159,8 @@ export interface TetCatalog {
   readonly decisionsPartial?: boolean;
   /** Whether the home answers `taskBoard`, `changeTasks` and `answerTask`. */
   readonly taskBoard?: boolean;
+  /** Whether the home answers `caretaker`. */
+  readonly caretaker?: boolean;
   /** Integrations that lost their sign-in; one used only in hidden Spaces has no name. */
   readonly integrationSignIns?: ReadonlyArray<{
     readonly id: string;
@@ -171,6 +173,74 @@ export interface TetCatalog {
     readonly hiddenHelper?: boolean;
     readonly helper?: { readonly added: boolean };
   }>;
+}
+
+export type CaretakerMode = "off" | "care" | "act";
+
+export interface CaretakerTask {
+  readonly project: string;
+  readonly ref: string;
+  readonly title: string;
+}
+
+export interface CaretakerWork {
+  readonly reason: string;
+  readonly startedAt?: string;
+  readonly environmentId?: string;
+  readonly threadId?: string;
+  readonly tasks: readonly CaretakerTask[];
+}
+
+export interface CaretakerState {
+  readonly mode: CaretakerMode;
+  readonly rest?: string;
+  readonly host?: boolean;
+  readonly work: readonly CaretakerWork[];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** Decodes a `caretaker` reply, tolerating missing optional fields and newer server fields. */
+export function decodeCaretaker(raw: unknown): CaretakerState {
+  if (!isRecord(raw)) return { mode: "off", work: [] };
+  const mode: CaretakerMode =
+    raw.mode === "care" || raw.mode === "act" || raw.mode === "off" ? raw.mode : "off";
+  const work: CaretakerWork[] = Array.isArray(raw.work)
+    ? raw.work.flatMap((entry): CaretakerWork[] => {
+        if (!isRecord(entry)) return [];
+        const tasks: CaretakerTask[] = Array.isArray(entry.tasks)
+          ? entry.tasks.flatMap((task): CaretakerTask[] =>
+              isRecord(task)
+                ? [
+                    {
+                      project: typeof task.project === "string" ? task.project : "",
+                      ref: typeof task.ref === "string" ? task.ref : "",
+                      title: typeof task.title === "string" ? task.title : "",
+                    },
+                  ]
+                : [],
+            )
+          : [];
+        return [
+          {
+            reason: typeof entry.reason === "string" ? entry.reason : "",
+            ...(typeof entry.startedAt === "string" ? { startedAt: entry.startedAt } : {}),
+            ...(typeof entry.environmentId === "string"
+              ? { environmentId: entry.environmentId }
+              : {}),
+            ...(typeof entry.threadId === "string" ? { threadId: entry.threadId } : {}),
+            tasks,
+          },
+        ];
+      })
+    : [];
+  return {
+    mode,
+    ...(typeof raw.rest === "string" && raw.rest ? { rest: raw.rest } : {}),
+    ...(typeof raw.host === "boolean" ? { host: raw.host } : {}),
+    work,
+  };
 }
 
 /** A home from before the task board sends none of the board's fields. */
@@ -1927,6 +1997,15 @@ export class NostrekaTetClient {
 
   resolveTaskProposal(spaceId: string, id: string, action: "keep" | "close") {
     return this.call<true>("resolveTaskProposal", spaceId, { id, action });
+  }
+
+  async caretaker(
+    spaceId: string,
+    set?: { readonly mode: CaretakerMode; readonly language: "pl" | "en" },
+    signal?: AbortSignal,
+  ): Promise<CaretakerState> {
+    const raw = await this.call<unknown>("caretaker", spaceId, set ? { ...set } : {}, signal);
+    return decodeCaretaker(raw);
   }
 
   /** The person's answer to an integration that asked before acting. */

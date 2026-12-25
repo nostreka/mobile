@@ -14074,6 +14074,39 @@
   "0750bec3311c9eac": "Comment créer un compte de service",
   "cfdb2640c9c35f50": "Ses réglages sont conservés, mais la connexion et les secrets enregistrés seront supprimés.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Désactivé",
+  "6c200708aaf8c299": "Veille",
+  "85c346ae97469732": "Enchaîne",
+  "96d18e33d95d32f9": "Rien ne démarre tout seul. Vous confiez les tâches aux agents.",
+  "53e20f8c5e187e72": "Termine ce qui est commencé, vérifie ce qui semble prêt et publie les changements. Parmi les nouvelles tâches, il ne lance que les prioritaires.",
+  "dda24c2494b3a726": "Fait de même et prend de lui-même les tâches suivantes de la liste jusqu’à ce que vous le changiez.",
+  "3b86e0c9e34bac9d": ["En cours : ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "Travaille actuellement sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tâche"],
+        "other": [["count"], " tâches"]
+      }
+    ],
+    "."
+  ],
+  "6da1a53d03111438": [
+    "Les fils déjà lancés termineront encore ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tâche"],
+        "other": [["count"], " tâches"]
+      }
+    ],
+    "."
+  ],
+  "25791df7f0805ba7": "Impossible de commencer un nouveau travail pour le moment : aucun ordinateur n’est prêt ou les modèles ont atteint leur limite. Il continue d’essayer.",
+  "da4e8364d9093dae": ["Après un échec, rien de nouveau ne démarre avant ", ["time"], "."],
   "6631e34afbf38bc0": ["Réponse envoyée : ", ["answer"]],
   "ddb2ccd4a8b666ac": "Conversation commencée",
   "dd41e6db04a6fbbc": "Vous la trouverez dans Conversations.",
@@ -15181,6 +15214,7 @@
   "d1f4d7591991e81a": "Épinglé",
   "b46bc318d6244cac": "Certaines tâches peuvent manquer.",
   "6fa77c25ea50eb16": "Agents au travail",
+  "43991ef1ea303123": "Gardien",
   "551de46bd25000ab": "Documents récents",
   "02662c444962cc78": "Tous les fichiers",
   "c74e2fa142da7e5e": "Certains documents peuvent manquer.",
@@ -15277,6 +15311,7 @@
   "c47aa848d321459f": "En attente d’un résultat",
   "d603c6ddcd28a54c": "À vérifier",
   "b88bcd298ca1f5ee": "En ligne",
+  "e2ade4d9be14a543": "À publier",
   "89f58bfb427fc2d7": "Votre décision",
   "5745964c0328fd41": "À essayer",
   "3d5c237fb931a720": "Décidée",
@@ -15288,6 +15323,7 @@
   "3ad97052a46b73ce": "La tâche a encore des sous-tâches ouvertes.",
   "6b274b2b04b9df1e": "La tâche a changé entre-temps. Voici où elle en est.",
   "7ecae58f46c56e54": ["Occupe-toi de la tâche ", ["task"]],
+  "f7564005c93f8bbe": "Le gardien va s’en occuper dans un instant.",
   "d7f323a8fa83e873": "Un agent s’en occupera quand vous le lui confierez.",
   "41bbb8460e92e71e": "Confier à un agent",
   "e5a5d10245844ec4": "Que faut-il encore changer ?",

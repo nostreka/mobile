@@ -14009,6 +14009,39 @@
   "0750bec3311c9eac": "Cómo crear una cuenta de servicio",
   "cfdb2640c9c35f50": "La configuración se conserva, pero se eliminarán el inicio de sesión y los secretos guardados.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Desactivado",
+  "6c200708aaf8c299": "Cuida",
+  "85c346ae97469732": "Avanza solo",
+  "96d18e33d95d32f9": "Nada empieza por sí solo. Tú pasas las tareas a los agentes.",
+  "53e20f8c5e187e72": "Termina lo empezado, comprueba lo que parece listo y publica los cambios. De las tareas nuevas solo inicia las prioritarias.",
+  "dda24c2494b3a726": "Hace lo mismo y toma por su cuenta las siguientes tareas de la lista hasta que lo cambies.",
+  "3b86e0c9e34bac9d": ["Trabajando en: ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "Trabajando ahora en ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea"],
+        "other": [["count"], " tareas"]
+      }
+    ],
+    "."
+  ],
+  "6da1a53d03111438": [
+    "Los hilos ya iniciados terminarán ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tarea"],
+        "other": [["count"], " tareas"]
+      }
+    ],
+    "."
+  ],
+  "25791df7f0805ba7": "Ahora no puede empezar trabajo nuevo: ningún equipo está listo o los modelos han llegado a su límite. Seguirá intentándolo.",
+  "da4e8364d9093dae": ["Tras un intento fallido, no empieza nada nuevo hasta las ", ["time"], "."],
   "6631e34afbf38bc0": ["Respuesta enviada: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Hilo iniciado",
   "dd41e6db04a6fbbc": "Lo encontrarás en Hilos.",
@@ -15121,6 +15154,7 @@
   "d1f4d7591991e81a": "Fijado",
   "b46bc318d6244cac": "Es posible que falten algunas tareas.",
   "6fa77c25ea50eb16": "Agentes trabajando",
+  "43991ef1ea303123": "Cuidador",
   "551de46bd25000ab": "Documentos recientes",
   "02662c444962cc78": "Todos los archivos",
   "c74e2fa142da7e5e": "Puede que falten algunos documentos.",
@@ -15217,6 +15251,7 @@
   "c47aa848d321459f": "Espera un resultado",
   "d603c6ddcd28a54c": "Por verificar",
   "b88bcd298ca1f5ee": "En producción",
+  "e2ade4d9be14a543": "Para publicar",
   "89f58bfb427fc2d7": "Tu decisión",
   "5745964c0328fd41": "Lista para probar",
   "3d5c237fb931a720": "Decidida",
@@ -15228,6 +15263,7 @@
   "3ad97052a46b73ce": "La tarea aún tiene subtareas abiertas.",
   "6b274b2b04b9df1e": "La tarea cambió mientras tanto. Así está ahora.",
   "7ecae58f46c56e54": ["Encárgate de la tarea ", ["task"]],
+  "f7564005c93f8bbe": "El cuidador se encargará de esto en un momento.",
   "d7f323a8fa83e873": "Un agente se encargará cuando se lo pases.",
   "41bbb8460e92e71e": "Pasar a un agente",
   "e5a5d10245844ec4": "¿Qué falta por cambiar?",

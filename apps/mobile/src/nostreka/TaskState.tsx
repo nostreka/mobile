@@ -17,7 +17,14 @@ import { isTetConflict, nostrekaTetClient as tet } from "./tetClient";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { LeaveSheetContext } from "./useOpenTetLink";
 import { useThreadSpaces } from "./useReading";
-import { answerDraftKey, hasAnswer, inOrder, readTask, rememberTasks } from "./useTaskBoard";
+import {
+  answerDraftKey,
+  hasAnswer,
+  inOrder,
+  readTask,
+  rememberTasks,
+  useCaretaker,
+} from "./useTaskBoard";
 
 type Tone = {
   [K in keyof ReturnType<typeof landscapePalette>]: ReturnType<
@@ -51,6 +58,11 @@ export const STAGES: Record<TaskStage, { label: string | Msg; icon: AppSymbolNam
     tone: "review",
   },
   live: { label: msg({ context: "task stage" })`Live`, icon: "cloud", tone: "success" },
+  release: {
+    label: msg({ context: "task stage" })`To release`,
+    icon: "arrow.up.circle",
+    tone: "question",
+  },
   decide: {
     label: msg({ context: "task stage" })`Your decision`,
     icon: "questionmark.bubble",
@@ -166,7 +178,15 @@ function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
   const colors = useLandscapeColors();
   const open = useOpenFromPage();
   const leaveSheet = use(LeaveSheetContext);
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const { findSpace, owningSpaceOf } = useThreadSpaces();
+  const owningSpace = findSpace(owningSpaceOf(project));
+  const canCare =
+    catalog?.caretaker === true &&
+    owningSpace !== undefined &&
+    !owningSpace.archived &&
+    !owningSpace.kataProject;
+  const { state: caretaker } = useCaretaker(owningSpace?.id, canCare);
   const start = () => {
     // One draft for each task, so coming back to it does not leave another behind.
     const draftId = projectlessDraftKey(`task-${uid}`);
@@ -181,6 +201,13 @@ function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
     leaveSheet?.();
     open({ name: "Thread", params: { draft: { projectless: true, draftId } } });
   };
+  if (caretaker && caretaker.mode !== "off") {
+    return (
+      <Text style={{ color: colors.muted, lineHeight: 20 }}>
+        {gt`The caretaker takes this up in a moment.`}
+      </Text>
+    );
+  }
   return (
     <View style={{ gap: 8, alignItems: "flex-start" }}>
       <Text style={{ color: colors.muted, lineHeight: 20 }}>

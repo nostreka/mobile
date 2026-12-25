@@ -13896,6 +13896,39 @@
   "0750bec3311c9eac": "Så skapar du ett tjänstkonto",
   "cfdb2640c9c35f50": "Inställningarna finns kvar, men sparad inloggning och hemligheter tas bort.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Av",
+  "6c200708aaf8c299": "Ser efter",
+  "85c346ae97469732": "Kör på",
+  "96d18e33d95d32f9": "Inget startar av sig självt. Du lämnar över uppgifter till agenter.",
+  "53e20f8c5e187e72": "Slutför det som påbörjats, kontrollerar det som ser klart ut och släpper ändringar. Av nya uppgifter startar den bara de som står först på tur.",
+  "dda24c2494b3a726": "Gör samma sak och tar själv nästa uppgifter från listan tills du slår om den igen.",
+  "3b86e0c9e34bac9d": ["Arbetar med: ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "Arbetar med ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift"],
+        "other": [["count"], " uppgifter"]
+      }
+    ],
+    " nu."
+  ],
+  "6da1a53d03111438": [
+    "Trådar som redan har startat slutför ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uppgift"],
+        "other": [["count"], " uppgifter"]
+      }
+    ],
+    "."
+  ],
+  "25791df7f0805ba7": "Det går inte att börja nytt arbete just nu: ingen dator är redo eller modellerna har nått sina gränser. Den fortsätter försöka.",
+  "da4e8364d9093dae": ["Efter ett misslyckat försök startar inget nytt förrän ", ["time"], "."],
   "6631e34afbf38bc0": ["Svar skickat: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Tråden har startat",
   "dd41e6db04a6fbbc": "Du hittar den under Trådar.",
@@ -14985,6 +15018,7 @@
   "d1f4d7591991e81a": "Fäst",
   "b46bc318d6244cac": "Vissa uppgifter kan saknas.",
   "6fa77c25ea50eb16": "Agenter i arbete",
+  "43991ef1ea303123": "Förvaltare",
   "551de46bd25000ab": "Senaste dokument",
   "02662c444962cc78": "Alla filer",
   "c74e2fa142da7e5e": "Vissa dokument kan saknas.",
@@ -15079,6 +15113,7 @@
   "c47aa848d321459f": "Väntar på ett resultat",
   "d603c6ddcd28a54c": "Att kontrollera",
   "b88bcd298ca1f5ee": "Live",
+  "e2ade4d9be14a543": "Att släppa",
   "89f58bfb427fc2d7": "Ditt beslut",
   "5745964c0328fd41": "Redo att prova",
   "3d5c237fb931a720": "Beslutat",
@@ -15090,6 +15125,7 @@
   "3ad97052a46b73ce": "Uppgiften har fortfarande öppna deluppgifter.",
   "6b274b2b04b9df1e": "Uppgiften har ändrats under tiden. Så här ser den ut nu.",
   "7ecae58f46c56e54": ["Ta dig an uppgiften ", ["task"]],
+  "f7564005c93f8bbe": "Förvaltaren tar hand om detta strax.",
   "d7f323a8fa83e873": "En agent tar sig an detta när du lämnar över det.",
   "41bbb8460e92e71e": "Lämna över till en agent",
   "e5a5d10245844ec4": "Vad behöver fortfarande ändras?",

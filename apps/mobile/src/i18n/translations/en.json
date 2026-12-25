@@ -13790,6 +13790,39 @@
   "0750bec3311c9eac": "How to create a service account",
   "cfdb2640c9c35f50": "Its settings stay, but its saved sign-in and secrets will be deleted.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Off",
+  "6c200708aaf8c299": "Looks after",
+  "85c346ae97469732": "Gets on with it",
+  "96d18e33d95d32f9": "Nothing starts by itself. You hand tasks to agents.",
+  "53e20f8c5e187e72": "Finishes what was started, checks what looks done and releases changes. Of new tasks it starts only the ones first in line.",
+  "dda24c2494b3a726": "Does the same and picks the next tasks from the list by itself, until you switch it back.",
+  "3b86e0c9e34bac9d": ["Working on: ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "Working on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task"],
+        "other": [["count"], " tasks"]
+      }
+    ],
+    " now."
+  ],
+  "6da1a53d03111438": [
+    "Threads that already started will finish ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " task"],
+        "other": [["count"], " tasks"]
+      }
+    ],
+    "."
+  ],
+  "25791df7f0805ba7": "It can’t start new work right now: no computer is ready or the models are at their limits. It keeps trying.",
+  "da4e8364d9093dae": ["After a failed try it starts nothing new until ", ["time"], "."],
   "6631e34afbf38bc0": ["Answer sent: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Thread started",
   "dd41e6db04a6fbbc": "You will find it in Threads.",
@@ -14876,6 +14909,7 @@
   "d1f4d7591991e81a": "Pinned",
   "b46bc318d6244cac": "Some tasks may be missing.",
   "6fa77c25ea50eb16": "Agents at work",
+  "43991ef1ea303123": "Caretaker",
   "551de46bd25000ab": "Recent documents",
   "02662c444962cc78": "All files",
   "c74e2fa142da7e5e": "Some documents may be missing.",
@@ -14970,6 +15004,7 @@
   "c47aa848d321459f": "Waiting for a result",
   "d603c6ddcd28a54c": "To verify",
   "b88bcd298ca1f5ee": "Live",
+  "e2ade4d9be14a543": "To release",
   "89f58bfb427fc2d7": "Your decision",
   "5745964c0328fd41": "Ready for you to try",
   "3d5c237fb931a720": "Decided",
@@ -14981,6 +15016,7 @@
   "3ad97052a46b73ce": "The task still has open subtasks.",
   "6b274b2b04b9df1e": "The task changed in the meantime. This is how it stands now.",
   "7ecae58f46c56e54": ["Take on the task ", ["task"]],
+  "f7564005c93f8bbe": "The caretaker takes this up in a moment.",
   "d7f323a8fa83e873": "An agent takes this up when you hand it over.",
   "41bbb8460e92e71e": "Hand to an agent",
   "e5a5d10245844ec4": "What still needs to change?",

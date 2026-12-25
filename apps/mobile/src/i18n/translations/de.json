@@ -14064,6 +14064,43 @@
   "0750bec3311c9eac": "So erstellst du ein Dienstkonto",
   "cfdb2640c9c35f50": "Die Einstellungen bleiben, aber gespeicherte Anmeldung und Geheimnisse werden gelöscht.",
   "41f15351cf357553": "Spaces",
+  "9944260a47451363": "Aus",
+  "6c200708aaf8c299": "Kümmert sich",
+  "85c346ae97469732": "Legt los",
+  "96d18e33d95d32f9": "Nichts startet von selbst. Du übergibst Aufgaben manuell an Agenten.",
+  "53e20f8c5e187e72": "Schließt Begonnenes ab, prüft, was fertig aussieht, und gibt Änderungen frei. Von neuen Aufgaben startet er nur die ersten in der Reihe.",
+  "dda24c2494b3a726": "Macht dasselbe und nimmt sich selbst die nächsten Aufgaben aus der Liste, bis du ihn zurückstellst.",
+  "3b86e0c9e34bac9d": ["Arbeitet an: ", ["title"], "."],
+  "6e19037efaaad08b": [
+    "Arbeitet gerade an ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe"],
+        "other": [["count"], " Aufgaben"]
+      }
+    ],
+    "."
+  ],
+  "6da1a53d03111438": [
+    "Bereits gestartete Threads schließen noch ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Aufgabe"],
+        "other": [["count"], " Aufgaben"]
+      }
+    ],
+    " ab."
+  ],
+  "25791df7f0805ba7": "Es kann gerade keine neue Arbeit beginnen: Kein Computer ist bereit oder die Modelllimits sind erreicht. Es versucht es weiter.",
+  "da4e8364d9093dae": [
+    "Nach einem fehlgeschlagenen Versuch startet bis ",
+    ["time"],
+    " nichts Neues."
+  ],
   "6631e34afbf38bc0": ["Antwort gesendet: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Thread gestartet",
   "dd41e6db04a6fbbc": "Du findest ihn unter Threads.",
@@ -15181,6 +15218,7 @@
   "d1f4d7591991e81a": "Angeheftet",
   "b46bc318d6244cac": "Einige Aufgaben fehlen möglicherweise.",
   "6fa77c25ea50eb16": "Agenten bei der Arbeit",
+  "43991ef1ea303123": "Betreuer",
   "551de46bd25000ab": "Neueste Dokumente",
   "02662c444962cc78": "Alle Dateien",
   "c74e2fa142da7e5e": "Einige Dokumente fehlen möglicherweise.",
@@ -15275,6 +15313,7 @@
   "c47aa848d321459f": "Wartet auf ein Ergebnis",
   "d603c6ddcd28a54c": "Zu überprüfen",
   "b88bcd298ca1f5ee": "Live",
+  "e2ade4d9be14a543": "Zur Freigabe",
   "89f58bfb427fc2d7": "Deine Entscheidung",
   "5745964c0328fd41": "Bereit zum Ausprobieren",
   "3d5c237fb931a720": "Entschieden",
@@ -15286,6 +15325,7 @@
   "3ad97052a46b73ce": "Die Aufgabe hat noch offene Teilaufgaben.",
   "6b274b2b04b9df1e": "Die Aufgabe hat sich inzwischen geändert. So steht sie jetzt.",
   "7ecae58f46c56e54": ["Übernimm die Aufgabe ", ["task"]],
+  "f7564005c93f8bbe": "Der Betreuer kümmert sich gleich darum.",
   "d7f323a8fa83e873": "Ein Agent übernimmt das, sobald du es ihm übergibst.",
   "41bbb8460e92e71e": "An einen Agenten übergeben",
   "e5a5d10245844ec4": "Was muss sich noch ändern?",

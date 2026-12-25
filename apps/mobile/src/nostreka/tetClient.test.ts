@@ -7,6 +7,7 @@ import type { SandboxJsonStore } from "./sandboxStore";
 import {
   backgroundConsultations,
   conversationRows,
+  decodeCaretaker,
   matterDraftKey,
   canOpenWorkThread,
   NostrekaTetClient,
@@ -1582,4 +1583,38 @@ it("does not undo a newer change from an old receipt, even for the same entry", 
   expect(canUndo({ revision: 1, change: row }, row)).toBe(true);
   expect(canUndo({ revision: 2, change: { ...row, revision: 2 } }, row)).toBe(false);
   expect(canUndo({ revision: 1, change: { ...row, name: "other" } }, row)).toBe(false);
+});
+
+it("decodes caretaker replies with missing, unknown, and extra fields", () => {
+  expect(decodeCaretaker(null)).toEqual({ mode: "off", work: [] });
+  expect(decodeCaretaker({ mode: "future" })).toEqual({ mode: "off", work: [] });
+  expect(
+    decodeCaretaker({
+      mode: "care",
+      host: false,
+      rest: "2026-12-25T09:30:00.000Z",
+      extraField: 42,
+      work: [
+        {
+          reason: "unknown-reason",
+          startedAt: "2026-12-25T09:00:00.000Z",
+          tasks: [{ project: "p1", ref: "a1", title: "Fix sync", extra: true }, "ignored"],
+        },
+        null,
+        { tasks: "not-an-array" },
+      ],
+    }),
+  ).toEqual({
+    mode: "care",
+    host: false,
+    rest: "2026-12-25T09:30:00.000Z",
+    work: [
+      {
+        reason: "unknown-reason",
+        startedAt: "2026-12-25T09:00:00.000Z",
+        tasks: [{ project: "p1", ref: "a1", title: "Fix sync" }],
+      },
+      { reason: "", tasks: [] },
+    ],
+  });
 });
