@@ -320,6 +320,33 @@ export function proWorkspace<
   };
 }
 
+export function preferredPrepareSource<
+  T extends {
+    readonly attachment: { readonly role: string };
+    readonly location: {
+      readonly id: string;
+      readonly gitDirectory: string | null;
+      readonly gitCommonDirectoryIdentity: string | null;
+    };
+    readonly repository: { readonly canonicalKey: string } | null;
+  },
+>(expired: T, active: readonly T[]): T["location"]["id"] {
+  const reference = active.find(
+    (item) =>
+      item.attachment.role === "reference" &&
+      item.location.gitDirectory !== null &&
+      (item.location.id === expired.location.id ||
+        (item.location.gitCommonDirectoryIdentity !== null &&
+          item.location.gitCommonDirectoryIdentity ===
+            expired.location.gitCommonDirectoryIdentity) ||
+        (item.repository?.canonicalKey !== undefined &&
+          expired.repository?.canonicalKey !== undefined &&
+          item.repository.canonicalKey.toLowerCase() ===
+            expired.repository.canonicalKey.toLowerCase())),
+  );
+  return reference?.location.id ?? expired.location.id;
+}
+
 export const feedVisibility = (pro: boolean) => (pro ? "showAll" : "zen");
 
 type Reservation = {

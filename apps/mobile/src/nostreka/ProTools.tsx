@@ -4,7 +4,9 @@ import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
+  CommandId,
   type EnvironmentId,
+  LocationId,
   ThreadId,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -22,7 +24,7 @@ import { conversationLocationEnvironment as api } from "../state/review";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { ConversationContext } from "./conversationContext";
-import { proWorkspace } from "./shell";
+import { preferredPrepareSource, proWorkspace } from "./shell";
 import { useLandscapeColors } from "./Landscape";
 
 function Action({
@@ -90,6 +92,10 @@ export function useProLocations(
   );
   const attachments =
     locations.data?.attachments.filter((item) => item.attachment.detachedAt === null) ?? [];
+  const expired =
+    locations.data?.attachments.filter(
+      (item) => item.attachment.detachedAt !== null && item.attachment.role === "working",
+    ) ?? [];
   const selected =
     selection && selection.environmentId === environmentId && selection.threadId === threadId
       ? selection.id
@@ -97,6 +103,7 @@ export function useProLocations(
   return {
     locations,
     attachments,
+    expired,
     setSelected: (id: string) => select({ environmentId, threadId, id }),
     ...proWorkspace(attachments, selected, defaultCwd),
   };
@@ -119,7 +126,9 @@ export function ProTools({
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const [choosing, setChoosing] = useState(false);
-  const { locations, attachments, active, cwd, setSelected } = workspace;
+  const { locations, attachments, expired, active, cwd, setSelected } = workspace;
+  const change = useAtomCommand(api.change);
+  const canPrepare = useAtomValue(api.change.permissionAtom(environmentId));
   const retry = useAtomCommand(api.retry);
   const allowed = useAtomValue(api.retry.permissionAtom(environmentId));
   const read = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
@@ -127,7 +136,7 @@ export function ProTools({
   const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const targeting = !active && (locations.isPending || !!locations.error);
   const operations = locations.data?.operations.filter((item) => item.status !== "ready") ?? [];
-  const locationWarning = operations.length > 0 || !!locations.error;
+  const locationWarning = operations.length > 0 || expired.length > 0 || !!locations.error;
   const more: AppBarMenuItem[] = [];
   if (locations.data || locations.error) {
     more.push({
@@ -285,7 +294,55 @@ export function ProTools({
                   <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
                 </Pressable>
               ))}
-              {!attachments.length && !operations.length && !locations.error ? (
+              {expired.map((item) => {
+                const sourceLocationId = LocationId.make(preferredPrepareSource(item, attachments));
+                const preparing = operations.some(
+                  (op) =>
+                    op.status !== "ready" &&
+                    op.status !== "failed" &&
+                    "sourceLocationId" in op.change &&
+                    op.change.sourceLocationId === sourceLocationId,
+                );
+                return (
+                  <View key={item.attachment.id} style={{ gap: 6, paddingVertical: 8 }}>
+                    <Text style={{ color: colors.text, fontWeight: "600" }}>
+                      {[
+                        item.repository?.displayName ?? item.location.cwd.split("/").pop(),
+                        item.branch,
+                        gt({ context: "expired workspace location" })`Expired`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                    <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      <Action
+                        label={preparing ? gt`Preparing…` : gt`Prepare fresh workspace`}
+                        disabled={!canPrepare || preparing}
+                        onPress={() =>
+                          void change({
+                            environmentId,
+                            input: {
+                              commandId: CommandId.make(uuidv4()),
+                              threadId,
+                              change: { type: "prepare", sourceLocationId },
+                            },
+                          })
+                        }
+                      />
+                      <Action
+                        label={gt`Source history`}
+                        disabled={!read}
+                        onPress={() => {
+                          close();
+                          navigation.navigate("ThreadReview", target);
+                        }}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+              {!attachments.length && !expired.length && !operations.length && !locations.error ? (
                 <Text style={{ color: colors.muted }}>{gt`No attached locations`}</Text>
               ) : null}
               {operations.map((item) => (
