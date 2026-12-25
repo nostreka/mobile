@@ -13,6 +13,7 @@ import { resolveThreadLink } from "../state/entities";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { environmentPresentations } from "../state/presentation";
 import { documentLink } from "./documentLink";
+import { messageTaskLinks, taskUid } from "./messageTaskLinks";
 import { openSpaceFiles } from "./spaceFiles";
 import { isTetContactThreadIn, nostrekaTetClient as tet } from "./tetClient";
 import { useOpenPassage } from "./TetHistory";
@@ -90,8 +91,27 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
     return true;
   };
 
+  const openTask = async (href: string) => {
+    const uid = taskUid(href);
+    if (!uid) return false;
+    const task = await messageTaskLinks.open(uid).catch(() => null);
+    if (!task?.spaceId || !task.issue) {
+      Dialog.alert(gt`Task unavailable`, gt`Check your connection and try again.`);
+      return true;
+    }
+    leaveSheet?.();
+    navigation.navigate("TetTask", { spaceId: task.spaceId, issue: task.issue });
+    return true;
+  };
+
   return async (href: string) => {
-    if (openThreadLink(href) || (await tryOpenWebLink(href)) || (await openDocument(href))) return;
+    if (
+      openThreadLink(href) ||
+      (await openTask(href)) ||
+      (await tryOpenWebLink(href)) ||
+      (await openDocument(href))
+    )
+      return;
     Dialog.alert(gt`Could not open this link`, href);
   };
 }

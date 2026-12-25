@@ -245,6 +245,8 @@ import {
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
 import { useGuidanceCards } from "../../nostreka/GuidanceCards";
+import { useOpenTaskLink, useTaskLinkStages } from "../../nostreka/useMessageTaskLinks";
+import { taskUid } from "../../nostreka/messageTaskLinks";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { isLeftOut } from "../../nostreka/leftOut";
 import { noteName, type SpaceSave } from "../../nostreka/spaceFiles";
@@ -1592,16 +1594,21 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly readAloudId?: string | undefined;
   /** The reply is finished, so a selection in it can be read from. */
   readonly readAloudReadable?: boolean;
+  /** While streaming, leave task links untouched until the message settles. */
+  readonly streaming?: boolean;
 }) {
   const m = useMessages();
   const gt = useGT();
-  const liveMarkdown = useLiveThreadLinkLabels(
-    props.markdown,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+  const liveMarkdown = useTaskLinkStages(
+    useLiveThreadLinkLabels(
+      props.markdown,
+      props.environmentId,
+      useLinkedEnvironments(
+        hasThreadLinks(props.markdown) ? props.environmentId : null,
+        linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+      ),
     ),
+    props.streaming,
   );
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
@@ -2258,6 +2265,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             skills={props.skills}
             readAloudId={readAloudId}
             readAloudReadable={showAssistantMeta}
+            streaming={message.streaming}
           />
         </MarkdownImageAvailableWidthContext>
       ) : null}
@@ -3272,12 +3280,14 @@ function UserMessageContent(props: UserMessageContentProps) {
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
-  const liveText = useLiveThreadLinkLabels(
-    props.text,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.text) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.text, props.environmentId),
+  const liveText = useTaskLinkStages(
+    useLiveThreadLinkLabels(
+      props.text,
+      props.environmentId,
+      useLinkedEnvironments(
+        hasThreadLinks(props.text) ? props.environmentId : null,
+        linkedThreadEnvironmentIds(props.text, props.environmentId),
+      ),
     ),
   );
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
@@ -3703,6 +3713,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const deviceType = useDeviceType();
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
   const openPullRequest = useOpenPullRequest();
+  const openTaskLink = useOpenTaskLink();
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const openLocalPreview = useOpenLocalPreview();
@@ -4063,6 +4074,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       );
       return;
     }
+    if (openTaskLink(href)) return;
     if (parseMessageThreadLink(href)) {
       const target = resolveLinkedThread(href);
       if (target) openThreadLink(target);
@@ -4235,6 +4247,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot, readHomeDirectory());
       if (target) return fileChipMenu(target, m, mediaLibraryKind);
+      if (taskUid(href)) return undefined;
       return remoteTabs && remotePageUrl(href)
         ? {
             title: href,
