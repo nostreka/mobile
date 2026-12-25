@@ -444,8 +444,20 @@ export function SettingsFleetComputerRouteScreen({
               />
             </SettingsSection>
 
-            {computer.hosts.map((host) => (
-              <ComputerAddons key={host.id} hostId={host.id} />
+            {computer.hosts.map((host, index) => (
+              <ComputerAddons
+                key={host.id}
+                hostId={host.id}
+                installation={
+                  computer.hosts.length > 1
+                    ? (devicesMeta[host.id]?.name ??
+                      (host.name && host.name !== host.id.slice(0, 12)
+                        ? host.name
+                        : computer.pins.find((pin) => pin.id === host.id)?.name) ??
+                      gt`Installation ${{ index: index + 1 }}`)
+                    : undefined
+                }
+              />
             ))}
 
             {/* 3. Providers, usage and storage */}

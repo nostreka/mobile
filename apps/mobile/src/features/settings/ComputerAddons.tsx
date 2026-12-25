@@ -8,49 +8,90 @@ import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { useComputerAction, useComputerRead } from "./computerSettings";
 
+const RETRY_MS = 5_000;
+
 /** A computer without add-ons, or with a Nostreka AI too old to list them, shows nothing. */
-export function ComputerAddons({ hostId }: { hostId: string }) {
+export function ComputerAddons({
+  hostId,
+  installation,
+}: {
+  hostId: string;
+  /** Tells several installations on one computer apart. */
+  installation?: string;
+}) {
   const focused = useIsFocused();
   const computer = useConnectSession().computers?.find((row) => row.hostId === hostId);
   if (!focused || computer?.status !== "online" || !computer.routeId) return null;
-  return <Connected key={computer.routeId} hostId={hostId} routeId={computer.routeId} />;
+  return (
+    <Connected
+      key={computer.routeId}
+      hostId={hostId}
+      routeId={computer.routeId}
+      installation={installation}
+    />
+  );
 }
 
-function Connected({ hostId, routeId }: { hostId: string; routeId: string }) {
+function Connected({
+  hostId,
+  routeId,
+  installation,
+}: {
+  hostId: string;
+  routeId: string;
+  installation?: string;
+}) {
   const [panel, setPanel] = useState<ComputerManagement>();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to the management channel for this host and grant
+  const [attempt, reconnect] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe to the management channel for this host and grant, and reopen it after a loss
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const retry = () => {
+      if (!signal.aborted) timer = setTimeout(() => reconnect((n) => n + 1), RETRY_MS);
+    };
     void session.openManagement(hostId, routeId, signal).then(
       (opened) => {
         if (signal.aborted) return;
         setPanel(opened);
-        opened.disconnected.addEventListener("abort", () => setPanel(undefined), { signal });
+        opened.disconnected.addEventListener("abort", retry, { signal });
       },
-      () => {},
+      () => {
+        // A host that never opened this channel may not support it.
+        if (attempt > 0) retry();
+      },
     );
-    return () => controller.abort();
-  }, [hostId, routeId]);
-  return panel?.supports("addons.list") ? <Addons panel={panel} /> : null;
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [hostId, routeId, attempt]);
+  return panel?.supports("addons.list") ? (
+    <Addons panel={panel} installation={installation} />
+  ) : null;
 }
 
-function Addons({ panel }: { panel: ComputerManagement }) {
+function Addons({ panel, installation }: { panel: ComputerManagement; installation?: string }) {
   const gt = useGT();
-  const query = useComputerRead(panel, () => panel.request("addons.list"));
-  const { busy, run } = useComputerAction(panel, query.reload);
-  const reload = useEffectEvent(query.reload);
-  const starting = query.data?.some((addon) => addon.state === "starting");
+  // A failed read or a reopened channel keeps the last list.
+  const [addons, setAddons] = useState<ComputerAddon[]>([]);
+  const { reload } = useComputerRead(panel, async () =>
+    setAddons(await panel.request("addons.list")),
+  );
+  const { busy, run } = useComputerAction(panel, reload);
+  const refresh = useEffectEvent(reload);
+  const starting = addons.some((addon) => addon.state === "starting");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows an add-on starting on the computer
   useEffect(() => {
     if (!starting) return;
-    const timer = setInterval(() => reload(), 3_000);
+    const timer = setInterval(() => refresh(), 3_000);
     return () => clearInterval(timer);
   }, [starting]);
-  if (!query.data?.length) return null;
+  if (!addons.length) return null;
   return (
-    <SettingsSection title={gt`Add-ons`}>
-      {query.data.map((addon) => (
+    <SettingsSection title={installation ? `${gt`Add-ons`} · ${installation}` : gt`Add-ons`}>
+      {addons.map((addon) => (
         <AddonRow
           key={addon.name}
           addon={addon}
