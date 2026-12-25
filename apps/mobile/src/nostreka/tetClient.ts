@@ -56,11 +56,9 @@ export const isSpace = (entry: Pick<TetSpace, "parentId">) => !entry.parentId;
 export const owningSpaceId = (entry: Pick<TetSpace, "id" | "parentId">) =>
   entry.parentId ?? entry.id;
 
-/** Whether the person's own rules apply in a Space: an unarchived one, whatever its switches say. */
-export const takesOwnRules = (spaceId: string, spaces: ReadonlyArray<TetSpace>) => {
-  const space = spaces.find(({ id }) => id === spaceId);
-  return space ? !space.archived : spaceId === "personal";
-};
+/** Whether the person's own rules apply in a Space: any that the home names, also an archived one. */
+export const takesOwnRules = (spaceId: string, spaces: ReadonlyArray<TetSpace>) =>
+  spaceId === "personal" || spaces.some(({ id }) => id === spaceId);
 
 export interface TetIntegrationAction {
   readonly id: string;
@@ -385,7 +383,7 @@ export interface TetContactState {
 
 /** A thread that takes no messages once access to Tet ends. */
 export interface IsolatedThread extends TetThreadRef {
-  /** The person's own rules apply: its Space is only kept apart, not archived or unknown. */
+  /** The person's own rules apply: its Space is only kept apart, not unknown. */
   readonly ownRules?: true;
 }
 
@@ -412,7 +410,7 @@ export interface NostrekaTetSnapshot {
   readonly privateThreads: ReadonlyArray<TetThreadRef>;
   /** Threads that left their Space, until a newer catalog places them. Private and closed so far. */
   readonly unplacedThreads: ReadonlyArray<TetThreadRef>;
-  /** Threads of isolated, archived or unknown Spaces; saved for when Tet cannot be asked. */
+  /** Threads of isolated or unknown Spaces; saved for when Tet cannot be asked. */
   readonly isolatedThreads: ReadonlyArray<IsolatedThread>;
   readonly contact: TetContactState;
 }
@@ -966,7 +964,7 @@ function threadPlacement({ assignments = [], spaces }: Pick<TetCatalog, "assignm
     } else if (isPrivate) privateThreads.push(ref);
     if (spaceId === "personal") continue;
     const space = known.get(spaceId);
-    if (!space || space.archived) isolatedThreads.push(ref);
+    if (!space) isolatedThreads.push(ref);
     else if (space.seesOthers === false || space.visibleToOthers === false)
       isolatedThreads.push({ ...ref, ownRules: true });
   }
@@ -1200,10 +1198,10 @@ export class NostrekaTetClient {
   }
 
   /**
-   * Whether a thread's message may leave now, and with which rules. "closed", for an archived or
-   * unknown Space, leaves the person's own out. A home that is only offline keeps its last word. Once
-   * access ends, every isolated thread is refused. `meant` is a new thread's Space, which must still
-   * be there.
+   * Whether a thread's message may leave now, and with which rules. "closed", for an unknown Space,
+   * leaves the person's own out. An archived Space goes by its switches, like any other. A home that
+   * is only offline keeps its last word. Once access ends, every isolated thread is refused. `meant`
+   * is a new thread's Space, which must still be there.
    */
   messageRules(
     thread: TetThreadRef,
@@ -1216,9 +1214,7 @@ export class NostrekaTetClient {
     if (this.#accessEnded && (isolated.length || remembered.length)) return "refused";
     if (meant !== "personal") {
       if (!catalog) return this.#accessEnded ? "refused" : "waiting";
-      const space = catalog.spaces.find(({ id }) => id === meant);
-      if (!space) return "refused";
-      if (space.archived) return "closed";
+      if (!catalog.spaces.some(({ id }) => id === meant)) return "refused";
     }
     const places = this.#homeHasSpoken() ? isolated : [...isolated, ...remembered];
     return places.some(({ ownRules }) => !ownRules) ? "closed" : "open";

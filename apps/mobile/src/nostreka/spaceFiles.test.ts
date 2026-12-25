@@ -24,13 +24,25 @@ it("saves unasked only into the Space a thread is known to come from", () => {
   const secret = { id: "secret", name: "Secret", visibleToOthers: false };
   const assignments = [{ ref: thread, spaceId: "secret" }];
 
-  // Archiving a private Space leaves Personal as the only choice, which is not the thread's own.
-  const archived = { spaces: [personal, { ...secret, archived: true }], assignments };
-  expect(saveTargets(archived, thread)).toEqual({ spaces: [personal], automatic: undefined });
+  // A thread keeps its own Space first once that is archived. Elsewhere, it is
+  // offered apart, also where a tap saves at once.
+  const closed = { ...secret, archived: true };
+  const archived = { spaces: [personal, closed], assignments };
+  expect(saveTargets(archived, thread)).toEqual({
+    spaces: [closed, personal],
+    archived: [],
+    automatic: undefined,
+  });
+  expect(saveTargets(archived, "personal")).toEqual({
+    spaces: [personal],
+    archived: [closed],
+    automatic: personal,
+  });
   expect(saveTargets({ spaces: [personal] }, thread).automatic).toBeUndefined();
   expect(saveTargets({ spaces: [personal] }, "personal").automatic).toBe(personal);
   expect(saveTargets({ spaces: [personal, secret], assignments }, thread)).toEqual({
     spaces: [secret, personal],
+    archived: [],
     automatic: undefined,
   });
 });
@@ -43,10 +55,12 @@ it("offers Spaces only when saving and prefers a project's owning Space", () => 
 
   expect(saveTargets(catalog, "proj-a")).toEqual({
     spaces: [work, personal],
+    archived: [],
     automatic: undefined,
   });
   expect(saveTargets({ spaces: [work, project] }, "proj-a")).toEqual({
     spaces: [work],
+    archived: [],
     automatic: work,
   });
 });

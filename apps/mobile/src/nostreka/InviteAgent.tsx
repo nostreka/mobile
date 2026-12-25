@@ -3,6 +3,7 @@ import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { Sheet } from "../components/ui/Sheet";
+import { labeledSpaceName } from "../i18n/spaceName";
 import { environmentServerConfigsAtom } from "../state/server";
 import { steadyNavigationThreadShellsAtom } from "../state/threads";
 import type { InvitedThread } from "./connect/browser-page.mjs";
@@ -42,8 +43,9 @@ export function InviteAgent({
         state(environmentId) === "live" &&
         configs.get(environmentId)?.environment.capabilities.serverBrowser === true;
       if (!target || !usable) return [];
+      const space = spaceOf(environmentId, thread.id);
       const place = [
-        spaces.length > 1 ? spaceOf(environmentId, thread.id)?.name : null,
+        spaces.length > 1 || space?.archived ? labeledSpaceName(space, gt) : null,
         hosts.length > 1
           ? hosts.find((host) => host.environmentId === environmentId)?.environmentLabel
           : null,

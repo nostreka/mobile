@@ -399,8 +399,9 @@ function freeName(name: string, entries: SpaceListing["entries"]) {
 export type SaveSource = string | TetThreadRef;
 
 /**
- * Offers the source's own Space first. `automatic` needs no question, so it is only ever that
- * Space: with its private Space archived, a thread must not end up in Personal unasked.
+ * Offers the source's own Space first, and other archived ones apart. `automatic` needs no question,
+ * so it is only ever that Space: with its private Space gone, a thread must not end up in Personal
+ * unasked. `archived` comes with it, for a person who asks to choose.
  */
 export function saveTargets(
   catalog: Pick<TetCatalog, "spaces" | "assignments"> | null,
@@ -415,11 +416,17 @@ export function saveTargets(
         )?.spaceId;
   const ownEntry = rawOwn ? catalog?.spaces.find((space) => space.id === rawOwn) : undefined;
   const own = ownEntry ? owningSpaceId(ownEntry) : rawOwn;
-  const spaces = (catalog?.spaces ?? [])
-    .filter((space) => isSpace(space) && !space.archived)
+  const all = (catalog?.spaces ?? []).filter(isSpace);
+  const spaces = all
+    .filter((space) => !space.archived || space.id === own)
     .sort((a, b) => Number(b.id === own) - Number(a.id === own));
+  const archived = all.filter((space) => space.archived && space.id !== own);
   const [only] = spaces;
-  return { spaces, automatic: spaces.length === 1 && only?.id === own ? only : undefined };
+  return {
+    spaces,
+    archived,
+    automatic: spaces.length === 1 && only?.id === own ? only : undefined,
+  };
 }
 
 export type SpaceSave = { readonly name: string } & (

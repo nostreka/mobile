@@ -7,6 +7,12 @@ export function displaySpaceName(space: TetSpace | undefined, gt: ReturnType<typ
     : space?.name;
 }
 
+/** A Space's name where it stands beside others, which says when the Space is archived. */
+export function labeledSpaceName(space: TetSpace | undefined, gt: ReturnType<typeof useGT>) {
+  const name = displaySpaceName(space, gt) ?? space?.id;
+  return space?.archived ? gt`${{ space: name }} · Archived` : name;
+}
+
 /** A page of a project also names the Space that holds it, which may have the same name. */
 export function pageSpaceName(
   space: TetSpace | undefined,

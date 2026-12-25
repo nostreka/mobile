@@ -36,7 +36,7 @@ export function ThreadResults({
   visible,
   rowContext,
   header,
-  hasDrafts,
+  foundOthers,
   onOpen,
   onSelectionChange,
 }: {
@@ -49,7 +49,8 @@ export function ThreadResults({
   visible: boolean;
   rowContext: ThreadRowContext;
   header: ReactNode;
-  hasDrafts: boolean;
+  /** The header shows drafts or Spaces that match. */
+  foundOthers: boolean;
   onOpen: (thread: EnvironmentThreadShell) => void;
   onSelectionChange: ComponentProps<typeof ThreadSelectionBar>["onChange"];
 }) {
@@ -134,7 +135,7 @@ export function ThreadResults({
             contentContainerStyle={{ paddingTop: 6, paddingBottom: 10 }}
             ListHeaderComponent={<>{header}</>}
             ListEmptyComponent={
-              hasDrafts && !spaceIds.length ? undefined : (
+              foundOthers && !spaceIds.length ? undefined : (
                 <View style={{ alignItems: "center", padding: 24, gap: 4 }}>
                   <Text
                     accessibilityLiveRegion="polite"

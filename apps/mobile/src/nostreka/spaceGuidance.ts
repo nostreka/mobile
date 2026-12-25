@@ -5,8 +5,8 @@ import { msg } from "gt-react-native";
 import { nostrekaTetClient } from "./tetClient";
 
 /**
- * Leaves the person's own rules out of a message to an archived or unknown Space, as the desktop
- * does. A Space that is only kept apart from the others still gets them.
+ * Leaves the person's own rules out of a message to an unknown Space. One that is archived or kept
+ * apart from the others still gets them.
  * `thread` is the one the home places in a Space, as `placedThread` finds it.
  * Decided when the message leaves, since the thread can move while it waits in the outbox.
  */

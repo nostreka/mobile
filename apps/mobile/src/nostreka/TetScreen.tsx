@@ -1,3 +1,4 @@
+import { labeledSpaceName } from "../i18n/spaceName";
 import { useNowMinuteMs } from "../lib/clock";
 import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
@@ -689,7 +690,10 @@ export function TetScreen({
               space={
                 item.action.spaceId === "personal"
                   ? undefined
-                  : catalog?.spaces.find(({ id }) => id === item.action.spaceId)?.name
+                  : labeledSpaceName(
+                      catalog?.spaces.find(({ id }) => id === item.action.spaceId),
+                      gt,
+                    )
               }
             />
           ) : (

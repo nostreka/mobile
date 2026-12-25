@@ -95,12 +95,14 @@ function useThreadMenu({
   actions,
   onArchived,
   spaces,
+  archivedSpaces,
   spaceId = "personal",
   masked = false,
   onSelect,
   remoteTabs = false,
 }: ThreadMenuProps & {
   readonly spaces: readonly TetSpace[];
+  readonly archivedSpaces: readonly TetSpace[];
   readonly spaceId: string | undefined;
   /** The list hides this thread's title, so nothing here may show it. */
   readonly masked?: boolean;
@@ -179,19 +181,35 @@ function useThreadMenu({
     icon: "link",
     onPress: () => copyTextWithHaptic(hostedThreadLink({ environmentId, threadId })),
   });
+  const targets = (of: readonly TetSpace[]) =>
+    of
+      .filter((space) => space.id !== spaceId)
+      .map((space) => ({
+        id: `move:${space.id}`,
+        title: space.name ?? space.id,
+        onPress: () => void move(space),
+      }));
+  const everyday = targets(spaces);
+  const archived = targets(archivedSpaces);
   // Nobody knows which Space a masked thread would leave.
-  if (movable && own && !masked && spaces.length > 1) {
+  if (movable && own && !masked && everyday.length + archived.length) {
     items.push({
       id: "move",
       title: gt`Move to…`,
       icon: "folder",
-      items: spaces
-        .filter((space) => space.id !== spaceId)
-        .map((space) => ({
-          id: `move:${space.id}`,
-          title: space.name ?? space.id,
-          onPress: () => void move(space),
-        })),
+      items: [
+        ...everyday,
+        ...(archived.length
+          ? [
+              {
+                id: "move-archived",
+                title: gt`Archived Spaces`,
+                icon: "archivebox",
+                items: archived,
+              },
+            ]
+          : []),
+      ],
     });
   }
   if (
@@ -272,7 +290,7 @@ export function ThreadMenu({
 export function ThreadMenuButton(props: ThreadMenuProps) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { spaces, spaceOf } = useThreadSpaces();
+  const { spaces, archivedSpaces, spaceOf } = useThreadSpaces();
   const remoteTabs = useSyncExternalStore(
     nostrekaBrowserTabs.subscribe,
     () => !!nostrekaBrowserTabs.browsers()?.length,
@@ -281,6 +299,7 @@ export function ThreadMenuButton(props: ThreadMenuProps) {
     ...props,
     remoteTabs,
     spaces,
+    archivedSpaces,
     spaceId: spaceOf(props.thread.environmentId, props.thread.id)?.id,
   });
   return (

@@ -844,16 +844,16 @@ describe("queued task launches", () => {
     });
 
     it.each([
-      ["takes the person's own rules to a Space kept apart", secret, undefined],
-      ["leaves them out of an archived Space", { ...secret, archived: true }, true],
-    ])("%s before the home lists the thread", async (_, space, excluded) => {
+      ["a Space kept apart", secret],
+      ["an archived Space", { ...secret, archived: true }],
+    ])("takes the person's own rules to %s before the home lists the thread", async (_, space) => {
       knowSpaces([space]);
       setOperateGrant("secondary", true);
       await state.manager.enqueue(spaceTask());
       await runDrain();
       expect(state.start).toHaveBeenCalledOnce();
       const { context } = state.start.mock.lastCall![0].input.message;
-      expect(context?.excludePersonalGuidance).toBe(excluded);
+      expect(context?.excludePersonalGuidance).toBeUndefined();
     });
   });
 

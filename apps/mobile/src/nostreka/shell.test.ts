@@ -348,7 +348,11 @@ it("counts what waits in Tet once, names a hidden Space's items and masks an unk
       catalog: {
         homeEnvironmentId: "home",
         available: true,
-        spaces: [{ id: "personal" }, { id: "secret", visibleToOthers: false }],
+        spaces: [
+          { id: "personal" },
+          { id: "secret", visibleToOthers: false, archived: true },
+          { id: "filed", archived: true },
+        ],
         contactWaiting: true,
         waitingJobs: [
           { environmentId: work, threadId: "added", spaceId: "personal", title: "Added" },
@@ -383,6 +387,7 @@ it("counts what waits in Tet once, names a hidden Space's items and masks an unk
         decisions: [
           { spaceId: "secret", issue: "ab12", title: "Decide" },
           { spaceId: "gone", issue: "cd34", title: "Leaked" },
+          { spaceId: "filed", issue: "ef56", title: "Archived" },
         ],
         integrationSignIns: [
           { id: "mail", spaceId: "personal", name: "Mail" },
@@ -409,6 +414,7 @@ it("counts what waits in Tet once, names a hidden Space's items and masks an unk
     ["action", "secret", true, undefined],
     ["decision", "secret", false, "Decide"],
     ["decision", "gone", true, undefined],
+    ["decision", "filed", false, "Archived"],
     ["signIn", "personal", false, "Mail"],
     ["signIn", "secret", true, undefined],
   ]);
@@ -432,7 +438,7 @@ it("counts what waits in Tet once, names a hidden Space's items and masks an unk
   expect(helpers([card])).toEqual(["Own"]);
   expect(helpers([{ ...card, title: "Own", thread: own }])).toEqual(["Own"]);
   // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
-  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(12);
+  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(13);
 });
 
 it("shows a draft only in its own Space, and none of its text where that Space is unknown", () => {
@@ -575,7 +581,7 @@ it("never moves Tet's own conversation", () => {
   expect(handoffBlock("personal", true, false, false)).toBe(null);
 });
 
-it("shows guidance cards in every Space but an archived or unknown one", () => {
+it("shows guidance cards in every Space but an unknown one", () => {
   const spaces = [
     { id: "open", seesOthers: true, visibleToOthers: true },
     { id: "blind", seesOthers: false, visibleToOthers: true },
@@ -585,7 +591,7 @@ it("shows guidance cards in every Space but an archived or unknown one", () => {
   const shown = ["personal", "open", "blind", "hidden", "archived", "gone"].filter((id) =>
     takesOwnRules(id, spaces),
   );
-  expect(shown).toEqual(["personal", "open", "blind", "hidden"]);
+  expect(shown).toEqual(["personal", "open", "blind", "hidden", "archived"]);
 });
 
 it("reaches a Space's own projects even when hidden", () => {

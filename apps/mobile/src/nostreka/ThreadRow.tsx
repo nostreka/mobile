@@ -9,6 +9,7 @@ import { Fragment } from "react";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useFormattingLocale } from "../i18n/formattingLocale";
+import { labeledSpaceName } from "../i18n/spaceName";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { useThreadListActions } from "../features/home/useThreadListActions";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -26,6 +27,7 @@ export interface ThreadRowContext extends Pick<ReturnType<typeof useReading>, "h
   /** Whether this device is online, so a missing computer is the one that is away. */
   readonly connected: boolean;
   readonly spaces: ReturnType<typeof useThreadSpaces>["spaces"];
+  readonly archivedSpaces: ReturnType<typeof useThreadSpaces>["archivedSpaces"];
   readonly spaceOf: ReturnType<typeof useThreadSpaces>["spaceOf"];
   readonly actions: ReturnType<typeof useThreadListActions>;
   readonly drafted: ReadonlySet<string>;
@@ -94,6 +96,7 @@ export function ThreadRow({
   live,
   connected,
   spaces,
+  archivedSpaces,
   spaceOf,
   actions,
   drafted,
@@ -160,7 +163,7 @@ export function ThreadRow({
       ? []
       : [
           computerName(row, { hosts }),
-          ...(space && space.id !== "personal" && !masked ? [space.name] : []),
+          ...(space && space.id !== "personal" && !masked ? [labeledSpaceName(space, gt)] : []),
         ]),
   ];
   const line = [...facts, ...(detail ? [detail] : [])].join(" · ");
@@ -289,6 +292,7 @@ export function ThreadRow({
       live={live(thread.environmentId)}
       actions={actions}
       spaces={spaces}
+      archivedSpaces={archivedSpaces}
       spaceId={space?.id}
       masked={masked}
       onSelect={onSelect && (() => onSelect(thread))}

@@ -182,7 +182,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the cached file after the native preview closes
   useEffect(() => () => preview?.file.dispose(), [preview]);
 
-  const writable = grant === "online" && !!data && !!space && !space.archived;
+  const writable = grant === "online" && !!data && !!space;
   const blocked = busy || transfer !== null;
   const explain = (cause: unknown) => {
     const code = fileErrorStatus(cause);
@@ -487,6 +487,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         style={{ flex: 1 }}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
+            {space?.archived ? <Text style={{ color: colors.muted }}>{gt`Archived.`}</Text> : null}
             {folders.length ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
                 {[spaceName, ...folders].map((name, index) => {
