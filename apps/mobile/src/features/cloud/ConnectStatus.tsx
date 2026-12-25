@@ -1,4 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
+import * as WebBrowser from "expo-web-browser";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -34,7 +35,7 @@ export function ConnectStatus() {
         : phase === "revoked"
           ? gt`Access revoked`
           : phase === "signed-out"
-            ? gt`Signed out`
+            ? gt`Not paired`
             : phase === "idle" || phase === "connecting"
               ? gt`Connecting…`
               : gt`Pairing…`;
@@ -65,23 +66,39 @@ export function ConnectStatus() {
       if (host.environmentId) await retryEnvironment(host.environmentId);
     });
   const pair = () => navigation.navigate("ConnectOnboarding");
-  const signOut = (again: boolean) =>
+  const lockPhone = (again: boolean) =>
     void Dialog.confirm({
-      title: again ? gt`Pair again?` : gt`Sign out?`,
-      message: gt`This removes the saved Connect profile from this device. Direct connections are kept.`,
-      confirmText: again ? gt`Pair again` : gt`Sign out`,
+      title: again ? gt`Pair again?` : gt`Lock this phone?`,
+      message: again
+        ? gt`This removes the saved Connect profile from this device. Direct connections are kept.`
+        : gt`This removes its saved Fleet access, even offline. To use it again, sign in and enter your passphrase. Direct connections are kept.`,
+      confirmText: again ? gt`Pair again` : gt`Lock this phone`,
+      destructive: !again,
       onConfirm: () =>
         void run(async () => {
           await session.signOut();
           if (again) pair();
         }),
     });
+  const manageAccount = () => {
+    const origin =
+      session.getConnectOrigin() ??
+      (process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL?.trim() || "https://ai.nos.re");
+    void WebBrowser.openBrowserAsync(`${origin.replace(/\/$/, "")}/login`).catch(() =>
+      Dialog.alert(gt`Could not open the sign-in page.`),
+    );
+  };
   return (
     <View className="mb-5 gap-3 rounded-[24px] bg-grouped-card p-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text className="text-base font-t3-bold">{NOSTREKA_CONNECT}</Text>
         <Text className="text-sm text-foreground-muted">{status}</Text>
       </View>
+      {phase === "offline" ? (
+        <Text className="text-sm text-foreground-muted">
+          {gt`Can’t reach Connect. We’ll keep trying.`}
+        </Text>
+      ) : null}
       {phase === "revoked" && lastError ? (
         <Text className="text-sm text-foreground-muted">{m(lastError)}</Text>
       ) : null}
@@ -118,23 +135,39 @@ export function ConnectStatus() {
               size="compact"
               label={gt`Pair again`}
               disabled={busy}
-              onPress={() => signOut(true)}
+              onPress={() => lockPhone(true)}
             />
             <Button
               size="compact"
               tone="text"
-              label={gt`Sign out`}
+              label={gt`Lock this phone`}
               disabled={busy}
-              onPress={() => signOut(false)}
+              onPress={() => lockPhone(false)}
+            />
+            <Button
+              size="compact"
+              tone="text"
+              label={gt`Manage account sign-in`}
+              disabled={busy}
+              onPress={manageAccount}
             />
           </>
         ) : (
-          <Button
-            size="compact"
-            label={gt`Pair this device`}
-            disabled={phase === "idle"}
-            onPress={pair}
-          />
+          <>
+            <Button
+              size="compact"
+              label={gt`Pair this device`}
+              disabled={phase === "idle"}
+              onPress={pair}
+            />
+            <Button
+              size="compact"
+              tone="text"
+              label={gt`Manage account sign-in`}
+              disabled={busy}
+              onPress={manageAccount}
+            />
+          </>
         )}
       </View>
     </View>

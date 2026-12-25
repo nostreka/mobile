@@ -5,6 +5,7 @@
 // Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // threadMediaControl comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
+// Background flag comes from nostreka/nostreka@88956e8089677c2e0739a50b29b65651e7b36c86.
 // Mobile adaptation: record.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.
@@ -30,7 +31,7 @@ export function browserTabs(dial) {
   const services = new Map(),
     viewers = new Map();
 
-  function connect(route) {
+  function connect(route, background = false) {
     const known = services.get(route.id);
     if (known) return known;
     const lost = new AbortController(),
@@ -70,14 +71,14 @@ export function browserTabs(dial) {
     };
     // Without a control connection dial throws. Forget the entry, or every later try would wait for it.
     try {
-      entry.channel = dial(route, handlers);
+      entry.channel = dial(route, handlers, { background });
     } catch (error) {
       entry.end(undefined, error);
     }
     return entry;
   }
-  async function use(route, run) {
-    const entry = connect(route);
+  async function use(route, run, { background = false } = {}) {
+    const entry = connect(route, background);
     clearTimeout(entry.idle);
     entry.users++;
     let kept = false;
@@ -86,7 +87,7 @@ export function browserTabs(dial) {
     };
     try {
       const service = await entry.ready;
-      service.channel.recordUse?.();
+      if (!background) service.channel.recordUse?.();
       return await run(service, () => {
         kept = true;
         return release;
@@ -120,9 +121,9 @@ export function browserTabs(dial) {
       for (const id of [...viewers.keys()]) stop(id);
       for (const entry of [...services.values()]) entry.end("revoked");
     },
-    catalog: (route) => use(route, remoteTabCatalog),
-    capabilities: (route) =>
-      use(route, ({ info }) => ({ personalTabs: info.personalTabs === true })),
+    catalog: (route, options) => use(route, remoteTabCatalog, options),
+    capabilities: (route, options) =>
+      use(route, ({ info }) => ({ personalTabs: info.personalTabs === true }), options),
     personal: (route, url, ref) => use(route, (service) => personalTab(service, url, ref)),
     invite: (route, page, target, ref) =>
       use(route, (service) => inviteTab(service, page, target, ref)),

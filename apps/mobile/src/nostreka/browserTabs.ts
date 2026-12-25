@@ -91,7 +91,9 @@ const statusOf = (error: unknown) => (error as { readonly status?: unknown } | n
  */
 export class BrowserTabs {
   readonly #listeners = new Set<() => void>();
-  readonly #connections = browserTabs((route, options) => this.#connect(route, options));
+  readonly #connections = browserTabs((route, options, extra) =>
+    this.#connect(route, extra?.background ? { ...options, background: true } : options),
+  );
   #routes = new Map<string, ConnectRouteRecord>();
   #browsers: ReadonlyArray<string> | null = null;
   #outdated: ReadonlySet<string> = new Set();

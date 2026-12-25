@@ -1,4 +1,6 @@
 import { ComputerSettingsRouteScreen } from "./features/settings/ComputerSettingsRouteScreen";
+import { SettingsFleetComputerRouteScreen } from "./features/settings/SettingsFleetComputerRouteScreen";
+import { SettingsFleetRouteScreen } from "./features/settings/SettingsFleetRouteScreen";
 import { TaskBoardScreen } from "./nostreka/TaskBoard";
 import { TetTaskScreen, TetProjectScreen, TetDocumentScreen } from "./nostreka/TetProject";
 import { TetMemoryScreen } from "./nostreka/TetMemory";
@@ -238,6 +240,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsUsageAccount: msg("Account"),
   SettingsOpenSourceLicenses: msg("Open source licenses"),
   SettingsOpenSourceLicense: msg("License notice"),
+  SettingsFleet: msg("Fleet"),
+  SettingsFleetComputer: msg("Computer"),
   SettingsUsage: msg("Usage"),
   ComponentCatalog: msg("UI components"),
   NewTaskProject: msg("Choose project"),
@@ -471,6 +475,14 @@ const SETTINGS_SCREENS = {
   }),
   SettingsComputer: createNativeStackScreen({
     screen: ComputerSettingsRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsFleet: createNativeStackScreen({
+    screen: SettingsFleetRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsFleetComputer: createNativeStackScreen({
+    screen: SettingsFleetComputerRouteScreen,
     options: settingsPage(),
   }),
   SettingsUsage: createNativeStackScreen({
