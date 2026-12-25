@@ -30,6 +30,7 @@ export interface ConnectRouteRecord {
   readonly token: string;
   readonly expires?: number;
   readonly web?: boolean;
+  readonly desktop?: boolean;
   readonly session?: boolean;
   readonly sessionManage?: 1;
   readonly backupWriter?: boolean;
