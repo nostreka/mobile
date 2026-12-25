@@ -1,4 +1,4 @@
-import { Modal, View } from "react-native";
+import { AppState, Modal, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
@@ -101,6 +101,14 @@ export function ComputerSettingsRouteScreen({
       <ComputerPage title={title}>
         {peer}
         <SettingsSection>
+          <ListRow
+            label={gt`Roles and access`}
+            onPress={() =>
+              navigation.dispatch(
+                StackActions.push("SettingsFleetComputer", { computerId: hostId }),
+              )
+            }
+          />
           {(Object.keys(titles) as Page[]).map((key) => (
             <ListRow
               key={key}
@@ -126,60 +134,118 @@ export function ComputerSettingsRouteScreen({
   );
 }
 
-export function FleetConfirmation(props: { onSuccess: () => void; onCancel: () => void }) {
+export interface FleetConfirmationResult {
+  readonly changed: boolean;
+  readonly added: ReadonlyArray<string>;
+}
+
+export function FleetConfirmation(props: {
+  readonly title?: string;
+  readonly target?: string;
+  readonly description?: string;
+  readonly confirmLabel?: string;
+  readonly onSuccess: (result: FleetConfirmationResult) => void;
+  readonly onCancel: () => void;
+}) {
   const gt = useGT();
   return (
     <Modal visible presentationStyle="pageSheet" onRequestClose={props.onCancel}>
       <View className="flex-1 bg-sheet">
-        <SafeAreaView>
-          <View className="gap-4 px-5 pt-6">
+        <SafeAreaView style={{ flex: 1 }}>
+          <ScrollView
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            contentContainerClassName="gap-4 px-5 pt-6 pb-8"
+          >
             <AppText
               accessibilityRole="header"
               textRole="headline"
               className="text-center font-t3-semibold"
-            >{gt`Refresh Fleet access`}</AppText>
-            <Confirmation {...props} />
-          </View>
+            >
+              {props.title ?? gt`Unlock Fleet`}
+            </AppText>
+            {props.target ? (
+              <AppText className="text-center font-t3-medium text-foreground">
+                {props.target}
+              </AppText>
+            ) : null}
+            {props.description ? (
+              <AppText className="text-center text-sm text-foreground-muted">
+                {props.description}
+              </AppText>
+            ) : null}
+            <Confirmation
+              confirmLabel={props.confirmLabel}
+              description={props.description}
+              onSuccess={props.onSuccess}
+              onCancel={props.onCancel}
+            />
+          </ScrollView>
         </SafeAreaView>
       </View>
     </Modal>
   );
 }
 
-function Confirmation({ onSuccess, onCancel }: { onSuccess?: () => void; onCancel?: () => void }) {
+function Confirmation({
+  confirmLabel,
+  description,
+  onSuccess,
+  onCancel,
+}: {
+  readonly confirmLabel?: string;
+  readonly description?: string;
+  readonly onSuccess?: (result: FleetConfirmationResult) => void;
+  readonly onCancel?: () => void;
+}) {
   const gt = useGT();
   const [value, setValue] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"wrong" | "network" | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the prompt cancels the vault read
   useEffect(() => () => request.current?.abort(), []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clear typed passphrase when leaving the app, keeping the prompt open
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background") setValue("");
+    });
+    return () => subscription.remove();
+  }, []);
   const confirm = async () => {
     if (!value || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setFailed(false);
+    setFailure(null);
+    const typed = value;
     setValue("");
-    await session.confirmManagement(value, controller.signal).then(
-      () => {
-        if (!controller.signal.aborted) onSuccess?.();
+    await session.unlockFleetForManagement(typed, controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) onSuccess?.(result);
       },
-      () => {
-        if (!controller.signal.aborted) setFailed(true);
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        const status =
+          typeof error === "object" && error !== null && "status" in error
+            ? (error as { readonly status?: unknown }).status
+            : undefined;
+        setFailure(status === 403 ? "wrong" : "network");
       },
     );
     request.current = null;
     setBusy(false);
   };
+  const footer =
+    failure === "wrong"
+      ? gt`Passphrase doesn’t match. Try again.`
+      : failure === "network"
+        ? gt`Couldn’t check the passphrase. Check your connection and try again.`
+        : description
+          ? undefined
+          : gt`Refresh access to your computers and allow provider sign-ins for 30 minutes.`;
   return (
-    <SettingsSection
-      footer={
-        failed
-          ? gt`Check your passphrase and connection.`
-          : gt`Refresh access to your computers and allow provider sign-ins for 30 minutes.`
-      }
-    >
+    <SettingsSection footer={footer}>
       <Field
         label={gt`Fleet passphrase`}
         secureTextEntry
@@ -188,7 +254,12 @@ function Confirmation({ onSuccess, onCancel }: { onSuccess?: () => void; onCance
         onChangeText={setValue}
         onSubmitEditing={confirm}
       />
-      <ListActionRow label={gt`Unlock`} disabled={!value} loading={busy} onPress={confirm} />
+      <ListActionRow
+        label={confirmLabel ?? gt`Unlock`}
+        disabled={!value}
+        loading={busy}
+        onPress={confirm}
+      />
       {onCancel ? <ListActionRow label={gt`Cancel`} onPress={onCancel} /> : null}
     </SettingsSection>
   );

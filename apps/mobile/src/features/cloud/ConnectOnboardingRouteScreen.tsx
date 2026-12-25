@@ -245,6 +245,14 @@ export function ConnectOnboardingRouteScreen() {
                     }}
                   />
                   <Text className="text-sm text-foreground-muted">{gt`Fleet uses a separate password you set on your computer.`}</Text>
+                  <View className="gap-2 rounded-2xl bg-grouped-card p-4">
+                    <Text className="text-sm leading-5 text-foreground-muted">
+                      {gt`This phone will be able to open Tet and your threads, start agents and change computer settings. Rules and skills you ask Tet to save keep guiding agents later.`}
+                    </Text>
+                    <Text className="text-sm leading-5 text-foreground-muted">
+                      {gt`Access ends after 30 days without use. You can lock this phone in Settings → Computers, or log it out from Fleet on another device.`}
+                    </Text>
+                  </View>
                 </>
               ) : null}
               {error && (

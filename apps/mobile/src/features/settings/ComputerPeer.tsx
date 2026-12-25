@@ -1,16 +1,15 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { AppState, Modal, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useState } from "react";
+import { AppState } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
-import type { PeerIntent, PeerSetting } from "../../nostreka/connect/NostrekaConnect.d.mts";
+import type { PeerSetting } from "../../nostreka/connect/NostrekaConnect.d.mts";
 import {
   type ManagedComputer,
   nostrekaConnectSession as session,
 } from "../../nostreka/connectSession";
-import { Field } from "./computerSettings";
+import { FleetConfirmation, type FleetConfirmationResult } from "./ComputerSettingsRouteScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
@@ -26,18 +25,39 @@ export function ComputerPeer({
   return <PeerRow computer={computer} available={connected} />;
 }
 
+function errorStatus(error: unknown): number | undefined {
+  return typeof error === "object" && error !== null && "status" in error
+    ? (error as { readonly status?: number }).status
+    : undefined;
+}
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && "code" in error
+    ? (error as { readonly code?: string }).code
+    : undefined;
+}
+
 function PeerRow({ computer, available }: { computer: ManagedComputer; available: boolean }) {
   const gt = useGT();
   const [active, setActive] = useState(AppState.currentState === "active");
-  const [setting, setSetting] = useState<PeerSetting>();
-  const [sheet, setSheet] = useState<{ intent?: PeerIntent }>();
-  const [notice, setNotice] = useState<"changed" | "blocked">();
+  const [loaded, setLoaded] = useState<{
+    readonly tick: number;
+    readonly setting: PeerSetting | undefined;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [prompt, setPrompt] = useState<{
+    readonly mode: "check" | "toggle" | "retry";
+    readonly enabled?: boolean;
+  }>();
+  const [notice, setNotice] = useState<"changed" | "blocked" | "error">();
   const label = gt`Link to my other computers`;
   const explanation = gt`Agents on linked computers can start work and read threads on each other.`;
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drop the displayed choice until the vault is checked again on foreground
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") setSetting(undefined);
+      if (state === "background") setLoaded(undefined);
       setActive(state !== "background");
     });
     return () => subscription.remove();
@@ -45,23 +65,96 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- verify the vault after directory changes, focus and a completed prompt
   useEffect(() => {
-    if (!available || !active || sheet) return;
+    if (!available || !active || prompt) return;
     const controller = new AbortController();
-    void session.mobilePeer(computer.hostId, controller.signal).then((result) => {
-      if (!controller.signal.aborted) setSetting(result);
+    const tick = reloadTick;
+    const load = async (): Promise<PeerSetting | undefined> => {
+      if (session.canManageFleet()) {
+        const view = await session.refreshFleet(controller.signal).catch(() => null);
+        if (!view || controller.signal.aborted) return undefined;
+        const host = view.hosts.find((h) => h.id === computer.hostId);
+        if (!host) return undefined;
+        const choice = host.roles?.peer ?? null;
+        const otherPeers = view.hosts.some(
+          (h) => h.id !== computer.hostId && h.services.includes("host") && h.roles?.peer === true,
+        );
+        return {
+          choice,
+          retry: Boolean(view.roles.error),
+          alone: choice === true && !otherPeers,
+        };
+      }
+      return session.mobilePeer(computer.hostId, controller.signal);
+    };
+    void load().then((result) => {
+      if (!controller.signal.aborted) setLoaded({ tick, setting: result });
     });
     return () => controller.abort();
-  }, [available, active, computer, sheet]);
+  }, [available, active, computer, prompt, reloadTick]);
 
-  const open = (intent?: PeerIntent) => {
+  const setting = loaded?.setting;
+
+  const applyPeerChange = async (enabled: boolean, retryOnly: boolean) => {
+    setBusy(true);
     setNotice(undefined);
-    setSheet({ intent });
+    try {
+      if (retryOnly) {
+        await session.reconcileFleetRoles();
+      } else {
+        await session.saveFleetRoles({ peer: computer.hostId, enabled });
+      }
+      setReloadTick((v) => v + 1);
+      setBusy(false);
+    } catch (error) {
+      setBusy(false);
+      if (errorCode(error) === "passphrase") {
+        setPrompt({ mode: retryOnly ? "retry" : "toggle", enabled });
+      } else if (errorStatus(error) === 409) {
+        setNotice("changed");
+        setReloadTick((v) => v + 1);
+      } else {
+        setNotice("error");
+      }
+    }
   };
-  const close = (message?: "changed" | "blocked") => {
-    setNotice(message);
-    setSheet(undefined);
-    setSetting(undefined);
+
+  const handleToggle = (enabled: boolean) => {
+    if (!available || busy) return;
+    if (session.isFleetAuthorized()) {
+      void applyPeerChange(enabled, false);
+    } else {
+      setNotice(undefined);
+      setPrompt({ mode: "toggle", enabled });
+    }
   };
+
+  const handleRetry = (enabled: boolean) => {
+    if (!available || busy) return;
+    if (session.isFleetAuthorized()) {
+      void applyPeerChange(enabled, true);
+    } else {
+      setNotice(undefined);
+      setPrompt({ mode: "retry", enabled });
+    }
+  };
+
+  const handleConfirmSuccess = (result: FleetConfirmationResult) => {
+    const pending = prompt;
+    setPrompt(undefined);
+    if (!pending || pending.mode === "check") {
+      setReloadTick((v) => v + 1);
+      return;
+    }
+    if (result.changed) {
+      setNotice("changed");
+      setReloadTick((v) => v + 1);
+      return;
+    }
+    if (pending.enabled !== undefined) {
+      void applyPeerChange(pending.enabled, pending.mode === "retry");
+    }
+  };
+
   const choice = available ? setting?.choice : undefined;
   if (choice === "blocked" || notice === "blocked")
     return (
@@ -70,6 +163,12 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
         className="text-foreground-muted"
       >{gt`This computer is blocked.`}</AppText>
     );
+  const promptTarget =
+    prompt?.mode === "toggle"
+      ? `${computer.name} · ${label} → ${prompt.enabled ? gt`On` : gt`Off`}`
+      : prompt?.mode === "retry"
+        ? `${computer.name} · ${gt`Try again`}`
+        : undefined;
   return (
     <>
       <SettingsSection
@@ -79,36 +178,53 @@ function PeerRow({ computer, available }: { computer: ManagedComputer; available
           <SettingsSwitchRow
             label={label}
             value={choice}
+            disabled={!available || busy}
             subtitle={choice && setting?.alone ? explanation : undefined}
-            onValueChange={(enabled) => open({ seen: choice, enabled })}
+            onValueChange={handleToggle}
           />
         ) : (
           <ListActionRow
             label={label}
-            disabled={!available}
-            onPress={() => open()}
+            disabled={!available || busy}
+            loading={busy}
+            onPress={() => {
+              setNotice(undefined);
+              if (choice === null && session.isFleetAuthorized()) {
+                void applyPeerChange(true, false);
+              } else {
+                setPrompt({ mode: choice === null ? "toggle" : "check", enabled: true });
+              }
+            }}
             description={
               choice === null ? gt`Not set yet` : gt`Check this setting with your Fleet passphrase.`
             }
           />
         )}
         {setting?.retry && typeof choice === "boolean" ? (
-          <PeerRetry enabled={choice} onPress={() => open({ seen: choice, enabled: choice })} />
+          <PeerRetry enabled={choice} onPress={() => handleRetry(choice)} />
         ) : null}
       </SettingsSection>
       {notice === "changed" && !setting?.retry ? (
         <AppText accessibilityRole="alert" className="text-foreground-muted">
-          {gt`This setting or computer changed. Check it again.`}
+          {gt`Fleet changed on another computer. Check it and try again.`}
+        </AppText>
+      ) : notice === "error" ? (
+        <AppText accessibilityRole="alert" className="text-foreground-muted">
+          {gt`Couldn’t save this setting. Check your connection and try again.`}
         </AppText>
       ) : null}
-      {sheet ? (
-        <PeerSheet
-          {...sheet}
-          available={available && active}
-          computer={computer}
-          label={label}
-          explanation={explanation}
-          close={close}
+      {prompt ? (
+        <FleetConfirmation
+          title={prompt.mode === "check" ? gt`Unlock Fleet` : gt`Confirm the access change`}
+          target={promptTarget}
+          description={
+            prompt.mode === "check"
+              ? gt`See your computers and sessions, and reach newly added computers. You can change access for 30 minutes.`
+              : gt`Enter your Fleet passphrase. We won’t ask again for the next 30 minutes.`
+          }
+          confirmLabel={prompt.mode === "check" ? gt`Unlock` : gt`Confirm`}
+          onCancel={() => setPrompt(undefined)}
+          onSuccess={handleConfirmSuccess}
         />
       ) : null}
     </>
@@ -127,166 +243,5 @@ function PeerRetry({ enabled, onPress }: { enabled: boolean; onPress: () => void
       }
       onPress={onPress}
     />
-  );
-}
-
-function PeerSheet({
-  computer,
-  intent,
-  available,
-  label,
-  explanation,
-  close,
-}: {
-  computer: ManagedComputer;
-  intent?: PeerIntent;
-  available: boolean;
-  label: string;
-  explanation: string;
-  close: (message?: "changed" | "blocked") => void;
-}) {
-  const gt = useGT();
-  const [value, setValue] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [review, setReview] = useState<{
-    choice: boolean | null;
-    retry: boolean;
-    decide: (enabled: boolean) => void;
-  }>();
-  const pending = useRef<AbortController | null>(null);
-  const dismiss = () => {
-    pending.current?.abort();
-    close();
-  };
-  const background = useEffectEvent(() => {
-    setValue("");
-    if (pending.current) dismiss();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a trip to a password manager before submission keeps the requested action
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") background();
-    });
-    return () => {
-      subscription.remove();
-      pending.current?.abort();
-    };
-  }, []);
-  const action = !intent
-    ? gt`Check setting`
-    : intent.seen === intent.enabled
-      ? gt`Try again`
-      : intent.enabled
-        ? gt`Turn on`
-        : gt`Turn off`;
-  const confirm = async () => {
-    if (!available || !value || pending.current) return;
-    const request = new AbortController();
-    pending.current = request;
-    setBusy(true);
-    setFailed(false);
-    setValue("");
-    try {
-      await session.changeMobilePeer(
-        computer.hostId,
-        value,
-        intent,
-        (choice, retry) => new Promise((resolve) => setReview({ choice, retry, decide: resolve })),
-        request.signal,
-      );
-      if (!request.signal.aborted) close();
-    } catch (error) {
-      if (request.signal.aborted) return;
-      if (error instanceof Error && "code" in error) {
-        if (error.code === "peer-blocked") return close("blocked");
-        if (error.code === "peer-retry" || error.code === "peer-cancelled") return close();
-      }
-      if (error instanceof Error && "status" in error && error.status === 409)
-        return close("changed");
-      pending.current = null;
-      setReview(undefined);
-      setBusy(false);
-      setFailed(true);
-    }
-  };
-  const choose = (enabled: boolean) => {
-    review?.decide(enabled);
-    setReview(undefined);
-  };
-  return (
-    <Modal visible presentationStyle="pageSheet" onRequestClose={dismiss}>
-      <View className="flex-1 bg-sheet">
-        <SafeAreaView style={{ flex: 1 }}>
-          <ScrollView
-            automaticallyAdjustKeyboardInsets
-            keyboardShouldPersistTaps="handled"
-            contentContainerClassName="gap-4 px-5 py-6"
-          >
-            <AppText accessibilityRole="header" textRole="headline" className="font-t3-semibold">
-              {computer.name}
-            </AppText>
-            <AppText className="font-t3-medium">{label}</AppText>
-            <AppText className="text-foreground-muted">{explanation}</AppText>
-            {!available ? (
-              <AppText
-                accessibilityRole="alert"
-                className="text-foreground-muted"
-              >{gt`Your phone is offline.`}</AppText>
-            ) : null}
-            {review ? (
-              <>
-                {intent ? (
-                  <AppText accessibilityRole="alert">{gt`This setting changed since you opened it.`}</AppText>
-                ) : null}
-                <SettingsSection
-                  title={
-                    review.choice === null
-                      ? gt`Not set yet`
-                      : review.choice
-                        ? gt`Currently on`
-                        : gt`Currently off`
-                  }
-                >
-                  {review.retry && typeof review.choice === "boolean" ? (
-                    <PeerRetry
-                      enabled={review.choice}
-                      onPress={() => choose(review.choice === true)}
-                    />
-                  ) : null}
-                  {review.choice !== true ? (
-                    <ListActionRow label={gt`Turn on`} onPress={() => choose(true)} />
-                  ) : null}
-                  {review.choice !== false ? (
-                    <ListActionRow label={gt`Turn off`} onPress={() => choose(false)} />
-                  ) : null}
-                  <ListActionRow label={gt`Close`} onPress={dismiss} />
-                </SettingsSection>
-              </>
-            ) : (
-              <SettingsSection
-                footer={failed ? gt`Check your passphrase and connection.` : undefined}
-              >
-                <Field
-                  label={gt`Fleet passphrase`}
-                  value={value}
-                  editable={!busy}
-                  secureTextEntry
-                  onChangeText={setValue}
-                  onSubmitEditing={confirm}
-                />
-                <ListActionRow
-                  label={action}
-                  disabled={!value || !available}
-                  loading={busy}
-                  onPress={confirm}
-                />
-                <ListActionRow label={gt`Cancel`} onPress={dismiss} />
-              </SettingsSection>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </View>
-    </Modal>
   );
 }

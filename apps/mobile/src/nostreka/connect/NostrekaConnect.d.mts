@@ -64,6 +64,9 @@ export interface ConnectDeviceEntry {
   readonly publicKey: string;
   readonly name: string;
   readonly phrase: string;
+  readonly kind?: string;
+  readonly computer?: string;
+  readonly online?: boolean;
   readonly pending?: boolean;
   readonly blocked?: boolean;
   readonly session?: boolean;
@@ -77,6 +80,7 @@ export interface ConnectDeviceEntry {
 
 export interface ConnectStatusResponse {
   readonly sessionManage?: 1;
+  readonly peer?: 1;
   readonly status: "sign-in" | "first" | "pending" | "connected";
   readonly fleet: number;
   readonly wire: number;
@@ -90,6 +94,78 @@ export interface ConnectStatusResponse {
   readonly sidebar?: boolean;
   readonly devices?: ReadonlyArray<ConnectDeviceEntry>;
   readonly routes?: ReadonlyArray<Record<string, unknown>>;
+}
+
+export interface FleetDeviceMeta {
+  readonly name: string;
+  readonly kind?: string;
+  readonly computer?: string;
+  readonly household?: boolean;
+  readonly native?: boolean;
+  readonly browserAccess?: boolean;
+}
+
+export interface FleetRolesState {
+  readonly error?: boolean;
+  readonly peer?: boolean;
+  readonly proposal?: {
+    readonly home: string | null;
+    readonly agents: ReadonlyArray<string>;
+  };
+  readonly reviewPeers?: ReadonlyArray<string>;
+  readonly linkedPeers?: ReadonlyArray<string>;
+}
+
+export interface FleetViewResult {
+  readonly hosts: Array<FleetHostPin>;
+  readonly unlistedHosts: Array<FleetHostPin>;
+  readonly devices: Record<string, FleetDeviceMeta>;
+  readonly roles: FleetRolesState;
+}
+
+export interface FleetConfirmResult extends FleetViewResult {
+  readonly changed: boolean;
+}
+
+export interface FleetInspectHostResult {
+  readonly id: string;
+  readonly services: Array<FleetServiceName>;
+  readonly pending?: boolean;
+}
+
+export interface FleetPersonContact {
+  readonly id: string;
+  readonly home: string;
+  readonly peer: string;
+  readonly name: string | null;
+  readonly mutual: boolean;
+}
+
+export interface SaveFleetRolesInput {
+  readonly home?: string | null;
+  readonly agents?: ReadonlyArray<string>;
+  readonly host?: string;
+  readonly enabled?: boolean;
+  readonly reviewed?: ReadonlyArray<string>;
+  readonly peer?: string;
+  readonly reviewPeers?: ReadonlyArray<string>;
+}
+
+export interface SaveBrowserAccessInput {
+  readonly primary?: string;
+  readonly peer?: string;
+  readonly enabled?: boolean;
+}
+
+export interface AddFleetHostInput {
+  readonly id: string;
+  readonly name: string;
+  readonly services: ReadonlyArray<FleetServiceName>;
+  readonly agents?: boolean;
+  readonly peer?: boolean;
+  readonly browser?: boolean;
+  readonly exclude?: ReadonlyArray<string>;
+  readonly local?: boolean;
 }
 
 export interface ConnectSignInInfo {
@@ -127,9 +203,37 @@ export class Connect {
   readonly name: string;
   readonly signIn: ConnectSignInInfo;
   readonly unlocked: boolean;
+  readonly canManageFleet: boolean;
   readonly authorized: boolean;
   managementProof(route: ConnectRouteRecord, challenge: string): Promise<string>;
-  confirmMobile(passphrase: string, signal: AbortSignal): Promise<ConnectStatusResponse>;
+  confirmMobile(passphrase: string, signal?: AbortSignal): Promise<ConnectStatusResponse>;
+  confirmFleet(passphrase: string, signal?: AbortSignal): Promise<FleetConfirmResult>;
+  refreshFleet(signal?: AbortSignal): Promise<FleetViewResult>;
+  fleetView(status?: ConnectStatusResponse): FleetViewResult;
+  syncSessionRoutes(signal?: AbortSignal): Promise<Array<ConnectRouteRecord>>;
+  inspectFleetHost(id: string): Promise<FleetInspectHostResult | null>;
+  addFleetHost(input: AddFleetHostInput): Promise<Array<FleetHostPin>>;
+  grantComputers(host: string): Promise<void>;
+  setFleetDevice(
+    id: string,
+    entry: Partial<FleetDeviceMeta> & { readonly name: string },
+  ): Promise<{
+    readonly hosts: Array<FleetHostPin>;
+    readonly devices: Record<string, FleetDeviceMeta>;
+  }>;
+  removeFleetDevice(id: string): Promise<boolean>;
+  removeComputer(id: string): Promise<void>;
+  saveFleetRoles(input: SaveFleetRolesInput): Promise<{
+    readonly hosts: Array<FleetHostPin>;
+    readonly unlistedHosts: Array<FleetHostPin>;
+  }>;
+  reconcileFleetRoles(): Promise<FleetRolesState>;
+  saveBrowserAccess(input: SaveBrowserAccessInput): Promise<{
+    readonly hosts: Array<FleetHostPin>;
+    readonly devices: Record<string, FleetDeviceMeta>;
+  }>;
+  personContacts(): Promise<Array<FleetPersonContact>>;
+  withdrawPerson(id: string): Promise<void>;
   mobilePeer(id: string, signal: AbortSignal): Promise<PeerSetting | undefined>;
   changeMobilePeer(
     id: string,

@@ -16,7 +16,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
-import { use, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { use, useSyncExternalStore, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
@@ -43,7 +43,6 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
-import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
 import { openSettings } from "./settings-navigation";
 import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -237,9 +236,18 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
       ]
     : [...props.connections];
   const { computers, phase } = useConnectSession();
-  const [unlock, setUnlock] = useState(false);
-  const canRefresh = phase === "connected" && computers?.some((c) => c.status !== "update");
+  const paired = phase === "connected" || phase === "offline" || phase === "connecting";
   const computerRows: SettingsListRow[] = [];
+  if (paired) {
+    computerRows.push({
+      id: "SettingsFleet",
+      label: gt`Fleet`,
+      icon: "server.rack",
+      value: gt`Computers, sessions and access`,
+      valuePosition: "below",
+      onPress: () => openSettings(navigation, "SettingsFleet"),
+    });
+  }
   for (const { hostId, name, status } of computers ?? []) {
     computerRows.push({
       id: hostId,
@@ -250,14 +258,6 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         .join(" · "),
       valuePosition: "below",
       onPress: () => openSettings(navigation, "SettingsComputer", { hostId }),
-    });
-  }
-  if (canRefresh) {
-    computerRows.push({
-      id: "refresh-fleet",
-      label: gt`Refresh Fleet access`,
-      icon: "arrow.clockwise",
-      onPress: () => setUnlock(true),
     });
   }
   const sections = filterSettingsSections(
@@ -276,9 +276,6 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 
   return (
     <View collapsable={false} className="flex-1">
-      {unlock && canRefresh ? (
-        <FleetConfirmation onCancel={() => setUnlock(false)} onSuccess={() => setUnlock(false)} />
-      ) : null}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"

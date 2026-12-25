@@ -21,12 +21,21 @@ import type {
 } from "./connect/control.d.mts";
 import { Connect } from "./connect/NostrekaConnect.mjs";
 import type {
+  AddFleetHostInput,
   ConnectCredentials,
   ConnectMobileProfile,
   ConnectSignInInfo,
   ConnectStatusResponse,
   ConnectUnlockResult,
+  FleetDeviceMeta,
+  FleetHostPin,
+  FleetInspectHostResult,
+  FleetPersonContact,
+  FleetRolesState,
+  FleetViewResult,
   MobileHostPin,
+  SaveBrowserAccessInput,
+  SaveFleetRolesInput,
 } from "./connect/NostrekaConnect.d.mts";
 import { connectRoute, encode as encodeBase64Url } from "./connect/transport.mjs";
 import type {
@@ -112,6 +121,7 @@ export interface ConnectSessionSnapshot {
   readonly tetGrant: AuthorizedTetGrant | null;
   /** After a revocation, a `msg()` reason to show; otherwise a diagnostic in English. */
   readonly lastError: string | null;
+  readonly directoryVersion?: number | string | null;
 }
 
 export interface PersistedHostEnvironmentHint {
@@ -149,8 +159,24 @@ export interface ConnectClientLike {
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
   readonly authorized: boolean;
+  readonly canManageFleet?: boolean;
   readonly managementProof: Connect["managementProof"];
   readonly confirmMobile: Connect["confirmMobile"];
+  readonly confirmFleet?: Connect["confirmFleet"];
+  readonly refreshFleet?: Connect["refreshFleet"];
+  readonly fleetView?: Connect["fleetView"];
+  readonly syncSessionRoutes?: Connect["syncSessionRoutes"];
+  readonly inspectFleetHost?: Connect["inspectFleetHost"];
+  readonly addFleetHost?: Connect["addFleetHost"];
+  readonly grantComputers?: Connect["grantComputers"];
+  readonly setFleetDevice?: Connect["setFleetDevice"];
+  readonly removeFleetDevice?: Connect["removeFleetDevice"];
+  readonly removeComputer?: Connect["removeComputer"];
+  readonly saveFleetRoles?: Connect["saveFleetRoles"];
+  readonly reconcileFleetRoles?: Connect["reconcileFleetRoles"];
+  readonly saveBrowserAccess?: Connect["saveBrowserAccess"];
+  readonly personContacts?: Connect["personContacts"];
+  readonly withdrawPerson?: Connect["withdrawPerson"];
   readonly mobilePeer: Connect["mobilePeer"];
   readonly changeMobilePeer: Connect["changeMobilePeer"];
   readonly allowFleet: Connect["allowFleet"];
@@ -829,7 +855,8 @@ export class NostrekaConnectSession {
     });
     this.#publishRegistrations([]);
     await cleanup;
-    await client?.leaveTab().catch(() => {});
+    // Local lock finishes at once, also offline. Telling Connect is best-effort.
+    void client?.leaveTab().catch(() => {});
   }
 
   async #resumeProfile(
@@ -838,9 +865,12 @@ export class NostrekaConnectSession {
   ): Promise<boolean> {
     const generation = ++this.#generation;
     this.#clearReconnectTimer();
-    // A transport reconnect can keep the same phone's original deadline, never extend it.
+    // A transport reconnect keeps the decoded Fleet view and any active 30-min deadline, never extending it.
     const live =
-      profile === this.#activeProfile && this.#activeClient?.authorized ? this.#activeClient : null;
+      profile === this.#activeProfile &&
+      (this.#activeClient?.authorized || this.#activeClient?.canManageFleet)
+        ? this.#activeClient
+        : null;
     this.#teardownLiveState(live);
     this.#activeProfile = profile;
     this.#setSnapshot({
@@ -888,7 +918,7 @@ export class NostrekaConnectSession {
     const retries = Math.min(2, Math.max(0, this.#reconnectAttempt - 1));
     const deadline = setTimeout(cancel, RETRY_REQUEST_TIMEOUT_MS * 2 ** retries);
     try {
-      if (client === this.#activeClient && client.authorized) {
+      if (client === this.#activeClient && (client.authorized || client.canManageFleet)) {
         const status = await client.status(request.signal);
         if (status?.status !== "connected") throw new Error("Offline.");
         return status;
@@ -1429,6 +1459,7 @@ export class NostrekaConnectSession {
 
     this.#setSnapshot({
       ...this.#snapshot,
+      directoryVersion: this.#lastAppliedVersion,
       authorizedHosts,
       computers: this.#activeProfile?.hosts
         .filter((h) => h.manage || h.services.includes("host") || h.services.includes("tet"))
@@ -1549,30 +1580,219 @@ export class NostrekaConnectSession {
     }
   }
 
-  async confirmManagement(passphrase: string, signal: AbortSignal) {
-    const client = this.#activeClient;
-    const control = this.#control;
-    const generation = this.#generation;
-    if (!client || !control?.active) throw new Error("Offline.");
-    const status = await client.confirmMobile(passphrase, signal);
-    if (generation !== this.#generation || signal.aborted) throw new Error("Connection changed.");
-    this.#activeProfile = { ...client.mobileProfile(), pairingId: this.#activeProfile?.pairingId };
-    await this.#persistActiveProfile();
-    const routes = await client.routes(status);
-    if (
-      generation !== this.#generation ||
-      control !== this.#control ||
-      !control.active ||
-      signal.aborted
-    )
-      throw new Error("Connection changed.");
-    if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
-      await this.#handleDirectoryChange(client, generation);
-      return;
+  getConnectOrigin(): string | null {
+    return this.#activeClient?.origin ?? this.#activeProfile?.credentials.origin ?? null;
+  }
+
+  getSelfDeviceId(): string | null {
+    return this.#activeClient?.id ?? null;
+  }
+
+  getKnownHostNames(): ReadonlyMap<string, string> {
+    const names = new Map<string, string>();
+    for (const host of this.#activeProfile?.hosts ?? []) {
+      names.set(host.id, host.name);
     }
-    this.#lastAppliedVersion = status.version ?? this.#lastAppliedVersion;
-    this.#applyRoutes(routes, control, generation, status);
-    this.#applyBrowserRoutes(status, routes, control);
+    for (const [hostId, hint] of this.#hostHints) {
+      if (!names.has(hostId) && hint.name) names.set(hostId, hint.name);
+    }
+    return names;
+  }
+
+  canManageFleet(): boolean {
+    return Boolean(this.#activeClient?.canManageFleet);
+  }
+
+  isFleetAuthorized(): boolean {
+    return Boolean(this.#activeClient?.canManageFleet && this.#activeClient?.authorized);
+  }
+
+  supportsFleetManagement(): boolean {
+    return this.#supportsManagement;
+  }
+
+  #requireFleetClient(): {
+    readonly connect: ConnectClientLike;
+    readonly control: ConnectControlLike;
+    readonly generation: number;
+  } {
+    const connect = this.#activeClient;
+    const control = this.#control;
+    if (!connect || !control?.active) throw new Error("Offline.");
+    return { connect, control, generation: this.#generation };
+  }
+
+  async #syncFleetSessionRoutes(
+    connect: ConnectClientLike,
+    control: ConnectControlLike,
+    generation: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (!connect.canManageFleet || !connect.syncSessionRoutes) return;
+    await connect.syncSessionRoutes(signal).catch(() => {});
+    if (generation !== this.#generation || signal?.aborted) return;
+    if (connect === this.#activeClient) {
+      this.#activeProfile = {
+        ...connect.mobileProfile(),
+        pairingId: this.#activeProfile?.pairingId,
+      };
+      await this.#persistActiveProfile();
+    }
+    if (control === this.#control && control.active) {
+      await this.#handleDirectoryChange(connect, generation);
+    }
+  }
+
+  async fleetStatus(signal?: AbortSignal): Promise<ConnectStatusResponse | null> {
+    const { connect } = this.#requireFleetClient();
+    return connect.status(signal);
+  }
+
+  async refreshFleet(signal?: AbortSignal): Promise<FleetViewResult> {
+    const { connect } = this.#requireFleetClient();
+    if (!connect.refreshFleet) throw new Error("Fleet management unavailable.");
+    return connect.refreshFleet(signal);
+  }
+
+  async unlockFleetForManagement(
+    passphrase: string,
+    signal?: AbortSignal,
+  ): Promise<{ readonly changed: boolean; readonly added: ReadonlyArray<string> }> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    const before = new Set((this.#activeProfile?.hosts ?? []).map((host) => host.id));
+    let changed = false;
+    if (connect.canManageFleet && connect.confirmFleet) {
+      const result = await connect.confirmFleet(passphrase, signal);
+      if (generation !== this.#generation || signal?.aborted)
+        throw new Error("Connection changed.");
+      changed = Boolean(result.changed);
+      await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+    } else {
+      const status = await connect.confirmMobile(passphrase, signal);
+      if (generation !== this.#generation || signal?.aborted)
+        throw new Error("Connection changed.");
+      this.#activeProfile = {
+        ...connect.mobileProfile(),
+        pairingId: this.#activeProfile?.pairingId,
+      };
+      await this.#persistActiveProfile();
+      const routes = await connect.routes(status);
+      if (
+        generation !== this.#generation ||
+        control !== this.#control ||
+        !control.active ||
+        signal?.aborted
+      )
+        throw new Error("Connection changed.");
+      if (isStaleDirectoryVersion(status.version, this.#lastAppliedVersion)) {
+        await this.#handleDirectoryChange(connect, generation);
+      } else {
+        this.#lastAppliedVersion = status.version ?? this.#lastAppliedVersion;
+        this.#applyRoutes(routes, control, generation, status);
+        this.#applyBrowserRoutes(status, routes, control);
+      }
+    }
+    const after = this.#activeProfile?.hosts ?? [];
+    const added = after.filter((host) => !before.has(host.id)).map((host) => host.name);
+    return { changed, added };
+  }
+
+  async inspectFleetHost(id: string): Promise<FleetInspectHostResult | null> {
+    const { connect } = this.#requireFleetClient();
+    if (!connect.inspectFleetHost) throw new Error("Fleet management unavailable.");
+    return connect.inspectFleetHost(id);
+  }
+
+  async addFleetHost(input: AddFleetHostInput, signal?: AbortSignal): Promise<Array<FleetHostPin>> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.addFleetHost) throw new Error("Fleet management unavailable.");
+    const hosts = await connect.addFleetHost(input);
+    await connect.grantComputers?.(input.id).catch(() => {});
+    await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+    return hosts;
+  }
+
+  async setFleetDevice(
+    id: string,
+    meta: Partial<FleetDeviceMeta> & { readonly name: string },
+  ): Promise<{
+    readonly hosts: Array<FleetHostPin>;
+    readonly devices: Record<string, FleetDeviceMeta>;
+  }> {
+    const { connect, generation } = this.#requireFleetClient();
+    if (!connect.setFleetDevice) throw new Error("Fleet management unavailable.");
+    const result = await connect.setFleetDevice(id, meta);
+    if (generation === this.#generation && this.#activeProfile) {
+      let updated = false;
+      const hosts = this.#activeProfile.hosts.map((host) => {
+        if (host.id !== id || host.name === meta.name) return host;
+        updated = true;
+        return { ...host, name: meta.name };
+      });
+      if (updated) {
+        this.#activeProfile = { ...this.#activeProfile, hosts };
+        await this.#persistActiveProfile();
+        this.#rebuildSnapshotFromActiveRoutes();
+      }
+    }
+    return result;
+  }
+
+  async removeFleetDevice(id: string, signal?: AbortSignal): Promise<boolean> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.removeFleetDevice) throw new Error("Fleet management unavailable.");
+    const removed = await connect.removeFleetDevice(id);
+    await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+    return removed;
+  }
+
+  async removeComputer(id: string, signal?: AbortSignal): Promise<void> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.removeComputer) throw new Error("Fleet management unavailable.");
+    await connect.removeComputer(id);
+    await connect.removeFleetDevice?.(id);
+    await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+  }
+
+  async saveFleetRoles(input: SaveFleetRolesInput, signal?: AbortSignal): Promise<FleetRolesState> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.saveFleetRoles || !connect.reconcileFleetRoles)
+      throw new Error("Fleet management unavailable.");
+    await connect.saveFleetRoles(input);
+    const roles = await connect.reconcileFleetRoles();
+    await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+    return roles;
+  }
+
+  async reconcileFleetRoles(signal?: AbortSignal): Promise<FleetRolesState> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.reconcileFleetRoles) throw new Error("Fleet management unavailable.");
+    const roles = await connect.reconcileFleetRoles();
+    await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+    return roles;
+  }
+
+  async saveBrowserAccess(input: SaveBrowserAccessInput, signal?: AbortSignal): Promise<void> {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.saveBrowserAccess) throw new Error("Fleet management unavailable.");
+    await connect.saveBrowserAccess(input);
+    await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+  }
+
+  async personContacts(): Promise<Array<FleetPersonContact>> {
+    const { connect } = this.#requireFleetClient();
+    if (!connect.personContacts) throw new Error("Fleet management unavailable.");
+    return connect.personContacts();
+  }
+
+  async withdrawPerson(id: string): Promise<void> {
+    const { connect } = this.#requireFleetClient();
+    if (!connect.withdrawPerson) throw new Error("Fleet management unavailable.");
+    await connect.withdrawPerson(id);
+  }
+
+  async confirmManagement(passphrase: string, signal: AbortSignal) {
+    await this.unlockFleetForManagement(passphrase, signal);
   }
 
   async openManagement(hostId: string, routeId: string, signal: AbortSignal) {

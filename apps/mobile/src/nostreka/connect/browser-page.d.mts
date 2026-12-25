@@ -92,8 +92,14 @@ export interface InvitedThread {
 }
 
 export interface BrowserTabConnections {
-  catalog(route: ConnectRouteRecord): Promise<ReadonlyArray<BrowserCatalogTab>>;
-  capabilities(route: ConnectRouteRecord): Promise<{ readonly personalTabs: boolean }>;
+  catalog(
+    route: ConnectRouteRecord,
+    options?: { readonly background?: boolean },
+  ): Promise<ReadonlyArray<BrowserCatalogTab>>;
+  capabilities(
+    route: ConnectRouteRecord,
+    options?: { readonly background?: boolean },
+  ): Promise<{ readonly personalTabs: boolean }>;
   /** The same `ref` returns the same page. */
   personal(route: ConnectRouteRecord, url: string, ref: string): Promise<BrowserCatalogTab>;
   /** Without a target nobody is invited any more. */
@@ -147,5 +153,9 @@ export interface BrowserTabConnections {
 }
 
 export function browserTabs(
-  dial: (route: ConnectRouteRecord, options: ConnectChannelOpenOptions) => ConnectChannelLike,
+  dial: (
+    route: ConnectRouteRecord,
+    options: ConnectChannelOpenOptions,
+    extra?: { readonly background?: boolean },
+  ) => ConnectChannelLike,
 ): BrowserTabConnections;

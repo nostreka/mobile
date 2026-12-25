@@ -28,6 +28,18 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`link machine`,
     "tailscale",
   ],
+  SettingsFleet: [
+    msg("Fleet"),
+    msg({ context: "settings search keyword" })`computers`,
+    msg({ context: "settings search keyword" })`sessions`,
+    msg({ context: "settings search keyword" })`access`,
+    msg({ context: "settings search keyword" })`roles`,
+    msg({ context: "settings search keyword" })`tet home`,
+    msg({ context: "settings search keyword" })`contacts`,
+    msg({ context: "settings search keyword" })`remote browser`,
+    msg({ context: "settings search keyword" })`block`,
+    msg({ context: "settings search keyword" })`passphrase`,
+  ],
   SettingsNotifications: [
     msg("Notify me when an agent finishes"),
     msg("Tet's quiet hours"),
@@ -255,7 +267,10 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
 } satisfies Partial<
-  Record<SettingsPageTarget | "account" | "TetModel" | "TetIntegrations", readonly (string | Msg)[]>
+  Record<
+    SettingsPageTarget | "account" | "TetModel" | "TetIntegrations" | "SettingsFleet",
+    readonly (string | Msg)[]
+  >
 >;
 const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
