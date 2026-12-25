@@ -12332,7 +12332,7 @@
   "ea6120ab5f53b6c2": "Não foi possível verificar o login",
   "e204c3da275a1c76": "Nenhum servidor encontrado.",
   "23ae81e3594df333": "Falhas na inicialização",
-  "4d684c4ed278eb67": "Este servidor pertence a um projeto, portanto seu login não é gerenciado aqui.",
+  "b68c425b996a6f22": "Este servidor pertence a uma pasta, portanto seu login não é gerenciado aqui.",
   "97b225d0c46c635b": "Dos agentes",
   "be5b3d721561474d": "Entrar aqui funciona apenas enquanto a sessão do agente estiver ativa.",
   "8ae40067ab1ed453": "Conectado, mas este servidor está desativado.",

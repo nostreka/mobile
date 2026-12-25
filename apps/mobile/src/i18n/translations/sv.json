@@ -12242,7 +12242,7 @@
   "ea6120ab5f53b6c2": "Kunde inte kontrollera inloggningen",
   "e204c3da275a1c76": "Inga servrar hittades.",
   "23ae81e3594df333": "Startfel",
-  "4d684c4ed278eb67": "Den här servern tillhör ett projekt, så dess inloggning hanteras inte här.",
+  "b68c425b996a6f22": "Den här servern tillhör en mapp, så dess inloggning hanteras inte här.",
   "97b225d0c46c635b": "Från agenter",
   "be5b3d721561474d": "Inloggning här fungerar bara medan agentens session är aktiv.",
   "8ae40067ab1ed453": "Inloggad, men den här servern är avstängd.",

@@ -12373,7 +12373,7 @@
   "ea6120ab5f53b6c2": "Anmeldung konnte nicht geprüft werden",
   "e204c3da275a1c76": "Keine Server gefunden.",
   "23ae81e3594df333": "Startfehler",
-  "4d684c4ed278eb67": "Dieser Server gehört zu einem Projekt, daher wird seine Anmeldung hier nicht verwaltet.",
+  "b68c425b996a6f22": "Dieser Server gehört zu einem Ordner, daher wird seine Anmeldung hier nicht verwaltet.",
   "97b225d0c46c635b": "Von Agenten",
   "be5b3d721561474d": "Die Anmeldung hier funktioniert nur, solange die Sitzung des Agenten aktiv ist.",
   "8ae40067ab1ed453": "Angemeldet, aber dieser Server ist ausgeschaltet.",

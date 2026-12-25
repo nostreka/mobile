@@ -673,7 +673,7 @@ export function ComputerTools({
                 const note = agentFailureNote(gt, provider, match, mcpServers);
                 if (note) description = `${baseDescription} ${note}`;
               } else if (definedBy === "project") {
-                description = `${baseDescription} ${gt`This server belongs to a project, so its sign-in isn’t managed here.`}`;
+                description = `${baseDescription} ${gt`This server belongs to a folder, so its sign-in isn’t managed here.`}`;
               }
             }
 

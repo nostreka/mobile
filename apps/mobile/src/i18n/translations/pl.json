@@ -13387,7 +13387,7 @@
   "ea6120ab5f53b6c2": "Nie udało się sprawdzić logowania",
   "e204c3da275a1c76": "Nie znaleziono serwerów.",
   "23ae81e3594df333": "Błędy uruchamiania",
-  "4d684c4ed278eb67": "Ten serwer należy do projektu, więc jego logowaniem nie zarządza się tutaj.",
+  "b68c425b996a6f22": "Ten serwer należy do folderu, więc jego logowaniem nie zarządza się tutaj.",
   "97b225d0c46c635b": "Od agentów",
   "be5b3d721561474d": "Logowanie tutaj działa tylko, dopóki trwa sesja agenta.",
   "8ae40067ab1ed453": "Zalogowano, ale ten serwer jest wyłączony.",

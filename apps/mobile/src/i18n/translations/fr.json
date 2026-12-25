@@ -12401,7 +12401,7 @@
   "ea6120ab5f53b6c2": "Impossible de vérifier la connexion",
   "e204c3da275a1c76": "Aucun serveur trouvé.",
   "23ae81e3594df333": "Échecs au démarrage",
-  "4d684c4ed278eb67": "Ce serveur appartient à un projet, sa connexion n’est donc pas gérée ici.",
+  "b68c425b996a6f22": "Ce serveur appartient à un dossier, sa connexion n’est donc pas gérée ici.",
   "97b225d0c46c635b": "Des agents",
   "be5b3d721561474d": "La connexion ici ne fonctionne que tant que la session de l’agent est active.",
   "8ae40067ab1ed453": "Connecté, mais ce serveur est désactivé.",

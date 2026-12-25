@@ -12347,7 +12347,7 @@
   "ea6120ab5f53b6c2": "No se pudo comprobar el inicio de sesión",
   "e204c3da275a1c76": "No se encontraron servidores.",
   "23ae81e3594df333": "Errores de inicio",
-  "4d684c4ed278eb67": "Este servidor pertenece a un proyecto, por lo que su inicio de sesión no se gestiona aquí.",
+  "b68c425b996a6f22": "Este servidor pertenece a una carpeta, por lo que su inicio de sesión no se gestiona aquí.",
   "97b225d0c46c635b": "De los agentes",
   "be5b3d721561474d": "Iniciar sesión aquí solo funciona mientras la sesión del agente esté activa.",
   "8ae40067ab1ed453": "Sesión iniciada, pero este servidor está desactivado.",

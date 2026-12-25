@@ -12159,7 +12159,7 @@
   "ea6120ab5f53b6c2": "Couldn’t check the sign-in",
   "e204c3da275a1c76": "No servers found.",
   "23ae81e3594df333": "Startup failures",
-  "4d684c4ed278eb67": "This server belongs to a project, so its sign-in isn’t managed here.",
+  "b68c425b996a6f22": "This server belongs to a folder, so its sign-in isn’t managed here.",
   "97b225d0c46c635b": "From agents",
   "be5b3d721561474d": "Signing in here works only while the agent’s session is active.",
   "8ae40067ab1ed453": "Signed in, but this server is off.",
