@@ -751,10 +751,11 @@ describe("NostrekaTetClient", () => {
 
   it("reads the catalog again after a change and hides only Tet's private helpers", async () => {
     const tet = makeTetOnlyRouter();
+    const storage = makeMemoryStorage();
     const client = new NostrekaTetClient({
       router: tet.router,
       session: makeSession({ tetGrant: TET_GRANT }),
-      storage: makeMemoryStorage().store,
+      storage: storage.store,
       draftStorage: makeMemoryStorage().store,
     });
     const ref = (threadId: string) => ({ environmentId: "work", threadId });
@@ -775,18 +776,67 @@ describe("NostrekaTetClient", () => {
           { ref: ref("private"), spaceId: "personal", helper: { added: false } },
           { ref: ref("added"), spaceId: "personal", helper: { added: true } },
           { ref: ref("other-space"), spaceId: "personal", hiddenHelper: true },
+          { ref: ref("caretaker"), spaceId: "personal", hiddenHelper: "caretaker" },
+          { ref: ref("caretaker-secret"), spaceId: "secret", hiddenHelper: "caretaker" },
         ],
       },
     });
     const feed = await tet.nextChanges();
     expect(feed.params).toEqual({ after: "r1" });
-    expect(client.getSnapshot().helperThreads).toEqual([ref("private"), ref("other-space")]);
+    expect(client.getSnapshot().helperThreads).toEqual([
+      ref("private"),
+      ref("other-space"),
+      ref("caretaker"),
+      ref("caretaker-secret"),
+    ]);
+    expect(client.getSnapshot().caretakerThreads).toEqual([
+      ref("caretaker"),
+      ref("caretaker-secret"),
+    ]);
     expect(client.getSnapshot()).toMatchObject({
-      privateThreads: [ref("masked")],
-      isolatedThreads: [ref("masked")],
+      privateThreads: [ref("masked"), ref("caretaker-secret")],
+      isolatedThreads: [ref("masked"), ref("caretaker-secret")],
     });
     // A list leaves the helper out, and its card can still open it.
     expect(canOpenWorkThread(client.getSnapshot(), "work", "private")).toBe(true);
+    expect(canOpenWorkThread(client.getSnapshot(), "work", "caretaker")).toBe(true);
+
+    // Saved snapshot keeps caretaker threads across restart, and an older snapshot without them still loads.
+    const restarted = new NostrekaTetClient({
+      router: makeTetOnlyRouter().router,
+      session: makeSession({ tetGrant: null }),
+      storage: storage.store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    await nextChange(restarted);
+    expect(restarted.getSnapshot()).toMatchObject({
+      placementReady: true,
+      helperThreads: [
+        ref("private"),
+        ref("other-space"),
+        ref("caretaker"),
+        ref("caretaker-secret"),
+      ],
+      caretakerThreads: [ref("caretaker"), ref("caretaker-secret")],
+    });
+    const legacy = new NostrekaTetClient({
+      router: makeTetOnlyRouter().router,
+      session: makeSession({ tetGrant: null }),
+      storage: makeMemoryStorage({
+        version: 1,
+        threads: [CONTACT],
+        helpers: [ref("private")],
+        private: [],
+        isolated: [],
+      }).store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    await nextChange(legacy);
+    expect(legacy.getSnapshot()).toMatchObject({
+      placementReady: true,
+      helperThreads: [ref("private")],
+      caretakerThreads: [],
+    });
 
     feed.answer(200, { revision: "r1" });
     const changed = await tet.nextChanges();
@@ -799,6 +849,7 @@ describe("NostrekaTetClient", () => {
     });
     await tet.nextChanges();
     expect(client.getSnapshot().helperThreads).toEqual([]);
+    expect(client.getSnapshot().caretakerThreads).toEqual([]);
 
     // Its first message can leave before the next catalog.
     const reserved = client.reserveThread("work", "secret");

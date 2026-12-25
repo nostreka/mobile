@@ -14078,7 +14078,7 @@
   "6c200708aaf8c299": "Veille",
   "85c346ae97469732": "Enchaîne",
   "96d18e33d95d32f9": "Rien ne démarre tout seul. Vous confiez les tâches aux agents.",
-  "53e20f8c5e187e72": "Termine ce qui est commencé, vérifie ce qui semble prêt et publie les changements. Parmi les nouvelles tâches, il ne lance que les prioritaires.",
+  "f977b0d22a9b43a9": "Termine ce qui est commencé, vérifie ce qui semble prêt, fait le tri dans les anciennes tâches et publie les changements. Parmi les nouvelles tâches, il ne lance que les prioritaires.",
   "dda24c2494b3a726": "Fait de même et prend de lui-même les tâches suivantes de la liste jusqu’à ce que vous le changiez.",
   "3b86e0c9e34bac9d": ["En cours : ", ["title"], "."],
   "6e19037efaaad08b": [

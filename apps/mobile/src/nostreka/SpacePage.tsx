@@ -35,6 +35,7 @@ import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
 import {
   isTetCallError,
+  isTetContactThreadIn,
   nostrekaTetClient as tet,
   tetWaiting,
   type CaretakerMode,
@@ -66,7 +67,10 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const visible = useAppForeground() && focused;
   const open = useOpenFromPage();
   const waiting = useOpenWaiting(open);
-  const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { catalog, contact, grant, caretakerThreads } = useSyncExternalStore(
+    tet.subscribe,
+    tet.getSnapshot,
+  );
   const { spaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } = useThreadSpaces();
   const space = findSpace(spaceId);
   const name = displaySpaceName(space, gt);
@@ -91,9 +95,14 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     now,
     selection: IDLE_THREAD_SELECTION,
   };
+  const isCaretaker = (environmentId: string, threadId: string) =>
+    isTetContactThreadIn(caretakerThreads, environmentId, threadId);
+  const hidden = useHiddenTetThreads();
+  const spaceHidden =
+    hidden === null ? null : hidden.filter((ref) => !isCaretaker(ref.environmentId, ref.threadId));
   const threads = visibleHostThreads(
     useLaunchingThreads(useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible)),
-    useHiddenTetThreads(),
+    spaceHidden,
     state,
   ).filter((thread) => {
     // Without one, the thread has left for a Space the home has yet to name.
@@ -109,7 +118,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       (item) => owningSpaceOf(item.spaceId) === spaceId,
     ),
   );
-  const { asking, working, finished } = spaceThreads(list.rows);
+  const { asking, working, finished } = spaceThreads(list.rows, isCaretaker);
   const questions = list.waiting.filter((item) => item.kind !== "decision");
   const decisions = list.waiting.filter((item) => item.kind === "decision");
   const yours = asking.length + list.waiting.length + finished.length;
@@ -399,7 +408,7 @@ function CaretakerSection({
   ];
   const descriptions: Record<CaretakerMode, string> = {
     off: gt`Nothing starts by itself. You hand tasks to agents.`,
-    care: gt`Finishes what was started, checks what looks done and releases changes. Of new tasks it starts only the ones first in line.`,
+    care: gt`Finishes what was started, checks what looks done, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.`,
     act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back.`,
   };
   const tasks = state.work.flatMap((row) => row.tasks);

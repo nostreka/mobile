@@ -81,6 +81,15 @@ it("puts each thread in the section and order the other clients use", () => {
   expect(ids("finished")).toEqual(["failed", "limit", "unread", "read", "limit seen"]);
   expect(ids("working")[0]).toBe("in background");
   expect(ids("working").slice(1).sort()).toEqual(["asleep mid-run", "running", "subagent runs"]);
+
+  // Caretaker threads appear only while waiting, running or in the background; never finished or failed.
+  const caretaker = spaceThreads(rows, () => true);
+  expect(caretaker.asking.map((row) => String(row.thread.id))).toEqual([
+    "asked last",
+    "asked first",
+  ]);
+  expect(caretaker.finished).toEqual([]);
+  expect(caretaker.working.map((row) => String(row.thread.id))).toEqual(ids("working"));
 });
 
 it("describes the current run: how it failed, what was said in it, or its last command", () => {

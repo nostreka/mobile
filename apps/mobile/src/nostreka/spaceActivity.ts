@@ -53,7 +53,10 @@ export interface SpaceDocuments {
  * The threads on a Space's page, in the sections and the order every client shows. Follows
  * `spaceActivity` in nostreka/nostreka's client/view/integration.js. `rows` come newest first.
  */
-export function spaceThreads(rows: readonly TimelineRow[]) {
+export function spaceThreads(
+  rows: readonly TimelineRow[],
+  isCaretaker: (environmentId: string, threadId: string) => boolean = () => false,
+) {
   const asking: TimelineRow[] = [];
   const failed: TimelineRow[] = [];
   const limited: TimelineRow[] = [];
@@ -71,7 +74,12 @@ export function spaceThreads(rows: readonly TimelineRow[]) {
       (row.offline && threadRuntimeIsActive(thread.runtime))
     )
       (inBackground(thread) ? background : running).push(row);
-    else if (thread.settledOverride === "settled") continue;
+    else if (
+      thread.settledOverride === "settled" ||
+      // What the caretaker does shows while it goes on. The result is on the task.
+      isCaretaker(thread.environmentId, thread.id)
+    )
+      continue;
     else if (value === "failed") failed.push(row);
     else if (value === "limited" && hasUnseenRunFailure(thread)) limited.push(row);
     else if (value === "unread") unread.push(row);
