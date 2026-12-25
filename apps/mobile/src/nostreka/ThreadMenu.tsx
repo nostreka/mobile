@@ -1,12 +1,13 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
+import { sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
-import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { View } from "react-native";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -23,9 +24,10 @@ import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { nostrekaBrowserTabs } from "./browserTabs";
 import { useLandscapeColors } from "./Landscape";
+import { openMoveThread } from "./MoveThread";
 import { ThreadSwipe } from "./ThreadSwipe";
 import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
-import { isTetConflict, nostrekaTetClient as tet, type TetSpace } from "./tetClient";
+import { nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 import { handoffOf } from "./threadPlace";
 import { useThreadSpaces } from "./useReading";
 
@@ -34,59 +36,6 @@ interface ThreadMenuProps {
   readonly live: boolean;
   readonly actions: ReturnType<typeof useThreadListActions>;
   readonly onArchived?: () => void;
-}
-
-/** Asks before a thread changes its Space, naming who gains access and what it can no longer use. */
-function useMoveThread(thread: EnvironmentThreadShell, from: string) {
-  const gt = useGT();
-  const ref = { environmentId: thread.environmentId, threadId: thread.id };
-  const failed = gt`Could not move thread`;
-  const asking = useRef(false);
-  const confirm = (space: TetSpace, plan: Awaited<ReturnType<typeof tet.previewMove>>) => {
-    const { readers, unavailable, preview } = plan;
-    const message = [
-      gt`The whole conversation moves with its attachments. Saved files stay in their Spaces.`,
-      ...(readers.length
-        ? [
-            gt`${{ spaces: readers.join(", ") }} will be able to find the full history, including quotes.`,
-          ]
-        : []),
-      ...(unavailable.length
-        ? [gt`No longer available here: ${{ sources: unavailable.join(", ") }}`]
-        : []),
-    ].join("\n\n");
-    return Dialog.confirm({
-      title: gt`Move to ${{ space: space.name ?? space.id }}?`,
-      message,
-      confirmText: gt({ context: "verb, confirms moving a thread to another Space" })`Move`,
-      onConfirm: () =>
-        void tet
-          .moveThread(ref, from, space.id, preview)
-          .catch((error: unknown) =>
-            Dialog.alert(
-              failed,
-              isTetConflict(error)
-                ? gt`The conversation or its access changed. Review the move again.`
-                : gt`Try again.`,
-            ),
-          ),
-    });
-  };
-  return async (space: TetSpace) => {
-    if (asking.current) return;
-    asking.current = true;
-    try {
-      await confirm(space, await tet.previewMove(ref, from, space.id));
-    } catch (error) {
-      Dialog.alert(
-        failed,
-        isTetConflict(error)
-          ? gt`Wait for the conversation to finish before moving it.`
-          : gt`Try again.`,
-      );
-    }
-    asking.current = false;
-  };
 }
 
 function useThreadMenu({
@@ -116,7 +65,6 @@ function useThreadMenu({
   const { items: triage, sheet } = useThreadTitleMenu(environmentId, thread, actions);
   const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && live;
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
-  const move = useMoveThread(thread, spaceId);
   const navigation = useNavigation();
   const canContinueElsewhere = useCanMoveThreads(environmentId) && live;
   const movable = useSyncExternalStore(
@@ -181,35 +129,14 @@ function useThreadMenu({
     icon: "link",
     onPress: () => copyTextWithHaptic(hostedThreadLink({ environmentId, threadId })),
   });
-  const targets = (of: readonly TetSpace[]) =>
-    of
-      .filter((space) => space.id !== spaceId)
-      .map((space) => ({
-        id: `move:${space.id}`,
-        title: space.name ?? space.id,
-        onPress: () => void move(space),
-      }));
-  const everyday = targets(spaces);
-  const archived = targets(archivedSpaces);
+  const hasTarget = [...spaces, ...archivedSpaces].some((space) => space.id !== spaceId);
   // Nobody knows which Space a masked thread would leave.
-  if (movable && own && !masked && everyday.length + archived.length) {
+  if (movable && sideThreadKindOf(thread) === null && !masked && hasTarget) {
     items.push({
       id: "move",
       title: gt`Move to…`,
       icon: "folder",
-      items: [
-        ...everyday,
-        ...(archived.length
-          ? [
-              {
-                id: "move-archived",
-                title: gt`Archived Spaces`,
-                icon: "archivebox",
-                items: archived,
-              },
-            ]
-          : []),
-      ],
+      onPress: () => openMoveThread({ environmentId, threadId, from: spaceId }),
     });
   }
   if (

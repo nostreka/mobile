@@ -1271,13 +1271,20 @@ describe("NostrekaTetClient", () => {
     it("applies the new Space's rules as soon as the home confirms a move", async () => {
       const { client, tet, catalog } = await placed("open");
       const moved = client.moveThread(thread, "open", "gone", "preview");
-      (await tet.next()).answer(200, { value: true });
+      const result = { readers: [], unavailable: [], preview: "preview", undo: "back" };
+      (await tet.next()).answer(200, { value: result });
       const read = await tet.next();
       expect(read.method).toBe("catalog");
       expect(client.messageRules(thread)).toBe("closed");
       read.answer(200, catalog("gone"));
-      await moved;
+      expect(await moved).toEqual(result);
       expect(client.messageRules(thread)).toBe("closed");
+
+      // An older home only confirms.
+      const back = client.moveThread(thread, "gone", "open", "back");
+      (await tet.next()).answer(200, { value: true });
+      (await tet.next()).answer(200, catalog("open"));
+      expect(await back).toEqual({});
     });
 
     it("takes every thread of a home too old to place them for a Personal one", async () => {

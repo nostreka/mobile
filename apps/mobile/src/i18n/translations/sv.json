@@ -12930,6 +12930,7 @@
   "172c38e93cdcebc6": "Stänger...",
   "f65f3bee24798a3c": "Svarar inte på Stoppa",
   "5274e0fdc6fa45c5": "Stoppar…",
+  "8b4f05c25f96a235": "Stoppa nu",
   "27164853a02e45f0": "Godkännande krävs",
   "a069b8e067b76254": "Väntar på dig",
   "c7833cf9956f8ca1": "Pågår…",
@@ -15197,16 +15198,29 @@
   "5c06d04dad6a4ba2": "Update Nostreka AI on the computer where Tet runs to delete Spaces safely.",
   "670a16ae69ed8515": "Could not check whether this Space is empty. Try again.",
   "6714a9994f70671e": "Hela konversationen flyttas med sina bilagor. Sparade filer stannar i sina Spaces.",
-  "4c4cb98ff45aa515": ["Får tillgång till hela historiken, inklusive citat: ", ["spaces"]],
-  "db4e549697e25f65": ["Inte längre tillgängligt här: ", ["sources"]],
-  "69b7b06c04c8126a": ["Flytta till ", ["space"], "?"],
-  "f10883af9e20ca07": "Flytta",
-  "b8532cd3f7a9f189": "Konversationen eller åtkomsten till den har ändrats. Granska flytten igen.",
-  "6ff11aa2c25e093a": "Vänta tills konversationen är klar innan du flyttar den.",
+  "45a8f903395536c9": ["Flyttades till ”", ["space"], "”."],
+  "9d15275f1a4b4d01": "Att ångra ändrar framtida synlighet, men inte data som redan har lästs.",
+  "9c4703228c0c6892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ny åtkomst: ", ["count"], " Space"],
+        "other": ["Ny åtkomst: ", ["count"], " Spaces"]
+      }
+    ]
+  ],
+  "d11d81596503384d": ["Ny åtkomst: ", ["spaces"]],
+  "873a49e48a89e156": ["Tråden förlorar åtkomst till sparade objekt: ", ["count"]],
+  "9186c3c85019d9a8": ["Tråden förlorar åtkomst till: ", ["items"]],
+  "b497582084730ae7": "Ingen annan får åtkomst",
+  "40bef3a27178c6ba": ["Tets ärende stannar i ", ["space"], "."],
+  "0e624c4982419a3e": "Tet kan inte fortsätta med det här.",
   "b3890d3cce275034": ["Bakgrundskommandon (", ["count"], ")"],
   "2a8a775041a05483": "Markera som läst",
   "f514d666b2f4de07": "Ny fjärrflik",
   "03f87597b7c94633": "Flytta till…",
+  "e09dd18277339b26": "Flyttas när konversationen är klar. Håll det här fönstret öppet.",
   "151baa0070a01896": "Vänta tills turen är klar",
   "c1e4445bd9ff0bbf": "Vänta tills dess underagenter är klara",
   "33d36718d2b1cd42": "Okänd",
@@ -15482,6 +15496,13 @@
       }
     ]
   ],
+  "a00426a046372775": "Åtkomsten har ändrats. Granska och välj igen.",
+  "c12fbdb64f4314b0": "Det gick inte att flytta tråden. Försök igen.",
+  "ed09df695052ae0b": "Finns här nu",
+  "125988c7cb4700a3": "Kontrollerar åtkomst…",
+  "381c367c0341c0bd": "Det gick inte att kontrollera åtkomsten.",
+  "0e8a610b501284fd": "Åtkomsten kontrolleras när konversationen är klar.",
+  "da1c5098c7011b18": "Flyttas när konversationen är klar.",
   "6127c8cf5b30f592": "Uppgiften är inte tillgänglig",
   "6141727c7c761a4b": "Tillbaka",
   "cf303a1123a66bf1": "Avvisa",
