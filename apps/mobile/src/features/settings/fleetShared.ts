@@ -1,6 +1,7 @@
+import { useFocusEffect } from "@react-navigation/native";
 import * as WebBrowser from "expo-web-browser";
 import { msg, part, plural } from "gt-react-native";
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -111,6 +112,8 @@ export function groupFleetDevices(
   const sessions: Array<ConnectDeviceEntry> = [];
 
   for (const device of devices) {
+    // The owner's key in the vault is not a computer.
+    if (device.vaulted) continue;
     if (device.session) {
       sessions.push(device);
       continue;
@@ -482,6 +485,18 @@ export function useFleetData(onAccessLost?: () => void) {
     });
     return () => subscription.remove();
   }, []);
+
+  // Another Fleet screen may have changed something while it covered this one.
+  const covered = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (covered.current) setReloadTick((tick) => tick + 1);
+      covered.current = false;
+      return () => {
+        covered.current = true;
+      };
+    }, []),
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- close Fleet if access is revoked or locked
   useEffect(() => {
