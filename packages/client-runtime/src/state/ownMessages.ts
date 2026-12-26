@@ -409,6 +409,8 @@ export type RewindOutcome =
 const REWIND_TIMEOUT_MS = 60_000;
 /** Hosts fill in this English sentence when they have no reason to give. */
 const NO_ROLLBACK_REASON = "The provider could not roll back this conversation.";
+/** Server rejection when another run arrived between confirmation and dispatch. */
+const ROLLBACK_THREAD_CHANGED = "The thread received another run before rollback.";
 
 /** Takes the thread back to just before the message. The caller has already saved its draft. */
 export function rewindThread<E>(input: {
@@ -472,11 +474,22 @@ export function rewindThread<E>(input: {
           scopeId: target.scopeId,
           checkpointId: target.checkpointId,
           restoreFiles: input.restoreFiles,
+          expectedLatestRunId: target.latestRunId,
         },
       })
       .then((result) => {
         if (result._tag === "Success") return inspect();
         const error = squashAtomCommandFailure(result);
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          "message" in error &&
+          typeof error.message === "string" &&
+          error.message.includes(ROLLBACK_THREAD_CHANGED)
+        ) {
+          finish({ _tag: "Changed" });
+          return;
+        }
         // A lost answer says nothing about the request, so the thread decides.
         if (!shouldRetryThreadOutboxDelivery(error)) finish({ _tag: "Failed", error });
       });
