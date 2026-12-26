@@ -44,7 +44,10 @@ export function FileSheet({
     <Sheet title={title} onClose={onClose} dismissDisabled={dismissDisabled}>
       <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        // On iOS a sheet reports each touch twice. With "handled", the second one takes the tap away
+        // from the button while the keyboard is open.
+        keyboardShouldPersistTaps="always"
+        keyboardDismissMode="interactive"
         bottomOffset={16}
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16, gap: 14 }}
