@@ -1440,7 +1440,7 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const floatingControlSpace = useAnimatedStyle(() => ({
-    height: questionInFlow ? floatingControlCoverage.value : FLOATING_WORKING_CONTROL_COVERAGE,
+    height: FLOATING_WORKING_CONTROL_COVERAGE + floatingControlCoverage.value,
   }));
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
@@ -1998,6 +1998,9 @@ function ThreadDetailBody(
           style={
             questionInFlow
               ? {
+                  // Overlap the feed by one full row so Android never clips the scroll
+                  // button. Only the extra height for persistent controls moves the feed.
+                  marginTop: -FLOATING_WORKING_CONTROL_COVERAGE,
                   marginLeft: controlInsets.left,
                   marginRight: controlInsets.right,
                   marginBottom: controlInsets.bottom,
