@@ -12443,6 +12443,7 @@
   "b0a84951c01210f9": "Runs agents",
   "01558d1591d4422d": "Tools for Tet",
   "efc6b6addcbefcf3": "Stores Space files",
+  "5ba6bf71d401acdc": ["Last active ", ["when"]],
   "630afa14cf461c4a": ["Outdated reading · ", ["time"]],
   "089af6e2e37c72f3": "CPU —",
   "7d016f97ae7303be": ["RAM ", ["memory"], " · ", ["used"], " / ", ["total"], " GB"],

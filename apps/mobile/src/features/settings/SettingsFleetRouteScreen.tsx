@@ -330,7 +330,9 @@ function FleetMainPage() {
                     ? computer.hosts.map((d) => fleet.readings.get(d.id)).find(Boolean)
                     : undefined;
                 const loadText = formatHostLoadText(reading, fleet.now, locale, m, false);
-                const rolesLine = fleet.unlocked ? roleSummary(computer, hosts, m) : undefined;
+                const rolesLine = fleet.unlocked
+                  ? roleSummary(computer, hosts, locale, m)
+                  : undefined;
                 const stateText = computerStateLabel(computer, m);
                 const canBlock = !computer.devices.every((d) => d.id === fleet.selfId || d.blocked);
                 return (

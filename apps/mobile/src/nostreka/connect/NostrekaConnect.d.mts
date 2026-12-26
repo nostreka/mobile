@@ -102,6 +102,7 @@ export interface FleetDeviceMeta {
   readonly computer?: string;
   readonly household?: boolean;
   readonly native?: boolean;
+  readonly system?: string;
   readonly browserAccess?: boolean;
 }
 
