@@ -101,6 +101,9 @@ export function StageMark({ task, size = 13 }: { task: BoardTask; size?: number 
   );
 }
 
+/** Why the home did not take an answer. */
+type Conflict = "changed" | "subtasks";
+
 /** What is true now and what comes next, with the person's answer when the task waits for one. */
 export function TaskState({
   task,
@@ -112,7 +115,7 @@ export function TaskState({
   const gt = useGT();
   const colors = useLandscapeColors();
   // Kept here, because the form leaves when the task turns out to be in another stage.
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
   const draftKey = answerDraftKey(task.project, task.ref);
   const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(draftKey).text);
   const stage = stageOf(task);
@@ -127,7 +130,7 @@ export function TaskState({
     <View style={{ gap: 10 }}>
       {conflict ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
-          {asks && task.children?.open
+          {conflict === "subtasks"
             ? gt`The task still has open subtasks.`
             : gt`The task changed in the meantime. This is how it stands now.`}
         </Text>
@@ -239,7 +242,7 @@ function TaskAnswer({
 }: {
   task: BoardTask;
   accepts: boolean;
-  onConflict: (conflict: boolean) => void;
+  onConflict: (conflict: Conflict | null) => void;
   onAnswered: ((task: BoardTask) => void) | undefined;
 }) {
   const gt = useGT();
@@ -257,7 +260,7 @@ function TaskAnswer({
     if (sending) return;
     setSending(action);
     setLost(null);
-    onConflict(false);
+    onConflict(null);
     const params = {
       project,
       ref,
@@ -276,18 +279,22 @@ function TaskAnswer({
       onAnswered?.(answer);
       return;
     }
-    if (answer === "conflict") onConflict(true);
+    if (answer === "conflict") onConflict("changed");
     else setLost({ asked });
     // The home may have taken an answer whose reply got lost, or another device changed the task.
     const detail = await readTask(project, ref).catch(() => null);
     const task = boardTaskOf(detail, project, ref);
     if (!task) return;
     rememberTasks([task]);
-    if (answer !== "unconfirmed") return;
+    if (answer === "conflict") {
+      if (action === "accept" && task.asked === asked && task.children?.open)
+        onConflict("subtasks");
+      return;
+    }
     if (action === "accept" ? isClosed(task) : hasAnswer(task, text)) onAnswered?.(task);
     else if (task.asked !== asked) {
       setLost(null);
-      onConflict(true);
+      onConflict("changed");
     }
   };
   const label = accepts ? gt`What still needs to change?` : gt`Your answer`;

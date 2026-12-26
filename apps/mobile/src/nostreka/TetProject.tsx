@@ -484,14 +484,14 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
                 )}
               </>
             ) : null}
-            {data.body ? (
+            {(task?.body ?? data.body) ? (
               <>
                 {task ? (
                   <Heading>{gt({
                     context: "the text that describes a task",
                   })`Description`}</Heading>
                 ) : null}
-                <TetMarkdown text={data.body} spaceId={spaceId} />
+                <TetMarkdown text={task?.body ?? data.body} spaceId={spaceId} />
               </>
             ) : null}
             {data.comments?.length ? (
