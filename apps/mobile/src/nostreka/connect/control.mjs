@@ -490,7 +490,7 @@ export async function attachControl(
           const now = performance.now();
           if (!link.accepted || !channel.active || now < nextUse) return;
           send({ type: "use", channel: link.id });
-          onuse?.();
+          if (!waiting) onuse?.();
           nextUse = now + useInterval;
         };
       }

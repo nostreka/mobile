@@ -609,6 +609,7 @@ export class NostrekaConnectSession {
     this.#clearReconnectTimer();
     if (this.#pendingClient) await this.cancelPairing();
     const generation = ++this.#generation;
+    this.#lastUsed = 0;
     this.#teardownLiveState();
 
     const client = await this.#connectFactory.begin(

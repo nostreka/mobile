@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,11 +15,12 @@ import { useConnectSession } from "../../nostreka/useConnectSession";
 
 export function WelcomeRouteScreen() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const dark = useControlTheme().colorScheme === "dark";
-  const { phase } = useConnectSession();
+  const { phase, lastError } = useConnectSession();
   const paired = useAtomValue(
     environmentCatalog.catalogValueAtom,
     (catalog) => catalog.entries.size > 0,
@@ -71,7 +72,11 @@ export function WelcomeRouteScreen() {
         <Text
           className="mt-3 max-w-[280px] text-center text-base leading-6"
           style={{ color: dark ? "#bed3ff" : "#5c697d" }}
-        >{gt`Sign in once to connect to all your computers.`}</Text>
+        >
+          {phase === "revoked" && lastError
+            ? m(lastError)
+            : gt`Sign in once to connect to all your computers.`}
+        </Text>
         <Pressable
           accessibilityRole="button"
           className="mt-10 min-h-[54px] w-full items-center justify-center rounded-full px-5 py-3 active:opacity-75"
