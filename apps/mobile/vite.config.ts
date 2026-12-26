@@ -64,6 +64,9 @@ const babel: {
 } = require("@babel/core");
 const babelConfig = require("./babel.config.js")({ cache: () => {} });
 const testPlatform = process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
+// The compiler suite takes as long as all other unit tests together. Run both locally.
+const unitShard = process.env.MOBILE_UNIT_SHARD;
+const compiler = ["src/reactCompilerCoverage.test.ts"];
 
 export default defineConfig({
   resolve: {
@@ -78,8 +81,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          include: ["**/*.test.{ts,tsx,mjs}"],
-          exclude: ["**/node_modules/**", ...reactTests],
+          include: unitShard === "compiler" ? compiler : ["**/*.test.{ts,tsx,mjs}"],
+          exclude: ["**/node_modules/**", ...reactTests, ...(unitShard === "unit" ? compiler : [])],
           setupFiles: [
             "./src/i18n/testing.ts",
             "../../packages/shared/src/testing/longTempDir.ts",

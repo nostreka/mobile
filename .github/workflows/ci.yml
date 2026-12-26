@@ -52,9 +52,13 @@ jobs:
         run: vp run --filter @t3tools/contracts --filter @t3tools/shared --filter @t3tools/client-runtime test
 
   test-mobile-unit:
-    name: Test mobile (unit)
+    name: Test mobile (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, compiler]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,8 +70,10 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
         with:
           save-pnpm-store: "false"
-      - name: Run mobile unit tests
+      - name: Run mobile ${{ matrix.suite }} tests
         working-directory: apps/mobile
+        env:
+          MOBILE_UNIT_SHARD: ${{ matrix.suite }}
         run: vp test run --project unit
 
   test-mobile-react:
