@@ -110,8 +110,9 @@ export function useProLocations(
   };
 }
 
+// The permission depends only on `sourceLocationId` being there. An empty ID throws as the app loads.
 const PREPARE_LOCATION_PERMISSION_INPUT = {
-  change: { type: "prepare", sourceLocationId: LocationId.make("") },
+  change: { type: "prepare", sourceLocationId: LocationId.make("any") },
 } as const;
 
 export function ProTools({
