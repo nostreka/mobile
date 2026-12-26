@@ -31,7 +31,7 @@ export class DeviceError extends Schema.TaggedError<DeviceError>()("DeviceError"
 }) {}
 
 export const APP_ID = "com.nostreka.ai.dev";
-export const SCHEME = "t3code-dev";
+export const SCHEME = "nostreka-dev";
 
 export interface ProbeState {
   readonly route: {

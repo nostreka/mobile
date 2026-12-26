@@ -4853,7 +4853,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 : { index, viewPosition: 0.2, animated: false },
             );
     void Promise.resolve(positioning).then(() => {
-      if (cancelled || listRef.current !== list) return;
+      // The ref can hold a new handle to the same list by now, since React recreates it when the
+      // ref callback changes. Missing the landing would hide the feed until the fallback.
+      if (cancelled || !listRef.current) return;
       if (openPlace) {
         setOpenPlace(null);
         // The row is gone or folded away; the thread opens as it would without a place.
