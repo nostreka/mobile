@@ -516,6 +516,7 @@ describe("NostrekaTetClient", () => {
     expect(storage.value).toEqual({
       version: 1,
       threads: [{ environmentId: HOME, threadId: "tet-thread" }],
+      threadSpaces: { home: "athena", spaces: [{ id: "personal" }], assignments: [] },
       helpers: [],
       private: [],
       isolated: [],
@@ -710,6 +711,7 @@ describe("NostrekaTetClient", () => {
     expect(storage.value).toEqual({
       version: 1,
       threads: [],
+      threadSpaces: { home: "athena", spaces: [], assignments: [] },
       helpers: [],
       private: [],
       isolated: [],
@@ -1042,7 +1044,13 @@ describe("NostrekaTetClient", () => {
             { id: "open", kind: "space" },
             { id: "archived", kind: "space", archived: true },
             { id: "sealed", kind: "space", seesOthers: false, visibleToOthers: false },
-            { id: "hidden", kind: "space", seesOthers: true, visibleToOthers: false },
+            {
+              id: "hidden",
+              name: "Home projects",
+              kind: "space",
+              seesOthers: true,
+              visibleToOthers: false,
+            },
             { id: "put away", kind: "space", seesOthers: false, archived: true },
           ],
           assignments: spaceId ? [{ ref: thread, spaceId }] : [],
@@ -1094,7 +1102,29 @@ describe("NostrekaTetClient", () => {
         await fork;
         expect(client.messageRules(other)).toBe("open");
         // Before the home answers again, after a restart and after a new sign-in.
-        expect((await start()).messageRules(thread)).toBe("open");
+        const boot = makeSession({ phase: "idle" });
+        const restarted = await start(boot);
+        expect(restarted.getSnapshot().threadSpaces).toBeNull();
+        boot.emit({ phase: "offline", tetGrant: { ...TET_GRANT, online: false } });
+        expect(restarted.messageRules(thread)).toBe("open");
+        expect(restarted.messageRules(other, space)).toBe("waiting");
+        expect(restarted.getSnapshot()).toMatchObject({
+          catalog: null,
+          privateThreads: [],
+          threadSpaces: {
+            spaces: expect.arrayContaining([
+              expect.objectContaining({ id: "hidden", name: "Home projects" }),
+              expect.objectContaining({ id: "put away", archived: true }),
+            ]),
+            assignments: [
+              { ref: thread, spaceId: space },
+              { ref: other, spaceId: space },
+            ],
+          },
+        });
+        boot.emit({ phase: "connected", tetGrant: null });
+        expect(restarted.getSnapshot().threadSpaces).toBeNull();
+        expect((await start()).getSnapshot().threadSpaces).toBeNull();
         session.emit({ phase: "signed-out", tetGrant: null });
         expect(client.messageRules(thread)).toBe("refused");
         await expect(client.reserveBeside(thread)).rejects.toThrow("Access ended.");
@@ -1246,6 +1276,7 @@ describe("NostrekaTetClient", () => {
       load.resolve();
       await client.threadsLoaded();
       await hear();
+      expect(client.getSnapshot().threadSpaces).toBeNull();
       // The new home has not said where anything is, so what the first one said stands.
       expect(storage.value).toMatchObject({ closed: { athena: [thread] } });
       expect(storage.value).not.toMatchObject({ closed: { other: expect.anything() } });
@@ -1563,11 +1594,11 @@ describe("NostrekaTetClient", () => {
     expect(await refused).toBe("refused");
     olderRead.answer(200, catalog);
     await older;
-    expect(client.getSnapshot().unplacedThreads).toEqual([thread]);
+    expect(client.getSnapshot().privateThreads).toEqual([thread]);
     const newerRead = await tet.next();
     const placed = new Promise<void>((resolve) => {
       const stop = client.subscribe(() => {
-        if (client.getSnapshot().unplacedThreads.length) return;
+        if (client.getSnapshot().privateThreads.length) return;
         stop();
         resolve();
       });

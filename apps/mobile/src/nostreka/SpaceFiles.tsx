@@ -173,10 +173,10 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { projectsOf } = useThreadSpaces();
+  const { projectsOf, findSpace } = useThreadSpaces();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
   const childProjects = path ? [] : projectsOf(spaceId);
-  const spaceName = displaySpaceName(space, gt) ?? gt`Files`;
+  const spaceName = displaySpaceName(findSpace(spaceId), gt) ?? gt`Files`;
   const read = useCallback(
     async (signal: AbortSignal) =>
       (await openSpaceFiles(spaceId, signal)).call<SpaceListing>("list", { path }, signal),

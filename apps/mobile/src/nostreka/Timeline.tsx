@@ -122,6 +122,8 @@ function TetButton({ onPress }: { onPress: () => void }) {
 }
 
 const FILTER_MAX_SCALE = 1.25;
+// The title's line must fit the landscape's fixed height.
+const TITLE_MAX_SCALE = 2;
 
 function SpaceLink({
   icon,
@@ -242,9 +244,10 @@ export function Timeline({
         : undefined;
   const listSpaces = search === null ? spaceIds : searchSpaces;
   const inSpaces = listSpaces.length
-    ? available.filter((thread) =>
-        listSpaces.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
-      )
+    ? available.filter((thread) => {
+        const space = spaceOf(thread.environmentId, thread.id);
+        return space && listSpaces.includes(space.id);
+      })
     : available;
   const tet = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const list = timeline(
@@ -266,7 +269,9 @@ export function Timeline({
     running: gt({ context: "thread row state" })`Working`,
     questions: gt`Questions`,
   };
-  const filterScale = Math.min(useWindowDimensions().fontScale, FILTER_MAX_SCALE);
+  const { fontScale } = useWindowDimensions();
+  const filterScale = Math.min(fontScale, FILTER_MAX_SCALE);
+  const titleScale = Math.min(fontScale, TITLE_MAX_SCALE);
   const drafted = useDraftedThreads();
   const newTask = useActiveNewTask();
   const rowKey = useSidebarRowThreadKey(selectedThreadKey);
@@ -471,13 +476,18 @@ export function Timeline({
           scroll={scroll}
           title={
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.4}
+              // Scaled in style: with a scaled line height, Android shrinks the title until it is unreadable.
+              allowFontScaling={false}
               style={[
                 brandHeading,
                 {
                   color: colors.night ? colors.text : "#102448",
-                  fontSize: 34,
-                  lineHeight: 39,
-                  letterSpacing: -1.77,
+                  fontSize: 34 * titleScale,
+                  lineHeight: 39 * titleScale,
+                  letterSpacing: -1.77 * titleScale,
                 },
               ]}
             >{gt`Threads`}</Text>
