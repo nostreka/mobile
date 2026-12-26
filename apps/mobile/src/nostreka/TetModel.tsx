@@ -110,7 +110,7 @@ export function TetModelScreen() {
           ) : null}
           {settings.providers.length === 0 ? (
             <Text style={{ color: colors.text }}>
-              {gt`Sign in to Codex or Claude Code on Tet’s host.`}
+              {gt`Sign in to Codex, Claude Code or Antigravity on Tet’s host.`}
             </Text>
           ) : !settings.available ? (
             <Text style={{ color: colors.danger }}>
