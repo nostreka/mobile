@@ -127,6 +127,17 @@ const isBackgroundCommand = Schema.is(BackgroundCommandInput);
 const isCommandCheck = (input: unknown) => isBackgroundCommand(input) && input.action === "inspect";
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
 const isLinkRequestAnswer = Schema.is(PeerLinkRequestAnswerInput);
+const isPrepareBySourceLocationId = (input: unknown): boolean => {
+  if (typeof input !== "object" || input === null || !("change" in input)) return false;
+  const change = (input as { readonly change: unknown }).change;
+  return (
+    typeof change === "object" &&
+    change !== null &&
+    "type" in change &&
+    change.type === "prepare" &&
+    "sourceLocationId" in change
+  );
+};
 
 export function clientRpcRequiredScopes(
   method: string,
@@ -165,11 +176,15 @@ export function clientRpcRequiredScopes(
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
   }
   // Seszat-only writes stay out of the table above, which must match this server's methods.
-  if (
-    method === WS_METHODS.conversationLocationsChange ||
-    method === WS_METHODS.conversationLocationsRetry
-  ) {
-    return [AuthFilesystemWriteScope];
+  // Re-preparing an expired working location (or retrying it) needs orchestration:operate;
+  // the server still enforces filesystem:write for every other target.
+  if (method === WS_METHODS.conversationLocationsChange) {
+    return isPrepareBySourceLocationId(input)
+      ? [AuthOrchestrationOperateScope]
+      : [AuthFilesystemWriteScope];
+  }
+  if (method === WS_METHODS.conversationLocationsRetry) {
+    return [AuthOrchestrationOperateScope];
   }
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {

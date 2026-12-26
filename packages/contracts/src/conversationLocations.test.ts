@@ -3,7 +3,7 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
-import { AuthFilesystemWriteScope } from "./auth.ts";
+import { AuthFilesystemWriteScope, AuthOrchestrationOperateScope } from "./auth.ts";
 import { clientRpcRequiredScopes } from "./clientRpcPermissions.ts";
 import { WS_METHODS, WsSeszatRpcGroup } from "./rpc.ts";
 
@@ -181,12 +181,27 @@ describe("Seszat conversation location wire", () => {
     expect(successValue(decodeRangeDiffExit, RANGE_DIFF)).toEqual(RANGE_DIFF);
   });
 
-  it("asks for filesystem:write before changing or retrying a location", () => {
-    for (const method of [
-      WS_METHODS.conversationLocationsChange,
-      WS_METHODS.conversationLocationsRetry,
-    ]) {
-      expect(clientRpcRequiredScopes(method, undefined)).toEqual([AuthFilesystemWriteScope]);
-    }
+  it("requires orchestration:operate for prepare by sourceLocationId and retry, and filesystem:write otherwise", () => {
+    expect(clientRpcRequiredScopes(WS_METHODS.conversationLocationsChange, undefined)).toEqual([
+      AuthFilesystemWriteScope,
+    ]);
+    expect(
+      clientRpcRequiredScopes(WS_METHODS.conversationLocationsChange, {
+        change: { type: "attach", source: { type: "path", cwd: "/tmp/repo" }, role: "working" },
+      }),
+    ).toEqual([AuthFilesystemWriteScope]);
+    expect(
+      clientRpcRequiredScopes(WS_METHODS.conversationLocationsChange, {
+        change: { type: "prepare", source: { type: "path", cwd: "/tmp/repo" } },
+      }),
+    ).toEqual([AuthFilesystemWriteScope]);
+    expect(
+      clientRpcRequiredScopes(WS_METHODS.conversationLocationsChange, {
+        change: { type: "prepare", sourceLocationId: "loc-1" },
+      }),
+    ).toEqual([AuthOrchestrationOperateScope]);
+    expect(clientRpcRequiredScopes(WS_METHODS.conversationLocationsRetry, undefined)).toEqual([
+      AuthOrchestrationOperateScope,
+    ]);
   });
 });
