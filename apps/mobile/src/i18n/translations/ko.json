@@ -11914,6 +11914,7 @@
   "b0a84951c01210f9": "에이전트 실행",
   "01558d1591d4422d": "Tet용 도구",
   "efc6b6addcbefcf3": "Space 파일 저장",
+  "5ba6bf71d401acdc": ["마지막 활동: ", ["when"]],
   "630afa14cf461c4a": ["오래된 측정값 · ", ["time"]],
   "089af6e2e37c72f3": "CPU —",
   "7d016f97ae7303be": ["RAM ", ["memory"], " · ", ["used"], " / ", ["total"], " GB"],

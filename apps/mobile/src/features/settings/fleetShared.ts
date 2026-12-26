@@ -32,6 +32,8 @@ export interface FleetComputerGroup {
   readonly hasSidebar: boolean;
   readonly name: string;
   readonly isUnknown: boolean;
+  readonly system: string | undefined;
+  readonly lastActive: number;
   readonly services: ReadonlySet<string>;
   readonly pins: ReadonlyArray<FleetHostPin>;
   readonly online: boolean;
@@ -79,8 +81,9 @@ export function formatRelativeDay(
     const minutes = Math.max(1, Math.floor(diff / 60_000));
     return m(msg`${{ minutes }}m ago`);
   }
-  if (diff < 86_400_000) return m(msg("today"));
-  if (diff < 2 * 86_400_000) return m(msg("yesterday"));
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (timestamp >= midnight) return m(msg("today"));
+  if (timestamp >= new Date(midnight - 1).setHours(0, 0, 0, 0)) return m(msg("yesterday"));
   return new Date(timestamp).toLocaleDateString(locale);
 }
 
@@ -132,6 +135,8 @@ export function groupFleetDevices(
     const known = group.devices.map((d) => knownNames.get(d.id)).find(Boolean);
     const name = meta?.name ?? pin?.name ?? known ?? primary.id;
     const isUnknown = !meta?.name && !pin?.name && !known;
+    const system = group.browsers.map((d) => devicesMeta[d.id]?.system).find(Boolean);
+    const lastActive = Math.max(0, ...group.browsers.map((d) => d.lastUsed ?? 0));
     const services = new Set(
       group.hosts.flatMap((d) => hostMap.get(d.id)?.services ?? d.services ?? []),
     );
@@ -148,6 +153,8 @@ export function groupFleetDevices(
       primary,
       name,
       isUnknown,
+      system,
+      lastActive,
       services,
       pins,
       online,
@@ -184,11 +191,13 @@ export function findComputerGroup(
 export function roleSummary(
   computer: FleetComputerGroup,
   hosts: ReadonlyArray<FleetHostPin>,
+  locale: string,
   m: MessageResolver,
 ): string {
   const items: Array<string> = [];
   const hostMap = new Map(hosts.map((host) => [host.id, host] as const));
   if (computer.browsers.length > 0) items.push(m(msg("Nostreka browser")));
+  if (computer.system) items.push(computer.system);
   if (computer.services.has("host")) items.push(m(msg("Runs agents")));
   const isHome = computer.hosts.some((d) => hostMap.get(d.id)?.roles?.home === true);
   if (isHome) items.push(m(msg("Tet home")));
@@ -199,6 +208,10 @@ export function roleSummary(
   if (computer.services.has("storage")) items.push(m(msg("Stores Space files")));
   if (computer.household) items.push(m(msg("Shared with household")));
   if (computer.duplicateName && !computer.isUnknown) items.push(computer.primary.id.slice(0, 12));
+  if (computer.lastActive > 0 && !computer.online) {
+    const when = formatRelativeDay(computer.lastActive, locale, m);
+    items.push(m(msg`Last active ${{ when }}`));
+  }
   return items.join(" · ");
 }
 

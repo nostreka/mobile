@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@88956e8089677c2e0739a50b29b65651e7b36c86 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
+// The system of an installed browser comes from nostreka/nostreka@057797dc7eec9f87a271098dede0933403d191b9.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -279,6 +280,8 @@ function normalizeFleetDevices(rawDevices, hosts = [], { allowUnknownKind = fals
       if (validId(entry.computer)) devices[id].computer = entry.computer;
       if (entry.household === true) devices[id].household = true;
       if (entry.native === true) devices[id].native = true;
+      if (typeof entry.system === "string" && entry.system && entry.system.length <= 20)
+        devices[id].system = entry.system;
       if (typeof entry.browserAccess === "boolean") devices[id].browserAccess = entry.browserAccess;
     }
   }
@@ -1181,7 +1184,9 @@ export class Connect {
     requireValid(fleet === this.#fleet && !legacy, 409);
     // The person chose a change on what this computer showed. If another one has
     // since renamed or changed that, they need to see it first. New entries are fine.
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    // A system is no choice, so its first record is no change either.
+    const same = (a, b) =>
+      JSON.stringify({ ...a, system: undefined }) === JSON.stringify({ ...b, system: undefined });
     const shown = normalizeFleetDevices(vault.devices, vault.hosts, { allowUnknownKind: true });
     const changed =
       vault.hosts.some(
@@ -1493,6 +1498,7 @@ export class Connect {
     const current = vault.devices?.[id];
     if (current?.computer) meta.computer = current.computer;
     if (current?.native) meta.native = true;
+    if (current?.system) meta.system = current.system;
     if (current?.browserAccess !== undefined) meta.browserAccess = current.browserAccess;
     if ((entry.household ?? current?.household) === true) meta.household = true;
     if (meta.household && !current?.household && current?.browserAccess) meta.browserAccess = false;

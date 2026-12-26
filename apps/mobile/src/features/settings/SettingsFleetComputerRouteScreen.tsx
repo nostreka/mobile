@@ -126,7 +126,7 @@ export function SettingsFleetComputerRouteScreen({
       : undefined;
   const loadText = formatHostLoadText(reading, fleet.now, locale, m, true);
   const stateText = computerStateLabel(computer, m);
-  const rolesLine = fleet.unlocked ? roleSummary(computer, hosts, m) : null;
+  const rolesLine = fleet.unlocked ? roleSummary(computer, hosts, locale, m) : null;
   const waitingConfirmation = computer.someBlocked
     ? dirDevices.filter((d) => d.operator && !d.blocked && !d.online).map((d) => d.name)
     : [];

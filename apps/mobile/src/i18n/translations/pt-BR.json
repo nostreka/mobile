@@ -12634,6 +12634,7 @@
   "b0a84951c01210f9": "Executa agentes",
   "01558d1591d4422d": "Ferramentas para o Tet",
   "efc6b6addcbefcf3": "Armazena arquivos do Space",
+  "5ba6bf71d401acdc": ["Última atividade: ", ["when"]],
   "630afa14cf461c4a": ["Leitura desatualizada · ", ["time"]],
   "089af6e2e37c72f3": "CPU —",
   "7d016f97ae7303be": ["RAM ", ["memory"], " · ", ["used"], " / ", ["total"], " GB"],
