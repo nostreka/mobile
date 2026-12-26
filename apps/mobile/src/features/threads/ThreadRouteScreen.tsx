@@ -507,9 +507,8 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   const host = firstRouteParam(params?.environmentId);
   const thread = firstRouteParam(params?.threadId);
   useNotificationTargetRelease(host, thread);
-  if (!params?.draft && host && contacts === null) return <OpeningThreadLoadingScreen />;
   const tet = contacts && host && thread && isTetContactThreadIn(contacts, host, thread);
-  if (!params?.draft && host && (tet || state(host) === "expired")) {
+  if (!params?.draft && host && contacts && (tet || state(host) === "expired")) {
     return (
       <>
         <AppBar title={gt`Threads`} onBackToList={back} />
@@ -534,6 +533,9 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
           key={draftRouteIdentity(props.route.params.draft)}
           route={{ ...props.route, params: props.route.params.draft }}
         />
+      ) : host && contacts === null ? (
+        // This could be Tet's own thread, which the controller must not fetch.
+        <OpeningThreadLoadingScreen />
       ) : (
         <LiveThreadRouteController {...props} />
       )}
