@@ -117,6 +117,17 @@ export interface TetOpenHandoff extends TetHandoff {
 }
 
 /** The `catalog` fields the phone uses; Tet sends more. */
+/** An ongoing matter the person explicitly entrusted to Tet until they end it. */
+export interface TetEntrustedMatter {
+  readonly id: string;
+  readonly spaceId?: string;
+  readonly revision: number;
+  readonly status: "active" | "cancelled";
+  readonly title: string;
+  readonly scope: string;
+  readonly createdAt?: string;
+}
+
 export interface TetCatalog {
   /** Moves whose end Tet does not know yet. */
   readonly handoffs?: ReadonlyArray<TetOpenHandoff>;
@@ -154,6 +165,7 @@ export interface TetCatalog {
     }
   >;
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
+  readonly entrusted?: ReadonlyArray<TetEntrustedMatter>;
   /** Tasks that wait for the person. An older home leaves out the title of a hidden Space's task. */
   readonly decisions?: ReadonlyArray<{
     readonly spaceId: string;

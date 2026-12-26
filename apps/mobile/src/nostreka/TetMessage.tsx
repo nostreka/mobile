@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
@@ -15,6 +15,8 @@ import { SaveToSpace } from "./SaveToSpace";
 import { TetMarkdown } from "./TetMarkdown";
 import { TetAttachment } from "./TetAttachment";
 import { styles } from "./TetControls";
+import { endEntrustedMatter } from "./reminders";
+import { nostrekaTetClient as tet } from "./tetClient";
 import { noteName } from "./spaceFiles";
 import type {
   TetAnswer,
@@ -294,6 +296,92 @@ function ReviewIntegration({ id }: { id: string }) {
   );
 }
 
+function EntrustedMessageCard({
+  id,
+  text,
+  createdAt,
+  live,
+}: {
+  id: string;
+  text: string;
+  createdAt: string;
+  live: boolean;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const [busy, setBusy] = useState(false);
+  const [endedLocally, setEndedLocally] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const split = text.indexOf("\n");
+  const title = split < 0 ? text : text.slice(0, split);
+  const scope = split < 0 ? "" : text.slice(split + 1);
+  const loaded = catalog?.entrusted !== undefined;
+  const activeRow = catalog?.entrusted?.find((row) => row.id === id);
+  const ended = endedLocally || (loaded && !activeRow);
+  const end = async () => {
+    if (busy || !live) return;
+    const revision = activeRow?.revision;
+    const spaceId = activeRow?.spaceId;
+    setBusy(true);
+    setError(null);
+    try {
+      await endEntrustedMatter({ id, revision, spaceId });
+      setEndedLocally(true);
+    } catch {
+      setError(gt`Could not confirm the action. Try again.`);
+    }
+    setBusy(false);
+  };
+  return (
+    <SystemCard>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text
+          style={{
+            color: colors.muted,
+            fontSize: 12,
+            fontWeight: "600",
+            letterSpacing: 0.3,
+          }}
+        >
+          {gt`Entrusted matter`}
+        </Text>
+        <TetTime at={createdAt} />
+      </View>
+      <Text
+        selectable
+        style={{ color: colors.text, fontSize: 15, lineHeight: 22, fontWeight: "600" }}
+      >
+        {title}
+      </Text>
+      {scope ? (
+        <Text selectable style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>
+          {scope}
+        </Text>
+      ) : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>
+          {error}
+        </Text>
+      ) : null}
+      {ended ? (
+        <Text style={{ color: colors.muted, fontSize: 13 }}>{gt`Ended`}</Text>
+      ) : (
+        <View style={styles.buttons}>
+          <Button
+            tone="danger"
+            size="compact"
+            label={gt`Stop watching`}
+            disabled={!live || busy}
+            loading={busy}
+            onPress={() => void end()}
+          />
+        </View>
+      )}
+    </SystemCard>
+  );
+}
+
 function PeerBody({ text }: { text: string }) {
   const colors = useLandscapeColors();
   const {
@@ -397,6 +485,16 @@ export function TetMessage({
         </Text>
         <ReviewIntegration id={eventId.slice("integration-setup/".length)} />
       </SystemCard>
+    );
+  }
+  if (eventId.startsWith("entrusted/")) {
+    return (
+      <EntrustedMessageCard
+        id={eventId.slice("entrusted/".length)}
+        text={text}
+        createdAt={createdAt}
+        live={live}
+      />
     );
   }
   if (/^sent-(ask|answer):/.test(eventId)) {

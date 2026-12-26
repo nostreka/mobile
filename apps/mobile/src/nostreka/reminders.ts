@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
-import { nostrekaTetClient as tet, TetCallError } from "./tetClient";
+import { nostrekaTetClient as tet, TetCallError, type TetEntrustedMatter } from "./tetClient";
+
+export type { TetEntrustedMatter };
 
 export interface TetReminder {
   readonly id: string;
@@ -48,6 +50,7 @@ export interface TetReleaseWatch {
 interface TetWatches {
   readonly monitors: ReadonlyArray<TetMonitor>;
   readonly releases: ReadonlyArray<TetReleaseWatch>;
+  readonly entrusted?: ReadonlyArray<TetEntrustedMatter>;
 }
 
 /** Equal times mean no quiet hours. */
@@ -248,6 +251,27 @@ export async function changeWatch(
       const monitors = replace(state.watches.monitors, updated);
       setState({ ...state, watches: { ...state.watches, monitors } });
     }
+  } finally {
+    void loadReminders();
+  }
+}
+
+export async function endEntrustedMatter(matter: {
+  readonly id: string;
+  readonly revision?: number;
+  readonly spaceId?: string;
+}) {
+  const { id, revision, spaceId } = matter;
+  const started = generation;
+  try {
+    await tet.call<TetEntrustedMatter>("changeReminder", spaceId ?? "personal", {
+      id,
+      action: "cancel",
+      ...(revision !== undefined ? { revision } : {}),
+    });
+    if (started !== generation || !state.watches?.entrusted) return;
+    const entrusted = state.watches.entrusted.filter((row) => row.id !== id);
+    setState({ ...state, watches: { ...state.watches, entrusted } });
   } finally {
     void loadReminders();
   }
