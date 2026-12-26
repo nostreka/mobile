@@ -57,8 +57,8 @@ function settleWidth(next: number) {
   return (current: number) => (Math.abs(current - next) < 1 ? current : next);
 }
 
-const CONTROL_OVERLAY_OFFSET = CONTROL_HEIGHT + CONTROL_GAP - COMPOSER_CAPSULE_INSET;
-export const FLOATING_WORKING_CONTROL_COVERAGE = CONTROL_OVERLAY_OFFSET + CONTROL_GAP;
+const CONTROL_BOTTOM = CONTROL_GAP - COMPOSER_CAPSULE_INSET;
+export const FLOATING_WORKING_CONTROL_COVERAGE = CONTROL_BOTTOM + CONTROL_HEIGHT + CONTROL_GAP;
 
 export function FloatingWorkingControl(props: {
   readonly colorScheme: "light" | "dark";
@@ -314,8 +314,8 @@ export function FloatingWorkingControl(props: {
   return (
     <Animated.View
       pointerEvents="box-none"
-      className="absolute left-0 right-0 z-20 items-center"
-      style={[{ top: -CONTROL_OVERLAY_OFFSET }, liftStyle]}
+      className="absolute left-0 right-0 items-center"
+      style={[{ bottom: CONTROL_BOTTOM, height: CONTROL_HEIGHT }, liftStyle]}
       onLayout={(event) => setOverlayWidth(event.nativeEvent.layout.width)}
       entering={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_ENTERING}
       exiting={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_EXITING}
