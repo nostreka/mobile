@@ -229,7 +229,7 @@ function HandOver({ task: { project, ref, uid, title, together } }: { task: Boar
     <View style={{ gap: 8, alignItems: "flex-start" }}>
       <Text style={{ color: colors.muted, lineHeight: 20 }}>
         {active
-          ? gt`The conversation that asked gets this if it is still open.`
+          ? gt`Your answer is on the task. Go on in the conversation that asked, or hand it to an agent.`
           : gt`An agent takes this up when you hand it over.`}
       </Text>
       <Button tone="primary" label={gt`Hand to an agent`} onPress={start} />

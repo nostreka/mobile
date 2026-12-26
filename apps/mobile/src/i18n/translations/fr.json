@@ -15611,7 +15611,7 @@
   "6b274b2b04b9df1e": "La tâche a changé entre-temps. Voici où elle en est.",
   "7ecae58f46c56e54": ["Occupe-toi de la tâche ", ["task"]],
   "f7564005c93f8bbe": "Le gardien va s’en occuper dans un instant.",
-  "acec5709e8075a95": "La réponse sera envoyée à la conversation où la question a été posée si elle est encore ouverte.",
+  "483f5eb1869fb44a": "Votre réponse figure dans la tâche. Poursuivez dans la conversation où la question a été posée ou confiez la tâche à un agent.",
   "d7f323a8fa83e873": "Un agent s’en occupera quand vous le lui confierez.",
   "41bbb8460e92e71e": "Confier à un agent",
   "e5a5d10245844ec4": "Que faut-il encore changer ?",
