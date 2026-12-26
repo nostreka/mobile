@@ -67,6 +67,7 @@ export type DeviceTouch = "down" | "move" | "up";
 /**
  * One device on screen. A screenshot is taken when it opens, after input settles and on refresh,
  * never on a timer: each is a full-size PNG that the relay has to carry.
+ * `platform` picks the hub and its input format, so an Android device on a Simlock host is "ios".
  */
 export function openConnectDevice(
   router: Pick<typeof nostrekaHostRouter, "openMedia" | "deviceScreenshot">,
@@ -208,8 +209,7 @@ export function openConnectDevice(
     },
     button(button: "home" | "back" | "recents") {
       if (!ios) return send(JSON.stringify({ type: button }));
-      if (button === "back") return;
-      send(iosPacket(IOS_BUTTON, { button: button === "home" ? "home" : "app_switcher" }));
+      send(iosPacket(IOS_BUTTON, { button: button === "recents" ? "app_switcher" : button }));
     },
     /** False when the device's keyboard cannot type this text; nothing is sent then. */
     text(text: string) {
