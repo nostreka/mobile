@@ -33,6 +33,8 @@ export interface BoardTask {
   readonly text?: string;
   readonly next?: string;
   readonly at?: string;
+  /** Names the question or the result that waits for the person. An older home sends none. */
+  readonly asked?: string;
   readonly priority?: TaskPriority | null;
   readonly watch?: boolean;
   readonly deep?: boolean;
