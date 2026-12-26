@@ -269,7 +269,9 @@ export function Timeline({
     running: gt({ context: "thread row state" })`Working`,
     questions: gt`Questions`,
   };
-  const filterScale = Math.min(useWindowDimensions().fontScale, FILTER_MAX_SCALE);
+  const { fontScale } = useWindowDimensions();
+  const filterScale = Math.min(fontScale, FILTER_MAX_SCALE);
+  const titleScale = Math.min(fontScale, TITLE_MAX_SCALE);
   const drafted = useDraftedThreads();
   const newTask = useActiveNewTask();
   const rowKey = useSidebarRowThreadKey(selectedThreadKey);
@@ -476,14 +478,16 @@ export function Timeline({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              maxFontSizeMultiplier={TITLE_MAX_SCALE}
+              minimumFontScale={0.4}
+              // Scaled in style: with a scaled line height, Android shrinks the title until it is unreadable.
+              allowFontScaling={false}
               style={[
                 brandHeading,
                 {
                   color: colors.night ? colors.text : "#102448",
-                  fontSize: 34,
-                  lineHeight: 39,
-                  letterSpacing: -1.77,
+                  fontSize: 34 * titleScale,
+                  lineHeight: 39 * titleScale,
+                  letterSpacing: -1.77 * titleScale,
                 },
               ]}
             >{gt`Threads`}</Text>
