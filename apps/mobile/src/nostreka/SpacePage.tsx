@@ -530,7 +530,9 @@ function CaretakerSection({
     { value: "act", label: gt({ context: "caretaker mode" })`Gets on with it` },
   ];
   const descriptions: Record<CaretakerMode, string> = {
-    off: gt`Nothing starts by itself. You hand tasks to agents.`,
+    off: state.reviews
+      ? gt`Only the reviews below run by themselves. You hand tasks to agents.`
+      : gt`Nothing starts by itself. You hand tasks to agents.`,
     care: gt`Finishes what was started, checks what looks done, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.`,
     act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back.`,
   };
