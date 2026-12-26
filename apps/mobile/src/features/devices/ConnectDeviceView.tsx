@@ -48,6 +48,7 @@ function OpenConnectDevice({ baseUrl, preview, streamRef, onInputConnected }: Co
   const m = useMessages();
   const insets = useSafeAreaInsets();
   const { hostId, deviceId, platform } = preview.session;
+  const protocol = preview.serveSimOnly ? "ios" : platform;
   const device = useRef<ReturnType<typeof openConnectDevice> | null>(null);
   const [state, setState] = useState(CONNECT_DEVICE_IDLE);
   const [area, setArea] = useState<{ width: number; height: number } | null>(null);
@@ -59,7 +60,7 @@ function OpenConnectDevice({ baseUrl, preview, streamRef, onInputConnected }: Co
     const opened = openConnectDevice(
       nostrekaHostRouter,
       baseUrl,
-      { hostId, deviceId, platform },
+      { hostId, deviceId, platform: protocol },
       (next) => {
         setState(next);
         if (connected === (next.input === true)) return;
@@ -73,7 +74,7 @@ function OpenConnectDevice({ baseUrl, preview, streamRef, onInputConnected }: Co
       opened.close();
       reportInput(false);
     };
-  }, [baseUrl, hostId, deviceId, platform]);
+  }, [baseUrl, hostId, deviceId, protocol]);
   useImperativeHandle(streamRef, () => ({
     home: () => device.current?.button("home"),
     back: () => device.current?.button("back"),
