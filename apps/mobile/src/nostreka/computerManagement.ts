@@ -89,7 +89,9 @@ export type ComputerSettings = Defaults & {
   mcpGatewayEnabled?: boolean;
   usageLimitSources: Record<string, Source>;
   storageCleanup: Retention;
-  managedStorage?: Required<ManagedLimits> & { managedRetention: Required<ManagedRetention> };
+  managedStorage?: Required<ManagedLimits> & {
+    managedRetention: Required<Omit<ManagedRetention, "discardLocalChanges" | "scratchHours">>;
+  };
   worktreeRules: { custom: boolean; removesUntracked: boolean };
 };
 type Patch = Partial<Defaults> & {
@@ -191,6 +193,7 @@ type Methods = {
   "mcpGateway.signOut": [{ server: string }, void];
   "server.getStorageCleanupReport": [undefined, StorageCleanupReport | null];
   "server.getDatabaseStorage": [undefined, DatabaseStorageStatus | null];
+  cancelStoragePreview: [{ includeManagedStorage: boolean }, boolean];
   "server.previewStorageCleanup": [
     { storageCleanup: Retention } | { storageCleanup: ManagedLimits; includeManagedStorage: true },
     StoragePreview,

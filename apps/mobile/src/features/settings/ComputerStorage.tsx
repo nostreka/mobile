@@ -135,7 +135,15 @@ export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
 }
 
 type Limits = NonNullable<ComputerSettings["managedStorage"]>;
-type LimitField = "managedBudgetGiB" | "setupReserveGiB" | keyof Limits["managedRetention"];
+type LimitField =
+  | "managedBudgetGiB"
+  | "setupReserveGiB"
+  | Exclude<keyof Limits["managedRetention"], "discardLocalChanges">;
+
+function cancelPreview(panel: ComputerManagement, includeManagedStorage: boolean) {
+  if (panel.supports("cancelStoragePreview"))
+    void panel.request("cancelStoragePreview", { includeManagedStorage }).catch(() => {});
+}
 
 function AgentStorage({
   panel,
@@ -150,6 +158,7 @@ function AgentStorage({
   const { busy, run } = useComputerAction(panel, reload);
   const [expanded, expand] = useState(false);
   const [draft, edit] = useState<Partial<Record<LimitField, string>>>({});
+  const [discard, setDiscard] = useState<boolean>();
   const [pending, preview] = useState<ManagedLimits>();
   const result = useComputerRead(
     pending ? panel : undefined,
@@ -164,7 +173,7 @@ function AgentStorage({
     },
     JSON.stringify(pending),
   );
-  const fields: ReadonlyArray<[LimitField, string]> = [
+  const fields: Array<[LimitField, string]> = [
     ["managedBudgetGiB", gt`Idle worktree budget (GiB)`],
     ["setupReserveGiB", gt`Reserve per setup (GiB)`],
     ["childTempMinutes", gt`Subagent temporary files (min)`],
@@ -176,12 +185,27 @@ function AgentStorage({
   ];
   const values = { ...saved, ...saved.managedRetention };
   const patch: ManagedLimits = {};
+  if (values.scratchHours !== undefined)
+    fields.push(["scratchHours", gt`Idle scratch folders (h)`]);
+  if (
+    values.discardLocalChanges !== undefined &&
+    discard !== undefined &&
+    discard !== values.discardLocalChanges
+  )
+    Object.assign(patch, { managedRetention: { discardLocalChanges: discard } });
   let error = "";
   for (const [key, label] of fields) {
     const text = draft[key];
     if (text === undefined) continue;
     if (text === "" && key === "managedBudgetGiB") {
       if (saved.managedBudgetGiB !== null) Object.assign(patch, { managedBudgetGiB: null });
+      continue;
+    }
+    if (text === "" && key === "scratchHours") {
+      if (values.scratchHours !== null)
+        Object.assign(patch, {
+          managedRetention: { ...patch.managedRetention, scratchHours: null },
+        });
       continue;
     }
     const gib = key === "managedBudgetGiB" || key === "setupReserveGiB";
@@ -204,10 +228,16 @@ function AgentStorage({
   const field = ([key, label]: [LimitField, string]) => (
     <Field
       key={key}
-      label={label}
+      label={
+        key === "scratchHours"
+          ? label +
+            "\n" +
+            gt`The whole folder is permanently deleted, but messages, attachments and files of pinned or running threads stay.`
+          : label
+      }
       style={{ minHeight: 44 }}
       keyboardType="number-pad"
-      placeholder={key === "managedBudgetGiB" ? gt`No limit` : undefined}
+      placeholder={key === "managedBudgetGiB" || key === "scratchHours" ? gt`No limit` : undefined}
       editable={!busy}
       value={draft[key] ?? String(values[key] ?? "")}
       onChangeText={(text) => {
@@ -230,7 +260,25 @@ function AgentStorage({
           label={expanded ? gt`Show less` : gt`Retention`}
           onPress={() => expand(!expanded)}
         />
-        {expanded ? fields.slice(2).map(field) : null}
+        {expanded
+          ? fields
+              .slice(2)
+              .filter(([key]) => key !== "scratchHours")
+              .map(field)
+          : null}
+        {expanded && values.discardLocalChanges !== undefined ? (
+          <SettingsSwitchRow
+            label={gt`Discard local changes at expiry`}
+            subtitle={gt`Local edits, untracked and ignored files and commits on no branch are lost for good, but branches and files of pinned or running threads stay.`}
+            value={discard ?? values.discardLocalChanges}
+            disabled={busy}
+            onValueChange={(value) => {
+              setDiscard(value);
+              preview(undefined);
+            }}
+          />
+        ) : null}
+        {expanded ? fields.filter(([key]) => key === "scratchHours").map(field) : null}
         <Action
           label={gt`Preview agent storage`}
           disabled={!!error || busy}
@@ -254,7 +302,18 @@ function AgentStorage({
           />
         ) : null}
       </SettingsSection>
-      {pending && !report ? <Waiting {...result} /> : null}
+      {pending && !report ? (
+        <>
+          <Waiting {...result} />
+          <Action
+            label={gt`Cancel`}
+            onPress={() => {
+              preview(undefined);
+              cancelPreview(panel, true);
+            }}
+          />
+        </>
+      ) : null}
       {report ? (
         <SettingsSection
           title={gt`Preview`}
@@ -286,6 +345,37 @@ function AgentStorage({
           ) : (
             <ListRowLayout label={gt`Reserved space`} detail={formatBytes(0)} />
           )}
+        </SettingsSection>
+      ) : null}
+      {report?.removals ? (
+        <SettingsSection title={gt`Would remove` + " · " + report.removals.length}>
+          {report.removals.map((entry) => {
+            const size = entry.bytes === null ? gt`Unknown` : formatBytes(entry.bytes);
+            return (
+              <ListRowLayout
+                key={entry.kind + entry.path}
+                label={
+                  entry.kind === "worktree"
+                    ? gt`Worktree`
+                    : entry.kind === "scratch"
+                      ? gt`Scratch folder`
+                      : gt`Builds and dependencies`
+                }
+                description={[
+                  entry.path,
+                  entry.threads.map((thread) => thread.title || thread.threadId).join(", "),
+                  entry.reason,
+                  entry.inactiveSince &&
+                    gt`Idle since ${{ date: new Date(entry.inactiveSince).toLocaleString() }}`,
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+                detail={
+                  entry.bytes === null || entry.bytesComplete ? size : gt`at least ${{ size }}`
+                }
+              />
+            );
+          })}
         </SettingsSection>
       ) : null}
       {report?.largest.length ? (
@@ -329,11 +419,11 @@ function Cleanup({
   const { storageCleanup: saved, worktreeRules } = settings;
   const [draft, edit] = useState<Partial<Record<keyof Retention, string>>>({});
   const canPreview = panel.supports("server.previewStorageCleanup");
-  const [checked, check] = useState(saved);
+  const [checked, check] = useState<Retention | undefined>(saved);
   const [pending, preview] = useState(false);
   const result = useComputerRead(
-    canPreview ? panel : undefined,
-    () => panel.request("server.previewStorageCleanup", { storageCleanup: checked }),
+    canPreview && checked ? panel : undefined,
+    () => panel.request("server.previewStorageCleanup", { storageCleanup: checked ?? saved }),
     JSON.stringify(checked),
   );
   const categories = storagePreviewRows(gt, result.data?.categories ?? []);
@@ -398,7 +488,7 @@ function Cleanup({
             <ListRowLayout key={kind} label={label} detail={used} />
           ))}
         </SettingsSection>
-      ) : canPreview && !pending && !result.data ? (
+      ) : canPreview && checked && !pending && !result.data ? (
         <Waiting {...result} />
       ) : null}
       <SettingsSection
@@ -458,7 +548,17 @@ function Cleanup({
             <Action label={gt`Cancel`} disabled={busy} onPress={() => preview(false)} />
           </SettingsSection>
         ) : (
-          <Waiting {...result} />
+          <>
+            <Waiting {...result} />
+            <Action
+              label={gt`Cancel`}
+              onPress={() => {
+                preview(false);
+                check(undefined);
+                cancelPreview(panel, false);
+              }}
+            />
+          </>
         )
       ) : null}
     </>
