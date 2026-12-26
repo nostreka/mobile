@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@0846928c052e02b49812619ce3c0b640d7689418 (remote_tabs/static/question.js).
+// Vendored from nostreka/remote-tabs@1625ef3d92391c755b045cfc051116ed36557a4a (remote_tabs/static/question.js).
 // Mobile adaptation: the texts come from the app in its language, and the note about a blocked window is left out.
 // The page stands still until somebody answers its alert, confirm, prompt or
 // leave question. Watchers see the same card without the buttons.
@@ -66,4 +66,19 @@ card.onkeydown = (e) => {
   else if (e.key === "Enter" && e.target === text) answer(true);
   else return;
   e.preventDefault();
+};
+
+// A restart of Browser brought the page back without everything it held.
+const lost = $("lost");
+let missing;
+export function showLost(what) {
+  if (!what || what.since === missing) return;
+  missing = what.since;
+  const gone = { text: label("lostText"), private: label("lostPrivate") };
+  lost.querySelector("p").textContent = gone[what.what] ?? label("lostPage");
+  $("noted").textContent = label("ok");
+  lost.hidden = false;
+}
+$("noted").onclick = () => {
+  lost.hidden = true;
 };
