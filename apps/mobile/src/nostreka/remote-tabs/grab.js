@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@9953e1504cdc6e22fec14145905457262b8e567a (remote_tabs/static/grab.js).
+// Vendored from nostreka/remote-tabs@0846928c052e02b49812619ce3c0b640d7689418 (remote_tabs/static/grab.js).
 import { $, place } from "./surface.js";
 import { exchange } from "./transport.js";
 
