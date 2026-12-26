@@ -48,7 +48,6 @@ import {
   tetWaiting,
   type CaretakerChange,
   type CaretakerMode,
-  type CaretakerState,
   type TetSpace,
   type TetWaitingItem,
 } from "./tetClient";
@@ -58,7 +57,7 @@ import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
-import { useCaretaker } from "./useTaskBoard";
+import { useCaretaker, useCaretakerState } from "./useTaskBoard";
 
 /** A home from before these two reads refuses the methods themselves. */
 const isUnknownMethod = (error: unknown) => isTetCallError(error) && error.status === 403;
@@ -309,20 +308,20 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       )),
     ),
     ...(caretaker.state
-      ? ((state) => [
+      ? [
           heading("caretaker", gt`Caretaker`),
           {
             key: "caretaker/control",
             kind: "caretaker",
             render: () => (
               <CaretakerSection
-                state={state}
+                spaceId={spaceId}
                 saveError={caretaker.saveError}
                 onChoose={(change) => void caretaker.choose(change)}
               />
             ),
           },
-        ])(caretaker.state)
+        ]
       : []),
     ...taskList,
     ...(status ? [noteItem("status", status)] : []),
@@ -513,14 +512,15 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
 const THREAD_LIMITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 function CaretakerSection({
-  state,
+  spaceId,
   saveError,
   onChoose,
 }: {
-  state: CaretakerState;
+  spaceId: string;
   saveError: boolean;
   onChoose: (change: CaretakerChange) => void;
 }) {
+  const state = useCaretakerState(spaceId);
   const gt = useGT();
   const locale = useFormattingLocale();
   const colors = useLandscapeColors();
@@ -529,6 +529,7 @@ function CaretakerSection({
     { value: "care", label: gt({ context: "caretaker mode" })`Looks after` },
     { value: "act", label: gt({ context: "caretaker mode" })`Gets on with it` },
   ];
+  if (!state) return null;
   const descriptions: Record<CaretakerMode, string> = {
     off: state.reviews
       ? gt`Only the reviews below run by themselves. You hand tasks to agents.`
