@@ -2744,36 +2744,24 @@
     " för att ansluta."
   ],
   "061db4286660c980": "Den här enheten är offline",
-  "7ada273df5553bca": "Den här enheten läser fortfarande in sin T3 Connect-inloggning",
+  "b52a00496e738bba": "This device is still loading its Nostreka Connect sign-in",
   "bc1e9f13486ec3a5": [["host"], " väntar på att någon ska godkänna den här enheten"],
-  "48914c27b7c236c1": [["host"], " kör en äldre T3 Code"],
+  "30963e2f7193ae31": [["host"], " runs an older Nostreka AI"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
-  "7f1fbbeca06af652": [["host"], " är inte länkad till ditt T3 Connect-konto"],
-  "a74cb03733de05dd": "T3 Connect returnerade ett fel",
   "9cb566bb725d2984": ["Tunneln för ", ["host"], " håller fortfarande på att konfigureras"],
-  "57dea97fc7fb406f": ["T3 Connect är inte aktiverat för ", ["host"]],
+  "0dee47e8740a5166": ["Nostreka Connect is not turned on for ", ["host"]],
   "ec84381209552a7a": ["Tunneln för ", ["host"], " är offline"],
-  "ff7dd3aab2eb7853": ["Tunneln fungerar, men T3 Code på ", ["host"], " svarade inte"],
-  "d5e292bd317ce0f5": ["T3 Code på ", ["host"], " skickade ett oväntat svar"],
+  "9728fc8b92443809": ["Tunnel works, but Nostreka AI on ", ["host"], " did not answer"],
+  "4f78297a0cd0d082": ["Nostreka AI on ", ["host"], " sent an unexpected answer"],
   "1eaee247ae41504e": ["Tunneladressen för ", ["host"], " kunde inte slås upp"],
   "e10f24b8aaffb6cc": ["Den säkra anslutningen till tunneln för ", ["host"], " misslyckades"],
   "89afd6fd3f7e1da0": ["Tunneln för ", ["host"], " nekade anslutningen"],
   "b55a208cde6310e5": [["host"], " svarade inte i tid"],
   "0e7c41f9168ff3d4": "Den här enheten kunde inte förbereda anslutningen",
-  "232d79ff914c910d": "T3 Connect godtog inte den här enhetens inloggning",
-  "c987a6d0235cc6c4": "Den här enheten når inte T3 Connect",
+  "9f90c2fe01c91c03": "Nostreka Connect did not accept this device's sign-in",
+  "c15bbda41be8de62": "This device can't reach Nostreka Connect",
   "8f820ec6dbabefd2": ["Den här enheten når inte tunneln för ", ["host"]],
-  "5ec39810fe974f5c": ["T3 Connect kunde inte nå tunneln för ", ["host"]],
-  "51ae508ed80acee6": ["T3 Code på ", ["host"], " godtog inte den här enheten"],
-  "0bdc021cb93821d7": ["T3 Code på ", ["host"], " svarade inte"],
-  "bb54c41bcdcd711b": [
-    "Öppna Inställningar > Delning och åtkomst på ",
-    ["host"],
-    " eller kör `t3 connect status`."
-  ],
-  "b3fb340aca1c3cf1": "Anslut den här enheten till internet. T3 Code återansluter av sig själv.",
-  "6c121f1343c70355": "Vänta en stund. T3 Code försöker igen av sig själv.",
-  "50aa3d832d08ed63": "Om den fortsätter att vänta, läs in igen eller starta om T3 Code på den här enheten.",
+  "85520a0587fe7f1d": ["Nostreka Connect could not reach ", ["host"], "'s tunnel"],
   "d8acbd125d2486c5": [
     "Öppna Inställningar > Delning och åtkomst på en enhet som redan är ansluten till ",
     ["host"],
@@ -2786,47 +2774,42 @@
     ["host"],
     " och godkänn den här enheten."
   ],
-  "f3e316ff9ac84c8f": [
-    "Eller kör `t3 auth connect-device approve ",
-    ["code"],
-    "` på ",
-    ["host"],
-    "."
-  ],
-  "2cdb53a074eaf3e2": ["Uppdatera T3 Code på ", ["host"], "."],
+  "02403383f610c873": ["Update Nostreka AI on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
     " och försök sedan igen."
   ],
-  "959db46811a67482": "Kontrollera att den här enheten är inloggad på samma T3 Connect-konto som värden.",
-  "08623649139481e8": [
-    "Öppna Inställningar > Delning och åtkomst på ",
+  "52a92b4f6b68a734": [
+    "This device's session on ",
     ["host"],
-    " och aktivera T3 Connect."
+    " expired. Retry, or sign out of Nostreka Connect and sign in again."
   ],
-  "5aa542d96a0586e4": "Vänta en minut. T3 Code försöker igen av sig själv.",
-  "da20a85d67fc4a71": "Vänta några minuter. T3 Code försöker igen av sig själv.",
   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
-  "22c061bbf746d551": ["Se till att ", ["host"], " är vaken och att T3 Code körs på den."],
+  "44c8ef2ac98a2294": ["Make sure ", ["host"], " is awake and Nostreka AI is running on it."],
   "39eb7a38b5f05efa": [
     "Ett VPN eller en Tailscale-exitnod på ",
     ["host"],
     " kan blockera tunneln (port 7844). Stäng av det eller tillåt tunneln."
   ],
-  "3819e28f9f4791d8": ["Öppna eller starta om T3 Code på ", ["host"], "."],
+  "d3564b7d7b0142b3": ["Open or restart Nostreka AI on ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Se till att ", ["host"], " är vaken och online."],
-  "66be29976146fa46": "Starta om T3 Code på den här enheten.",
+  "c6bfcdc28a94c244": "Restart Nostreka AI on this device.",
   "a06bdd94d9a766d7": [
     "Om det fortsätter att misslyckas, ta bort ",
     ["host"],
     " från den här enheten och lägg till den igen."
   ],
-  "a300aff809415eee": "Logga ut från T3 Connect och logga in igen.",
+  "3aba35ae7db6ed44": "Sign out of Nostreka Connect and sign in again.",
   "e074b845dd506894": "Kontrollera den här enhetens internetanslutning.",
-  "886730f4461ac81a": "Ett VPN, en brandvägg eller en annonsblockerare på den här enheten kan blockera T3 Connect.",
+  "012110f5418312a8": "A VPN, firewall, or ad blocker on this device can block Nostreka Connect.",
   "78e71c35396e1200": "Ett VPN, en brandvägg eller ett DNS-filter på den här enheten kan blockera tunneln.",
   "1a91e028fcc66d25": "Prova ett annat nätverk eller lägg till en direkt rutt, till exempel en Tailscale-adress.",
+  "87c4e0a2427dda62": [
+    "This device's sign-in to ",
+    ["host"],
+    " does not grant the required access. Retry, or sign out of Nostreka Connect and sign in again."
+  ],
   "a13e24621d73dee1": [
     "Den här enhetens inloggning till ",
     ["host"],
@@ -2834,11 +2817,11 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Se till att T3 Code körs på ", ["host"], "."],
+  "228e50b5bbc657f1": ["Make sure Nostreka AI is running on ", ["host"], "."],
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
   "d794ec1b0592d85a": "Den här enheten",
   "febd60fc49e52e52": ["Tunnel för ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code på ", ["host"]],
+  "d99fe7c2267c2d30": ["Nostreka AI on ", ["host"]],
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -3374,6 +3357,26 @@
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
+  "41aa75a4db0ffb46": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["More than ", ["count"], " new message"],
+        "other": ["More than ", ["count"], " new messages"]
+      }
+    ]
+  ],
+  "e777d2ead82c76d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " new message"],
+        "other": [["count"], " new messages"]
+      }
+    ]
+  ],
   "16fdda75ed209332": "Miljön har ingen session.",
   "73697a9ce78c8797": "Källmiljön är inte ansluten.",
   "a4737907fab5726a": "Mappen för trådar utan projekt har inte nått den här enheten än. Försök igen.",
@@ -8338,7 +8341,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8347,7 +8354,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -13550,7 +13561,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -15201,7 +15222,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15233,10 +15261,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -15915,7 +15957,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -22914,15 +22965,18 @@
   "b71568956ab7ff02": ["Fäst ", ["label"]],
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
-  "2c0262f6931c8c4d": ["T3 Code på ", ["host"], " tog inte emot den här enhetens inloggning"],
-  "96b19540d3b0d48b": "T3 Connect avvisade den här enhetens inloggningsbevis",
-  "133b5b6c6db541b9": ["T3 Code på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
+  "46bf627d3dd71015": ["Nostreka AI on ", ["host"], " did not receive this device's sign-in"],
+  "dd23012610df4e73": "Nostreka Connect rejected this device's sign-in proof",
+  "df12b567d44be62a": ["Nostreka AI on ", ["host"], " rejected this device's sign-in proof"],
+  "3df1d63360ea7cfe": [["host"], " is not linked to your Nostreka Connect account"],
+  "ee9faea848fcc9b8": "Nostreka Connect returned an error",
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
-  "f121312ffb55e385": [
-    "Den här enhetens session på ",
-    ["host"],
-    " har gått ut. Försök igen, eller logga ut från T3 Connect och logga in igen."
-  ],
+  "d173478e9a44fd26": ["Nostreka AI on ", ["host"], " did not accept this device"],
+  "ff0a96ce52b0874c": ["Nostreka AI on ", ["host"], " did not answer"],
+  "4a6c01324f7f8061": ["On ", ["host"], ", check Settings > Sharing & access in Seszat."],
+  "39c8df68fcf15033": "Connect this device to the internet. Nostreka AI reconnects on its own.",
+  "2243b1069bc7a35d": "Wait a moment. Nostreka AI retries on its own.",
+  "426eba8c8ab1ad88": "If it keeps waiting, reload or restart Nostreka AI on this device.",
   "296de0abdaad2844": [
     "Den här enhetens session på ",
     ["host"],
@@ -22944,6 +22998,7 @@
     ["host"],
     "."
   ],
+  "d74ae88c9c6881cb": "Retry. If it keeps failing, sign out of Nostreka Connect and sign in again.",
   "16c7db717f07a9cc": [
     "Kontrollera om en omvänd proxy framför ",
     ["host"],
@@ -22951,17 +23006,19 @@
     ["host"],
     "."
   ],
-  "2e7dc4607c528a79": "Försök igen. Om det fortsätter att misslyckas, logga ut från T3 Connect och logga in igen.",
   "f6b8265f592c9ff9": [
     "Försök igen. Om det fortsätter att misslyckas, kontrollera eventuella proxys mellan den här enheten och ",
     ["host"],
     ", eller parkoppla den här enheten igen."
   ],
-  "cfce15ec99663778": [
-    "Den här enhetens inloggning till ",
+  "62c6567b77e37dea": "Check that this device is signed in to the same Nostreka Connect account as the host.",
+  "770bd1d7914a4e6d": [
+    "On ",
     ["host"],
-    " ger inte den åtkomst som krävs. Försök igen, eller logga ut från T3 Connect och logga in igen."
+    ", open Settings > Sharing & access and turn Nostreka Connect on."
   ],
+  "86da2421da088774": "Wait a minute. Nostreka AI retries on its own.",
+  "74be5367ce84be77": "Wait a few minutes. Nostreka AI retries on its own.",
   "be9c037310085460": [
     "Den här enhetens inloggning till ",
     ["host"],
@@ -22969,10 +23026,10 @@
     ["host"],
     " som ger de behörigheter som behövs."
   ],
-  "a424fe10a4cfed9d": [
-    "T3 Code på ",
+  "3c70bef75309c9c0": [
+    "Nostreka AI on ",
     ["host"],
-    " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
+    " did not accept this device's sign-in. Retry, or sign out of Nostreka Connect and sign in again."
   ],
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
@@ -23513,8 +23570,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",

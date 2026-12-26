@@ -12497,8 +12497,6 @@
     ["free"],
     " tam, gdzie Nostreka AI trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
   ],
-  "52df2c66071357de": "Filtruj wątki według folderu",
-  "e0b74d6b4e32d3af": "Resetuj filtry wątków",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -14293,10 +14291,7 @@
   "470e06009bb38fb8": "Niedostępne · dotknij odtwórz, aby ponowić",
   "b3aaece85b792759": "Obraz Markdown",
   "280c97ea2a4db41e": "Ładowanie obrazu…",
-  "ed052a9db03205a9": [["appName"], ", Wątki"],
-  "5576fbfe6ee82d77": "Ładowanie wątków…",
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątku",
-  "de4527462589ccca": ["Brak wątków w ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -14901,8 +14896,6 @@
   "627b14be9aa10437": "Urządzenie nie mogło zapisać Twoich widoków. Spróbuj ponownie.",
   "2e6d340986340a5d": [["list"], ", przełącz listę"],
   "90ad2e9842897efe": "Wątki",
-  "f90f0350d232b28f": "Filtruj wątki",
-  "f1f93588e6aae8ba": "Opcje listy wątków",
   "ae2a38475f21d31b": "Wszystkie sekcje są ukryte",
   "2bd5ef6aa4afc5f4": "Pokaż sekcję, aby dodać ją z powrotem do nawigacji.",
   "32dfb3ede9a2a65f": "Edytuj karty nawigacji",
@@ -17071,7 +17064,6 @@
   "bf93923e0012c517": "Sprawdź połączenie z tym komputerem i spróbuj ponownie.",
   "cc2cdc4e8315e624": "Nie udało się dodać pliku do wątku",
   "7525214674bc30ce": "Otwórz go w przeglądarce plików, zapisz albo dodaj do wątku.",
-  "db29745bc50b9130": "Wybierz inny komputer albo utwórz nowe zadanie.",
   "5bc3f0de91c91391": [
     [
       "count",
@@ -17119,7 +17111,6 @@
     ]
   ],
   "90fd6ff38b258bb5": "Komputer przeciążony",
-  "2b35eda31940de5f": "Filtruj wątki według komputera",
   "0c531b60f94dc623": "Otwiera ustawienia komputera",
   "4ecd35c5ed55e15b": "Serwer tego komputera nie obsługuje jeszcze dokańczania. Zaktualizuj serwer, aby używać funkcji Dokończ.",
   "d479e97e9ced525f": "Serwer tego komputera nie obsługuje jeszcze usypiania. Zaktualizuj serwer, aby używać funkcji Uśpij.",

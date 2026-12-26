@@ -1609,7 +1609,7 @@ function ThreadListRowView(props: ThreadRowData) {
           environmentId: thread.environmentId,
           threadId: thread.id,
         });
-      } else {
+      } else if (thread.projectId !== null) {
         navigation.push("PullRequest", {
           environmentId: thread.environmentId,
           projectId: thread.projectId,
