@@ -12,6 +12,7 @@ import {
   deriveThreadQueueWorkflowState,
   getUserQueuedThreadRuns,
   resolveActiveThreadRun,
+  runCompactionRunning,
   runStopRequested,
   type ThreadQueueWorkflowState,
 } from "./threadWorkflows.ts";
@@ -141,7 +142,7 @@ function queueWorkflowStatesEqual(
     left.isHeld === right.isHeld &&
     left.canSendNow === right.canSendNow &&
     left.canPromoteToSteer === right.canPromoteToSteer &&
-    left.promoteSkipsCompaction === right.promoteSkipsCompaction &&
+    left.canPromoteQueuedRun === right.canPromoteQueuedRun &&
     left.queuedRuns.length === right.queuedRuns.length &&
     left.queuedRuns.every(
       (queued, index) =>
@@ -466,8 +467,8 @@ export function makeTimelineVisibleTurnItemsSelector() {
 }
 
 /**
- * Reads Stop from the structure, which holds through streamed text, so it is checked without a
- * scan per chunk.
+ * Reads Stop and compaction from the structure, which holds through streamed text, so they are
+ * checked without a scan per chunk.
  * @public
  */
 export function makeQueueWorkflowSelector() {
@@ -476,8 +477,10 @@ export function makeQueueWorkflowSelector() {
     "thread" | "runs" | "messages" | "providerThreads" | "providerSessions" | "providerTurns"
   > | null = null;
   let previousStopRequested = false;
+  let previousCompactionRunning = false;
   let previousStructure: EnvironmentThreadStructure | null = null;
   let stopRequested = false;
+  let compactionRunning = false;
   let value: ThreadQueueWorkflowState | null = null;
   return (
     state: EnvironmentThreadState,
@@ -486,9 +489,10 @@ export function makeQueueWorkflowSelector() {
     const projection = Option.getOrNull(state.data);
     if (structure !== previousStructure) {
       previousStructure = structure;
-      stopRequested =
-        structure !== null &&
-        runStopRequested(structure.projection, resolveActiveThreadRun(structure.projection)?.id);
+      const activeRunId = structure && resolveActiveThreadRun(structure.projection)?.id;
+      stopRequested = structure !== null && runStopRequested(structure.projection, activeRunId);
+      compactionRunning =
+        structure !== null && runCompactionRunning(structure.projection, activeRunId);
     }
     if (projection === null) {
       previous = null;
@@ -496,6 +500,7 @@ export function makeQueueWorkflowSelector() {
     } else if (
       previous === null ||
       stopRequested !== previousStopRequested ||
+      compactionRunning !== previousCompactionRunning ||
       projection.thread !== previous.thread ||
       projection.runs !== previous.runs ||
       projection.providerThreads !== previous.providerThreads ||
@@ -511,6 +516,7 @@ export function makeQueueWorkflowSelector() {
         projection;
       previous = { thread, runs, messages, providerThreads, providerSessions, providerTurns };
       previousStopRequested = stopRequested;
+      previousCompactionRunning = compactionRunning;
     } else if (projection.messages !== previous.messages) {
       // Keep the latest messages reference so consecutive streamed replacements stay linked.
       previous = { ...previous, messages: projection.messages };

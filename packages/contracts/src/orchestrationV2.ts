@@ -1560,6 +1560,8 @@ export const OrchestrationV2ProviderTurn = Schema.Struct({
   providerThreadId: ProviderThreadId,
   nodeId: NodeId,
   runAttemptId: Schema.NullOr(RunAttemptId),
+  /** False for an internal compaction before the run's user input was accepted. */
+  inputAccepted: Schema.optional(Schema.Boolean),
   nativeTurnRef: Schema.NullOr(OrchestrationV2ProviderRef),
   /** The native session that held this turn, when a provider can move a thread between sessions. */
   nativeThreadRef: Schema.optional(OrchestrationV2ProviderRef),
