@@ -81,8 +81,9 @@ export function formatRelativeDay(
     const minutes = Math.max(1, Math.floor(diff / 60_000));
     return m(msg`${{ minutes }}m ago`);
   }
-  if (diff < 86_400_000) return m(msg("today"));
-  if (diff < 2 * 86_400_000) return m(msg("yesterday"));
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (timestamp >= midnight) return m(msg("today"));
+  if (timestamp >= new Date(midnight - 1).setHours(0, 0, 0, 0)) return m(msg("yesterday"));
   return new Date(timestamp).toLocaleDateString(locale);
 }
 
