@@ -42,6 +42,46 @@ function updating(row: ManagedProvider) {
   return row.updateState?.status === "queued" || row.updateState?.status === "running";
 }
 
+function problemText(gt: ReturnType<typeof useGT>, { problem }: ManagedProvider) {
+  switch (problem) {
+    case undefined:
+    case "checking":
+      return undefined;
+    case "credentials":
+      return gt`Couldn’t read the saved sign-in on this computer. Unlock its keychain and check again, or sign in again.`;
+    case "tokenSharing":
+      return gt`ChatGPT isn’t sharing access with Codex. Sign in again and allow it.`;
+    case "path":
+      return gt`The CLI file set for this provider is missing or can’t run. Correct its path in Seszat on this computer.`;
+    case "plan":
+      return gt`This account needs a paid plan. Upgrade it or sign in with another one.`;
+    case "server":
+      return gt`Couldn’t reach this provider’s server. Check that it’s running and its address in Seszat is correct.`;
+    case "blocked":
+      return gt`macOS blocks this CLI. Reinstall it on this computer.`;
+    case "timeout":
+      return gt`The CLI didn’t respond in time.`;
+    case "failed":
+      return gt`The CLI is installed but doesn’t work. If checking again doesn’t help, reinstall it on this computer.`;
+    case "unverified":
+      return gt`Couldn’t confirm the sign-in.`;
+    default:
+      return gt`The provider reports a problem. See the details in Seszat on this computer.`;
+  }
+}
+
+/** Not installed and signed out already say what is wrong, unless there is a more exact reason. */
+function showsProblem({ enabled, installed, auth, problem }: ManagedProvider) {
+  return (
+    enabled &&
+    !!problem &&
+    problem !== "checking" &&
+    ((installed && auth.status !== "unauthenticated") ||
+      problem === "path" ||
+      problem === "tokenSharing")
+  );
+}
+
 function canSignIn(row: ManagedProvider) {
   return (
     row.enabled &&
@@ -67,6 +107,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
     if (!row.enabled || row.status === "disabled")
       return gt({ context: "provider status" })`Disabled`;
     if (row.updateState?.status === "failed") return gt`Update failed`;
+    if (row.problem === "checking") return gt`Checking…`;
     if (!row.installed) return gt({ context: "provider status" })`Not installed`;
     if (row.auth.status === "unauthenticated")
       return gt({ context: "provider status" })`Sign in required`;
@@ -114,7 +155,9 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
       .finally(() => setUpdates((count) => count - 1));
   };
   const focused = useIsFocused();
-  const pollUpdates = updates > 0 || !!query.data?.providers.some(updating);
+  const pollUpdates =
+    updates > 0 ||
+    !!query.data?.providers.some((row) => updating(row) || row.problem === "checking");
   const followUntil = query.data?.followUntil;
   const refreshProviders = useEffectEvent(() => {
     if (!query.refreshing && panel.active && isAppActive()) query.reload();
@@ -294,6 +337,9 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
               detail={provider === row ? gt`Close` : gt`Manage`}
               onPress={() => select(provider === row ? undefined : row.instanceId)}
             />
+            {showsProblem(row) && !updating(row) ? (
+              <AppText className="px-4 pb-3 text-foreground-muted">{problemText(gt, row)}</AppText>
+            ) : null}
             {row.enabled && row.installed && !row.applicationOnly ? (
               <ProviderReading hostId={hostId} row={row} sources={limits.data ?? []} />
             ) : null}
@@ -303,6 +349,7 @@ export function ComputerProviders({ hostId, panel, authorize, onInterrupted }: P
                 panel={panel}
                 auth={auth}
                 reload={query.reload}
+                refreshing={query.refreshing}
                 signInProblem={link?.problem}
                 update={update}
               />
@@ -318,6 +365,7 @@ function ProviderDetails({
   row,
   panel,
   reload,
+  refreshing,
   auth,
   signInProblem,
   update,
@@ -327,6 +375,7 @@ function ProviderDetails({
   row: ManagedProvider;
   panel: ComputerManagement;
   reload: () => void;
+  refreshing: boolean;
   auth: (row: ManagedProvider, logout?: boolean) => void;
 }) {
   const gt = useGT();
@@ -355,11 +404,16 @@ function ProviderDetails({
           : undefined;
   const operationId = operation?.operationId;
   const active = !!operationId && !!phase;
+  // The computer still checks a new CLI after its installer finishes.
+  const [awaitingCheck, awaitCheck] = useState(false);
+  if (active && !awaitingCheck) awaitCheck(true);
+  const checking =
+    row.problem === "checking" || (awaitingCheck && operation?.phase === "succeeded" && !installed);
   const progress = updating(row)
     ? row.updateState?.status === "queued"
       ? gt`Queued`
       : gt`Updating…`
-    : pending === "update"
+    : pending === "update" || (checking && !pending)
       ? gt`Checking…`
       : (phase ?? (pending ? gt`Installing…` : undefined));
   const failure =
@@ -375,8 +429,10 @@ function ProviderDetails({
       setError(undefined);
       try {
         if (kind === "update") await update(row);
-        else if (kind === "install") await panel.request("provider.install.start", { instanceId });
-        else if (operationId)
+        else if (kind === "install") {
+          await panel.request("provider.install.start", { instanceId });
+          awaitCheck(true);
+        } else if (operationId)
           await panel.request("provider.install.cancel", { instanceId, operationId });
       } catch {
         const message =
@@ -397,11 +453,24 @@ function ProviderDetails({
     const timer = setTimeout(() => install.reload(), 1500);
     return () => clearTimeout(timer);
   }, [active, install]);
-  const refreshInstall = useEffectEvent(reload);
+  const refreshInstall = useEffectEvent(() => {
+    if (!refreshing) reload();
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh the provider after the installer reports its new version
   useEffect(() => {
-    if (operation?.phase === "succeeded" && !installed) refreshInstall();
-  }, [operation?.phase, installed]);
+    if (operation?.phase !== "succeeded" || installed) return;
+    refreshInstall();
+    if (!awaitingCheck) return;
+    const poll = setInterval(() => refreshInstall(), 2000);
+    const stop = setTimeout(() => {
+      clearInterval(poll);
+      awaitCheck(false);
+    }, 60_000);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(stop);
+    };
+  }, [operation?.phase, installed, awaitingCheck]);
   const remove = () =>
     void run(async () => {
       const threads = await panel.request("listProviderThreads", { instanceId });
@@ -498,9 +567,9 @@ function ProviderDetails({
                 ? gt`Update the CLI on this computer, then check again.`
                 : gt`Install the provider’s CLI on this computer, add it to PATH and check again.`}
             </AppText>
-          ) : failure ? (
+          ) : failure || showsProblem(row) ? (
             <Action
-              label={gt`Refresh`}
+              label={failure ? gt`Refresh` : gt`Check again`}
               disabled={busy}
               onPress={() => void run(() => panel.request("listProviders", { refresh: true }))}
             />

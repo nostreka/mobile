@@ -54,6 +54,8 @@ export type ManagedProvider = Pick<
   | "usageLimits"
 > & {
   displayName: string;
+  /** Why an enabled provider doesn't work. Older hosts send none, and newer ones can add reasons. */
+  problem?: string;
   auth: Pick<ServerProvider["auth"], "status" | "action" | "canLogout"> & {
     canAuthenticate: boolean;
   };
