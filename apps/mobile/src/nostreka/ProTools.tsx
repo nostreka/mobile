@@ -110,6 +110,10 @@ export function useProLocations(
   };
 }
 
+const PREPARE_LOCATION_PERMISSION_INPUT = {
+  change: { type: "prepare", sourceLocationId: LocationId.make("") },
+} as const;
+
 export function ProTools({
   environmentId,
   threadId: rawId,
@@ -129,7 +133,9 @@ export function ProTools({
   const [choosing, setChoosing] = useState(false);
   const { locations, attachments, expired, active, cwd, setSelected } = workspace;
   const change = useAtomCommand(api.change);
-  const canPrepare = useAtomValue(api.change.permissionAtom(environmentId));
+  const canPrepare = useAtomValue(
+    api.change.permissionAtom(environmentId, PREPARE_LOCATION_PERMISSION_INPUT),
+  );
   const retry = useAtomCommand(api.retry);
   const allowed = useAtomValue(api.retry.permissionAtom(environmentId));
   const read = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
@@ -341,7 +347,7 @@ export function ProTools({
                       />
                       <Action
                         label={gt`Source history`}
-                        disabled={!read}
+                        disabled={!canOpenThreadViews}
                         onPress={() => {
                           close();
                           navigation.navigate("ThreadReview", target);
