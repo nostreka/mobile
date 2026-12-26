@@ -11267,8 +11267,8 @@
     ["provider"],
     " ne peut pas être révoqué d’ici. Dans les paramètres de votre compte chez ce fournisseur, supprimez l’application utilisée pour la connexion."
   ],
-  "b6fbda712de1b305": [
-    "Tet a supprimé le jeton, le mot de passe ou le lien enregistré, mais il fonctionne toujours chez le fournisseur (",
+  "bb96468c0fb12faf": [
+    "Tet a supprimé le jeton, le mot de passe ou le lien enregistré, mais il fonctionne peut-être encore chez le fournisseur (",
     ["provider"],
     "). Si vous ne l’utilisez pas ailleurs, révoquez-le là-bas."
   ],

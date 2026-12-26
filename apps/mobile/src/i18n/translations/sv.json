@@ -11123,8 +11123,8 @@
     ["provider"],
     " härifrån. Ta bort appen du loggade in med i dina kontoinställningar där."
   ],
-  "b6fbda712de1b305": [
-    "Tet tog bort den sparade token, lösenordet eller länken, men den fungerar fortfarande hos leverantören (",
+  "bb96468c0fb12faf": [
+    "Tet tog bort den sparade token, lösenordet eller länken, men den kan fortfarande fungera hos leverantören (",
     ["provider"],
     "). Om du inte använder den någon annanstans kan du återkalla den där."
   ],

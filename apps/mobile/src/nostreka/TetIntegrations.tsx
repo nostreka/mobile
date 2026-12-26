@@ -395,7 +395,7 @@ function Connection({
       revoked: gt`${{ provider }} confirmed that Tet’s access is revoked.`,
       failed: gt`${{ provider }} didn’t confirm that the access is revoked. Remove the app you signed in with in your account settings there.`,
       unsupported: gt`Tet no longer has access, but ${{ provider }} can’t revoke it from here. Remove the app you signed in with in your account settings there.`,
-      kept: gt`Tet deleted the saved token, password or link, but it still works at the provider (${{ provider }}). If you don’t use it elsewhere, revoke it there.`,
+      kept: gt`Tet deleted the saved token, password or link, but it may still work at the provider (${{ provider }}). If you don’t use it elsewhere, revoke it there.`,
     };
     Dialog.alert(
       op === "remove" ? gt`${{ name }} removed` : gt`${{ name }} disconnected`,

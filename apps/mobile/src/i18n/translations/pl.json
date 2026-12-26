@@ -12210,10 +12210,10 @@
     ["provider"],
     ") nie da się go stąd cofnąć. Usuń aplikację użytą do logowania w ustawieniach swojego konta u niego."
   ],
-  "b6fbda712de1b305": [
+  "bb96468c0fb12faf": [
     "Tet usunął zapisany token, hasło lub link, ale u dostawcy (",
     ["provider"],
-    ") nadal działa. Jeśli nie używasz go gdzie indziej, unieważnij go tam."
+    ") może nadal działać. Jeśli nie używasz go gdzie indziej, unieważnij go tam."
   ],
   "f52f5689b5cb21ef": ["Usunięto: ", ["name"]],
   "6030141e3fff4cfa": ["Rozłączono: ", ["name"]],

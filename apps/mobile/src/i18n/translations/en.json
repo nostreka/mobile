@@ -11018,8 +11018,8 @@
     ["provider"],
     " can’t revoke it from here. Remove the app you signed in with in your account settings there."
   ],
-  "b6fbda712de1b305": [
-    "Tet deleted the saved token, password or link, but it still works at the provider (",
+  "bb96468c0fb12faf": [
+    "Tet deleted the saved token, password or link, but it may still work at the provider (",
     ["provider"],
     "). If you don’t use it elsewhere, revoke it there."
   ],

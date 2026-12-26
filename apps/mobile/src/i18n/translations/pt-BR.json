@@ -11198,8 +11198,8 @@
     ["provider"],
     " por aqui. Nas configurações da sua conta nesse serviço, remova o app usado para entrar."
   ],
-  "b6fbda712de1b305": [
-    "O Tet excluiu o token, a senha ou o link salvo, mas ele ainda funciona no provedor (",
+  "bb96468c0fb12faf": [
+    "O Tet excluiu o token, a senha ou o link salvo, mas ele ainda pode funcionar no provedor (",
     ["provider"],
     "). Se você não o usa em outro lugar, revogue-o lá."
   ],

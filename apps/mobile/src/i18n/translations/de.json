@@ -11243,10 +11243,10 @@
     ["provider"],
     " lässt er sich von hier aus nicht widerrufen. Entferne dort in deinen Kontoeinstellungen die App, mit der du dich angemeldet hast."
   ],
-  "b6fbda712de1b305": [
+  "bb96468c0fb12faf": [
     "Tet hat das gespeicherte Token, Passwort oder den Link gelöscht, beim Anbieter (",
     ["provider"],
-    ") funktioniert es aber weiterhin. Wenn du es nicht anderswo verwendest, widerrufe es dort."
+    ") funktioniert es aber möglicherweise weiterhin. Wenn du es nicht anderswo verwendest, widerrufe es dort."
   ],
   "f52f5689b5cb21ef": [["name"], " entfernt"],
   "6030141e3fff4cfa": [["name"], " getrennt"],

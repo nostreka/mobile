@@ -11212,8 +11212,8 @@
     ["provider"],
     " no se puede revocar desde aquí. Elimina allí, en los ajustes de tu cuenta, la app con la que iniciaste sesión."
   ],
-  "b6fbda712de1b305": [
-    "Tet eliminó el token, la contraseña o el enlace guardado, pero sigue funcionando en el proveedor (",
+  "bb96468c0fb12faf": [
+    "Tet eliminó el token, la contraseña o el enlace guardado, pero puede que siga funcionando en el proveedor (",
     ["provider"],
     "). Si no lo usas en otro sitio, revócalo allí."
   ],
