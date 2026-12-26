@@ -12,7 +12,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
+import { clampManagedRuntimeMode, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import {
   parseMaxDeliveryAge,
   parseWebhookFilterDrafts,
@@ -212,10 +212,23 @@ export type ScheduledTaskDraft = {
   readonly checkoutPath: string;
   readonly enabled: boolean;
   readonly startFromOrigin: boolean;
-  readonly runtimeMode: RuntimeMode;
+  /** null follows the default of the project or computer until the person picks a mode. */
+  readonly runtimeMode: RuntimeMode | null;
   readonly sendMode: ScheduledTaskSendMode;
   readonly gateScript: string;
 };
+
+/** The mode a save sends: the task's own choice, else the project's or computer's current default. */
+export function scheduledTaskRuntimeMode(
+  config: ServerConfig | null,
+  draft: Pick<ScheduledTaskDraft, "projectId" | "runtimeMode">,
+): RuntimeMode {
+  const mode =
+    draft.runtimeMode ??
+    resolveProjectSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS, draft.projectId).settings
+      .defaultRuntimeMode;
+  return clampManagedRuntimeMode(config?.managedPolicy, mode) ?? mode;
+}
 
 function draftSignature(draft: ScheduledTaskDraft): string {
   return JSON.stringify([
@@ -319,7 +332,7 @@ export function createDraft(
     checkoutPath: "",
     enabled: true,
     startFromOrigin: true,
-    runtimeMode: "full-access",
+    runtimeMode: null,
     sendMode: "queue",
     gateScript: "",
   };

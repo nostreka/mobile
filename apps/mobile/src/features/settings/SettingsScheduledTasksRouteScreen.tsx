@@ -7,7 +7,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
   reportedScheduledRunStatus,
   resolveProjectProviderInstanceEnabled,
   resolveReportedProviderEnabled,
@@ -80,6 +79,11 @@ import { useEnvironmentQuery } from "../../state/query";
 import { usePaginatedBranches } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  RUNTIME_MODE_CHOICES,
+  runtimeModeChoicesForSupportedModes,
+  withManagedRuntimeModeLimits,
+} from "../threads/thread-settings-options";
 import { resolveNewTaskBranchLabel } from "../threads/new-task-context-presentation";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { ScheduledTaskPromptField } from "./components/ScheduledTaskPromptField";
@@ -92,6 +96,7 @@ import {
   editDraft,
   parseIntervalMinutes,
   scheduledTaskDefaultModel,
+  scheduledTaskRuntimeMode,
   scheduleFromDraft,
   unbindDraftFromThread,
   type ScheduledTaskDraft as Draft,
@@ -690,6 +695,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
                         prompt: current.draft.prompt,
                         schedule: current.draft.schedule,
                         enabled: current.draft.enabled,
+                        runtimeMode: current.draft.runtimeMode,
                       },
                     },
               );
@@ -774,6 +780,20 @@ function TaskForm({
   const shownSelection =
     draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
   const modelOptions = buildModelOptions(config, null, undefined, draft.projectId);
+  const selectedModel = modelOptions.find(
+    (option) =>
+      option.selection.instanceId === shownSelection?.instanceId &&
+      option.selection.model === shownSelection?.model,
+  );
+  // Bound runs also use the thread's own permissions.
+  const runtimeMode =
+    (draft.threadId === null ? null : boundThread?.runtimeMode) ??
+    scheduledTaskRuntimeMode(config, draft);
+  const runtimeModeChoices = withManagedRuntimeModeLimits(
+    runtimeModeChoicesForSupportedModes(selectedModel?.supportedRuntimeModes),
+    [config?.managedPolicy],
+    m,
+  );
   // Existing webhook tasks keep the option so they can still switch to a timer.
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
   const canOperate = useAtomValue(
@@ -895,9 +915,7 @@ function TaskForm({
                   baseRef: worktreeBaseRef,
                   startFromOrigin: draft.startFromOrigin,
                 },
-        // Tasks have no mode picker; a mode above the administrator's ceiling is refused.
-        runtimeMode:
-          clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode,
+        runtimeMode: scheduledTaskRuntimeMode(config, draft),
         interactionMode: draft.task?.interactionMode ?? "default",
         ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
         creationSource: draft.task?.creationSource ?? "mobile",
@@ -1034,11 +1052,7 @@ function TaskForm({
             value={
               shownSelection && "complexity" in shownSelection
                 ? gt({ context: "model chosen automatically" })`Auto`
-                : (modelOptions.find(
-                    (option) =>
-                      option.selection.instanceId === shownSelection?.instanceId &&
-                      option.selection.model === shownSelection?.model,
-                  )?.label ??
+                : (selectedModel?.label ??
                   shownSelection?.model ??
                   (modelOptions.length ? gt`Choose model` : gt`No models available`))
             }
@@ -1047,6 +1061,30 @@ function TaskForm({
             disabled={
               saving || dictationPending || environmentUnavailable || draft.threadId !== null
             }
+          />
+          <SelectRow
+            label={gt`Permissions`}
+            borderTop
+            value={m(
+              RUNTIME_MODE_CHOICES.find((choice) => choice.mode === runtimeMode)?.label ??
+                runtimeMode,
+            )}
+            actions={
+              saving || dictationPending || environmentUnavailable || draft.threadId !== null
+                ? []
+                : runtimeModeChoices.map((choice) => ({
+                    id: choice.mode,
+                    title: m(choice.label),
+                    subtitle: choice.disabledReason ?? m(choice.description),
+                    attributes: choice.disabledReason ? { disabled: true } : undefined,
+                    state: choice.mode === runtimeMode ? "on" : undefined,
+                  }))
+            }
+            onSelect={(id) => {
+              const choice = runtimeModeChoices.find((candidate) => candidate.mode === id);
+              if (choice && !choice.disabledReason)
+                setEnvironmentDraft((current) => ({ ...current, runtimeMode: choice.mode }));
+            }}
           />
         </SettingsSection>
 

@@ -1,4 +1,5 @@
 import {
+  clampManagedRuntimeMode,
   DEFAULT_SERVER_SETTINGS,
   scheduledTaskThreadMode,
   type EnvironmentId,
@@ -45,7 +46,8 @@ export type ScheduledTaskDraft = {
   readonly checkoutPath: string;
   readonly enabled: boolean;
   readonly startFromOrigin: boolean;
-  readonly runtimeMode: RuntimeMode;
+  /** null follows the default of the project or computer until the person picks a mode. */
+  readonly runtimeMode: RuntimeMode | null;
   readonly gateScript: string;
 };
 
@@ -120,6 +122,18 @@ export function scheduledTaskDefaultModel(
   if (preferred) return preferred;
   const options = buildModelOptions(config, null, projectId);
   return options.find((option) => option.isDefault)?.selection ?? options[0]?.selection ?? null;
+}
+
+/** The mode a save sends: the task's own choice, else the project's or computer's current default. */
+export function scheduledTaskRuntimeMode(
+  config: ServerConfig | null,
+  draft: Pick<ScheduledTaskDraft, "projectId" | "runtimeMode">,
+): RuntimeMode {
+  const mode =
+    draft.runtimeMode ??
+    resolveProjectSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS, draft.projectId).settings
+      .defaultRuntimeMode;
+  return clampManagedRuntimeMode(config?.managedPolicy, mode) ?? mode;
 }
 
 export function resolveWorktreeBranchLabel(
@@ -234,7 +248,7 @@ export function createDraft(
     checkoutPath: "",
     enabled: true,
     startFromOrigin: true,
-    runtimeMode: "full-access",
+    runtimeMode: null,
     gateScript: "",
   };
 }

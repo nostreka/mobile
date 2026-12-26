@@ -10,8 +10,10 @@ import {
 } from "@t3tools/contracts";
 import {
   changeDraftProject,
+  createDraft,
   editDraft,
   scheduledTaskDefaultModel,
+  scheduledTaskRuntimeMode,
   DEFAULT_SCHEDULE,
   scheduleDraftForTask,
   scheduleFromDraft,
@@ -148,7 +150,7 @@ describe("scheduled task model defaults", () => {
   });
 });
 
-describe("scheduled task worktree base", () => {
+describe("scheduled task draft", () => {
   const rootTask = {
     id: ScheduledTaskId.make("task"),
     title: "Review issues",
@@ -203,5 +205,29 @@ describe("scheduled task worktree base", () => {
     const moved = changeDraftProject(bound, other);
     expect(moved.threadId).toBeNull();
     expect(changeDraftProject(moved, rootTask.projectId).threadId).toBe("thread-bound");
+  });
+
+  it("runs with the default permissions of the project or computer until a mode is chosen", () => {
+    const other = ProjectId.make("other");
+    const config = {
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        defaultRuntimeMode: "auto",
+        projectSettingsOverrides: { [other]: { defaultRuntimeMode: "approval-required" } },
+      },
+    } as unknown as ServerConfig;
+    const draft = createDraft(rootTask.projectId, null);
+    expect(scheduledTaskRuntimeMode(config, draft)).toBe("auto");
+    const moved = changeDraftProject(draft, other);
+    expect(scheduledTaskRuntimeMode(config, moved)).toBe("approval-required");
+
+    const chosen = changeDraftProject({ ...draft, runtimeMode: "full-access" }, other);
+    expect(scheduledTaskRuntimeMode(config, chosen)).toBe("full-access");
+    const managed = {
+      ...config,
+      managedPolicy: { limits: { maxRuntimeMode: "auto-accept-edits" } },
+    } as unknown as ServerConfig;
+    expect(scheduledTaskRuntimeMode(managed, chosen)).toBe("auto-accept-edits");
+    expect(scheduledTaskRuntimeMode(config, editDraft(rootTask))).toBe("full-access");
   });
 });
