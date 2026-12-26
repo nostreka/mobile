@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@88956e8089677c2e0739a50b29b65651e7b36c86 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
 // The system of an installed browser comes from nostreka/nostreka@057797dc7eec9f87a271098dede0933403d191b9.
+// The default Browser in session grants comes from nostreka/nostreka@4d9f655d49a1c2c8dcb355ef182b1f482796af03.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -2441,8 +2442,11 @@ export class Connect {
         if (session && previousRoute) continue;
         const assignment = {
           scope: target.operator ? "executor" : "owner",
-          // Changing the default must leave every owner viewer connected.
-          placement: target.operator && browser.placement === "open" ? "open" : "existing-only",
+          // A web or phone session cannot read the default from Fleet, so its grant names it. Computers of the owner read Fleet.
+          placement:
+            (target.operator || target.session) && browser.placement === "open"
+              ? "open"
+              : "existing-only",
           generation: generation + 1,
           ...(target.session && { session: sessionKinds[meta.kind] }),
         };
