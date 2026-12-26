@@ -1283,7 +1283,9 @@ describe("NostrekaTetClient", () => {
       // An older home only confirms.
       const back = client.moveThread(thread, "gone", "open", "back");
       (await tet.next()).answer(200, { value: true });
-      (await tet.next()).answer(200, catalog("open"));
+      const reread = await tet.next();
+      expect(client.messageRules(thread)).toBe("open");
+      reread.answer(200, catalog("open"));
       expect(await back).toEqual({});
     });
 

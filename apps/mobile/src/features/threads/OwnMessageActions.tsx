@@ -130,7 +130,7 @@ function TryAgainButton({ threadRef, tintColor, onSent }: OwnMessageProps) {
       modelSelection: withImplicitFastModeSelection(modelSelection, config?.providers ?? []),
       runtimeMode,
       createdAt: new Date().toISOString(),
-      setRuntimeMode,
+      setRuntimeMode: bySpaceRules(setRuntimeMode),
       startTurn: bySpaceRules(startTurn),
     });
     setBusy(false);

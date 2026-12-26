@@ -142,22 +142,25 @@ export const plainLine = (markdown: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+type ThreadRequest =
+  | { readonly kind: "question"; readonly question: ThreadPendingUserInput }
+  | { readonly kind: "approval"; readonly approval: ThreadPendingApproval };
+
 export interface ThreadPeek {
   /** What the thread is doing, or how it ended. */
   readonly line: string;
-  /** The request it waits on, the oldest first. */
-  readonly request:
-    | { readonly kind: "question"; readonly question: ThreadPendingUserInput }
-    | { readonly kind: "approval"; readonly approval: ThreadPendingApproval }
-    | null;
+  /** The requests it waits on, the oldest first. */
+  readonly requests: readonly ThreadRequest[];
   /** The latest read failed, and this is what an earlier one brought. */
   readonly failed?: boolean;
 }
 
-export const requestIdOf = (peek: ThreadPeek | null) =>
-  peek?.request?.kind === "question"
-    ? peek.request.question.requestId
-    : peek?.request?.approval.requestId;
+const cardOf = (request: ThreadRequest) =>
+  request.kind === "question" ? request.question : request.approval;
+
+/** Whether a read brought the request that the thread's shell names, which is only its newest one. */
+export const hasRequest = (peek: ThreadPeek | null, id: string | undefined) =>
+  peek?.requests.some((request) => cardOf(request).requestId === id) === true;
 
 /** Follows `peekThread` in nostreka/nostreka's client/notices.mjs, so all clients say the same. */
 export function peekThread(
@@ -184,16 +187,13 @@ export function peekThread(
   const command = ran?.type === "command_execution" ? ran.input : undefined;
   const line = failure || (answered || !command ? said?.text : commandDisplayText(command)) || "";
   const { approvals, userInputs } = derivePendingThreadRequests(projection);
-  const [question] = userInputs;
-  const [approval] = approvals;
+  const requests: ThreadRequest[] = [
+    ...userInputs.map((question) => ({ kind: "question" as const, question })),
+    ...approvals.map((approval) => ({ kind: "approval" as const, approval })),
+  ];
   return {
     line: plainLine(line).slice(0, 300),
-    request:
-      question && !(approval && approval.createdAt < question.createdAt)
-        ? { kind: "question", question }
-        : approval
-          ? { kind: "approval", approval }
-          : null,
+    requests: requests.sort((a, b) => cardOf(a).createdAt.localeCompare(cardOf(b).createdAt)),
   };
 }
 

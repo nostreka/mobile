@@ -28,6 +28,7 @@ import {
   submittedThreadParams,
 } from "../features/threads/thread-route-state";
 import { useDraftModel } from "./useModelRouting";
+import { UnconfirmedMessageNotice } from "../features/threads/UnconfirmedMessageNotice";
 import { ThreadScreenBinding, ThreadScreenFallback } from "../features/threads/ThreadScreenHost";
 import { labeledSpaceName } from "../i18n/spaceName";
 import { makeTurnCommandMetadata } from "../lib/commandMetadata";
@@ -85,6 +86,9 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
           gap: 8,
         }}
       >
+        <View style={{ marginHorizontal: -16 }}>
+          <UnconfirmedMessageNotice threadRef={null} newThreadDraftKey={draftKey} />
+        </View>
         {hostPicker}
         <TextInput
           autoFocus

@@ -2283,13 +2283,22 @@ export class NostrekaTetClient {
         spaceId === null ? [] : [{ ref, spaceId }],
       ),
     });
+    const settled = (ref: TetThreadRef) => !newer.some((place) => isSameThread(place.ref, ref));
     const next = {
       contactThreads: contactThreads ?? current.contactThreads,
       helperThreads: this.#places.helperThreads,
       caretakerThreads: this.#places.caretakerThreads,
-      privateThreads: [...this.#places.privateThreads, ...placed.privateThreads, ...lost],
+      privateThreads: [
+        ...this.#places.privateThreads.filter(settled),
+        ...placed.privateThreads,
+        ...lost,
+      ],
       unplacedThreads: lost,
-      isolatedThreads: [...this.#places.isolatedThreads, ...placed.isolatedThreads, ...lost],
+      isolatedThreads: [
+        ...this.#places.isolatedThreads.filter(settled),
+        ...placed.isolatedThreads,
+        ...lost,
+      ],
     };
     const lists = Object.keys(next) as ReadonlyArray<keyof typeof next>;
     // A list that stayed the same keeps its identity, so nothing that reads it renders again.
