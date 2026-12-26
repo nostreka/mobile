@@ -39,6 +39,7 @@ import {
 import { spaceThreads, splitProjects, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
 import { AskingThread, SpaceThread } from "./SpaceThread";
 import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
+import { Toggle } from "./TetReminderEditor";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
 import {
   isTetCallError,
@@ -529,13 +530,15 @@ function CaretakerSection({
     { value: "act", label: gt({ context: "caretaker mode" })`Gets on with it` },
   ];
   const descriptions: Record<CaretakerMode, string> = {
-    off: gt`Nothing starts by itself. You hand tasks to agents.`,
+    off: state.reviews
+      ? gt`Only the reviews below run by themselves. You hand tasks to agents.`
+      : gt`Nothing starts by itself. You hand tasks to agents.`,
     care: gt`Finishes what was started, checks what looks done, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.`,
     act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back.`,
   };
   const tasks = state.work.flatMap((row) => row.tasks);
   const [firstTask] = tasks;
-  const on = state.mode !== "off";
+  const on = state.mode !== "off" || state.reviews === true;
   const workLine =
     tasks.length === 0
       ? null
@@ -589,6 +592,19 @@ function CaretakerSection({
       <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, lineHeight: 20 }}>
         {hint}
       </Text>
+      {state.reviews !== undefined ? (
+        <View>
+          <Toggle
+            label={gt`Review agents' pull requests`}
+            value={state.reviews}
+            disabled={false}
+            onChange={(reviews) => onChoose({ reviews })}
+          />
+          <Text style={{ color: colors.muted, lineHeight: 20 }}>
+            {gt`A fresh agent looks at every pull request that agents hand over. This uses your model limits.`}
+          </Text>
+        </View>
+      ) : null}
       {on && state.threads !== undefined ? (
         <Menu
           accessible

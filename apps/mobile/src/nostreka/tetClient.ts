@@ -226,6 +226,8 @@ export interface CaretakerWork {
 export interface CaretakerState {
   readonly mode: CaretakerMode;
   readonly threads?: number;
+  /** Whether a fresh agent reviews handed-over pull requests, in any mode. Missing from an older home. */
+  readonly reviews?: boolean;
   readonly rest?: string;
   readonly host?: boolean;
   readonly work: readonly CaretakerWork[];
@@ -234,6 +236,7 @@ export interface CaretakerState {
 export interface CaretakerChange {
   readonly mode?: CaretakerMode;
   readonly threads?: number;
+  readonly reviews?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -280,6 +283,7 @@ export function decodeCaretaker(raw: unknown): CaretakerState {
   return {
     mode,
     ...(threads !== undefined ? { threads } : {}),
+    ...(typeof raw.reviews === "boolean" ? { reviews: raw.reviews } : {}),
     ...(typeof raw.rest === "string" && raw.rest ? { rest: raw.rest } : {}),
     ...(typeof raw.host === "boolean" ? { host: raw.host } : {}),
     work,
