@@ -11233,6 +11233,23 @@
     ["host"],
     " erhält den Zugriff."
   ],
+  "66a346753bb644bf": [["provider"], " hat bestätigt, dass Tets Zugriff widerrufen wurde."],
+  "01e51c52cdf1f7c6": [
+    ["provider"],
+    " hat den Widerruf des Zugriffs nicht bestätigt. Entferne dort in deinen Kontoeinstellungen die App, mit der du dich angemeldet hast."
+  ],
+  "8b740ca635f7864f": [
+    "Tet hat keinen Zugriff mehr, aber bei ",
+    ["provider"],
+    " lässt er sich von hier aus nicht widerrufen. Entferne dort in deinen Kontoeinstellungen die App, mit der du dich angemeldet hast."
+  ],
+  "b6fbda712de1b305": [
+    "Tet hat das gespeicherte Token, Passwort oder den Link gelöscht, beim Anbieter (",
+    ["provider"],
+    ") funktioniert es aber weiterhin. Wenn du es nicht anderswo verwendest, widerrufe es dort."
+  ],
+  "f52f5689b5cb21ef": [["name"], " entfernt"],
+  "6030141e3fff4cfa": [["name"], " getrennt"],
   "3d82e47755a19e14": [["name"], " entfernen?"],
   "5f7fe1c46ad5524c": "Tet verliert den Zugriff, und die Einstellungen sowie die gespeicherte Anmeldung werden gelöscht.",
   "e4c5b5794f335f40": "Entfernen",

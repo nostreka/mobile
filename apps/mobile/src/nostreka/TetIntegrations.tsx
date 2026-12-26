@@ -13,6 +13,7 @@ import * as Dialog from "../components/ui/Dialog";
 import { Menu } from "../components/ui/Menu";
 import { SecretTextInput } from "../components/ui/SecretTextInput";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
+import { tryOpenExternalUrl } from "../lib/openExternalUrl";
 import {
   callIntegrations,
   editedSpaces,
@@ -22,6 +23,7 @@ import {
   signInIntegration,
   submittedFields,
   toggledSpace,
+  type DisconnectedIntegration,
   type FieldValues,
   type Integration,
   type IntegrationField,
@@ -380,10 +382,31 @@ function Connection({
     });
     reload();
   };
-  const act = async (op: "test" | "disconnect") => {
+  const act = async (request: () => Promise<unknown>) => {
     setNotReturned(null);
-    await run(() => callIntegrations({ op, id }));
+    await run(request);
     reload();
+  };
+  const disconnect = async (op: "disconnect" | "remove") => {
+    const { revocation } = await callIntegrations<DisconnectedIntegration>({ op, id });
+    if (!revocation) return;
+    const { state, provider, url: page } = revocation;
+    const messages = {
+      revoked: gt`${{ provider }} confirmed that Tet’s access is revoked.`,
+      failed: gt`${{ provider }} didn’t confirm that the access is revoked. Remove the app you signed in with in your account settings there.`,
+      unsupported: gt`Tet no longer has access, but ${{ provider }} can’t revoke it from here. Remove the app you signed in with in your account settings there.`,
+      kept: gt`Tet deleted the saved token, password or link, but it still works at the provider (${{ provider }}). If you don’t use it elsewhere, revoke it there.`,
+    };
+    Dialog.alert(
+      op === "remove" ? gt`${{ name }} removed` : gt`${{ name }} disconnected`,
+      messages[state],
+      [
+        ...(page
+          ? [{ text: gt`Open settings`, onPress: () => void tryOpenExternalUrl(page) }]
+          : []),
+        { text: gt`Done`, style: "cancel" as const },
+      ],
+    );
   };
   const remove = () =>
     void Dialog.confirm({
@@ -392,7 +415,7 @@ function Connection({
       confirmText: gt({ context: "verb, removes an integration" })`Remove`,
       destructive: true,
       onConfirm: () =>
-        void run(() => callIntegrations({ op: "remove", id })).then((removed) => {
+        void run(() => disconnect("remove")).then((removed) => {
           if (removed) navigation.goBack();
           else reload();
         }),
@@ -477,7 +500,7 @@ function Connection({
             <Action
               label={gt({ context: "verb, checks an integration" })`Test`}
               disabled={busy}
-              onPress={() => void act("test")}
+              onPress={() => void act(() => callIntegrations({ op: "test", id }))}
             />
           )}
           <Action
@@ -488,7 +511,7 @@ function Connection({
                 title: gt`Disconnect ${{ name }}?`,
                 message: gt`Its settings stay, but its saved sign-in and secrets will be deleted.`,
                 confirmText: gt({ context: "verb, integration" })`Disconnect`,
-                onConfirm: () => void act("disconnect"),
+                onConfirm: () => void act(() => disconnect("disconnect")),
               })
             }
           />

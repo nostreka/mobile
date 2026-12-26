@@ -11113,6 +11113,23 @@
   "91e581db2a80e8ec": "Integrationen finns inte längre.",
   "c6d465fa54f16f2b": ["Logga in på ", ["issuerHost"], "?"],
   "70c560679a68cca0": ["Du loggar in på ", ["issuerHost"], ". ", ["host"], " får åtkomsten."],
+  "66a346753bb644bf": [["provider"], " bekräftade att Tets åtkomst har återkallats."],
+  "01e51c52cdf1f7c6": [
+    ["provider"],
+    " bekräftade inte att åtkomsten har återkallats. Ta bort appen du loggade in med i dina kontoinställningar där."
+  ],
+  "8b740ca635f7864f": [
+    "Tet har inte längre åtkomst, men den kan inte återkallas hos ",
+    ["provider"],
+    " härifrån. Ta bort appen du loggade in med i dina kontoinställningar där."
+  ],
+  "b6fbda712de1b305": [
+    "Tet tog bort den sparade token, lösenordet eller länken, men den fungerar fortfarande hos leverantören (",
+    ["provider"],
+    "). Om du inte använder den någon annanstans kan du återkalla den där."
+  ],
+  "f52f5689b5cb21ef": [["name"], " har tagits bort"],
+  "6030141e3fff4cfa": [["name"], " har kopplats från"],
   "3d82e47755a19e14": ["Ta bort ", ["name"], "?"],
   "5f7fe1c46ad5524c": "Tet förlorar åtkomsten, och inställningarna och den sparade inloggningen tas bort.",
   "e4c5b5794f335f40": "Ta bort",

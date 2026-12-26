@@ -11008,6 +11008,23 @@
   "91e581db2a80e8ec": "This integration is no longer here.",
   "c6d465fa54f16f2b": ["Sign in at ", ["issuerHost"], "?"],
   "70c560679a68cca0": ["You’ll sign in at ", ["issuerHost"], ". ", ["host"], " gets the access."],
+  "66a346753bb644bf": [["provider"], " confirmed that Tet’s access is revoked."],
+  "01e51c52cdf1f7c6": [
+    ["provider"],
+    " didn’t confirm that the access is revoked. Remove the app you signed in with in your account settings there."
+  ],
+  "8b740ca635f7864f": [
+    "Tet no longer has access, but ",
+    ["provider"],
+    " can’t revoke it from here. Remove the app you signed in with in your account settings there."
+  ],
+  "b6fbda712de1b305": [
+    "Tet deleted the saved token, password or link, but it still works at the provider (",
+    ["provider"],
+    "). If you don’t use it elsewhere, revoke it there."
+  ],
+  "f52f5689b5cb21ef": [["name"], " removed"],
+  "6030141e3fff4cfa": [["name"], " disconnected"],
   "3d82e47755a19e14": ["Remove ", ["name"], "?"],
   "5f7fe1c46ad5524c": "Tet will lose access to it, and its settings and saved sign-in will be deleted.",
   "e4c5b5794f335f40": "Remove",
