@@ -263,6 +263,17 @@ export function V5CardStackView(
                     }
                   />
                   <NativeColumnContent
+                    onEdgeBack={
+                      options.headerShown === false &&
+                      options.gestureEnabled !== false &&
+                      props.state.index > 0 &&
+                      props.state.routes[props.state.index]?.key === route.key
+                        ? () => {
+                            if (isActiveTabSlot() && descriptor.navigation.isFocused())
+                              descriptor.navigation.goBack();
+                          }
+                        : undefined
+                    }
                     backgroundColor={StyleSheet.flatten(options.contentStyle)?.backgroundColor}
                     insetHorizontally={
                       (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
