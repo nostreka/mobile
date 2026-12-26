@@ -1,11 +1,12 @@
 import {
+  clampManagedRuntimeMode,
   DEFAULT_SERVER_SETTINGS,
   scheduledTaskThreadMode,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
   type ProviderInstanceId,
-  type RuntimeMode,
+  RuntimeMode,
   type ScheduledTask,
   type ScheduledTaskSendMode,
   type ScheduledTaskThreadMode,
@@ -45,7 +46,8 @@ export type ScheduledTaskDraft = {
   readonly checkoutPath: string;
   readonly enabled: boolean;
   readonly startFromOrigin: boolean;
-  readonly runtimeMode: RuntimeMode;
+  /** null follows the default of the project or computer until the person picks a mode. */
+  readonly runtimeMode: RuntimeMode | null;
   readonly gateScript: string;
 };
 
@@ -120,6 +122,29 @@ export function scheduledTaskDefaultModel(
   if (preferred) return preferred;
   const options = buildModelOptions(config, null, projectId);
   return options.find((option) => option.isDefault)?.selection ?? options[0]?.selection ?? null;
+}
+
+/**
+ * The mode a save sends: the task's own choice, else the current default of the project or
+ * computer, or the most careful mode the model supports when it cannot run in that default.
+ */
+export function scheduledTaskRuntimeMode(
+  config: ServerConfig | null,
+  draft: Pick<ScheduledTaskDraft, "projectId" | "runtimeMode" | "modelSelection">,
+): RuntimeMode {
+  let mode = draft.runtimeMode;
+  if (mode === null) {
+    const settings = config?.settings ?? DEFAULT_SERVER_SETTINGS;
+    const inherited = resolveProjectSettings(settings, draft.projectId).settings.defaultRuntimeMode;
+    const supported = config?.providers.find(
+      (provider) => provider.instanceId === draft.modelSelection?.instanceId,
+    )?.supportedRuntimeModes;
+    mode =
+      !supported?.length || supported.includes(inherited)
+        ? inherited
+        : (RuntimeMode.literals.find((candidate) => supported.includes(candidate)) ?? inherited);
+  }
+  return clampManagedRuntimeMode(config?.managedPolicy, mode) ?? mode;
 }
 
 export function resolveWorktreeBranchLabel(
@@ -234,7 +259,7 @@ export function createDraft(
     checkoutPath: "",
     enabled: true,
     startFromOrigin: true,
-    runtimeMode: "full-access",
+    runtimeMode: null,
     gateScript: "",
   };
 }

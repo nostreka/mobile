@@ -24,6 +24,7 @@ import { useDebouncedValue, usePaginatedBranches, useThreadSearch } from "../../
 import { BranchPickerScreen } from "../threads/NewTaskContextPickerScreens";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { scheduledTaskRuntimeMode } from "./scheduledTaskDraft";
 import { useScheduledTaskDestinationLabel, useScheduledTaskEditor } from "./scheduled-task-editor";
 
 function MissingTaskDraft() {
@@ -97,13 +98,18 @@ export function ScheduledTaskModelPickerRouteScreen() {
             : current,
         )
       }
-      runtimeMode={editor.draft.runtimeMode}
+      runtimeMode={scheduledTaskRuntimeMode(config, editor.draft)}
       onUpdateRuntimeMode={(runtimeMode) =>
         setEditor((current) =>
           current
             ? {
                 ...current,
-                draft: { ...current.draft, runtimeMode },
+                draft:
+                  // Switching the model reports the mode it falls back to, which is not a choice.
+                  current.draft.runtimeMode === null &&
+                  runtimeMode === scheduledTaskRuntimeMode(config, current.draft)
+                    ? current.draft
+                    : { ...current.draft, runtimeMode },
               }
             : current,
         )

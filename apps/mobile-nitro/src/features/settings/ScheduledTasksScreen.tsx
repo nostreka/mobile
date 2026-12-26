@@ -27,7 +27,6 @@ import {
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import {
   AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   managedRuntimeModeDenial,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
@@ -76,6 +75,7 @@ import {
   rebaseScheduledTaskEditorSession,
   resolveWorktreeBranchLabel,
   scheduledTaskDefaultModel,
+  scheduledTaskRuntimeMode,
   scheduledTaskEditorAtom,
   setScheduledTaskEditorSession,
   unbindDraftFromThread,
@@ -533,11 +533,13 @@ function ScheduledTaskEditor(props: {
       managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
       choice.mode === draft.runtimeMode,
   );
-  const effectiveRuntimeMode =
-    clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode;
+  const effectiveRuntimeMode = scheduledTaskRuntimeMode(config, draft);
+  // Bound runs also use the thread's own permissions, unknown until the thread loads.
+  const shownRuntimeMode =
+    draft.threadId === null ? effectiveRuntimeMode : boundThread?.runtimeMode;
   const runtimeModeLabel =
-    RUNTIME_MODE_CHOICES.find((choice) => choice.mode === effectiveRuntimeMode)?.label ??
-    effectiveRuntimeMode;
+    RUNTIME_MODE_CHOICES.find((choice) => choice.mode === shownRuntimeMode)?.label ??
+    msg("Unknown");
 
   // Bumped when the form replaces text programmatically (e.g. webhook prompt or project switch).
   const [promptRevision, setPromptRevision] = useState(0);
@@ -692,9 +694,7 @@ function ScheduledTaskEditor(props: {
                 baseRef: worktreeBaseRef,
                 startFromOrigin: currentDraft.startFromOrigin,
               },
-      runtimeMode:
-        clampManagedRuntimeMode(config?.managedPolicy, currentDraft.runtimeMode) ??
-        currentDraft.runtimeMode,
+      runtimeMode: scheduledTaskRuntimeMode(config, currentDraft),
       interactionMode: task?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(offersGateScripts ? { gateScript: currentDraft.gateScript.trim() || null } : {}),
       creationSource: task?.creationSource ?? "mobile",
@@ -893,7 +893,7 @@ function ScheduledTaskEditor(props: {
           label={m(msg("Permissions"))}
           value={m(runtimeModeLabel)}
           chevron="down"
-          disabled={disabled || allowedRuntimeModes.length <= 1}
+          disabled={disabled || draft.threadId !== null || allowedRuntimeModes.length <= 1}
           menu={
             <MenuOverlay
               items={allowedRuntimeModes.map((choice) => ({
