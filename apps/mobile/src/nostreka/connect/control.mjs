@@ -2,7 +2,8 @@
 // Vendored from nostreka/nostreka@ccda313564396ce9313497b6321eddc9f3c6f05c (shared/control.mjs).
 // Mobile adaptations: guard non-finite RN WebSocket.bufferedAmount; allow injected WebSocket constructor;
 // timers are numbers here, so the probe's deadline has its own variable; a pending open counts as
-// unanswered; a return after a longer sleep than Connect waits starts over at once.
+// unanswered; a return after a longer sleep than Connect waits starts over at once; onuse tells when
+// Connect counts this session as used.
 import { encryptedChannel } from "./channel.mjs";
 import { encode } from "./transport.mjs";
 
@@ -36,6 +37,7 @@ export async function attachControl(
     onoffer,
     onlost,
     onhint,
+    onuse,
     onwatch,
     onwaiting,
     canOpen,
@@ -482,11 +484,13 @@ export async function attachControl(
       if (route.session) {
         // A foreground open already counts. Background channels start counting
         // with their first content request, including over a direct connection.
+        link.counts = !options.background;
         let nextUse = options.background ? 0 : performance.now() + useInterval;
         channel.recordUse = () => {
           const now = performance.now();
           if (!link.accepted || !channel.active || now < nextUse) return;
           send({ type: "use", channel: link.id });
+          onuse?.();
           nextUse = now + useInterval;
         };
       }
@@ -608,6 +612,7 @@ export async function attachControl(
       case "connected":
         if (link.accepted || link.route !== v.id) return stop(link);
         link.accepted = true;
+        if (link.counts) onuse?.();
         link.resumes = v.resumes === true;
         link.connected(v.nonce);
         break;

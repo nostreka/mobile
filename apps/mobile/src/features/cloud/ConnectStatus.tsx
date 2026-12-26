@@ -23,7 +23,7 @@ export function ConnectStatus() {
   const m = useMessages();
   const locale = useFormattingLocale();
   const retryEnvironment = useRetryEnvironment();
-  const { phase, authorizedHosts, tetGrant, lastError } = useConnectSession();
+  const { phase, authorizedHosts, tetGrant, lastError, idle } = useConnectSession();
   const now = useNowMinuteMs(authorizedHosts.some((host) => host.relayLimit?.until != null));
   const [busy, setBusy] = useState(false);
   const paired = phase === "connected" || phase === "offline" || phase === "connecting";
@@ -33,7 +33,9 @@ export function ConnectStatus() {
       : phase === "offline"
         ? gt`Offline`
         : phase === "revoked"
-          ? gt`Access revoked`
+          ? idle
+            ? gt`Signed out`
+            : gt`Access revoked`
           : phase === "signed-out"
             ? gt`Not paired`
             : phase === "idle" || phase === "connecting"

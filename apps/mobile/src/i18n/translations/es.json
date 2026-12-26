@@ -15589,6 +15589,7 @@
   "d95195a20528499e": "Corregir",
   "323a1513e37d3556": "Este dispositivo ha sido bloqueado.",
   "2a7e5f2f2050bbbc": "Se ha revocado el acceso desde este dispositivo.",
+  "5688d682ae2de882": "Se cerró la sesión de este teléfono tras 30 días sin uso. Vuelve a enlazarlo para continuar.",
   "6dd1b66b1d69ab1a": "El dictado no está configurado en este ordenador.",
   "4ad11a3851ff3e08": "El dictado no tiene clave de API. Añade una en los ajustes del ordenador.",
   "39fe4787a05e09d2": "No se puede leer la clave de API guardada. Introdúcela de nuevo en los ajustes del ordenador.",

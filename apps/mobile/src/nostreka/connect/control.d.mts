@@ -36,6 +36,8 @@ export interface AttachControlOptions {
   ) => void | Promise<void>;
   readonly onlost?: (code: number | undefined, control: ConnectControlLike) => void;
   readonly onhint?: (id: string, control: ConnectControlLike) => void;
+  /** Connect counts this session as used now. */
+  readonly onuse?: () => void;
   readonly onwatch?: (services: ReadonlyArray<string>, control: ConnectControlLike) => void;
   /** The connection was lost while its channels wait for the next one, or is back. */
   readonly onwaiting?: (waiting: boolean, control: ConnectControlLike) => void;

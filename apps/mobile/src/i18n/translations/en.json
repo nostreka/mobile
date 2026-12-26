@@ -15342,6 +15342,7 @@
   "d95195a20528499e": "Correct",
   "323a1513e37d3556": "This device was blocked.",
   "2a7e5f2f2050bbbc": "Access from this device was revoked.",
+  "5688d682ae2de882": "This phone was signed out after 30 days without use. Pair it again to continue.",
   "6dd1b66b1d69ab1a": "Dictation isn’t set up on this computer.",
   "4ad11a3851ff3e08": "Dictation has no API key. Add one in the computer’s settings.",
   "39fe4787a05e09d2": "The saved API key can’t be read. Enter it again in the computer’s settings.",
