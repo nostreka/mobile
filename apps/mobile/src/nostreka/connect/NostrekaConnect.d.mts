@@ -73,6 +73,7 @@ export interface ConnectDeviceEntry {
   readonly lastUsed?: number;
   readonly operator?: boolean;
   readonly manager?: boolean;
+  readonly vaulted?: boolean;
   readonly sidebar?: boolean;
   readonly approvedBy?: string;
   readonly services?: ReadonlyArray<string>;
