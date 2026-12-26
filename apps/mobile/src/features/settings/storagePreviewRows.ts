@@ -24,3 +24,16 @@ export function storagePreviewRows(
       .join(" · "),
   }));
 }
+
+export function removalSummary(
+  removals: NonNullable<StoragePreview["managedStorage"]>["removals"] = [],
+) {
+  const listed = removals.slice(0, 50);
+  let bytes = 0;
+  let bytesComplete = true;
+  for (const item of removals.slice(listed.length)) {
+    bytes += item.bytes ?? 0;
+    if (item.bytes === null || !item.bytesComplete) bytesComplete = false;
+  }
+  return { listed, more: removals.length - listed.length, bytes, bytesComplete };
+}
