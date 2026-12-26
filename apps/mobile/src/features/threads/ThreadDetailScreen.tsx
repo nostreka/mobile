@@ -1440,7 +1440,7 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const floatingControlSpace = useAnimatedStyle(() => ({
-    height: FLOATING_WORKING_CONTROL_COVERAGE + (questionInFlow ? floatingControlCoverage.value : 0),
+    height: FLOATING_WORKING_CONTROL_COVERAGE + floatingControlCoverage.value,
   }));
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
