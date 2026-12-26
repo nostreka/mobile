@@ -31,7 +31,7 @@
       "name": "Remote Tabs",
       "bundles": ["mobile"],
       "license": "MPL-2.0",
-      "sourceUrl": "https://github.com/nostreka/remote-tabs/tree/0846928c052e02b49812619ce3c0b640d7689418",
+      "sourceUrl": "https://github.com/nostreka/remote-tabs/tree/1625ef3d92391c755b045cfc051116ed36557a4a",
       "noticeFile": "apps/mobile/src/nostreka/remote-tabs/LICENSE"
     },
     {

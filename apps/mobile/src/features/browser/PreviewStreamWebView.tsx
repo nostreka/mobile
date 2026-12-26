@@ -263,6 +263,9 @@ function AuthorizedPreviewStream({
         cancel: gt`Cancel`,
         files: gt`The page asks for a file. You can’t send files from the phone yet.`,
         outlined: gt`The field to fill in is outlined.`,
+        lostText: gt`Browser was updated and this page loaded again. The text typed here is gone.`,
+        lostPrivate: gt`Browser was updated and this page loaded again. Start the sign-in again.`,
+        lostPage: gt`Browser was updated and this page loaded again. Something open on it may be gone.`,
       },
     },
   } satisfies PreviewStreamConfiguration);

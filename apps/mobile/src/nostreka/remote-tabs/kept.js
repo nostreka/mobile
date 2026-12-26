@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@0846928c052e02b49812619ce3c0b640d7689418 (remote_tabs/static/kept.js).
+// Vendored from nostreka/remote-tabs@1625ef3d92391c755b045cfc051116ed36557a4a (remote_tabs/static/kept.js).
 // Mobile adaptation: the text comes from the app in its language, and a page wider than the screen scrolls sideways to the field.
 // The field an agent needs help with. The application names it by its opaque
 // ID, Firefox finds it and scrolls there, and this view outlines it until the
