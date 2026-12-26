@@ -21,8 +21,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
+        with: &checkout
           persist-credentials: false
+          # Vendored references are outside the workspace and absent from local worktrees.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
       - uses: ./.github/actions/setup-ci-deps
       - name: Format, lint and typecheck
         run: vp exec effect-tsgo vp check apps/mobile packages/client-runtime packages/contracts packages/shared
@@ -35,8 +40,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: *checkout
       - uses: ./.github/actions/setup-ci-deps
         with:
           save-pnpm-store: "false"
@@ -49,8 +53,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: *checkout
       - uses: ./.github/actions/setup-ci-deps
         with:
           save-pnpm-store: "false"
@@ -64,8 +67,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: *checkout
       - uses: ./.github/actions/setup-ci-deps
         with:
           save-pnpm-store: "false"
