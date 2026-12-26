@@ -1469,3 +1469,222 @@ it("sends a dictated recording's exact bytes to the host and returns its answer"
   await expect(answer).resolves.toEqual({ problem: "busy" });
   router.clearHosts();
 });
+
+describe("encryptedChannel direct WebRTC negotiation and relay fallback", () => {
+  it("upgrades to direct over WebRTC data channel, respects route.stun, and falls back to relay without losing messages", async () => {
+    const configs: Array<{
+      readonly iceServers: ReadonlyArray<{ readonly urls: string }>;
+      readonly iceUseDefaultStunServer?: boolean;
+    }> = [];
+    let directFrames = 0;
+    let relayFrames = 0;
+
+    interface FakeDataChannel {
+      binaryType: string;
+      readyState: "connecting" | "open" | "closed";
+      onopen: (() => void) | null;
+      onmessage: ((event: { readonly data: ArrayBuffer }) => void) | null;
+      onerror: (() => void) | null;
+      onclose: (() => void) | null;
+      send(data: ArrayBuffer): void;
+      close(): void;
+      peer?: FakeDataChannel;
+    }
+
+    const peersBySdp = new Map<string, FakePeer>();
+    let nextPeerId = 1;
+
+    class FakePeer {
+      readonly id = nextPeerId++;
+      connectionState = "new";
+      iceGatheringState = "complete";
+      localDescription: { type: string; sdp: string } | null = null;
+      onconnectionstatechange: (() => void) | null = null;
+      onicegatheringstatechange: (() => void) | null = null;
+      #dc: FakeDataChannel | null = null;
+
+      constructor(config: unknown) {
+        configs.push(
+          config as {
+            readonly iceServers: ReadonlyArray<{ readonly urls: string }>;
+            readonly iceUseDefaultStunServer?: boolean;
+          },
+        );
+      }
+
+      createDataChannel(
+        _label: string,
+        init: { readonly negotiated: boolean; readonly id: number },
+      ) {
+        expect(init).toEqual({ negotiated: true, id: 0 });
+        const dc: FakeDataChannel = {
+          binaryType: "arraybuffer",
+          readyState: "connecting",
+          onopen: null,
+          onmessage: null,
+          onerror: null,
+          onclose: null,
+          send(data: ArrayBuffer) {
+            if (this.readyState !== "open" || this.peer?.readyState !== "open") {
+              throw new Error("Data channel closed");
+            }
+            directFrames++;
+            const copy = data.slice(0);
+            queueMicrotask(() => this.peer?.onmessage?.({ data: copy }));
+          },
+          close() {
+            if (this.readyState === "closed") return;
+            this.readyState = "closed";
+            this.onclose?.();
+          },
+        };
+        this.#dc = dc;
+        return dc;
+      }
+
+      async createOffer() {
+        return { type: "offer", sdp: `fake-offer-${String(this.id)}` };
+      }
+
+      async createAnswer() {
+        return { type: "answer", sdp: `fake-answer-${String(this.id)}` };
+      }
+
+      async setLocalDescription(desc: { type: string; sdp: string }) {
+        this.localDescription = desc;
+        peersBySdp.set(desc.sdp, this);
+      }
+
+      async setRemoteDescription(desc: { type: string; sdp: string }) {
+        const remote = peersBySdp.get(desc.sdp);
+        if (remote && this.#dc && remote.#dc && desc.type === "answer") {
+          const localDc = this.#dc;
+          const remoteDc = remote.#dc;
+          localDc.peer = remoteDc;
+          remoteDc.peer = localDc;
+          queueMicrotask(() => {
+            if (localDc.readyState === "closed" || remoteDc.readyState === "closed") return;
+            this.connectionState = "connected";
+            remote.connectionState = "connected";
+            localDc.readyState = "open";
+            remoteDc.readyState = "open";
+            localDc.onopen?.();
+            remoteDc.onopen?.();
+          });
+        }
+      }
+
+      close() {
+        this.connectionState = "closed";
+        const peerDc = this.#dc?.peer;
+        this.#dc?.close();
+        if (peerDc) {
+          peerDc.peer = undefined;
+          queueMicrotask(() => peerDc.close());
+        }
+      }
+    }
+
+    const routeId = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const secret = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const token = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const hostId = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const deviceId = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const baseRoute = {
+      id: routeId,
+      host: hostId,
+      device: deviceId,
+      service: "host" as const,
+      mode: "control" as const,
+      origin: "https://connect.nos.re",
+      stun: "stun:ai.nos.re:3478",
+      secret,
+      token,
+    };
+
+    let alive = true;
+    const deviceLink = {
+      id: 9,
+      nonce: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      route: routeId,
+      alive: () => alive,
+      stop: (code?: number, reason?: string, retryAt?: number) => {
+        alive = false;
+        deviceLink.finish?.(code, reason, retryAt);
+        hostLink.finish?.(code, reason, retryAt);
+      },
+      signal: (data: string) => queueMicrotask(() => hostLink.signaled?.(data)),
+      forward: (packet: Uint8Array) => {
+        relayFrames++;
+        queueMicrotask(() => hostLink.receive?.(packet.slice()));
+      },
+      useRelay: (want: boolean) => queueMicrotask(() => deviceLink.relayed?.(want)),
+    } as Parameters<typeof encryptedChannel>[1];
+
+    const hostLink = {
+      id: 9,
+      nonce: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      route: routeId,
+      alive: () => alive,
+      stop: (code?: number, reason?: string, retryAt?: number) => {
+        alive = false;
+        hostLink.finish?.(code, reason, retryAt);
+        deviceLink.finish?.(code, reason, retryAt);
+      },
+      signal: (data: string) => queueMicrotask(() => deviceLink.signaled?.(data)),
+      forward: (packet: Uint8Array) => {
+        relayFrames++;
+        queueMicrotask(() => deviceLink.receive?.(packet.slice()));
+      },
+      useRelay: (want: boolean) => queueMicrotask(() => hostLink.relayed?.(want)),
+    } as Parameters<typeof encryptedChannel>[1];
+
+    const devicePaths: Array<string> = [];
+    const device = encryptedChannel({ ...baseRoute, side: "device" }, deviceLink, {
+      Peer: FakePeer,
+      onpath: (path) => devicePaths.push(path),
+    });
+    const host = encryptedChannel({ ...baseRoute, side: "host" }, hostLink, {
+      Peer: FakePeer,
+    });
+
+    const receivedAtHost: Array<unknown> = [];
+    host.onmessage = (msg) => receivedAtHost.push(msg);
+
+    deviceLink.connected?.(hostLink.nonce);
+    hostLink.connected?.(deviceLink.nonce);
+
+    await vi.waitFor(() => expect(device.path).toBe("direct"));
+    expect(configs[0]).toEqual({
+      iceServers: [{ urls: "stun:ai.nos.re:3478" }],
+      iceUseDefaultStunServer: false,
+    });
+
+    const relayBeforeDirectSend = relayFrames;
+    await device.send({ id: 1, text: "over-direct" });
+    await vi.waitFor(() => expect(receivedAtHost).toEqual([{ id: 1, text: "over-direct" }]));
+    expect(directFrames).toBeGreaterThan(0);
+    expect(relayFrames).toBe(relayBeforeDirectSend);
+
+    // Dropping direct (e.g. background or Wi-Fi -> cellular) falls back to relay without losing messages.
+    device.relayOnly(true);
+    await vi.waitFor(() => expect(device.path).toBe("relay"));
+    const directBeforeRelaySend = directFrames;
+    await device.send({ id: 2, text: "over-relay" });
+    await vi.waitFor(() =>
+      expect(receivedAtHost).toEqual([
+        { id: 1, text: "over-direct" },
+        { id: 2, text: "over-relay" },
+      ]),
+    );
+    expect(directFrames).toBe(directBeforeRelaySend);
+    expect(relayFrames).toBeGreaterThan(relayBeforeDirectSend);
+
+    // Re-enabling direct upgrades the same channel back to direct.
+    device.relayOnly(false);
+    await vi.waitFor(() => expect(device.path).toBe("direct"));
+    expect(devicePaths).toEqual(["relay", "direct", "relay", "direct"]);
+
+    device.close();
+  });
+});

@@ -245,10 +245,15 @@ declare const module: { readonly hot?: FoundationHotModule } | undefined;
 /** Counts returns from the background, not Control Center or the app switcher. */
 function installForegroundReturns(): () => void {
   let backgrounded = AppState.currentState === "background";
+  if (backgrounded) {
+    nostrekaTetClient.setForeground(false);
+    nostrekaConnectSession.setForeground(false);
+  }
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "background") {
       backgrounded = true;
       nostrekaTetClient.setForeground(false);
+      nostrekaConnectSession.setForeground(false);
     }
     if (state !== "active") return;
     if (backgrounded) appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
@@ -256,6 +261,7 @@ function installForegroundReturns(): () => void {
     if (!backgrounded) return;
     backgrounded = false;
     nostrekaTetClient.setForeground(true);
+    nostrekaConnectSession.setForeground(true);
     void nostrekaConnectSession.retryNow().catch(() => {});
   });
   return () => subscription.remove();
@@ -272,13 +278,18 @@ function installNetworkChanges(): () => void {
     const changed =
       previous && (previous.isConnected !== state.isConnected || previous.type !== state.type);
     previous = state;
-    if (changed && state.isConnected) void nostrekaConnectSession.retryNow().catch(() => {});
+    if (changed && state.isConnected)
+      void nostrekaConnectSession.handleNetworkChange().catch(() => {});
   });
   return () => subscription.remove();
 }
 
 nostrekaOfflineWindow.start();
 nostrekaTetClient.start();
+if (AppState.currentState === "background") {
+  nostrekaTetClient.setForeground(false);
+  nostrekaConnectSession.setForeground(false);
+}
 void prepareAssetCache().catch(() => {});
 void nostrekaConnectSession.initialize().catch(() => {
   console.warn("Nostreka Connect could not restore the device profile.");
