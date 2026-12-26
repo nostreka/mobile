@@ -242,6 +242,15 @@ describe("V2 environment commands", () => {
         turnCount: 0,
       }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
 
+      yield* revertThreadCheckpoint({
+        commandId: CommandId.make("rollback-guarded"),
+        threadId: v2ThreadId,
+        scopeId,
+        checkpointId,
+        restoreFiles: false,
+        expectedLatestRunId: RunId.make("run-2"),
+      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+
       expect(commands).toEqual([
         {
           type: "checkpoint.rollback",
@@ -249,6 +258,15 @@ describe("V2 environment commands", () => {
           threadId: v2ThreadId,
           scopeId,
           checkpointId,
+        },
+        {
+          type: "checkpoint.rollback",
+          commandId: "rollback-guarded",
+          threadId: v2ThreadId,
+          scopeId,
+          checkpointId,
+          restoreFiles: false,
+          expectedLatestRunId: "run-2",
         },
       ]);
     }).pipe(Effect.provide(layerTestRandom)),

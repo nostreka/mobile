@@ -307,10 +307,11 @@ describe("sharesWorktree", () => {
 
 describe("rewindThread", () => {
   const commandId = CommandId.make("rewind");
-  const setup = (answer: "ok" | "lost" | "refused", now = rewindable([{}, {}])) => {
+  const setup = (answer: "ok" | "lost" | "refused" | "changed", now = rewindable([{}, {}])) => {
     const registry = AtomRegistry.make();
     const before = rewindable([{}, {}]);
     let asked = 0;
+    let lastInput: unknown;
     const threadAtom = Atom.make({ projection: now }).pipe(Atom.keepAlive);
     const outcome = rewindThread({
       registry,
@@ -320,15 +321,24 @@ describe("rewindThread", () => {
       target: resolveRewindTargets(before).get("m2" as MessageId)!,
       restoreFiles: false,
       commandId,
-      revertCheckpoint: async () => {
+      revertCheckpoint: async (request) => {
         asked += 1;
+        lastInput = request.input;
         return answer === "ok"
           ? AsyncResult.success(undefined)
           : AsyncResult.failure(
               Cause.fail(
-                Object.assign(new Error(answer), {
-                  _tag: answer === "lost" ? "RpcClientError" : "OrchestrationDispatchCommandError",
-                }),
+                Object.assign(
+                  new Error(
+                    answer === "changed"
+                      ? "The thread received another run before rollback."
+                      : answer,
+                  ),
+                  {
+                    _tag:
+                      answer === "lost" ? "RpcClientError" : "OrchestrationDispatchCommandError",
+                  },
+                ),
               ),
             );
       },
@@ -341,14 +351,15 @@ describe("rewindThread", () => {
           runs: before.runs.map((run) => (run.id === "r2" ? { ...run, status } : run)),
         } as ThreadStructure,
       });
-    return { outcome, report, asked: () => asked };
+    return { outcome, report, asked: () => asked, lastInput: () => lastInput };
   };
 
   it.each(["ok", "lost"] as const)("waits for the thread itself (%s answer)", async (answer) => {
-    const { outcome, report } = setup(answer);
+    const { outcome, report, lastInput } = setup(answer);
     report({}, "completed");
     report({ rollbackUnrestored: { requestId: commandId, repositories: ["docs"] } }, "rolled_back");
     expect(await outcome).toEqual({ _tag: "Done", unrestored: ["docs"] });
+    expect(lastInput()).toMatchObject({ expectedLatestRunId: "r2" });
   });
 
   it.each([
@@ -359,6 +370,12 @@ describe("rewindThread", () => {
     const { outcome, asked } = setup("ok", now);
     expect(await outcome).toEqual({ _tag: "Changed" });
     expect(asked()).toBe(0);
+  });
+
+  it("treats a server stale-run rejection as Changed", async () => {
+    const { outcome, lastInput } = setup("changed");
+    expect(await outcome).toEqual({ _tag: "Changed" });
+    expect(lastInput()).toMatchObject({ expectedLatestRunId: "r2" });
   });
 
   it("reports a refusal and a failed rollback", async () => {
