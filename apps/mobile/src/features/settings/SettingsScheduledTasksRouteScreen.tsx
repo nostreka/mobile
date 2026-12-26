@@ -785,10 +785,9 @@ function TaskForm({
       option.selection.instanceId === shownSelection?.instanceId &&
       option.selection.model === shownSelection?.model,
   );
-  // Bound runs also use the thread's own permissions.
+  // Bound runs also use the thread's own permissions, unknown until the thread loads.
   const runtimeMode =
-    (draft.threadId === null ? null : boundThread?.runtimeMode) ??
-    scheduledTaskRuntimeMode(config, draft);
+    draft.threadId === null ? scheduledTaskRuntimeMode(config, draft) : boundThread?.runtimeMode;
   const runtimeModeChoices = withManagedRuntimeModeLimits(
     runtimeModeChoicesForSupportedModes(selectedModel?.supportedRuntimeModes),
     [config?.managedPolicy],
@@ -1067,7 +1066,7 @@ function TaskForm({
             borderTop
             value={m(
               RUNTIME_MODE_CHOICES.find((choice) => choice.mode === runtimeMode)?.label ??
-                runtimeMode,
+                msg("Unknown"),
             )}
             actions={
               saving || dictationPending || environmentUnavailable || draft.threadId !== null

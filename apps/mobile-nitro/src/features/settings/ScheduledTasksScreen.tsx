@@ -534,12 +534,12 @@ function ScheduledTaskEditor(props: {
       choice.mode === draft.runtimeMode,
   );
   const effectiveRuntimeMode = scheduledTaskRuntimeMode(config, draft);
-  // Bound runs also use the thread's own permissions.
+  // Bound runs also use the thread's own permissions, unknown until the thread loads.
   const shownRuntimeMode =
-    (draft.threadId === null ? null : boundThread?.runtimeMode) ?? effectiveRuntimeMode;
+    draft.threadId === null ? effectiveRuntimeMode : boundThread?.runtimeMode;
   const runtimeModeLabel =
     RUNTIME_MODE_CHOICES.find((choice) => choice.mode === shownRuntimeMode)?.label ??
-    shownRuntimeMode;
+    msg("Unknown");
 
   // Bumped when the form replaces text programmatically (e.g. webhook prompt or project switch).
   const [promptRevision, setPromptRevision] = useState(0);

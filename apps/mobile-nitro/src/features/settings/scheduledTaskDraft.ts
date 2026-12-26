@@ -6,7 +6,7 @@ import {
   type ModelSelection,
   type ProjectId,
   type ProviderInstanceId,
-  type RuntimeMode,
+  RuntimeMode,
   type ScheduledTask,
   type ScheduledTaskSendMode,
   type ScheduledTaskThreadMode,
@@ -124,15 +124,26 @@ export function scheduledTaskDefaultModel(
   return options.find((option) => option.isDefault)?.selection ?? options[0]?.selection ?? null;
 }
 
-/** The mode a save sends: the task's own choice, else the project's or computer's current default. */
+/**
+ * The mode a save sends: the task's own choice, else the current default of the project or
+ * computer, or the most careful mode the model supports when it cannot run in that default.
+ */
 export function scheduledTaskRuntimeMode(
   config: ServerConfig | null,
-  draft: Pick<ScheduledTaskDraft, "projectId" | "runtimeMode">,
+  draft: Pick<ScheduledTaskDraft, "projectId" | "runtimeMode" | "modelSelection">,
 ): RuntimeMode {
-  const mode =
-    draft.runtimeMode ??
-    resolveProjectSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS, draft.projectId).settings
-      .defaultRuntimeMode;
+  let mode = draft.runtimeMode;
+  if (mode === null) {
+    const settings = config?.settings ?? DEFAULT_SERVER_SETTINGS;
+    const inherited = resolveProjectSettings(settings, draft.projectId).settings.defaultRuntimeMode;
+    const supported = config?.providers.find(
+      (provider) => provider.instanceId === draft.modelSelection?.instanceId,
+    )?.supportedRuntimeModes;
+    mode =
+      !supported?.length || supported.includes(inherited)
+        ? inherited
+        : (RuntimeMode.literals.find((candidate) => supported.includes(candidate)) ?? inherited);
+  }
   return clampManagedRuntimeMode(config?.managedPolicy, mode) ?? mode;
 }
 

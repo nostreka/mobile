@@ -215,9 +215,16 @@ describe("scheduled task draft", () => {
         defaultRuntimeMode: "auto",
         projectSettingsOverrides: { [other]: { defaultRuntimeMode: "approval-required" } },
       },
+      providers: [
+        { instanceId: "pi", supportedRuntimeModes: ["approval-required", "full-access"] },
+      ],
     } as unknown as ServerConfig;
     const draft = createDraft(rootTask.projectId, null);
     expect(scheduledTaskRuntimeMode(config, draft)).toBe("auto");
+    const pi = { instanceId: ProviderInstanceId.make("pi"), model: "pi" };
+    expect(scheduledTaskRuntimeMode(config, { ...draft, modelSelection: pi })).toBe(
+      "approval-required",
+    );
     const moved = changeDraftProject(draft, other);
     expect(scheduledTaskRuntimeMode(config, moved)).toBe("approval-required");
 

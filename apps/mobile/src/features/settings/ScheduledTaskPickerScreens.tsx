@@ -104,7 +104,12 @@ export function ScheduledTaskModelPickerRouteScreen() {
           current
             ? {
                 ...current,
-                draft: { ...current.draft, runtimeMode },
+                draft:
+                  // Switching the model reports the mode it falls back to, which is not a choice.
+                  current.draft.runtimeMode === null &&
+                  runtimeMode === scheduledTaskRuntimeMode(config, current.draft)
+                    ? current.draft
+                    : { ...current.draft, runtimeMode },
               }
             : current,
         )
