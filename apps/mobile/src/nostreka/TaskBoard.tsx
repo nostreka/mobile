@@ -477,6 +477,8 @@ function TaskRow({
   const involvement = useInvolvement().find(
     ({ value }) => value !== "report" && value === task.involve,
   );
+  // What waits here can be a result to try or a reviewed pull request to merge. Only the text tells.
+  const result = stageOf(task) === "accept" ? task.text : undefined;
   const { children } = task;
   const closedChildren = children ? children.total - children.open : 0;
   const marks: { icon: AppSymbolName; label: string }[] = [
@@ -498,6 +500,7 @@ function TaskRow({
   const label = [
     task.title,
     m(STAGES[stageOf(task)].label),
+    result,
     time,
     project,
     progress,
@@ -551,6 +554,11 @@ function TaskRow({
         >
           {task.title}
         </Text>
+        {result ? (
+          <Text numberOfLines={2} style={{ color: colors.text, fontSize: 14, lineHeight: 20 }}>
+            {result}
+          </Text>
+        ) : null}
         {showNext && task.next ? (
           <Text style={{ color: colors.text, fontSize: 14, lineHeight: 20 }}>{task.next}</Text>
         ) : null}
