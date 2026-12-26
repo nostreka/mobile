@@ -15,12 +15,14 @@ import {
   callStatus,
   changeReminder,
   changeWatch,
+  endEntrustedMatter,
   followReminders,
   loadReminders,
   reminders,
   setBackgroundSettings,
   setQuietHours,
   type TetBackgroundSettings,
+  type TetEntrustedMatter,
   type TetMonitor,
   type TetQuietHours,
   type TetReleaseWatch,
@@ -177,6 +179,58 @@ function ReminderCard({
               onConfirm: () => void change("cancel"),
             })
           }
+        />
+      </View>
+    </TetCard>
+  );
+}
+
+function EntrustedCard({ row, disabled }: { row: TetEntrustedMatter; disabled: boolean }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const end = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await endEntrustedMatter(row);
+    } catch (cause) {
+      const status = callStatus(cause);
+      setError(
+        status === 409 || status === 404
+          ? gt`This matter changed in the meantime. Check the latest version and try again.`
+          : isTetRejection(cause)
+            ? gt`Tet rejected this request.`
+            : gt`Could not confirm the action. Try again.`,
+      );
+    }
+    setBusy(false);
+  };
+  return (
+    <TetCard>
+      <Text selectable style={{ color: colors.text, fontSize: 16, fontWeight: "600" }}>
+        {row.title}
+      </Text>
+      {row.scope ? (
+        <Text selectable style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>
+          {row.scope}
+        </Text>
+      ) : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {error}
+        </Text>
+      ) : null}
+      <View
+        style={[styles.actions, { justifyContent: "flex-start", flexWrap: "wrap", marginLeft: -8 }]}
+      >
+        <Action
+          destructive
+          label={gt`Stop watching`}
+          disabled={disabled || busy}
+          onPress={() => void end()}
         />
       </View>
     </TetCard>
@@ -497,6 +551,7 @@ export function TetRemindersScreen({
   const denied = state.status === "denied";
   const readable = linked && !denied && (live || !expired);
   const rows = readable ? state.rows : null;
+  const entrusted = rows ? (state.watches?.entrusted ?? []) : [];
   const watches = rows
     ? [...(state.watches?.monitors ?? []), ...(state.watches?.releases ?? [])]
     : [];
@@ -569,10 +624,28 @@ export function TetRemindersScreen({
             {live ? gt`Loading…` : gt`Reminders will appear here when Tet is back online.`}
           </Text>
         ) : null}
-        {rows?.length === 0 && !watches.length ? (
+        {rows?.length === 0 && !watches.length && !entrusted.length ? (
           <Text style={{ color: colors.muted, textAlign: "center", padding: 24 }}>
             {gt`Ask Tet to remind you, do something regularly or keep an eye on something.`}
           </Text>
+        ) : null}
+        {entrusted.length > 0 ? (
+          <>
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: colors.muted,
+                fontSize: 13,
+                fontWeight: "600",
+                marginBottom: 8,
+              }}
+            >
+              {gt`Entrusted matters`}
+            </Text>
+            {entrusted.map((row) => (
+              <EntrustedCard key={row.id} row={row} disabled={disabled} />
+            ))}
+          </>
         ) : null}
         {rows?.map((row) => (
           <ReminderCard key={row.id} row={row} disabled={disabled} onEdit={() => setEditing(row)} />
