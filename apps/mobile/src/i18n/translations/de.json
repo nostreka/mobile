@@ -12387,6 +12387,7 @@
   "725b68b057653b0d": "Gemeinsame Anmeldungen konnten nicht geprüft werden. Aktualisiere, um es erneut zu versuchen.",
   "df9c2cac6bf53034": "Anmeldungen werden geprüft…",
   "1ff1bd0672286bca": ["mindestens ", ["size"]],
+  "aef421df4b233055": ["Weitere Einträge: ", ["count"]],
   "66029954dc3532cb": "MCP-Server",
   "afa7609df4f5c92f": ["Von ", ["name"], " abmelden"],
   "5237a1bec822b10b": "Für jeden Agenten angemeldet.",

@@ -12361,6 +12361,7 @@
   "725b68b057653b0d": "No se pudieron comprobar los inicios de sesión compartidos. Actualiza para intentarlo de nuevo.",
   "df9c2cac6bf53034": "Comprobando inicios de sesión…",
   "1ff1bd0672286bca": ["al menos ", ["size"]],
+  "aef421df4b233055": ["Elementos restantes: ", ["count"]],
   "66029954dc3532cb": "Servidores MCP",
   "afa7609df4f5c92f": ["Cerrar sesión en ", ["name"]],
   "5237a1bec822b10b": "Sesión iniciada para todos los agentes.",

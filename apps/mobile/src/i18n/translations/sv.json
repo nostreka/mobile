@@ -12256,6 +12256,7 @@
   "725b68b057653b0d": "Kunde inte kontrollera delade inloggningar. Uppdatera för att försöka igen.",
   "df9c2cac6bf53034": "Kontrollerar inloggningar…",
   "1ff1bd0672286bca": ["minst ", ["size"]],
+  "aef421df4b233055": ["Återstående objekt: ", ["count"]],
   "66029954dc3532cb": "MCP-servrar",
   "afa7609df4f5c92f": ["Logga ut från ", ["name"]],
   "5237a1bec822b10b": "Inloggad för alla agenter.",

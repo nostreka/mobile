@@ -13,7 +13,7 @@ import type {
 } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
-import { storagePreviewRows } from "./storagePreviewRows";
+import { removalSummary, storagePreviewRows } from "./storagePreviewRows";
 import { Field, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
 
 export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
@@ -223,6 +223,7 @@ function AgentStorage({
       );
   }
   const report = pending && !result.refreshing ? result.data?.managedStorage : undefined;
+  const removals = removalSummary(report?.removals);
   const measured = (bytes: number) =>
     report?.complete ? formatBytes(bytes) : bytes ? "≥ " + formatBytes(bytes) : gt`Unknown`;
   const field = ([key, label]: [LimitField, string]) => (
@@ -349,7 +350,7 @@ function AgentStorage({
       ) : null}
       {report?.removals ? (
         <SettingsSection title={gt`Would remove` + " · " + report.removals.length}>
-          {report.removals.map((entry) => {
+          {removals.listed.map((entry) => {
             const size = entry.bytes === null ? gt`Unknown` : formatBytes(entry.bytes);
             return (
               <ListRowLayout
@@ -364,7 +365,6 @@ function AgentStorage({
                 description={[
                   entry.path,
                   entry.threads.map((thread) => thread.title || thread.threadId).join(", "),
-                  entry.reason,
                   entry.inactiveSince &&
                     gt`Idle since ${{ date: new Date(entry.inactiveSince).toLocaleString() }}`,
                 ]
@@ -376,6 +376,16 @@ function AgentStorage({
               />
             );
           })}
+          {removals.more > 0 ? (
+            <ListRowLayout
+              label={gt`Remaining items: ${{ count: removals.more }}`}
+              description={
+                removals.bytesComplete
+                  ? formatBytes(removals.bytes)
+                  : gt`at least ${{ size: formatBytes(removals.bytes) }}`
+              }
+            />
+          ) : null}
         </SettingsSection>
       ) : null}
       {report?.largest.length ? (

@@ -12346,6 +12346,7 @@
   "725b68b057653b0d": "Não foi possível verificar os logins compartilhados. Atualize para tentar novamente.",
   "df9c2cac6bf53034": "Verificando logins…",
   "1ff1bd0672286bca": ["pelo menos ", ["size"]],
+  "aef421df4b233055": ["Itens restantes: ", ["count"]],
   "66029954dc3532cb": "Servidores MCP",
   "afa7609df4f5c92f": ["Sair de ", ["name"]],
   "5237a1bec822b10b": "Conectado para todos os agentes.",

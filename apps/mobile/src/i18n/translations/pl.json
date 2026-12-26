@@ -13401,6 +13401,7 @@
   "725b68b057653b0d": "Nie udało się sprawdzić wspólnych logowań. Odśwież, aby spróbować ponownie.",
   "df9c2cac6bf53034": "Sprawdzam logowania…",
   "1ff1bd0672286bca": ["co najmniej ", ["size"]],
+  "aef421df4b233055": ["Pozostałe pozycje: ", ["count"]],
   "66029954dc3532cb": "Serwery MCP",
   "afa7609df4f5c92f": ["Wyloguj z ", ["name"]],
   "5237a1bec822b10b": "Zalogowano dla wszystkich agentów.",

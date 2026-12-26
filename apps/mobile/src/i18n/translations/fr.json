@@ -12415,6 +12415,7 @@
   "725b68b057653b0d": "Impossible de vérifier les connexions partagées. Actualisez pour réessayer.",
   "df9c2cac6bf53034": "Vérification des connexions…",
   "1ff1bd0672286bca": ["au moins ", ["size"]],
+  "aef421df4b233055": ["Éléments restants : ", ["count"]],
   "66029954dc3532cb": "Serveurs MCP",
   "afa7609df4f5c92f": ["Se déconnecter de ", ["name"]],
   "5237a1bec822b10b": "Connecté pour tous les agents.",

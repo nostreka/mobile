@@ -12173,6 +12173,7 @@
   "725b68b057653b0d": "Couldn’t check shared sign-ins. Refresh to try again.",
   "df9c2cac6bf53034": "Checking sign-ins…",
   "1ff1bd0672286bca": ["at least ", ["size"]],
+  "aef421df4b233055": ["Remaining items: ", ["count"]],
   "66029954dc3532cb": "MCP servers",
   "afa7609df4f5c92f": ["Sign out of ", ["name"]],
   "5237a1bec822b10b": "Signed in for every agent.",
