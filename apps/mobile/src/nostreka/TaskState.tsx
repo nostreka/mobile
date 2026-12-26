@@ -101,6 +101,9 @@ export function StageMark({ task, size = 13 }: { task: BoardTask; size?: number 
   );
 }
 
+/** Why the home did not take an answer. */
+type Conflict = "changed" | "subtasks";
+
 /** What is true now and what comes next, with the person's answer when the task waits for one. */
 export function TaskState({
   task,
@@ -112,7 +115,9 @@ export function TaskState({
   const gt = useGT();
   const colors = useLandscapeColors();
   // Kept here, because the form leaves when the task turns out to be in another stage.
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const draftKey = answerDraftKey(task.project, task.ref);
+  const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(draftKey).text);
   const stage = stageOf(task);
   const asks = stage === "decide" || stage === "accept";
   const nextLabel =
@@ -125,7 +130,7 @@ export function TaskState({
     <View style={{ gap: 10 }}>
       {conflict ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
-          {asks && task.children?.open
+          {conflict === "subtasks"
             ? gt`The task still has open subtasks.`
             : gt`The task changed in the meantime. This is how it stands now.`}
         </Text>
@@ -165,6 +170,16 @@ export function TaskState({
               onAnswered={onAnswered}
             />
           ) : null}
+        </View>
+      ) : null}
+      {conflict && !asks && draft ? (
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600" }}>
+            {gt`Your answer`}
+          </Text>
+          <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>
+            {draft}
+          </Text>
         </View>
       ) : null}
       {stage === "answered" ? <HandOver task={task} /> : null}
@@ -220,14 +235,14 @@ function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
 }
 
 function TaskAnswer({
-  task: { project, ref },
+  task: { project, ref, asked },
   accepts,
   onConflict,
   onAnswered,
 }: {
   task: BoardTask;
   accepts: boolean;
-  onConflict: (conflict: boolean) => void;
+  onConflict: (conflict: Conflict | null) => void;
   onAnswered: ((task: BoardTask) => void) | undefined;
 }) {
   const gt = useGT();
@@ -237,14 +252,22 @@ function TaskAnswer({
   const text = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(draftKey).text);
   const [declining, setDeclining] = useState(accepts && text !== "");
   const [sending, setSending] = useState<"accept" | "answer" | null>(null);
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  // The question whose answer got no reply. Trying again must not give the words to a newer one.
+  const [lost, setLost] = useState<{ asked: string | undefined } | null>(null);
+  const unconfirmed = lost !== null && lost.asked === asked;
   const writes = !accepts || declining;
   const send = async (action: "accept" | "answer") => {
     if (sending) return;
     setSending(action);
-    setUnconfirmed(false);
-    onConflict(false);
-    const params = { project, ref, action, ...(action === "answer" ? { text: text.trim() } : {}) };
+    setLost(null);
+    onConflict(null);
+    const params = {
+      project,
+      ref,
+      action,
+      asked,
+      ...(action === "answer" ? { text: text.trim() } : {}),
+    };
     const answer = await inOrder(() => tet.call<BoardTask>("answerTask", project, params)).catch(
       (error: unknown) => (isTetConflict(error) ? "conflict" : "unconfirmed"),
     );
@@ -256,15 +279,23 @@ function TaskAnswer({
       onAnswered?.(answer);
       return;
     }
-    if (answer === "conflict") onConflict(true);
-    else setUnconfirmed(true);
+    if (answer === "conflict") onConflict("changed");
+    else setLost({ asked });
     // The home may have taken an answer whose reply got lost, or another device changed the task.
     const detail = await readTask(project, ref).catch(() => null);
     const task = boardTaskOf(detail, project, ref);
     if (!task) return;
     rememberTasks([task]);
-    if (answer === "unconfirmed" && (action === "accept" ? isClosed(task) : hasAnswer(task, text)))
-      onAnswered?.(task);
+    if (answer === "conflict") {
+      if (action === "accept" && task.asked === asked && task.children?.open)
+        onConflict("subtasks");
+      return;
+    }
+    if (action === "accept" ? isClosed(task) : hasAnswer(task, text)) onAnswered?.(task);
+    else if (task.asked !== asked) {
+      setLost(null);
+      onConflict("changed");
+    }
   };
   const label = accepts ? gt`What still needs to change?` : gt`Your answer`;
   return (
@@ -320,7 +351,7 @@ function TaskAnswer({
                 disabled={sending !== null}
                 onPress={() => {
                   setDeclining(false);
-                  setUnconfirmed(false);
+                  setLost(null);
                 }}
               />
             ) : null}
@@ -339,7 +370,7 @@ function TaskAnswer({
               label={gt({ context: "the person does not accept a finished task yet" })`Not yet`}
               disabled={sending !== null}
               onPress={() => {
-                setUnconfirmed(false);
+                setLost(null);
                 setDeclining(true);
               }}
             />

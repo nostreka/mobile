@@ -47,6 +47,7 @@ export function TetDecision({
   }, [load]);
   const proposal = task?.proposal;
   const asked = useEditedTask(boardTaskOf(task, spaceId, issue), task?.readAt ?? 0);
+  const body = asked?.body ?? task?.body;
   const resolve = async (id: string, action: "keep" | "close") => {
     const sheet = open.current;
     if (deciding.current || !sheet) return;
@@ -137,9 +138,9 @@ export function TetDecision({
                 {gt`Settle this one with Tet, or in the task on a computer.`}
               </Text>
             )}
-            {task.body ? (
+            {body ? (
               <LeaveSheetContext value={onClose}>
-                <TetMarkdown text={task.body} spaceId={spaceId} />
+                <TetMarkdown text={body} spaceId={spaceId} />
               </LeaveSheetContext>
             ) : null}
           </>
