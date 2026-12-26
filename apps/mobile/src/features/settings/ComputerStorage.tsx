@@ -180,13 +180,12 @@ function AgentStorage({
     ["tempHours", gt`Thread temporary files (h)`],
     ["buildHours", gt`Build outputs (h)`],
     ["dependencyHours", gt`Installed dependencies (h)`],
-    ["finishedHours", gt`Finished worktrees (h)`],
-    ["inactiveHours", gt`Other idle worktrees (h)`],
+    ["finishedHours", gt`Worktrees of closed threads (h)`],
   ];
   const values = { ...saved, ...saved.managedRetention };
   const patch: ManagedLimits = {};
   if (values.scratchHours !== undefined)
-    fields.push(["scratchHours", gt`Idle scratch folders (h)`]);
+    fields.push(["scratchHours", gt`Scratch folders of closed threads (h)`]);
   if (
     values.discardLocalChanges !== undefined &&
     discard !== undefined &&
@@ -233,7 +232,7 @@ function AgentStorage({
         key === "scratchHours"
           ? label +
             "\n" +
-            gt`The whole folder is permanently deleted, but messages, attachments and files of pinned or running threads stay.`
+            gt`The whole folder is permanently deleted, but messages, attachments and files of open threads stay.`
           : label
       }
       style={{ minHeight: 44 }}
@@ -253,7 +252,7 @@ function AgentStorage({
         title={gt`Agent workspaces`}
         footer={
           error ||
-          gt`Clear the budget to turn it off. Retention still applies. Pin a thread to protect its files.`
+          gt`Clear the budget to turn it off. Retention still applies. Worktrees and scratch folders of open threads never expire.`
         }
       >
         {fields.slice(0, 2).map(field)}
@@ -270,7 +269,7 @@ function AgentStorage({
         {expanded && values.discardLocalChanges !== undefined ? (
           <SettingsSwitchRow
             label={gt`Discard local changes at expiry`}
-            subtitle={gt`Local edits, untracked and ignored files and commits on no branch are lost for good, but branches and files of pinned or running threads stay.`}
+            subtitle={gt`Local edits, untracked and ignored files and commits on no branch are lost for good, but branches and files of open threads stay.`}
             value={discard ?? values.discardLocalChanges}
             disabled={busy}
             onValueChange={(value) => {
