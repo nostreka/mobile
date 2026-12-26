@@ -11202,6 +11202,23 @@
     ["host"],
     " recibirá el acceso."
   ],
+  "66a346753bb644bf": [["provider"], " confirmó que se revocó el acceso de Tet."],
+  "01e51c52cdf1f7c6": [
+    ["provider"],
+    " no confirmó que se revocara el acceso. Elimina allí, en los ajustes de tu cuenta, la app con la que iniciaste sesión."
+  ],
+  "8b740ca635f7864f": [
+    "Tet ya no tiene acceso, pero en ",
+    ["provider"],
+    " no se puede revocar desde aquí. Elimina allí, en los ajustes de tu cuenta, la app con la que iniciaste sesión."
+  ],
+  "bb96468c0fb12faf": [
+    "Tet eliminó el token, la contraseña o el enlace guardado, pero puede que siga funcionando en el proveedor (",
+    ["provider"],
+    "). Si no lo usas en otro sitio, revócalo allí."
+  ],
+  "f52f5689b5cb21ef": ["Integración eliminada: ", ["name"]],
+  "6030141e3fff4cfa": ["Integración desconectada: ", ["name"]],
   "3d82e47755a19e14": ["¿Eliminar ", ["name"], "?"],
   "5f7fe1c46ad5524c": "Tet perderá el acceso y se eliminarán su configuración y el inicio de sesión guardado.",
   "e4c5b5794f335f40": "Eliminar",

@@ -59,6 +59,18 @@ export interface UpdatedIntegration extends Integration {
   readonly conflicts?: ReadonlyArray<{ readonly field: string; readonly name?: string }>;
 }
 
+/**
+ * What disconnecting or removing answers when a credential was stored; an older home sends no
+ * `revocation`. `kept` is a token or password the person entered, which only they can end.
+ */
+export interface DisconnectedIntegration {
+  readonly revocation?: {
+    readonly state: "revoked" | "failed" | "unsupported" | "kept";
+    readonly provider: string;
+    readonly url?: string;
+  };
+}
+
 export interface IntegrationList {
   readonly entries: ReadonlyArray<Integration>;
   readonly catalog: ReadonlyArray<{

@@ -11257,6 +11257,23 @@
     ["host"],
     " obtiendra l’accès."
   ],
+  "66a346753bb644bf": [["provider"], " a confirmé la révocation de l’accès de Tet."],
+  "01e51c52cdf1f7c6": [
+    ["provider"],
+    " n’a pas confirmé la révocation de l’accès. Dans les paramètres de votre compte chez ce fournisseur, supprimez l’application utilisée pour la connexion."
+  ],
+  "8b740ca635f7864f": [
+    "Tet n’a plus accès, mais l’accès chez ",
+    ["provider"],
+    " ne peut pas être révoqué d’ici. Dans les paramètres de votre compte chez ce fournisseur, supprimez l’application utilisée pour la connexion."
+  ],
+  "bb96468c0fb12faf": [
+    "Tet a supprimé le jeton, le mot de passe ou le lien enregistré, mais il fonctionne peut-être encore chez le fournisseur (",
+    ["provider"],
+    "). Si vous ne l’utilisez pas ailleurs, révoquez-le là-bas."
+  ],
+  "f52f5689b5cb21ef": ["Intégration supprimée : ", ["name"]],
+  "6030141e3fff4cfa": ["Intégration déconnectée : ", ["name"]],
   "3d82e47755a19e14": ["Supprimer ", ["name"], " ?"],
   "5f7fe1c46ad5524c": "Tet n’y aura plus accès, et ses réglages ainsi que la connexion enregistrée seront supprimés.",
   "e4c5b5794f335f40": "Supprimer",

@@ -12199,6 +12199,24 @@
   "91e581db2a80e8ec": "Tej integracji już tu nie ma.",
   "c6d465fa54f16f2b": ["Zalogować się w ", ["issuerHost"], "?"],
   "70c560679a68cca0": ["Zalogujesz się w ", ["issuerHost"], ". Dostęp otrzyma ", ["host"], "."],
+  "66a346753bb644bf": ["Dostęp Teta cofnięty także u dostawcy (", ["provider"], ")."],
+  "01e51c52cdf1f7c6": [
+    "Dostawca (",
+    ["provider"],
+    ") nie potwierdził cofnięcia dostępu. Usuń aplikację użytą do logowania w ustawieniach swojego konta u niego."
+  ],
+  "8b740ca635f7864f": [
+    "Tet nie ma już dostępu, ale u dostawcy (",
+    ["provider"],
+    ") nie da się go stąd cofnąć. Usuń aplikację użytą do logowania w ustawieniach swojego konta u niego."
+  ],
+  "bb96468c0fb12faf": [
+    "Tet usunął zapisany token, hasło lub link, ale u dostawcy (",
+    ["provider"],
+    ") może nadal działać. Jeśli nie używasz go gdzie indziej, unieważnij go tam."
+  ],
+  "f52f5689b5cb21ef": ["Usunięto: ", ["name"]],
+  "6030141e3fff4cfa": ["Rozłączono: ", ["name"]],
   "3d82e47755a19e14": ["Usunąć ", ["name"], "?"],
   "5f7fe1c46ad5524c": "Tet straci do niej dostęp, a jej ustawienia i zapisane logowanie zostaną usunięte.",
   "e4c5b5794f335f40": "Usuń",

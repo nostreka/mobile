@@ -11188,6 +11188,23 @@
   "91e581db2a80e8ec": "Esta integração não está mais aqui.",
   "c6d465fa54f16f2b": ["Entrar em ", ["issuerHost"], "?"],
   "70c560679a68cca0": ["Você entrará em ", ["issuerHost"], ". ", ["host"], " receberá o acesso."],
+  "66a346753bb644bf": [["provider"], " confirmou que o acesso do Tet foi revogado."],
+  "01e51c52cdf1f7c6": [
+    ["provider"],
+    " não confirmou a revogação do acesso. Nas configurações da sua conta nesse serviço, remova o app usado para entrar."
+  ],
+  "8b740ca635f7864f": [
+    "O Tet não tem mais acesso, mas não é possível revogá-lo em ",
+    ["provider"],
+    " por aqui. Nas configurações da sua conta nesse serviço, remova o app usado para entrar."
+  ],
+  "bb96468c0fb12faf": [
+    "O Tet excluiu o token, a senha ou o link salvo, mas ele ainda pode funcionar no provedor (",
+    ["provider"],
+    "). Se você não o usa em outro lugar, revogue-o lá."
+  ],
+  "f52f5689b5cb21ef": ["Integração removida: ", ["name"]],
+  "6030141e3fff4cfa": ["Integração desconectada: ", ["name"]],
   "3d82e47755a19e14": ["Remover ", ["name"], "?"],
   "5f7fe1c46ad5524c": "O Tet perderá o acesso, e as configurações e o login salvo serão excluídos.",
   "e4c5b5794f335f40": "Remover",
