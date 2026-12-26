@@ -5,7 +5,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -853,6 +853,7 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
                 clearButtonMode="while-editing"
                 style={[
                   styles.input,
+                  Platform.OS === "ios" && { lineHeight: 20 },
                   {
                     backgroundColor: colors.quiet,
                     borderColor: colors.rim,
