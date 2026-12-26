@@ -122,6 +122,8 @@ function TetButton({ onPress }: { onPress: () => void }) {
 }
 
 const FILTER_MAX_SCALE = 1.25;
+// The title's line must fit the landscape's fixed height.
+const TITLE_MAX_SCALE = 2;
 
 function SpaceLink({
   icon,
@@ -242,9 +244,10 @@ export function Timeline({
         : undefined;
   const listSpaces = search === null ? spaceIds : searchSpaces;
   const inSpaces = listSpaces.length
-    ? available.filter((thread) =>
-        listSpaces.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal"),
-      )
+    ? available.filter((thread) => {
+        const space = spaceOf(thread.environmentId, thread.id);
+        return space && listSpaces.includes(space.id);
+      })
     : available;
   const tet = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const list = timeline(
@@ -471,6 +474,9 @@ export function Timeline({
           scroll={scroll}
           title={
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={TITLE_MAX_SCALE}
               style={[
                 brandHeading,
                 {

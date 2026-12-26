@@ -1,5 +1,6 @@
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { nostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { type PageRequest, PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
 
@@ -37,17 +38,30 @@ export interface TetSeszatRef extends TetThreadRef {
   readonly fileId?: string;
 }
 
-export interface TetSpace {
-  readonly kataProject?: string;
-  readonly parentId?: string;
-  readonly id: string;
-  readonly name?: string;
-  readonly archived?: boolean;
+const TetSpace = Schema.Struct({
+  kataProject: Schema.optionalKey(Schema.String),
+  parentId: Schema.optionalKey(Schema.String),
+  id: Schema.String,
+  name: Schema.optionalKey(Schema.String),
+  archived: Schema.optionalKey(Schema.Boolean),
   /** False for a Space that Tet and agents elsewhere cannot read. The person's own lists name it. */
-  readonly visibleToOthers?: boolean;
+  visibleToOthers: Schema.optionalKey(Schema.Boolean),
   /** False for a Space where agents cannot read the others. The person's own rules still apply. */
-  readonly seesOthers?: boolean;
-}
+  seesOthers: Schema.optionalKey(Schema.Boolean),
+});
+export type TetSpace = typeof TetSpace.Type;
+
+const ThreadSpaces = Schema.Struct({
+  home: Schema.String,
+  spaces: Schema.Array(TetSpace),
+  assignments: Schema.Array(
+    Schema.Struct({
+      ref: Schema.Struct({ environmentId: Schema.String, threadId: Schema.String }),
+      spaceId: Schema.String,
+    }),
+  ),
+});
+const readThreadSpaces = Schema.decodeUnknownOption(ThreadSpaces);
 
 /** True for a Space itself; false for a project that lives inside one. */
 export const isSpace = (entry: Pick<TetSpace, "parentId">) => !entry.parentId;
@@ -396,6 +410,8 @@ export interface NostrekaTetSnapshot {
   /** The Tet grant from the Connect session. Tet never travels over a host grant. */
   readonly grant: "none" | "offline" | "online";
   readonly catalog: TetCatalog | null;
+  /** List labels and filters only. A saved directory cannot authorize a turn or a move. */
+  readonly threadSpaces: typeof ThreadSpaces.Type | null;
   /**
    * Tet's contact threads, from the last live answer or the copy saved before this launch, so
    * work-host lists can hide them while Tet is offline. Cleared on sign-out and revocation.
@@ -413,8 +429,6 @@ export interface NostrekaTetSnapshot {
   readonly caretakerThreads: ReadonlyArray<TetThreadRef>;
   /** Threads whose Space nobody can name, saved so their titles never show before the first catalog. */
   readonly privateThreads: ReadonlyArray<TetThreadRef>;
-  /** Threads that left their Space, until a newer catalog places them. Private and closed so far. */
-  readonly unplacedThreads: ReadonlyArray<TetThreadRef>;
   /** Threads of isolated or unknown Spaces; saved for when Tet cannot be asked. */
   readonly isolatedThreads: ReadonlyArray<IsolatedThread>;
   readonly contact: TetContactState;
@@ -916,9 +930,11 @@ function storedThreads(value: unknown) {
     caretaker,
     private: hidden,
     isolated,
+    threadSpaces,
   } = value as Record<string, unknown>;
   if (version !== 1 || !Array.isArray(threads)) return null;
   return {
+    threadSpaces: Option.getOrNull(readThreadSpaces(threadSpaces)),
     placementReady: [helpers, hidden, isolated].every(Array.isArray),
     contactThreads: threadRefs(threads),
     helperThreads: threadRefs(helpers),
@@ -1136,13 +1152,13 @@ export class NostrekaTetClient {
   #snapshot: NostrekaTetSnapshot = {
     grant: "none",
     catalog: null,
+    threadSpaces: null,
     contactThreads: [],
     contactThreadsReady: false,
     placementReady: false,
     helperThreads: [],
     caretakerThreads: [],
     privateThreads: [],
-    unplacedThreads: [],
     isolatedThreads: [],
     contact: IDLE_CONTACT,
   };
@@ -1158,6 +1174,7 @@ export class NostrekaTetClient {
   /** Whether this phone lost its access to Tet, or never had any. Not while it only reconnects. */
   #accessEnded = false;
   #placesKnown = false;
+  #threadSpaces: typeof ThreadSpaces.Type | null = null;
   /** The home whose catalog, not a saved copy of one, gave `#places`. */
   #placesHome: string | undefined;
   #contactKnown = false;
@@ -1708,6 +1725,15 @@ export class NostrekaTetClient {
     this.#closedThreads = closed;
     this.#placesKnown = true;
     this.#placesHome = home;
+    this.#threadSpaces = home
+      ? Option.getOrNull(
+          readThreadSpaces({
+            home,
+            spaces: catalog.spaces,
+            assignments: catalog.assignments ?? [],
+          }),
+        )
+      : null;
     this.#contactKnown = true;
     this.#publishThreads({
       catalog,
@@ -2153,7 +2179,9 @@ export class NostrekaTetClient {
       this.#forgetPage();
       this.#update({ contact: IDLE_CONTACT, catalog: null });
     }
-    if (grant !== previous) this.#update({ grant });
+    const threadSpaces = this.#listSpaces();
+    if (grant !== previous || threadSpaces !== this.#snapshot.threadSpaces)
+      this.#update({ grant, threadSpaces });
     if (grant === "online" && previous !== "online") {
       if (!this.#background) this.#syncCatalog();
       this.#retryContact?.();
@@ -2260,7 +2288,8 @@ export class NostrekaTetClient {
     this.#threadsRead = true;
     const stored = generation === this.#generation ? storedThreads(saved) : null;
     if (stored && !this.#placesKnown) {
-      const { contactThreads, placementReady, ...places } = stored;
+      const { contactThreads, placementReady, threadSpaces, ...places } = stored;
+      if (placementReady && !this.#accessEnded) this.#threadSpaces = threadSpaces;
       this.#places = places;
       this.#placesKnown = placementReady;
       const live = this.#contactKnown;
@@ -2278,7 +2307,12 @@ export class NostrekaTetClient {
   #endAccess(ended: boolean) {
     if (ended === this.#accessEnded) return;
     this.#accessEnded = ended;
+    if (ended) this.#threadSpaces = null;
     this.#saveThreads();
+  }
+
+  #listSpaces() {
+    return this.#threadSpaces?.home === this.#home() ? this.#threadSpaces : null;
   }
 
   /** Brings the lists that screens read, and the saved copy, up to the places known now. */
@@ -2289,13 +2323,21 @@ export class NostrekaTetClient {
     const current = this.#snapshot;
     const newer = this.#newerPlaces;
     const lost = newer.flatMap(({ ref, spaceId }) => (spaceId === null ? [ref] : []));
+    const assignments = newer.flatMap(({ ref, spaceId }) =>
+      spaceId === null ? [] : [{ ref, spaceId }],
+    );
     const placed = threadPlacement({
       spaces: (patch.catalog ?? current.catalog)?.spaces ?? [],
-      assignments: newer.flatMap(({ ref, spaceId }) =>
-        spaceId === null ? [] : [{ ref, spaceId }],
-      ),
+      assignments,
     });
     const settled = (ref: TetThreadRef) => !newer.some((place) => isSameThread(place.ref, ref));
+    const directory = this.#listSpaces();
+    if (directory && newer.length) {
+      this.#threadSpaces = {
+        ...directory,
+        assignments: [...directory.assignments.filter(({ ref }) => settled(ref)), ...assignments],
+      };
+    }
     const next = {
       contactThreads: contactThreads ?? current.contactThreads,
       helperThreads: this.#places.helperThreads,
@@ -2305,7 +2347,6 @@ export class NostrekaTetClient {
         ...placed.privateThreads,
         ...lost,
       ],
-      unplacedThreads: lost,
       isolatedThreads: [
         ...this.#places.isolatedThreads.filter(settled),
         ...placed.isolatedThreads,
@@ -2319,10 +2360,11 @@ export class NostrekaTetClient {
     );
     const contactThreadsReady = this.#threadsRead;
     if (
+      this.#listSpaces() !== current.threadSpaces ||
       Object.keys({ ...patch, ...changed }).length ||
       current.contactThreadsReady !== contactThreadsReady
     )
-      this.#update({ ...patch, ...changed, contactThreadsReady });
+      this.#update({ ...patch, ...changed, threadSpaces: this.#listSpaces(), contactThreadsReady });
     const home = this.#home();
     if (home && this.#homeHasSpoken())
       this.#closedThreads = { ...this.#closedThreads, [home]: next.isolatedThreads };
@@ -2351,6 +2393,7 @@ export class NostrekaTetClient {
       ...(this.#contactKnown ? { threads: contactThreads } : {}),
       ...(this.#placesKnown
         ? {
+            ...(this.#threadSpaces ? { threadSpaces: this.#threadSpaces } : {}),
             helpers: helperThreads,
             ...(caretakerThreads.length ? { caretaker: caretakerThreads } : {}),
             private: privateThreads,
@@ -2376,6 +2419,7 @@ export class NostrekaTetClient {
     this.#newerPlaces = [];
     this.#placesKnown = false;
     this.#placesHome = undefined;
+    this.#threadSpaces = null;
     this.#contactKnown = false;
     this.#accessEnded = true;
     this.#catalogRun?.abort();
@@ -2385,11 +2429,11 @@ export class NostrekaTetClient {
       ...this.#snapshot,
       grant: "none",
       catalog: null,
+      threadSpaces: null,
       contactThreads: [],
       helperThreads: [],
       caretakerThreads: [],
       privateThreads: [],
-      unplacedThreads: [],
       isolatedThreads: [],
       contactThreadsReady: this.#threadsRead,
       contact: IDLE_CONTACT,

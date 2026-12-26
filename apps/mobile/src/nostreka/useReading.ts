@@ -62,13 +62,13 @@ const placementKey = (environmentId: string, threadId: string) =>
 
 /** Where each thread belongs, by the home's catalog. A thread without a record is Personal. */
 export function useThreadSpaces() {
-  const { catalog, privateThreads, unplacedThreads } = useSyncExternalStore(
+  const { threadSpaces, privateThreads, isolatedThreads } = useSyncExternalStore(
     nostrekaTetClient.subscribe,
     nostrekaTetClient.getSnapshot,
   );
   const gt = useGT();
   const all =
-    catalog?.spaces.map((space) =>
+    threadSpaces?.spaces.map((space) =>
       space.id === "personal" ? { ...space, name: displaySpaceName(space, gt) ?? space.id } : space,
     ) ?? [];
   const spaces = all.filter((space) => isSpace(space) && !space.archived);
@@ -76,16 +76,15 @@ export function useThreadSpaces() {
   const projects = all.filter((space) => !isSpace(space) && !space.archived);
   const byId = new Map(all.map((space) => [space.id, space]));
   const placement = new Map(
-    catalog?.assignments?.map(({ ref, spaceId }) => [
+    threadSpaces?.assignments.map(({ ref, spaceId }) => [
       placementKey(ref.environmentId, ref.threadId),
       spaceId,
     ]),
   );
   const masked = new Set(
-    privateThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
-  );
-  const unplaced = new Set(
-    unplacedThreads.map((ref) => placementKey(ref.environmentId, ref.threadId)),
+    (threadSpaces ? privateThreads : [...privateThreads, ...isolatedThreads]).map((ref) =>
+      placementKey(ref.environmentId, ref.threadId),
+    ),
   );
   return {
     /** For everyday lists and suggestions. */
@@ -106,7 +105,7 @@ export function useThreadSpaces() {
     /** Undefined while the home has yet to say where a thread went. */
     spaceOf: (environmentId: string, threadId: string) => {
       const key = placementKey(environmentId, threadId);
-      return unplaced.has(key) ? undefined : byId.get(placement.get(key) ?? "personal");
+      return masked.has(key) ? undefined : byId.get(placement.get(key) ?? "personal");
     },
     // A thread whose Space nobody can name now keeps its title to itself.
     isPrivate: (environmentId: string, threadId: string) => {

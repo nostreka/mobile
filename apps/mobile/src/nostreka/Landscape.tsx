@@ -115,16 +115,24 @@ export function TimelineLandscape({
           },
         ]}
       />
-      <Animated.View pointerEvents="none" style={[{ height: TRAVEL, overflow: "hidden" }, pull]}>
-        <Animated.View style={[{ paddingTop: 10, paddingHorizontal: 19 }, collapse]}>
-          {title}
+      <View
+        pointerEvents="box-none"
+        style={{ height: TRAVEL, flexDirection: "row", alignItems: "flex-start", paddingRight: 13 }}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[{ flex: 1, height: TRAVEL, overflow: "hidden" }, pull]}
+        >
+          <Animated.View style={[{ paddingTop: 10, paddingLeft: 19, paddingRight: 8 }, collapse]}>
+            {title}
+          </Animated.View>
         </Animated.View>
-      </Animated.View>
-      {action ? (
-        <Animated.View style={[{ position: "absolute", top: top + 6, right: 13 }, collapse]}>
-          {action}
-        </Animated.View>
-      ) : null}
+        {action ? (
+          <Animated.View style={[{ marginTop: 6, flexShrink: 0 }, collapse]}>
+            {action}
+          </Animated.View>
+        ) : null}
+      </View>
       <Animated.View style={[{ paddingTop: 2, paddingBottom: 7 }, slide]}>
         <Fade height={55} color={colors.paper} start={8} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper }, fade]} />
