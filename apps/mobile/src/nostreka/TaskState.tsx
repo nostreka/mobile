@@ -188,7 +188,7 @@ export function TaskState({
 }
 
 /** Nothing wakes the agent that worked on the task, so the next step is right here. */
-function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
+function HandOver({ task: { project, ref, uid, title, together } }: { task: BoardTask }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const open = useOpenFromPage();
@@ -217,7 +217,8 @@ function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
     leaveSheet?.();
     open({ name: "Thread", params: { draft: { projectless: true, draftId } } });
   };
-  if (caretaker && caretaker.mode !== "off") {
+  const active = caretaker && caretaker.mode !== "off";
+  if (active && together === undefined) {
     return (
       <Text style={{ color: colors.muted, lineHeight: 20 }}>
         {gt`The caretaker takes this up in a moment.`}
@@ -227,7 +228,9 @@ function HandOver({ task: { project, ref, uid, title } }: { task: BoardTask }) {
   return (
     <View style={{ gap: 8, alignItems: "flex-start" }}>
       <Text style={{ color: colors.muted, lineHeight: 20 }}>
-        {gt`An agent takes this up when you hand it over.`}
+        {active
+          ? gt`The conversation that asked gets this if it is still open.`
+          : gt`An agent takes this up when you hand it over.`}
       </Text>
       <Button tone="primary" label={gt`Hand to an agent`} onPress={start} />
     </View>

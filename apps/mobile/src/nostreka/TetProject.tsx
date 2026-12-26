@@ -479,6 +479,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
                 {isClosed(task) ? null : (
                   <TaskPreferences
                     settings={commonSettings([task])}
+                    tasks={[task]}
                     onChange={(set) => change([task], set)}
                   />
                 )}

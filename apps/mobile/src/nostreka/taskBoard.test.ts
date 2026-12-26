@@ -69,3 +69,37 @@ it("keeps a change over an older read, and lets a refused one or a newer read wi
   expect(withEdits(read, 10, { pending: [], saved })).toEqual([answer, read[1]]);
   expect(withEdits(read, 30, { pending: [], saved })).toEqual(read);
 });
+
+it("shows and filters inherited involvement but only changes and undoes the task’s own choice", () => {
+  const own = task("a", { together: true, involve: "accept" });
+  const child = task("b", { together: "Garden", involve: "decide" });
+  const hidden = task("hidden", { together: "" });
+  expect(commonSettings([hidden]).involve).toBe("together");
+  expect(changesFor([hidden], { involve: "report" })).toEqual([]);
+  const older = task("c");
+  const tasks = [own, child, older];
+  expect(commonSettings([own, child]).involve).toBe("together");
+  expect(commonSettings([older]).involve).toBe("report");
+  const view: TaskView = {
+    tab: "open",
+    query: "",
+    filters: { involve: "together" },
+    sort: "recent",
+  };
+  expect(viewTasks(tasks, view, new Map())).toEqual([own, child]);
+  const changes = changesFor(tasks, { involve: "report", deep: true });
+  expect(changes.map(({ set }) => set)).toEqual([
+    { involve: "report", deep: true },
+    { deep: true },
+    { deep: true },
+  ]);
+  const undo = undoOf(tasks, changes);
+  expect(undo.map(({ set }) => set)).toEqual([
+    { involve: "together", deep: false },
+    { deep: false },
+    { deep: false },
+  ]);
+  const pending = withEdits(tasks, 0, { pending: [changes], saved: new Map() });
+  expect(refs(viewTasks(pending, view, new Map()))).toEqual(["b"]);
+  expect(changesFor(pending, { involve: "together" }).map(({ ref }) => ref)).toEqual(["a", "c"]);
+});

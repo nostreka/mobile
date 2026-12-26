@@ -17,7 +17,7 @@ export const TASK_STAGES = [
   "done",
 ] as const;
 export type TaskStage = (typeof TASK_STAGES)[number];
-export type Involvement = "report" | "accept" | "decide";
+export type Involvement = "report" | "accept" | "decide" | "together";
 /** 0 is "First in line". */
 export type TaskPriority = 0 | 1 | 2 | 3 | 4;
 
@@ -42,6 +42,8 @@ export interface BoardTask {
   readonly deep?: boolean;
   readonly paused?: boolean;
   readonly involve?: Involvement;
+  /** True on the task itself, or the title of the plan it inherits this from. */
+  readonly together?: true | string | undefined;
   readonly labels?: readonly string[];
   readonly parent?: string;
   readonly children?: { readonly open: number; readonly total: number };
@@ -84,11 +86,16 @@ export const boardTaskOf = (
     ? undefined
     : { uid: ref, title: "", updatedAt: "", ...detail, stage: detail.stage, project, ref };
 
+export const planOf = (task: BoardTask) =>
+  typeof task.together === "string" ? task.together : undefined;
+export const involvementOf = (task: BoardTask): Involvement =>
+  task.together !== undefined ? "together" : (task.involve ?? "report");
+
 const settingsOf = (task: BoardTask): TaskSettings => ({
   watch: task.watch === true,
   deep: task.deep === true,
   paused: task.paused === true,
-  involve: task.involve ?? "report",
+  involve: involvementOf(task),
   priority: task.priority ?? null,
 });
 const SETTINGS = ["watch", "deep", "paused", "involve", "priority"] as const;
@@ -112,6 +119,7 @@ export function changesFor(tasks: readonly BoardTask[], set: TaskSet): TaskChang
       (name) =>
         set[name] !== undefined &&
         set[name] !== before[name] &&
+        (name !== "involve" || planOf(task) === undefined) &&
         (name === "watch" || !isClosed(task)),
     );
     return names.length
@@ -160,7 +168,14 @@ export function withEdits(
     const task = answer && answer.at >= readAt ? answer.task : read;
     const set = changes.get(key);
     if (!set) return task;
-    return { ...task, ...set, ...(set.paused && !isClosed(task) ? { stage: "paused" } : {}) };
+    return {
+      ...task,
+      ...set,
+      ...(set.involve !== undefined && planOf(task) === undefined
+        ? { together: set.involve === "together" ? (true as const) : undefined }
+        : {}),
+      ...(set.paused && !isClosed(task) ? { stage: "paused" } : {}),
+    };
   });
 }
 
@@ -187,9 +202,7 @@ export const matchesFilters = (task: BoardTask, filters: TaskFilters) =>
   (filters.project === undefined || task.project === filters.project) &&
   (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
   (filters.involve === undefined ||
-    (filters.involve === "deep"
-      ? task.deep === true
-      : (task.involve ?? "report") === filters.involve));
+    (filters.involve === "deep" ? task.deep === true : involvementOf(task) === filters.involve));
 
 const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
 
