@@ -10,17 +10,17 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentThreadShells } from "../state/threads";
-import { peekThread, requestIdOf, type ThreadPeek } from "./spaceActivity";
+import { hasRequest, peekThread, type ThreadPeek } from "./spaceActivity";
 
 const REPEAT_MS = 15_000;
 const reads = Semaphore.makeUnsafe(3);
-const UNREAD: ThreadPeek = { line: "", request: null, failed: true };
+const UNREAD: ThreadPeek = { line: "", requests: [], failed: true };
 
 /**
  * What a thread does or asks, read once from the computer that runs it. The list of threads carries
  * no text, and following each thread would stream all of its work. A read repeats when the thread
- * changes its state, and 15 seconds after the last one while the thread works or that read did not
- * bring what it asks now.
+ * changes its state, and 15 seconds after the last one while the thread works, that read did not
+ * bring what it asks now, or it asks several things, of which its shell follows only the newest.
  */
 export const threadPeekAtom = createEnvironmentQueryAtomFamily(connectionAtomRuntime, {
   label: "nostreka:thread-peek",
@@ -51,7 +51,7 @@ export const threadPeekAtom = createEnvironmentQueryAtomFamily(connectionAtomRun
       const repeats =
         threadRuntimeIsActive(runtime) ||
         peek?.failed === true ||
-        (pending !== undefined && pending !== requestIdOf(peek));
+        (pending !== undefined && (!hasRequest(peek, pending) || peek!.requests.length > 1));
       if (repeats && !reading) {
         const timer = setTimeout(() => {
           round += 1;

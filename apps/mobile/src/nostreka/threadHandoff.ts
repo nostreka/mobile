@@ -117,10 +117,11 @@ export function useStartHandoff() {
     const { environmentId, input } = target;
     const refuse = (message: string) =>
       AsyncResult.fail(new ThreadHandoffError({ reason: "refused", message }));
-    const { spaceId, block } = handoffOf(
-      { environmentId, threadId: input.threadId },
-      appAtomRegistry.get(reservesAtom(environmentId)),
-    );
+    const ref = { environmentId, threadId: input.threadId };
+    // Only the shell says whether the thread follows another one, and with it which Space it is in.
+    if (!appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)))
+      return refuse(gt`This thread was deleted or is no longer available.`);
+    const { spaceId, block } = handoffOf(ref, appAtomRegistry.get(reservesAtom(environmentId)));
     const blocked = text(block);
     if (blocked !== null || spaceId === null) return refuse(blocked ?? "");
     if (spaceId === "personal") return start(target);

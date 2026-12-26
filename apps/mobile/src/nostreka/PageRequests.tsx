@@ -77,15 +77,16 @@ function usePageAnswer(
     setError(failure instanceof Error ? failure.message : gt`Could not send your answer.`);
     setSending(false);
   };
-  const giveBack = (text: string) => {
+  /** An accepted answer drops one begun in the thread itself, so that one is finished there. */
+  const send = (text: string) => {
     const prefix = questionAttachmentDraftPrefix(thread.environmentId, thread.threadId);
     if (isAnswerBegun(appAtomRegistry.get(questionAttachmentDraftsAtom(prefix))))
       openThread(thread);
     else void answer(text);
   };
   // Browser usually tells the agent that the page is back. An old one leaves that to the person.
-  const confirm = returned === "confirm" && ready ? () => giveBack(ready) : null;
-  return { question, answer, confirm, sending, error };
+  const confirm = returned === "confirm" && ready ? () => send(ready) : null;
+  return { question, send, confirm, sending, error };
 }
 
 function ConfirmReturnedPage({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
@@ -105,7 +106,7 @@ function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
   const m = useMessages();
   const { thread, title, request } = entry;
   const { readable, canOperate } = useThreadAccess(thread.environmentId);
-  const { question, answer, confirm, sending, error } = usePageAnswer(thread, request);
+  const { question, send, confirm, sending, error } = usePageAnswer(thread, request);
   const [words, setWords] = useState("");
   if (!readable || !question) return null;
   const blocked = !canOperate || sending;
@@ -137,7 +138,7 @@ function ChildPageRequest({ entry }: { entry: ChildThreadPageRequest }) {
         label={gt`Send answer`}
         tone="outline"
         disabled={blocked || !words.trim()}
-        onPress={() => void answer(words.trim())}
+        onPress={() => send(words.trim())}
       />
       {error !== null ? (
         <AppText
@@ -179,8 +180,11 @@ export function ThreadPageRequests({
   thread,
   isPrivate,
   titled,
+  hasOwn,
 }: {
   thread: EnvironmentThreadShell;
+  /** Whether the thread itself asks for a page. Its shell names only the newest request. */
+  hasOwn?: boolean | undefined;
   /** The request that the row above already says in its title. */
   titled?: string | undefined;
   /** A subagent's own thread can be in a Space nobody can name. */
@@ -189,7 +193,7 @@ export function ThreadPageRequests({
   const ref = { environmentId: thread.environmentId, threadId: thread.id };
   return (
     <>
-      {thread.pendingUserInputUserOnly ? (
+      {(hasOwn ?? thread.pendingUserInputUserOnly) ? (
         <OwnPageRequests threadRef={ref} titled={titled} saved={thread.modelSelection} />
       ) : null}
       {thread.pendingSubagentRequest === "user_input" ? (

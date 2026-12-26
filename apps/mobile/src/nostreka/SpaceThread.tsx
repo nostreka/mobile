@@ -31,10 +31,10 @@ import { ThreadPageRequests } from "./PageRequests";
 import { needOf, pageNeedLabel } from "./pageNeed";
 import type { TimelineRow } from "./shell";
 import {
+  hasRequest,
   inBackground,
   plainLine,
   readyQuestion,
-  requestIdOf,
   type ThreadPeek,
 } from "./spaceActivity";
 import { threadPeekAtom } from "./threadPeek";
@@ -100,8 +100,12 @@ export function AskingThread(
   const { environmentId, id: threadId } = thread;
   const peek = useThreadPeek(props);
   // Read for an earlier request, it would offer answers to a question that is gone.
-  const request =
-    peek && requestIdOf(peek) === thread.source.pendingRuntimeRequest?.id ? peek.request : null;
+  const requests =
+    peek && hasRequest(peek, thread.source.pendingRuntimeRequest?.id) ? peek.requests : [];
+  const isPage = (item: (typeof requests)[number]) =>
+    item.kind === "question" && item.question.page !== undefined;
+  // A page has its own place below, so the row is free for what else the thread asks.
+  const request = requests.find((item) => !isPage(item)) ?? requests[0];
   const question = request?.kind === "question" ? request.question : null;
   const approval = request?.kind === "approval" ? request.approval : null;
   const begun = isAnswerBegun(
@@ -139,6 +143,7 @@ export function AskingThread(
       {row.masked ? null : (
         <ThreadPageRequests
           thread={thread}
+          hasOwn={thread.pendingUserInputUserOnly || requests.some(isPage)}
           isPrivate={isPrivate}
           titled={page && question.requestId}
         />
