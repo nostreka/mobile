@@ -1439,8 +1439,10 @@ function ThreadDetailBody(
     [floatingCoverageTarget],
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
-  const floatingControlSpace = useAnimatedStyle(() => ({
-    height: questionInFlow ? floatingControlCoverage.value : FLOATING_WORKING_CONTROL_COVERAGE,
+  // Keep the entire button inside the sticky host for Android touch and accessibility.
+  // Only persistent controls take space from the feed. A lone scroll button overlaps it.
+  const questionControlOverlap = useAnimatedStyle(() => ({
+    marginTop: floatingControlCoverage.value - FLOATING_WORKING_CONTROL_COVERAGE,
   }));
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
@@ -1997,11 +1999,14 @@ function ThreadDetailBody(
           pointerEvents="box-none"
           style={
             questionInFlow
-              ? {
-                  marginLeft: controlInsets.left,
-                  marginRight: controlInsets.right,
-                  marginBottom: controlInsets.bottom,
-                }
+              ? [
+                  {
+                    marginLeft: controlInsets.left,
+                    marginRight: controlInsets.right,
+                    marginBottom: controlInsets.bottom,
+                  },
+                  questionControlOverlap,
+                ]
               : { position: "absolute", bottom: 0, left: 0, right: 0, top: 0 }
           }
           offset={{ closed: 0, opened: composerKeyboardOffset }}
@@ -2041,10 +2046,10 @@ function ThreadDetailBody(
             >
               {/* Android clips accessibility bounds to every ancestor, so the pill must lie
                 inside its own parent, or TalkBack cannot reach it. */}
-              <Animated.View
+              <View
                 pointerEvents="box-none"
                 className="z-20 w-full self-center"
-                style={[{ maxWidth: contentMaxWidth }, floatingControlSpace]}
+                style={{ maxWidth: contentMaxWidth, height: FLOATING_WORKING_CONTROL_COVERAGE }}
               >
                 <FloatingWorkingControl
                   colorScheme={isDarkMode ? "dark" : "light"}
@@ -2088,7 +2093,7 @@ function ThreadDetailBody(
                     });
                   }}
                 />
-              </Animated.View>
+              </View>
               {/* No paddingTop here: the overlay's measured height becomes the
                 list's bottom inset, so any padding above the pill/composer
                 pushes the resting content floor up by the same amount. */}
