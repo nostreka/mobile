@@ -199,6 +199,12 @@ const caretakerTrackerOf = (spaceId: string) => {
   return tracker;
 };
 
+/**
+ * The caretaker as a row of a virtualized list shows it. The list passes new props on late, and by
+ * then a tapped iOS switch has gone back to the old value and stays there.
+ */
+export const useCaretakerState = (spaceId: string) => useAtomValue(caretakersAtom).get(spaceId);
+
 /** Reads and switches a Space's caretaker, showing a choice at once and keeping newer choices over slow replies. */
 export function useCaretaker(spaceId: string | undefined, enabled: boolean, revision = "") {
   const appLocale = useLocale();
