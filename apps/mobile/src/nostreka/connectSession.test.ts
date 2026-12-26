@@ -1080,12 +1080,14 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
 
   it.each([
     { status: 401, instance: "inst-1", phase: "revoked" },
+    { status: 401, instance: "inst-1", phase: "revoked", unusedDays: 29 },
+    { status: 401, instance: "inst-1", phase: "revoked", unusedDays: 31, idle: true },
     { status: 401, instance: "other", phase: "offline" },
     { status: 401, instance: null, phase: "offline" },
     { status: 403, instance: "inst-1", phase: "offline" },
   ])(
-    "resuming with HTTP $status and revocation instance $instance leaves the session $phase",
-    async ({ status, instance, phase }) => {
+    "resuming after $unusedDays unused days with HTTP $status and revocation instance $instance leaves the session $phase",
+    async ({ status, instance, phase, unusedDays, idle }) => {
       const keys = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
         "deriveBits",
       ]);
@@ -1108,7 +1110,13 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           },
         ],
       };
-      const store = makeMemoryProfileStore({ profile });
+      const now = Date.UTC(2026, 11, 26);
+      using _now = vi.spyOn(Date, "now").mockReturnValue(now);
+      const record = {
+        profile,
+        ...(unusedDays && { lastUsed: now - unusedDays * 24 * 60 * 60 * 1000 }),
+      };
+      const store = makeMemoryProfileStore(record);
       const response = new Response(
         instance ? JSON.stringify({ code: "revoked", instance }) : null,
         { status },
@@ -1128,7 +1136,8 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         expect.anything(),
       );
       expect(result).toMatchObject({ resumed: false, phase });
-      expect(store.current).toEqual(phase === "revoked" ? null : { profile });
+      expect(session.getSnapshot().idle).toBe(idle);
+      expect(store.current).toEqual(phase === "revoked" ? null : record);
     },
   );
 
@@ -1420,8 +1429,11 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     const push = { connect: vi.fn(), clear: vi.fn(async () => {}) };
     session.installPush(push);
     await session.initialize();
+    controlOptions?.onuse?.();
+    await vi.waitFor(() => expect(profileStore.current?.lastUsed).toBeGreaterThan(0));
     controlOptions?.onlost?.(4003, {} as ConnectControlLike);
     await vi.waitFor(() => expect(session.getSnapshot().phase).toBe("revoked"));
+    expect(session.getSnapshot().idle).toBeUndefined();
     expect(push.clear).toHaveBeenCalledOnce();
     expect(profileStore.deleteCount).toBe(1);
     expect(profileStore.current).toBeNull();

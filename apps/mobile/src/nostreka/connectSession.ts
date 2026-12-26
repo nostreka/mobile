@@ -121,6 +121,8 @@ export interface ConnectSessionSnapshot {
   readonly tetGrant: AuthorizedTetGrant | null;
   /** After a revocation, a `msg()` reason to show; otherwise a diagnostic in English. */
   readonly lastError: string | null;
+  /** Set with the phase "revoked" when the session ended from lack of use. */
+  readonly idle?: true;
   readonly directoryVersion?: number | string | null;
 }
 
@@ -132,6 +134,8 @@ export interface PersistedHostEnvironmentHint {
 export interface PersistedMobileProfileRecord {
   readonly profile: ConnectMobileProfile & { readonly pairingId?: string };
   readonly hostHints?: Readonly<Record<string, PersistedHostEnvironmentHint>>;
+  /** Unix ms of the last use that Connect counts. */
+  readonly lastUsed?: number;
 }
 
 export interface SecureProfileStore {
@@ -232,6 +236,10 @@ export interface InitializeResult {
   readonly wipedStaleKeychain: boolean;
   readonly phase: ConnectSessionPhase;
 }
+
+// Connect deletes a session after 30 days without use and then answers as if it was revoked, so the
+// phone tells the two apart. Connect notes use at most once an hour, so its clock can be that much ahead.
+const IDLE_SIGN_OUT_MS = (30 * 24 - 1) * 60 * 60 * 1000;
 
 function randomId(): string {
   return encodeBase64Url(crypto.getRandomValues(new Uint8Array(24)));
@@ -444,6 +452,7 @@ export class NostrekaConnectSession {
   #reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   #reconnectAttempt = 0;
   #connectedAt = 0;
+  #lastUsed = 0;
   #generation = 0;
 
   readonly registrationsStream: Stream.Stream<ReadonlyArray<PlatformConnectionRegistration>>;
@@ -578,6 +587,8 @@ export class NostrekaConnectSession {
       }
     }
 
+    this.#lastUsed = stored.lastUsed ?? 0;
+
     // Saved threads open before Connect answers. Its directory then replaces this list.
     this.#activeProfile = stored.profile;
     const saved = (service: "host" | "tet"): Array<DirectoryRoute> =>
@@ -598,6 +609,7 @@ export class NostrekaConnectSession {
     this.#clearReconnectTimer();
     if (this.#pendingClient) await this.cancelPairing();
     const generation = ++this.#generation;
+    this.#lastUsed = 0;
     this.#teardownLiveState();
 
     const client = await this.#connectFactory.begin(
@@ -719,7 +731,12 @@ export class NostrekaConnectSession {
       const { profile, status } = this.#approval;
       await this.#sentinelStore.write();
       check();
-      await this.#writeProfile({ profile, hostHints: Object.fromEntries(this.#hostHints) });
+      this.#lastUsed = Date.now();
+      await this.#writeProfile({
+        profile,
+        hostHints: Object.fromEntries(this.#hostHints),
+        lastUsed: this.#lastUsed,
+      });
       check();
       this.#activeClient = client;
       this.#activeProfile = profile;
@@ -963,6 +980,9 @@ export class NostrekaConnectSession {
           if (generation !== this.#generation) return;
           void this.#handleDirectoryChange(client, generation);
         },
+        onuse: () => {
+          if (generation === this.#generation) this.#noteUse(Date.now());
+        },
         onhint: (hostId) => {
           if (generation !== this.#generation) return;
           void this.#handleHostHint(client, hostId, generation);
@@ -992,6 +1012,7 @@ export class NostrekaConnectSession {
 
     this.#connectPush();
     this.#connectedAt = Date.now();
+    this.#noteUse(initialStatus.devices?.find((device) => device.id === client.id)?.lastUsed ?? 0);
     this.#applyRoutes(routes, control, generation, initialStatus);
     this.#applyBrowserRoutes(initialStatus, routes, control);
     this.#setSnapshot({
@@ -1523,7 +1544,14 @@ export class NostrekaConnectSession {
     this.#publishRegistrations(registrations);
   }
 
+  #noteUse(time: number): void {
+    if (time <= this.#lastUsed) return;
+    this.#lastUsed = time;
+    void this.#persistActiveProfile();
+  }
+
   async #handleExplicitRevocation(reason: string): Promise<void> {
+    const idle = this.#lastUsed > 0 && Date.now() - this.#lastUsed >= IDLE_SIGN_OUT_MS;
     const credentials = this.#activeProfile?.credentials;
     this.#clearReconnectTimer();
     this.#generation++;
@@ -1538,7 +1566,10 @@ export class NostrekaConnectSession {
       signIn: null,
       authorizedHosts: [],
       tetGrant: null,
-      lastError: reason,
+      lastError: idle
+        ? msg("This phone was signed out after 30 days without use. Pair it again to continue.")
+        : reason,
+      ...(idle && { idle }),
     });
     this.#publishRegistrations([]);
     await cleanup;
@@ -1549,6 +1580,7 @@ export class NostrekaConnectSession {
     await this.#writeProfile({
       profile: this.#activeProfile,
       hostHints: Object.fromEntries(this.#hostHints),
+      ...(this.#lastUsed > 0 && { lastUsed: this.#lastUsed }),
     }).catch(() => {});
   }
 

@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { modelName, osName, osVersion } from "expo-device";
 import * as WebBrowser from "expo-web-browser";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,8 +38,9 @@ export function ConnectOnboardingRouteScreen() {
   const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const m = useMessages();
   const dark = useControlTheme().colorScheme === "dark";
-  const { phase, signIn } = useConnectSession();
+  const { phase, signIn, lastError } = useConnectSession();
   const [server, setServer] = useState(
     process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL?.trim() || "https://ai.nos.re",
   );
@@ -201,6 +202,11 @@ export function ConnectOnboardingRouteScreen() {
               </View>
               {setup ? (
                 <>
+                  {phase === "revoked" && lastError ? (
+                    <Text className="text-base leading-6 text-foreground-muted">
+                      {m(lastError)}
+                    </Text>
+                  ) : null}
                   {customServer ? (
                     <Field
                       label={gt`Connect server URL`}
