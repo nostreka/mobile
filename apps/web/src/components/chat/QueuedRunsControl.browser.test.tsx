@@ -109,7 +109,7 @@ it("does not re-render while assistant text streams into the thread", async () =
   setup();
   state.workflow = {
     activeRun: { id: "run:active" },
-    canPromoteToSteer: true,
+    canPromoteQueuedRun: true,
     queuedRuns: [
       {
         run: { id: "run:queued", userMessageId: "message:queued" },
@@ -170,7 +170,7 @@ it("keeps the send shortcut without sending while editing the first queued messa
   const secondRunId = RunId.make("run:second");
   state.workflow = {
     activeRun: { id: "run:active" },
-    canPromoteToSteer: true,
+    canPromoteQueuedRun: true,
     queuedRuns: [
       {
         run: { id: firstRunId, userMessageId: "message:first" },
@@ -209,7 +209,7 @@ it("shows a queued code fragment with its first line's indentation", async () =>
   const fragment = "  retries: 3\n  timeout: 30";
   state.workflow = {
     activeRun: { id: "run:active" },
-    canPromoteToSteer: false,
+    canPromoteQueuedRun: false,
     queuedRuns: [
       {
         run: { id: RunId.make("run:indented"), userMessageId: "message:indented" },

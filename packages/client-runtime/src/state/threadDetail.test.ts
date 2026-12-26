@@ -627,7 +627,7 @@ describe("derived thread state through a streamed message", () => {
   });
 });
 
-it("blocks promoting a queued message when only the Stop marker arrives", () => {
+it("blocks promoting a queued message when only a compaction or Stop marker arrives", () => {
   const ref = { environmentId: EnvironmentId.make("environment-1"), threadId: v2ThreadId };
   const running = {
     ...v2Projection,
@@ -653,6 +653,14 @@ it("blocks promoting a queued message when only the Stop marker arrives", () => 
   const registry = AtomRegistry.make();
   registry.mount(queue);
   expect(registry.get(queue)?.queuedRuns[0]?.stopBlocksPromotion).toBe(false);
+
+  const compaction = (status: "running" | "completed") =>
+    ({ id: "compaction", runId: "active", type: "compaction", status }) as OrchestrationV2TurnItem;
+  expect(registry.get(queue)?.canPromoteQueuedRun).toBe(true);
+  registry.set(stateAtom, state({ ...running, turnItems: [compaction("running")] }));
+  expect(registry.get(queue)?.canPromoteQueuedRun).toBe(false);
+  registry.set(stateAtom, state({ ...running, turnItems: [compaction("completed")] }));
+  expect(registry.get(queue)?.canPromoteQueuedRun).toBe(true);
 
   const stop = {
     runId: "active",

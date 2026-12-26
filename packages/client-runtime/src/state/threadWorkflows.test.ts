@@ -33,6 +33,13 @@ const capabilities = (input?: {
     context: { supportsFullThreadHandoff: input?.portableFork ?? false },
   }) as never;
 
+interface CompactionCase {
+  readonly text?: string;
+  readonly inputAccepted?: boolean;
+  readonly compaction?: string;
+  readonly itemRunId?: string;
+}
+
 describe("thread workflows", () => {
   it.each([
     ["queue only", { queued: true }, false, false, false],
@@ -211,6 +218,53 @@ describe("thread workflows", () => {
       state.queuedRuns.map(({ run, stopBlocksPromotion }) => [run.id, stopBlocksPromotion]),
     ).toEqual([["queued", blocked]]);
   });
+
+  it.each([
+    ["an ordinary turn", {}, true, true],
+    ["/compact", { text: "/compact" }, false, false],
+    ["compaction before the input", { inputAccepted: false }, true, false],
+    ["automatic compaction", { compaction: "running" }, true, false],
+    ["finished compaction", { compaction: "completed" }, true, true],
+    ["compaction in another run", { compaction: "running", itemRunId: "older" }, true, true],
+  ] as const)(
+    "keeps messages queued without interrupting compaction: %s",
+    (_, input: CompactionCase, canSteer, canPromote) => {
+      const state = deriveThreadQueueWorkflowState({
+        thread: { id: "thread", activeProviderThreadId: "provider-thread" },
+        runs: [
+          {
+            id: "active",
+            ordinal: 1,
+            status: "running",
+            userMessageId: "first",
+            activeAttemptId: "attempt",
+          },
+          { id: "queued", ordinal: 2, status: "queued", userMessageId: "second" },
+        ],
+        messages: [
+          { id: "first", role: "user", text: input.text ?? "First", attachments: [] },
+          { id: "second", role: "user", text: "Second", attachments: [] },
+        ],
+        providerThreads: [
+          { id: "provider-thread", appThreadId: "thread", providerSessionId: "session" },
+        ],
+        providerSessions: [
+          { id: "session", status: "running", capabilities: capabilities({ steer: true }) },
+        ],
+        providerTurns: [
+          { runAttemptId: "attempt", status: "running", inputAccepted: input.inputAccepted },
+        ],
+        turnItems: input.compaction
+          ? [{ runId: input.itemRunId ?? "active", type: "compaction", status: input.compaction }]
+          : [],
+      } as never);
+
+      expect(state.canPromoteToSteer).toBe(canSteer);
+      expect(state.canPromoteQueuedRun).toBe(canPromote);
+      expect(state.canSendNow).toBe(false);
+      expect(state.queuedRuns.map(({ run }) => run.id)).toEqual(["queued"]);
+    },
+  );
 
   it("marks queued runs that must start their own turn", () => {
     const state = deriveThreadQueueWorkflowState({

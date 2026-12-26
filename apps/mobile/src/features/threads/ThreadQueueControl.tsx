@@ -285,7 +285,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
           })
         : workflow?.canSendNow
           ? await resume({ ...target, input: { threadId: target.threadId, runId } })
-          : workflow?.activeRun && workflow.canPromoteToSteer
+          : workflow?.activeRun && workflow.canPromoteQueuedRun
             ? await promote({
                 ...target,
                 input: {
@@ -370,9 +370,9 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
           busy: !canOperate || busyRunId !== null,
           canPromoteToSteer:
             !workspaceMissing &&
-            (workflow?.canPromoteToSteer ?? false) &&
+            (workflow?.canPromoteQueuedRun ?? false) &&
             !queuedRuns[index]!.stopBlocksPromotion &&
-            (!queuedRuns[index]!.startsOwnTurn || workflow?.promoteSkipsCompaction === true),
+            !queuedRuns[index]!.startsOwnTurn,
           canSendNow: !workspaceMissing && workflow?.canSendNow === true,
           editBlocked: editBlockedReason !== null,
           isEditing: editing?.runId === run.id,
@@ -394,7 +394,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
                   shouldOpenOnLongPress
                   style={{ flex: 1 }}
                   actions={[
-                    ...(workflow?.canPromoteToSteer || workflow?.canSendNow
+                    ...(workflow?.canPromoteQueuedRun || workflow?.canSendNow
                       ? [
                           {
                             id: "steer",
@@ -483,7 +483,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
                 >
                   <SymbolView name="trash" size={16} tintColorClassName="accent-foreground-muted" />
                 </Pressable>
-                {workflow?.canPromoteToSteer || workflow?.canSendNow ? (
+                {workflow?.canPromoteQueuedRun || workflow?.canSendNow ? (
                   // Outside the edit row and full row height, so a near miss never opens the editor.
                   <Pressable
                     accessibilityRole="button"

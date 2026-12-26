@@ -10461,11 +10461,6 @@
     ", nicht gesendet"
   ],
   "6c0182b471cc57c5": ["Eine Runde mit dieser Nachricht starten (", ["shortcut"], ")"],
-  "26b4f468ec940d81": [
-    "Komprimierung überspringen und diese Nachricht senden (",
-    ["shortcut"],
-    ")"
-  ],
   "bba3fea528c14d4f": [
     "Diesen Befehl an den Anfang der Warteschlange verschieben (",
     ["shortcut"],
@@ -10473,7 +10468,6 @@
   ],
   "a2ec16acb81847b5": ["In die aktuelle Runde senden (", ["shortcut"], ")"],
   "4c6daf4dc3fc84a8": "Eine Runde mit dieser Nachricht starten",
-  "181c55b9cc91f9b9": "Komprimierung überspringen und diese Nachricht senden",
   "145ee126152c5479": "Diesen Befehl an den Anfang der Warteschlange verschieben",
   "e22cc8c6ea3fcab1": "In die aktuelle Runde senden",
   "916d94493a523a44": "Bearbeiten der eingereihten Nachricht abbrechen",
