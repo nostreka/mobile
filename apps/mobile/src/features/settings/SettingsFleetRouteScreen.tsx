@@ -307,86 +307,88 @@ function FleetMainPage() {
           </SettingsSection>
         ) : null}
 
-        <SettingsSection title={gt`Computers`}>
-          {fleet.loading && !fleet.dirStatus ? (
-            <View className="items-center py-6">
-              <AppActivityIndicator />
-            </View>
-          ) : !fleet.dirStatus ? (
-            <View className="px-4 py-4">
-              <AppText className="text-sm text-foreground-muted">
-                {gt`Can’t reach Connect. We’ll keep trying.`}
-              </AppText>
-            </View>
-          ) : computers.length === 0 ? (
-            <View className="px-4 py-4">
-              <AppText className="text-sm text-foreground-muted">{gt`No computers in Fleet.`}</AppText>
-            </View>
-          ) : (
-            computers.map((computer) => {
-              const reading =
-                fleet.unlocked && computer.online
-                  ? computer.hosts.map((d) => fleet.readings.get(d.id)).find(Boolean)
-                  : undefined;
-              const loadText = formatHostLoadText(reading, fleet.now, locale, m, false);
-              const rolesLine = fleet.unlocked ? roleSummary(computer, hosts, m) : undefined;
-              const stateText = computerStateLabel(computer, m);
-              const canBlock = !computer.devices.every((d) => d.id === fleet.selfId || d.blocked);
-              return (
-                <ListRow
-                  key={computer.key}
-                  icon={computer.services.has("browser") ? "globe" : "desktopcomputer"}
-                  label={computer.name}
-                  description={rolesLine || undefined}
-                  detail={stateText}
-                  meta={
-                    loadText ? (
-                      <AppText
-                        textRole="footnote"
-                        className="text-foreground-muted"
-                        style={{ fontVariant: ["tabular-nums"] }}
-                      >
-                        {loadText}
-                      </AppText>
-                    ) : !fleet.unlocked && canBlock ? (
-                      <View className="mt-1 items-start">
-                        <Button
-                          size="compact"
-                          tone="text"
-                          label={gt`Block…`}
-                          accessibilityLabel={gt`Block ${{ name: computer.name }}`}
-                          onPress={() =>
-                            openBlockDevicesFlow(
-                              computer.name,
-                              computer.devices.filter((d) => d.id !== fleet.selfId),
-                              dirDevices,
-                              m,
-                              fleet.reload,
-                            )
-                          }
-                        />
-                      </View>
-                    ) : undefined
-                  }
-                  onPress={() =>
-                    navigation.dispatch(
-                      StackActions.push("SettingsFleetComputer", { computerId: computer.key }),
-                    )
-                  }
-                />
-              );
-            })
-          )}
-          {canAddComputer ? (
-            <ListActionRow
-              icon="plus"
-              label={gt`Add computer`}
-              onPress={() =>
-                navigation.dispatch(StackActions.push("SettingsFleet", { page: "add" }))
-              }
-            />
-          ) : null}
-        </SettingsSection>
+        {fleet.dirStatus && !fleet.unlocked && computers.length === 0 ? null : (
+          <SettingsSection title={gt`Computers`}>
+            {fleet.loading && !fleet.dirStatus ? (
+              <View className="items-center py-6">
+                <AppActivityIndicator />
+              </View>
+            ) : !fleet.dirStatus ? (
+              <View className="px-4 py-4">
+                <AppText className="text-sm text-foreground-muted">
+                  {gt`Can’t reach Connect. We’ll keep trying.`}
+                </AppText>
+              </View>
+            ) : computers.length === 0 ? (
+              <View className="px-4 py-4">
+                <AppText className="text-sm text-foreground-muted">{gt`No computers in Fleet.`}</AppText>
+              </View>
+            ) : (
+              computers.map((computer) => {
+                const reading =
+                  fleet.unlocked && computer.online
+                    ? computer.hosts.map((d) => fleet.readings.get(d.id)).find(Boolean)
+                    : undefined;
+                const loadText = formatHostLoadText(reading, fleet.now, locale, m, false);
+                const rolesLine = fleet.unlocked ? roleSummary(computer, hosts, m) : undefined;
+                const stateText = computerStateLabel(computer, m);
+                const canBlock = !computer.devices.every((d) => d.id === fleet.selfId || d.blocked);
+                return (
+                  <ListRow
+                    key={computer.key}
+                    icon={computer.services.has("browser") ? "globe" : "desktopcomputer"}
+                    label={computer.name}
+                    description={rolesLine || undefined}
+                    detail={stateText}
+                    meta={
+                      loadText ? (
+                        <AppText
+                          textRole="footnote"
+                          className="text-foreground-muted"
+                          style={{ fontVariant: ["tabular-nums"] }}
+                        >
+                          {loadText}
+                        </AppText>
+                      ) : !fleet.unlocked && canBlock ? (
+                        <View className="mt-1 items-start">
+                          <Button
+                            size="compact"
+                            tone="text"
+                            label={gt`Block…`}
+                            accessibilityLabel={gt`Block ${{ name: computer.name }}`}
+                            onPress={() =>
+                              openBlockDevicesFlow(
+                                computer.name,
+                                computer.devices.filter((d) => d.id !== fleet.selfId),
+                                dirDevices,
+                                m,
+                                fleet.reload,
+                              )
+                            }
+                          />
+                        </View>
+                      ) : undefined
+                    }
+                    onPress={() =>
+                      navigation.dispatch(
+                        StackActions.push("SettingsFleetComputer", { computerId: computer.key }),
+                      )
+                    }
+                  />
+                );
+              })
+            )}
+            {canAddComputer ? (
+              <ListActionRow
+                icon="plus"
+                label={gt`Add computer`}
+                onPress={() =>
+                  navigation.dispatch(StackActions.push("SettingsFleet", { page: "add" }))
+                }
+              />
+            ) : null}
+          </SettingsSection>
+        )}
 
         {sortedSessions.length > 0 ? (
           <SettingsSection title={gt`Sessions`}>
