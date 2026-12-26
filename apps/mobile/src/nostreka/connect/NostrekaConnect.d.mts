@@ -121,6 +121,8 @@ export interface FleetViewResult {
   readonly unlistedHosts: Array<FleetHostPin>;
   readonly devices: Record<string, FleetDeviceMeta>;
   readonly roles: FleetRolesState;
+  /** Everyone in the Fleet, while the passphrase from the last 30 minutes still counts. */
+  readonly roster?: ConnectStatusResponse["devices"];
 }
 
 export interface FleetConfirmResult extends FleetViewResult {

@@ -1215,7 +1215,16 @@ export class Connect {
       Object.assign(vault, { hosts, devices, previous });
     }
     if (this.#credentials.mobile) cachePeers(fleet.hosts, vault, status);
-    return this.#fleetView(status);
+    const view = this.#fleetView(status);
+    // Connect lists a web or mobile session only itself. The owner key, open for
+    // 30 minutes after the passphrase, reads everyone.
+    if (manager)
+      view.roster = status.devices.map((d) => ({
+        ...d,
+        name: devices[d.id]?.name ?? d.name,
+        kind: devices[d.id]?.kind ?? d.kind,
+      }));
+    return view;
   }
 
   #fleetView(status) {

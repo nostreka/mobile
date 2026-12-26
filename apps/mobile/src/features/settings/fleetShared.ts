@@ -379,7 +379,7 @@ async function loadFleetSnapshot(signal: AbortSignal): Promise<
   | { readonly ok: false }
 > {
   try {
-    const status = await session.fleetStatus(signal);
+    let status = await session.fleetStatus(signal);
     if (signal.aborted) return { ok: false };
     const canManage = session.canManageFleet();
     let view: FleetViewResult | null = null;
@@ -387,6 +387,8 @@ async function loadFleetSnapshot(signal: AbortSignal): Promise<
     if (canManage) {
       try {
         view = await session.refreshFleet(signal);
+        if (view.roster && status) status = { ...status, devices: view.roster };
+        else needsUnlock = true;
       } catch (error) {
         if (signal.aborted) return { ok: false };
         if (errorStatus(error) === 403) {
