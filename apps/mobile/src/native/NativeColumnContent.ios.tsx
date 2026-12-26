@@ -1,6 +1,7 @@
 import { HeaderHeightContext } from "@react-navigation/elements";
 import { use, useState, type ReactNode } from "react";
-import { View, type ColorValue } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { I18nManager, View, type ColorValue } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { NativeColumnLayoutMetricsContext } from "./native-layout-metrics";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
@@ -12,6 +13,7 @@ import {
 
 export function NativeColumnContent(props: {
   readonly children: ReactNode;
+  readonly onEdgeBack?: () => void;
   readonly primary?: boolean;
   readonly insetHorizontally?: boolean;
   readonly backgroundColor?: ColorValue;
@@ -29,29 +31,54 @@ export function NativeColumnContent(props: {
   };
   const metrics =
     measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
-  return (
-    <View
-      className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
-      style={
-        props.backgroundColor === undefined ? undefined : { backgroundColor: props.backgroundColor }
+  // UIKit declines its pop gesture when the navigation bar is hidden.
+  const rtl = I18nManager.isRTL;
+  const back = usePanGesture({
+    enabled: props.onEdgeBack !== undefined,
+    hitSlop: rtl ? { right: 0, width: 20 } : { left: 0, width: 20 },
+    activeOffsetX: rtl ? -12 : 12,
+    failOffsetY: [-12, 12],
+    maxPointers: 1,
+    runOnJS: true,
+    onDeactivate: (event) => {
+      const distance = rtl ? -event.translationX : event.translationX;
+      const velocity = rtl ? -event.velocityX : event.velocityX;
+      if (
+        !event.canceled &&
+        velocity >= 0 &&
+        (distance > 100 || (distance > 24 && velocity > 700))
+      ) {
+        props.onEdgeBack?.();
       }
-    >
-      <SafeAreaProvider style={{ flex: 1 }}>
-        <SafeAreaView
-          edges={props.insetHorizontally === false ? [] : ["left", "right"]}
-          style={{ flex: 1 }}
-        >
-          {/* Observe the inset body. UIKit can reserve other columns in its safe area. */}
-          <View style={{ flex: 1 }}>
-            <NativeLayoutObserver onChange={onMetrics} />
-            <NativeColumnLayoutMetricsContext value={metrics}>
-              <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
-                {props.children}
-              </HeaderHeightContext>
-            </NativeColumnLayoutMetricsContext>
-          </View>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    </View>
+    },
+  });
+  return (
+    <GestureDetector gesture={back}>
+      <View
+        className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
+        style={
+          props.backgroundColor === undefined
+            ? undefined
+            : { backgroundColor: props.backgroundColor }
+        }
+      >
+        <SafeAreaProvider style={{ flex: 1 }}>
+          <SafeAreaView
+            edges={props.insetHorizontally === false ? [] : ["left", "right"]}
+            style={{ flex: 1 }}
+          >
+            {/* Observe the inset body. UIKit can reserve other columns in its safe area. */}
+            <View style={{ flex: 1 }}>
+              <NativeLayoutObserver onChange={onMetrics} />
+              <NativeColumnLayoutMetricsContext value={metrics}>
+                <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
+                  {props.children}
+                </HeaderHeightContext>
+              </NativeColumnLayoutMetricsContext>
+            </View>
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </View>
+    </GestureDetector>
   );
 }
