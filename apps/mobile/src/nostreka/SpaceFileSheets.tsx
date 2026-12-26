@@ -2,6 +2,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useState, type ReactNode } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { Sheet } from "../components/ui/Sheet";
@@ -41,15 +42,15 @@ export function FileSheet({
   const colors = useLandscapeColors();
   return (
     <Sheet title={title} onClose={onClose} dismissDisabled={dismissDisabled}>
-      <ScrollView
+      <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
+        bottomOffset={16}
         style={{ flex: 1, backgroundColor: colors.paper }}
         contentContainerStyle={{ padding: 16, gap: 14 }}
       >
         <LeaveSheetContext value={onClose}>{children}</LeaveSheetContext>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </Sheet>
   );
 }
