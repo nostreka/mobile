@@ -180,7 +180,7 @@ export function ThreadPageRequests({
   thread,
   isPrivate,
   titled,
-  hasOwn = thread.pendingUserInputUserOnly,
+  hasOwn,
 }: {
   thread: EnvironmentThreadShell;
   /** Whether the thread itself asks for a page. Its shell names only the newest request. */
@@ -193,7 +193,7 @@ export function ThreadPageRequests({
   const ref = { environmentId: thread.environmentId, threadId: thread.id };
   return (
     <>
-      {hasOwn ? (
+      {(hasOwn ?? thread.pendingUserInputUserOnly) ? (
         <OwnPageRequests threadRef={ref} titled={titled} saved={thread.modelSelection} />
       ) : null}
       {thread.pendingSubagentRequest === "user_input" ? (
