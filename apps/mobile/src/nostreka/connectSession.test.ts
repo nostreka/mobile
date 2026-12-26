@@ -1720,6 +1720,318 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     await pending;
     expect(profileStore.current).toBeNull();
   });
+
+  it("passes the configured WebRTC Peer, re-registers on STUN changes, and pauses or resets direct paths across background and network switches", async () => {
+    class FakePeer {
+      readonly kind = "fake-webrtc-peer";
+    }
+    const profile = sampleMobileProfile();
+    const profileStore = makeMemoryProfileStore({ profile });
+    const sentinelStore = makeMemorySentinelStore(true);
+    let controlOptions: AttachControlOptions | undefined;
+    let currentStun: string | undefined = "stun:ai.nos.re:3478";
+    let statusVersion = 1;
+    const probe = vi.fn();
+    const opened: Array<{
+      readonly route: ConnectRouteRecord;
+      readonly options: ConnectChannelOpenOptions | undefined;
+      readonly relayOnlyCalls: Array<boolean>;
+      readonly channel: ConnectChannelLike;
+    }> = [];
+
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      peerConstructor: FakePeer,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            name: "Kacper iPhone",
+            signIn: {
+              id: "mobile-1",
+              url: "https://connect.nos.re/sign-in#mobile-1",
+              phrase: "a b c d 00001",
+            },
+            unlocked: false,
+            attach: async () => ({
+              wire: 2,
+              ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+              relay: "wss://connect.nos.re/v2/relay",
+            }),
+            status: async () => ({
+              status: "connected",
+              fleet: 1,
+              wire: 2,
+              version: statusVersion,
+              instance: "inst-1",
+              salt: "https://connect.nos.re",
+              ...(currentStun ? { stun: currentStun } : { stunOff: true }),
+            }),
+            resumeMobile: async () => ({
+              status: "connected",
+              fleet: 1,
+              wire: 2,
+              version: statusVersion,
+              instance: "inst-1",
+              salt: "https://connect.nos.re",
+              ...(currentStun ? { stun: currentStun } : { stunOff: true }),
+            }),
+            routes: async () => [
+              sampleRoute(currentStun ? { stun: currentStun } : { stun: undefined }),
+            ],
+            lock: () => {},
+            unlockFleet: vi.fn(),
+            credentials: () => profile.credentials,
+            authorized: false,
+            managementProof: vi.fn(),
+            confirmMobile: vi.fn(),
+            mobilePeer: vi.fn(),
+            changeMobilePeer: vi.fn(),
+            allowFleet: vi.fn(),
+            mobileProfile: () => profile,
+            cancel: vi.fn(async () => {}),
+            leaveTab: vi.fn(async () => {}),
+          }) satisfies ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        controlOptions = options;
+        return {
+          active: true,
+          version: 1,
+          open: vi.fn(),
+          close: vi.fn(),
+          hint: vi.fn(),
+          probe,
+          subscribe: vi.fn(),
+        };
+      },
+      connectRouteFn: (route, options) => {
+        const relayOnlyCalls: Array<boolean> = [];
+        const ch = makeFakeHelloChannel({ host: { environmentId: "env-draugr", name: "Draugr" } });
+        ch.relayOnly = (value: boolean) => {
+          relayOnlyCalls.push(value);
+        };
+        opened.push({ route, options, relayOnlyCalls, channel: ch });
+        queueMicrotask(() => {
+          options?.onpath?.("relay");
+          void options?.onopen?.(ch);
+        });
+        return ch;
+      },
+    });
+
+    await session.initialize();
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    expect(opened[0]!.options?.Peer).toBe(FakePeer);
+    expect(opened[0]!.route.stun).toBe("stun:ai.nos.re:3478");
+
+    opened[0]!.options?.onpath?.("direct");
+    expect(session.getSnapshot().authorizedHosts[0]?.path).toBe("direct");
+
+    // Switching networks in foreground drops direct immediately and re-enables negotiation.
+    await session.handleNetworkChange();
+    expect(opened[0]!.relayOnlyCalls).toEqual([true, false]);
+    expect(probe).toHaveBeenCalledTimes(1);
+
+    // Backgrounding pauses direct paths; a network change while backgrounded keeps them paused.
+    session.setForeground(false);
+    expect(opened[0]!.relayOnlyCalls).toEqual([true, false, true]);
+    await session.handleNetworkChange();
+    expect(opened[0]!.relayOnlyCalls).toEqual([true, false, true, true]);
+
+    // Returning to foreground resumes direct negotiation.
+    session.setForeground(true);
+    expect(opened[0]!.relayOnlyCalls).toEqual([true, false, true, true, false]);
+
+    // Disabling STUN in Fleet updates the directory and re-registers the route without STUN.
+    currentStun = undefined;
+    statusVersion = 2;
+    controlOptions?.onchange?.({} as ConnectControlLike);
+    await vi.waitFor(() => expect(opened).toHaveLength(2));
+    expect(opened[1]!.route.stun).toBeUndefined();
+    expect(opened[1]!.options?.Peer).toBe(FakePeer);
+
+    await session.signOut();
+  });
+
+  it("defers WebRTC renegotiation across a network change while control is waiting and closes cached browser channels on STUN change", async () => {
+    class FakePeer {
+      readonly kind = "fake-webrtc-peer";
+    }
+    const profile = sampleMobileProfile();
+    const profileStore = makeMemoryProfileStore({ profile });
+    const sentinelStore = makeMemorySentinelStore(true);
+    let controlOptions: AttachControlOptions | undefined;
+    const control: ConnectControlLike & { waiting: number | null } = {
+      active: true,
+      version: 1,
+      waiting: null,
+      open: vi.fn(),
+      close: vi.fn(),
+      hint: vi.fn(),
+      probe: vi.fn(),
+      subscribe: vi.fn(),
+    };
+    const browserTabs = new BrowserTabs();
+    let currentStun: string | undefined = "stun:ai.nos.re:3478";
+    let statusVersion = 1;
+    const hostRelayOnly: Array<boolean> = [];
+    const browserOpened: Array<{
+      readonly stun: string | undefined;
+      readonly close: ReturnType<typeof vi.fn>;
+    }> = [];
+
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      browserTabs,
+      profileStore: profileStore.store,
+      sentinelStore: sentinelStore.store,
+      peerConstructor: FakePeer,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            name: "Kacper iPhone",
+            signIn: {
+              id: "mobile-1",
+              url: "https://connect.nos.re/sign-in#mobile-1",
+              phrase: "a b c d 00001",
+            },
+            unlocked: false,
+            attach: async () => ({
+              wire: 2,
+              ticket: encodeBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+              relay: "wss://connect.nos.re/v2/relay",
+            }),
+            status: async () => ({
+              status: "connected",
+              fleet: 1,
+              wire: 2,
+              version: statusVersion,
+              instance: "inst-1",
+              salt: "https://connect.nos.re",
+              browserSessions: 1,
+              ...(currentStun ? { stun: currentStun } : { stunOff: true }),
+            }),
+            resumeMobile: async () => ({
+              status: "connected",
+              fleet: 1,
+              wire: 2,
+              version: statusVersion,
+              instance: "inst-1",
+              salt: "https://connect.nos.re",
+              browserSessions: 1,
+              ...(currentStun ? { stun: currentStun } : { stunOff: true }),
+            }),
+            routes: async () => [
+              sampleRoute(currentStun ? { stun: currentStun } : { stun: undefined }),
+              sampleRoute({
+                id: "route-browser",
+                host: "browser-1",
+                service: "browser",
+                browser: { scope: "owner", generation: 1 },
+                ...(currentStun ? { stun: currentStun } : { stun: undefined }),
+              }),
+            ],
+            lock: () => {},
+            unlockFleet: vi.fn(),
+            credentials: () => profile.credentials,
+            authorized: false,
+            managementProof: vi.fn(),
+            confirmMobile: vi.fn(),
+            mobilePeer: vi.fn(),
+            changeMobilePeer: vi.fn(),
+            allowFleet: vi.fn(),
+            mobileProfile: () => profile,
+            cancel: vi.fn(async () => {}),
+            leaveTab: vi.fn(async () => {}),
+          }) satisfies ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        controlOptions = options;
+        return control;
+      },
+      connectRouteFn: (route, options) => {
+        if (route.service === "browser") {
+          const ch = makeFakeHelloChannel({});
+          let closed = false;
+          const close = vi.fn(() => {
+            if (closed) return;
+            closed = true;
+            options?.onclose?.(4000);
+          });
+          ch.close = close;
+          ch.send = async (value: unknown) => {
+            const req = value as {
+              readonly id?: string;
+              readonly body?: { readonly op?: string };
+            };
+            if (req.body?.op === "hello") {
+              queueMicrotask(() =>
+                ch.onmessage?.({
+                  id: req.id,
+                  meta: {
+                    protocol: 2,
+                    browser: "browser-1",
+                    scope: "owner",
+                    generation: 1,
+                    worker: "w-1",
+                  },
+                }),
+              );
+            } else if (req.body?.op === "catalog") {
+              queueMicrotask(() => ch.onmessage?.({ id: req.id, meta: { tabs: [] } }));
+            }
+          };
+          browserOpened.push({ stun: route.stun, close });
+          // Synchronous onopen exercises immediate lifecycle tracking.
+          void options?.onopen?.(ch);
+          return ch;
+        }
+        const ch = makeFakeHelloChannel({ host: { environmentId: "env-draugr", name: "Draugr" } });
+        ch.relayOnly = (value: boolean) => {
+          hostRelayOnly.push(value);
+        };
+        void options?.onopen?.(ch);
+        return ch;
+      },
+    });
+
+    await session.initialize();
+    await vi.waitFor(() => expect(session.getSnapshot().phase).toBe("connected"));
+
+    // While control is waiting, a network change drops direct and waits for control to resume.
+    control.waiting = 1_000;
+    controlOptions?.onwaiting?.(true, control);
+    await session.handleNetworkChange();
+    expect(hostRelayOnly).toEqual([true]);
+
+    control.waiting = null;
+    controlOptions?.onwaiting?.(false, control);
+    expect(hostRelayOnly).toEqual([true, false]);
+
+    // Open a browser channel, then disable STUN: cached browser channel closes so next use reopens without STUN.
+    await browserTabs.catalog("browser-1");
+    expect(browserOpened).toHaveLength(1);
+    expect(browserOpened[0]!.stun).toBe("stun:ai.nos.re:3478");
+
+    currentStun = undefined;
+    statusVersion = 2;
+    controlOptions?.onchange?.(control);
+    await vi.waitFor(() => expect(browserOpened[0]!.close).toHaveBeenCalled());
+
+    await browserTabs.catalog("browser-1");
+    expect(browserOpened).toHaveLength(2);
+    expect(browserOpened[1]!.stun).toBeUndefined();
+
+    await session.signOut();
+  });
 });
 
 /** Connect's sockets. While not `alive` they look open and never answer, as after a long sleep. */

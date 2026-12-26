@@ -6,7 +6,7 @@
 // threadMediaControl comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
 // Background flag comes from nostreka/nostreka@88956e8089677c2e0739a50b29b65651e7b36c86.
-// Mobile adaptation: record.
+// Mobile adaptation: record; close cached browser channels when route.stun changes.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.
 import { browserClient } from "./browser-protocol.mjs";
@@ -114,7 +114,7 @@ export function browserTabs(dial) {
       for (const [id, entry] of services) {
         const route = routes.find((r) => r.id === id && r.token === entry.route.token);
         if (!route) entry.end("revoked");
-        else if (route.mode === "offline") entry.end();
+        else if (route.mode === "offline" || route.stun !== entry.route.stun) entry.end();
       }
     },
     close() {

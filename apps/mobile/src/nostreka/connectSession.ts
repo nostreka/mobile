@@ -44,6 +44,7 @@ import type {
   ConnectControlLike,
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
+import { getConnectPeerConnectionConstructor, type ConnectPeerConstructor } from "./connectPeer";
 import { getConnectWebSocketConstructor } from "./connectWebSocket";
 import { renewConnectConnection } from "./connectRequest";
 import { installNostrekaWebCrypto } from "./crypto";
@@ -222,6 +223,7 @@ export interface NostrekaConnectSessionOptions {
     options?: ConnectChannelOpenOptions,
   ) => ConnectChannelLike;
   readonly webSocketConstructor?: ControlWebSocketConstructor;
+  readonly peerConstructor?: ConnectPeerConstructor | null;
   readonly autoReconnect?: boolean;
 }
 
@@ -282,7 +284,8 @@ function sameRouteSlot(
     previous.route.id === route.id &&
     previous.route.token === route.token &&
     previous.route.secret === route.secret &&
-    previous.route.mode === route.mode
+    previous.route.mode === route.mode &&
+    previous.route.stun === route.stun
   );
 }
 
@@ -400,6 +403,7 @@ export class NostrekaConnectSession {
     options?: ConnectChannelOpenOptions,
   ) => ConnectChannelLike;
   readonly #webSocketConstructor?: ControlWebSocketConstructor;
+  readonly #peerConstructor?: ConnectPeerConstructor | null;
   readonly #autoReconnect: boolean;
 
   readonly #listeners = new Set<(snapshot: ConnectSessionSnapshot) => void>();
@@ -437,6 +441,10 @@ export class NostrekaConnectSession {
     }
   >();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
+  #openingChannels = new Set<ConnectChannelLike>();
+  #openChannels = new Set<ConnectChannelLike>();
+  #pausedDirectChannels = new WeakSet<ConnectChannelLike>();
+  #backgrounded = false;
   #hostPaths = new Map<string, "direct" | "relay">();
   #dictationHosts = new Set<string>();
   #threadReadHosts = new Set<string>();
@@ -468,6 +476,9 @@ export class NostrekaConnectSession {
     this.#connectRoute = options.connectRouteFn ?? connectRoute;
     if (options.webSocketConstructor !== undefined) {
       this.#webSocketConstructor = options.webSocketConstructor;
+    }
+    if (options.peerConstructor !== undefined) {
+      this.#peerConstructor = options.peerConstructor;
     }
     this.#autoReconnect = options.autoReconnect !== false;
 
@@ -812,6 +823,43 @@ export class NostrekaConnectSession {
     await this.#router.ensureHostClient(hostId);
   }
 
+  setForeground(foreground: boolean): void {
+    this.#backgrounded = !foreground;
+    if (this.#backgrounded) {
+      for (const channel of this.#openingChannels) {
+        this.#pausedDirectChannels.add(channel);
+        channel.relayOnly?.(true);
+      }
+      for (const channel of this.#openChannels) {
+        this.#pausedDirectChannels.add(channel);
+        channel.relayOnly?.(true);
+      }
+      return;
+    }
+    for (const channel of this.#openChannels) {
+      if (this.#pausedDirectChannels.delete(channel)) {
+        channel.relayOnly?.(false);
+      }
+    }
+  }
+
+  async handleNetworkChange(): Promise<boolean> {
+    // Drop stale direct UDP sockets immediately on Wi-Fi/cellular switches so traffic falls back
+    // to relay without waiting for ICE timeouts. Defer renegotiation while the control socket is
+    // still reconnecting so the first WebRTC offer is not dropped while `waiting`.
+    const waiting = Boolean(this.#control?.waiting);
+    for (const channel of this.#openChannels) {
+      channel.relayOnly?.(true);
+      if (this.#backgrounded || waiting) {
+        this.#pausedDirectChannels.add(channel);
+      } else {
+        this.#pausedDirectChannels.delete(channel);
+        channel.relayOnly?.(false);
+      }
+    }
+    return this.retryNow();
+  }
+
   async handleAppForeground(signal?: AbortSignal): Promise<boolean> {
     if (
       this.#snapshot.phase === "idle" ||
@@ -1037,6 +1085,16 @@ export class NostrekaConnectSession {
     this.#rebuildSnapshotFromActiveRoutes();
     if (waiting) return;
     renewConnectConnection();
+    if (!this.#backgrounded) {
+      for (const channel of this.#openChannels) {
+        if (this.#pausedDirectChannels.delete(channel)) {
+          channel.relayOnly?.(false);
+        } else if (channel.path !== "direct") {
+          channel.relayOnly?.(true);
+          channel.relayOnly?.(false);
+        }
+      }
+    }
     // The new HTTP session dropped a directory request that was still under way.
     if (this.#directoryRefreshInFlight || control.version !== this.#lastAppliedVersion)
       void this.#handleDirectoryChange(client, generation);
@@ -1222,14 +1280,62 @@ export class NostrekaConnectSession {
     }
   }
 
+  #resolvePeer(): ConnectPeerConstructor | null {
+    return this.#peerConstructor !== undefined
+      ? this.#peerConstructor
+      : getConnectPeerConnectionConstructor();
+  }
+
+  #trackChannelOpen(channel: ConnectChannelLike): void {
+    this.#openingChannels.delete(channel);
+    this.#openChannels.add(channel);
+    if (this.#backgrounded) {
+      this.#pausedDirectChannels.add(channel);
+      channel.relayOnly?.(true);
+    } else if (this.#pausedDirectChannels.delete(channel)) {
+      channel.relayOnly?.(false);
+    }
+  }
+
+  #trackChannelClose(channel: ConnectChannelLike | undefined): void {
+    if (!channel) return;
+    this.#openingChannels.delete(channel);
+    this.#openChannels.delete(channel);
+    this.#pausedDirectChannels.delete(channel);
+  }
+
   #applyBrowserRoutes(
     status: ConnectStatusResponse,
     routes: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
   ): void {
-    this.#browserTabs.sync(routes, status.browserSessions === 1, (route, options) =>
-      this.#connectRoute(route, { control, Peer: null, ...options }),
-    );
+    this.#browserTabs.sync(routes, status.browserSessions === 1, (route, options) => {
+      let channel: ConnectChannelLike | undefined;
+      let lifecycleSettled = false;
+      channel = this.#connectRoute(route, {
+        control,
+        Peer: this.#resolvePeer(),
+        ...options,
+        onopen: (opened) => {
+          lifecycleSettled = true;
+          this.#trackChannelOpen(opened);
+          return options?.onopen?.(opened);
+        },
+        onclose: (code, reason, retryAt) => {
+          lifecycleSettled = true;
+          this.#trackChannelClose(channel);
+          options?.onclose?.(code, reason, retryAt);
+        },
+      });
+      if (!lifecycleSettled) {
+        this.#openingChannels.add(channel);
+        if (this.#backgrounded) {
+          this.#pausedDirectChannels.add(channel);
+          channel.relayOnly?.(true);
+        }
+      }
+      return channel;
+    });
   }
 
   #applyStorageRoutes(
@@ -1333,18 +1439,23 @@ export class NostrekaConnectSession {
       signal?.addEventListener("abort", onAbort, { once: true });
 
       try {
+        let lifecycleSettled = false;
         channel = this.#connectRoute(route, {
           control,
-          Peer: null,
+          Peer: this.#resolvePeer(),
           background: true,
           onpath: (path) => this.#setHostPath(route, generation, path),
           onopen: (opened) => {
+            lifecycleSettled = true;
+            this.#trackChannelOpen(opened);
             if (settled) return;
             settled = true;
             signal?.removeEventListener("abort", onAbort);
             resolve(opened);
           },
           onclose: (code, reason, retryAt) => {
+            lifecycleSettled = true;
+            this.#trackChannelClose(channel);
             this.#setHostPath(
               route,
               generation,
@@ -1361,6 +1472,13 @@ export class NostrekaConnectSession {
             }
           },
         });
+        if (!lifecycleSettled) {
+          this.#openingChannels.add(channel);
+          if (this.#backgrounded) {
+            this.#pausedDirectChannels.add(channel);
+            channel.relayOnly?.(true);
+          }
+        }
       } catch (error) {
         settled = true;
         signal?.removeEventListener("abort", onAbort);
@@ -1960,6 +2078,8 @@ export class NostrekaConnectSession {
     if (!retain) this.#activeClient?.lock();
     this.#activeClient = retain;
     this.#activeRoutes.clear();
+    this.#openingChannels.clear();
+    this.#openChannels.clear();
     this.#hostPaths.clear();
     this.#dictationHosts.clear();
     this.#threadReadHosts.clear();
