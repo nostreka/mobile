@@ -22,6 +22,9 @@ const shareThenArchive = Effect.fn("scenario.shareThenArchive")(
     const archived = yield* client["orchestration.getThreadProjection"]({
       threadId: ThreadId.make(archivedThreadId),
     });
+    if (archived.thread.projectId === null) {
+      return yield* Effect.die(new Error("Expected archived thread to belong to a project"));
+    }
     const launched = yield* client["orchestration.launchThread"]({
       commandId: CommandId.make(yield* uuid),
       projectId: ProjectId.make(archived.thread.projectId),

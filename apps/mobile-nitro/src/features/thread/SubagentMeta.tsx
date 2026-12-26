@@ -285,12 +285,14 @@ export function SubagentMetadataSegments(props: {
   const shells = {
     parent: hoisted.parentShell ?? undefined,
     child: hoisted.childShell ?? undefined,
-    parentProject: hoisted.parentShell
-      ? (hoisted.projectsById.get(hoisted.parentShell.projectId) ?? null)
-      : null,
-    childProject: hoisted.childShell
-      ? (hoisted.projectsById.get(hoisted.childShell.projectId) ?? null)
-      : null,
+    parentProject:
+      hoisted.parentShell?.projectId != null
+        ? (hoisted.projectsById.get(hoisted.parentShell.projectId) ?? null)
+        : null,
+    childProject:
+      hoisted.childShell?.projectId != null
+        ? (hoisted.projectsById.get(hoisted.childShell.projectId) ?? null)
+        : null,
   };
   // A linked environment's task runs a provider of that environment, outside the screen's lookup.
   return subagent.remoteChild === undefined ? (

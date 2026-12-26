@@ -11547,8 +11547,6 @@
     ["free"],
     " là où Nostreka AI conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
   ],
-  "52df2c66071357de": "Filtrer les fils par projet",
-  "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -13298,10 +13296,7 @@
   "470e06009bb38fb8": "Indisponible · touchez Lecture pour réessayer",
   "b3aaece85b792759": "Image Markdown",
   "280c97ea2a4db41e": "Chargement de l’image…",
-  "ed052a9db03205a9": [["appName"], ", Conversations"],
-  "5576fbfe6ee82d77": "Chargement des fils…",
   "234faf7d865dd9e7": "Impossible de rechercher dans les messages des fils",
-  "de4527462589ccca": ["Aucun fil dans ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -13884,8 +13879,6 @@
   "627b14be9aa10437": "L’appareil n’a pas pu enregistrer vos vues. Réessayez.",
   "2e6d340986340a5d": [["list"], ", changer de liste"],
   "90ad2e9842897efe": "Conversations",
-  "f90f0350d232b28f": "Filtrer les fils",
-  "f1f93588e6aae8ba": "Options de la liste des fils",
   "ae2a38475f21d31b": "Toutes les sections sont masquées",
   "2bd5ef6aa4afc5f4": "Affichez une section pour la rajouter à la navigation.",
   "32dfb3ede9a2a65f": "Modifier les onglets de navigation",
@@ -15983,13 +15976,11 @@
   "bf93923e0012c517": "Vérifiez la connexion à cet environnement et réessayez.",
   "cc2cdc4e8315e624": "Impossible d’ajouter le fichier à la discussion",
   "7525214674bc30ce": "Ouvrez-le dans la visionneuse de fichiers, enregistrez-le ou ajoutez-le à la discussion.",
-  "db29745bc50b9130": "Choisissez un autre environnement ou créez une nouvelle tâche.",
   "5bc3f0de91c91391": [["count"], " machines demandent votre attention"],
   "8194e212c1f0312a": [["count"], " machines manquent de mémoire"],
   "cc75209aa0064ecc": [["count"], " machines n’ont presque plus d’espace disque"],
   "6d64f95da291b98c": [["count"], " machines sont surchargées"],
   "90fd6ff38b258bb5": "Machine surchargée",
-  "2b35eda31940de5f": "Filtrer les fils par environnement",
   "0c531b60f94dc623": "Ouvre les paramètres de l’environnement",
   "4ecd35c5ed55e15b": "Le serveur de cet environnement ne permet pas encore de clore les fils. Mettez à jour le serveur pour utiliser Clore.",
   "d479e97e9ced525f": "Le serveur de cet environnement ne permet pas encore de reporter les fils. Mettez à jour le serveur pour utiliser Reporter.",

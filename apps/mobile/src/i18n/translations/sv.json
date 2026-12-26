@@ -11403,8 +11403,6 @@
     ["free"],
     " kvar där Nostreka AI sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
-  "52df2c66071357de": "Filtrera trådar efter projekt",
-  "e0b74d6b4e32d3af": "Återställ trådfilter",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -13132,10 +13130,7 @@
   "470e06009bb38fb8": "Inte tillgängligt · tryck på spela för att försöka igen",
   "b3aaece85b792759": "Markdown-bild",
   "280c97ea2a4db41e": "Läser in bild…",
-  "ed052a9db03205a9": [["appName"], ", trådar"],
-  "5576fbfe6ee82d77": "Läser in trådar…",
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
-  "de4527462589ccca": ["Inga trådar i ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -13710,8 +13705,6 @@
   "627b14be9aa10437": "Enheten kunde inte spara dina vyer. Försök igen.",
   "2e6d340986340a5d": [["list"], ", byt lista"],
   "90ad2e9842897efe": "Trådar",
-  "f90f0350d232b28f": "Filtrera trådar",
-  "f1f93588e6aae8ba": "Alternativ för trådlistan",
   "ae2a38475f21d31b": "Alla avsnitt är dolda",
   "2bd5ef6aa4afc5f4": "Visa ett avsnitt för att lägga tillbaka det i navigeringen.",
   "32dfb3ede9a2a65f": "Redigera navigeringsflikar",
@@ -15767,13 +15760,11 @@
   "bf93923e0012c517": "Kontrollera anslutningen till miljön och försök igen.",
   "cc2cdc4e8315e624": "Kunde inte lägga till filen i chatten",
   "7525214674bc30ce": "Öppna den i filvisaren, spara den eller lägg till den i chatten.",
-  "db29745bc50b9130": "Välj en annan miljö eller skapa en ny uppgift.",
   "5bc3f0de91c91391": [["count"], " datorer behöver uppmärksamhet"],
   "8194e212c1f0312a": [["count"], " datorer har ont om minne"],
   "cc75209aa0064ecc": [["count"], " datorer har nästan slut på diskutrymme"],
   "6d64f95da291b98c": [["count"], " datorer är överbelastade"],
   "90fd6ff38b258bb5": "Datorn är överbelastad",
-  "2b35eda31940de5f": "Filtrera trådar efter miljö",
   "0c531b60f94dc623": "Öppnar miljöinställningar",
   "4ecd35c5ed55e15b": "Den här miljöns server stöder inte markering som klar än. Uppdatera servern för att använda Markera som klar.",
   "d479e97e9ced525f": "Den här miljöns server stöder inte snooze än. Uppdatera servern för att använda Snooza.",

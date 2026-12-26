@@ -14,6 +14,9 @@ const linkItems = Effect.fn("scenario.linkItems")(
   function* (origin: string, threadId: ThreadId) {
     const client = yield* rpcClient(T3_HOME, origin);
     const { thread } = yield* client["orchestration.getThreadProjection"]({ threadId });
+    if (thread.projectId === null) {
+      return yield* Effect.die(new Error("Expected thread to belong to a project"));
+    }
     for (let index = 1; index <= 30; index++) {
       yield* client["orchestration.dispatchCommand"]({
         type: "thread.issue.link",

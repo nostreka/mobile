@@ -14,6 +14,9 @@ const linkThreadItems = Effect.fn("scenario.linkThreadItems")(
   function* (origin: string, threadId: ThreadId) {
     const client = yield* rpcClient(T3_HOME, origin);
     const { thread } = yield* client["orchestration.getThreadProjection"]({ threadId });
+    if (thread.projectId === null) {
+      return yield* Effect.die(new Error("Expected thread to belong to a project"));
+    }
     for (const [index, title] of [
       [1, "First linked issue"],
       [2, "Second linked issue"],

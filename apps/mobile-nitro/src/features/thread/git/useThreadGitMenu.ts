@@ -302,7 +302,7 @@ export function useThreadGitMenu(input: {
                 MAX_LINKED_PR_SUBTITLE_LENGTH,
               ),
         onPress: () => {
-          if (shell === null) return;
+          if (shell === null || shell.projectId === null) return;
           navigation.push("PullRequest", {
             environmentId: shell.environmentId,
             projectId: shell.projectId,

@@ -11493,8 +11493,6 @@
     ["free"],
     " donde Nostreka AI guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
   ],
-  "52df2c66071357de": "Filtrar hilos por proyecto",
-  "e0b74d6b4e32d3af": "Restablecer filtros de hilos",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -13240,10 +13238,7 @@
   "470e06009bb38fb8": "No disponible · toca reproducir para reintentar",
   "b3aaece85b792759": "Imagen de Markdown",
   "280c97ea2a4db41e": "Cargando la imagen…",
-  "ed052a9db03205a9": [["appName"], ", Hilos"],
-  "5576fbfe6ee82d77": "Cargando hilos…",
   "234faf7d865dd9e7": "No se pudo buscar en los mensajes de los hilos",
-  "de4527462589ccca": ["No hay hilos en ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -13823,8 +13818,6 @@
   "627b14be9aa10437": "El dispositivo no pudo guardar tus vistas. Vuelve a intentarlo.",
   "2e6d340986340a5d": [["list"], ", cambiar de lista"],
   "90ad2e9842897efe": "Hilos",
-  "f90f0350d232b28f": "Filtrar hilos",
-  "f1f93588e6aae8ba": "Opciones de la lista de hilos",
   "ae2a38475f21d31b": "Todas las secciones están ocultas",
   "2bd5ef6aa4afc5f4": "Muestra una sección para volver a añadirla a la navegación.",
   "32dfb3ede9a2a65f": "Editar pestañas de navegación",
@@ -15917,13 +15910,11 @@
   "bf93923e0012c517": "Revisa la conexión con este entorno e inténtalo de nuevo.",
   "cc2cdc4e8315e624": "No se pudo añadir el archivo al chat",
   "7525214674bc30ce": "Ábrelo en el visor de archivos, guárdalo o añádelo al chat.",
-  "db29745bc50b9130": "Elige otro entorno o crea una tarea nueva.",
   "5bc3f0de91c91391": [["count"], " máquinas necesitan atención"],
   "8194e212c1f0312a": [["count"], " máquinas tienen poca memoria"],
   "cc75209aa0064ecc": [["count"], " máquinas casi no tienen espacio en disco"],
   "6d64f95da291b98c": [["count"], " máquinas están sobrecargadas"],
   "90fd6ff38b258bb5": "Equipo sobrecargado",
-  "2b35eda31940de5f": "Filtrar hilos por entorno",
   "0c531b60f94dc623": "Abre los ajustes del entorno",
   "4ecd35c5ed55e15b": "El servidor de este entorno aún no permite resolver hilos. Actualiza el servidor para usar Resolver.",
   "d479e97e9ced525f": "El servidor de este entorno aún no permite posponer hilos. Actualiza el servidor para usar Posponer.",

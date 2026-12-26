@@ -47,7 +47,7 @@ Read the matching doc before changing code in that area:
 
 - Pull requests and pushes to `main` run CI (format, lint, typecheck, mobile i18n catalog check, and unit/React tests for `apps/mobile` and its core packages). Keep running local checks while working to catch problems early.
 - While working, run `vp test run <files>` and `vp run check <paths>` (format, lint, types and the Effect rules). Plain `vp lint` and `vp check` fail because they don't load the Effect build of Oxlint.
-- Before you push, run `vp run check:changed`. It can also report failures that are already on `main`, such as knip findings and outdated `apps/web` catalogs. Compare with `main`, fix what your change caused and name the rest in the pull request.
+- Before you push, run `vp run check:changed`. Mobile-only changes should pass cleanly. Changes that touch `packages/contracts` or `apps/server` also pull in upstream `apps/server`, which is not checked by CI and has pre-existing type errors from Seszat contract divergence; compare with `main`, fix what your change caused and name any pre-existing `apps/server` failures in the pull request.
 - Translate new text in every catalog in `apps/mobile/src/i18n/translations` (`vp run i18n:generate` in `apps/mobile`, then `vp run i18n:check apps/mobile` in the root).
 - Try a visible change in the running app with the `test-t3-mobile` skill, on iOS and Android where it can differ. Walk the flow as a person using it and fix what feels rough. Install the dev client with `vp run mobile:install <ios|android> [device-id]` instead of building it from scratch.
 - Proof of a fix is not automatically a permanent test. [15_testing.md](docs/internals/15_testing.md) says which tests to keep; none is a valid answer.

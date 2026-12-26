@@ -11298,8 +11298,6 @@
     ["free"],
     " left where Nostreka AI keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
-  "52df2c66071357de": "Filter threads by project",
-  "e0b74d6b4e32d3af": "Reset thread filters",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -13034,10 +13032,7 @@
   "470e06009bb38fb8": "Unavailable · tap play to retry",
   "b3aaece85b792759": "Markdown image",
   "280c97ea2a4db41e": "Loading image…",
-  "ed052a9db03205a9": [["appName"], ", Threads"],
-  "5576fbfe6ee82d77": "Loading threads…",
   "234faf7d865dd9e7": "Couldn't search thread messages",
-  "de4527462589ccca": ["No threads in ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -13613,8 +13608,6 @@
   "627b14be9aa10437": "The device could not save your views. Try again.",
   "2e6d340986340a5d": [["list"], ", switch list"],
   "90ad2e9842897efe": "Threads",
-  "f90f0350d232b28f": "Filter threads",
-  "f1f93588e6aae8ba": "Thread list options",
   "ae2a38475f21d31b": "All sections are hidden",
   "2bd5ef6aa4afc5f4": "Show a section to add it back to navigation.",
   "32dfb3ede9a2a65f": "Edit navigation tabs",
@@ -15654,13 +15647,11 @@
   "bf93923e0012c517": "Check the connection to this computer and try again.",
   "cc2cdc4e8315e624": "Could not add file to thread",
   "7525214674bc30ce": "Open it in the file viewer, save it, or add it to the thread.",
-  "db29745bc50b9130": "Choose another computer or create a new task.",
   "5bc3f0de91c91391": [["count"], " computers need attention"],
   "8194e212c1f0312a": [["count"], " computers are low on memory"],
   "cc75209aa0064ecc": [["count"], " computers are almost out of disk space"],
   "6d64f95da291b98c": [["count"], " computers are overloaded"],
   "90fd6ff38b258bb5": "Computer overloaded",
-  "2b35eda31940de5f": "Filter threads by computer",
   "0c531b60f94dc623": "Opens computer settings",
   "4ecd35c5ed55e15b": "This computer's server does not support settling yet. Update the server to use Settle.",
   "d479e97e9ced525f": "This computer's server does not support snoozing yet. Update the server to use Snooze.",

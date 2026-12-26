@@ -294,7 +294,7 @@ export function ThreadPullRequestsScreen() {
   };
 
   const open = (link: ThreadPullRequestLink) => {
-    if (thread === null) return;
+    if (thread === null || thread.projectId === null) return;
     navigation.push("PullRequest", {
       environmentId: thread.environmentId,
       projectId: thread.projectId,

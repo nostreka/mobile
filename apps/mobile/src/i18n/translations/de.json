@@ -11523,8 +11523,6 @@
     ["free"],
     " frei, wo Nostreka AI seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
-  "52df2c66071357de": "Threads nach Projekt filtern",
-  "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -13288,10 +13286,7 @@
   "470e06009bb38fb8": "Nicht verfügbar · tippe auf Abspielen, um es erneut zu versuchen",
   "b3aaece85b792759": "Markdown-Bild",
   "280c97ea2a4db41e": "Bild wird geladen…",
-  "ed052a9db03205a9": [["appName"], ", Threads"],
-  "5576fbfe6ee82d77": "Threads werden geladen…",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
-  "de4527462589ccca": ["Keine Threads in ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -13874,8 +13869,6 @@
   "627b14be9aa10437": "Das Gerät konnte deine Ansichten nicht speichern. Versuche es erneut.",
   "2e6d340986340a5d": [["list"], ", Liste wechseln"],
   "90ad2e9842897efe": "Threads",
-  "f90f0350d232b28f": "Threads filtern",
-  "f1f93588e6aae8ba": "Optionen für Thread-Liste",
   "ae2a38475f21d31b": "Alle Bereiche sind ausgeblendet",
   "2bd5ef6aa4afc5f4": "Blende einen Bereich ein, um ihn wieder zur Navigation hinzuzufügen.",
   "32dfb3ede9a2a65f": "Navigations-Tabs bearbeiten",
@@ -15978,13 +15971,11 @@
   "bf93923e0012c517": "Prüfe die Verbindung zu dieser Umgebung und versuch es erneut.",
   "cc2cdc4e8315e624": "Datei konnte nicht zum Chat hinzugefügt werden",
   "7525214674bc30ce": "Öffne sie im Datei-Viewer, speichere sie oder füge sie zum Chat hinzu.",
-  "db29745bc50b9130": "Wähle eine andere Umgebung oder erstelle eine neue Aufgabe.",
   "5bc3f0de91c91391": [["count"], " Rechner brauchen Aufmerksamkeit"],
   "8194e212c1f0312a": [["count"], " Rechner haben wenig Arbeitsspeicher"],
   "cc75209aa0064ecc": [["count"], " Rechnern geht der Speicherplatz aus"],
   "6d64f95da291b98c": [["count"], " Rechner sind überlastet"],
   "90fd6ff38b258bb5": "Rechner überlastet",
-  "2b35eda31940de5f": "Threads nach Umgebung filtern",
   "0c531b60f94dc623": "Öffnet die Umgebungseinstellungen",
   "4ecd35c5ed55e15b": "Der Server dieser Umgebung unterstützt das Erledigen noch nicht. Aktualisiere den Server, um „Erledigen“ zu nutzen.",
   "d479e97e9ced525f": "Der Server dieser Umgebung unterstützt das Zurückstellen noch nicht. Aktualisiere den Server, um „Zurückstellen“ zu nutzen.",

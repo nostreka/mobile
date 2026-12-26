@@ -61,6 +61,9 @@ test(
       Effect.gen(function* () {
         const client = yield* rpcClient(T3_HOME, app.baseUrl);
         const { thread: projection } = yield* client["orchestration.getThreadProjection"](thread);
+        if (projection.projectId === null) {
+          return yield* Effect.die(new Error("Expected thread to belong to a project"));
+        }
         yield* client["server.updateSettings"]({
           patch: {
             projectSettingsOverrides: {

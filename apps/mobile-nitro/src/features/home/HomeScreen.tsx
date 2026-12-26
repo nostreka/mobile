@@ -904,7 +904,8 @@ function ChatsContent() {
             olderSettledScopes.some(
               (scope) =>
                 scope.environmentId === thread.environmentId &&
-                (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
+                (scope.projectIds === null ||
+                  (thread.projectId !== null && scope.projectIds.includes(thread.projectId))),
             ),
         ),
       ),
@@ -1379,7 +1380,9 @@ function ChatsContent() {
     const thread = threads.find(
       (entry) => `${entry.environmentId}:${entry.id}` === selectedThreadKey,
     );
-    return thread ? { environmentId: thread.environmentId, projectId: thread.projectId } : null;
+    return thread && thread.projectId !== null
+      ? { environmentId: thread.environmentId, projectId: thread.projectId }
+      : null;
   }, [selectedThreadKey, threads]);
 
   const { title: emptyTitle, detail: emptyDetail } = listEmpty;

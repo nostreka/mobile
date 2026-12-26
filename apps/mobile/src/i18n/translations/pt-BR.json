@@ -11478,8 +11478,6 @@
     ["free"],
     " onde o Nostreka AI guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
   ],
-  "52df2c66071357de": "Filtrar threads por projeto",
-  "e0b74d6b4e32d3af": "Redefinir filtros de threads",
   "0d19b97dc2f0b3fb": [
     [
       "count",
@@ -13230,10 +13228,7 @@
   "470e06009bb38fb8": "Indisponível · toque em reproduzir para tentar novamente",
   "b3aaece85b792759": "Imagem Markdown",
   "280c97ea2a4db41e": "Carregando a imagem…",
-  "ed052a9db03205a9": [["appName"], ", Threads"],
-  "5576fbfe6ee82d77": "Carregando threads…",
   "234faf7d865dd9e7": "Não foi possível pesquisar nas mensagens das threads",
-  "de4527462589ccca": ["Nenhuma thread em ", ["project"]],
   "daf10573c4fce155": [
     [
       "term",
@@ -13811,8 +13806,6 @@
   "627b14be9aa10437": "O dispositivo não conseguiu salvar suas visualizações. Tente novamente.",
   "2e6d340986340a5d": [["list"], ", trocar de lista"],
   "90ad2e9842897efe": "Threads",
-  "f90f0350d232b28f": "Filtrar threads",
-  "f1f93588e6aae8ba": "Opções da lista de threads",
   "ae2a38475f21d31b": "Todas as seções estão ocultas",
   "2bd5ef6aa4afc5f4": "Mostre uma seção para adicioná-la de volta à navegação.",
   "32dfb3ede9a2a65f": "Editar abas de navegação",
@@ -15893,13 +15886,11 @@
   "bf93923e0012c517": "Verifique a conexão com este ambiente e tente novamente.",
   "cc2cdc4e8315e624": "Não foi possível adicionar o arquivo ao chat",
   "7525214674bc30ce": "Abra-o no visualizador de arquivos, salve-o ou adicione-o ao chat.",
-  "db29745bc50b9130": "Escolha outro ambiente ou crie uma nova tarefa.",
   "5bc3f0de91c91391": [["count"], " máquinas precisam de atenção"],
   "8194e212c1f0312a": [["count"], " máquinas estão com pouca memória"],
   "cc75209aa0064ecc": [["count"], " máquinas estão quase sem espaço em disco"],
   "6d64f95da291b98c": [["count"], " máquinas estão sobrecarregadas"],
   "90fd6ff38b258bb5": "Máquina sobrecarregada",
-  "2b35eda31940de5f": "Filtrar threads por ambiente",
   "0c531b60f94dc623": "Abre as configurações do ambiente",
   "4ecd35c5ed55e15b": "O servidor deste ambiente ainda não permite concluir threads. Atualize o servidor para usar Concluir.",
   "d479e97e9ced525f": "O servidor deste ambiente ainda não permite adiar threads. Atualize o servidor para usar Adiar.",
