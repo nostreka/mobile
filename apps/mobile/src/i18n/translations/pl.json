@@ -15298,6 +15298,8 @@
   "25791df7f0805ba7": "Teraz nie może zacząć nowej pracy: komputer jest niedostępny albo skończyły się limity modeli. Próbuje dalej.",
   "da4e8364d9093dae": ["Po nieudanej próbie nie zaczyna nic nowego do ", ["time"], "."],
   "b24368adedb14af5": "Wątki naraz",
+  "af2ab6721075e90b": "Przeglądaj PR-y agentów",
+  "cd3426ff051e42cb": "Świeży agent przegląda każdy PR, który agenci oddadzą. Zużywa to Twoje limity modeli.",
   "6631e34afbf38bc0": ["Odpowiedź wysłana: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Wątek się zaczął",
   "dd41e6db04a6fbbc": "Znajdziesz go w Wątkach.",

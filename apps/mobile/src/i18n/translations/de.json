@@ -14270,6 +14270,8 @@
     " nichts Neues."
   ],
   "b24368adedb14af5": "Threads gleichzeitig",
+  "af2ab6721075e90b": "Pull Requests von Agenten prüfen",
+  "cd3426ff051e42cb": "Ein frischer Agent sieht sich jeden Pull Request an, den Agenten übergeben. Das verbraucht deine Modelllimits.",
   "6631e34afbf38bc0": ["Antwort gesendet: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Thread gestartet",
   "dd41e6db04a6fbbc": "Du findest ihn unter Threads.",

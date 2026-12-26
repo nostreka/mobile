@@ -14099,6 +14099,8 @@
   "25791df7f0805ba7": "Det går inte att börja nytt arbete just nu: ingen dator är redo eller modellerna har nått sina gränser. Den fortsätter försöka.",
   "da4e8364d9093dae": ["Efter ett misslyckat försök startar inget nytt förrän ", ["time"], "."],
   "b24368adedb14af5": "Trådar samtidigt",
+  "af2ab6721075e90b": "Granska agenternas pull requests",
+  "cd3426ff051e42cb": "En ny agent går igenom varje pull request som agenterna lämnar över. Det förbrukar dina modellgränser.",
   "6631e34afbf38bc0": ["Svar skickat: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Tråden har startat",
   "dd41e6db04a6fbbc": "Du hittar den under Trådar.",

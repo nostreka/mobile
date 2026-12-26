@@ -226,10 +226,12 @@ export function useCaretaker(spaceId: string | undefined, enabled: boolean, revi
     if (!current) return;
     const modeChanged = change.mode !== undefined && change.mode !== current.mode;
     const threadsChanged = change.threads !== undefined && change.threads !== current.threads;
-    if (!modeChanged && !threadsChanged) return;
+    const reviewsChanged = change.reviews !== undefined && change.reviews !== current.reviews;
+    if (!modeChanged && !threadsChanged && !reviewsChanged) return;
     const nextChange: CaretakerChange = {
       ...(modeChanged ? { mode: change.mode } : {}),
       ...(threadsChanged ? { threads: change.threads } : {}),
+      ...(reviewsChanged ? { reviews: change.reviews } : {}),
     };
     const tracker = caretakerTrackerOf(spaceId);
     const before = tracker.confirmed ?? current;

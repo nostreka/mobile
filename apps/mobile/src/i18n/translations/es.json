@@ -14212,6 +14212,8 @@
   "25791df7f0805ba7": "Ahora no puede empezar trabajo nuevo: ningún equipo está listo o los modelos han llegado a su límite. Seguirá intentándolo.",
   "da4e8364d9093dae": ["Tras un intento fallido, no empieza nada nuevo hasta las ", ["time"], "."],
   "b24368adedb14af5": "Hilos a la vez",
+  "af2ab6721075e90b": "Revisar las pull requests de los agentes",
+  "cd3426ff051e42cb": "Un agente nuevo revisa cada pull request que entregan los agentes. Esto consume tus límites de los modelos.",
   "6631e34afbf38bc0": ["Respuesta enviada: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Hilo iniciado",
   "dd41e6db04a6fbbc": "Lo encontrarás en Hilos.",

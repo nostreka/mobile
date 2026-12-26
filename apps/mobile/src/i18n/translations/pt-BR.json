@@ -14196,6 +14196,8 @@
   "25791df7f0805ba7": "Não é possível iniciar um novo trabalho agora: nenhum computador está pronto ou os modelos atingiram o limite. Continua tentando.",
   "da4e8364d9093dae": ["Após uma tentativa que falhou, nada novo começa até ", ["time"], "."],
   "b24368adedb14af5": "Threads por vez",
+  "af2ab6721075e90b": "Revisar pull requests dos agentes",
+  "cd3426ff051e42cb": "Um agente novo analisa cada pull request que os agentes entregam. Isso consome seus limites dos modelos.",
   "6631e34afbf38bc0": ["Resposta enviada: ", ["answer"]],
   "ddb2ccd4a8b666ac": "Conversa iniciada",
   "dd41e6db04a6fbbc": "Você a encontrará em Threads.",

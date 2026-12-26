@@ -39,6 +39,7 @@ import {
 import { spaceThreads, splitProjects, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
 import { AskingThread, SpaceThread } from "./SpaceThread";
 import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
+import { Toggle } from "./TetReminderEditor";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
 import {
   isTetCallError,
@@ -535,7 +536,7 @@ function CaretakerSection({
   };
   const tasks = state.work.flatMap((row) => row.tasks);
   const [firstTask] = tasks;
-  const on = state.mode !== "off";
+  const on = state.mode !== "off" || state.reviews === true;
   const workLine =
     tasks.length === 0
       ? null
@@ -589,6 +590,19 @@ function CaretakerSection({
       <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, lineHeight: 20 }}>
         {hint}
       </Text>
+      {state.reviews !== undefined ? (
+        <View>
+          <Toggle
+            label={gt`Review agents' pull requests`}
+            value={state.reviews}
+            disabled={false}
+            onChange={(reviews) => onChoose({ reviews })}
+          />
+          <Text style={{ color: colors.muted, lineHeight: 20 }}>
+            {gt`A fresh agent looks at every pull request that agents hand over. This uses your model limits.`}
+          </Text>
+        </View>
+      ) : null}
       {on && state.threads !== undefined ? (
         <Menu
           accessible
