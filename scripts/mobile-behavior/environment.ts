@@ -74,17 +74,17 @@ export const freePort = () =>
     });
   });
 
-const waitForPort = Effect.fn("environment.waitForPort")(function* (port: number) {
+/** The port opens while migrations still run; the server answers 503, and its CLI refuses, until then. */
+const waitForServer = Effect.fn("environment.waitForServer")(function* (origin: string) {
   for (let attempt = 0; attempt < 120; attempt++) {
-    const open = yield* Effect.callback<boolean>((resume) => {
-      const socket = NodeNet.connect(port, "127.0.0.1");
-      socket.once("connect", () => (socket.destroy(), resume(Effect.succeed(true))));
-      socket.once("error", () => resume(Effect.succeed(false)));
-    });
-    if (open) return;
+    const ready = yield* HttpClient.get(`${origin}/.well-known/t3/environment`).pipe(
+      Effect.map((response) => response.status === 200),
+      Effect.orElseSucceed(() => false),
+    );
+    if (ready) return;
     yield* Effect.sleep("500 millis");
   }
-  return yield* new EnvironmentError({ message: `The server never listened on ${port}.` });
+  return yield* new EnvironmentError({ message: `The server never became ready on ${origin}.` });
 });
 
 /** Runs a server CLI command and returns both output streams. */
@@ -206,8 +206,8 @@ export const startEnvironment = Effect.fn("environment.start")(function* (
       (cause) => new EnvironmentError({ message: "Starting the server failed.", cause }),
     ),
   );
-  yield* waitForPort(port);
   const origin = `http://127.0.0.1:${port}`;
+  yield* waitForServer(origin);
   const issued = yield* runCli([
     "auth",
     "session",

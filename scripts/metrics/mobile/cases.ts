@@ -139,9 +139,9 @@ const pressSwitcher = Effect.fn("metrics.pressSwitcher")(function* (
   return yield* new CaseFailure({ message: `No "${label}" on screen.` });
 });
 
-/** A Home row's label is its title and status, e.g. "Bench short, Done". */
+/** A Home row's label holds its title between other parts, e.g. "5:55 AM, Bench short, laptop · Unread". */
 const isRow = (label: string | undefined, title: string) =>
-  label === title || label?.startsWith(`${title}, `) === true;
+  label?.split(", ").includes(title) === true;
 
 /** Waits for a Home row and returns its selector, opening the Working shelf if the row folded into it. */
 const waitForRow = Effect.fn("metrics.waitForRow")(function* (ctx: CaseContext, title: string) {

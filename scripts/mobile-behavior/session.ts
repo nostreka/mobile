@@ -206,7 +206,7 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
   yield* pair;
   // Registered once pairing starts, so a stopped run never leaves its environment in the app.
   yield* Effect.addFinalizer(() => forget([env.environmentId]).pipe(Effect.ignore));
-  const seeded = (state: ProbeState) => state.homeList !== null && longThread in state.threads;
+  const seeded = (state: ProbeState) => longThread in state.threads;
   // A busy pool simulator sometimes drops the first pairing link; a fresh credential retries it.
   yield* device
     .waitFor("the paired environment's threads on Home", seeded, 60_000)
