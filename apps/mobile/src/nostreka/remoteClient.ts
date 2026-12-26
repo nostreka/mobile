@@ -804,7 +804,10 @@ export async function createRemoteClient(
       return new Response(null, { status, headers });
     }
     if (reply.binaryBody !== undefined) {
-      return new Response(reply.binaryBody, { status, headers });
+      const response = new Response(reply.binaryBody, { status, headers });
+      // React Native's Response.text() turns each byte into a character, which garbles UTF-8.
+      response.text = async () => new TextDecoder().decode(await response.arrayBuffer());
+      return response;
     }
     if (typeof reply.bodyGzip === "string") {
       let text: string;
