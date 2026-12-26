@@ -13,6 +13,7 @@ import {
   changesFor,
   commonSettings,
   isClosed,
+  planOf,
   type BoardTask,
   type Involvement,
   type TaskPriority,
@@ -56,6 +57,12 @@ export function useInvolvement(): ReadonlyArray<{
       label: gt({ context: "answers: When do you want to step in?" })`For important decisions`,
       hint: gt`Agents bring options and wait for your choice.`,
     },
+    {
+      value: "together",
+      icon: "person.2",
+      label: gt`Only with me`,
+      hint: gt`Agents work on it only in a conversation with you. The caretaker leaves it and its subtasks alone.`,
+    },
   ];
 }
 
@@ -66,6 +73,7 @@ function Choice({
   hint,
   value,
   radio = false,
+  disabled = false,
   onPress,
 }: {
   icon: AppSymbolName;
@@ -73,6 +81,7 @@ function Choice({
   hint?: string;
   value: boolean | undefined;
   radio?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const gt = useGT();
@@ -83,13 +92,15 @@ function Choice({
       accessibilityRole={radio ? "radio" : "checkbox"}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ checked: mixed ? "mixed" : value }}
+      accessibilityState={{ checked: mixed ? "mixed" : value, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
         minHeight: 48,
+        opacity: disabled && !value ? 0.6 : 1,
         paddingVertical: 8,
         backgroundColor: pressed ? colors.surface : undefined,
       })}
@@ -110,15 +121,19 @@ function Choice({
 /** How agents treat a task. A missing setting differs between the tasks. */
 export function TaskPreferences({
   settings: { priority, involve, deep },
+  tasks,
   onChange,
 }: {
   settings: TaskSet;
+  tasks: readonly BoardTask[];
   onChange: (set: TaskSet) => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const priorityLabel = usePriorityLabel();
   const involvement = useInvolvement();
+  const plans = new Set(tasks.map(planOf));
+  const inherited = !plans.has(undefined);
   const priorities: AppBarMenuItem[] = ([0, 1, 2, 3, 4, null] as const).map((value) => ({
     id: String(value),
     title: priorityLabel(value),
@@ -171,10 +186,20 @@ export function TaskPreferences({
       >
         {gt`When do you want to step in?`}
       </Text>
+      {[...plans].map((plan) =>
+        plan !== undefined ? (
+          <Text key={plan} style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+            {plan === ""
+              ? gt`Set for a whole plan in another project. You can change it there.`
+              : gt`Set for the whole plan “${{ plan }}”. You can change it there.`}
+          </Text>
+        ) : null,
+      )}
       {involvement.map(({ value, icon, label, hint }) => (
         <Choice
           key={value}
           radio
+          disabled={inherited}
           icon={icon}
           label={label}
           hint={hint}
@@ -303,7 +328,7 @@ export function TaskBulkEditor({
               value={settings.paused}
               onPress={() => change({ paused: !settings.paused })}
             />
-            <TaskPreferences settings={settings} onChange={change} />
+            <TaskPreferences settings={settings} tasks={open} onChange={change} />
           </>
         ) : null}
         {closed && open.length ? (

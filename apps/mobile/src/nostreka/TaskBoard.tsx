@@ -17,6 +17,7 @@ import { useLandscapeColors } from "./Landscape";
 import { Muted, noteItem, PageList, placeholders, TabPill, type PageItem } from "./SpaceLists";
 import {
   inTab,
+  involvementOf,
   isClosed,
   matchesFilters,
   searchIndex,
@@ -475,7 +476,7 @@ function TaskRow({
   const colors = useLandscapeColors();
   const priorityLabel = usePriorityLabel();
   const involvement = useInvolvement().find(
-    ({ value }) => value !== "report" && value === task.involve,
+    ({ value }) => value !== "report" && value === involvementOf(task),
   );
   // What waits here can be a result to try or a reviewed pull request to merge. Only the text tells.
   const result = stageOf(task) === "accept" ? task.text : undefined;
