@@ -123,7 +123,12 @@ export interface TetCatalog {
   readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
   readonly memoryRevisions?: Readonly<Record<string, number>>;
   readonly pageRevision?: string;
-  readonly history?: readonly { ref: TetThreadRef & { source: string }; spaceId: string }[];
+  readonly history?: readonly {
+    ref: TetThreadRef & { source: string };
+    spaceId: string;
+    /** The thread that continues this chat. */
+    live?: TetThreadRef | null;
+  }[];
   readonly files?: readonly { id: string; spaceId: string }[];
   readonly homeEnvironmentId: string;
   readonly available: boolean;
@@ -1295,6 +1300,13 @@ export class NostrekaTetClient {
       );
     // A phone that never had Tet has no saved places either, also while it reconnects.
     return !this.#home() && contactThreadsReady && !placementReady ? "personal" : null;
+  }
+
+  /** Whether this thread continues a chat imported to Tet, which has to follow it to another computer. */
+  continuesImport(thread: TetThreadRef) {
+    return !!this.#snapshot.catalog?.history?.some(
+      ({ ref, live }) => ref.source !== "tet" && !!live && isSameThread(live, thread),
+    );
   }
 
   /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */

@@ -121,10 +121,11 @@ export function useStartHandoff() {
     // Only the shell says whether the thread follows another one, and with it which Space it is in.
     if (!appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)))
       return refuse(gt`This thread was deleted or is no longer available.`);
-    const { spaceId, block } = handoffOf(ref, appAtomRegistry.get(reservesAtom(environmentId)));
+    const reserves = appAtomRegistry.get(reservesAtom(environmentId));
+    const { spaceId, block } = handoffOf(ref, reserves);
     const blocked = text(block);
     if (blocked !== null || spaceId === null) return refuse(blocked ?? "");
-    if (spaceId === "personal") return start(target);
+    if (spaceId === "personal" && !(reserves && tet.continuesImport(ref))) return start(target);
     let reservation: Awaited<ReturnType<typeof tet.reserveHandoff>>;
     try {
       reservation = await tet.reserveHandoff(spaceId, input.environmentId, {
