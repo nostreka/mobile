@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@9d51c171eeb86230a9f7db92efd0d020c82c76ed (remote_tabs/static/transport.js).
-// That a click waits for no other request comes from a later version, nostreka/remote-tabs@7745faca3056771697afc06d3e838f9e5c116c6f.
+// Vendored from nostreka/remote-tabs@0846928c052e02b49812619ce3c0b640d7689418 (remote_tabs/static/transport.js).
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -215,7 +214,8 @@ export async function exchange(q, lag, valid) {
     interaction++;
   const before = interaction;
   if (lag) await delay();
-  if (q.op === "go" || q.op === "sample" || q.op === "attach") q.jxl = await jxl;
+  if (q.op === "go" || q.op === "sample" || q.op === "attach")
+    Object.assign(q, { jxl: await jxl, play: true });
   q.shape ??= shape;
   // Both ends must agree on the units used by the masked editor.
   if (embedded) q.loginEditor = "codepoints";
@@ -238,7 +238,8 @@ export async function exchange(q, lag, valid) {
   let pos = 4 + size;
   const parts = r.shift ? [{ shift: r.shift }] : [];
   const patches = r.patches || [];
-  const decoding = patches.concat(r.under || []).map(([x, y, n, w, h], i) => {
+  const played = (r.played || []).filter((a) => a.size).map((a) => [0, 0, a.size]);
+  const decoding = patches.concat(r.under || [], played).map(([x, y, n, w, h], i) => {
     const blob = new Blob([new Uint8Array(raw, pos, n)]);
     pos += n;
     if (i < patches.length) parts.push({ x, y, w, h, blob });
