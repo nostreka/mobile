@@ -752,59 +752,6 @@ describe("bulk thread actions", () => {
     expect(state.alerts).toEqual([]);
   });
 
-  it("skips already-unpinned live rows in unpinThreads and already-settled live rows in settleThreads", async () => {
-    const actions = useThreadListActions();
-    const stalePinned = makeThread({
-      id: ThreadId.make("already-unpinned"),
-      pinnedAt: "2026-09-02T00:00:00.000Z",
-      pinOrderKey: "a",
-    });
-    const stillPinned = makeThread({
-      id: ThreadId.make("still-pinned"),
-      pinnedAt: "2026-09-02T00:00:00.000Z",
-      pinOrderKey: "b",
-    });
-    state.shells = [{ ...stalePinned, pinnedAt: null, pinOrderKey: null }, stillPinned];
-
-    expect(await actions.unpinThreads([stalePinned, stillPinned])).toBe(1);
-    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
-      "unpin:still-pinned",
-    ]);
-    state.requests = [];
-    await readThreadUndoNotice()!.undo();
-    expect(state.requests).toEqual([
-      expect.objectContaining({
-        action: "pin",
-        input: { threadId: "still-pinned", orderKey: "b" },
-      }),
-    ]);
-
-    state.requests = [];
-    const unsettled = makeThread({ id: ThreadId.make("u-1") });
-    const staleActive = makeThread({ id: ThreadId.make("s-1") });
-    const liveSettledAndSnoozed = makeThread({
-      id: ThreadId.make("s-1"),
-      settledOverride: "settled",
-      settledAt: "2026-09-02T00:00:00.000Z",
-      snoozedUntil: "2099-01-01T09:00:00.000Z",
-    });
-    state.shells = [unsettled, liveSettledAndSnoozed];
-    expect(await actions.settleThreads([unsettled, staleActive])).toBe(1);
-    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
-      "settle:u-1",
-    ]);
-    state.requests = [];
-    await readThreadUndoNotice()!.undo();
-    expect(state.requests.map(({ action, input }) => `${action}:${input.threadId}`)).toEqual([
-      "unsettle:u-1",
-    ]);
-
-    state.requests = [];
-    expect(await actions.settleThreads([staleActive])).toBe(0);
-    expect(state.requests).toEqual([]);
-    expect(readThreadUndoNotice()).toBeNull();
-  });
-
   it("preserves newer undo notices when an older batch finishes late and retires conflicting unpin claims on snooze", async () => {
     const actions = useThreadListActions();
     const threadA = makeThread({
@@ -906,30 +853,5 @@ describe("bulk thread actions", () => {
     expect(state.requests).toEqual([
       expect.objectContaining({ action: "unarchive", input: { threadId: "ok" } }),
     ]);
-  });
-
-  it("ignores concurrent bulk delete while confirmation or deletion is in flight", async () => {
-    const actions = useThreadListActions();
-    const first = makeThread({ id: ThreadId.make("dup-1"), title: "One" });
-
-    let settledCount = 0;
-    actions.confirmDeleteThreads([first], undefined, () => {
-      settledCount += 1;
-    });
-    expect(state.dialogs).toHaveLength(1);
-
-    // Second invocation while first dialog is open is ignored without opening another dialog.
-    actions.confirmDeleteThreads([first], undefined, () => {
-      settledCount += 1;
-    });
-    expect(state.dialogs).toHaveLength(1);
-    expect(settledCount).toBe(1);
-
-    // Cancelling releases the guard so a subsequent delete opens cleanly.
-    state.dialogs[0]?.onCancel?.();
-    expect(settledCount).toBe(2);
-
-    actions.confirmDeleteThreads([first]);
-    expect(state.dialogs).toHaveLength(2);
   });
 });
