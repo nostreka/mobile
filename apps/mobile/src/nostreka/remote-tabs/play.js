@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@1625ef3d92391c755b045cfc051116ed36557a4a (remote_tabs/static/play.js).
+// Vendored from nostreka/remote-tabs@832b6c63ee260fa35aafa89eaea7d8de6a5a9977 (remote_tabs/static/play.js).
 // Play an animation of the page over its picture. Only a decoded picture and
 // numbers get here, never a script or a style of the site.
 const DIRECTIONS = ["normal", "reverse", "alternate", "alternate-reverse"];
