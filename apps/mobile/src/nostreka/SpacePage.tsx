@@ -41,9 +41,17 @@ import {
 } from "./SpaceLists";
 import { spaceThreads, splitProjects, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
 import { SpaceQueue, type QueueNotice } from "./SpaceQueue";
+import { decisionsOutsideBoard } from "./spaceQueue";
 import { AskingThread, SpaceThread } from "./SpaceThread";
 import { START_VIEW, TaskBoardView } from "./TaskBoard";
-import { isClosed, stageOf, type BoardTask, type TaskStage, type TaskView } from "./taskBoard";
+import {
+  isClosed,
+  matchesFilters,
+  stageOf,
+  type BoardTask,
+  type TaskStage,
+  type TaskView,
+} from "./taskBoard";
 import { StageMark } from "./TaskState";
 import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
 import { Toggle } from "./TetReminderEditor";
@@ -311,9 +319,8 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   };
   const releaseItems = useReleaseSummary(spaceId, board, () => setTab("releases"));
   const inStage = (stage: TaskStage) => openTasks.filter((task) => stageOf(task) === stage);
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
-  const closedToday =
-    board?.tasks.filter((task) => Date.parse(task.closedAt ?? "") >= midnight).length ?? 0;
+  const today = { closedToday: true } as const;
+  const closedToday = board?.tasks.filter((task) => matchesFilters(task, today, now)).length ?? 0;
 
   const askingItems = asking.map((row) =>
     threadItem(row, () => (
@@ -328,9 +335,13 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     )),
   );
   const questionItems = questions.map((item) => waitingRow(item));
+  const remaining = decisionsOutsideBoard(decisions, hasBoard ? board : undefined);
+  const incomplete =
+    (hasBoard && board?.partial) ||
+    (grant === "online" && catalog?.decisionsPartial && projects.length > 0);
   const decisionItems = [
-    ...decisions.map((item) => waitingRow(item, decisionLine(item))),
-    ...(grant === "online" && catalog?.decisionsPartial && projects.length
+    ...remaining.map((item) => waitingRow(item, decisionLine(item))),
+    ...(incomplete
       ? [noteItem("decisions/incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
       : []),
   ];
@@ -396,7 +407,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
                   <PageRow
                     title={gt`Closed today`}
                     trailing={countTasks(closedToday)}
-                    onPress={() => openTasksAt({ tab: "closed" })}
+                    onPress={() => openTasksAt({ tab: "closed", filters: today })}
                   />
                 ),
               },
@@ -474,13 +485,10 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const items: PageItem[] = hasBoard
     ? [
         ...statusItems,
-        // The queue above has them all, once the board is here.
-        ...(!board && decisions.length
-          ? [heading("yours", gt`Your turn`, decisions.length), ...decisionItems]
+        ...(remaining.length
+          ? [heading("yours", board ? gt`From other projects` : gt`Your turn`, remaining.length)]
           : []),
-        ...(board?.partial
-          ? [noteItem("tasks/incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
-          : []),
+        ...decisionItems,
         ...(asking.length || questions.length
           ? [heading("asking", gt`Waiting for your answer`, asking.length + questions.length)]
           : []),

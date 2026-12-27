@@ -191,6 +191,7 @@ export function withEdits(
 export type BoardTab = "open" | "watch" | "closed";
 export type TaskSort = "recent" | "priority" | "oldest";
 export interface TaskFilters {
+  readonly closedToday?: true | undefined;
   readonly stage?: TaskStage | undefined;
   readonly project?: string | undefined;
   readonly priority?: TaskPriority | "none" | undefined;
@@ -206,7 +207,8 @@ export interface TaskView {
 export const inTab = (task: BoardTask, tab: BoardTab) =>
   tab === "watch" ? task.watch === true : isClosed(task) === (tab === "closed");
 
-export const matchesFilters = (task: BoardTask, filters: TaskFilters) =>
+export const matchesFilters = (task: BoardTask, filters: TaskFilters, now: number) =>
+  (!filters.closedToday || Date.parse(task.closedAt ?? "") >= new Date(now).setHours(0, 0, 0, 0)) &&
   (filters.stage === undefined || stageOf(task) === filters.stage) &&
   (filters.project === undefined || task.project === filters.project) &&
   (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
@@ -246,6 +248,7 @@ export function viewTasks(
   tasks: readonly BoardTask[],
   { tab, query, filters, sort }: TaskView,
   index: ReadonlyMap<string, string>,
+  now = Date.now(),
 ): BoardTask[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   return tasks
@@ -253,7 +256,7 @@ export function viewTasks(
       (task) =>
         (words.length
           ? words.every((word) => index.get(taskKey(task))?.includes(word))
-          : inTab(task, tab)) && matchesFilters(task, filters),
+          : inTab(task, tab)) && matchesFilters(task, filters, now),
     )
     .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)) || ORDER[sort](a, b));
 }

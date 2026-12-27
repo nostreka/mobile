@@ -4,6 +4,7 @@ import { taskKey, type BoardTask } from "./taskBoard";
 export interface TaskPull {
   readonly url: string;
   readonly state: "queued" | "stopped" | "merged" | "done" | "cancelled";
+  readonly reason?: string;
   /** When `state` last changed. */
   readonly at: string;
   readonly head?: string;

@@ -1,4 +1,14 @@
-import { isClosed, stageOf, taskKey, type BoardTask } from "./taskBoard";
+import { isClosed, stageOf, taskKey, type BoardTask, type TaskBoard } from "./taskBoard";
+
+/** Archived projects and projects the home couldn't read have no queue on the board. */
+export function decisionsOutsideBoard<T extends { readonly spaceId: string }>(
+  decisions: readonly T[],
+  board: TaskBoard | undefined,
+) {
+  if (!board) return decisions;
+  const covered = new Set(board.projects.map(({ id }) => id));
+  return decisions.filter(({ spaceId }) => !covered.has(spaceId));
+}
 
 export type QueueKind = "decide" | "accept";
 /** Tasks the person put off, with the question each asked then. A new question comes back by itself. */

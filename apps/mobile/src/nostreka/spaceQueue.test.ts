@@ -1,6 +1,22 @@
 import { expect, it } from "vite-plus/test";
-import { isPostponed, nextInQueue, questionOf, queueOf } from "./spaceQueue";
+import { decisionsOutsideBoard, isPostponed, nextInQueue, questionOf, queueOf } from "./spaceQueue";
 import type { BoardTask } from "./taskBoard";
+
+it("keeps decisions from archived or unread projects without duplicating the board queue", () => {
+  const active = { spaceId: "p", issue: "a" };
+  const archived = { spaceId: "archive", issue: "b", accept: true };
+  const unread = { spaceId: "unread", issue: "c" };
+  const decisions = [active, archived, unread];
+  const projects = [{ id: "p", name: "Project" }];
+  expect(decisionsOutsideBoard(decisions, undefined)).toEqual(decisions);
+  expect(decisionsOutsideBoard(decisions, { projects, partial: true, tasks: [] })).toEqual([
+    archived,
+    unread,
+  ]);
+  expect(
+    decisionsOutsideBoard([active, archived], { projects, partial: false, tasks: [] }),
+  ).toEqual([archived]);
+});
 
 const task = (ref: string, over: Partial<BoardTask> = {}): BoardTask => ({
   project: "p",

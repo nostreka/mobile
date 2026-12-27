@@ -95,7 +95,7 @@ export function TaskBoardView({
   const projects = board?.projects ?? [];
   const searching = view.query.trim() !== "";
   const index = searching ? searchIndex({ tasks, projects }) : NO_INDEX;
-  const shown = viewTasks(tasks, view, index);
+  const shown = viewTasks(tasks, view, index, now);
   const filtered = Object.values(view.filters).some((value) => value !== undefined);
   const selected = picked ? shown.filter((task) => picked.has(taskKey(task))) : [];
   const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -313,7 +313,8 @@ export function TaskBoardView({
       ) : null}
       {sheet === "filters" ? (
         <TaskFilterSheet
-          tasks={viewTasks(tasks, { ...view, filters: {} }, index)}
+          tasks={viewTasks(tasks, { ...view, filters: {} }, index, now)}
+          now={now}
           projects={projects}
           filters={view.filters}
           count={countTasks(shown.length)}
@@ -669,9 +670,9 @@ function FilterChip({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        minHeight: 36,
+        minHeight: 44,
         paddingHorizontal: 13,
-        borderRadius: 18,
+        borderRadius: 22,
         borderWidth: 1,
         borderColor: selected ? colors.accent : colors.rim,
         backgroundColor: selected ? colors.surface : colors.quiet,
@@ -706,7 +707,8 @@ function ActiveFilters({
   const m = useMessages();
   const priorityLabel = usePriorityLabel();
   const involvement = useInvolvementFilters();
-  const { stage, project, priority, involve } = filters;
+  const gt = useGT();
+  const { stage, project, priority, involve, closedToday } = filters;
   const chip = (label: string | undefined, without: Partial<TaskFilters>) =>
     label ? (
       <FilterChip
@@ -731,6 +733,7 @@ function ActiveFilters({
       <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
         {count}
       </Text>
+      {closedToday ? chip(gt`Closed today`, { closedToday: undefined }) : null}
       {stage ? chip(m(STAGES[stage].label), { stage: undefined }) : null}
       {chip(projects.find(({ id }) => id === project)?.name, { project: undefined })}
       {priority === undefined
@@ -751,6 +754,7 @@ function useInvolvementFilters(): ReadonlyArray<{
 
 function TaskFilterSheet({
   tasks,
+  now,
   projects,
   filters,
   count,
@@ -760,6 +764,7 @@ function TaskFilterSheet({
 }: {
   /** The tasks to choose from, before any filter. */
   tasks: readonly BoardTask[];
+  now: number;
   projects: TaskBoard["projects"];
   filters: TaskFilters;
   count: string;
@@ -778,7 +783,9 @@ function TaskFilterSheet({
   ) {
     return values.flatMap(({ value, label }) => {
       const selected = filters[name] === value;
-      const found = tasks.filter((task) => matchesFilters(task, { ...filters, [name]: value }));
+      const found = tasks.filter((task) =>
+        matchesFilters(task, { ...filters, [name]: value }, now),
+      );
       return found.length || selected
         ? [
             <FilterChip
@@ -820,13 +827,13 @@ function TaskFilterSheet({
             onPress={() => onChange({})}
           />
         </View>
-        {section(
-          gt({ context: "where a task stands" })`Stage`,
-          choices(
+        {section(gt({ context: "where a task stands" })`Stage`, [
+          ...choices("closedToday", [{ value: true, label: gt`Closed today` }]),
+          ...choices(
             "stage",
             TASK_STAGES.map((value) => ({ value, label: stageLabel(value) })),
           ),
-        )}
+        ])}
         {projects.length > 1
           ? section(
               gt({ context: "projects inside a Space" })`Project`,

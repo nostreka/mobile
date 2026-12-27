@@ -36,6 +36,33 @@ it("finds open and closed tasks without case or Polish letters, whatever the tab
   expect(find("#EF56 nostreka")).toEqual(["ef56"]);
 });
 
+it("limits closed tasks to the local day even while searching, until the filter is removed", () => {
+  const midnight = new Date(2026, 11, 27).getTime();
+  const tasks = [
+    task("today", { closedAt: new Date(midnight).toISOString() }),
+    task("yesterday", { closedAt: new Date(midnight - 1).toISOString() }),
+    task("unknown", { stage: "done" }),
+    task("open"),
+  ];
+  const index = searchIndex({ tasks, projects });
+  const view: TaskView = {
+    tab: "closed",
+    query: "",
+    filters: { closedToday: true },
+    sort: "recent",
+  };
+  expect(refs(viewTasks(tasks, view, index, midnight))).toEqual(["today"]);
+  expect(refs(viewTasks(tasks, { ...view, query: "nostreka" }, index, midnight))).toEqual([
+    "today",
+  ]);
+  expect(refs(viewTasks(tasks, { ...view, filters: {} }, index, midnight))).toEqual([
+    "today",
+    "yesterday",
+    "unknown",
+  ]);
+  expect(viewTasks(tasks, view, index, new Date(2026, 11, 28).getTime())).toEqual([]);
+});
+
 it("leaves mixed settings alone and undoes exactly what it changed", () => {
   const tasks = [
     task("a", { watch: true, priority: 1, involve: "decide" }),

@@ -45,23 +45,80 @@ import { readTask, useKnownTasks, useTaskBoard, useTaskCount } from "./useTaskBo
 /** Where a pull request stands and what happens to it next. */
 function usePullStatus() {
   const gt = useGT();
+  function queuedNext(reason: string | undefined) {
+    switch (reason) {
+      case "task_paused":
+        return gt`The task is paused.`;
+      case "needs_decision":
+        return gt`Waiting for your decision.`;
+      case "awaiting_answer":
+        return gt`Waiting for your answer.`;
+      case "held_by_other_task":
+        return gt`Another task is blocking this PR.`;
+      case "tasks_unavailable":
+        return gt`Tasks is unavailable.`;
+      case "prerequisite_stopped":
+        return gt`An earlier PR is on hold.`;
+      case "prerequisite_not_live":
+        return gt`Waiting for an earlier change to go live.`;
+      case "waiting_for_prerequisite":
+        return gt`Waiting for an earlier PR.`;
+      case "review_requested_from_author":
+        return gt`The author needs to request a review.`;
+      case "ci_retrying":
+        return gt`Retrying checks.`;
+      case "ci_overdue":
+        return gt`Checks are taking longer than usual.`;
+      default:
+        return gt`It merges by itself once the review and CI pass.`;
+    }
+  }
   return (
     pull: TaskPull,
   ): { label: string; icon: AppSymbolName; tone: Tone; next?: string | undefined } => {
-    const { state, review, ci, releasedAt } = pull;
+    const { state, review, ci, releasedAt, reason } = pull;
     if (releasedAt)
       return {
         label: gt({ context: "pull request state" })`Released`,
         icon: "checkmark.circle.fill",
         tone: "success",
       };
-    if (isMerged(pull))
+    if (isMerged(pull)) {
+      if (reason === "main_ci_failed")
+        return {
+          label: gt`CI failed on main`,
+          icon: "xmark.circle",
+          tone: "danger",
+          next: gt`The author needs to fix the failed checks on main.`,
+        };
+      if (reason === "deployment_slow")
+        return {
+          label: gt`Delayed`,
+          icon: "clock",
+          tone: "question",
+          next: gt`Deployment is taking longer than usual.`,
+        };
+      if (reason === "main_ci_retrying")
+        return {
+          label: gt({ context: "pull request state" })`Waiting for CI`,
+          icon: "clock",
+          tone: "question",
+          next: gt`Retrying checks on main.`,
+        };
+      if (reason === "unreviewed_commit_merged")
+        return {
+          label: gt({ context: "pull request state" })`Merged`,
+          icon: "exclamationmark.triangle",
+          tone: "question",
+          next: gt`The merged commit has no review.`,
+        };
       return {
         label: gt({ context: "pull request state" })`Merged`,
         icon: "checkmark.circle",
         tone: "success",
         next: state === "merged" ? gt`It waits for a release.` : undefined,
       };
+    }
     if (state === "cancelled")
       return {
         label: gt({ context: "pull request state" })`Cancelled`,
@@ -75,7 +132,7 @@ function usePullStatus() {
         tone: "danger",
         next: gt`The author fixes what the review found.`,
       };
-    if (ci === "failed")
+    if (ci === "failed" && reason !== "ci_retrying")
       return {
         label: gt`CI failed`,
         icon: "xmark.circle",
@@ -87,27 +144,30 @@ function usePullStatus() {
         label: gt({ context: "pull request state" })`Stopped`,
         icon: "exclamationmark.triangle",
         tone: "danger",
-        next: gt`It won’t merge by itself until the author takes it up again.`,
+        next:
+          reason === "prerequisite_cancelled"
+            ? gt`An earlier PR was cancelled.`
+            : gt`It won’t merge by itself until the author takes it up again.`,
       };
     if (review === "started")
       return {
         label: gt({ context: "pull request state" })`In review`,
         icon: "eye",
         tone: "review",
-        next: gt`It merges by itself once the review and CI pass.`,
+        next: queuedNext(reason),
       };
     if (ci === "pending")
       return {
         label: gt({ context: "pull request state" })`Waiting for CI`,
         icon: "clock",
         tone: "question",
-        next: gt`It merges by itself once the review and CI pass.`,
+        next: queuedNext(reason),
       };
     return {
       label: gt({ context: "pull request state" })`In the queue`,
       icon: "clock",
       tone: "question",
-      next: gt`It merges by itself once the review and CI pass.`,
+      next: queuedNext(reason),
     };
   };
 }
