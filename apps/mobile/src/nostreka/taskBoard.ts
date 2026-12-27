@@ -17,9 +17,38 @@ export const TASK_STAGES = [
   "done",
 ] as const;
 export type TaskStage = (typeof TASK_STAGES)[number];
-export type Involvement = "report" | "accept" | "decide";
+export type Involvement = "report" | "accept" | "decide" | "together";
 /** 0 is "First in line". */
 export type TaskPriority = 0 | 1 | 2 | 3 | 4;
+
+/** A pull request of a task, as the home's `delivery` sends it. It leaves out what it is not sure of. */
+export interface TaskPull {
+  readonly url: string;
+  readonly state: "queued" | "stopped" | "merged" | "done" | "cancelled";
+  readonly reason?: string;
+  /** When `state` last changed. */
+  readonly at: string;
+  readonly head?: string;
+  readonly ci?: "passed" | "pending" | "failed";
+  readonly review?: "started" | "ok" | "faults" | "skipped" | "unavailable";
+  readonly reviewText?: string;
+  readonly reviewedAt?: string;
+  readonly mergedAt?: string;
+  readonly places?: readonly string[];
+  readonly releasedAt?: string;
+  readonly version?: string;
+}
+/** When releases are planned. Hours are in `zone`. Each task names only the releases it can be in. */
+export interface ReleaseSchedule {
+  readonly zone: string;
+  readonly everyHours?: number;
+  readonly nightlyHour?: number;
+  readonly phone?: boolean;
+}
+export interface TaskDelivery {
+  readonly pulls: readonly TaskPull[];
+  readonly schedule?: ReleaseSchedule;
+}
 
 /** A task as the home's `taskBoard` sends it. The home derives everything here. */
 export interface BoardTask {
@@ -33,22 +62,32 @@ export interface BoardTask {
   readonly text?: string;
   readonly next?: string;
   readonly at?: string;
+  /** Names the question or the result that waits for the person. An older home sends none. */
+  readonly asked?: string;
+  /** Comes only with the details of one task, not with a board. */
+  readonly body?: string;
   readonly priority?: TaskPriority | null;
   readonly watch?: boolean;
   readonly deep?: boolean;
   readonly paused?: boolean;
   readonly involve?: Involvement;
+  /** True on the task itself, or the title of the plan it inherits this from. */
+  readonly together?: true | string | undefined;
   readonly labels?: readonly string[];
   readonly parent?: string;
   readonly children?: { readonly open: number; readonly total: number };
   readonly threadIds?: readonly string[];
   readonly updatedAt: string;
   readonly closedAt?: string;
+  /** Pull requests and releases. An older home sends none. */
+  readonly delivery?: TaskDelivery;
 }
 export interface TaskBoard {
   readonly projects: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   readonly partial: boolean;
   readonly tasks: readonly BoardTask[];
+  /** Whether the home takes a new task here. An older home does not say. */
+  readonly canCreate?: boolean;
 }
 
 export interface TaskSettings {
@@ -80,11 +119,16 @@ export const boardTaskOf = (
     ? undefined
     : { uid: ref, title: "", updatedAt: "", ...detail, stage: detail.stage, project, ref };
 
+export const planOf = (task: BoardTask) =>
+  typeof task.together === "string" ? task.together : undefined;
+export const involvementOf = (task: BoardTask): Involvement =>
+  task.together !== undefined ? "together" : (task.involve ?? "report");
+
 const settingsOf = (task: BoardTask): TaskSettings => ({
   watch: task.watch === true,
   deep: task.deep === true,
   paused: task.paused === true,
-  involve: task.involve ?? "report",
+  involve: involvementOf(task),
   priority: task.priority ?? null,
 });
 const SETTINGS = ["watch", "deep", "paused", "involve", "priority"] as const;
@@ -108,6 +152,7 @@ export function changesFor(tasks: readonly BoardTask[], set: TaskSet): TaskChang
       (name) =>
         set[name] !== undefined &&
         set[name] !== before[name] &&
+        (name !== "involve" || planOf(task) === undefined) &&
         (name === "watch" || !isClosed(task)),
     );
     return names.length
@@ -153,16 +198,28 @@ export function withEdits(
   return tasks.map((read) => {
     const key = taskKey(read);
     const answer = saved.get(key);
-    const task = answer && answer.at >= readAt ? answer.task : read;
+    // The answer to a change can come without the task's pull requests.
+    const task =
+      answer && answer.at >= readAt
+        ? { ...(read.delivery ? { delivery: read.delivery } : {}), ...answer.task }
+        : read;
     const set = changes.get(key);
     if (!set) return task;
-    return { ...task, ...set, ...(set.paused && !isClosed(task) ? { stage: "paused" } : {}) };
+    return {
+      ...task,
+      ...set,
+      ...(set.involve !== undefined && planOf(task) === undefined
+        ? { together: set.involve === "together" ? (true as const) : undefined }
+        : {}),
+      ...(set.paused && !isClosed(task) ? { stage: "paused" } : {}),
+    };
   });
 }
 
 export type BoardTab = "open" | "watch" | "closed";
 export type TaskSort = "recent" | "priority" | "oldest";
 export interface TaskFilters {
+  readonly closedToday?: true | undefined;
   readonly stage?: TaskStage | undefined;
   readonly project?: string | undefined;
   readonly priority?: TaskPriority | "none" | undefined;
@@ -178,14 +235,13 @@ export interface TaskView {
 export const inTab = (task: BoardTask, tab: BoardTab) =>
   tab === "watch" ? task.watch === true : isClosed(task) === (tab === "closed");
 
-export const matchesFilters = (task: BoardTask, filters: TaskFilters) =>
+export const matchesFilters = (task: BoardTask, filters: TaskFilters, now: number) =>
+  (!filters.closedToday || Date.parse(task.closedAt ?? "") >= new Date(now).setHours(0, 0, 0, 0)) &&
   (filters.stage === undefined || stageOf(task) === filters.stage) &&
   (filters.project === undefined || task.project === filters.project) &&
   (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
   (filters.involve === undefined ||
-    (filters.involve === "deep"
-      ? task.deep === true
-      : (task.involve ?? "report") === filters.involve));
+    (filters.involve === "deep" ? task.deep === true : involvementOf(task) === filters.involve));
 
 const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
 
@@ -220,6 +276,7 @@ export function viewTasks(
   tasks: readonly BoardTask[],
   { tab, query, filters, sort }: TaskView,
   index: ReadonlyMap<string, string>,
+  now = Date.now(),
 ): BoardTask[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   return tasks
@@ -227,7 +284,7 @@ export function viewTasks(
       (task) =>
         (words.length
           ? words.every((word) => index.get(taskKey(task))?.includes(word))
-          : inTab(task, tab)) && matchesFilters(task, filters),
+          : inTab(task, tab)) && matchesFilters(task, filters, now),
     )
     .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)) || ORDER[sort](a, b));
 }

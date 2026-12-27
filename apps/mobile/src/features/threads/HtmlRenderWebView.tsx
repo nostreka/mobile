@@ -94,6 +94,8 @@ function imagePreviewSource(message: unknown): FilePreviewSource | null {
 }
 
 // Inline HTML loses the server's CSP sandbox header. Keep the untrusted document in an opaque frame.
+// WebKit can report the outer page as loaded before the frame's document exists, so the frame gets
+// the latest theme again once it loads.
 async function connectHtmlPage(uri: string, signal: AbortSignal) {
   const response = await nostrekaHostRouter.fetch(uri, { signal });
   if (!response.ok) throw new Error("HTML preview unavailable");
@@ -104,8 +106,15 @@ async function connectHtmlPage(uri: string, signal: AbortSignal) {
 <iframe sandbox="allow-scripts allow-forms allow-popups allow-downloads" referrerpolicy="no-referrer"></iframe>
 <script>
 const frame = document.querySelector("iframe");
+let theme;
+frame.addEventListener("load", () => {
+  if (theme) frame.contentWindow.postMessage(theme, "*");
+});
 window.addEventListener("message", event => {
-  if (event.source === window) frame.contentWindow.postMessage(event.data, "*");
+  if (event.source === window) {
+    theme = event.data;
+    frame.contentWindow.postMessage(theme, "*");
+  }
   if (event.source !== frame.contentWindow) return;
   if (event.data?.method === "ui/open-link") {
     const url = event.data.params?.url;

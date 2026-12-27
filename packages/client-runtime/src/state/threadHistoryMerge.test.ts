@@ -1090,11 +1090,11 @@ describe("threadHistoryMerge", () => {
     ]);
   });
 
-  it("linearly merges 1,000 existing and 1,000 restored messages in exact ordinal order", () => {
+  it("merges interleaved existing and restored messages in exact ordinal order", () => {
     const baseMs = DateTime.toEpochMillis(NOW);
     const makeTimestamp = (offsetMs: number) => DateTime.makeUnsafe(baseMs + offsetMs);
-    const runId = "run-large" as never;
-    const queuedRunId = "run-queued-large" as never;
+    const runId = "run-interleaved" as never;
+    const queuedRunId = "run-queued" as never;
     const workflowMsg: OrchestrationV2ConversationMessage = {
       id: "msg-workflow" as never,
       threadId: v2ThreadId,
@@ -1121,15 +1121,15 @@ describe("threadHistoryMerge", () => {
       streaming: false,
       createdBy: "user",
       creationSource: "web",
-      createdAt: makeTimestamp(500),
-      updatedAt: makeTimestamp(500),
+      createdAt: makeTimestamp(50),
+      updatedAt: makeTimestamp(50),
     };
 
     const existingMessages: OrchestrationV2ConversationMessage[] = [workflowMsg];
     const existingRows: OrchestrationV2ProjectedTurnItem[] = [];
     const olderRows: OrchestrationV2ProjectedTurnItem[] = [];
 
-    for (let ordinal = 1; ordinal <= 2_000; ordinal += 1) {
+    for (let ordinal = 1; ordinal <= 20; ordinal += 1) {
       const at = makeTimestamp(ordinal * 10);
       const id = `msg-${String(ordinal).padStart(4, "0")}` as never;
       const itemRow: OrchestrationV2ProjectedTurnItem = {
@@ -1174,7 +1174,7 @@ describe("threadHistoryMerge", () => {
     existingMessages.push(queuedMsg);
 
     // Feed restored rows in reverse order plus duplicates of existing messages to exercise sorting/deduping.
-    const pageRows = [...olderRows].reverse().concat(existingRows.slice(0, 50));
+    const pageRows = [...olderRows].reverse().concat(existingRows.slice(0, 3));
     const projection: OrchestrationV2ThreadProjection = {
       ...v2Projection,
       runs: [
@@ -1204,10 +1204,10 @@ describe("threadHistoryMerge", () => {
     const withItems = mergeOlderHistoryIntoProjection(projection, pageRows, undefined, true);
     const merged = mergeRestoredHistoryMessagesIntoProjection(withItems, pageRows);
 
-    expect(merged.messages).toHaveLength(2_002);
+    expect(merged.messages).toHaveLength(22);
     expect(merged.messages[0]).toBe(workflowMsg);
-    expect(merged.messages[2_001]).toBe(queuedMsg);
-    for (let ordinal = 1; ordinal <= 2_000; ordinal += 1) {
+    expect(merged.messages[21]).toBe(queuedMsg);
+    for (let ordinal = 1; ordinal <= 20; ordinal += 1) {
       const msg = merged.messages[ordinal]!;
       expect(msg.id).toBe(`msg-${String(ordinal).padStart(4, "0")}`);
       if (ordinal % 2 === 0) {

@@ -7,7 +7,13 @@ import { TetMemoryScreen } from "./nostreka/TetMemory";
 import { OnePasswordScreen } from "./nostreka/OnePassword";
 import { RemoteTabsScreen } from "./nostreka/RemoteTabs";
 import { SpaceFilesScreen } from "./nostreka/SpaceFiles.tsx";
+import {
+  SpacePullRequestScreen,
+  SpaceReleaseScreen,
+  SpaceScheduleScreen,
+} from "./nostreka/SpaceDelivery";
 import { SpacePageScreen } from "./nostreka/SpacePage";
+import { SpaceAnswersScreen } from "./nostreka/SpaceQueue";
 import {
   TetIntegrationAddScreen,
   TetIntegrationScreen,
@@ -722,6 +728,22 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     Space: createNativeStackScreen({
       screen: SpacePageScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    SpaceAnswers: createNativeStackScreen({
+      screen: SpaceAnswersScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    SpacePullRequest: createNativeStackScreen({
+      screen: SpacePullRequestScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    SpaceRelease: createNativeStackScreen({
+      screen: SpaceReleaseScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    SpaceSchedule: createNativeStackScreen({
+      screen: SpaceScheduleScreen,
       options: { ...pageRoute(), headerShown: false },
     }),
     TetProject: createNativeStackScreen({

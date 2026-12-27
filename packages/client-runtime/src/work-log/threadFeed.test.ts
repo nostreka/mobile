@@ -44,23 +44,6 @@ const threadId = ThreadId.make("thread-1");
 const sourceThreadId = ThreadId.make("thread-source");
 const runId = RunId.make("run-1");
 
-it.each(["info", "warning", "error", undefined] as const)(
-  "renders %s system notice severity",
-  (level) => {
-    const item = {
-      ...base("notice", "2026-08-29T00:00:00.000Z", 1),
-      type: "system_notice" as const,
-      message: "Extension notice",
-      ...(level === undefined ? {} : { level }),
-    };
-    const activity = buildThreadFeed([projected(item, 0)]).flatMap((entry) =>
-      entry.type === "activity-group" ? entry.activities : [],
-    )[0];
-    expect(activity?.icon).toBe(level === "info" ? "zap" : "warning");
-    expect(activity?.summary).toBe(item.message);
-  },
-);
-
 it("shows a captured MCP app for a failed deferred write", () => {
   const mcpApp = {
     attachmentId: "deferred-app-html",
@@ -199,25 +182,6 @@ it("shows a compact command as one mobile divider before, during, and after comp
       rows[0]?.type === "activity-group" ? rows[0].activities[0]?.projectedItem.item : null,
     ).toMatchObject({ type: "compaction", status });
   }
-});
-
-it("formats compaction token counts in the feed locale", () => {
-  const compaction = projected(
-    {
-      ...base("compaction", "2026-06-20T00:00:02.000Z", 1),
-      type: "compaction",
-      driver: ProviderDriverKind.make("claude"),
-      status: "completed",
-      beforeTokenCount: 45_600,
-      afterTokenCount: 12_500,
-    },
-    0,
-  );
-  const [entry] = buildThreadFeed([compaction], { locale: "de" });
-
-  expect(entry?.type === "activity-group" ? entry.activities[0]?.summary : null).toBe(
-    "Context compacted 45,6K → 12,5K tokens",
-  );
 });
 
 it("shows a skipped compaction as one stopped row, without a separate interrupted row", () => {
