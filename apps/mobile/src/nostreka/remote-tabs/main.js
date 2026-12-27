@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@832b6c63ee260fa35aafa89eaea7d8de6a5a9977 (remote_tabs/static/main.js).
+// Vendored from nostreka/remote-tabs@8bc0fe013bd0ebe01a4f772023947367822889e4 (remote_tabs/static/main.js).
 // Mobile adaptation: projected fields keep their own name as the label, a field that needs private control says so in the app's language,
 // also after a tap, a tap focuses the page, and a held finger does nothing outside a field.
 import { $, view, place, Surface, H, W } from "./surface.js";
