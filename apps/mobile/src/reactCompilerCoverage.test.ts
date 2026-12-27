@@ -1,7 +1,9 @@
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 const mobileRoot = NodePath.resolve(__dirname, "..");
 const requireFromMobile = NodeModule.createRequire(NodePath.join(mobileRoot, "package.json"));
@@ -97,6 +99,54 @@ function compilerBailouts(file: string): string[] {
     );
 }
 
+// Babel compiles each file on its own, so a result holds while the file, the installed packages
+// and these configs do. Checkouts share results: a new one has compiled almost every file before.
+const sha256 = (...parts: ReadonlyArray<string | Buffer>) =>
+  parts.reduce((hash, part) => hash.update(part).update("\0"), NodeCrypto.createHash("sha256"));
+const toolchain = sha256(
+  process.version,
+  ...[
+    "src/reactCompilerCoverage.test.ts",
+    "babel.config.js",
+    "package.json",
+    "../../node_modules/.pnpm/lock.yaml",
+  ].map((file) => NodeFS.readFileSync(NodePath.join(mobileRoot, file))),
+).digest("hex");
+const cacheDir = NodePath.join(
+  process.env.XDG_CACHE_HOME || NodePath.join(NodeOS.homedir(), ".cache"),
+  "nostreka-mobile",
+);
+const cacheFile = NodePath.join(cacheDir, "react-compiler.json");
+
+function readCache(): Record<string, string[]> {
+  try {
+    const cache = JSON.parse(NodeFS.readFileSync(cacheFile, "utf8"));
+    return cache.toolchain === toolchain ? cache.bailouts : {};
+  } catch {
+    return {};
+  }
+}
+
+const cachedBailouts = readCache();
+const newBailouts: Record<string, string[]> = {};
+
+function bailoutsOf(file: string): string[] {
+  const key = sha256(file, NodeFS.readFileSync(NodePath.join(mobileRoot, file))).digest("hex");
+  return (cachedBailouts[key] ??= newBailouts[key] = compilerBailouts(file));
+}
+
+// Write then rename, so a concurrent run never reads half a file.
+function writeCache() {
+  if (Object.keys(newBailouts).length === 0) return;
+  const temp = `${cacheFile}.${process.pid}`;
+  NodeFS.mkdirSync(cacheDir, { recursive: true });
+  NodeFS.writeFileSync(
+    temp,
+    JSON.stringify({ toolchain, bailouts: { ...readCache(), ...newBailouts } }),
+  );
+  NodeFS.renameSync(temp, cacheFile);
+}
+
 interface AstNode {
   readonly type: string;
   readonly [key: string]: unknown;
@@ -139,6 +189,8 @@ function compilerCachedCalls(file: string, callee: string): boolean[] {
 }
 
 describe("React Compiler coverage", () => {
+  afterAll(writeCache);
+
   it("Metro's transformer applies the compiler", async () => {
     const { transformer } = await metroConfig;
     const metroTransformer = requireFromMobile(transformer.babelTransformerPath);
@@ -169,7 +221,7 @@ describe("React Compiler coverage", () => {
   });
 
   it.each(sourceFiles)("compiles %s", (file) => {
-    const bailouts = compilerBailouts(file);
+    const bailouts = bailoutsOf(file);
     if (file in KNOWN_BAILOUTS) {
       expect(bailouts, `${file} compiles now; remove it from KNOWN_BAILOUTS`).not.toEqual([]);
     } else {

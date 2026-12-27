@@ -17,6 +17,7 @@
 Expo enables the compiler through `experiments.reactCompiler` in `app.config.ts` (not
 `babel.config.js`), and release builds ship unmemoized bailouts silently (`panicThreshold: "NONE"`).
 [`reactCompilerCoverage.test.ts`](../../apps/mobile/src/reactCompilerCoverage.test.ts) enforces
-compilation across source files and fails on new bailouts or stale entries in `KNOWN_BAILOUTS`. When
+compilation across source files and fails on new bailouts or stale entries in `KNOWN_BAILOUTS`. It
+caches results by content in `~/.cache/nostreka-mobile`, shared between checkouts. When
 fixing a listed file, remove its entry and manual `useMemo`/`useCallback`/`memo` in the same change
 (see [Web UI](./10_web-ui.md#react-compiler) for common rewrites).
