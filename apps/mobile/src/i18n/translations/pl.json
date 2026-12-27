@@ -14080,6 +14080,9 @@
   "a47a27c96b88e1b3": "Odrzuć",
   "477eeb7b1217b18e": "Przywróć szkic",
   "e72fde0355deef79": "Wyślij odpowiedź",
+  "3b819aedae8f895c": ["Sprawdzono ", ["time"], " temu"],
+  "2ec9d8e1b42d650b": "Brakuje submodułów lub plików LFS.",
+  "a940db9a079ae21f": "Zawiera pliki spoza tego commita.",
   "5eb8c8980296dbfb": "Dalej",
   "980089927b14a1ff": "Odrzuć pytanie",
   "6f4adb92c63e4dd7": [

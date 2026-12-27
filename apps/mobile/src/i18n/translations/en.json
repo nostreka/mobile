@@ -12844,6 +12844,9 @@
   "a47a27c96b88e1b3": "Dismiss",
   "477eeb7b1217b18e": "Restore draft",
   "e72fde0355deef79": "Send answer",
+  "3b819aedae8f895c": ["Checked ", ["time"], " ago"],
+  "2ec9d8e1b42d650b": "Submodules or LFS files are missing.",
+  "a940db9a079ae21f": "Contains files that aren’t in this commit.",
   "5eb8c8980296dbfb": "Next",
   "980089927b14a1ff": "Dismiss question",
   "6f4adb92c63e4dd7": [

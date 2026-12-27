@@ -13056,6 +13056,9 @@
   "a47a27c96b88e1b3": "Descartar",
   "477eeb7b1217b18e": "Restaurar borrador",
   "e72fde0355deef79": "Enviar respuesta",
+  "3b819aedae8f895c": ["Comprobado hace ", ["time"]],
+  "2ec9d8e1b42d650b": "Faltan submódulos o archivos LFS.",
+  "a940db9a079ae21f": "Contiene archivos que no están en este commit.",
   "5eb8c8980296dbfb": "Siguiente",
   "980089927b14a1ff": "Descartar pregunta",
   "6f4adb92c63e4dd7": [

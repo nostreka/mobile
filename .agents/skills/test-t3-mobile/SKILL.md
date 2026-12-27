@@ -135,6 +135,5 @@ vp run mobile:audit report --dir /tmp/mobile-audit/after \
   --out /tmp/mobile-audit/report
 ```
 
-Attach the generated `report.md` summary and annotated PNG(s) to your response
-to the user (embedded by absolute file path) and to the PR description (uploaded
-via `ghdrop` or forge assets; never commit generated audit artifacts).
+Summarize any regressions and what you could not verify. Keep generated audit
+files out of the repository.

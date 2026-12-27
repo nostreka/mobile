@@ -12941,6 +12941,9 @@
   "a47a27c96b88e1b3": "Avvisa",
   "477eeb7b1217b18e": "Återställ utkast",
   "e72fde0355deef79": "Skicka svar",
+  "3b819aedae8f895c": ["Kontrollerades för ", ["time"], " sedan"],
+  "2ec9d8e1b42d650b": "Undermoduler eller LFS-filer saknas.",
+  "a940db9a079ae21f": "Innehåller filer som inte finns i denna commit.",
   "5eb8c8980296dbfb": "Nästa",
   "980089927b14a1ff": "Avvisa fråga",
   "6f4adb92c63e4dd7": [

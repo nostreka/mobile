@@ -13107,6 +13107,9 @@
   "a47a27c96b88e1b3": "Ignorer",
   "477eeb7b1217b18e": "Restaurer le brouillon",
   "e72fde0355deef79": "Envoyer la réponse",
+  "3b819aedae8f895c": ["Vérifié il y a ", ["time"]],
+  "2ec9d8e1b42d650b": "Des sous-modules ou des fichiers LFS sont manquants.",
+  "a940db9a079ae21f": "Contient des fichiers absents de ce commit.",
   "5eb8c8980296dbfb": "Suivant",
   "980089927b14a1ff": "Ignorer la question",
   "6f4adb92c63e4dd7": [

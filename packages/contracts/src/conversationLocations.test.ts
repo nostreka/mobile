@@ -173,6 +173,52 @@ describe("Seszat conversation location wire", () => {
       operations: [{ status: "preparing", change: { type: "prepare" } }],
     });
 
+    const managedReference = {
+      commitSha: "1111111111111111111111111111111111111111",
+      branch: "main",
+      checkedAt: "2026-12-27T10:00:00.000Z",
+      offline: true,
+      extraFiles: true,
+    };
+    const [entry] = LOCATIONS_READ.attachments;
+    const [operation] = LOCATIONS_READ.operations;
+    const managed = {
+      ...LOCATIONS_READ,
+      attachments: [
+        { ...entry, attachment: { ...entry!.attachment, role: "reference", managedReference } },
+      ],
+      operations: [
+        {
+          ...operation,
+          change: {
+            type: "attach",
+            role: "reference",
+            source: {
+              type: "path",
+              cwd: "/srv/stores/mobile",
+              managedRepository: "https://github.com/nostreka/mobile",
+            },
+          },
+          preparation: {
+            cwd: "/srv/views/mobile-a",
+            worktreePath: null,
+            branch: null,
+            baseCommit: managedReference.commitSha,
+            managedReference,
+          },
+        },
+      ],
+    };
+    expect(successValue(decodeLocationsExit, managed)).toMatchObject({
+      attachments: [{ attachment: { managedReference } }],
+      operations: [
+        {
+          change: { source: { managedRepository: "https://github.com/nostreka/mobile" } },
+          preparation: { managedReference },
+        },
+      ],
+    });
+
     const changes = successValue(decodeChangesExit, CONVERSATION_CHANGES);
     expect(changes).toMatchObject({
       repositories: [{ locations: [{ coverage: { hasCoverageGaps: false } }] }],

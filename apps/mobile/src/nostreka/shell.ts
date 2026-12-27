@@ -305,9 +305,16 @@ export function timeline(
   };
 }
 
+type LocationAttachment = {
+  readonly role: string;
+  readonly managedReference?: { readonly expired?: boolean };
+};
+
 export function proWorkspace<
-  T extends { location: { id: string; cwd: string }; attachment: { role: string } },
->(attachments: readonly T[], selected: string | null, defaultCwd: string | null) {
+  T extends { location: { id: string; cwd: string }; attachment: LocationAttachment },
+>(attached: readonly T[], selected: string | null, defaultCwd: string | null) {
+  // The host has already removed the files of an expired reference.
+  const attachments = attached.filter((item) => !item.attachment.managedReference?.expired);
   const active =
     attachments.find((item) => item.location.id === selected) ??
     attachments.find((item) => item.attachment.role === "working") ??
@@ -322,7 +329,7 @@ export function proWorkspace<
 
 export function preferredPrepareSource<
   T extends {
-    readonly attachment: { readonly role: string };
+    readonly attachment: LocationAttachment;
     readonly location: {
       readonly id: string;
       readonly gitDirectory: string | null;
@@ -334,6 +341,7 @@ export function preferredPrepareSource<
   const reference = active.find(
     (item) =>
       item.attachment.role === "reference" &&
+      !item.attachment.managedReference?.expired &&
       item.location.gitDirectory !== null &&
       (item.location.id === expired.location.id ||
         (item.location.gitCommonDirectoryIdentity !== null &&
