@@ -22,29 +22,43 @@ const gtCliExists = (cwd: string) =>
     ).pipe(Effect.provide(NodeServices.layer)),
   );
 
-for (const app of apps) {
-  const cwd = NodePath.join(root, app);
-  if (!(await gtCliExists(cwd))) {
+// The gt CLI runs through Node because the `.bin/gt` shim is a shell script Windows cannot spawn.
+const check = (cwd: string) =>
+  new Promise<{ problem: string | null; status: number | null; output: string }>((resolve) => {
+    NodeChildProcess.execFile(
+      process.execPath,
+      ["node_modules/gt/bin/main.js", "generate", "--check"],
+      { cwd, encoding: "utf8", maxBuffer: Infinity },
+      (error, stdout, stderr) => {
+        const status = error ? (typeof error.code === "number" ? error.code : null) : 0;
+        resolve({
+          problem: status === null ? (error?.signal ?? error?.message ?? "unknown error") : null,
+          status,
+          output: `${stdout}${stderr}`,
+        });
+      },
+    );
+  });
+
+const results = await Promise.all(
+  apps.map(async (app) => {
+    const cwd = NodePath.join(root, app);
+    return { app, result: (await gtCliExists(cwd)) ? await check(cwd) : null };
+  }),
+);
+for (const { app, result } of results) {
+  if (result === null) {
     failed = true;
     console.error(
       `${app}: GT CLI is missing. Install this app's dependencies before checking catalogs.`,
     );
-    continue;
-  }
-  // The gt CLI runs through Node because the `.bin/gt` shim is a shell script Windows cannot spawn.
-  const gt = NodeChildProcess.spawnSync(
-    process.execPath,
-    ["node_modules/gt/bin/main.js", "generate", "--check"],
-    { cwd, encoding: "utf8" },
-  );
-  if (gt.status !== 0) {
+  } else if (result.problem !== null) {
     failed = true;
-    if (gt.error || gt.signal) {
-      console.error(`${app}: GT check did not complete: ${gt.error?.message ?? gt.signal}`);
-      continue;
-    }
+    console.error(`${app}: GT check did not complete: ${result.problem}`);
+  } else if (result.status !== 0) {
+    failed = true;
     drifted = true;
-    console.error(`${app}: catalog check failed\n${gt.stdout}${gt.stderr}`);
+    console.error(`${app}: catalog check failed\n${result.output}`);
   }
 }
 
