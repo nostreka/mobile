@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // oxlint-disable t3code/no-hermes-unsupported-apis -- Runs in the WebView, never in Hermes.
-// Vendored from nostreka/remote-tabs@8bc0fe013bd0ebe01a4f772023947367822889e4 (remote_tabs/static/rich.js).
+// Vendored from nostreka/remote-tabs@75899c788212fb1962c72db37a2582e2fbd96503 (remote_tabs/static/rich.js).
 // Mobile adaptation: the field label comes from the app in its language.
 import { $, view } from "./surface.js";
 import { label } from "./labels.js";
