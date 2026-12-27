@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@8bc0fe013bd0ebe01a4f772023947367822889e4 (remote_tabs/static/choices.js).
+// Vendored from nostreka/remote-tabs@75899c788212fb1962c72db37a2582e2fbd96503 (remote_tabs/static/choices.js).
 // Mobile adaptation: the name of an unnamed list comes from the app in its language, and there is no menu for a second mouse button.
 import { label } from "./labels.js";
 import { view } from "./surface.js";

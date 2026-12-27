@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@8bc0fe013bd0ebe01a4f772023947367822889e4 (remote_tabs/static/transport.js).
+// Vendored from nostreka/remote-tabs@75899c788212fb1962c72db37a2582e2fbd96503 (remote_tabs/static/transport.js).
 // The snapshot is already in the canvas colour space. Applying a second
 // profile conversion can change even lossless pixels on a wide-gamut Mac.
 export const decode = (blob) => createImageBitmap(blob, { colorSpaceConversion: "none" });
