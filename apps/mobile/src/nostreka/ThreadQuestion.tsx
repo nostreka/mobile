@@ -37,7 +37,7 @@ import { useLandscapeColors } from "./Landscape";
 import { ThreadPageRequests } from "./PageRequests";
 import { AnswerField, AnswerFooter, ChoiceList, useSettledTap } from "./QuickAnswer";
 import type { TimelineRow } from "./shell";
-import { hasRequest, isAnswerable } from "./spaceActivity";
+import { hasRequest, isAnswerable, LINE_LENGTH, plainLine } from "./spaceActivity";
 import { answersOf, questionChoices, takesWords, withNote, type Choice } from "./spaceQueue";
 import { useThreadPeek } from "./SpaceThread";
 import { MoreRow, Muted } from "./SpaceLists";
@@ -111,17 +111,19 @@ export function ThreadQuestion({
       ? (request.approval.detail ?? request.approval.reason)?.slice(0, 600)
       : question?.questions.map((entry) => entry.question).join("\n\n");
   const answers = question && canOperate && !hasFiles && isAnswerable(question);
+  const message = peek?.message ?? "";
+  const said = plainLine(message);
+  const cut = said.length > LINE_LENGTH;
   return (
     <View style={{ gap: 12 }}>
-      {whole && peek?.message ? (
-        <TetMarkdown text={peek.message} />
-      ) : peek?.line ? (
+      {whole ? (
+        <TetMarkdown text={message} />
+      ) : said ? (
         <Text selectable style={{ color: colors.muted, fontSize: 15, lineHeight: 21 }}>
-          {peek.line}
-          {peek.message ? "…" : null}
+          {cut ? `${said.slice(0, LINE_LENGTH)}…` : said}
         </Text>
       ) : null}
-      {peek?.message ? (
+      {cut ? (
         <View style={{ marginHorizontal: -16, marginVertical: -12 }}>
           <MoreRow label={gt`Whole message`} expanded={whole} onPress={() => setWhole(!whole)} />
         </View>

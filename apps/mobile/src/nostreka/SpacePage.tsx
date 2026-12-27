@@ -8,7 +8,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
-import { Keyboard, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
+import { Keyboard, Pressable, ScrollView, Text, View, type LayoutRectangle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { brandHeading } from "../components/brandAssets";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
@@ -852,6 +852,17 @@ function SpaceSwitch({
   const gt = useGT();
   const colors = useLandscapeColors();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const places = useRef(new Map<string, LayoutRectangle>());
+  const seen = useRef({ from: 0, width: 0 });
+  /** Moves only as far as it takes to show the whole name, so that the others stay in reach. */
+  const reveal = (id: string) => {
+    const place = places.current.get(id);
+    const { from, width } = seen.current;
+    if (!place || !width) return;
+    const end = place.x + place.width;
+    if (place.x >= from && end <= from + width) return;
+    scroll.current?.scrollTo({ x: place.x < from ? place.x : end - width });
+  };
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
   const choices = [
     { id: ALL_SPACES, name: gt({ context: "every Space at once" })`All`, count: total },
@@ -867,6 +878,14 @@ function SpaceSwitch({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={32}
+      onScroll={({ nativeEvent }) => {
+        seen.current.from = nativeEvent.contentOffset.x;
+      }}
+      onLayout={({ nativeEvent }) => {
+        seen.current.width = nativeEvent.layout.width;
+        reveal(selected);
+      }}
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingRight: 12 }}
     >
@@ -878,14 +897,14 @@ function SpaceSwitch({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={count ? gt`${{ name }}, waiting for you: ${{ count }}` : name}
-            onPress={() => onSelect(id)}
-            {...(on
-              ? {
-                  // A page opened on a Space far to the right still shows which one it is.
-                  onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-                    scroll.current?.scrollTo({ x: Math.max(0, layout.x - 48), animated: false }),
-                }
-              : {})}
+            onPress={() => {
+              reveal(id);
+              onSelect(id);
+            }}
+            onLayout={({ nativeEvent }) => {
+              places.current.set(id, nativeEvent.layout);
+              if (on) reveal(id);
+            }}
             style={{
               minHeight: 44,
               flexDirection: "row",
@@ -971,7 +990,7 @@ function SpaceLinesHeading({ withTasks }: { withTasks: boolean }) {
     check: gt({ context: "task stage" })`To verify`,
   };
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", paddingRight: 8 }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-end", paddingRight: 16 }}>
       <View style={{ flex: 1 }}>
         <SectionHeading title={gt`Spaces`} />
       </View>
@@ -1040,8 +1059,7 @@ function SpaceLine({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        marginLeft: 16,
-        paddingRight: 8,
+        marginHorizontal: 16,
         borderBottomWidth: 1,
         borderBottomColor: colors.line,
       }}

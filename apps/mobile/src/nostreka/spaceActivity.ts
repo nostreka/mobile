@@ -182,10 +182,13 @@ type ThreadRequest =
   | { readonly kind: "question"; readonly question: ThreadPendingUserInput }
   | { readonly kind: "approval"; readonly approval: ThreadPendingApproval };
 
+/** The most of a message that stands on one line. */
+export const LINE_LENGTH = 300;
+
 export interface ThreadPeek {
   /** What the thread is doing, or how it ended. */
   readonly line: string;
-  /** All that the agent said last, when `line` is only a part of it. */
+  /** All that the agent said last in its current run. Missing until it has said something. */
   readonly message?: string;
   /** The requests it waits on, the oldest first. */
   readonly requests: readonly ThreadRequest[];
@@ -229,10 +232,9 @@ export function peekThread(
     ...userInputs.map((question) => ({ kind: "question" as const, question })),
     ...approvals.map((approval) => ({ kind: "approval" as const, approval })),
   ];
-  const plain = plainLine(line);
   return {
-    line: plain.slice(0, 300),
-    ...(line === said?.text && plain.length > 300 ? { message: line } : {}),
+    line: plainLine(line).slice(0, LINE_LENGTH),
+    ...(answered ? { message: said.text } : {}),
     requests: requests.sort((a, b) => cardOf(a).createdAt.localeCompare(cardOf(b).createdAt)),
   };
 }
