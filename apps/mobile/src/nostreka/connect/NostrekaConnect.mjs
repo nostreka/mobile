@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@88956e8089677c2e0739a50b29b65651e7b36c86 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
+// Vendored from nostreka/nostreka@8e1a41d7cc4ea0bc9ad51faf4d57e24d3930cce8 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
 // The system of an installed browser comes from nostreka/nostreka@057797dc7eec9f87a271098dede0933403d191b9.
 // The default Browser in session grants comes from nostreka/nostreka@4d9f655d49a1c2c8dcb355ef182b1f482796af03.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
@@ -684,6 +684,7 @@ export class Connect {
         version,
         wait,
         sessionManage: 1,
+        contactOnly: 1,
         browserSessions: 1,
         overview: this.#overview || !!this.#vault || undefined,
       },
@@ -718,6 +719,10 @@ export class Connect {
       return result;
     }
     requireValid(new Set(result.devices.map((d) => d.id)).size === result.devices.length);
+    requireValid(
+      result.contactOnly === undefined ||
+        (Array.isArray(result.contactOnly) && result.contactOnly.every(validId)),
+    );
     for (const device of result.devices) {
       requireValid(
         device.id === (await fingerprint(device.publicKey)) && !device.web && !device.webOrigin,
@@ -1468,7 +1473,7 @@ export class Connect {
       if (!operator) continue;
       for (const service of ["host", "tet", "storage", "manage"]) {
         if (service === "tet" && host !== home?.id) continue;
-        if (service === "manage" && !canManage) continue;
+        if (service === "manage" && (!canManage || status.contactOnly?.includes(host))) continue;
         if (!serves(services, service) || !serves(operator.services, service)) continue;
         if (service === "manage") manageable.push(host);
         const existing = status.routes.find(
@@ -1871,6 +1876,7 @@ export class Connect {
         this.#fleet.hosts.every(
           (h) =>
             (!h.manage ||
+              status.contactOnly?.includes(h.id) ||
               routes.some((r) => r.host === h.id && r.service === "manage" && r.id === h.manage)) &&
             h.services.every((s) => routes.some((r) => r.host === h.id && r.service === s)),
         ),
@@ -1927,6 +1933,7 @@ export class Connect {
         next.#fleet.hosts.every(
           (h) =>
             (!h.manage ||
+              status.contactOnly?.includes(h.id) ||
               routes.some((r) => r.host === h.id && r.service === "manage" && r.id === h.manage)) &&
             h.services.every((s) => routes.some((r) => r.host === h.id && r.service === s)),
         ),
@@ -3130,6 +3137,7 @@ export class Connect {
         )
       )
         continue;
+      if (service === "manage" && status.contactOnly?.includes(host)) continue;
       const sessionManage = route.sessionManage === 1;
       requireValid(
         route.sessionManage === undefined || (sessionManage && service === "manage"),

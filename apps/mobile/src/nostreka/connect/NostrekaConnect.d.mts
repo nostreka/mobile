@@ -81,6 +81,8 @@ export interface ConnectDeviceEntry {
 
 export interface ConnectStatusResponse {
   readonly sessionManage?: 1;
+  /** Hosts that take only conversations with Tet, never management. Older servers omit it. */
+  readonly contactOnly?: ReadonlyArray<string>;
   readonly peer?: 1;
   readonly status: "sign-in" | "first" | "pending" | "connected";
   readonly fleet: number;
