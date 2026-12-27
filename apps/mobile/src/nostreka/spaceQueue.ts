@@ -6,17 +6,32 @@ import {
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import * as DateTime from "effect/DateTime";
 import type { TimelineRow } from "./shell";
-import { isClosed, stageOf, taskKey, type BoardTask, type TaskBoard } from "./taskBoard";
+import {
+  isClosed,
+  stageOf,
+  taskKey,
+  type BoardTask,
+  type TaskBoard,
+  type TaskStage,
+} from "./taskBoard";
 import type { TetWaitingItem } from "./tetClient";
 
-/** Archived projects and projects the home couldn't read have no queue on the board. */
-export function decisionsOutsideBoard<T extends { readonly spaceId: string }>(
-  decisions: readonly T[],
-  board: TaskBoard | undefined,
-) {
-  if (!board) return decisions;
-  const covered = new Set(board.projects.map(({ id }) => id));
-  return decisions.filter(({ spaceId }) => !covered.has(spaceId));
+/** Where the board itself shows what a decision is about, or that it has been made. */
+const SETTLED_ON_BOARD: ReadonlySet<TaskStage> = new Set(["decide", "accept", "answered", "done"]);
+
+/**
+ * The decisions that the board does not show: in projects it does not hold, and proposals to close
+ * a task that is still in another stage.
+ */
+export function decisionsOutsideBoard<
+  T extends { readonly spaceId: string; readonly issue: string },
+>(decisions: readonly T[], board: TaskBoard | undefined) {
+  const shown = new Set(
+    board?.tasks.filter((task) => SETTLED_ON_BOARD.has(stageOf(task))).map(taskKey),
+  );
+  return decisions.filter(
+    ({ spaceId, issue }) => !shown.has(taskKey({ project: spaceId, ref: issue })),
+  );
 }
 
 export type QueueKind = "decide" | "accept";

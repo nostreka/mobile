@@ -12,22 +12,6 @@ import {
 } from "./spaceQueue";
 import type { BoardTask } from "./taskBoard";
 
-it("keeps decisions from archived or unread projects without duplicating the board queue", () => {
-  const active = { spaceId: "p", issue: "a" };
-  const archived = { spaceId: "archive", issue: "b", accept: true };
-  const unread = { spaceId: "unread", issue: "c" };
-  const decisions = [active, archived, unread];
-  const projects = [{ id: "p", name: "Project" }];
-  expect(decisionsOutsideBoard(decisions, undefined)).toEqual(decisions);
-  expect(decisionsOutsideBoard(decisions, { projects, partial: true, tasks: [] })).toEqual([
-    archived,
-    unread,
-  ]);
-  expect(
-    decisionsOutsideBoard([active, archived], { projects, partial: false, tasks: [] }),
-  ).toEqual([archived]);
-});
-
 const task = (ref: string, over: Partial<BoardTask> = {}): BoardTask => ({
   project: "p",
   ref,
@@ -37,6 +21,21 @@ const task = (ref: string, over: Partial<BoardTask> = {}): BoardTask => ({
   asked: `q-${ref}`,
   updatedAt: `2026-01-0${ref}T10:00:00Z`,
   ...over,
+});
+
+it("keeps every decision that the board does not show, without duplicating its queue", () => {
+  const asked = { spaceId: "p", issue: "1" };
+  const answered = { spaceId: "p", issue: "2" };
+  const closing = { spaceId: "p", issue: "3" };
+  const archived = { spaceId: "archive", issue: "1", accept: true };
+  const decisions = [asked, answered, closing, archived];
+  const board = {
+    projects: [{ id: "p", name: "Project" }],
+    partial: false,
+    tasks: [task("1"), task("2", { stage: "answered" }), task("3", { stage: "working" })],
+  };
+  expect(decisionsOutsideBoard(decisions, undefined)).toEqual(decisions);
+  expect(decisionsOutsideBoard(decisions, board)).toEqual([closing, archived]);
 });
 
 it("goes past what the person put off, and brings it back with a new question", () => {
