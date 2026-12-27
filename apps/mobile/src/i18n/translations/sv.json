@@ -16082,7 +16082,6 @@
   "209eb86e1e488446": "Kräver Linux x86-64",
   "0b0f11b6c6e16e9f": "Installationskommando",
   "cbe023d8de9fd6fe": "Alternativ och befintliga installationer",
-  "dd068538d4da3df8": "Om Nostreka AI redan är installerat kör du ”nostreka-ai pair” i dess terminal för att få ett nytt värd-ID.",
   "4ce09822de4cbbb5": "Värd-ID",
   "8d1cfdbb03774459": "43 tecken långt värd-ID",
   "e835ca3dd1fe4114": "Datorinformation",
@@ -16318,5 +16317,14 @@
   "4b8560b4d78dbb4a": [["remaining"], " % kvar"],
   "b8e5660e06e9dc86": ["Återställs ", ["time"]],
   "e6ae0a349f79d84d": "Alla hanterade datorer",
-  "cc23b0d6baad3c73": "Uppskattning enligt API-priserna. Det här är ingen faktura."
+  "cc23b0d6baad3c73": "Uppskattning enligt API-priserna. Det här är ingen faktura.",
+  "b6229f32b9745356": "Konfigurera fjärrflikar",
+  "fdee4a7217752e84": "Fjärrflikar kan inte köras på en Mac. Välj Lägg till dator → Fjärrwebbläsare för att använda en Linux-dator.",
+  "f4b51c334a685bed": "Den här datorn är offline. Slå på den innan du konfigurerar dem.",
+  "bb5ee00a3d78088a": "Kräver Linux x86-64 och bör alltid vara på. En dator som redan kör Nostreka AI fungerar också och behåller sina trådar och inställningar.",
+  "6e1cd7f74d5c5f99": [
+    "Om det redan är installerat där kör du ”",
+    ["command"],
+    "” i terminalen för att få ett nytt värd-ID."
+  ]
 }

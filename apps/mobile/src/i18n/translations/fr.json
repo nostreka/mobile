@@ -16307,7 +16307,6 @@
   "209eb86e1e488446": "Requiert Linux x86-64",
   "0b0f11b6c6e16e9f": "Commande d’installation",
   "cbe023d8de9fd6fe": "Options et installations existantes",
-  "dd068538d4da3df8": "Si Nostreka AI est déjà installé, exécutez « nostreka-ai pair » dans son terminal pour obtenir un nouveau Host ID.",
   "4ce09822de4cbbb5": "Host ID",
   "8d1cfdbb03774459": "Host ID de 43 caractères",
   "e835ca3dd1fe4114": "Détails de l’ordinateur",
@@ -16539,5 +16538,14 @@
   "4b8560b4d78dbb4a": [["remaining"], " % restant"],
   "b8e5660e06e9dc86": ["Réinitialisation ", ["time"]],
   "e6ae0a349f79d84d": "Tous les ordinateurs gérés",
-  "cc23b0d6baad3c73": "Estimation aux tarifs de l’API. Ce n’est pas votre facture."
+  "cc23b0d6baad3c73": "Estimation aux tarifs de l’API. Ce n’est pas votre facture.",
+  "b6229f32b9745356": "Configurer les onglets distants",
+  "fdee4a7217752e84": "Les onglets distants ne fonctionnent pas sur un Mac. Pour utiliser une machine Linux, choisissez Ajouter la machine → Navigateur distant.",
+  "f4b51c334a685bed": "Cette machine est hors ligne. Allumez-la avant de les configurer.",
+  "bb5ee00a3d78088a": "Il faut Linux x86-64 et une machine qui reste allumée. Une machine qui exécute déjà Nostreka AI convient aussi et garde ses fils et ses réglages.",
+  "6e1cd7f74d5c5f99": [
+    "S’il y est déjà installé, exécutez « ",
+    ["command"],
+    " » dans son terminal pour obtenir un nouveau Host ID."
+  ]
 }

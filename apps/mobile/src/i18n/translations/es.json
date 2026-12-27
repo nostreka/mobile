@@ -16237,7 +16237,6 @@
   "209eb86e1e488446": "Requiere Linux x86-64",
   "0b0f11b6c6e16e9f": "Comando de instalación",
   "cbe023d8de9fd6fe": "Opciones e instalaciones existentes",
-  "dd068538d4da3df8": "Si Nostreka AI ya está instalado, ejecuta «nostreka-ai pair» en su terminal para obtener un nuevo Host ID.",
   "4ce09822de4cbbb5": "Host ID",
   "8d1cfdbb03774459": "Host ID de 43 caracteres",
   "e835ca3dd1fe4114": "Detalles del ordenador",
@@ -16464,5 +16463,14 @@
   "4b8560b4d78dbb4a": ["Queda un ", ["remaining"], "%"],
   "b8e5660e06e9dc86": ["Se restablece ", ["time"]],
   "e6ae0a349f79d84d": "Todos los equipos administrados",
-  "cc23b0d6baad3c73": "Estimación según los precios de la API. No es tu factura."
+  "cc23b0d6baad3c73": "Estimación según los precios de la API. No es tu factura.",
+  "b6229f32b9745356": "Configurar pestañas remotas",
+  "fdee4a7217752e84": "Las pestañas remotas no funcionan en un Mac. Para usar un equipo con Linux, elige Añadir equipo → Navegador remoto.",
+  "f4b51c334a685bed": "Este equipo está sin conexión. Enciéndelo antes de configurarlas.",
+  "bb5ee00a3d78088a": "Necesita Linux x86-64 y debería permanecer encendido. También sirve un equipo que ya ejecute Nostreka AI. Sus hilos y ajustes se conservan.",
+  "6e1cd7f74d5c5f99": [
+    "Si ya está instalado allí, ejecuta «",
+    ["command"],
+    "» en su terminal para obtener un nuevo Host ID."
+  ]
 }

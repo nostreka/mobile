@@ -16295,7 +16295,6 @@
   "209eb86e1e488446": "Erfordert Linux x86-64",
   "0b0f11b6c6e16e9f": "Installationsbefehl",
   "cbe023d8de9fd6fe": "Optionen und bestehende Installationen",
-  "dd068538d4da3df8": "Wenn Nostreka AI bereits installiert ist, führe „nostreka-ai pair“ im Terminal aus, um eine neue Host-ID zu erhalten.",
   "4ce09822de4cbbb5": "Host-ID",
   "8d1cfdbb03774459": "43-stellige Host-ID",
   "e835ca3dd1fe4114": "Computerdetails",
@@ -16531,5 +16530,14 @@
   "4b8560b4d78dbb4a": [["remaining"], " % übrig"],
   "b8e5660e06e9dc86": ["Zurücksetzung ", ["time"]],
   "e6ae0a349f79d84d": "Alle verwalteten Computer",
-  "cc23b0d6baad3c73": "Geschätzte Kosten zu API-Preisen. Dies ist keine Rechnung."
+  "cc23b0d6baad3c73": "Geschätzte Kosten zu API-Preisen. Dies ist keine Rechnung.",
+  "b6229f32b9745356": "Remote-Tabs einrichten",
+  "fdee4a7217752e84": "Remote-Tabs laufen nicht auf einem Mac. Um einen Linux-Rechner zu verwenden, wähle „Rechner hinzufügen“ → „Remote-Browser“.",
+  "f4b51c334a685bed": "Dieser Rechner ist offline. Schalte ihn vor dem Einrichten ein.",
+  "bb5ee00a3d78088a": "Erfordert Linux x86-64 und sollte eingeschaltet bleiben. Ein Rechner, auf dem Nostreka AI bereits läuft, eignet sich auch. Seine Threads und Einstellungen bleiben erhalten.",
+  "6e1cd7f74d5c5f99": [
+    "Wenn es dort bereits installiert ist, führe „",
+    ["command"],
+    "“ im Terminal aus, um eine neue Host-ID zu erhalten."
+  ]
 }

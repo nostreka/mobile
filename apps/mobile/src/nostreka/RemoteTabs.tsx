@@ -1,5 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import {
+  StackActions,
+  useFocusEffect,
+  useNavigation,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import { previewStreamControlLabel } from "@t3tools/client-runtime/preview/server-browser-stream";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -29,8 +34,7 @@ import { Toggle } from "./TetReminderEditor";
 import { useConnectSession } from "./useConnectSession";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 
-const SETUP_GUIDE =
-  "https://github.com/nostreka/nostreka/blob/main/HOST.md#install-browser-on-a-dedicated-host";
+const SETUP_GUIDE = "https://github.com/nostreka/nostreka/blob/main/HOST.md#install-browser";
 /** A shorter list is faster to read than to search. */
 const SEARCH_FROM = 6;
 
@@ -49,6 +53,7 @@ export function RemoteTabsScreen({ route }: RemoteTabsScreenProps) {
   const { url = "", environmentId, threadId } = route.params ?? {};
   const gt = useGT();
   const colors = useLandscapeColors();
+  const navigation = useNavigation();
   const browsers = useSyncExternalStore(
     nostrekaBrowserTabs.subscribe,
     nostrekaBrowserTabs.browsers,
@@ -87,6 +92,12 @@ export function RemoteTabsScreen({ route }: RemoteTabsScreenProps) {
           <AccessNotice
             action={
               <View style={styles.buttons}>
+                <Action
+                  label={gt`Set up remote tabs`}
+                  onPress={() =>
+                    navigation.dispatch(StackActions.push("SettingsFleet", { page: "add-browser" }))
+                  }
+                />
                 <Action
                   label={gt`How to set up Browser`}
                   onPress={() => void tryOpenExternalUrl(SETUP_GUIDE)}

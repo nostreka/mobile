@@ -119,6 +119,13 @@ export function SettingsFleetComputerRouteScreen({
     );
   }
 
+  // One remote browser serves every computer, so the offer ends with the first one.
+  const offersRemoteTabs =
+    !hasRemoteBrowser &&
+    fleet.supported &&
+    !computer.household &&
+    !computer.blocked &&
+    computer.pins.some((pin) => pin.services.includes("host"));
   const effectiveName = draftName ?? computer.name;
   const reading =
     fleet.unlocked && computer.online
@@ -420,6 +427,27 @@ export function SettingsFleetComputerRouteScreen({
                   ) : null}
                 </View>
               ))}
+
+              {offersRemoteTabs && computer.system === "macOS" ? (
+                <View className="px-4 py-3">
+                  <AppText className="text-sm text-foreground-muted">
+                    {gt`Remote tabs can’t run on a Mac. To use a Linux computer, choose Add computer → Remote browser.`}
+                  </AppText>
+                </View>
+              ) : offersRemoteTabs ? (
+                <ListRow
+                  icon="globe"
+                  label={gt`Set up remote tabs`}
+                  description={
+                    computer.online
+                      ? gt`Requires Linux x86-64`
+                      : gt`This computer is offline. Turn it on before you set them up.`
+                  }
+                  onPress={() =>
+                    navigation.dispatch(StackActions.push("SettingsFleet", { page: "add-browser" }))
+                  }
+                />
+              ) : null}
 
               <SettingsSwitchRow
                 label={gt`Shared with household`}

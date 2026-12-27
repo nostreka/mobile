@@ -829,9 +829,9 @@ function FleetAddComputerPage({ initialKind }: { readonly initialKind?: "host" |
   const hasRemoteBrowser = hosts.some((h) => h.services.includes("browser"));
   const executorHosts = useMemo(() => hosts.filter((h) => h.services.includes("host")), [hosts]);
   const isBrowser = kind === "browser";
-  const installCommand = isBrowser
-    ? "curl -fsSL https://nos.re/install-browser.sh | sh"
-    : "curl -fsSL https://nos.re/install.sh | sh";
+  const origin = session.getConnectOrigin() ?? "";
+  const installCommand = `curl -fsSL https://nostreka.com/install-ai.sh | sh -s -- setup${isBrowser ? " --role browser" : ""} --origin ${origin}`;
+  const pairCommand = `${isBrowser ? "nostreka-ai-browser" : "nostreka-ai"} pair --origin ${origin}`;
 
   const title =
     kind === null
@@ -993,7 +993,14 @@ function FleetAddComputerPage({ initialKind }: { readonly initialKind?: "host" |
           </SettingsSection>
         ) : stage === 1 ? (
           <>
-            <SettingsSection title={gt`Install command`}>
+            <SettingsSection
+              title={gt`Install command`}
+              footer={
+                isBrowser
+                  ? gt`It needs Linux x86-64 and should stay on. A computer that already runs Nostreka AI works too and keeps its threads and settings.`
+                  : undefined
+              }
+            >
               <View className="px-4 py-3">
                 <AppText selectable className="font-mono text-sm text-foreground">
                   {installCommand}
@@ -1016,7 +1023,7 @@ function FleetAddComputerPage({ initialKind }: { readonly initialKind?: "host" |
                 label={gt`Options and existing installations`}
                 description={
                   showOptions
-                    ? gt`If Nostreka AI is already installed, run “nostreka-ai pair” in its terminal to get a new Host ID.`
+                    ? gt`If it is already installed there, run “${{ command: pairCommand }}” in its terminal to get a new Host ID.`
                     : undefined
                 }
                 onPress={() => setShowOptions((open) => !open)}

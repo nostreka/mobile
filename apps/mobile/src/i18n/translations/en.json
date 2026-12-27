@@ -15969,7 +15969,6 @@
   "209eb86e1e488446": "Requires Linux x86-64",
   "0b0f11b6c6e16e9f": "Install command",
   "cbe023d8de9fd6fe": "Options and existing installations",
-  "dd068538d4da3df8": "If Nostreka AI is already installed, run “nostreka-ai pair” in its terminal to get a new Host ID.",
   "4ce09822de4cbbb5": "Host ID",
   "8d1cfdbb03774459": "43-character Host ID",
   "e835ca3dd1fe4114": "Computer details",
@@ -16200,5 +16199,14 @@
   "4b8560b4d78dbb4a": [["remaining"], "% left"],
   "b8e5660e06e9dc86": ["Resets ", ["time"]],
   "e6ae0a349f79d84d": "All managed computers",
-  "cc23b0d6baad3c73": "Estimated cost at API prices. This isn’t your bill."
+  "cc23b0d6baad3c73": "Estimated cost at API prices. This isn’t your bill.",
+  "b6229f32b9745356": "Set up remote tabs",
+  "fdee4a7217752e84": "Remote tabs can’t run on a Mac. To use a Linux computer, choose Add computer → Remote browser.",
+  "f4b51c334a685bed": "This computer is offline. Turn it on before you set them up.",
+  "bb5ee00a3d78088a": "It needs Linux x86-64 and should stay on. A computer that already runs Nostreka AI works too and keeps its threads and settings.",
+  "6e1cd7f74d5c5f99": [
+    "If it is already installed there, run “",
+    ["command"],
+    "” in its terminal to get a new Host ID."
+  ]
 }

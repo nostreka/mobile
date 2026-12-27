@@ -17430,7 +17430,6 @@
   "209eb86e1e488446": "Wymaga Linux x86-64",
   "0b0f11b6c6e16e9f": "Polecenie instalacji",
   "cbe023d8de9fd6fe": "Opcje i istniejące instalacje",
-  "dd068538d4da3df8": "Jeśli Nostreka AI jest już zainstalowana, uruchom „nostreka-ai pair” w jej terminalu, aby uzyskać nowy Host ID.",
   "4ce09822de4cbbb5": "Host ID",
   "8d1cfdbb03774459": "43-znakowy Host ID",
   "e835ca3dd1fe4114": "Szczegóły komputera",
@@ -17690,5 +17689,14 @@
   "4b8560b4d78dbb4a": ["Zostało ", ["remaining"], "%"],
   "b8e5660e06e9dc86": ["Odnowienie ", ["time"]],
   "e6ae0a349f79d84d": "Wszystkie zarządzane komputery",
-  "cc23b0d6baad3c73": "Szacunek według cen API. To nie jest rachunek."
+  "cc23b0d6baad3c73": "Szacunek według cen API. To nie jest rachunek.",
+  "b6229f32b9745356": "Skonfiguruj zdalne karty",
+  "fdee4a7217752e84": "Zdalne karty nie działają na Macu. Aby użyć komputera z Linuksem, wybierz Dodaj komputer → Zdalna przeglądarka.",
+  "f4b51c334a685bed": "Ten komputer jest offline. Włącz go przed konfiguracją.",
+  "bb5ee00a3d78088a": "Potrzebny jest Linux x86-64, najlepiej na stale włączonym komputerze. Może to być komputer, na którym działa już Nostreka AI. Jego wątki i ustawienia się nie zmienią.",
+  "6e1cd7f74d5c5f99": [
+    "Jeśli jest już tam zainstalowana, uruchom „",
+    ["command"],
+    "” w terminalu, aby uzyskać nowy Host ID."
+  ]
 }
