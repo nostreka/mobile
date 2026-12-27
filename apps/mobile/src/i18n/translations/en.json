@@ -12597,6 +12597,17 @@
   "35deec95da214069": "Opening terminal…",
   "31a015355ca74dc7": "Thread unavailable",
   "2a40973d2d7d75a7": "The computer with its thread is offline.",
+  "8e8e143e0950b696": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tab was not closed"],
+        "other": [["count"], " tabs were not closed"]
+      }
+    ]
+  ],
+  "d20b37b557ab06f0": "A tab stays open when it is in use again or Browser is unavailable.",
   "bc927b6a48420d6a": "Update Browser to open your own tabs in it.",
   "5dbdeefd76af81cf": "No remote tabs are open. Open a page here and go on with it on another device.",
   "06f2a471c549be90": "This terminal route needs an active thread and workspace.",
@@ -13233,6 +13244,8 @@
     ]
   ],
   "26879096bc6d9662": "Search remote tabs",
+  "6af40c294f45bbbf": "Closing…",
+  "9ebbc55c04bc23d3": ["Close unused agent tabs (", ["count"], ")"],
   "cd3da2524aed2cd8": "The agent doesn’t see this page yet",
   "f2d750fb468ca3b1": "The page is open. Choose Invite agent above it to try again.",
   "47adcba438a65644": "Address for a new remote tab",

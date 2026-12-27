@@ -225,6 +225,20 @@ export class BrowserTabs {
     );
   }
 
+  /** Closes agents' tabs that are still unused and says how many. Stops when Browser is out of reach. */
+  async closeUnused(browser: string, pages: ReadonlyArray<BrowserCatalogTab>) {
+    let closed = 0;
+    try {
+      // One at a time, because a channel takes only a few requests at once.
+      for (const page of pages)
+        if (await this.#use(browser, (route) => this.#connections.closeUnused(route, page)))
+          closed++;
+    } catch {
+      // The caller reads the list again and sees what is left.
+    }
+    return closed;
+  }
+
   /** Loads the address of a lost tab in a new one, in the same thread. A personal one is uninvited. */
   async reopenTab(remote: RemoteBrowserDescriptor): Promise<RemoteBrowserDescriptor> {
     const { tab, worker, peer, thread } = await this.#use(remote.browser, (route) =>

@@ -13833,6 +13833,19 @@
   "35deec95da214069": "Otwieranie terminala…",
   "31a015355ca74dc7": "Wątek niedostępny",
   "2a40973d2d7d75a7": "Komputer z jej wątkiem jest offline.",
+  "8e8e143e0950b696": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nie zamknięto ", ["count"], " karty"],
+        "few": ["Nie zamknięto ", ["count"], " kart"],
+        "many": ["Nie zamknięto ", ["count"], " kart"],
+        "other": ["Nie zamknięto ", ["count"], " karty"]
+      }
+    ]
+  ],
+  "d20b37b557ab06f0": "Karta zostaje otwarta, gdy znów jest używana lub usługa Browser jest niedostępna.",
   "bc927b6a48420d6a": "Zaktualizuj usługę Browser, aby otwierać w niej własne karty.",
   "5dbdeefd76af81cf": "Brak otwartych zdalnych kart. Otwórz tu stronę i wróć do niej na innym urządzeniu.",
   "06f2a471c549be90": "Ta trasa terminala wymaga aktywnego wątku i obszaru roboczego.",
@@ -14507,6 +14520,8 @@
     ]
   ],
   "26879096bc6d9662": "Szukaj zdalnych kart",
+  "6af40c294f45bbbf": "Zamykanie…",
+  "9ebbc55c04bc23d3": ["Zamknij nieużywane karty agentów (", ["count"], ")"],
   "cd3da2524aed2cd8": "Agent jeszcze nie widzi tej strony",
   "f2d750fb468ca3b1": "Strona jest otwarta. Wybierz nad nią „Zaproś agenta”, aby spróbować ponownie.",
   "47adcba438a65644": "Adres nowej zdalnej karty",

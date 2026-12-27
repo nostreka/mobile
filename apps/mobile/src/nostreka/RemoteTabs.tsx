@@ -175,6 +175,7 @@ function BrowserPages({
     () => nostrekaBrowserTabs.access(browser) === "unsupported",
   );
   const [search, setSearch] = useState("");
+  const [closing, setClosing] = useState(false);
   const [result, setResult] = useState<{
     readonly version: number;
     readonly loaded: {
@@ -285,6 +286,23 @@ function BrowserPages({
   const shown = rows
     .filter(({ title, facts }) => [title, ...facts].join(" ").toLocaleLowerCase().includes(query))
     .sort((a, b) => Number(b.waits) - Number(a.waits) || a.tab.idle - b.tab.idle);
+  // Browser cannot know that an agent asked the person for something on its page.
+  const unused = shown.filter(({ tab, waits }) => tab.canCloseUnused && !waits);
+  const closeUnused = async () => {
+    setClosing(true);
+    const closed = await nostrekaBrowserTabs.closeUnused(
+      browser,
+      unused.map(({ tab }) => tab),
+    );
+    setClosing(false);
+    onRetry();
+    const left = unused.length - closed;
+    if (left)
+      Dialog.alert(
+        gt`${plural({ count: left }, { one: part`${{ count: left }} tab was not closed`, other: part`${{ count: left }} tabs were not closed` })}`,
+        gt`A tab stays open when it is in use again or Browser is unavailable.`,
+      );
+  };
   const waits = rows.filter((row) => row.waits).length;
   const count = tabs.length;
   return (
@@ -323,6 +341,17 @@ function BrowserPages({
               onChangeText={setSearch}
               style={[styles.input, { color: colors.text, backgroundColor: colors.quiet }]}
             />
+          ) : null}
+          {unused.length ? (
+            <View style={styles.buttons}>
+              <Action
+                label={
+                  closing ? gt`Closing…` : gt`Close unused agent tabs (${{ count: unused.length }})`
+                }
+                disabled={closing || loading}
+                onPress={() => void closeUnused()}
+              />
+            </View>
           ) : null}
           {shown.length ? (
             <View accessibilityState={{ busy: loading }} style={{ opacity: loading ? 0.6 : 1 }}>

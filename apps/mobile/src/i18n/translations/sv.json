@@ -12693,6 +12693,17 @@
   "35deec95da214069": "Öppnar terminalen…",
   "31a015355ca74dc7": "Tråden är inte tillgänglig",
   "2a40973d2d7d75a7": "Datorn med dess tråd är offline.",
+  "8e8e143e0950b696": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " flik stängdes inte"],
+        "other": [["count"], " flikar stängdes inte"]
+      }
+    ]
+  ],
+  "d20b37b557ab06f0": "En flik förblir öppen när den används igen eller när Browser inte är tillgänglig.",
   "bc927b6a48420d6a": "Uppdatera Browser för att öppna egna flikar i den.",
   "5dbdeefd76af81cf": "Inga fjärrflikar är öppna. Öppna en sida här och fortsätt på en annan enhet.",
   "06f2a471c549be90": "Den här terminalvägen kräver en aktiv tråd och arbetsyta.",
@@ -13337,6 +13348,8 @@
     ]
   ],
   "26879096bc6d9662": "Sök fjärrflikar",
+  "6af40c294f45bbbf": "Stänger…",
+  "9ebbc55c04bc23d3": ["Stäng oanvända agentflikar (", ["count"], ")"],
   "cd3da2524aed2cd8": "Agenten ser inte sidan än",
   "f2d750fb468ca3b1": "Sidan är öppen. Välj ”Bjud in agent” ovanför den för att försöka igen.",
   "47adcba438a65644": "Adress för en ny fjärrflik",

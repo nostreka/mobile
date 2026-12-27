@@ -12780,6 +12780,17 @@
   "35deec95da214069": "Abrindo terminal…",
   "31a015355ca74dc7": "Thread indisponível",
   "2a40973d2d7d75a7": "O computador com a thread dela está offline.",
+  "8e8e143e0950b696": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aba não foi fechada"],
+        "other": [["count"], " abas não foram fechadas"]
+      }
+    ]
+  ],
+  "d20b37b557ab06f0": "Uma aba continua aberta quando volta a ser usada ou quando o Browser não está disponível.",
   "bc927b6a48420d6a": "Atualize o Browser para abrir suas próprias abas nele.",
   "5dbdeefd76af81cf": "Nenhuma aba remota aberta. Abra uma página aqui e continue em outro dispositivo.",
   "06f2a471c549be90": "Esta rota de terminal precisa de uma thread e um workspace ativos.",
@@ -13431,6 +13442,8 @@
     ]
   ],
   "26879096bc6d9662": "Buscar abas remotas",
+  "6af40c294f45bbbf": "Fechando…",
+  "9ebbc55c04bc23d3": ["Fechar abas de agentes não usadas (", ["count"], ")"],
   "cd3da2524aed2cd8": "O agente ainda não vê esta página",
   "f2d750fb468ca3b1": "A página está aberta. Escolha “Convidar agente” acima dela para tentar de novo.",
   "47adcba438a65644": "Endereço da nova aba remota",
