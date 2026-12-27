@@ -56,21 +56,25 @@ interface CompilerEvent {
 
 // babel.config.js is the file Metro loads; the logger rides on the preset's
 // own react-compiler option so the plugin runs with Metro's exact settings.
-function compileLikeMetro(file: string, events: CompilerEvent[], output: Record<string, unknown>) {
-  const babelConfig = requireFromMobile("./babel.config.js")({ cache: () => {} });
-  const presets = babelConfig.presets.map(([name, options]: [string, object]) =>
-    name === "babel-preset-expo"
-      ? [
-          requireFromMobile.resolve(name),
-          {
-            ...options,
-            "react-compiler": {
-              logger: { logEvent: (_: string, event: CompilerEvent) => events.push(event) },
-            },
+const events: CompilerEvent[] = [];
+const babelConfig = requireFromMobile("./babel.config.js")({ cache: () => {} });
+const presets = babelConfig.presets.map(([name, options]: [string, object]) =>
+  name === "babel-preset-expo"
+    ? [
+        requireFromMobile.resolve(name),
+        {
+          ...options,
+          "react-compiler": {
+            logger: { logEvent: (_: string, event: CompilerEvent) => events.push(event) },
           },
-        ]
-      : [name, options],
-  );
+        },
+      ]
+    : [name, options],
+);
+
+function compileLikeMetro(file: string, output: Record<string, unknown>) {
+  // The sync transform shares one preset and logger. Only events from this file count.
+  events.length = 0;
   return babel.transformFileSync(NodePath.join(mobileRoot, file), {
     babelrc: false,
     configFile: false,
@@ -84,8 +88,7 @@ function compileLikeMetro(file: string, events: CompilerEvent[], output: Record<
 }
 
 function compilerBailouts(file: string): string[] {
-  const events: CompilerEvent[] = [];
-  compileLikeMetro(file, events, {});
+  compileLikeMetro(file, {});
   return events
     .filter((event) => event.kind === "CompileError" || event.kind === "CompileSkip")
     .map(
@@ -117,7 +120,7 @@ function walkAst(
 // For each call to `callee`, whether it runs only on the cache-miss branch of
 // an `if ($[n] !== dep)` block rather than on every render.
 function compilerCachedCalls(file: string, callee: string): boolean[] {
-  const result = compileLikeMetro(file, [], { ast: true });
+  const result = compileLikeMetro(file, { ast: true });
   const cached: boolean[] = [];
   if (typeof result !== "object" || result === null || !("ast" in result)) return cached;
   walkAst(result.ast, (node, ancestors) => {

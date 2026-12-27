@@ -85,9 +85,11 @@ export function useTaskRevision(spaceId: string) {
   ]);
 }
 
-export function useTaskBoard(spaceId: string) {
+/** With `enabled` off it reads nothing, as for a home that has no board. */
+export function useTaskBoard(spaceId: string, enabled = true) {
   const read = useCallback(
     async (signal: AbortSignal, revision: string) => {
+      if (!enabled) return null;
       const kept = appAtomRegistry.get(boardsAtom).get(spaceId);
       if (kept?.revision === revision) return kept.board;
       const readAt = Date.now();
@@ -98,7 +100,7 @@ export function useTaskBoard(spaceId: string) {
       );
       return board;
     },
-    [spaceId],
+    [spaceId, enabled],
   );
   const { last, lastError, status, reload } = useTetRead(read, true, useTaskRevision(spaceId));
   const edits = useAtomValue(taskEditsAtom);
@@ -199,6 +201,12 @@ const caretakerTrackerOf = (spaceId: string) => {
   return tracker;
 };
 
+/**
+ * The caretaker as a row of a virtualized list shows it. The list passes new props on late, and by
+ * then a tapped iOS switch has gone back to the old value and stays there.
+ */
+export const useCaretakerState = (spaceId: string) => useAtomValue(caretakersAtom).get(spaceId);
+
 /** Reads and switches a Space's caretaker, showing a choice at once and keeping newer choices over slow replies. */
 export function useCaretaker(spaceId: string | undefined, enabled: boolean, revision = "") {
   const appLocale = useLocale();
@@ -226,10 +234,12 @@ export function useCaretaker(spaceId: string | undefined, enabled: boolean, revi
     if (!current) return;
     const modeChanged = change.mode !== undefined && change.mode !== current.mode;
     const threadsChanged = change.threads !== undefined && change.threads !== current.threads;
-    if (!modeChanged && !threadsChanged) return;
+    const reviewsChanged = change.reviews !== undefined && change.reviews !== current.reviews;
+    if (!modeChanged && !threadsChanged && !reviewsChanged) return;
     const nextChange: CaretakerChange = {
       ...(modeChanged ? { mode: change.mode } : {}),
       ...(threadsChanged ? { threads: change.threads } : {}),
+      ...(reviewsChanged ? { reviews: change.reviews } : {}),
     };
     const tracker = caretakerTrackerOf(spaceId);
     const before = tracker.confirmed ?? current;

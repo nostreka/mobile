@@ -36,6 +36,33 @@ it("finds open and closed tasks without case or Polish letters, whatever the tab
   expect(find("#EF56 nostreka")).toEqual(["ef56"]);
 });
 
+it("limits closed tasks to the local day even while searching, until the filter is removed", () => {
+  const midnight = new Date(2026, 11, 27).getTime();
+  const tasks = [
+    task("today", { closedAt: new Date(midnight).toISOString() }),
+    task("yesterday", { closedAt: new Date(midnight - 1).toISOString() }),
+    task("unknown", { stage: "done" }),
+    task("open"),
+  ];
+  const index = searchIndex({ tasks, projects });
+  const view: TaskView = {
+    tab: "closed",
+    query: "",
+    filters: { closedToday: true },
+    sort: "recent",
+  };
+  expect(refs(viewTasks(tasks, view, index, midnight))).toEqual(["today"]);
+  expect(refs(viewTasks(tasks, { ...view, query: "nostreka" }, index, midnight))).toEqual([
+    "today",
+  ]);
+  expect(refs(viewTasks(tasks, { ...view, filters: {} }, index, midnight))).toEqual([
+    "today",
+    "yesterday",
+    "unknown",
+  ]);
+  expect(viewTasks(tasks, view, index, new Date(2026, 11, 28).getTime())).toEqual([]);
+});
+
 it("leaves mixed settings alone and undoes exactly what it changed", () => {
   const tasks = [
     task("a", { watch: true, priority: 1, involve: "decide" }),
@@ -68,4 +95,38 @@ it("keeps a change over an older read, and lets a refused one or a newer read wi
   const saved = new Map([["nostreka/a", { task: answer, at: 20 }]]);
   expect(withEdits(read, 10, { pending: [], saved })).toEqual([answer, read[1]]);
   expect(withEdits(read, 30, { pending: [], saved })).toEqual(read);
+});
+
+it("shows and filters inherited involvement but only changes and undoes the task’s own choice", () => {
+  const own = task("a", { together: true, involve: "accept" });
+  const child = task("b", { together: "Garden", involve: "decide" });
+  const hidden = task("hidden", { together: "" });
+  expect(commonSettings([hidden]).involve).toBe("together");
+  expect(changesFor([hidden], { involve: "report" })).toEqual([]);
+  const older = task("c");
+  const tasks = [own, child, older];
+  expect(commonSettings([own, child]).involve).toBe("together");
+  expect(commonSettings([older]).involve).toBe("report");
+  const view: TaskView = {
+    tab: "open",
+    query: "",
+    filters: { involve: "together" },
+    sort: "recent",
+  };
+  expect(viewTasks(tasks, view, new Map())).toEqual([own, child]);
+  const changes = changesFor(tasks, { involve: "report", deep: true });
+  expect(changes.map(({ set }) => set)).toEqual([
+    { involve: "report", deep: true },
+    { deep: true },
+    { deep: true },
+  ]);
+  const undo = undoOf(tasks, changes);
+  expect(undo.map(({ set }) => set)).toEqual([
+    { involve: "together", deep: false },
+    { deep: false },
+    { deep: false },
+  ]);
+  const pending = withEdits(tasks, 0, { pending: [changes], saved: new Map() });
+  expect(refs(viewTasks(pending, view, new Map()))).toEqual(["b"]);
+  expect(changesFor(pending, { involve: "together" }).map(({ ref }) => ref)).toEqual(["a", "c"]);
 });

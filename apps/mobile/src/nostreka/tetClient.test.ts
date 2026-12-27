@@ -1777,6 +1777,7 @@ it("decodes caretaker replies with missing, unknown, and extra fields", () => {
     decodeCaretaker({
       mode: "care",
       threads: 3,
+      reviews: false,
       host: false,
       rest: "2026-12-25T09:30:00.000Z",
       extraField: 42,
@@ -1793,6 +1794,7 @@ it("decodes caretaker replies with missing, unknown, and extra fields", () => {
   ).toEqual({
     mode: "care",
     threads: 3,
+    reviews: false,
     host: false,
     rest: "2026-12-25T09:30:00.000Z",
     work: [

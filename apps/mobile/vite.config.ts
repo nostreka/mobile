@@ -14,28 +14,22 @@ const reactTests = [
   "src/features/threads/git/GitCommitSheet.test.tsx",
   "src/features/threads/new-task-flow-provider.test.tsx",
   "src/features/layout/workspace/workspace-tabs-state.test.ts",
-  "src/state/use-thread-pr.demand.test.tsx",
   "src/features/threads/git/GitBranchesSheet.occupancy.test.tsx",
   "src/features/threads/git/GitBranchesSheet.pagination.test.tsx",
   "src/features/files/useFileTreeEntries.test.tsx",
   "src/features/files/source-file-document.test.ts",
   "src/features/projects/AddProjectScreen.test.ts",
   "src/lib/useMediaVideoPlayback.test.tsx",
-  "src/features/pull-requests/usePullRequestEnvironmentFallback.test.tsx",
   "src/lib/filePreview.test.ts",
   "src/features/threads/thread-inspector-navigation.test.tsx",
   "src/features/diffs/nativeReviewDiffSurface.test.tsx",
   "src/features/review/useReviewRefresh.test.tsx",
-  "src/features/pull-requests/usePullRequestDiff.test.tsx",
   "src/components/ui/Dialog.android.test.tsx",
-  "src/features/pull-requests/usePullRequestList.test.tsx",
-  "src/features/pull-requests/PullRequestInlineCommentScreen.test.tsx",
   "src/components/ui/AppBar.android.test.tsx",
   "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
   "src/features/files/ZipArchiveView.test.tsx",
   "src/features/files/WorkspaceFileWebPreview.test.tsx",
-  "src/features/pull-requests/guide/useReviewGuide.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
@@ -53,7 +47,6 @@ const reactTests = [
   "src/features/terminal/useTerminalExitNavigation.test.tsx",
   "src/features/threads/use-composer-command-menu.select.test.tsx",
   "src/features/threads/ThreadScreenHost.test.tsx",
-  "src/features/threads/useThreadList.test.tsx",
   "src/features/home/home-route-visibility.test.tsx",
   "src/features/connection/ConnectionsNewRouteScreen.test.tsx",
   "src/features/devices/device-stream.browser.test.ts",
@@ -71,6 +64,9 @@ const babel: {
 } = require("@babel/core");
 const babelConfig = require("./babel.config.js")({ cache: () => {} });
 const testPlatform = process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
+// The compiler suite takes as long as all other unit tests together. Run both locally.
+const unitShard = process.env.MOBILE_UNIT_SHARD;
+const compiler = ["src/reactCompilerCoverage.test.ts"];
 
 export default defineConfig({
   resolve: {
@@ -85,8 +81,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          include: ["**/*.test.{ts,tsx,mjs}"],
-          exclude: ["**/node_modules/**", ...reactTests],
+          include: unitShard === "compiler" ? compiler : ["**/*.test.{ts,tsx,mjs}"],
+          exclude: ["**/node_modules/**", ...reactTests, ...(unitShard === "unit" ? compiler : [])],
           setupFiles: [
             "./src/i18n/testing.ts",
             "../../packages/shared/src/testing/longTempDir.ts",

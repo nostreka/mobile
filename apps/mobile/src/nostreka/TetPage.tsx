@@ -14,10 +14,16 @@ import { nostrekaTetClient as tet } from "./tetClient";
 export function TetFrame({
   title,
   action,
+  onBack,
+  avoidKeyboard = true,
   children,
 }: {
   title: string;
   action?: ReactNode;
+  /** Goes back inside the page. Without it, Back leaves the page. */
+  onBack?: (() => void) | undefined;
+  /** Off for a page whose own scroll view makes room for the keyboard. */
+  avoidKeyboard?: boolean;
   children: ReactNode;
 }) {
   const colors = useLandscapeColors();
@@ -27,6 +33,7 @@ export function TetFrame({
   return (
     <KeyboardAvoidingView
       behavior="padding"
+      enabled={avoidKeyboard}
       style={{ flex: 1, backgroundColor: colors.paper, paddingLeft: left, paddingRight: right }}
     >
       <Landscape>
@@ -34,7 +41,7 @@ export function TetFrame({
           style={styles.action}
           accessibilityLabel={gt`Back`}
           accessibilityRole="button"
-          onPress={() => navigation.goBack()}
+          onPress={onBack ?? (() => navigation.goBack())}
         >
           <SymbolView name="chevron.left" size={20} tintColor={colors.text} />
         </Pressable>

@@ -3,6 +3,7 @@ import { useNavigation } from "@react-navigation/native";
 import { part, plural, useGT } from "gt-react-native";
 import { useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../components/ui/AppSymbol";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
@@ -23,15 +24,26 @@ export interface PageItem {
 /** How far a person scrolls before the page holds what they read in place. */
 const READING_FROM = 80;
 
+/** Room for the buttons under a field, which have to stay above the keyboard with it. */
+const FIELD_ACTIONS = 92;
+
+/** Keeps the field in use and its buttons above the keyboard. It cannot stand in the iOS marker. */
+function WritingScrollView(props: ComponentProps<typeof KeyboardAwareScrollView>) {
+  return <KeyboardAwareScrollView {...props} bottomOffset={FIELD_ACTIONS} />;
+}
+
 export function PageList({
   items,
   header,
+  writes = false,
   extraData,
   scrollHandlers,
   refresh,
 }: {
   items: readonly PageItem[];
   header?: ReactElement;
+  /** Whether the header holds a long form. The page around it must not avoid the keyboard then. */
+  writes?: boolean;
   extraData?: unknown;
   /** Pulling the list down reads it again. */
   refresh?: { readonly active: boolean; readonly onRefresh: () => void };
@@ -46,7 +58,7 @@ export function PageList({
   return (
     <AnimatedLegendList
       {...scrollHandlers}
-      renderScrollComponent={NativeScrollView}
+      renderScrollComponent={writes ? WritingScrollView : NativeScrollView}
       data={items}
       extraData={extraData}
       keyExtractor={(item) => item.key}
@@ -71,9 +83,18 @@ export function PageList({
   );
 }
 
-export function SectionHeading({ title, count }: { title: string; count?: string | undefined }) {
+export function SectionHeading({
+  title,
+  count,
+  action,
+}: {
+  title: string;
+  count?: string | undefined;
+  /** Leads to all of what the section shows a part of. */
+  action?: { readonly label: string; readonly onPress: () => void } | undefined;
+}) {
   const colors = useLandscapeColors();
-  return (
+  const heading = (
     <Text
       accessibilityRole="header"
       accessibilityLabel={count ? `${title}, ${count}` : title}
@@ -84,6 +105,7 @@ export function SectionHeading({ title, count }: { title: string; count?: string
         paddingHorizontal: 16,
         paddingTop: 22,
         paddingBottom: 6,
+        flexShrink: 1,
       }}
     >
       {title}
@@ -91,6 +113,30 @@ export function SectionHeading({ title, count }: { title: string; count?: string
         <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>{`  ${count}`}</Text>
       ) : null}
     </Text>
+  );
+  if (!action) return heading;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+      {heading}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={action.label}
+        onPress={action.onPress}
+        style={{
+          minHeight: 44,
+          marginBottom: -5,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          paddingHorizontal: 16,
+        }}
+      >
+        <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
+          {action.label}
+        </Text>
+        <SymbolView name="chevron.right" size={12} tintColor={colors.accent} />
+      </Pressable>
+    </View>
   );
 }
 

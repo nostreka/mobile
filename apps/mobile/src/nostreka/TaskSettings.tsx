@@ -13,6 +13,7 @@ import {
   changesFor,
   commonSettings,
   isClosed,
+  planOf,
   type BoardTask,
   type Involvement,
   type TaskPriority,
@@ -56,6 +57,12 @@ export function useInvolvement(): ReadonlyArray<{
       label: gt({ context: "answers: When do you want to step in?" })`For important decisions`,
       hint: gt`Agents bring options and wait for your choice.`,
     },
+    {
+      value: "together",
+      icon: "person.2",
+      label: gt`Only with me`,
+      hint: gt`Agents work on it only in a conversation with you. The caretaker leaves it and its subtasks alone.`,
+    },
   ];
 }
 
@@ -66,6 +73,7 @@ function Choice({
   hint,
   value,
   radio = false,
+  disabled = false,
   onPress,
 }: {
   icon: AppSymbolName;
@@ -73,6 +81,7 @@ function Choice({
   hint?: string;
   value: boolean | undefined;
   radio?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const gt = useGT();
@@ -83,13 +92,15 @@ function Choice({
       accessibilityRole={radio ? "radio" : "checkbox"}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ checked: mixed ? "mixed" : value }}
+      accessibilityState={{ checked: mixed ? "mixed" : value, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
         minHeight: 48,
+        opacity: disabled && !value ? 0.6 : 1,
         paddingVertical: 8,
         backgroundColor: pressed ? colors.surface : undefined,
       })}
@@ -107,18 +118,60 @@ function Choice({
   );
 }
 
+/** A setting with its value, which a tap changes in a menu. */
+export function MenuRow({
+  icon,
+  label,
+  value,
+  accented = false,
+  choices,
+}: {
+  icon: AppSymbolName;
+  label: string;
+  value: string;
+  accented?: boolean;
+  choices: AppBarMenuItem[];
+}) {
+  const colors = useLandscapeColors();
+  const tint = accented ? colors.accent : colors.muted;
+  return (
+    <Menu
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      actions={menuActionsFromAppBarItems(choices)}
+      onPressAction={({ nativeEvent }) => findAppBarMenuItem(choices, nativeEvent.event)?.onPress()}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+        <SymbolView name={icon} size={18} tintColor={tint} />
+        <Text style={{ flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" }}>
+          {label}
+        </Text>
+        <Text numberOfLines={1} style={{ color: tint, fontSize: 15, flexShrink: 1 }}>
+          {value}
+        </Text>
+        <SymbolView name="chevron.down" size={12} tintColor={colors.muted} />
+      </View>
+    </Menu>
+  );
+}
+
 /** How agents treat a task. A missing setting differs between the tasks. */
 export function TaskPreferences({
   settings: { priority, involve, deep },
+  tasks,
   onChange,
 }: {
   settings: TaskSet;
+  tasks: readonly BoardTask[];
   onChange: (set: TaskSet) => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const priorityLabel = usePriorityLabel();
   const involvement = useInvolvement();
+  const plans = new Set(tasks.map(planOf));
+  const inherited = !plans.has(undefined);
   const priorities: AppBarMenuItem[] = ([0, 1, 2, 3, 4, null] as const).map((value) => ({
     id: String(value),
     title: priorityLabel(value),
@@ -128,30 +181,13 @@ export function TaskPreferences({
   const shown = priority === undefined ? gt`Mixed` : priorityLabel(priority);
   return (
     <View>
-      <Menu
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={`${gt`Priority`}, ${shown}`}
-        actions={menuActionsFromAppBarItems(priorities)}
-        onPressAction={({ nativeEvent }) =>
-          findAppBarMenuItem(priorities, nativeEvent.event)?.onPress()
-        }
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
-          <SymbolView
-            name="flag"
-            size={18}
-            tintColor={priority === 0 ? colors.accent : colors.muted}
-          />
-          <Text style={{ flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" }}>
-            {gt`Priority`}
-          </Text>
-          <Text style={{ color: priority === 0 ? colors.accent : colors.muted, fontSize: 15 }}>
-            {shown}
-          </Text>
-          <SymbolView name="chevron.down" size={12} tintColor={colors.muted} />
-        </View>
-      </Menu>
+      <MenuRow
+        icon="flag"
+        label={gt`Priority`}
+        value={shown}
+        accented={priority === 0}
+        choices={priorities}
+      />
       <Choice
         icon="brain"
         label={gt`Deeper analysis`}
@@ -171,10 +207,20 @@ export function TaskPreferences({
       >
         {gt`When do you want to step in?`}
       </Text>
+      {[...plans].map((plan) =>
+        plan !== undefined ? (
+          <Text key={plan} style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+            {plan === ""
+              ? gt`Set for a whole plan in another project. You can change it there.`
+              : gt`Set for the whole plan “${{ plan }}”. You can change it there.`}
+          </Text>
+        ) : null,
+      )}
       {involvement.map(({ value, icon, label, hint }) => (
         <Choice
           key={value}
           radio
+          disabled={inherited}
           icon={icon}
           label={label}
           hint={hint}
@@ -303,7 +349,7 @@ export function TaskBulkEditor({
               value={settings.paused}
               onPress={() => change({ paused: !settings.paused })}
             />
-            <TaskPreferences settings={settings} onChange={change} />
+            <TaskPreferences settings={settings} tasks={open} onChange={change} />
           </>
         ) : null}
         {closed && open.length ? (
