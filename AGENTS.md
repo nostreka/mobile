@@ -56,7 +56,6 @@ Read the matching doc before changing code in that area:
 
 - Use a plain conventional title, such as `fix(mobile): keep a draft after reconnecting`.
 - Describe the problem in a sentence or two, then the change. Under Verification, list what you checked and what you could not.
-- Show visible changes with before and after images, and motion with a short video. Upload them to GitHub, never commit them.
 - Open them against `nostreka/mobile`. `gh` may pick the upstream repository when a checkout has an `upstream` remote, so pass `-R nostreka/mobile`.
 
 ## Documentation

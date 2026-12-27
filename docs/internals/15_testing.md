@@ -61,7 +61,7 @@ Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../s
 
 ```sh
 vp run scenarios                                                  # run all
-vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --upload-command "ghdrop upload"
+vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main
 ```
 
 - One test per file (`WEB` from `./t3.ts` or `IOS` from `./t3-mobile.ts`). Seed projects and threads via `t3.project` / `t3.thread` before calling `t3.open(...)` so the app does not land on first-run setup.
