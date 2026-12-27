@@ -5,7 +5,7 @@
 // Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
-// Closing unused agent tabs was added here together with the same change in nostreka/nostreka.
+// Closing unused agent tabs comes from nostreka/nostreka@626910d33ed37a95f71d1e091973ae785a4eecc6. The phone closes them tab by tab.
 // Mobile adaptation: remoteRecord, the whole record on reopen and the site for the native address bar.
 import { packet } from "./browser-protocol.mjs";
 
