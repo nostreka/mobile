@@ -1,5 +1,4 @@
 import { foldLatinDiacritics } from "@t3tools/shared/path";
-import type { TaskDelivery } from "./delivery";
 
 export const TASK_STAGES = [
   "decide",
@@ -21,6 +20,35 @@ export type TaskStage = (typeof TASK_STAGES)[number];
 export type Involvement = "report" | "accept" | "decide" | "together";
 /** 0 is "First in line". */
 export type TaskPriority = 0 | 1 | 2 | 3 | 4;
+
+/** A pull request of a task, as the home's `delivery` sends it. It leaves out what it is not sure of. */
+export interface TaskPull {
+  readonly url: string;
+  readonly state: "queued" | "stopped" | "merged" | "done" | "cancelled";
+  readonly reason?: string;
+  /** When `state` last changed. */
+  readonly at: string;
+  readonly head?: string;
+  readonly ci?: "passed" | "pending" | "failed";
+  readonly review?: "started" | "ok" | "faults" | "skipped" | "unavailable";
+  readonly reviewText?: string;
+  readonly reviewedAt?: string;
+  readonly mergedAt?: string;
+  readonly places?: readonly string[];
+  readonly releasedAt?: string;
+  readonly version?: string;
+}
+/** When releases are planned. Hours are in `zone`. Each task names only the releases it can be in. */
+export interface ReleaseSchedule {
+  readonly zone: string;
+  readonly everyHours?: number;
+  readonly nightlyHour?: number;
+  readonly phone?: boolean;
+}
+export interface TaskDelivery {
+  readonly pulls: readonly TaskPull[];
+  readonly schedule?: ReleaseSchedule;
+}
 
 /** A task as the home's `taskBoard` sends it. The home derives everything here. */
 export interface BoardTask {

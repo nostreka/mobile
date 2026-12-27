@@ -1,33 +1,5 @@
-import { taskKey, type BoardTask } from "./taskBoard";
+import { taskKey, type BoardTask, type ReleaseSchedule, type TaskPull } from "./taskBoard";
 
-/** A pull request of a task, as the home's `delivery` sends it. It leaves out what it is not sure of. */
-export interface TaskPull {
-  readonly url: string;
-  readonly state: "queued" | "stopped" | "merged" | "done" | "cancelled";
-  readonly reason?: string;
-  /** When `state` last changed. */
-  readonly at: string;
-  readonly head?: string;
-  readonly ci?: "passed" | "pending" | "failed";
-  readonly review?: "started" | "ok" | "faults" | "skipped" | "unavailable";
-  readonly reviewText?: string;
-  readonly reviewedAt?: string;
-  readonly mergedAt?: string;
-  readonly places?: readonly string[];
-  readonly releasedAt?: string;
-  readonly version?: string;
-}
-/** When releases are planned. Hours are in `zone`. Each task names only the releases it can be in. */
-export interface ReleaseSchedule {
-  readonly zone: string;
-  readonly everyHours?: number;
-  readonly nightlyHour?: number;
-  readonly phone?: boolean;
-}
-export interface TaskDelivery {
-  readonly pulls: readonly TaskPull[];
-  readonly schedule?: ReleaseSchedule;
-}
 export interface SpacePull extends TaskPull {
   readonly tasks: readonly BoardTask[];
 }

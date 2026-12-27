@@ -7,10 +7,8 @@ import {
   pullsOf,
   releasesOf,
   scheduleOf,
-  type ReleaseSchedule,
-  type TaskPull,
 } from "./delivery";
-import type { BoardTask } from "./taskBoard";
+import type { BoardTask, ReleaseSchedule, TaskPull } from "./taskBoard";
 
 const pull = (number: number, over: Partial<TaskPull> = {}): TaskPull => ({
   url: `https://github.com/nostreka/seszat/pull/${number}`,

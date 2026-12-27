@@ -18,10 +18,8 @@ import {
   scheduleOf,
   tasksOf,
   type PlannedRelease,
-  type ReleaseSchedule,
   type SpacePull,
   type SpaceRelease,
-  type TaskPull,
 } from "./delivery";
 import { useLandscapeColors } from "./Landscape";
 import {
@@ -34,7 +32,14 @@ import {
   TabPill,
   type PageItem,
 } from "./SpaceLists";
-import { boardTaskOf, taskKey, type BoardTask, type TaskBoard } from "./taskBoard";
+import {
+  boardTaskOf,
+  taskKey,
+  type BoardTask,
+  type ReleaseSchedule,
+  type TaskBoard,
+  type TaskPull,
+} from "./taskBoard";
 import type { Tone } from "./TaskState";
 import { TetTime } from "./TetMessage";
 import { Heading, LoadFailed, TetPage, useTetRead } from "./TetPage";
