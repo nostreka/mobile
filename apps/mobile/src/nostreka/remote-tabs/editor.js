@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/remote-tabs@1625ef3d92391c755b045cfc051116ed36557a4a (remote_tabs/static/editor.js).
+// Vendored from nostreka/remote-tabs@832b6c63ee260fa35aafa89eaea7d8de6a5a9977 (remote_tabs/static/editor.js).
 // Mobile adaptation: the field label comes from the app in its language.
 import { RichEditor } from "./rich.js";
 import { $, place, view } from "./surface.js";
