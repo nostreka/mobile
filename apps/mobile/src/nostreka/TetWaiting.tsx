@@ -40,6 +40,24 @@ export function useOpenWaiting(show: (detail: WorkspaceDetail) => void) {
   return { open, sheet };
 }
 
+/** Says what waits, for a list. */
+export function useWaitingTitle() {
+  const gt = useGT();
+  const m = useMessages();
+  return (item: TetWaitingItem) =>
+    item.masked
+      ? item.kind === "signIn"
+        ? gt`Something is waiting for you`
+        : gt`Waiting for your answer`
+      : item.kind === "signIn"
+        ? gt`${{ name: item.title }} needs you to sign in`
+        : item.kind === "question" && item.page
+          ? pageNeedLabel(item.page, m)
+          : item.kind === "action"
+            ? item.action.summary
+            : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
+}
+
 /** Something in Tet's care that waits for the person, among the threads that ask a question. */
 export function TetWaitingRow({
   item,
@@ -58,6 +76,7 @@ export function TetWaitingRow({
   const m = useMessages();
   const colors = useLandscapeColors();
   const connected = useConnectSession().phase === "connected";
+  const titleOf = useWaitingTitle();
   if (item.kind === "action" && !item.masked) {
     return (
       <View style={{ paddingHorizontal: 14 }}>
@@ -75,15 +94,7 @@ export function TetWaitingRow({
   }
   // This request came without its content, so there is nothing to answer here.
   const elsewhere = item.kind === "action";
-  const title = item.masked
-    ? item.kind === "signIn"
-      ? gt`Something is waiting for you`
-      : gt`Waiting for your answer`
-    : item.kind === "signIn"
-      ? gt`${{ name: item.title }} needs you to sign in`
-      : item.kind === "question" && item.page
-        ? pageNeedLabel(item.page, m)
-        : (item.title ?? (item.kind === "question" ? gt`Tet has a question for you` : ""));
+  const title = titleOf(item);
   const source = item.masked
     ? elsewhere
       ? gt`Private · Open this Space on a computer to answer.`

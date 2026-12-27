@@ -3,7 +3,7 @@ import { useNavigation } from "@react-navigation/native";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
@@ -32,19 +32,27 @@ import { useReading } from "./useReading";
 export function StartThreadField({
   home,
   spaceId,
-  spaceName,
-  hasProjects,
+  field = spaceId,
+  lostSpace = false,
+  statusQuestion,
+  children,
 }: {
   home: string;
   spaceId: string;
-  spaceName: string | undefined;
-  hasProjects: boolean;
+  /** Names the draft, when the field stays while the Space changes. */
+  field?: string;
+  /** The chosen Space is gone, so the person picks again before this can go out. */
+  lostSpace?: boolean;
+  /** Asked with one tap. */
+  statusQuestion: string | null;
+  /** Stands before the button that sends. */
+  children?: ReactNode;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const open = useOpenFromPage();
-  const draftKey = spaceFieldDraftKey(home, spaceId);
+  const draftKey = spaceFieldDraftKey(home, field);
   const draft = useComposerDraft(draftKey);
   const loaded = useAtomValue(composerDraftsLoadedAtom);
   const { hosts, state } = useReading();
@@ -64,13 +72,15 @@ export function StartThreadField({
   const [metadata, setMetadata] = useState(makeTurnCommandMetadata);
   const sending = useAtomValue(startingDraftsAtom).has(draftKey);
   const written = draft.text.trim() !== "";
-  const problem = !live
-    ? gt`No computers are online. You can send when one reconnects.`
-    : !config || !model || !mode
-      ? gt`Connecting…`
-      : !operate
-        ? gt`This connection cannot change threads.`
-        : blocked;
+  const problem = lostSpace
+    ? gt`Choose a Space`
+    : !live
+      ? gt`No computers are online. You can send when one reconnects.`
+      : !config || !model || !mode
+        ? gt`Connecting…`
+        : !operate
+          ? gt`This connection cannot change threads.`
+          : blocked;
   const start = async () => {
     if (problem || !environmentId || !model || !mode) return;
     const started = await startDraftThread(
@@ -105,13 +115,9 @@ export function StartThreadField({
     void start();
   };
   const label = gt`Ask, decide or hand something over`;
-  const trimmedSpaceName = spaceName?.trim();
   const statusQuestionLabel = gt`How do things stand?`;
-  const statusQuestion = trimmedSpaceName
-    ? gt`How do things stand in the Space ${{ name: trimmedSpaceName }}?`
-    : null;
   const showStatusQuestion =
-    loaded && hasProjects && statusQuestion !== null && !sending && draft.text === "" && !problem;
+    loaded && statusQuestion !== null && !sending && draft.text === "" && !problem;
   const disabled = !loaded || sending || !written || problem !== null;
   return (
     <View style={{ gap: 6 }}>
@@ -148,6 +154,7 @@ export function StartThreadField({
             color: colors.text,
           }}
         />
+        {children}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt({ context: "verb, sends a message" })`Send`}

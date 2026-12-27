@@ -90,6 +90,7 @@ export function ThreadRow({
   match,
   title,
   detail,
+  said,
   onSettle,
   onPress,
   hosts,
@@ -116,6 +117,8 @@ export function ThreadRow({
   title?: string | undefined;
   /** What goes on in the thread, in place of its computer and Space. */
   detail?: string | undefined;
+  /** What the agent said last. It takes the line, and the computer moves beside it. */
+  said?: string | undefined;
   /** Adds a button that settles the thread. */
   onSettle?: (() => void) | undefined;
   onPress: (thread: EnvironmentThreadShell) => void;
@@ -162,11 +165,11 @@ export function ThreadRow({
     ...(detail
       ? []
       : [
-          computerName(row, { hosts }),
+          ...(said ? [] : [computerName(row, { hosts })]),
           ...(space && space.id !== "personal" && !masked ? [labeledSpaceName(space, gt)] : []),
         ]),
   ];
-  const line = [...facts, ...(detail ? [detail] : [])].join(" · ");
+  const line = [...facts, detail, said].filter(Boolean).join(" · ");
   const parts = {
     status: status ? <Text style={{ color, fontWeight: "500" }}>{status}</Text> : null,
     pullRequest: masked ? null : <PullRequestMark thread={thread} />,
@@ -250,16 +253,30 @@ export function ThreadRow({
           {masked ? name : (title ?? name)}
         </Text>
         {match ? <Passage match={match.passage} query={match.query} /> : null}
-        <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, lineHeight: 16 }}>
-          {rowLineOrder(row.questions, Boolean(detail)).map((part, index) => (
-            <Fragment key={part}>
-              {parts[part]}
-              {/* The pull request mark ends with its own separator, as it may show nothing. */}
-              {part !== "pullRequest" && index < 2 && status && line ? " · " : null}
-            </Fragment>
-          ))}
-          {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
-        </Text>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Text
+            // With one line a row keeps its height when the words arrive.
+            numberOfLines={said ? 1 : 2}
+            style={{ flex: 1, color: colors.muted, fontSize: 12, lineHeight: 16 }}
+          >
+            {rowLineOrder(row.questions, Boolean(detail || said)).map((part, index) => (
+              <Fragment key={part}>
+                {parts[part]}
+                {/* The pull request mark ends with its own separator, as it may show nothing. */}
+                {part !== "pullRequest" && index < 2 && status && line ? " · " : null}
+              </Fragment>
+            ))}
+            {row.offline ? ` · ${connected ? gt`Computer asleep` : gt`Offline`}` : null}
+          </Text>
+          {said ? (
+            <Text
+              numberOfLines={1}
+              style={{ maxWidth: "35%", color: colors.muted, fontSize: 12, lineHeight: 16 }}
+            >
+              {computerName(row, { hosts })}
+            </Text>
+          ) : null}
+        </View>
       </View>
       {onSettle ? (
         <Pressable

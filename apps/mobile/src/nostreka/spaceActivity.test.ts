@@ -5,10 +5,13 @@ import { expect, it } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
 import { timeline } from "./shell";
 import {
+  ALL_SPACES,
+  boardSpaces,
+  isAnswerable,
   mixTasks,
   peekThread,
-  readyQuestion,
   spaceThreads,
+  waitingBySpace,
   type SpaceProjectTasks,
 } from "./spaceActivity";
 
@@ -125,30 +128,26 @@ it("describes the current run: how it failed, what was said in it, or its last c
   );
 });
 
-it("offers answers on the page only when one tap answers the whole request", () => {
-  const question = {
-    id: "q",
-    header: "Question",
-    question: "Ship it?",
-    options: [{ label: "Yes", description: "Now" }],
-    multiSelect: false,
-  };
-  const request: ThreadPendingUserInput = {
-    requestId: RuntimeRequestId.make("r"),
-    createdAt: NOW,
-    questions: [question],
-    responseCapability: "live",
-    dismissible: true,
-  };
-  expect(readyQuestion(request)).toBe(question);
-  for (const change of [
-    { responseCapability: "not_resumable" as const },
-    { questions: [question, { ...question, id: "second" }] },
-    { questions: [{ ...question, multiSelect: true }] },
-    { questions: [{ ...question, options: [] }] },
-    { questions: [{ ...question, options: [{ ...question.options[0]!, preview: "diff" }] }] },
-  ])
-    expect(readyQuestion({ ...request, ...change })).toBeNull();
+it("counts what waits, and reads every Space that has tasks to show", () => {
+  const spaces = [
+    { id: "personal" },
+    { id: "work" },
+    { id: "site", parentId: "work" },
+    { id: "old", archived: true },
+    { id: "relic", parentId: "old", archived: true },
+    { id: "gone", archived: true },
+  ];
+  const decisions = [
+    { spaceId: "site", issue: "1" },
+    { spaceId: "relic", issue: "2" },
+  ];
+  const waiting = [...decisions, { spaceId: "work" }, { spaceId: "somewhere else" }];
+  expect([...waitingBySpace(spaces, waiting)]).toEqual([
+    ["work", 2],
+    ["old", 1],
+  ]);
+  expect(boardSpaces({ spaces, decisions }, ALL_SPACES)).toEqual(["work", "old"]);
+  expect(boardSpaces({ spaces, decisions }, "personal")).toEqual(["personal"]);
 });
 
 it("never says from the list that a page is back", () => {
@@ -183,9 +182,9 @@ it("never says from the list that a page is back", () => {
   };
   const { page, ...lost } = request;
   expect(page).toBeDefined();
-  expect(readyQuestion(request)).toBeNull();
+  expect(isAnswerable(request)).toBe(false);
   // An older host leaves the page out, but its ready answer would be just as untrue.
-  expect(readyQuestion(lost)).toBeNull();
+  expect(isAnswerable(lost)).toBe(false);
 });
 
 it("lets projects take turns, so a large one does not hide the others", () => {

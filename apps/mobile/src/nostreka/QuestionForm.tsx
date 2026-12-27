@@ -15,6 +15,7 @@ import { Button } from "../components/ui/Button";
 import { useLandscapeColors } from "./Landscape";
 import { needOf, pageNeedLabel } from "./pageNeed";
 import { askedOnCard, lostItsPage } from "./remotePages.mjs";
+import { OptionMark } from "./QuickAnswer";
 import { useReturnedPage } from "./remotePagesStore";
 import { TakeOverPage } from "./TakeOverPage";
 import { Action, focusNotificationHeading, styles } from "./TetControls";
@@ -65,31 +66,6 @@ export function useQuestionDraft(request: TetContactQuestion, key = "personal") 
       ? buildPendingUserInputAnswers(questions, from)
       : null;
   return { key, questions, fields, setFields, build, answers: build(fields), index, setIndex };
-}
-
-export function OptionMark({ selected, multiple }: { selected: boolean; multiple: boolean }) {
-  const colors = useLandscapeColors();
-  return (
-    <View
-      style={{
-        width: 18,
-        height: 18,
-        marginTop: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        borderRadius: multiple ? 4 : 9,
-        borderColor: selected ? colors.accent : colors.muted,
-        backgroundColor: selected ? colors.accent : colors.paper,
-      }}
-    >
-      {!selected ? null : multiple ? (
-        <SymbolView name="checkmark" size={11} tintColor={colors.paper} weight="bold" />
-      ) : (
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.paper }} />
-      )}
-    </View>
-  );
 }
 
 /** One question at a time. A single choice moves on by itself, as on the desktop. */

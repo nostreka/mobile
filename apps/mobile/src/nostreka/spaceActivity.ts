@@ -14,7 +14,7 @@ import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contrac
 import * as DateTime from "effect/DateTime";
 import { lostItsPage } from "./remotePages.mjs";
 import type { TimelineRow } from "./shell";
-import type { TetSpace } from "./tetClient";
+import { isSpace, owningSpaceId, type TetCatalog, type TetSpace } from "./tetClient";
 
 export interface ProjectTask {
   readonly ref: string;
@@ -49,9 +49,45 @@ export interface SpaceDocuments {
   readonly partial: boolean;
 }
 
+/** Stands for every Space at once where a page takes the ID of one. */
+export const ALL_SPACES = "all";
+
+/** How much waits for the person in each Space, with what waits in its projects. */
+export function waitingBySpace(
+  spaces: readonly TetSpace[],
+  waiting: ReadonlyArray<{ readonly spaceId: string }>,
+): ReadonlyMap<string, number> {
+  const holders = new Map(spaces.map((space) => [space.id, owningSpaceId(space)]));
+  const counts = new Map<string, number>();
+  for (const { spaceId } of waiting) {
+    const holder = holders.get(spaceId);
+    if (holder) counts.set(holder, (counts.get(holder) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** The Spaces whose tasks a page shows: its own, or every one that has projects. */
+export function boardSpaces(
+  catalog: Pick<TetCatalog, "spaces" | "decisions"> | null,
+  spaceId: string,
+): readonly string[] {
+  if (spaceId !== ALL_SPACES) return [spaceId];
+  const spaces = catalog?.spaces ?? [];
+  const waiting = waitingBySpace(spaces, catalog?.decisions ?? []);
+  return spaces
+    .filter(isSpace)
+    .filter(({ id, archived }) =>
+      archived
+        ? waiting.has(id)
+        : spaces.some((project) => project.parentId === id && !project.archived),
+    )
+    .map(({ id }) => id);
+}
+
 /**
- * The threads on a Space's page, in the sections and the order every client shows. Follows
- * `spaceActivity` in nostreka/nostreka's client/view/integration.js. `rows` come newest first.
+ * The threads on a page of Spaces, in the sections and the order every client shows. This and
+ * `waitingBySpace` follow nostreka/nostreka@b69768a4 (client/view/integration.js). `rows` come
+ * newest first, and the caller knows the Space of each.
  */
 export function spaceThreads(
   rows: readonly TimelineRow[],
@@ -146,9 +182,14 @@ type ThreadRequest =
   | { readonly kind: "question"; readonly question: ThreadPendingUserInput }
   | { readonly kind: "approval"; readonly approval: ThreadPendingApproval };
 
+/** The most of a message that stands on one line. */
+export const LINE_LENGTH = 300;
+
 export interface ThreadPeek {
   /** What the thread is doing, or how it ended. */
   readonly line: string;
+  /** All that the agent said last in its current run. Missing until it has said something. */
+  readonly message?: string;
   /** The requests it waits on, the oldest first. */
   readonly requests: readonly ThreadRequest[];
   /** The latest read failed, and this is what an earlier one brought. */
@@ -192,26 +233,16 @@ export function peekThread(
     ...approvals.map((approval) => ({ kind: "approval" as const, approval })),
   ];
   return {
-    line: plainLine(line).slice(0, 300),
+    line: plainLine(line).slice(0, LINE_LENGTH),
+    ...(answered ? { message: said.text } : {}),
     requests: requests.sort((a, b) => cardOf(a).createdAt.localeCompare(cardOf(b).createdAt)),
   };
 }
 
-/** The question that one tap answers, or null when the person needs the thread to answer. */
-export function readyQuestion(request: ThreadPendingUserInput | null) {
-  const question = request?.questions[0];
-  if (
-    !request ||
-    !question ||
-    request.questions.length !== 1 ||
-    request.responseCapability === "not_resumable" ||
-    // Its ready answer says the page is back, which only the page itself can make true.
-    request.page ||
-    lostItsPage({ id: request.requestId, questions: request.questions }) ||
-    question.multiSelect ||
-    question.options.length === 0 ||
-    question.options.some((option) => option.preview)
-  )
-    return null;
-  return question;
-}
+/** Whether the person can answer a request where it is listed. The rest needs the thread or its page. */
+export const isAnswerable = (request: ThreadPendingUserInput) =>
+  request.questions.length > 0 &&
+  request.responseCapability !== "not_resumable" &&
+  // Its ready answer says the page is back, which only the page itself can make true.
+  !request.page &&
+  !lostItsPage({ id: request.requestId, questions: request.questions });
