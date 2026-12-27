@@ -242,6 +242,65 @@ export interface CaretakerChange {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
+export const DELIVERY_ACTIONS = ["merge", "update", "retry", "release"] as const;
+export type DeliveryAction = (typeof DELIVERY_ACTIONS)[number];
+
+export interface DeliveryGrant {
+  readonly id: string;
+  readonly repository: string;
+  readonly base: string;
+  readonly host: string;
+  readonly account: string;
+  readonly ready: boolean;
+  readonly actions: readonly DeliveryAction[];
+  /** What its computer can do now. An older one can do nothing. */
+  readonly supported: readonly DeliveryAction[];
+}
+export interface DeliveryHost {
+  readonly environmentId: string;
+  readonly name: string;
+  readonly actions: readonly DeliveryAction[];
+}
+export interface DeliveryState {
+  readonly grants: readonly DeliveryGrant[];
+  readonly hosts: readonly DeliveryHost[];
+}
+export interface DeliveryTarget {
+  readonly repository: string;
+  readonly accountId: string;
+  readonly account: string;
+  readonly base?: string;
+  readonly branches: readonly string[];
+}
+export interface DeliveryChange {
+  readonly add?: {
+    readonly environmentId: string;
+    readonly repository: string;
+    readonly base: string;
+    readonly accountId: string;
+    readonly actions: readonly DeliveryAction[];
+  };
+  readonly change?: { readonly id: string; readonly action: DeliveryAction; readonly on: boolean };
+  readonly remove?: string;
+}
+
+/** Leaves out actions this version has no words for, so nobody agrees to something unnamed. */
+export function decodeDelivery(raw: unknown): DeliveryState {
+  const { grants, hosts } = raw as DeliveryState;
+  const known = (actions: readonly string[]) =>
+    DELIVERY_ACTIONS.filter((action) => actions.includes(action));
+  return {
+    grants: grants.map((grant) => ({
+      ...grant,
+      actions: known(grant.actions),
+      supported: known(grant.supported),
+    })),
+    hosts: hosts
+      .map((host) => ({ ...host, actions: known(host.actions) }))
+      .filter((host) => host.actions.length > 0),
+  };
+}
+
 /** Decodes a `caretaker` reply, tolerating missing optional fields and newer server fields. */
 export function decodeCaretaker(raw: unknown): CaretakerState {
   if (!isRecord(raw)) return { mode: "off", work: [] };
@@ -2162,6 +2221,29 @@ export class NostrekaTetClient {
   ): Promise<CaretakerState> {
     const raw = await this.call<unknown>("caretaker", spaceId, set ? { ...set } : {}, signal);
     return decodeCaretaker(raw);
+  }
+
+  /** Where Nostreka may act on pull requests for the person. */
+  async delivery(spaceId: string, change: DeliveryChange = {}, signal?: AbortSignal) {
+    return decodeDelivery(await this.call<unknown>("delivery", spaceId, { ...change }, signal));
+  }
+
+  /** What a computer says about its repositories, or about one of them. */
+  deliveryRepositories(spaceId: string, environmentId: string, signal?: AbortSignal) {
+    return this.call<{ readonly repositories: readonly string[] }>(
+      "delivery",
+      spaceId,
+      { look: { environmentId } },
+      signal,
+    );
+  }
+  deliveryTarget(spaceId: string, environmentId: string, repository: string, signal?: AbortSignal) {
+    return this.call<DeliveryTarget>(
+      "delivery",
+      spaceId,
+      { look: { environmentId, repository } },
+      signal,
+    );
   }
 
   /** The person's answer to an integration that asked before acting. */
