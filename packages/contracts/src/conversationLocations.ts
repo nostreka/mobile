@@ -18,6 +18,19 @@ import { SourceLocation } from "./sourceLocations.ts";
 export const ConversationLocationRole = Schema.Literals(["reference", "working"]);
 export type ConversationLocationRole = typeof ConversationLocationRole.Type;
 
+/** A clean read-only checkout that the host keeps at one verified commit. */
+export const ConversationLocationManagedReference = Schema.Struct({
+  commitSha: TrimmedNonEmptyString,
+  branch: TrimmedNonEmptyString,
+  /** The last successful check of the remote, also while `offline`. */
+  checkedAt: IsoDateTime,
+  offline: Schema.Boolean,
+  extraFiles: Schema.optionalKey(Schema.Boolean),
+  incomplete: Schema.optionalKey(Schema.Boolean),
+  expired: Schema.optionalKey(Schema.Boolean),
+});
+export type ConversationLocationManagedReference = typeof ConversationLocationManagedReference.Type;
+
 /** The accepting command identifies this attachment, independently of the directory instance. */
 export const ConversationLocationAttachment = Schema.Struct({
   id: CommandId,
@@ -29,6 +42,7 @@ export const ConversationLocationAttachment = Schema.Struct({
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   /** Reference locations have no baseline from which to read the repository. */
   referenceRepository: Schema.optionalKey(Schema.NullOr(RepositoryIdentity)),
+  managedReference: Schema.optionalKey(ConversationLocationManagedReference),
   attachedAt: IsoDateTime,
   detachedAt: Schema.NullOr(IsoDateTime),
 });
@@ -37,7 +51,12 @@ export type ConversationLocationAttachment = typeof ConversationLocationAttachme
 const attachLocation = Schema.Struct({
   type: Schema.Literal("attach"),
   source: Schema.Union([
-    Schema.Struct({ type: Schema.Literal("path"), cwd: TrimmedNonEmptyString }),
+    Schema.Struct({
+      type: Schema.Literal("path"),
+      cwd: TrimmedNonEmptyString,
+      /** Sanitized remote URL, set by the host for a read by repository name. */
+      managedRepository: Schema.optionalKey(TrimmedNonEmptyString),
+    }),
     Schema.Struct({ type: Schema.Literal("location"), locationId: LocationId }),
   ]),
   role: ConversationLocationRole,
@@ -97,6 +116,7 @@ export const ConversationLocationPreparation = Schema.Struct({
   branch: Schema.NullOr(TrimmedNonEmptyString),
   baseCommit: Schema.NullOr(TrimmedNonEmptyString),
   targetRef: Schema.optional(TrimmedNonEmptyString),
+  managedReference: Schema.optionalKey(ConversationLocationManagedReference),
 });
 export type ConversationLocationPreparation = typeof ConversationLocationPreparation.Type;
 

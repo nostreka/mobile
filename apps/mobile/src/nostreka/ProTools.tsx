@@ -5,6 +5,7 @@ import {
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
   CommandId,
+  type ConversationLocationManagedReference,
   type EnvironmentId,
   LocationId,
   ThreadId,
@@ -14,6 +15,7 @@ import { use, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
+import { useRelativeTime } from "../components/RelativeTime";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { menuActionsFromAppBarItems, findAppBarMenuItem } from "../components/ui/menuActionItems";
@@ -71,6 +73,33 @@ function Action({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+function ManagedReference({ reference }: { reference: ConversationLocationManagedReference }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const time = useRelativeTime(reference.checkedAt);
+  return (
+    <>
+      <Text style={{ color: colors.muted }}>
+        {[
+          reference.commitSha.slice(0, 8),
+          gt`Checked ${{ time }} ago`,
+          reference.offline ? gt`Offline` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </Text>
+      {reference.incomplete && !reference.expired ? (
+        <Text style={{ color: colors.question }}>{gt`Submodules or LFS files are missing.`}</Text>
+      ) : null}
+      {reference.extraFiles && !reference.expired ? (
+        <Text style={{ color: colors.question }}>
+          {gt`Contains files that aren’t in this commit.`}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -153,7 +182,10 @@ export function ProTools({
       id: "locations",
       title: gt`Locations`,
       icon: locationWarning ? "exclamationmark.triangle" : "folder",
-      subtitle: [active?.repository?.displayName ?? active?.location.cwd, active?.branch]
+      subtitle: [
+        active?.repository?.displayName ?? active?.location.cwd,
+        active?.attachment.managedReference?.branch ?? active?.branch,
+      ]
         .filter(Boolean)
         .join(" · "),
       onPress: () => {
@@ -280,36 +312,44 @@ export function ProTools({
               {locations.error ? (
                 <Text style={{ color: colors.question }}>{locations.error}</Text>
               ) : null}
-              {attachments.map((item) => (
-                <Pressable
-                  key={item.attachment.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: item === active }}
-                  onPress={() => {
-                    setSelected(item.location.id);
-                    close();
-                  }}
-                  style={{ gap: 6, paddingVertical: 8 }}
-                >
-                  <Text
-                    style={{
-                      color: item === active ? colors.accent : colors.text,
-                      fontWeight: "600",
+              {attachments.map((item) => {
+                const managed = item.attachment.managedReference;
+                const gone = managed?.expired === true;
+                return (
+                  <Pressable
+                    key={item.attachment.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: item === active, disabled: gone }}
+                    disabled={gone}
+                    onPress={() => {
+                      setSelected(item.location.id);
+                      close();
                     }}
+                    style={{ gap: 6, paddingVertical: 8 }}
                   >
-                    {[
-                      item.repository?.displayName ?? item.location.cwd.split("/").pop(),
-                      item.branch,
-                      item.attachment.role === "working"
-                        ? gt({ context: "editable repository location" })`Working`
-                        : gt`Reference`,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                  <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
-                </Pressable>
-              ))}
+                    <Text
+                      style={{
+                        color: gone ? colors.muted : item === active ? colors.accent : colors.text,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {[
+                        item.repository?.displayName ?? item.location.cwd.split("/").pop(),
+                        managed?.branch ?? item.branch,
+                        gone
+                          ? gt({ context: "expired workspace location" })`Expired`
+                          : item.attachment.role === "working"
+                            ? gt({ context: "editable repository location" })`Working`
+                            : gt`Reference`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                    {managed ? <ManagedReference reference={managed} /> : null}
+                    <Text style={{ color: colors.muted }}>{item.location.cwd}</Text>
+                  </Pressable>
+                );
+              })}
               {expired.map((item) => {
                 const sourceLocationId = LocationId.make(preferredPrepareSource(item, attachments));
                 const preparing = operations.some(

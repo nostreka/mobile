@@ -265,6 +265,9 @@ it("targets the selected repo and removes default-only actions for other and ref
       .allowDefaultActions,
   ).toBe(false);
   expect(proWorkspace([], null, "/a")).toMatchObject({ cwd: "/a", allowDefaultActions: true });
+  const gone = { ...other, attachment: { role: "reference", managedReference: { expired: true } } };
+  expect(proWorkspace([gone, primary], "b", "/a").active).toBe(primary);
+  expect(proWorkspace([gone], "b", "/a")).toMatchObject({ active: undefined, cwd: "/a" });
 });
 
 it("keeps the answer in Chat and restores tool activity in Pro on the same feed", () => {
@@ -723,4 +726,11 @@ it("prefers an attached reference when preparing a fresh workspace for an expire
   expect(preferredPrepareSource(expired, [refSameCanonical])).toBe("loc-clone");
 
   expect(preferredPrepareSource(expired, [])).toBe("loc-exp");
+
+  const gone = {
+    ...refSameDir,
+    attachment: { role: "reference", managedReference: { expired: true } },
+  };
+  expect(preferredPrepareSource(expired, [gone])).toBe("loc-exp");
+  expect(preferredPrepareSource(expired, [gone, refSameCanonical])).toBe("loc-clone");
 });

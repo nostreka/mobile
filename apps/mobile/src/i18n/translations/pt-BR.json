@@ -13020,6 +13020,9 @@
   "a47a27c96b88e1b3": "Dispensar",
   "477eeb7b1217b18e": "Restaurar rascunho",
   "e72fde0355deef79": "Enviar resposta",
+  "3b819aedae8f895c": ["Verificado há ", ["time"]],
+  "2ec9d8e1b42d650b": "Faltam submódulos ou arquivos LFS.",
+  "a940db9a079ae21f": "Contém arquivos que não estão neste commit.",
   "5eb8c8980296dbfb": "Avançar",
   "980089927b14a1ff": "Dispensar pergunta",
   "6f4adb92c63e4dd7": [
