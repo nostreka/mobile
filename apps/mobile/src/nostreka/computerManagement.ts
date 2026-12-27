@@ -143,6 +143,15 @@ export type ComputerAddon = {
   enabled: boolean;
   state: string;
 };
+/** For `keybindings.rules` both sides are the number of shortcuts only that side has. */
+export type SettingsDifference = { key: string; shared: unknown; local: unknown };
+/** State and reason stay open strings, so a newer host can add values this app doesn't know. */
+export type SharedSettingsState = {
+  state: string;
+  reason?: string;
+  pending?: number;
+  differences?: SettingsDifference[];
+};
 type Install = Omit<ProviderInstallState, "canRemove" | "executablePath" | "source">;
 type Methods = {
   listProviders: [{ refresh?: boolean }, ManagedProvider[]];
@@ -211,6 +220,8 @@ type Methods = {
   "dictation.remove": [Prefer, true];
   "addons.list": [undefined, ComputerAddon[]];
   "addons.set": [{ name: string; enabled: boolean }, ComputerAddon[]];
+  "settingsSync.state": [undefined, SharedSettingsState];
+  "settingsSync.set": [{ on: boolean; use?: "shared" | "local" }, SharedSettingsState];
   "dictation.setKey": [{ provider: CloudSpeechProvider; key: string | null }, true];
 };
 type Method = keyof Methods;
