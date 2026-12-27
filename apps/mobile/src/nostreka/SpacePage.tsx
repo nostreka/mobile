@@ -31,6 +31,7 @@ import { useNowMinuteMs } from "../lib/clock";
 import { spaceFieldDraftKey } from "../state/new-task-draft-key";
 import { useThreadListOnScreen } from "../state/threads";
 import { updateComposerDraftSettings, useComposerDraft } from "../state/use-composer-drafts";
+import { DeliveryGrants } from "./DeliveryGrants";
 import { useLandscapeColors } from "./Landscape";
 import { sendOutgoing } from "./queueAnswers";
 import type { TimelineRow } from "./shell";
@@ -1433,6 +1434,7 @@ function CaretakerSection({
           {gt`Couldn’t confirm the change. This is how it is now.`}
         </Text>
       ) : null}
+      <DeliveryGrants key={spaceId} spaceId={spaceId} />
     </View>
   );
 }
