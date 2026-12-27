@@ -50,6 +50,12 @@ export interface TaskDelivery {
   readonly schedule?: ReleaseSchedule;
 }
 
+/** An answer that an agent offers to its question. */
+export interface TaskOption {
+  readonly label: string;
+  readonly hint?: string;
+}
+
 /** A task as the home's `taskBoard` sends it. The home derives everything here. */
 export interface BoardTask {
   /** Space ID of the project. */
@@ -64,6 +70,8 @@ export interface BoardTask {
   readonly at?: string;
   /** Names the question or the result that waits for the person. An older home sends none. */
   readonly asked?: string;
+  /** Answers to a decision, the recommended one first. An older home sends none. */
+  readonly options?: readonly TaskOption[];
   /** Comes only with the details of one task, not with a board. */
   readonly body?: string;
   readonly priority?: TaskPriority | null;
@@ -242,6 +250,19 @@ export const matchesFilters = (task: BoardTask, filters: TaskFilters, now: numbe
   (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
   (filters.involve === undefined ||
     (filters.involve === "deep" ? task.deep === true : involvementOf(task) === filters.involve));
+
+/** The boards of several Spaces as one. A Space that could not be read makes it partial. */
+export const joinBoards = (boards: ReadonlyArray<TaskBoard | undefined>): TaskBoard | undefined => {
+  const read = boards.filter((board) => board !== undefined);
+  return read.length || !boards.length
+    ? {
+        projects: read.flatMap(({ projects }) => projects),
+        tasks: read.flatMap(({ tasks }) => tasks),
+        partial: read.length < boards.length || read.some(({ partial }) => partial),
+        canCreate: read.some(({ canCreate }) => canCreate),
+      }
+    : undefined;
+};
 
 const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
 

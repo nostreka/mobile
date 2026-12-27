@@ -8,7 +8,7 @@ import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
-import { OptionMark } from "./QuestionForm";
+import { OptionMark } from "./QuickAnswer";
 import {
   changesFor,
   commonSettings,

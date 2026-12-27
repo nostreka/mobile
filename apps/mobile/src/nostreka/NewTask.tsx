@@ -12,6 +12,7 @@ import type { TaskBoard, TaskPriority } from "./taskBoard";
 import { MenuRow, usePriorityLabel } from "./TaskSettings";
 import { isTetRejection, nostrekaTetClient as tet } from "./tetClient";
 import { Field } from "./TetReminderEditor";
+import { writeSpace } from "./useTaskBoard";
 
 interface NewTaskDraft {
   readonly title: string;
@@ -76,7 +77,10 @@ export function NewTask({
     setBusy(true);
     setProblem(null);
     const added = await tet
-      .call<{ project: string; ref: string }>("createTask", spaceId, { ...task, once })
+      .call<{ project: string; ref: string }>("createTask", writeSpace(spaceId, project.id), {
+        ...task,
+        once,
+      })
       .catch((error: unknown) => (isTetRejection(error) ? "refused" : "unconfirmed"));
     setBusy(false);
     if (typeof added === "string") {

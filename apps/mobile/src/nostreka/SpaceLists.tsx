@@ -232,6 +232,35 @@ export const noteItem = (key: string, children: ReactNode): PageItem => ({
   ),
 });
 
+/** How much waits for the person. */
+export function WaitingBadge({ count }: { count: number }) {
+  const colors = useLandscapeColors();
+  return (
+    <View
+      style={{
+        minWidth: 20,
+        alignItems: "center",
+        paddingHorizontal: 6,
+        paddingVertical: 1,
+        borderRadius: 11,
+        backgroundColor: colors.night ? "#533b42" : "#ffe4c5",
+      }}
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={{
+          color: colors.question,
+          fontSize: 13,
+          fontWeight: "600",
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {count}
+      </Text>
+    </View>
+  );
+}
+
 export function Muted({ children }: { children: ReactNode }) {
   const colors = useLandscapeColors();
   return <Text style={{ color: colors.muted, lineHeight: 20 }}>{children}</Text>;

@@ -181,8 +181,11 @@ export function ThreadPageRequests({
   isPrivate,
   titled,
   hasOwn,
+  flush = false,
 }: {
   thread: EnvironmentThreadShell;
+  /** Starts at the edge, where no row of a list stands above. */
+  flush?: boolean;
   /** Whether the thread itself asks for a page. Its shell names only the newest request. */
   hasOwn?: boolean | undefined;
   /** The request that the row above already says in its title. */
@@ -194,10 +197,15 @@ export function ThreadPageRequests({
   return (
     <>
       {(hasOwn ?? thread.pendingUserInputUserOnly) ? (
-        <OwnPageRequests threadRef={ref} titled={titled} saved={thread.modelSelection} />
+        <OwnPageRequests
+          threadRef={ref}
+          titled={titled}
+          saved={thread.modelSelection}
+          flush={flush}
+        />
       ) : null}
       {thread.pendingSubagentRequest === "user_input" ? (
-        <SubagentPageRequests threadRef={ref} isPrivate={isPrivate} />
+        <SubagentPageRequests threadRef={ref} isPrivate={isPrivate} flush={flush} />
       ) : null}
     </>
   );
@@ -207,10 +215,12 @@ function OwnPageRequests({
   threadRef,
   titled,
   saved,
+  flush,
 }: {
   threadRef: ScopedThreadRef;
   titled: string | undefined;
   saved: ModelSelection;
+  flush: boolean;
 }) {
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   return pending?.userInputs.map(({ page, ...request }) =>
@@ -220,6 +230,7 @@ function OwnPageRequests({
         entry={{ thread: threadRef, request, page }}
         titled={request.requestId === titled}
         saved={saved}
+        flush={flush}
       />
     ) : null,
   );
@@ -228,13 +239,19 @@ function OwnPageRequests({
 function SubagentPageRequests({
   threadRef,
   isPrivate,
+  flush,
 }: {
   threadRef: ScopedThreadRef;
   isPrivate: (environmentId: string, threadId: string) => boolean;
+  flush: boolean;
 }) {
   return useAtomValue(childThreadPageRequestsAtom(threadRef)).map(({ thread, request }) =>
     isPrivate(thread.environmentId, thread.threadId) ? null : (
-      <ListedPageRequest key={request.requestId} entry={{ thread, request, page: request.page }} />
+      <ListedPageRequest
+        key={request.requestId}
+        entry={{ thread, request, page: request.page }}
+        flush={flush}
+      />
     ),
   );
 }
@@ -243,8 +260,10 @@ function ListedPageRequest({
   entry: { thread, request, page },
   titled = false,
   saved,
+  flush,
 }: {
   titled?: boolean;
+  flush: boolean;
   saved?: ModelSelection;
   entry: Pick<ChildThreadPageRequest, "thread"> &
     Pick<ChildThreadPageRequest["request"], "page"> & { request: ThreadPendingUserInput };
@@ -255,7 +274,9 @@ function ListedPageRequest({
   const { confirm, sending, error } = usePageAnswer(thread, request, saved);
   return (
     // The agent's own words wait for the page, a list names only the site and what is needed. The text lines up with the thread's title above.
-    <View style={{ gap: 6, paddingLeft: 72, paddingRight: 14, paddingBottom: 12 }}>
+    <View
+      style={[{ gap: 6 }, flush ? null : { paddingLeft: 72, paddingRight: 14, paddingBottom: 12 }]}
+    >
       {titled ? null : (
         <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>
           {pageNeedLabel(needOf(page), m)}

@@ -30,7 +30,7 @@ import { SpacePage } from "./SpacePage";
 import { boardTaskOf, commonSettings, isClosed, stageOf, type BoardTask } from "./taskBoard";
 import { TaskPreferences, TaskSwitches } from "./TaskSettings";
 import { STAGES, StageMark, TaskState } from "./TaskState";
-import type { ProjectTask, ProjectTasks } from "./spaceActivity";
+import { ALL_SPACES, type ProjectTask, type ProjectTasks } from "./spaceActivity";
 import { Heading, LoadFailed, Row, TetFrame, TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from "./tetClient";
 import { linkedTasks, taskCanShowThread } from "./taskLinks";
@@ -253,7 +253,8 @@ export function TetProjectScreen({
     );
   }
   // A Space of its own, without tasks, has the page that shows what goes on in it.
-  if (space && isSpace(space) && !space.kataProject) return <SpacePage spaceId={spaceId} />;
+  if (spaceId === ALL_SPACES || (space && isSpace(space) && !space.kataProject))
+    return <SpacePage spaceId={spaceId} />;
   return <ProjectPage spaceId={spaceId} />;
 }
 

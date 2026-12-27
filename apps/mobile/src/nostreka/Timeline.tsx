@@ -74,7 +74,11 @@ import * as Haptics from "expo-haptics";
 import { Dock } from "./Dock";
 import { ThreadSelectionBar } from "./ThreadSelectionBar";
 import { ThreadResults } from "./ThreadResults";
-import { ThreadRow, type ThreadRowContext } from "./ThreadRow";
+import type { ThreadRowContext } from "./ThreadRow";
+import { ALL_SPACES } from "./spaceActivity";
+import { WaitingBadge } from "./SpaceLists";
+import { ListedThread } from "./SpaceThread";
+import { useWaiting } from "./useWaiting";
 import { ThreadSwipeList } from "./ThreadSwipe";
 import { useDraftedThreads } from "./threadDrafts";
 import { Menu } from "../components/ui/Menu";
@@ -124,6 +128,24 @@ function TetButton({ onPress }: { onPress: () => void }) {
 const FILTER_MAX_SCALE = 1.25;
 // The title's line must fit the landscape's fixed height.
 const TITLE_MAX_SCALE = 2;
+
+/** The page of every Space, with the number that waits there for the person. */
+function SpacesButton({ visible, onPress }: { visible: boolean; onPress: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const count = [...useWaiting(visible).counts.values()].reduce((sum, one) => sum + one, 0);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count ? gt`Spaces, waiting for you: ${{ count }}` : gt`Spaces`}
+      onPress={onPress}
+      style={[styles.spaces, { backgroundColor: colors.night ? "#233153ee" : "#e2ebfce8" }]}
+    >
+      <SymbolView name="square.grid.2x2" size={17} tintColor={colors.text} />
+      {count ? <WaitingBadge count={count} /> : null}
+    </Pressable>
+  );
+}
 
 function SpaceLink({
   icon,
@@ -402,11 +424,13 @@ export function Timeline({
       id: "open",
       title: gt`Open a Space`,
       icon: "square.grid.2x2",
-      items: spaces.map((space) => ({
-        id: `open:${space.id}`,
-        title: space.name ?? space.id,
-        onPress: () => openSpace(space.id),
-      })),
+      items: [{ id: ALL_SPACES, name: gt({ context: "every Space at once" })`All` }, ...spaces].map(
+        (space) => ({
+          id: `open:${space.id}`,
+          title: space.name ?? space.id,
+          onPress: () => openSpace(space.id),
+        }),
+      ),
     },
     {
       id: "files",
@@ -494,6 +518,16 @@ export function Timeline({
           }
           action={
             <View style={{ flexDirection: "row", gap: 8 }}>
+              {spaces.length ? (
+                <SpacesButton
+                  visible={visible}
+                  onPress={() =>
+                    openSpace(
+                      spaces.length > 1 || archivedSpaces.length ? ALL_SPACES : spaces[0]!.id,
+                    )
+                  }
+                />
+              ) : null}
               {spaces.length > 1 || archivedSpaces.length ? (
                 <Menu
                   accessible
@@ -844,8 +878,9 @@ export function Timeline({
                           />
                         </View>
                       ) : null}
-                      <ThreadRow
+                      <ListedThread
                         {...rowContext}
+                        visible={visible}
                         row={item}
                         time={formatTime(item.date, time)}
                         first={first}

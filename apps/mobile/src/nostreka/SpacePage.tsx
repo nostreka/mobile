@@ -1,17 +1,23 @@
-import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import {
+  useFocusEffect,
+  useIsFocused,
+  useNavigation,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
-import { part, plural, useGT } from "gt-react-native";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { Keyboard, Pressable, ScrollView, Text, View } from "react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
+import { useCallback, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
+import { Keyboard, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { brandHeading } from "../components/brandAssets";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { Sheet } from "../components/ui/Sheet";
 import { Toast } from "../components/ui/Toast";
-import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
 import * as Dialog from "../components/ui/Dialog";
 import { useFormattingLocale } from "../i18n/formattingLocale";
@@ -19,13 +25,13 @@ import { useHardwareBack } from "../lib/backHandler";
 import { PullList, ReleaseList, useReleaseSummary } from "./SpaceDelivery";
 import { IconMenu, SpaceFileList } from "./SpaceFiles";
 import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
-import { displaySpaceName } from "../i18n/spaceName";
+import { displaySpaceName, labeledSpaceName } from "../i18n/spaceName";
 import { useAppForeground } from "../lib/appState";
 import { useNowMinuteMs } from "../lib/clock";
-import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
-import { useLaunchingThreads } from "../state/use-pending-new-tasks";
+import { useThreadListOnScreen } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
-import { timeline, visibleHostThreads, type TimelineRow } from "./shell";
+import { sendOutgoing } from "./queueAnswers";
+import type { TimelineRow } from "./shell";
 import { StartThreadField } from "./StartThreadField";
 import {
   MoreRow,
@@ -37,12 +43,20 @@ import {
   SectionHeading,
   useOpenCount,
   useTaskList,
+  WaitingBadge,
   type PageItem,
 } from "./SpaceLists";
-import { spaceThreads, splitProjects, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
+import {
+  ALL_SPACES,
+  boardSpaces,
+  spaceThreads,
+  splitProjects,
+  type SpaceDocuments,
+  type SpaceTasks,
+} from "./spaceActivity";
 import { SpaceQueue, type QueueNotice } from "./SpaceQueue";
 import { decisionsOutsideBoard } from "./spaceQueue";
-import { AskingThread, SpaceThread } from "./SpaceThread";
+import { SpaceThread } from "./SpaceThread";
 import { START_VIEW, TaskBoardView } from "./TaskBoard";
 import {
   isClosed,
@@ -52,15 +66,13 @@ import {
   type TaskStage,
   type TaskView,
 } from "./taskBoard";
-import { StageMark } from "./TaskState";
+import { StageMark, STAGES } from "./TaskState";
 import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
 import { Toggle } from "./TetReminderEditor";
-import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
+import { useOpenWaiting } from "./TetWaiting";
 import {
   isTetCallError,
-  isTetContactThreadIn,
   nostrekaTetClient as tet,
-  tetWaiting,
   type CaretakerChange,
   type CaretakerMode,
   type TetSpace,
@@ -71,8 +83,9 @@ import { useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
-import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
+import { useReading, useThreadSpaces } from "./useReading";
 import { useCaretaker, useCaretakerState, useTaskBoard, useTaskCount } from "./useTaskBoard";
+import { useWaiting } from "./useWaiting";
 
 /** A home from before these two reads refuses the methods themselves. */
 const isUnknownMethod = (error: unknown) => isTetCallError(error) && error.status === 403;
@@ -93,15 +106,15 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const visible = useAppForeground() && focused;
   const open = useOpenFromPage();
   const waiting = useOpenWaiting(open);
-  const { catalog, contact, grant, caretakerThreads } = useSyncExternalStore(
-    tet.subscribe,
-    tet.getSnapshot,
-  );
+  const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const { spaces, archivedSpaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } =
     useThreadSpaces();
+  const all = spaceId === ALL_SPACES;
   const space = findSpace(spaceId);
   const name = displaySpaceName(space, gt);
-  const projects = projectsOf(spaceId);
+  const projects = all
+    ? boardSpaces(catalog, spaceId).flatMap((id) => projectsOf(id))
+    : projectsOf(spaceId);
 
   useThreadListOnScreen(focused);
   const now = useNowMinuteMs(visible);
@@ -123,36 +136,20 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     now,
     selection: IDLE_THREAD_SELECTION,
   };
-  const isCaretaker = (environmentId: string, threadId: string) =>
-    isTetContactThreadIn(caretakerThreads, environmentId, threadId);
-  const hidden = useHiddenTetThreads();
-  const spaceHidden =
-    hidden === null ? null : hidden.filter((ref) => !isCaretaker(ref.environmentId, ref.threadId));
-  const threads = visibleHostThreads(
-    useLaunchingThreads(useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible)),
-    spaceHidden,
-    state,
-  ).filter((thread) => {
-    // Without one, the thread has left for a Space the home has yet to name.
-    const at = spaceOf(thread.environmentId, thread.id);
-    return at && owningSpaceOf(at.id) === spaceId;
-  });
-  const list = timeline(
-    threads,
-    "all",
-    shownState,
-    isPrivate,
-    tetWaiting({ catalog, contact, grant }, now).filter(
-      (item) => owningSpaceOf(item.spaceId) === spaceId,
-    ),
-  );
-  const { asking, working, finished } = spaceThreads(list.rows, isCaretaker);
-  const questions = list.waiting.filter((item) => item.kind !== "decision");
-  const decisions = list.waiting.filter((item) => item.kind === "decision");
-  const yours = asking.length + list.waiting.length + finished.length;
+  const waitingFor = useWaiting(visible);
+  const isHere = (id: string) => all || owningSpaceOf(id) === spaceId;
+  const rows = waitingFor.rows.filter((row) => isHere(waitingFor.spaceOfRow(row)));
+  const { working, finished } = spaceThreads(rows, waitingFor.isCaretaker);
+  const asking = waitingFor.asking.filter((row) => isHere(waitingFor.spaceOfRow(row)));
+  const others = waitingFor.others.filter((item) => isHere(item.spaceId));
+  const decisions = others.filter((item) => item.kind === "decision");
+  useFocusEffect(useCallback(() => sendOutgoing, []));
 
   // A change in the catalog reads the lists again. It misses tasks without a thread, so time does too.
-  const inside = new Set([spaceId, ...projects.map((project) => project.id)]);
+  const inside = new Set([
+    ...(all ? spaces.map(({ id }) => id) : [spaceId]),
+    ...projects.map((project) => project.id),
+  ]);
   const revision = JSON.stringify([
     now,
     [...inside],
@@ -169,22 +166,24 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   } = useTaskBoard(spaceId, hasBoard);
   const readTasks = useCallback(
     async (signal: AbortSignal) =>
-      hasBoard ? null : tet.call<SpaceTasks>("spaceTasks", spaceId, {}, signal),
-    [spaceId, hasBoard],
+      hasBoard || all ? null : tet.call<SpaceTasks>("spaceTasks", spaceId, {}, signal),
+    [spaceId, hasBoard, all],
   );
+  const documentSpaces = all ? spaces.map(({ id }) => id).join("\n") : spaceId;
   const readDocuments = useCallback(
-    (signal: AbortSignal) => tet.call<SpaceDocuments>("spaceDocuments", spaceId, {}, signal),
-    [spaceId],
+    (signal: AbortSignal) => readSpaceDocuments(documentSpaces.split("\n"), signal),
+    [documentSpaces],
   );
   const tasks = useTetRead(readTasks, true, revision);
   const documents = useTetRead(readDocuments, true, revision);
-  const canCare =
+  const canCareFor = (entry: TetSpace | undefined) =>
     catalog?.caretaker === true &&
-    projects.length > 0 &&
-    space !== undefined &&
+    entry !== undefined &&
+    projectsOf(entry.id).length > 0 &&
     // Work goes on in an archived Space, but nothing starts there by itself.
-    !space.archived &&
-    !space.kataProject;
+    !entry.archived &&
+    !entry.kataProject;
+  const canCare = canCareFor(space);
   const caretaker = useCaretaker(spaceId, canCare, revision);
   // An answer can still name a project that has been archived or has left the Space since.
   const taskProjects = tasks.last?.projects.filter((project) => inside.has(project.id));
@@ -206,7 +205,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   ) : null;
   const taskList = useTaskList({
     projects: taskProjects ?? null,
-    loading: projects.length > 0 && !hasBoard && status === null,
+    loading: !all && projects.length > 0 && !hasBoard && status === null,
     incomplete:
       tasks.last?.partial === true ||
       // The board has what is cut here.
@@ -229,26 +228,13 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     kind: "heading",
     render: () => <SectionHeading title={title} count={count?.toString()} />,
   });
-  const waitingRow = (item: TetWaitingItem, detail?: string): PageItem => ({
-    key: item.id,
-    kind: "waiting",
-    render: () => (
-      <TetWaitingRow
-        item={item}
-        space={undefined}
-        detail={detail}
-        onOpen={() => waiting.open(item)}
-      />
-    ),
-  });
   const decisionLine = (item: TetWaitingItem) => {
     const source = findSpace(item.spaceId);
     const project = source?.name;
-    if (item.masked || !project) return undefined;
-    const line =
-      item.kind === "decision" && item.accept
-        ? gt`A task in the project ${{ project }} is ready for you to try.`
-        : gt`A task in the project ${{ project }} is waiting for your decision.`;
+    if (item.kind !== "decision" || item.masked || !project) return undefined;
+    const line = item.accept
+      ? gt`A task in the project ${{ project }} is ready for you to try.`
+      : gt`A task in the project ${{ project }} is waiting for your decision.`;
     return source.archived && !space?.archived ? `${gt`Archived.`} ${line}` : line;
   };
   const recent =
@@ -301,6 +287,15 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const [chosenTab, setTab] = useState<SpaceTab>("start");
   const tab = hasBoard || chosenTab === "files" ? chosenTab : "start";
   const [taskView, setTaskView] = useState<TaskView>(START_VIEW);
+  const [careFor, setCareFor] = useState<string | null>(null);
+  const goToSpace = (id: string) => {
+    if (id === spaceId) return;
+    Keyboard.dismiss();
+    // The other Space has other projects.
+    setTaskView((view) => ({ ...view, filters: { ...view.filters, project: undefined } }));
+    setShowQuiet(false);
+    navigation.setParams({ spaceId: id });
+  };
   const openTasksAt = (view: Partial<TaskView>) => {
     setTaskView({ ...START_VIEW, ...view });
     setTab("tasks");
@@ -322,36 +317,21 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const today = { closedToday: true } as const;
   const closedToday = board?.tasks.filter((task) => matchesFilters(task, today, now)).length ?? 0;
 
-  const askingItems = asking.map((row) =>
-    threadItem(row, () => (
-      <AskingThread
-        row={row}
-        time={rowTime(row)}
-        context={context}
-        visible={visible}
-        isPrivate={isPrivate}
-        onOpen={openThread}
-      />
-    )),
-  );
-  const questionItems = questions.map((item) => waitingRow(item));
-  const remaining = decisionsOutsideBoard(decisions, hasBoard ? board : undefined);
+  const loadingBoard = hasBoard && !board && boardError === undefined && grant === "online";
+  const spaceNameOf = (row: TimelineRow) =>
+    all ? displaySpaceName(findSpace(waitingFor.spaceOfRow(row)), gt) : undefined;
   const incomplete =
     (hasBoard && board?.partial) ||
     (grant === "online" && catalog?.decisionsPartial && projects.length > 0);
-  const decisionItems = [
-    ...remaining.map((item) => waitingRow(item, decisionLine(item))),
-    ...(incomplete
-      ? [noteItem("decisions/incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
-      : []),
-  ];
-  const finishedItems = finished.map((row) =>
+  const listed = all ? finished.filter((row) => row.new) : finished;
+  const finishedItems = listed.map((row) =>
     threadItem(row, () => (
       <SpaceThread
         row={row}
         time={rowTime(row)}
         context={context}
         visible={visible}
+        space={spaceNameOf(row)}
         onSettle={() => void context.actions.settleThread(row.thread)}
         onOpen={openThread}
       />
@@ -366,11 +346,45 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
           time={rowTime(row)}
           context={context}
           visible={visible}
+          space={spaceNameOf(row)}
           onOpen={openThread}
         />
       )),
     ),
   ];
+  const spaceItems: PageItem[] = all
+    ? [
+        {
+          key: "spaces",
+          kind: "heading",
+          render: () => <SpaceLinesHeading withTasks={hasBoard} />,
+        },
+        ...spaces.map((entry) => ({
+          key: `space/${entry.id}`,
+          kind: "space",
+          render: () => (
+            <SpaceLine
+              spaceId={entry.id}
+              name={displaySpaceName(entry, gt) ?? entry.id}
+              canCare={canCareFor(entry)}
+              revision={revision}
+              working={working.filter((row) => waitingFor.spaceOfRow(row) === entry.id).length}
+              tasks={
+                hasBoard
+                  ? openTasks.filter((task) => owningSpaceOf(task.project) === entry.id)
+                  : undefined
+              }
+              onOpen={() => goToSpace(entry.id)}
+              onCare={() => setCareFor(entry.id)}
+              onStage={(stage) => {
+                goToSpace(entry.id);
+                openTasksAt({ filters: { stage } });
+              }}
+            />
+          ),
+        })),
+      ]
+    : [];
   const stageRow = (stage: TaskStage, title: string): PageItem => ({
     key: `caretaker/${stage}`,
     kind: "row",
@@ -442,7 +456,11 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       render: () => (
         <PageRow
           title={document.name}
-          subtitle={document.spaceId === spaceId ? undefined : findSpace(document.spaceId)?.name}
+          subtitle={
+            document.spaceId === spaceId
+              ? undefined
+              : displaySpaceName(findSpace(document.spaceId), gt)
+          }
           onPress={() => navigation.navigate("TetDocument", document)}
         />
       ),
@@ -482,63 +500,49 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       : []),
     ...(showQuiet ? held.quiet.map(projectItem) : []),
   ];
-  const items: PageItem[] = hasBoard
-    ? [
-        ...statusItems,
-        ...(remaining.length
-          ? [heading("yours", board ? gt`From other projects` : gt`Your turn`, remaining.length)]
-          : []),
-        ...decisionItems,
-        ...(asking.length || questions.length
-          ? [heading("asking", gt`Waiting for your answer`, asking.length + questions.length)]
-          : []),
-        ...askingItems,
-        ...questionItems,
-        ...caretakerItems,
-        ...releaseItems,
-        ...(board
-          ? [
-              {
-                key: "tasks",
-                kind: "heading",
-                render: () => (
-                  <SectionHeading
-                    title={gt`Tasks`}
-                    action={{ label: formatOpen(openTasks.length), onPress: () => openTasksAt({}) }}
-                  />
-                ),
-              },
-              {
-                key: "tasks/stages",
-                kind: "stages",
-                render: () => (
-                  <StageCounts
-                    tasks={openTasks}
-                    onOpen={(stage) => openTasksAt({ filters: { stage } })}
-                  />
-                ),
-              },
-            ]
-          : []),
-        ...workingItems,
-        ...(finished.length ? [heading("finished", gt`Finished threads`, finished.length)] : []),
-        ...finishedItems,
-        ...projectItems,
-        ...documentItems,
-      ]
-    : [
-        ...(yours ? [heading("yours", gt`Your turn`, yours)] : []),
-        ...askingItems,
-        ...questionItems,
-        ...decisionItems,
-        ...finishedItems,
-        ...workingItems,
-        ...caretakerItems,
-        ...taskList,
-        ...statusItems,
-        ...documentItems,
-        ...projectItems,
-      ];
+  const taskItems: PageItem[] = !hasBoard
+    ? taskList
+    : board && !all
+      ? [
+          {
+            key: "tasks",
+            kind: "heading",
+            render: () => (
+              <SectionHeading
+                title={gt`Tasks`}
+                action={{ label: formatOpen(openTasks.length), onPress: () => openTasksAt({}) }}
+              />
+            ),
+          },
+          {
+            key: "tasks/stages",
+            kind: "stages",
+            render: () => (
+              <StageCounts
+                tasks={openTasks}
+                onOpen={(stage) => openTasksAt({ filters: { stage } })}
+              />
+            ),
+          },
+        ]
+      : [];
+  const items: PageItem[] = [
+    ...statusItems,
+    ...(incomplete
+      ? [noteItem("decisions/incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
+      : []),
+    ...workingItems,
+    ...(listed.length
+      ? [heading("finished", all ? gt`Finished, not read yet` : gt`Open threads`, listed.length)]
+      : []),
+    ...finishedItems,
+    ...spaceItems,
+    ...caretakerItems,
+    ...releaseItems,
+    ...taskItems,
+    ...documentItems,
+    ...(all ? [] : projectItems),
+  ];
   const canDeleteSpace =
     grant === "online" && space !== undefined && space.id !== "personal" && !space.kataProject;
 
@@ -671,6 +675,19 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   return (
     <TetFrame
       title={name ?? gt`Spaces`}
+      heading={
+        spaces.length > 1 || all ? (
+          <SpaceSwitch
+            spaces={[
+              ...spaces,
+              ...archivedSpaces.filter(({ id }) => id === spaceId || waitingFor.counts.has(id)),
+            ]}
+            counts={waitingFor.counts}
+            selected={spaceId}
+            onSelect={goToSpace}
+          />
+        ) : undefined
+      }
       onBack={leavesTab ? () => setTab("start") : undefined}
       avoidKeyboard={tab !== "start"}
       action={
@@ -694,11 +711,28 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       ) : tab === "releases" ? (
         <ReleaseList spaceId={spaceId} {...boardPart} />
       ) : tab === "files" ? (
-        <SpaceFileList embedded spaceId={spaceId} />
+        all ? (
+          <PageList
+            items={spaces.map((entry) => ({
+              key: entry.id,
+              kind: "row",
+              render: () => (
+                <PageRow
+                  title={displaySpaceName(entry, gt) ?? entry.id}
+                  onPress={() => navigation.navigate("SpaceFiles", { spaceId: entry.id })}
+                />
+              ),
+            }))}
+          />
+        ) : (
+          <SpaceFileList key={spaceId} embedded spaceId={spaceId} />
+        )
       ) : (
         <ThreadSwipeList visible={visible} bottom={bottom + 8}>
           {(scrollHandlers) => (
             <PageList
+              // Another Space starts at its top.
+              key={spaceId}
               writes
               items={items}
               extraData={context}
@@ -707,21 +741,41 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
                 <View style={{ paddingHorizontal: 12, gap: 8 }}>
                   {space?.archived ? <Muted>{gt`Archived.`}</Muted> : null}
                   {catalog ? (
-                    <StartThreadField
-                      home={catalog.homeEnvironmentId}
-                      spaceId={spaceId}
-                      spaceName={name}
-                      hasProjects={projects.length > 0}
-                    />
+                    all ? (
+                      <StartInSpace home={catalog.homeEnvironmentId} spaces={spaces} />
+                    ) : (
+                      <StartThreadField
+                        home={catalog.homeEnvironmentId}
+                        spaceId={spaceId}
+                        statusQuestion={
+                          projects.length > 0 && name?.trim()
+                            ? gt`How do things stand in the Space ${{ name: name.trim() }}?`
+                            : null
+                        }
+                      />
+                    )
                   ) : null}
-                  {board ? (
-                    <SpaceQueue
-                      spaceId={spaceId}
-                      board={board}
-                      rowTime={rowTime}
-                      onNotice={showNotice}
-                    />
-                  ) : null}
+                  <SpaceQueue
+                    spaceId={spaceId}
+                    asking={asking}
+                    others={[
+                      ...others.filter((item) => item.kind !== "decision"),
+                      // Until the board is here, nobody knows which of these it holds.
+                      ...(loadingBoard
+                        ? []
+                        : decisionsOutsideBoard(decisions, hasBoard ? board : undefined)),
+                    ]}
+                    board={board}
+                    loading={loadingBoard && decisions.length > 0}
+                    rowTime={rowTime}
+                    context={context}
+                    visible={visible}
+                    isPrivate={isPrivate}
+                    detailOf={decisionLine}
+                    onOpenThread={openThread}
+                    onOpenOther={waiting.open}
+                    onNotice={showNotice}
+                  />
                 </View>
               }
             />
@@ -753,7 +807,348 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
         </View>
       ) : null}
       {waiting.sheet}
+      {careFor ? (
+        <CaretakerSheet
+          spaceId={careFor}
+          name={displaySpaceName(findSpace(careFor), gt) ?? careFor}
+          onClose={() => setCareFor(null)}
+        />
+      ) : null}
     </TetFrame>
+  );
+}
+
+/** The newest documents of the Spaces. One that cannot be read makes the list partial. */
+async function readSpaceDocuments(
+  ids: readonly string[],
+  signal: AbortSignal,
+): Promise<SpaceDocuments> {
+  const results = await Promise.allSettled(
+    ids.map((id) => tet.call<SpaceDocuments>("spaceDocuments", id, {}, signal)),
+  );
+  const read = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  const [first] = results;
+  if (!read.length && first?.status === "rejected") throw first.reason;
+  return {
+    documents: read
+      .flatMap(({ documents }) => documents)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    partial: read.length < results.length || read.some(({ partial }) => partial),
+  };
+}
+
+/** Every Space at once, then each, with the number that waits there. */
+function SpaceSwitch({
+  spaces,
+  counts,
+  selected,
+  onSelect,
+}: {
+  spaces: readonly TetSpace[];
+  counts: ReadonlyMap<string, number>;
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  const choices = [
+    { id: ALL_SPACES, name: gt({ context: "every Space at once" })`All`, count: total },
+    ...spaces.map((space) => ({
+      id: space.id,
+      name: labeledSpaceName(space, gt) ?? space.id,
+      count: counts.get(space.id) ?? 0,
+    })),
+  ];
+  return (
+    <ScrollView
+      ref={scroll}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ flex: 1 }}
+      contentContainerStyle={{ paddingRight: 12 }}
+    >
+      {choices.map(({ id, name, count }) => {
+        const on = id === selected;
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={count ? gt`${{ name }}, waiting for you: ${{ count }}` : name}
+            onPress={() => onSelect(id)}
+            {...(on
+              ? {
+                  // A page opened on a Space far to the right still shows which one it is.
+                  onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+                    scroll.current?.scrollTo({ x: Math.max(0, layout.x - 48), animated: false }),
+                }
+              : {})}
+            style={{
+              minHeight: 44,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              paddingHorizontal: 8,
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                brandHeading,
+                {
+                  maxWidth: 220,
+                  color: on ? colors.accent : colors.text,
+                  fontSize: 16.25,
+                  letterSpacing: -0.52,
+                },
+              ]}
+            >
+              {name}
+            </Text>
+            {count ? <WaitingBadge count={count} /> : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Starts a thread from the page of all Spaces, where the person says which one it belongs to. */
+function StartInSpace({ home, spaces }: { home: string; spaces: readonly TetSpace[] }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [chosen, setChosen] = useState("personal");
+  const space = spaces.find(({ id }) => id === chosen);
+  const name = displaySpaceName(space, gt) ?? gt`Personal`;
+  const choices: AppBarMenuItem[] = spaces.map((entry) => ({
+    id: entry.id,
+    title: displaySpaceName(entry, gt) ?? entry.id,
+    selected: entry.id === chosen,
+    onPress: () => setChosen(entry.id),
+  }));
+  return (
+    <StartThreadField
+      home={home}
+      field={ALL_SPACES}
+      spaceId={space?.id ?? "personal"}
+      statusQuestion={gt`How do things stand in all my Spaces?`}
+    >
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={gt`Space for the new thread, ${{ name }}`}
+        actions={menuActionsFromAppBarItems(choices)}
+        onPressAction={({ nativeEvent }) =>
+          findAppBarMenuItem(choices, nativeEvent.event)?.onPress()
+        }
+      >
+        <View style={{ height: 48, flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Text
+            numberOfLines={1}
+            style={{ maxWidth: 110, color: colors.muted, fontSize: 14, fontWeight: "500" }}
+          >
+            {name}
+          </Text>
+          <SymbolView name="chevron.down" size={11} tintColor={colors.muted} />
+        </View>
+      </Menu>
+    </StartThreadField>
+  );
+}
+
+const LINE_STAGES = ["working", "waiting", "check"] as const;
+const LINE_CELL = 58;
+
+function SpaceLinesHeading({ withTasks }: { withTasks: boolean }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const labels = {
+    working: gt({ context: "tasks an agent works on" })`In progress`,
+    waiting: gt({ context: "tasks that wait for a result" })`Pending`,
+    check: gt({ context: "task stage" })`To verify`,
+  };
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", paddingRight: 8 }}>
+      <View style={{ flex: 1 }}>
+        <SectionHeading title={gt`Spaces`} />
+      </View>
+      {withTasks
+        ? LINE_STAGES.map((stage) => (
+            <Text
+              key={stage}
+              // Each number says this itself.
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              style={{
+                width: LINE_CELL,
+                paddingBottom: 8,
+                textAlign: "center",
+                color: colors.muted,
+                fontSize: 11,
+                lineHeight: 13,
+              }}
+            >
+              {labels[stage]}
+            </Text>
+          ))
+        : null}
+    </View>
+  );
+}
+
+/** One Space on the page of all of them: who works there and how many tasks stand where. */
+function SpaceLine({
+  spaceId,
+  name,
+  canCare,
+  revision,
+  working,
+  tasks,
+  onOpen,
+  onCare,
+  onStage,
+}: {
+  spaceId: string;
+  name: string;
+  canCare: boolean;
+  revision: string;
+  working: number;
+  /** Open tasks. Missing for a home without a board. */
+  tasks: readonly BoardTask[] | undefined;
+  onOpen: () => void;
+  onCare: () => void;
+  onStage: (stage: TaskStage) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const colors = useLandscapeColors();
+  const mode = useCaretaker(spaceId, canCare, revision).state?.mode;
+  const care =
+    mode &&
+    {
+      off: gt`Caretaker off`,
+      care: gt`Caretaker looks after`,
+      act: gt`Caretaker gets on with it`,
+    }[mode];
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        marginLeft: 16,
+        paddingRight: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.line,
+      }}
+    >
+      <View style={{ flex: 1, paddingBottom: working ? 9 : 0 }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onOpen}
+          style={{ minHeight: 44, justifyContent: "center" }}
+        >
+          <Text style={{ color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: "600" }}>
+            {name}
+          </Text>
+        </Pressable>
+        {care ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${name}, ${care}`}
+            onPress={onCare}
+            style={{
+              minHeight: 44,
+              marginTop: -8,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+            }}
+          >
+            <Text style={{ flexShrink: 1, color: colors.accent, fontSize: 13, lineHeight: 17 }}>
+              {care}
+            </Text>
+            <SymbolView name="chevron.down" size={10} tintColor={colors.accent} />
+          </Pressable>
+        ) : null}
+        {working ? (
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 17 }}>
+            {gt`${plural(
+              { count: working },
+              {
+                one: part`${{ count: working }} thread at work`,
+                other: part`${{ count: working }} threads at work`,
+              },
+            )}`}
+          </Text>
+        ) : null}
+      </View>
+      {tasks
+        ? LINE_STAGES.map((stage) => {
+            const count = tasks.filter((task) => stageOf(task) === stage).length;
+            return (
+              <Pressable
+                key={stage}
+                accessibilityRole="button"
+                accessibilityLabel={`${name}, ${m(STAGES[stage].label)}, ${count}`}
+                disabled={!count}
+                onPress={() => onStage(stage)}
+                style={{
+                  width: LINE_CELL,
+                  minHeight: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    color: count ? colors.accent : colors.muted,
+                    fontSize: 15,
+                    fontWeight: count ? "600" : "400",
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {count || "–"}
+                </Text>
+              </Pressable>
+            );
+          })
+        : null}
+    </View>
+  );
+}
+
+/** The settings of one caretaker, over the page of all Spaces. */
+function CaretakerSheet({
+  spaceId,
+  name,
+  onClose,
+}: {
+  spaceId: string;
+  name: string;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { saveError, choose } = useCaretaker(spaceId, true);
+  return (
+    <Sheet title={gt`Caretaker · ${{ name }}`} onClose={onClose}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ flex: 1, backgroundColor: colors.paper }}
+        contentContainerStyle={{ paddingBottom: 32 }}
+      >
+        <CaretakerSection
+          spaceId={spaceId}
+          saveError={saveError}
+          onChoose={(change) => void choose(change)}
+        />
+      </ScrollView>
+    </Sheet>
   );
 }
 

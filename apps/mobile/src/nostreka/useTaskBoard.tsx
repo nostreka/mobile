@@ -11,6 +11,8 @@ import { appAtomRegistry } from "../state/atom-registry";
 import {
   boardTaskOf,
   changesFor,
+  isClosed,
+  joinBoards,
   taskKey,
   undoOf,
   withEdits,
@@ -20,10 +22,14 @@ import {
   type TaskEdits,
   type TaskSet,
 } from "./taskBoard";
+import { ALL_SPACES, boardSpaces } from "./spaceActivity";
 import {
+  isTetConflict,
   nostrekaTetClient as tet,
+  owningSpaceId,
   type CaretakerChange,
   type CaretakerState,
+  type TetCatalog,
   type TetTask,
 } from "./tetClient";
 import { useTetRead } from "./TetPage";
@@ -61,16 +67,17 @@ export function useEditedTask(task: BoardTask | undefined, readAt: number) {
 interface BoardRead extends TaskBoard {
   readonly readAt: number;
 }
+interface KeptBoard {
+  readonly home: string | undefined;
+  readonly revision: string;
+  readonly board: BoardRead;
+}
 /** The last read of each Space. A board is large, so going to a task and back must not read it again. */
-const boardsAtom = Atom.make<
-  ReadonlyMap<string, { readonly revision: string; readonly board: BoardRead }>
->(new Map()).pipe(Atom.keepAlive);
+const boardsAtom = Atom.make<ReadonlyMap<string, KeptBoard>>(new Map()).pipe(Atom.keepAlive);
 const REREAD_MS = 5 * 60_000;
 
 /** Changes when the tasks of a Space or a project may have, which is when to read them again. */
-export function useTaskRevision(spaceId: string) {
-  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
-  const now = useNowMinuteMs(useAppForeground());
+function taskRevision(catalog: TetCatalog | null, spaceId: string, now: number) {
   const inside = new Set(
     catalog?.spaces.flatMap(({ id, parentId }) =>
       id === spaceId || parentId === spaceId ? [id] : [],
@@ -85,34 +92,75 @@ export function useTaskRevision(spaceId: string) {
   ]);
 }
 
-/** With `enabled` off it reads nothing, as for a home that has no board. */
-export function useTaskBoard(spaceId: string, enabled = true) {
-  const read = useCallback(
-    async (signal: AbortSignal, revision: string) => {
-      if (!enabled) return null;
-      const kept = appAtomRegistry.get(boardsAtom).get(spaceId);
-      if (kept?.revision === revision) return kept.board;
-      const readAt = Date.now();
-      const answer = await tet.call<TaskBoard>("taskBoard", spaceId, {}, signal);
-      const board = { ...answer, readAt };
-      appAtomRegistry.update(boardsAtom, (boards) =>
-        new Map(boards).set(spaceId, { revision, board }),
-      );
-      return board;
-    },
-    [spaceId, enabled],
+export function useTaskRevision(spaceId: string) {
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  const now = useNowMinuteMs(useAppForeground());
+  return taskRevision(catalog, spaceId, now);
+}
+
+async function readBoard(spaceId: string, revision: string, signal: AbortSignal) {
+  const kept = appAtomRegistry.get(boardsAtom).get(spaceId);
+  if (kept?.revision === revision) return kept.board;
+  const home = tet.getSnapshot().catalog?.homeEnvironmentId;
+  const readAt = Date.now();
+  const answer = await tet.call<TaskBoard>("taskBoard", spaceId, {}, signal);
+  const board = { ...answer, readAt };
+  appAtomRegistry.update(boardsAtom, (boards) =>
+    new Map(boards).set(spaceId, { home, revision, board }),
   );
-  const { last, lastError, status, reload } = useTetRead(read, true, useTaskRevision(spaceId));
+  return board;
+}
+
+/**
+ * The tasks of a Space, or of every Space as one board. With `enabled` off it reads nothing, as for
+ * a home that has no board.
+ */
+export function useTaskBoard(spaceId: string, enabled = true) {
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  const now = useNowMinuteMs(useAppForeground());
+  const ids = boardSpaces(catalog, spaceId);
+  const revision = JSON.stringify(ids.map((id) => [id, taskRevision(catalog, id, now)]));
+  const read = useCallback(
+    async (signal: AbortSignal, revisions: string) => {
+      if (!enabled) return null;
+      const spaces: ReadonlyArray<readonly [string, string]> = JSON.parse(revisions);
+      const results = await Promise.allSettled(
+        spaces.map(([id, own]) => readBoard(id, own, signal)),
+      );
+      const [first] = results;
+      if (first?.status === "rejected" && results.every(({ status }) => status === "rejected"))
+        throw first.reason;
+      const home = tet.getSnapshot().catalog?.homeEnvironmentId;
+      const boards = appAtomRegistry.get(boardsAtom);
+      return {
+        readAt: Date.now(),
+        boards: results.map((result, index) => {
+          if (result.status === "fulfilled") return result.value;
+          // What an earlier read brought is better than a Space that vanishes.
+          const kept = boards.get(spaces[index]![0]);
+          return kept && kept.home === home ? { ...kept.board, partial: true } : undefined;
+        }),
+      };
+    },
+    [enabled],
+  );
+  const { last, lastError, status, reload } = useTetRead(read, true, revision);
   const edits = useAtomValue(taskEditsAtom);
-  const board = last ? { ...last, tasks: withEdits(last.tasks, last.readAt, edits) } : undefined;
+  const joined = last
+    ? joinBoards(
+        last.boards.map(
+          (board) => board && { ...board, tasks: withEdits(board.tasks, board.readAt, edits) },
+        ),
+      )
+    : undefined;
   return {
-    board,
+    board: joined && last ? { ...joined, readAt: last.readAt } : undefined,
     lastError,
     status,
     reload: () => {
       appAtomRegistry.update(
         boardsAtom,
-        (boards) => new Map([...boards].filter(([id]) => id !== spaceId)),
+        (boards) => new Map([...boards].filter(([id]) => !ids.includes(id))),
       );
       reload();
     },
@@ -144,7 +192,10 @@ export async function readTask<T extends Partial<BoardTask> = TetTask>(
   const detail = await tet.call<T>("projectTasks", project, { issue: ref }, signal);
   const task = boardTaskOf(detail, project, ref);
   const draftKey = answerDraftKey(project, ref);
-  if (task && hasAnswer(task, tet.getDraft(draftKey).text)) tet.setText("", draftKey);
+  const draft = tet.getDraft(draftKey).text.trim();
+  // The draft can be the note that went out with one of the offered answers.
+  const noted = task?.stage === "answered" && task.text?.endsWith(`\n${draft}`);
+  if (task && draft && (noted || hasAnswer(task, draft))) tet.setText("", draftKey);
   return { ...detail, readAt };
 }
 
@@ -156,20 +207,81 @@ export function inOrder<T>(send: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Where to send a change made on a page: the Space that holds the project when it shows them all. */
+export function writeSpace(spaceId: string, project: string) {
+  if (spaceId !== ALL_SPACES) return spaceId;
+  const space = tet.getSnapshot().catalog?.spaces.find(({ id }) => id === project);
+  return space ? owningSpaceId(space) : project;
+}
+
+/** What the person answered. Accepting a result needs no words. */
+export interface GivenAnswer {
+  readonly accepted: boolean;
+  readonly text: string;
+}
+/** Why an answer was not taken, for the question that `asked` names. */
+export interface AnswerProblem {
+  readonly kind: "changed" | "subtasks" | "unconfirmed";
+  readonly asked: string | undefined;
+}
+
+/** Saves the person's answer on the task. `task` is how it stands afterwards, when that is known. */
+export async function sendTaskAnswer(
+  { project, ref, asked }: BoardTask,
+  { accepted, text }: GivenAnswer,
+): Promise<{ readonly task?: BoardTask | undefined; readonly problem?: AnswerProblem }> {
+  const draftKey = answerDraftKey(project, ref);
+  const draft = tet.getDraft(draftKey).text;
+  const taken = (task: BoardTask) => {
+    rememberTasks([task]);
+    // Written on while it was on its way, the text is a new one.
+    if (tet.getDraft(draftKey).text === draft) tet.setTaskAnswer("", undefined, draftKey);
+    return { task };
+  };
+  const action = accepted ? "accept" : "answer";
+  const params = { project, ref, action, asked, ...(accepted ? {} : { text }) };
+  const answer = await inOrder(() => tet.call<BoardTask>("answerTask", project, params)).catch(
+    (error: unknown) => (isTetConflict(error) ? "conflict" : "unconfirmed"),
+  );
+  if (typeof answer !== "string") return taken(answer);
+  // The home may have taken an answer whose reply got lost, or another device changed the task.
+  const task = boardTaskOf(await readTask(project, ref).catch(() => null), project, ref);
+  if (answer === "unconfirmed" && task && (accepted ? isClosed(task) : hasAnswer(task, text)))
+    return taken(task);
+  if (task) rememberTasks([task]);
+  const moved = answer === "conflict" || (task !== undefined && task.asked !== asked);
+  const blocked = answer === "conflict" && accepted && task?.asked === asked;
+  return {
+    task,
+    problem: {
+      kind: blocked && task?.children?.open ? "subtasks" : moved ? "changed" : "unconfirmed",
+      asked,
+    },
+  };
+}
+
 /** Sends the changes and returns those that were refused or got no answer. */
 async function sendChanges(spaceId: string, changes: readonly TaskChange[]) {
-  const batches = Array.from({ length: Math.ceil(changes.length / MAX_CHANGES) }, (_, index) =>
-    changes.slice(index * MAX_CHANGES, (index + 1) * MAX_CHANGES),
-  );
-  updateEdits((edits) => ({ ...edits, pending: [...edits.pending, ...batches] }));
+  const targets = new Set(changes.map(({ project }) => writeSpace(spaceId, project)));
+  const batches = [...targets].flatMap((target) => {
+    const own = changes.filter(({ project }) => writeSpace(spaceId, project) === target);
+    return Array.from({ length: Math.ceil(own.length / MAX_CHANGES) }, (_, index) => ({
+      target,
+      changes: own.slice(index * MAX_CHANGES, (index + 1) * MAX_CHANGES),
+    }));
+  });
+  updateEdits((edits) => ({
+    ...edits,
+    pending: [...edits.pending, ...batches.map((batch) => batch.changes)],
+  }));
   const failed = new Set<string>();
-  for (const batch of batches) {
+  for (const { target, changes: batch } of batches) {
     try {
       const answer = await inOrder(() =>
         tet.call<{
           tasks: readonly BoardTask[];
           failed: ReadonlyArray<{ project: string; ref: string }>;
-        }>("changeTasks", spaceId, { changes: batch }),
+        }>("changeTasks", target, { changes: batch }),
       );
       rememberTasks(answer.tasks);
       for (const refused of answer.failed) failed.add(taskKey(refused));

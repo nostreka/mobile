@@ -13,12 +13,15 @@ import { nostrekaTetClient as tet } from "./tetClient";
 
 export function TetFrame({
   title,
+  heading,
   action,
   onBack,
   avoidKeyboard = true,
   children,
 }: {
   title: string;
+  /** Stands in place of the title. */
+  heading?: ReactNode;
   action?: ReactNode;
   /** Goes back inside the page. Without it, Back leaves the page. */
   onBack?: (() => void) | undefined;
@@ -45,16 +48,18 @@ export function TetFrame({
         >
           <SymbolView name="chevron.left" size={20} tintColor={colors.text} />
         </Pressable>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[
-            brandHeading,
-            { flex: 1, color: colors.text, fontSize: 16.25, letterSpacing: -0.52 },
-          ]}
-        >
-          {title}
-        </Text>
+        {heading ?? (
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={[
+              brandHeading,
+              { flex: 1, color: colors.text, fontSize: 16.25, letterSpacing: -0.52 },
+            ]}
+          >
+            {title}
+          </Text>
+        )}
         {action}
       </Landscape>
       {children}

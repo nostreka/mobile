@@ -1,6 +1,6 @@
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { use, useState, useSyncExternalStore } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { use, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Text, View } from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { projectlessDraftKey } from "../state/new-task-draft-key";
@@ -11,20 +11,20 @@ import {
 } from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import type { landscapePalette } from "./landscapePalette";
-import { questionOf } from "./spaceQueue";
-import { boardTaskOf, isClosed, stageOf, type BoardTask, type TaskStage } from "./taskBoard";
-import { Action, styles } from "./TetControls";
-import { isTetConflict, nostrekaTetClient as tet } from "./tetClient";
+import { AnswerField, AnswerFooter, ChoiceList, useSettledTap } from "./QuickAnswer";
+import { questionOf, taskChoices, withNote, type Choice } from "./spaceQueue";
+import { stageOf, type BoardTask, type TaskStage } from "./taskBoard";
+import { Action } from "./TetControls";
+import { nostrekaTetClient as tet } from "./tetClient";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { LeaveSheetContext } from "./useOpenTetLink";
 import { useThreadSpaces } from "./useReading";
 import {
   answerDraftKey,
-  hasAnswer,
-  inOrder,
-  readTask,
-  rememberTasks,
+  sendTaskAnswer,
   useCaretaker,
+  type AnswerProblem,
+  type GivenAnswer,
 } from "./useTaskBoard";
 
 export type Tone = {
@@ -102,39 +102,38 @@ export function StageMark({ stage, size = 13 }: { stage: TaskStage; size?: numbe
   );
 }
 
-/** Why the home did not take an answer. */
-type Conflict = "changed" | "subtasks";
-/** What the person answered. Accepting a result needs no words. */
-export interface GivenAnswer {
-  readonly accepted: boolean;
-  readonly text: string;
+export interface AnswerQueue {
+  readonly problem: AnswerProblem | undefined;
+  readonly onGive: (given: GivenAnswer) => void;
+  /** Puts the task off, where there is another one to go to. */
+  readonly onLater: (() => void) | undefined;
+  /** The answer that went out last. It stands where the button to send comes up. */
+  readonly sent: ReactNode;
 }
 
 /** What is true now and what comes next, with the person's answer when the task waits for one. */
 export function TaskState({
   task,
-  flat = false,
   onAnswered,
-  onLater,
+  queue,
 }: {
   task: BoardTask;
-  /** Leaves out the frame around the question. */
-  flat?: boolean;
-  onAnswered?: (task: BoardTask, given: GivenAnswer) => void;
-  /** Puts the task off, where there is another one to go to. */
-  onLater?: () => void;
+  onAnswered?: (task: BoardTask) => void;
+  /** The queue around the question, which sends the answer itself. */
+  queue?: AnswerQueue;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   // Kept here, because the form leaves when the task turns out to be in another stage.
-  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [own, setOwn] = useState<AnswerProblem | null>(null);
+  const problem = own ?? queue?.problem;
   const draftKey = answerDraftKey(task.project, task.ref);
   const { text: draft, asked: draftFor } = useSyncExternalStore(tet.subscribeDrafts, () =>
     tet.getDraft(draftKey),
   );
   const stage = stageOf(task);
   const asks = stage === "decide" || stage === "accept";
-  const frame = flat
+  const frame = queue
     ? { gap: 12 }
     : {
         gap: 12,
@@ -147,9 +146,11 @@ export function TaskState({
   return (
     <View style={{ gap: 10 }}>
       {/* Beside an answer to an older question, the form says so itself. */}
-      {conflict && !(asks && draft.trim() && draftFor !== task.asked) ? (
+      {problem &&
+      problem.kind !== "unconfirmed" &&
+      !(asks && draft.trim() && draftFor !== task.asked) ? (
         <Text accessibilityRole="alert" style={{ color: colors.danger, lineHeight: 20 }}>
-          {conflict === "subtasks"
+          {problem.kind === "subtasks"
             ? gt`The task still has open subtasks.`
             : gt`The task changed in the meantime. This is how it stands now.`}
         </Text>
@@ -160,9 +161,11 @@ export function TaskState({
           <TaskAnswer
             task={task}
             accepts={stage === "accept"}
-            onConflict={setConflict}
+            // Another question can come up while this one has not been confirmed.
+            unconfirmed={problem?.kind === "unconfirmed" && problem.asked === task.asked}
+            onProblem={setOwn}
             onAnswered={onAnswered}
-            onLater={onLater}
+            queue={queue}
           />
         </View>
       ) : (
@@ -299,20 +302,23 @@ function HandOver({ task: { project, ref, uid, title, together } }: { task: Boar
 }
 
 function TaskAnswer({
-  task: { project, ref, asked },
+  task,
   accepts,
-  onConflict,
+  unconfirmed,
+  onProblem,
   onAnswered,
-  onLater,
+  queue,
 }: {
   task: BoardTask;
   accepts: boolean;
-  onConflict: (conflict: Conflict | null) => void;
-  onAnswered: ((task: BoardTask, given: GivenAnswer) => void) | undefined;
-  onLater: (() => void) | undefined;
+  unconfirmed: boolean;
+  onProblem: (problem: AnswerProblem | null) => void;
+  onAnswered: ((task: BoardTask) => void) | undefined;
+  queue: AnswerQueue | undefined;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
+  const { project, ref, asked } = task;
   // Saved with Tet's drafts, so the text outlives a lost connection and a restart.
   const draftKey = answerDraftKey(project, ref);
   const draft = useSyncExternalStore(tet.subscribeDrafts, () => tet.getDraft(draftKey));
@@ -321,77 +327,69 @@ function TaskAnswer({
   // Another question can replace this one under the person's finger.
   const outdated = written && draft.asked !== undefined && draft.asked !== asked;
   const [sending, setSending] = useState<"accept" | "answer" | null>(null);
-  // The question whose answer got no reply. Trying again must not give the words to a newer one.
-  const [lost, setLost] = useState<{ asked: string | undefined } | null>(null);
-  const unconfirmed = lost !== null && lost.asked === asked;
-  const send = async (action: "accept" | "answer") => {
+  const tap = useSettledTap();
+  const give = (given: GivenAnswer) => {
     if (sending) return;
-    setSending(action);
-    setLost(null);
-    onConflict(null);
-    const given = { accepted: action === "accept", text: action === "answer" ? text.trim() : "" };
-    const params = {
-      project,
-      ref,
-      action,
-      asked,
-      ...(action === "answer" ? { text: given.text } : {}),
-    };
-    const answer = await inOrder(() => tet.call<BoardTask>("answerTask", project, params)).catch(
-      (error: unknown) => (isTetConflict(error) ? "conflict" : "unconfirmed"),
-    );
-    setSending(null);
-    if (typeof answer !== "string") {
-      rememberTasks([answer]);
-      // Written on while it was on its way, the text is a new one.
-      if (tet.getDraft(draftKey).text === text) tet.setTaskAnswer("", undefined, draftKey);
-      onAnswered?.(answer, given);
-      return;
-    }
-    if (answer === "conflict") onConflict("changed");
-    else setLost({ asked });
-    // The home may have taken an answer whose reply got lost, or another device changed the task.
-    const detail = await readTask(project, ref).catch(() => null);
-    const task = boardTaskOf(detail, project, ref);
-    if (!task) return;
-    rememberTasks([task]);
-    if (answer === "conflict") {
-      if (action === "accept" && task.asked === asked && task.children?.open)
-        onConflict("subtasks");
-      return;
-    }
-    if (action === "accept" ? isClosed(task) : hasAnswer(task, text)) onAnswered?.(task, given);
-    else if (task.asked !== asked) {
-      setLost(null);
-      onConflict("changed");
-    }
+    if (queue) return queue.onGive(given);
+    void (async () => {
+      setSending(given.accepted ? "accept" : "answer");
+      onProblem(null);
+      const { task: now, problem } = await sendTaskAnswer(task, given);
+      setSending(null);
+      if (problem) onProblem(problem);
+      else if (now) onAnswered?.(now);
+    })();
   };
-  const label = accepts ? gt`What still needs to change?` : gt`Your answer`;
+  const agree: Choice = {
+    label: gt`I agree with the recommendation`,
+    value: gt({
+      context: "sent to an agent as the person's answer",
+    })`I agree with your recommendation.`,
+    recommended: false,
+  };
+  const offered = taskChoices(task);
+  const choices = accepts ? [] : offered.length ? offered : [agree];
+  const choose = ({ value }: Choice) =>
+    tap(() => give({ accepted: false, text: withNote(value, text) }));
+  const [only] = choices;
+  const blocked = sending !== null || outdated;
+  const label = accepts
+    ? gt`Something to fix? Describe it…`
+    : gt`Add a note or answer in your own words…`;
   return (
     <View style={{ gap: 10 }}>
-      <TextInput
-        accessibilityLabel={label}
-        placeholder={label}
-        placeholderTextColor={colors.muted}
-        multiline
-        // The home refuses a longer answer.
-        maxLength={10_000}
-        editable={sending === null}
+      {accepts ? (
+        <Button
+          tone="primary"
+          icon="checkmark"
+          label={gt({ context: "verb, the person accepts a finished task" })`Accept`}
+          // What still has to change speaks against accepting.
+          {...(written ? { accessibilityHint: gt`Clear your comments to accept.` } : {})}
+          loading={sending === "accept"}
+          disabled={sending !== null || written}
+          onPress={() => tap(() => give({ accepted: true, text: "" }))}
+        />
+      ) : choices.length > 1 ? (
+        <ChoiceList choices={choices} disabled={blocked} onChoose={choose} />
+      ) : only ? (
+        <View style={{ gap: 6 }}>
+          <Button
+            tone="primary"
+            icon="checkmark"
+            label={only.label}
+            disabled={blocked}
+            onPress={() => choose(only)}
+          />
+          {only.hint ? (
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>{only.hint}</Text>
+          ) : null}
+        </View>
+      ) : null}
+      <AnswerField
+        label={label}
         value={text}
-        onChangeText={(value) => tet.setTaskAnswer(value, text ? draft.asked : asked, draftKey)}
-        style={[
-          styles.input,
-          {
-            minHeight: 68,
-            maxHeight: 160,
-            borderRadius: 16,
-            textAlignVertical: "top",
-            color: colors.text,
-            backgroundColor: colors.paper,
-            borderWidth: 1,
-            borderColor: colors.rim,
-          },
-        ]}
+        editable={sending === null}
+        onChange={(value) => tet.setTaskAnswer(value, text ? draft.asked : asked, draftKey)}
       />
       {outdated ? (
         <View style={{ alignItems: "flex-start" }}>
@@ -413,55 +411,23 @@ function TaskAnswer({
             : gt`Could not confirm that your answer was saved. Try again.`}
         </Text>
       ) : null}
-      <View style={[styles.buttons, { justifyContent: "flex-end" }]}>
-        {onLater ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt({ context: "verb, puts a task off" })`Later`}
-            disabled={sending !== null}
-            hitSlop={4}
-            onPress={onLater}
-            style={{
-              // As tall as the compact buttons beside it, which align to the top.
-              minHeight: 40,
-              marginRight: "auto",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingRight: 8,
-            }}
-          >
-            <SymbolView name="clock" size={16} tintColor={colors.muted} />
-            <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>
-              {gt({ context: "verb, puts a task off" })`Later`}
-            </Text>
-          </Pressable>
-        ) : null}
-        {accepts ? (
+      <AnswerFooter onLater={queue?.onLater}>
+        {written ? (
           <Button
             tone="primary"
-            size="compact"
-            label={gt({ context: "verb, the person accepts a finished task" })`Accept`}
-            // What still has to change speaks against accepting.
-            {...(written ? { accessibilityHint: gt`Clear your comments to accept.` } : {})}
-            loading={sending === "accept"}
-            disabled={sending !== null || written}
-            onPress={() => void send("accept")}
+            label={
+              accepts
+                ? gt({ context: "verb, returns a finished task for changes" })`Send back`
+                : gt({ context: "verb, sends a message" })`Send`
+            }
+            loading={sending === "answer"}
+            disabled={blocked}
+            onPress={() => tap(() => give({ accepted: false, text: text.trim() }))}
           />
-        ) : null}
-        <Button
-          tone="primary"
-          size="compact"
-          label={
-            accepts
-              ? gt({ context: "verb, returns a finished task for changes" })`Send back`
-              : gt`Send answer`
-          }
-          loading={sending === "answer"}
-          disabled={sending !== null || !written || outdated}
-          onPress={() => void send("answer")}
-        />
-      </View>
+        ) : (
+          queue?.sent
+        )}
+      </AnswerFooter>
     </View>
   );
 }
