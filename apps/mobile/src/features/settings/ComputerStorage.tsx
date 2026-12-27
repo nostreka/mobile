@@ -13,6 +13,7 @@ import type {
 } from "../../nostreka/computerManagement";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import { ComputerSharedSettings } from "./ComputerSharedSettings";
 import { removalSummary, storagePreviewRows } from "./storagePreviewRows";
 import { Field, Waiting, useComputerAction, useComputerRead } from "./computerSettings";
 
@@ -90,6 +91,7 @@ export function ComputerStorage({ panel }: { panel: ComputerManagement }) {
           />
         ))}
       </SettingsSection>
+      <ComputerSharedSettings panel={panel} />
       {database ? (
         <SettingsSection title={gt`Database`}>
           <ListRowLayout label={gt`Size`} detail={formatBytes(database.databaseBytes)} />
