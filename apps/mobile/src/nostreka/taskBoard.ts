@@ -1,4 +1,5 @@
 import { foldLatinDiacritics } from "@t3tools/shared/path";
+import type { TaskDelivery } from "./delivery";
 
 export const TASK_STAGES = [
   "decide",
@@ -50,6 +51,8 @@ export interface BoardTask {
   readonly threadIds?: readonly string[];
   readonly updatedAt: string;
   readonly closedAt?: string;
+  /** Pull requests and releases. An older home sends none. */
+  readonly delivery?: TaskDelivery;
 }
 export interface TaskBoard {
   readonly projects: ReadonlyArray<{ readonly id: string; readonly name: string }>;
@@ -165,7 +168,11 @@ export function withEdits(
   return tasks.map((read) => {
     const key = taskKey(read);
     const answer = saved.get(key);
-    const task = answer && answer.at >= readAt ? answer.task : read;
+    // The answer to a change can come without the task's pull requests.
+    const task =
+      answer && answer.at >= readAt
+        ? { ...(read.delivery ? { delivery: read.delivery } : {}), ...answer.task }
+        : read;
     const set = changes.get(key);
     if (!set) return task;
     return {

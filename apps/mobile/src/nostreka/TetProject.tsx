@@ -25,6 +25,7 @@ import {
   useTaskList,
   type PageItem,
 } from "./SpaceLists";
+import { TaskPulls } from "./SpaceDelivery";
 import { SpacePage } from "./SpacePage";
 import { boardTaskOf, commonSettings, isClosed, stageOf, type BoardTask } from "./taskBoard";
 import { TaskPreferences, TaskSwitches } from "./TaskSettings";
@@ -459,7 +460,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
               <View
                 style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}
               >
-                <StageMark task={task} size={15} />
+                <StageMark stage={stageOf(task)} size={15} />
                 {task.at ? <TetTime at={task.at} /> : null}
               </View>
             ) : null}
@@ -511,6 +512,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
                 ))}
               </View>
             ) : null}
+            {task ? <TaskPulls task={task} /> : null}
             <RelatedThreads spaceId={spaceId} ids={data.threadIds ?? link?.threadIds ?? []} />
             {task && (task.parent || task.children?.total) ? (
               <RelatedTasks spaceId={spaceId} task={task} />

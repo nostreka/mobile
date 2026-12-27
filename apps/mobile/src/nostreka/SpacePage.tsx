@@ -2,19 +2,22 @@ import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navi
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
 import { part, plural, useGT } from "gt-react-native";
-import { useCallback, useState, useSyncExternalStore } from "react";
-import { Keyboard, Text, View } from "react-native";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { Keyboard, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
+import { Toast } from "../components/ui/Toast";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { useThreadListActions } from "../features/home/useThreadListActions";
 import * as Dialog from "../components/ui/Dialog";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { IconMenu } from "./SpaceFiles";
+import { useHardwareBack } from "../lib/backHandler";
+import { PullList, ReleaseList, useReleaseSummary } from "./SpaceDelivery";
+import { IconMenu, SpaceFileList } from "./SpaceFiles";
 import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
 import { displaySpaceName } from "../i18n/spaceName";
 import { useAppForeground } from "../lib/appState";
@@ -37,7 +40,11 @@ import {
   type PageItem,
 } from "./SpaceLists";
 import { spaceThreads, splitProjects, type SpaceDocuments, type SpaceTasks } from "./spaceActivity";
+import { SpaceQueue, type QueueNotice } from "./SpaceQueue";
 import { AskingThread, SpaceThread } from "./SpaceThread";
+import { START_VIEW, TaskBoardView } from "./TaskBoard";
+import { isClosed, stageOf, type BoardTask, type TaskStage, type TaskView } from "./taskBoard";
+import { StageMark } from "./TaskState";
 import { LoadFailed, TetFrame, useTetRead } from "./TetPage";
 import { Toggle } from "./TetReminderEditor";
 import { TetWaitingRow, useOpenWaiting } from "./TetWaiting";
@@ -57,10 +64,13 @@ import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
-import { useCaretaker, useCaretakerState } from "./useTaskBoard";
+import { useCaretaker, useCaretakerState, useTaskBoard, useTaskCount } from "./useTaskBoard";
 
 /** A home from before these two reads refuses the methods themselves. */
 const isUnknownMethod = (error: unknown) => isTetCallError(error) && error.status === 403;
+
+type SpaceTab = "start" | "tasks" | "pulls" | "releases" | "files";
+const NOTICE_MS = 6_500;
 
 export function SpacePageScreen({ route }: StaticScreenProps<{ spaceId: string }>) {
   return <SpacePage spaceId={route.params.spaceId} />;
@@ -141,9 +151,18 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     catalog?.taskLinks?.filter((link) => inside.has(link.spaceId)),
     decisions.map((item) => item.id),
   ]);
+  // An older home, or a Space without projects, has only the start and the files.
+  const hasBoard = catalog?.taskBoard === true && projects.length > 0;
+  const {
+    board,
+    lastError: boardError,
+    status: boardStatus,
+    reload: reloadBoard,
+  } = useTaskBoard(spaceId, hasBoard);
   const readTasks = useCallback(
-    (signal: AbortSignal) => tet.call<SpaceTasks>("spaceTasks", spaceId, {}, signal),
-    [spaceId],
+    async (signal: AbortSignal) =>
+      hasBoard ? null : tet.call<SpaceTasks>("spaceTasks", spaceId, {}, signal),
+    [spaceId, hasBoard],
   );
   const readDocuments = useCallback(
     (signal: AbortSignal) => tet.call<SpaceDocuments>("spaceDocuments", spaceId, {}, signal),
@@ -161,7 +180,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const caretaker = useCaretaker(spaceId, canCare, revision);
   // An answer can still name a project that has been archived or has left the Space since.
   const taskProjects = tasks.last?.projects.filter((project) => inside.has(project.id));
-  const failed = tasks.lastError ?? documents.lastError;
+  const failed = tasks.lastError ?? documents.lastError ?? boardError;
   // One line is enough, whichever of the two reads has something to say.
   const status = isUnknownMethod(failed) ? (
     <Muted>{gt`Update Nostreka AI on the computer where Tet runs to see tasks and recent documents here.`}</Muted>
@@ -171,14 +190,15 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
         tasks.reload();
         documents.reload();
         caretaker.reload();
+        if (boardError !== undefined) reloadBoard();
       }}
     />
-  ) : grant !== "online" && !(tasks.last && documents.last) ? (
+  ) : grant !== "online" && !((hasBoard ? board : tasks.last) && documents.last) ? (
     tasks.status
   ) : null;
   const taskList = useTaskList({
     projects: taskProjects ?? null,
-    loading: projects.length > 0 && status === null,
+    loading: projects.length > 0 && !hasBoard && status === null,
     incomplete:
       tasks.last?.partial === true ||
       // The board has what is cut here.
@@ -227,7 +247,12 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     documents.last?.documents.filter((document) => inside.has(document.spaceId)).slice(0, 5) ?? [];
   const formatOpen = useOpenCount();
   const [showQuiet, setShowQuiet] = useState(false);
-  const counts = new Map(tasks.last?.projects.map((project) => [project.id, project.open]));
+  const openTasks = board?.tasks.filter((task) => !isClosed(task)) ?? [];
+  const counts = new Map<string, number | undefined>(
+    board
+      ? board.projects.map(({ id }) => [id, openTasks.filter((task) => task.project === id).length])
+      : tasks.last?.projects.map((project) => [project.id, project.open]),
+  );
   // Until the tasks arrive, a project counts as busy when a thread or a decision touches it.
   const touched = new Set([
     ...(catalog?.taskLinks ?? []).flatMap((link) => (link.closed ? [] : [link.spaceId])),
@@ -239,7 +264,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     (catalog?.spaces.filter((entry) => entry.parentId === spaceId) ?? []).map((project) =>
       space?.archived ? { ...project, archived: false } : project,
     ),
-    tasks.last ? counts : null,
+    board || tasks.last ? counts : null,
     touched,
     names.compare,
   );
@@ -264,37 +289,64 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     };
   };
 
-  const items: PageItem[] = [
-    ...(yours ? [heading("yours", gt`Your turn`, yours)] : []),
-    ...asking.map((row) =>
-      threadItem(row, () => (
-        <AskingThread
-          row={row}
-          time={rowTime(row)}
-          context={context}
-          visible={visible}
-          isPrivate={isPrivate}
-          onOpen={openThread}
-        />
-      )),
-    ),
-    ...questions.map((item) => waitingRow(item)),
+  const countTasks = useTaskCount();
+  const [chosenTab, setTab] = useState<SpaceTab>("start");
+  const tab = hasBoard || chosenTab === "files" ? chosenTab : "start";
+  const [taskView, setTaskView] = useState<TaskView>(START_VIEW);
+  const openTasksAt = (view: Partial<TaskView>) => {
+    setTaskView({ ...START_VIEW, ...view });
+    setTab("tasks");
+  };
+  const leavesTab = tab !== "start";
+  useHardwareBack(leavesTab, () => {
+    setTab("start");
+    return true;
+  });
+  const [notice, setNotice] = useState<QueueNotice | null>(null);
+  const noticeEnd = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const showNotice = (next: QueueNotice | null) => {
+    clearTimeout(noticeEnd.current);
+    setNotice(next);
+    if (next) noticeEnd.current = setTimeout(() => setNotice(null), NOTICE_MS);
+  };
+  const releaseItems = useReleaseSummary(spaceId, board, () => setTab("releases"));
+  const inStage = (stage: TaskStage) => openTasks.filter((task) => stageOf(task) === stage);
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const closedToday =
+    board?.tasks.filter((task) => Date.parse(task.closedAt ?? "") >= midnight).length ?? 0;
+
+  const askingItems = asking.map((row) =>
+    threadItem(row, () => (
+      <AskingThread
+        row={row}
+        time={rowTime(row)}
+        context={context}
+        visible={visible}
+        isPrivate={isPrivate}
+        onOpen={openThread}
+      />
+    )),
+  );
+  const questionItems = questions.map((item) => waitingRow(item));
+  const decisionItems = [
     ...decisions.map((item) => waitingRow(item, decisionLine(item))),
     ...(grant === "online" && catalog?.decisionsPartial && projects.length
       ? [noteItem("decisions/incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
       : []),
-    ...finished.map((row) =>
-      threadItem(row, () => (
-        <SpaceThread
-          row={row}
-          time={rowTime(row)}
-          context={context}
-          visible={visible}
-          onSettle={() => void context.actions.settleThread(row.thread)}
-          onOpen={openThread}
-        />
-      )),
-    ),
+  ];
+  const finishedItems = finished.map((row) =>
+    threadItem(row, () => (
+      <SpaceThread
+        row={row}
+        time={rowTime(row)}
+        context={context}
+        visible={visible}
+        onSettle={() => void context.actions.settleThread(row.thread)}
+        onOpen={openThread}
+      />
+    )),
+  );
+  const workingItems = [
     ...(working.length ? [heading("working", gt`Agents at work`, working.length)] : []),
     ...working.map((row) =>
       threadItem(row, () => (
@@ -307,24 +359,64 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
         />
       )),
     ),
-    ...(caretaker.state
-      ? [
-          heading("caretaker", gt`Caretaker`),
-          {
-            key: "caretaker/control",
-            kind: "caretaker",
-            render: () => (
-              <CaretakerSection
-                spaceId={spaceId}
-                saveError={caretaker.saveError}
-                onChoose={(change) => void caretaker.choose(change)}
-              />
-            ),
-          },
-        ]
-      : []),
-    ...taskList,
-    ...(status ? [noteItem("status", status)] : []),
+  ];
+  const stageRow = (stage: TaskStage, title: string): PageItem => ({
+    key: `caretaker/${stage}`,
+    kind: "row",
+    render: () => (
+      <PageRow
+        title={title}
+        trailing={countTasks(inStage(stage).length)}
+        onPress={() => openTasksAt({ filters: { stage } })}
+      />
+    ),
+  });
+  const caretakerItems: PageItem[] = caretaker.state
+    ? [
+        {
+          key: "caretaker",
+          kind: "heading",
+          render: () => (
+            <SectionHeading
+              title={gt`Caretaker`}
+              action={
+                hasBoard ? { label: gt`Pull requests`, onPress: () => setTab("pulls") } : undefined
+              }
+            />
+          ),
+        },
+        ...(board
+          ? [
+              stageRow("check", gt({ context: "task stage" })`To verify`),
+              stageRow("release", gt({ context: "task stage" })`To release`),
+              {
+                key: "caretaker/closed",
+                kind: "row",
+                render: () => (
+                  <PageRow
+                    title={gt`Closed today`}
+                    trailing={countTasks(closedToday)}
+                    onPress={() => openTasksAt({ tab: "closed" })}
+                  />
+                ),
+              },
+            ]
+          : []),
+        {
+          key: "caretaker/control",
+          kind: "caretaker",
+          render: () => (
+            <CaretakerSection
+              spaceId={spaceId}
+              saveError={caretaker.saveError}
+              onChoose={(change) => void caretaker.choose(change)}
+            />
+          ),
+        },
+      ]
+    : [];
+  const statusItems = status ? [noteItem("status", status)] : [];
+  const documentItems: PageItem[] = [
     ...(recent.length
       ? [heading("documents", gt`Recent documents`)]
       : !documents.last && status === null
@@ -347,16 +439,13 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     {
       key: "files",
       kind: "more",
-      render: () => (
-        <MoreRow
-          label={gt`All files`}
-          onPress={() => navigation.navigate("SpaceFiles", { spaceId })}
-        />
-      ),
+      render: () => <MoreRow label={gt`All files`} onPress={() => setTab("files")} />,
     },
     ...(documents.last?.partial
       ? [noteItem("documents/incomplete", <Muted>{gt`Some documents may be missing.`}</Muted>)]
       : []),
+  ];
+  const projectItems: PageItem[] = [
     ...(held.busy.length || held.quiet.length
       ? [heading("projects", gt({ context: "projects inside a Space" })`Projects`)]
       : []),
@@ -382,6 +471,66 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       : []),
     ...(showQuiet ? held.quiet.map(projectItem) : []),
   ];
+  const items: PageItem[] = hasBoard
+    ? [
+        ...statusItems,
+        // The queue above has them all, once the board is here.
+        ...(!board && decisions.length
+          ? [heading("yours", gt`Your turn`, decisions.length), ...decisionItems]
+          : []),
+        ...(board?.partial
+          ? [noteItem("tasks/incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
+          : []),
+        ...(asking.length || questions.length
+          ? [heading("asking", gt`Waiting for your answer`, asking.length + questions.length)]
+          : []),
+        ...askingItems,
+        ...questionItems,
+        ...caretakerItems,
+        ...releaseItems,
+        ...(board
+          ? [
+              {
+                key: "tasks",
+                kind: "heading",
+                render: () => (
+                  <SectionHeading
+                    title={gt`Tasks`}
+                    action={{ label: formatOpen(openTasks.length), onPress: () => openTasksAt({}) }}
+                  />
+                ),
+              },
+              {
+                key: "tasks/stages",
+                kind: "stages",
+                render: () => (
+                  <StageCounts
+                    tasks={openTasks}
+                    onOpen={(stage) => openTasksAt({ filters: { stage } })}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...workingItems,
+        ...(finished.length ? [heading("finished", gt`Finished threads`, finished.length)] : []),
+        ...finishedItems,
+        ...projectItems,
+        ...documentItems,
+      ]
+    : [
+        ...(yours ? [heading("yours", gt`Your turn`, yours)] : []),
+        ...askingItems,
+        ...questionItems,
+        ...decisionItems,
+        ...finishedItems,
+        ...workingItems,
+        ...caretakerItems,
+        ...taskList,
+        ...statusItems,
+        ...documentItems,
+        ...projectItems,
+      ];
   const canDeleteSpace =
     grant === "online" && space !== undefined && space.id !== "personal" && !space.kataProject;
 
@@ -461,51 +610,253 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       });
   };
 
+  const menu: AppBarMenuItem[] = [
+    ...(hasBoard
+      ? [
+          {
+            id: "answers",
+            title: gt`Your answers`,
+            icon: "text.bubble" as const,
+            onPress: () => navigation.navigate("SpaceAnswers", { spaceId }),
+          },
+          {
+            id: "schedule",
+            title: gt`Release schedule`,
+            icon: "clock" as const,
+            onPress: () => navigation.navigate("SpaceSchedule", { spaceId }),
+          },
+        ]
+      : []),
+    ...(canDeleteSpace
+      ? [
+          {
+            id: "delete-space",
+            title: gt`Delete Space`,
+            icon: "trash" as const,
+            destructive: true,
+            onPress: deleteSpace,
+          },
+        ]
+      : []),
+  ];
+  const boardPart = {
+    board,
+    status:
+      boardError !== undefined
+        ? noteItem("status", <LoadFailed onRetry={reloadBoard} />)
+        : grant !== "online" && boardStatus
+          ? noteItem("status", boardStatus)
+          : null,
+  };
+  const tabs: ReadonlyArray<{ id: SpaceTab; label: string; count?: number | undefined }> = [
+    { id: "start", label: gt({ context: "the first tab of a Space" })`Home` },
+    ...(hasBoard
+      ? ([
+          { id: "tasks", label: gt`Tasks`, count: board && openTasks.length },
+          { id: "pulls", label: gt({ context: "short for pull requests" })`PRs` },
+          { id: "releases", label: gt`Releases` },
+        ] as const)
+      : []),
+    { id: "files", label: gt`Files` },
+  ];
+
   return (
     <TetFrame
       title={name ?? gt`Spaces`}
+      onBack={leavesTab ? () => setTab("start") : undefined}
+      avoidKeyboard={tab !== "start"}
       action={
-        canDeleteSpace ? (
-          <IconMenu
-            icon="ellipsis"
-            label={gt`Space actions`}
-            items={[
-              {
-                id: "delete-space",
-                title: gt`Delete Space`,
-                icon: "trash",
-                destructive: true,
-                onPress: deleteSpace,
-              },
-            ]}
-          />
-        ) : null
+        menu.length ? <IconMenu icon="ellipsis" label={gt`Space actions`} items={menu} /> : null
       }
     >
-      <ThreadSwipeList visible={visible} bottom={bottom + 8}>
-        {(scrollHandlers) => (
-          <PageList
-            items={items}
-            extraData={context}
-            scrollHandlers={scrollHandlers}
-            header={
-              <View style={{ paddingHorizontal: 12, gap: 8 }}>
-                {space?.archived ? <Muted>{gt`Archived.`}</Muted> : null}
-                {catalog ? (
-                  <StartThreadField
-                    home={catalog.homeEnvironmentId}
-                    spaceId={spaceId}
-                    spaceName={name}
-                    hasProjects={projects.length > 0}
-                  />
-                ) : null}
-              </View>
-            }
+      <SpaceTabs
+        tabs={tabs}
+        selected={tab}
+        onSelect={(next) => {
+          Keyboard.dismiss();
+          setTab(next);
+        }}
+      />
+      {tab === "tasks" ? (
+        <View style={{ flex: 1, paddingTop: 8 }}>
+          <TaskBoardView spaceId={spaceId} view={taskView} setView={setTaskView} />
+        </View>
+      ) : tab === "pulls" ? (
+        <PullList {...boardPart} />
+      ) : tab === "releases" ? (
+        <ReleaseList spaceId={spaceId} {...boardPart} />
+      ) : tab === "files" ? (
+        <SpaceFileList embedded spaceId={spaceId} />
+      ) : (
+        <ThreadSwipeList visible={visible} bottom={bottom + 8}>
+          {(scrollHandlers) => (
+            <PageList
+              writes
+              items={items}
+              extraData={context}
+              scrollHandlers={scrollHandlers}
+              header={
+                <View style={{ paddingHorizontal: 12, gap: 8 }}>
+                  {space?.archived ? <Muted>{gt`Archived.`}</Muted> : null}
+                  {catalog ? (
+                    <StartThreadField
+                      home={catalog.homeEnvironmentId}
+                      spaceId={spaceId}
+                      spaceName={name}
+                      hasProjects={projects.length > 0}
+                    />
+                  ) : null}
+                  {board ? (
+                    <SpaceQueue
+                      spaceId={spaceId}
+                      board={board}
+                      rowTime={rowTime}
+                      onNotice={showNotice}
+                    />
+                  ) : null}
+                </View>
+              }
+            />
+          )}
+        </ThreadSwipeList>
+      )}
+      {notice ? (
+        <View
+          pointerEvents="box-none"
+          style={{ position: "absolute", left: 12, right: 12, bottom: Math.max(bottom, 8) }}
+        >
+          <Toast
+            key={notice.message}
+            message={notice.message}
+            {...(notice.undo
+              ? {
+                  action: {
+                    label: gt`Undo`,
+                    onPress: () => {
+                      notice.undo?.();
+                      showNotice(null);
+                    },
+                  },
+                }
+              : {})}
+            dismissMode="swipe"
+            onDismiss={() => showNotice(null)}
           />
-        )}
-      </ThreadSwipeList>
+        </View>
+      ) : null}
       {waiting.sheet}
     </TetFrame>
+  );
+}
+
+function SpaceTabs({
+  tabs,
+  selected,
+  onSelect,
+}: {
+  tabs: ReadonlyArray<{ id: SpaceTab; label: string; count?: number | undefined }>;
+  selected: SpaceTab;
+  onSelect: (tab: SpaceTab) => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: colors.line }}>
+      {/* Large text and long translations need more than the width of a phone. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: tabs.length > 2 ? "space-between" : "flex-start",
+          paddingHorizontal: 9,
+        }}
+      >
+        {tabs.map(({ id, label, count }) => {
+          const on = id === selected;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
+              onPress={() => onSelect(id)}
+              style={{
+                minHeight: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                paddingHorizontal: 8,
+                borderBottomWidth: 2,
+                borderBottomColor: on ? colors.accent : "transparent",
+              }}
+            >
+              <Text
+                style={{
+                  color: on ? colors.accent : colors.muted,
+                  fontSize: 14,
+                  fontWeight: on ? "600" : "500",
+                }}
+              >
+                {label}
+              </Text>
+              {count === undefined ? null : (
+                <Text style={{ color: colors.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+                  {count}
+                </Text>
+              )}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** How many tasks stand in the stages people look for most. Each opens the tasks filtered. */
+function StageCounts({
+  tasks,
+  onOpen,
+}: {
+  tasks: readonly BoardTask[];
+  onOpen: (stage: TaskStage) => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 8 }}>
+      {(["ready", "check", "waiting", "paused"] as const).map((stage) => {
+        const count = tasks.filter((task) => stageOf(task) === stage).length;
+        return (
+          <Pressable
+            key={stage}
+            accessibilityRole="button"
+            onPress={() => onOpen(stage)}
+            style={{
+              flexGrow: 1,
+              flexBasis: "46%",
+              minHeight: 44,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              paddingHorizontal: 8,
+            }}
+          >
+            <StageMark stage={stage} size={14} />
+            <Text
+              style={{
+                color: colors.text,
+                fontSize: 14,
+                fontWeight: "600",
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {count}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -584,7 +935,7 @@ function CaretakerSection({
     onPress: () => onChoose({ threads: count }),
   }));
   return (
-    <View style={{ paddingHorizontal: 16, gap: 8 }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
       <SegmentedControl
         options={options}
         selected={state.mode}

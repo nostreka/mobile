@@ -164,7 +164,19 @@ const isUncertainDeleteError = (cause: unknown) => {
 };
 
 export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string; path?: string }>) {
-  const { spaceId, path = "" } = route.params;
+  return <SpaceFileList spaceId={route.params.spaceId} path={route.params.path} />;
+}
+
+export function SpaceFileList({
+  spaceId,
+  path = "",
+  embedded = false,
+}: {
+  spaceId: string;
+  path?: string | undefined;
+  /** Stands inside the Space's own page, which has the frame. */
+  embedded?: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -762,44 +774,41 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
   const progress = transfer?.total
     ? `${formatAttachmentSize(transfer.done, m, locale)} / ${formatAttachmentSize(transfer.total, m, locale)}`
     : null;
-  return (
-    <TetFrame
-      title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}
-      action={
-        writable && !blocked ? (
-          <IconMenu
-            icon="plus"
-            label={gt`Add files`}
-            items={[
-              {
-                id: "photos",
-                title: gt`Upload photos`,
-                icon: "photo",
-                onPress: () => void upload(pickPhotos),
-              },
-              {
-                id: "files",
-                title: gt`Upload files`,
-                icon: "doc",
-                onPress: () => void upload(pickDocuments),
-              },
-              {
-                id: "folder",
-                title: gt`New folder`,
-                icon: "folder.badge.plus",
-                onPress: newFolder,
-              },
-              {
-                id: "text",
-                title: gt`New text file`,
-                icon: "square.and.pencil",
-                onPress: () => setSheet({ kind: "new-text" }),
-              },
-            ]}
-          />
-        ) : null
-      }
-    >
+  const add =
+    writable && !blocked ? (
+      <IconMenu
+        icon="plus"
+        label={gt`Add files`}
+        items={[
+          {
+            id: "photos",
+            title: gt`Upload photos`,
+            icon: "photo",
+            onPress: () => void upload(pickPhotos),
+          },
+          {
+            id: "files",
+            title: gt`Upload files`,
+            icon: "doc",
+            onPress: () => void upload(pickDocuments),
+          },
+          {
+            id: "folder",
+            title: gt`New folder`,
+            icon: "folder.badge.plus",
+            onPress: newFolder,
+          },
+          {
+            id: "text",
+            title: gt`New text file`,
+            icon: "square.and.pencil",
+            onPress: () => setSheet({ kind: "new-text" }),
+          },
+        ]}
+      />
+    ) : null;
+  const content = (
+    <>
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
         data={entries}
@@ -834,7 +843,29 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
                 })}
               </View>
             ) : null}
-            {childProjects.length ? (
+            {embedded ? (
+              childProjects.map((project) => (
+                <Pressable
+                  key={project.id}
+                  accessibilityRole="button"
+                  onPress={() => navigation.navigate("SpaceFiles", { spaceId: project.id })}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    minHeight: 48,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.line,
+                  }}
+                >
+                  <SymbolView name="folder" size={20} tintColor={colors.accent} />
+                  <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>
+                    {displaySpaceName(project, gt) ?? project.id}
+                  </Text>
+                  <SymbolView name="chevron.right" size={12} tintColor={colors.muted} />
+                </Pressable>
+              ))
+            ) : childProjects.length ? (
               <View style={{ alignItems: "flex-start", marginStart: -8 }}>
                 <Action
                   label={gt({ context: "projects inside a Space" })`Projects`}
@@ -843,25 +874,29 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
               </View>
             ) : null}
             {data ? (
-              <TextInput
-                accessibilityLabel={gt`Filter files`}
-                placeholder={gt`Filter files`}
-                placeholderTextColor={colors.muted}
-                value={filter}
-                onChangeText={setFilter}
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-                style={[
-                  styles.input,
-                  Platform.OS === "ios" && { lineHeight: 20 },
-                  {
-                    backgroundColor: colors.quiet,
-                    borderColor: colors.rim,
-                    borderWidth: 1,
-                    color: colors.text,
-                  },
-                ]}
-              />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <TextInput
+                  accessibilityLabel={gt`Filter files`}
+                  placeholder={gt`Filter files`}
+                  placeholderTextColor={colors.muted}
+                  value={filter}
+                  onChangeText={setFilter}
+                  autoCorrect={false}
+                  clearButtonMode="while-editing"
+                  style={[
+                    styles.input,
+                    Platform.OS === "ios" && { lineHeight: 20 },
+                    { flex: 1 },
+                    {
+                      backgroundColor: colors.quiet,
+                      borderColor: colors.rim,
+                      borderWidth: 1,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+                {embedded ? add : null}
+              </View>
             ) : null}
             {data?.conflicts.map((conflict) => (
               <View
@@ -1119,6 +1154,15 @@ export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string;
         }
         onRequestClose={() => setPreview(null)}
       />
+    </>
+  );
+  if (embedded) return content;
+  return (
+    <TetFrame
+      title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}
+      action={add}
+    >
+      {content}
     </TetFrame>
   );
 }

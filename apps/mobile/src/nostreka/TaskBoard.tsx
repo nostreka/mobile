@@ -1,6 +1,12 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
@@ -38,7 +44,7 @@ import { LoadFailed, TetFrame } from "./TetPage";
 import { useRowTime } from "./ThreadRow";
 import { useTaskBoard, useTaskChanges, useTaskCount } from "./useTaskBoard";
 
-const START: TaskView = { tab: "open", query: "", filters: {}, sort: "recent" };
+export const START_VIEW: TaskView = { tab: "open", query: "", filters: {}, sort: "recent" };
 const NO_INDEX: ReadonlyMap<string, string> = new Map();
 /** Keeps the notice above the bar that stands at the bottom while tasks are selected. */
 const DOCK_HEIGHT = 68;
@@ -47,18 +53,40 @@ const DOCK_HEIGHT = 68;
 export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }>) {
   const { spaceId } = route.params;
   const gt = useGT();
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  const space = catalog?.spaces.find((entry) => entry.id === spaceId);
+  const [view, setView] = useState(START_VIEW);
+  return (
+    <TetFrame
+      title={[gt`Tasks`, pageSpaceName(space, catalog?.spaces, gt)].filter(Boolean).join(" · ")}
+    >
+      <TaskBoardView spaceId={spaceId} view={view} setView={setView} />
+    </TetFrame>
+  );
+}
+
+export function TaskBoardView({
+  spaceId,
+  view,
+  setView,
+}: {
+  spaceId: string;
+  /** Kept by the page, so that it outlives a look at something else there. */
+  view: TaskView;
+  setView: Dispatch<SetStateAction<TaskView>>;
+}) {
+  const gt = useGT();
   const m = useMessages();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const countTasks = useTaskCount();
-  const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
   const now = useNowMinuteMs(useAppForeground());
   const rowTime = useRowTime(now);
   const { board, lastError, status, reload } = useTaskBoard(spaceId);
   /** When the board on screen was read, as the person pulled for a newer one. */
   const [pulledAt, setPulledAt] = useState<number | null>(null);
   const { change, toast } = useTaskChanges(spaceId, reload);
-  const [view, setView] = useState(START);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [sheet, setSheet] = useState<"filters" | "edit" | null>(null);
 
@@ -146,16 +174,13 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
       ? [noteItem("incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
       : []),
   ];
-  const space = catalog?.spaces.find((entry) => entry.id === spaceId);
   const tabs = {
     open: gt({ context: "tasks in a list" })`Open`,
     watch: gt({ context: "tasks in a list" })`Watching`,
     closed: gt({ context: "tasks in a list" })`Closed`,
   };
   return (
-    <TetFrame
-      title={[gt`Tasks`, pageSpaceName(space, catalog?.spaces, gt)].filter(Boolean).join(" · ")}
-    >
+    <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 12, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <SearchBox query={view.query} onChange={(query) => look({ query })} />
@@ -271,7 +296,7 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
           onClose={() => setSheet(null)}
         />
       ) : null}
-    </TetFrame>
+    </View>
   );
 }
 
@@ -566,7 +591,7 @@ function TaskRow({
         <View
           style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 9 }}
         >
-          <StageMark task={task} />
+          <StageMark stage={stageOf(task)} />
           <Text style={small}>{time}</Text>
           {project ? (
             <Text numberOfLines={1} style={[small, { flexShrink: 1 }]}>
