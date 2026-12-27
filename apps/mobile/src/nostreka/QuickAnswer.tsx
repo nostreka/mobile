@@ -154,47 +154,54 @@ export function AnswerField({
   );
 }
 
-/** Later on the left, and what sends or has been sent on the right, so that nothing moves. */
+/**
+ * Later on the left, and what sends or has been sent on the right, so that nothing moves. An answer
+ * can be taken back while the next one is written, so then it gets a line of its own.
+ */
 export function AnswerFooter({
   onLater,
+  sent,
   children,
 }: {
   onLater?: (() => void) | undefined;
+  sent?: ReactNode;
   children?: ReactNode;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  if (!onLater && !children) return null;
+  if (!onLater && !sent && !children) return null;
   const later = gt({ context: "verb, puts a task off" })`Later`;
+  const line = {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 12,
+  } as const;
   return (
-    <View
-      style={{
-        minHeight: 44,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        gap: 12,
-      }}
-    >
-      {onLater ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={later}
-          onPress={onLater}
-          style={{
-            minHeight: 44,
-            marginRight: "auto",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            paddingRight: 8,
-          }}
-        >
-          <SymbolView name="clock" size={16} tintColor={colors.muted} />
-          <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>{later}</Text>
-        </Pressable>
-      ) : null}
-      {children}
-    </View>
+    <>
+      <View style={line}>
+        {onLater ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={later}
+            onPress={onLater}
+            style={{
+              minHeight: 44,
+              marginRight: "auto",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingRight: 8,
+            }}
+          >
+            <SymbolView name="clock" size={16} tintColor={colors.muted} />
+            <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>{later}</Text>
+          </Pressable>
+        ) : null}
+        {children || sent}
+      </View>
+      {children && sent ? <View style={line}>{sent}</View> : null}
+    </>
   );
 }

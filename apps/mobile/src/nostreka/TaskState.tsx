@@ -107,7 +107,7 @@ export interface AnswerQueue {
   readonly onGive: (given: GivenAnswer) => void;
   /** Puts the task off, where there is another one to go to. */
   readonly onLater: (() => void) | undefined;
-  /** The answer that went out last. It stands where the button to send comes up. */
+  /** The answer that went out last, for as long as it can be taken back. */
   readonly sent: ReactNode;
 }
 
@@ -411,7 +411,7 @@ function TaskAnswer({
             : gt`Could not confirm that your answer was saved. Try again.`}
         </Text>
       ) : null}
-      <AnswerFooter onLater={queue?.onLater}>
+      <AnswerFooter onLater={queue?.onLater} sent={queue?.sent}>
         {written ? (
           <Button
             tone="primary"
@@ -424,9 +424,7 @@ function TaskAnswer({
             disabled={blocked}
             onPress={() => tap(() => give({ accepted: false, text: text.trim() }))}
           />
-        ) : (
-          queue?.sent
-        )}
+        ) : null}
       </AnswerFooter>
     </View>
   );

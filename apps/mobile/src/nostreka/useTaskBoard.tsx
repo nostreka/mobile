@@ -116,10 +116,13 @@ async function readBoard(spaceId: string, revision: string, signal: AbortSignal)
  * a home that has no board.
  */
 export function useTaskBoard(spaceId: string, enabled = true) {
-  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const home = catalog?.homeEnvironmentId;
   const now = useNowMinuteMs(useAppForeground());
   const ids = boardSpaces(catalog, spaceId);
   const revision = JSON.stringify(ids.map((id) => [id, taskRevision(catalog, id, now)]));
+  // The page stays while its Space changes. The tasks of one must never stand under the name of another.
+  const scope = JSON.stringify([home, spaceId]);
   const read = useCallback(
     async (signal: AbortSignal, revisions: string) => {
       if (!enabled) return null;
@@ -130,7 +133,7 @@ export function useTaskBoard(spaceId: string, enabled = true) {
       const [first] = results;
       if (first?.status === "rejected" && results.every(({ status }) => status === "rejected"))
         throw first.reason;
-      const home = tet.getSnapshot().catalog?.homeEnvironmentId;
+      const [home]: readonly [string | null, string] = JSON.parse(scope);
       const boards = appAtomRegistry.get(boardsAtom);
       return {
         readAt: Date.now(),
@@ -138,14 +141,27 @@ export function useTaskBoard(spaceId: string, enabled = true) {
           if (result.status === "fulfilled") return result.value;
           // What an earlier read brought is better than a Space that vanishes.
           const kept = boards.get(spaces[index]![0]);
-          return kept && kept.home === home ? { ...kept.board, partial: true } : undefined;
+          return kept && (kept.home ?? null) === home
+            ? { ...kept.board, partial: true }
+            : undefined;
         }),
       };
     },
-    [enabled],
+    [enabled, scope],
   );
-  const { last, lastError, status, reload } = useTetRead(read, true, revision);
+  const { last: latest, lastError, status, reload } = useTetRead(read, true, revision);
   const edits = useAtomValue(taskEditsAtom);
+  const boards = useAtomValue(boardsAtom);
+  // Until this Space is read again, also while Tet is offline, its own earlier read stands in.
+  const kept = ids.flatMap((id) => {
+    const entry = boards.get(id);
+    return entry?.home === home ? (entry?.board ?? []) : [];
+  });
+  const last =
+    latest ??
+    (enabled && grant !== "none" && ids.length > 0 && kept.length === ids.length
+      ? { readAt: Math.min(...kept.map((board) => board.readAt)), boards: kept }
+      : null);
   const joined = last
     ? joinBoards(
         last.boards.map(

@@ -192,6 +192,7 @@ export function SpaceQueue({
 
   const show = (item: QueueItem | undefined, next: QueueKind = kind) => {
     setListed(false);
+    setFolded(false);
     update((before) => ({ kind: next, at: { ...before.at, [next]: item?.key } }));
   };
   const position = current ? queue.findIndex(({ key }) => key === current.key) : -1;
@@ -325,7 +326,9 @@ export function SpaceQueue({
           </Pressable>
         ) : null}
       </View>
-      {folded ? null : (
+      {folded ? (
+        <AnswerFooter sent={sent} />
+      ) : (
         <>
           {queues.accept.length || kind === "accept" ? (
             <SegmentedControl
@@ -404,6 +407,7 @@ export function SpaceQueue({
                   onPress={() => show(item)}
                 />
               ))}
+              <AnswerFooter sent={sent} />
             </View>
           ) : current ? (
             <View key={`${current.key}/${current.asked}`} style={{ gap: 4 }}>
@@ -495,7 +499,7 @@ export function SpaceQueue({
                       />
                     </>
                   )}
-                  <AnswerFooter onLater={onLater}>{sent}</AnswerFooter>
+                  <AnswerFooter onLater={onLater} sent={sent} />
                 </View>
               )}
               {position < 0 && queue.length ? (
@@ -521,7 +525,7 @@ export function SpaceQueue({
                   onPress={() => show(queue[0])}
                 />
               ) : null}
-              {sent ? <AnswerFooter>{sent}</AnswerFooter> : null}
+              <AnswerFooter sent={sent} />
             </View>
           )}
         </>

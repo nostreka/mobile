@@ -152,7 +152,7 @@ export function ThreadQuestion({
             isPrivate={isPrivate}
           />
           <Button tone="outline" label={gt`Open thread`} onPress={() => onOpen(thread)} />
-          <AnswerFooter onLater={footer.onLater}>{footer.sent}</AnswerFooter>
+          <AnswerFooter {...footer} />
         </>
       )}
     </View>
@@ -301,7 +301,7 @@ function Answers({
           </View>
         );
       })}
-      <AnswerFooter onLater={onLater}>
+      <AnswerFooter onLater={onLater} sent={sent}>
         {begun ? (
           <Button
             tone="primary"
@@ -320,9 +320,7 @@ function Answers({
               })
             }
           />
-        ) : (
-          sent
-        )}
+        ) : null}
       </AnswerFooter>
     </View>
   );

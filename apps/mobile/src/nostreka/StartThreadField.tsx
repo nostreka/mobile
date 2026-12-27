@@ -33,6 +33,7 @@ export function StartThreadField({
   home,
   spaceId,
   field = spaceId,
+  lostSpace = false,
   statusQuestion,
   children,
 }: {
@@ -40,6 +41,8 @@ export function StartThreadField({
   spaceId: string;
   /** Names the draft, when the field stays while the Space changes. */
   field?: string;
+  /** The chosen Space is gone, so the person picks again before this can go out. */
+  lostSpace?: boolean;
   /** Asked with one tap. */
   statusQuestion: string | null;
   /** Stands before the button that sends. */
@@ -69,13 +72,15 @@ export function StartThreadField({
   const [metadata, setMetadata] = useState(makeTurnCommandMetadata);
   const sending = useAtomValue(startingDraftsAtom).has(draftKey);
   const written = draft.text.trim() !== "";
-  const problem = !live
-    ? gt`No computers are online. You can send when one reconnects.`
-    : !config || !model || !mode
-      ? gt`Connecting…`
-      : !operate
-        ? gt`This connection cannot change threads.`
-        : blocked;
+  const problem = lostSpace
+    ? gt`Choose a Space`
+    : !live
+      ? gt`No computers are online. You can send when one reconnects.`
+      : !config || !model || !mode
+        ? gt`Connecting…`
+        : !operate
+          ? gt`This connection cannot change threads.`
+          : blocked;
   const start = async () => {
     if (problem || !environmentId || !model || !mode) return;
     const started = await startDraftThread(

@@ -28,7 +28,9 @@ import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
 import { displaySpaceName, labeledSpaceName } from "../i18n/spaceName";
 import { useAppForeground } from "../lib/appState";
 import { useNowMinuteMs } from "../lib/clock";
+import { spaceFieldDraftKey } from "../state/new-task-draft-key";
 import { useThreadListOnScreen } from "../state/threads";
+import { updateComposerDraftSettings, useComposerDraft } from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import { sendOutgoing } from "./queueAnswers";
 import type { TimelineRow } from "./shell";
@@ -939,20 +941,27 @@ function SpaceSwitch({
 function StartInSpace({ home, spaces }: { home: string; spaces: readonly TetSpace[] }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const [chosen, setChosen] = useState("personal");
+  const draftKey = spaceFieldDraftKey(home, ALL_SPACES);
+  // Kept with the text, so that another tab or a restart does not turn it into a message for Personal.
+  const chosen = useComposerDraft(draftKey).spaceId ?? "personal";
   const space = spaces.find(({ id }) => id === chosen);
-  const name = displaySpaceName(space, gt) ?? gt`Personal`;
+  const lostSpace = !space && chosen !== "personal";
+  const name = displaySpaceName(space, gt) ?? (lostSpace ? gt`Choose a Space` : gt`Personal`);
   const choices: AppBarMenuItem[] = spaces.map((entry) => ({
     id: entry.id,
     title: displaySpaceName(entry, gt) ?? entry.id,
     selected: entry.id === chosen,
-    onPress: () => setChosen(entry.id),
+    onPress: () =>
+      updateComposerDraftSettings(draftKey, {
+        spaceId: entry.id === "personal" ? undefined : entry.id,
+      }),
   }));
   return (
     <StartThreadField
       home={home}
       field={ALL_SPACES}
-      spaceId={space?.id ?? "personal"}
+      spaceId={chosen}
+      lostSpace={lostSpace}
       statusQuestion={gt`How do things stand in all my Spaces?`}
     >
       <Menu
