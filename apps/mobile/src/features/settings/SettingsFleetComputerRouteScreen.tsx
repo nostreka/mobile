@@ -137,8 +137,10 @@ export function SettingsFleetComputerRouteScreen({
   const waitingConfirmation = computer.someBlocked
     ? dirDevices.filter((d) => d.operator && !d.blocked && !d.online).map((d) => d.name)
     : [];
-  const manageableHost = computer.hosts.find((d) =>
-    d.services?.some((s) => s === "host" || s === "tet"),
+  const manageableHost = computer.hosts.find(
+    (d) =>
+      !fleet.dirStatus?.contactOnly?.includes(d.id) &&
+      d.services?.some((s) => s === "host" || s === "tet"),
   );
   const canEdit = fleet.unlocked && !lockedByReview && !fleet.offline;
   const canBlockComputer = !computer.devices.every((d) => d.id === fleet.selfId || d.blocked);

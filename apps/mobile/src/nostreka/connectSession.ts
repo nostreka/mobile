@@ -137,6 +137,8 @@ export interface PersistedMobileProfileRecord {
   readonly hostHints?: Readonly<Record<string, PersistedHostEnvironmentHint>>;
   /** Unix ms of the last use that Connect counts. */
   readonly lastUsed?: number;
+  /** Hosts without management, so a launch without a network does not list them. */
+  readonly contactOnly?: ReadonlyArray<string>;
 }
 
 export interface SecureProfileStore {
@@ -433,6 +435,7 @@ export class NostrekaConnectSession {
   #hostTokens = new Map<string, string>();
   #supportsManagement = false;
   readonly #blockedComputers = new Set<string>();
+  #contactOnly: ReadonlyArray<string> = [];
   readonly #management = new Map<
     string,
     RegisteredRouteSlot & {
@@ -599,6 +602,7 @@ export class NostrekaConnectSession {
     }
 
     this.#lastUsed = stored.lastUsed ?? 0;
+    this.#contactOnly = stored.contactOnly ?? [];
 
     // Saved threads open before Connect answers. Its directory then replaces this list.
     this.#activeProfile = stored.profile;
@@ -1196,6 +1200,9 @@ export class NostrekaConnectSession {
     for (const device of status.devices ?? []) {
       if (device.blocked) this.#blockedComputers.add(device.id);
     }
+    const contactOnly = status.contactOnly ?? [];
+    const contactOnlyChanged = contactOnly.join() !== this.#contactOnly.join();
+    this.#contactOnly = contactOnly;
     this.#supportsManagement = status.sessionManage === 1;
     const management = routes.filter(
       (route) =>
@@ -1233,7 +1240,7 @@ export class NostrekaConnectSession {
     // A host that lost its grant must not come back on a launch without a network.
     const revoked = [...this.#hostHints.keys()].filter((hostId) => !nextHostIds.has(hostId));
     for (const hostId of revoked) this.#hostHints.delete(hostId);
-    if (revoked.length) void this.#persistActiveProfile();
+    if (revoked.length || contactOnlyChanged) void this.#persistActiveProfile();
 
     const hostsToProbe: Array<string> = [];
     this.#activeRoutes.clear();
@@ -1635,7 +1642,11 @@ export class NostrekaConnectSession {
       directoryVersion: this.#lastAppliedVersion,
       authorizedHosts,
       computers: this.#activeProfile?.hosts
-        .filter((h) => h.manage || h.services.includes("host") || h.services.includes("tet"))
+        .filter(
+          (h) =>
+            !this.#contactOnly.includes(h.id) &&
+            (h.manage || h.services.includes("host") || h.services.includes("tet")),
+        )
         .map(({ id, name, manage, services }) => {
           if (this.#blockedComputers.has(id)) {
             return { hostId: id, name, runsAgents: false, status: "blocked" };
@@ -1699,6 +1710,7 @@ export class NostrekaConnectSession {
       profile: this.#activeProfile,
       hostHints: Object.fromEntries(this.#hostHints),
       ...(this.#lastUsed > 0 && { lastUsed: this.#lastUsed }),
+      ...(this.#contactOnly.length > 0 && { contactOnly: this.#contactOnly }),
     }).catch(() => {});
   }
 

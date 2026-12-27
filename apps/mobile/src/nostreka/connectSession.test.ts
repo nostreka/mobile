@@ -263,6 +263,7 @@ async function mobileFleet() {
     services: ["host"],
   }));
   const routes: Record<string, unknown>[] = [];
+  const contactOnly: string[] = [];
   const faults = { offline: false, revoke: false, loseWriteReply: false };
   let writes = 0;
   let box: string | undefined;
@@ -304,7 +305,13 @@ async function mobileFleet() {
             new Headers(init?.headers).get("Authorization") ===
             `Bearer ${owner.credentials().access}`,
           devices,
-          routes,
+          contactOnly,
+          routes: routes.filter(
+            (r) =>
+              Number(body.contactOnly) !== 1 ||
+              r.service !== "manage" ||
+              !contactOnly.some((id) => id === r.host),
+          ),
         });
       default:
         throw new Error("Unexpected relay request");
@@ -321,6 +328,7 @@ async function mobileFleet() {
     hosts,
     routes,
     devices,
+    contactOnly,
     faults,
     signal,
     phrase,
@@ -356,7 +364,22 @@ it("resumes only the saved computers after a refresh granted routes before savin
   expect(after.filter((r) => r.service === "manage").map((r) => r.host)).toEqual(
     hosts.map((h) => h.id),
   );
+  // The saved management pin of a computer that became contact-only must not end the session.
+  const paired = resumed.mobileProfile();
   resumed.lock();
+  lab.contactOnly.push(hosts[0]!.id);
+  const narrowed = await Connect.restore(paired.credentials);
+  const kept = await narrowed.routes(await narrowed.resumeMobile(paired.hosts));
+  expect(kept.filter((r) => r.service === "host").map((r) => r.host)).toEqual(
+    hosts.map((h) => h.id),
+  );
+  expect(kept.filter((r) => r.service === "manage").map((r) => r.host)).toEqual([hosts[1]!.id]);
+  await narrowed.confirmMobile(phrase, signal);
+  expect(narrowed.mobileProfile().hosts.map((h) => [h.services, !!h.manage])).toEqual([
+    [["host"], false],
+    [["host"], true],
+  ]);
+  narrowed.lock();
 });
 
 it("checks a saved choice against the current vault and reviews stale intent before writing", async () => {
@@ -1344,6 +1367,20 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           { hostId: hostRoute.host, runsAgents: false, status: "blocked" },
           { hostId: manage.host, status: "withdrawn" },
         ]);
+        const homeTet = sampleRoute({ service: "tet", host: manage.host });
+        currentRoutes = [...currentRoutes, homeTet];
+        statusResponse = { ...statusResponse, contactOnly: [manage.host] };
+        const listed = () => session.getSnapshot().computers?.map((c) => c.hostId);
+        controlOptions?.onchange?.({} as ConnectControlLike);
+        yield* Effect.promise(() =>
+          vi.waitFor(() => {
+            expect(listed()).toEqual([hostRoute.host]);
+            expect(profileStore.current?.contactOnly).toEqual([manage.host]);
+          }),
+        );
+        expect(session.getSnapshot().tetGrant?.routeId).toBe(homeTet.id);
+        yield* Effect.promise(() => session.reconnect());
+        expect(listed()).toEqual([hostRoute.host]);
         expect(
           yield* Effect.promise(() => storageRoutes.use("env-nas", async () => "reachable")),
         ).toBe("reachable");
