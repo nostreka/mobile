@@ -329,6 +329,26 @@ describe("a page of the owner's Browser over Connect", () => {
     stream.close();
   });
 
+  it("closes only unused agent tabs and keeps one that Browser refuses to close", async () => {
+    const { tabs, record, held, asked } = browser();
+    expect(await tabs.catalog(remote.browser)).toMatchObject([{ canCloseUnused: false }]);
+    Object.assign(record, { canCloseUnused: true, generation: 3 });
+    const [unused] = await tabs.catalog(remote.browser);
+    held.set("closeUnused", []);
+    const closing = tabs.closeUnused(remote.browser, [
+      { ...unused!, canCloseUnused: false },
+      unused!,
+      unused!,
+    ]);
+    await flush();
+    held.get("closeUnused")![0]!({ refused: "busy" });
+    await flush();
+    held.get("closeUnused")![1]!({ closed: true });
+    expect(await closing).toBe(1);
+    const request = { op: "closeUnused", tab: remote.tab, worker: remote.worker, generation: 3 };
+    expect(asked.filter(({ op }) => String(op).startsWith("close"))).toEqual([request, request]);
+  });
+
   it("takes only public https addresses for a new page", () => {
     expect(remotePageUrl(" example.org/a?b=1#c ")).toBe("https://example.org/a?b=1#c");
     for (const address of [

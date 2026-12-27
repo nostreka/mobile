@@ -82,6 +82,8 @@ export interface BrowserCatalogTab {
   readonly controller: "you" | "agent" | "another-viewer";
   readonly edited: boolean;
   readonly idle: number;
+  /** An agent's tab that nobody uses any more. An older Browser never says so. */
+  readonly canCloseUnused: boolean;
 }
 
 /** The one thread that sees a personal page. */
@@ -121,6 +123,8 @@ export interface BrowserTabConnections {
     remote: RemoteBrowserDescriptor,
     environmentId: string,
   ): Promise<void>;
+  /** Whether Browser closed it. It keeps a tab that somebody uses again. */
+  closeUnused(route: ConnectRouteRecord, page: BrowserCatalogTab): Promise<boolean>;
   record(
     route: ConnectRouteRecord,
     remote: RemoteBrowserDescriptor,

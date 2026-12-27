@@ -644,6 +644,7 @@ it("names a remote tab only when neither its page nor its thread is private", ()
     controller: "agent",
     edited: false,
     idle: 0,
+    canCloseUnused: false,
   } as const;
   const row = ({
     page = tab as Parameters<typeof remoteTabRow>[0],

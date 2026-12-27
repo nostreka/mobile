@@ -12830,6 +12830,17 @@
   "35deec95da214069": "Terminal wird geöffnet…",
   "31a015355ca74dc7": "Thread nicht verfügbar",
   "2a40973d2d7d75a7": "Der Computer mit ihrem Thread ist offline.",
+  "8e8e143e0950b696": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Tab wurde nicht geschlossen"],
+        "other": [["count"], " Tabs wurden nicht geschlossen"]
+      }
+    ]
+  ],
+  "d20b37b557ab06f0": "Ein Tab bleibt offen, wenn er wieder benutzt wird oder Browser nicht verfügbar ist.",
   "bc927b6a48420d6a": "Aktualisiere Browser, um darin eigene Tabs zu öffnen.",
   "5dbdeefd76af81cf": "Keine Remote-Tabs geöffnet. Öffne hier eine Seite und mach auf einem anderen Gerät damit weiter.",
   "06f2a471c549be90": "Diese Terminal-Route braucht einen aktiven Thread und Arbeitsbereich.",
@@ -13493,6 +13504,8 @@
     ]
   ],
   "26879096bc6d9662": "Remote-Tabs durchsuchen",
+  "6af40c294f45bbbf": "Wird geschlossen…",
+  "9ebbc55c04bc23d3": ["Unbenutzte Agenten-Tabs schließen (", ["count"], ")"],
   "cd3da2524aed2cd8": "Der Agent sieht diese Seite noch nicht",
   "f2d750fb468ca3b1": "Die Seite ist geöffnet. Wähle darüber „Agent einladen“, um es noch einmal zu versuchen.",
   "47adcba438a65644": "Adresse für einen neuen Remote-Tab",

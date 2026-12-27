@@ -5,6 +5,7 @@
 // Personal tabs and invitations come from nostreka/nostreka@ecfde128cdcd6c2fc5ea191140196b854b9bd054.
 // Taking and handing back a page comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
+// Closing unused agent tabs was added here together with the same change in nostreka/nostreka.
 // Mobile adaptation: remoteRecord, the whole record on reopen and the site for the native address bar.
 import { packet } from "./browser-protocol.mjs";
 
@@ -143,7 +144,21 @@ function catalogPage(service, row) {
           : "another-viewer",
     edited: !hidden && !!row.edited,
     idle: row.idle ?? 0,
+    canCloseUnused: row.canCloseUnused === true,
   };
+}
+
+// Browser checks again that nobody uses the tab. A refusal never turns into an ordinary close.
+export async function closeUnusedRemoteTab(service, page) {
+  if (service.info.scope !== "owner") fail(403, "Browser access unavailable.");
+  if (!page.canCloseUnused) return false;
+  const { meta } = await service.client.call({
+    op: "closeUnused",
+    tab: page.remote.tab,
+    worker: page.remote.worker,
+    generation: page.generation,
+  });
+  return meta.closed === true;
 }
 
 async function personalRequest({ client, info, signal, route }, body, ref) {

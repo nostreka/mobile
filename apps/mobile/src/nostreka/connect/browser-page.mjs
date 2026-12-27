@@ -6,12 +6,14 @@
 // threadMediaControl comes from a later version, nostreka/nostreka@c034ee8af5c8741219b081579f2374aaa6a59b60 (feat/page-requests-answer).
 // 1Password comes from nostreka/nostreka@eb13835d30e509c9284e15953294587672d78a88 (feat/onepassword).
 // Background flag comes from nostreka/nostreka@88956e8089677c2e0739a50b29b65651e7b36c86.
+// Closing unused agent tabs was added here together with the same change in nostreka/nostreka.
 // Mobile adaptation: record; close cached browser channels when route.stun changes.
 // Browser tabs in the web page. The page talks to Browser over its own Connect
 // channel, like to a computer or storage. The work host only names the tab.
 import { browserClient } from "./browser-protocol.mjs";
 import {
   closeRemoteTab,
+  closeUnusedRemoteTab,
   inviteTab,
   keptSignIns,
   onePassword,
@@ -151,6 +153,7 @@ export function browserTabs(dial) {
       }),
     end: (route, remote, environmentId) =>
       use(route, (service) => closeRemoteTab(service, remote, environmentId)),
+    closeUnused: (route, page) => use(route, (service) => closeUnusedRemoteTab(service, page)),
     record: (route, remote, environmentId) =>
       use(route, (service) => remoteRecord(service, remote, environmentId)),
     reopen: (route, remote) => use(route, (service) => reopenRemoteTab(service, remote)),

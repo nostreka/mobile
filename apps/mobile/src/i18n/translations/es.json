@@ -12809,6 +12809,17 @@
   "35deec95da214069": "Abriendo terminal…",
   "31a015355ca74dc7": "Hilo no disponible",
   "2a40973d2d7d75a7": "El ordenador con su hilo está sin conexión.",
+  "8e8e143e0950b696": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["No se cerró ", ["count"], " pestaña"],
+        "other": ["No se cerraron ", ["count"], " pestañas"]
+      }
+    ]
+  ],
+  "d20b37b557ab06f0": "Una pestaña sigue abierta si vuelve a estar en uso o si Browser no está disponible.",
   "bc927b6a48420d6a": "Actualiza Browser para abrir tus propias pestañas en él.",
   "5dbdeefd76af81cf": "No hay pestañas remotas abiertas. Abre una página aquí y continúa en otro dispositivo.",
   "06f2a471c549be90": "Esta ruta de terminal necesita un hilo y un espacio de trabajo activos.",
@@ -13448,6 +13459,8 @@
     ]
   ],
   "26879096bc6d9662": "Buscar pestañas remotas",
+  "6af40c294f45bbbf": "Cerrando…",
+  "9ebbc55c04bc23d3": ["Cerrar pestañas de agentes sin usar (", ["count"], ")"],
   "cd3da2524aed2cd8": "El agente aún no ve esta página",
   "f2d750fb468ca3b1": "La página está abierta. Elige «Invitar a un agente» encima de ella para volver a intentarlo.",
   "47adcba438a65644": "Dirección de la nueva pestaña remota",
