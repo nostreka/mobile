@@ -118,6 +118,44 @@ function Choice({
   );
 }
 
+/** A setting with its value, which a tap changes in a menu. */
+export function MenuRow({
+  icon,
+  label,
+  value,
+  accented = false,
+  choices,
+}: {
+  icon: AppSymbolName;
+  label: string;
+  value: string;
+  accented?: boolean;
+  choices: AppBarMenuItem[];
+}) {
+  const colors = useLandscapeColors();
+  const tint = accented ? colors.accent : colors.muted;
+  return (
+    <Menu
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      actions={menuActionsFromAppBarItems(choices)}
+      onPressAction={({ nativeEvent }) => findAppBarMenuItem(choices, nativeEvent.event)?.onPress()}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+        <SymbolView name={icon} size={18} tintColor={tint} />
+        <Text style={{ flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" }}>
+          {label}
+        </Text>
+        <Text numberOfLines={1} style={{ color: tint, fontSize: 15, flexShrink: 1 }}>
+          {value}
+        </Text>
+        <SymbolView name="chevron.down" size={12} tintColor={colors.muted} />
+      </View>
+    </Menu>
+  );
+}
+
 /** How agents treat a task. A missing setting differs between the tasks. */
 export function TaskPreferences({
   settings: { priority, involve, deep },
@@ -143,30 +181,13 @@ export function TaskPreferences({
   const shown = priority === undefined ? gt`Mixed` : priorityLabel(priority);
   return (
     <View>
-      <Menu
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={`${gt`Priority`}, ${shown}`}
-        actions={menuActionsFromAppBarItems(priorities)}
-        onPressAction={({ nativeEvent }) =>
-          findAppBarMenuItem(priorities, nativeEvent.event)?.onPress()
-        }
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
-          <SymbolView
-            name="flag"
-            size={18}
-            tintColor={priority === 0 ? colors.accent : colors.muted}
-          />
-          <Text style={{ flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" }}>
-            {gt`Priority`}
-          </Text>
-          <Text style={{ color: priority === 0 ? colors.accent : colors.muted, fontSize: 15 }}>
-            {shown}
-          </Text>
-          <SymbolView name="chevron.down" size={12} tintColor={colors.muted} />
-        </View>
-      </Menu>
+      <MenuRow
+        icon="flag"
+        label={gt`Priority`}
+        value={shown}
+        accented={priority === 0}
+        choices={priorities}
+      />
       <Choice
         icon="brain"
         label={gt`Deeper analysis`}

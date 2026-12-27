@@ -20,6 +20,7 @@ import { useHardwareBack } from "../lib/backHandler";
 import { useNowMinuteMs } from "../lib/clock";
 import { Dock } from "./Dock";
 import { useLandscapeColors } from "./Landscape";
+import { NewTask } from "./NewTask";
 import { Muted, noteItem, PageList, placeholders, TabPill, type PageItem } from "./SpaceLists";
 import {
   inTab,
@@ -88,7 +89,7 @@ export function TaskBoardView({
   const [pulledAt, setPulledAt] = useState<number | null>(null);
   const { change, toast } = useTaskChanges(spaceId, reload);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const [sheet, setSheet] = useState<"filters" | "edit" | null>(null);
+  const [sheet, setSheet] = useState<"filters" | "edit" | "new" | null>(null);
 
   const tasks = board?.tasks ?? [];
   const projects = board?.projects ?? [];
@@ -195,6 +196,16 @@ export function TaskBoardView({
             sort={view.sort}
             onChange={(sort) => setView((current) => ({ ...current, sort }))}
           />
+          {board?.canCreate && projects.length && grant === "online" ? (
+            <DockIcon
+              icon="plus"
+              label={gt({ context: "a task in a project, not a conversation" })`New task`}
+              onPress={() => {
+                Keyboard.dismiss();
+                setSheet("new");
+              }}
+            />
+          ) : null}
         </View>
         {searching ? null : (
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
@@ -283,6 +294,21 @@ export function TaskBoardView({
             setSheet(null);
             setPicked(null);
           }}
+        />
+      ) : null}
+      {sheet === "new" ? (
+        <NewTask
+          spaceId={spaceId}
+          projects={projects}
+          project={view.filters.project}
+          onAdded={({ project, ref }) => {
+            setSheet(null);
+            reload();
+            navigation.navigate("TetTask", { spaceId: project, issue: ref });
+          }}
+          // The projects may have changed, or the task was added and only the reply got lost.
+          onFailed={reload}
+          onClose={() => setSheet(null)}
         />
       ) : null}
       {sheet === "filters" ? (

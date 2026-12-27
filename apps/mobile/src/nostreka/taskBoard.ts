@@ -58,6 +58,8 @@ export interface TaskBoard {
   readonly projects: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   readonly partial: boolean;
   readonly tasks: readonly BoardTask[];
+  /** Whether the home takes a new task here. An older home does not say. */
+  readonly canCreate?: boolean;
 }
 
 export interface TaskSettings {
