@@ -255,7 +255,9 @@ function Answers({
   };
   // An option marked in the thread shows only where options are marked here too.
   const written = direct
-    ? { [only?.id ?? ""]: { customAnswer: seeded[only?.id ?? ""]?.customAnswer ?? "" } }
+    ? Object.fromEntries(
+        questions.map(({ id }) => [id, { customAnswer: seeded[id]?.customAnswer ?? "" }]),
+      )
     : seeded;
   const begun = questions.some(
     (question) =>
