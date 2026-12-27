@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Mobile stand-in for nostreka/remote-tabs@832b6c63ee260fa35aafa89eaea7d8de6a5a9977 (remote_tabs/static/uploads.js).
+// Mobile stand-in for nostreka/remote-tabs@8bc0fe013bd0ebe01a4f772023947367822889e4 (remote_tabs/static/uploads.js).
 // The phone cannot send files to a page yet. It says so and lets the person dismiss the page's request.
 import { label } from "./labels.js";
 import { $ } from "./surface.js";
