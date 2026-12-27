@@ -16213,7 +16213,6 @@
   "209eb86e1e488446": "Requer Linux x86-64",
   "0b0f11b6c6e16e9f": "Comando de instalação",
   "cbe023d8de9fd6fe": "Opções e instalações existentes",
-  "dd068538d4da3df8": "Se o Nostreka AI já estiver instalado, execute “nostreka-ai pair” no terminal dele para obter um novo Host ID.",
   "4ce09822de4cbbb5": "Host ID",
   "8d1cfdbb03774459": "Host ID de 43 caracteres",
   "e835ca3dd1fe4114": "Detalhes do computador",
@@ -16440,5 +16439,14 @@
   "4b8560b4d78dbb4a": [["remaining"], "% restante"],
   "b8e5660e06e9dc86": ["Renova ", ["time"]],
   "e6ae0a349f79d84d": "Todos os computadores gerenciados",
-  "cc23b0d6baad3c73": "Estimativa com base nos preços da API. Esta não é sua fatura."
+  "cc23b0d6baad3c73": "Estimativa com base nos preços da API. Esta não é sua fatura.",
+  "b6229f32b9745356": "Configurar abas remotas",
+  "fdee4a7217752e84": "As abas remotas não funcionam em um Mac. Para usar uma máquina com Linux, escolha Adicionar máquina → Navegador remoto.",
+  "f4b51c334a685bed": "Esta máquina está offline. Ligue-a antes de configurá-las.",
+  "bb5ee00a3d78088a": "Requer Linux x86-64 e deve ficar ligada. Uma máquina que já executa o Nostreka AI também serve e mantém suas conversas e configurações.",
+  "6e1cd7f74d5c5f99": [
+    "Se já estiver instalado lá, execute “",
+    ["command"],
+    "” no terminal para obter um novo Host ID."
+  ]
 }
