@@ -10,8 +10,6 @@ import {
   applyThreadPullRequestLinkUpdate,
   isBranchPullRequestLinkedElsewhere,
   legacyThreadPullRequestKey,
-  linkedPullRequestMenuIcon,
-  linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,
   pullRequestListLines,
   selectInlineLinkedPullRequests,
@@ -444,26 +442,7 @@ describe("selectInlineLinkedPullRequests", () => {
   });
 });
 
-describe("linkedPullRequestMenuIcon, linkedPullRequestMenuTitle, and truncateEnd", () => {
-  it("maps PR states to native Apple SF Symbols and formats short labels", () => {
-    expect(linkedPullRequestMenuTitle(link(42))).toBe("PR #42");
-    expect(linkedPullRequestMenuIcon(link(42, { snapshot: snapshot({ state: "open" }) }))).toBe(
-      "arrow.triangle.pull",
-    );
-    expect(
-      linkedPullRequestMenuIcon(link(43, { snapshot: snapshot({ state: "open", isDraft: true }) })),
-    ).toBe("pencil.circle");
-    expect(linkedPullRequestMenuIcon(link(44, { snapshot: snapshot({ state: "merged" }) }))).toBe(
-      "arrow.triangle.merge",
-    );
-    expect(
-      linkedPullRequestMenuIcon(
-        link(45, { snapshot: snapshot({ state: "closed", isDraft: true }) }),
-      ),
-    ).toBe("xmark.circle");
-    expect(linkedPullRequestMenuIcon(link(46, { snapshot: null }))).toBe("arrow.triangle.pull");
-  });
-
+describe("truncateEnd", () => {
   it("truncates long strings without splitting surrogate pairs, combining marks, or flags", () => {
     expect(truncateEnd("short", 10)).toBe("short");
     expect(truncateEnd("hello world", 0)).toBe("");
