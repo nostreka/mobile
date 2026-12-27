@@ -21,6 +21,35 @@ export type Involvement = "report" | "accept" | "decide" | "together";
 /** 0 is "First in line". */
 export type TaskPriority = 0 | 1 | 2 | 3 | 4;
 
+/** A pull request of a task, as the home's `delivery` sends it. It leaves out what it is not sure of. */
+export interface TaskPull {
+  readonly url: string;
+  readonly state: "queued" | "stopped" | "merged" | "done" | "cancelled";
+  readonly reason?: string;
+  /** When `state` last changed. */
+  readonly at: string;
+  readonly head?: string;
+  readonly ci?: "passed" | "pending" | "failed";
+  readonly review?: "started" | "ok" | "faults" | "skipped" | "unavailable";
+  readonly reviewText?: string;
+  readonly reviewedAt?: string;
+  readonly mergedAt?: string;
+  readonly places?: readonly string[];
+  readonly releasedAt?: string;
+  readonly version?: string;
+}
+/** When releases are planned. Hours are in `zone`. Each task names only the releases it can be in. */
+export interface ReleaseSchedule {
+  readonly zone: string;
+  readonly everyHours?: number;
+  readonly nightlyHour?: number;
+  readonly phone?: boolean;
+}
+export interface TaskDelivery {
+  readonly pulls: readonly TaskPull[];
+  readonly schedule?: ReleaseSchedule;
+}
+
 /** A task as the home's `taskBoard` sends it. The home derives everything here. */
 export interface BoardTask {
   /** Space ID of the project. */
@@ -50,11 +79,15 @@ export interface BoardTask {
   readonly threadIds?: readonly string[];
   readonly updatedAt: string;
   readonly closedAt?: string;
+  /** Pull requests and releases. An older home sends none. */
+  readonly delivery?: TaskDelivery;
 }
 export interface TaskBoard {
   readonly projects: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   readonly partial: boolean;
   readonly tasks: readonly BoardTask[];
+  /** Whether the home takes a new task here. An older home does not say. */
+  readonly canCreate?: boolean;
 }
 
 export interface TaskSettings {
@@ -165,7 +198,11 @@ export function withEdits(
   return tasks.map((read) => {
     const key = taskKey(read);
     const answer = saved.get(key);
-    const task = answer && answer.at >= readAt ? answer.task : read;
+    // The answer to a change can come without the task's pull requests.
+    const task =
+      answer && answer.at >= readAt
+        ? { ...(read.delivery ? { delivery: read.delivery } : {}), ...answer.task }
+        : read;
     const set = changes.get(key);
     if (!set) return task;
     return {
@@ -182,6 +219,7 @@ export function withEdits(
 export type BoardTab = "open" | "watch" | "closed";
 export type TaskSort = "recent" | "priority" | "oldest";
 export interface TaskFilters {
+  readonly closedToday?: true | undefined;
   readonly stage?: TaskStage | undefined;
   readonly project?: string | undefined;
   readonly priority?: TaskPriority | "none" | undefined;
@@ -197,7 +235,8 @@ export interface TaskView {
 export const inTab = (task: BoardTask, tab: BoardTab) =>
   tab === "watch" ? task.watch === true : isClosed(task) === (tab === "closed");
 
-export const matchesFilters = (task: BoardTask, filters: TaskFilters) =>
+export const matchesFilters = (task: BoardTask, filters: TaskFilters, now: number) =>
+  (!filters.closedToday || Date.parse(task.closedAt ?? "") >= new Date(now).setHours(0, 0, 0, 0)) &&
   (filters.stage === undefined || stageOf(task) === filters.stage) &&
   (filters.project === undefined || task.project === filters.project) &&
   (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
@@ -237,6 +276,7 @@ export function viewTasks(
   tasks: readonly BoardTask[],
   { tab, query, filters, sort }: TaskView,
   index: ReadonlyMap<string, string>,
+  now = Date.now(),
 ): BoardTask[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   return tasks
@@ -244,7 +284,7 @@ export function viewTasks(
       (task) =>
         (words.length
           ? words.every((word) => index.get(taskKey(task))?.includes(word))
-          : inTab(task, tab)) && matchesFilters(task, filters),
+          : inTab(task, tab)) && matchesFilters(task, filters, now),
     )
     .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)) || ORDER[sort](a, b));
 }

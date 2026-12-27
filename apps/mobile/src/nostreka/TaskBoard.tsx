@@ -1,6 +1,12 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
@@ -14,6 +20,7 @@ import { useHardwareBack } from "../lib/backHandler";
 import { useNowMinuteMs } from "../lib/clock";
 import { Dock } from "./Dock";
 import { useLandscapeColors } from "./Landscape";
+import { NewTask } from "./NewTask";
 import { Muted, noteItem, PageList, placeholders, TabPill, type PageItem } from "./SpaceLists";
 import {
   inTab,
@@ -38,7 +45,7 @@ import { LoadFailed, TetFrame } from "./TetPage";
 import { useRowTime } from "./ThreadRow";
 import { useTaskBoard, useTaskChanges, useTaskCount } from "./useTaskBoard";
 
-const START: TaskView = { tab: "open", query: "", filters: {}, sort: "recent" };
+export const START_VIEW: TaskView = { tab: "open", query: "", filters: {}, sort: "recent" };
 const NO_INDEX: ReadonlyMap<string, string> = new Map();
 /** Keeps the notice above the bar that stands at the bottom while tasks are selected. */
 const DOCK_HEIGHT = 68;
@@ -47,26 +54,48 @@ const DOCK_HEIGHT = 68;
 export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }>) {
   const { spaceId } = route.params;
   const gt = useGT();
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  const space = catalog?.spaces.find((entry) => entry.id === spaceId);
+  const [view, setView] = useState(START_VIEW);
+  return (
+    <TetFrame
+      title={[gt`Tasks`, pageSpaceName(space, catalog?.spaces, gt)].filter(Boolean).join(" · ")}
+    >
+      <TaskBoardView spaceId={spaceId} view={view} setView={setView} />
+    </TetFrame>
+  );
+}
+
+export function TaskBoardView({
+  spaceId,
+  view,
+  setView,
+}: {
+  spaceId: string;
+  /** Kept by the page, so that it outlives a look at something else there. */
+  view: TaskView;
+  setView: Dispatch<SetStateAction<TaskView>>;
+}) {
+  const gt = useGT();
   const m = useMessages();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const countTasks = useTaskCount();
-  const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
   const now = useNowMinuteMs(useAppForeground());
   const rowTime = useRowTime(now);
   const { board, lastError, status, reload } = useTaskBoard(spaceId);
   /** When the board on screen was read, as the person pulled for a newer one. */
   const [pulledAt, setPulledAt] = useState<number | null>(null);
   const { change, toast } = useTaskChanges(spaceId, reload);
-  const [view, setView] = useState(START);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const [sheet, setSheet] = useState<"filters" | "edit" | null>(null);
+  const [sheet, setSheet] = useState<"filters" | "edit" | "new" | null>(null);
 
   const tasks = board?.tasks ?? [];
   const projects = board?.projects ?? [];
   const searching = view.query.trim() !== "";
   const index = searching ? searchIndex({ tasks, projects }) : NO_INDEX;
-  const shown = viewTasks(tasks, view, index);
+  const shown = viewTasks(tasks, view, index, now);
   const filtered = Object.values(view.filters).some((value) => value !== undefined);
   const selected = picked ? shown.filter((task) => picked.has(taskKey(task))) : [];
   const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -146,16 +175,13 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
       ? [noteItem("incomplete", <Muted>{gt`Some tasks may be missing.`}</Muted>)]
       : []),
   ];
-  const space = catalog?.spaces.find((entry) => entry.id === spaceId);
   const tabs = {
     open: gt({ context: "tasks in a list" })`Open`,
     watch: gt({ context: "tasks in a list" })`Watching`,
     closed: gt({ context: "tasks in a list" })`Closed`,
   };
   return (
-    <TetFrame
-      title={[gt`Tasks`, pageSpaceName(space, catalog?.spaces, gt)].filter(Boolean).join(" · ")}
-    >
+    <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 12, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <SearchBox query={view.query} onChange={(query) => look({ query })} />
@@ -170,6 +196,16 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
             sort={view.sort}
             onChange={(sort) => setView((current) => ({ ...current, sort }))}
           />
+          {board?.canCreate && projects.length && grant === "online" ? (
+            <DockIcon
+              icon="plus"
+              label={gt({ context: "a task in a project, not a conversation" })`New task`}
+              onPress={() => {
+                Keyboard.dismiss();
+                setSheet("new");
+              }}
+            />
+          ) : null}
         </View>
         {searching ? null : (
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
@@ -260,9 +296,25 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
           }}
         />
       ) : null}
+      {sheet === "new" ? (
+        <NewTask
+          spaceId={spaceId}
+          projects={projects}
+          project={view.filters.project}
+          onAdded={({ project, ref }) => {
+            setSheet(null);
+            reload();
+            navigation.navigate("TetTask", { spaceId: project, issue: ref });
+          }}
+          // The projects may have changed, or the task was added and only the reply got lost.
+          onFailed={reload}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
       {sheet === "filters" ? (
         <TaskFilterSheet
-          tasks={viewTasks(tasks, { ...view, filters: {} }, index)}
+          tasks={viewTasks(tasks, { ...view, filters: {} }, index, now)}
+          now={now}
           projects={projects}
           filters={view.filters}
           count={countTasks(shown.length)}
@@ -271,7 +323,7 @@ export function TaskBoardScreen({ route }: StaticScreenProps<{ spaceId: string }
           onClose={() => setSheet(null)}
         />
       ) : null}
-    </TetFrame>
+    </View>
   );
 }
 
@@ -566,7 +618,7 @@ function TaskRow({
         <View
           style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 9 }}
         >
-          <StageMark task={task} />
+          <StageMark stage={stageOf(task)} />
           <Text style={small}>{time}</Text>
           {project ? (
             <Text numberOfLines={1} style={[small, { flexShrink: 1 }]}>
@@ -618,9 +670,9 @@ function FilterChip({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        minHeight: 36,
+        minHeight: 44,
         paddingHorizontal: 13,
-        borderRadius: 18,
+        borderRadius: 22,
         borderWidth: 1,
         borderColor: selected ? colors.accent : colors.rim,
         backgroundColor: selected ? colors.surface : colors.quiet,
@@ -655,7 +707,8 @@ function ActiveFilters({
   const m = useMessages();
   const priorityLabel = usePriorityLabel();
   const involvement = useInvolvementFilters();
-  const { stage, project, priority, involve } = filters;
+  const gt = useGT();
+  const { stage, project, priority, involve, closedToday } = filters;
   const chip = (label: string | undefined, without: Partial<TaskFilters>) =>
     label ? (
       <FilterChip
@@ -680,6 +733,7 @@ function ActiveFilters({
       <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
         {count}
       </Text>
+      {closedToday ? chip(gt`Closed today`, { closedToday: undefined }) : null}
       {stage ? chip(m(STAGES[stage].label), { stage: undefined }) : null}
       {chip(projects.find(({ id }) => id === project)?.name, { project: undefined })}
       {priority === undefined
@@ -700,6 +754,7 @@ function useInvolvementFilters(): ReadonlyArray<{
 
 function TaskFilterSheet({
   tasks,
+  now,
   projects,
   filters,
   count,
@@ -709,6 +764,7 @@ function TaskFilterSheet({
 }: {
   /** The tasks to choose from, before any filter. */
   tasks: readonly BoardTask[];
+  now: number;
   projects: TaskBoard["projects"];
   filters: TaskFilters;
   count: string;
@@ -727,7 +783,9 @@ function TaskFilterSheet({
   ) {
     return values.flatMap(({ value, label }) => {
       const selected = filters[name] === value;
-      const found = tasks.filter((task) => matchesFilters(task, { ...filters, [name]: value }));
+      const found = tasks.filter((task) =>
+        matchesFilters(task, { ...filters, [name]: value }, now),
+      );
       return found.length || selected
         ? [
             <FilterChip
@@ -769,13 +827,13 @@ function TaskFilterSheet({
             onPress={() => onChange({})}
           />
         </View>
-        {section(
-          gt({ context: "where a task stands" })`Stage`,
-          choices(
+        {section(gt({ context: "where a task stands" })`Stage`, [
+          ...choices("closedToday", [{ value: true, label: gt`Closed today` }]),
+          ...choices(
             "stage",
             TASK_STAGES.map((value) => ({ value, label: stageLabel(value) })),
           ),
-        )}
+        ])}
         {projects.length > 1
           ? section(
               gt({ context: "projects inside a Space" })`Project`,

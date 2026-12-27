@@ -109,6 +109,7 @@ export function Field({
   | "editable"
   | "multiline"
   | "maxLength"
+  | "autoFocus"
   | "autoCapitalize"
   | "autoCorrect"
   | "keyboardType"

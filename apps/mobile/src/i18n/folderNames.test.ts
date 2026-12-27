@@ -11,6 +11,7 @@ import pl from "./translations/pl.json";
 /** Messages that say "project" on purpose. */
 const STAYS = new Set([
   // A project inside a Space.
+  "3e26ad1f89086ce4",
   "96f7af84a1c5fd09",
   "e3969f228ab28c2b",
   "163f4428ce01220c",

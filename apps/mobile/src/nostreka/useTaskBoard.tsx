@@ -85,9 +85,11 @@ export function useTaskRevision(spaceId: string) {
   ]);
 }
 
-export function useTaskBoard(spaceId: string) {
+/** With `enabled` off it reads nothing, as for a home that has no board. */
+export function useTaskBoard(spaceId: string, enabled = true) {
   const read = useCallback(
     async (signal: AbortSignal, revision: string) => {
+      if (!enabled) return null;
       const kept = appAtomRegistry.get(boardsAtom).get(spaceId);
       if (kept?.revision === revision) return kept.board;
       const readAt = Date.now();
@@ -98,7 +100,7 @@ export function useTaskBoard(spaceId: string) {
       );
       return board;
     },
-    [spaceId],
+    [spaceId, enabled],
   );
   const { last, lastError, status, reload } = useTetRead(read, true, useTaskRevision(spaceId));
   const edits = useAtomValue(taskEditsAtom);

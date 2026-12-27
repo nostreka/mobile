@@ -1062,6 +1062,8 @@ const Outgoing = Schema.Struct({
 export type TetOutgoing = typeof Outgoing.Type;
 const StoredDraft = Schema.Struct({
   text: Schema.String,
+  /** The task's question that `text` was begun for. A newer question must not get it unseen. */
+  asked: Schema.optionalKey(Schema.String),
   attachments: Attachments,
   outbox: Schema.optionalKey(Schema.Array(Outgoing)),
   /** Written by versions that kept one message, together with `revision`. */
@@ -1091,7 +1093,10 @@ const StoredDraft = Schema.Struct({
   ),
 });
 const isDrafts = Schema.is(Schema.Record(Schema.String, StoredDraft));
-type TetDraft = Pick<typeof StoredDraft.Type, "text" | "attachments" | "pendingMatter"> & {
+type TetDraft = Pick<
+  typeof StoredDraft.Type,
+  "text" | "asked" | "attachments" | "pendingMatter"
+> & {
   readonly outbox: ReadonlyArray<TetOutgoing>;
   readonly answers: ReadonlyMap<string, AnswerFields>;
 };
@@ -1101,6 +1106,7 @@ function storedDraft(saved: typeof StoredDraft.Type): TetDraft {
   const { text, attachments, pendingMatter, pending, revision } = saved;
   const draft = {
     text,
+    ...(saved.asked === undefined ? {} : { asked: saved.asked }),
     attachments,
     pendingMatter,
     outbox: saved.outbox ?? [],
@@ -1448,6 +1454,16 @@ export class NostrekaTetClient {
 
   setText(text: string, spaceId = "personal") {
     void this.#saveDraft(spaceId, { ...this.getDraft(spaceId), text }).catch(() => undefined);
+  }
+
+  /** Keeps an unsent answer to a task together with the question it answers. */
+  setTaskAnswer(text: string, asked: string | undefined, key: string) {
+    const { asked: _, ...draft } = this.getDraft(key);
+    void this.#saveDraft(key, {
+      ...draft,
+      text,
+      ...(text && asked !== undefined ? { asked } : {}),
+    }).catch(() => undefined);
   }
 
   async addAttachments(

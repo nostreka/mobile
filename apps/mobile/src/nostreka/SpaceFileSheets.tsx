@@ -31,17 +31,19 @@ export const INLINE_TEXT_BYTES = 1024 * 1024;
 export function FileSheet({
   title,
   dismissDisabled = false,
+  tall = false,
   onClose,
   children,
 }: {
   title: string;
   dismissDisabled?: boolean;
+  tall?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const colors = useLandscapeColors();
   return (
-    <Sheet title={title} onClose={onClose} dismissDisabled={dismissDisabled}>
+    <Sheet title={title} onClose={onClose} dismissDisabled={dismissDisabled} tall={tall}>
       <KeyboardAwareScrollView
         contentInsetAdjustmentBehavior="automatic"
         // On iOS a sheet reports each touch twice. With "handled", the second one takes the tap away
