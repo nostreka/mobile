@@ -61,16 +61,21 @@ export function FleetConfirmation(props: {
   );
 }
 
+const unlockForManagement = (
+  passphrase: string,
+  signal: AbortSignal,
+): Promise<FleetConfirmationResult> => session.unlockFleetForManagement(passphrase, signal);
+
 export function FleetPassphraseConfirmation({
   confirmLabel,
   description,
-  unlock = (passphrase, signal) => session.unlockFleetForManagement(passphrase, signal),
+  unlock = unlockForManagement,
   onSuccess,
   onCancel,
 }: {
   readonly confirmLabel?: string;
   readonly description?: string;
-  readonly unlock?: (passphrase: string, signal: AbortSignal) => Promise<FleetConfirmationResult>;
+  readonly unlock?: typeof unlockForManagement;
   readonly onSuccess?: (result: FleetConfirmationResult) => void;
   readonly onCancel?: () => void;
 }) {
