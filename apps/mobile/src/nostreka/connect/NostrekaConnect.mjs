@@ -5,6 +5,8 @@
 // The kind of passphrase comes from nostreka/nostreka@dba7275697a1c505975fa27b063cad22ab70898a.
 // The key taken over in confirmFleet comes from nostreka/nostreka@3e714d69f0bc1becb194cb6cab52dae4a52b0377.
 // The list that Connect calls unchanged comes from nostreka/nostreka@d4bcf50d547383a987d181c5bea4a2b7558d1964.
+// The signed block without Connect follows nostreka/nostreka#z31d (openOfflineFleet and forwardBlock). A phone cannot
+// read a copy that it downloads, so it takes a newer revision and refuses a copy that it has replaced before.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -577,6 +579,7 @@ export class Connect {
         "Content-Type": binary ? "application/octet-stream" : "application/json",
         Authorization: "Bearer " + this.#credentials.access,
       };
+      if (action === "owner-block") delete headers.Authorization;
       if (action === "read") headers.Accept = "application/octet-stream, application/json";
       if (revision !== undefined) headers["X-Connect-Revision"] = String(revision);
       const path = action.startsWith("/") ? action : "/v1/" + action;
@@ -608,6 +611,7 @@ export class Connect {
       }
       requireValid(response.ok, response.status);
       if (response.status === 204) return null;
+      requireValid(action !== "owner-block", 502);
       const octets = response.headers.get("content-type")?.startsWith("application/octet-stream");
       if (action === "/v2/sync/block") {
         requireValid(octets);
@@ -802,6 +806,8 @@ export class Connect {
         403,
       );
     if (result.key) await this.#unlock(result);
+    this.#acceptsBlocks = result.ownerVaulted === true;
+    this.#noteOwner(result);
     this.#directory = result;
     return { ...result, sidebar: here.sidebar };
   }
@@ -909,10 +915,12 @@ export class Connect {
   get #nextVault() {
     return (this.#credentials.vaultRevision ?? 0) + 1;
   }
-  #sealedVault() {
+  async #sealedVault(box) {
     this.#credentials.vaultRevision = this.#nextVault;
-    if (this.#vaultReader)
-      this.#vaultReader.#credentials.vaultRevision = this.#credentials.vaultRevision;
+    const reader = this.#vaultReader;
+    if (!reader) return;
+    reader.#credentials.vaultRevision = this.#credentials.vaultRevision;
+    await reader.#keepVault(box);
   }
 
   // A computer that opens Fleet by itself reads only the names and hosts. A lost
@@ -967,7 +975,7 @@ export class Connect {
       signal,
     );
     requireValid((await this.#request("vault", {}, signal)).box === box, 409);
-    this.#sealedVault();
+    await this.#sealedVault(box);
     return fingerprint(box);
   }
 
@@ -1064,6 +1072,97 @@ export class Connect {
     }
   }
 
+  #acceptsBlocks = false;
+
+  // The first computer used to hold the owner's key and could sign without the passphrase. Only Connect knows
+  // whether the vault alone holds it now. A session sees no other device, so it gets that separately.
+  #noteOwner(status) {
+    const c = this.#credentials;
+    if (!c.sealed || !c.mobile || !validId(c.owner) || c.owner === this.id) return;
+    const row = status.devices?.find((d) => d.id === c.owner);
+    if (row) c.separateOwner = row.vaulted === true && !!row.manager && !row.blocked;
+    else if (status.ownerVaulted === true) c.separateOwner = true;
+  }
+
+  async #keepVault(box, before = this.#credentials.offlineVault) {
+    const c = this.#credentials;
+    if (!c.separateOwner || box === before) return;
+    const [next, replaced] = await Promise.all([fingerprint(box), before && fingerprint(before)]);
+    requireValid(!c.replacedVaults?.includes(next), 409);
+    // A vault written or opened meanwhile is newer than this answer.
+    if (c !== this.#credentials || c.offlineVault !== before) return;
+    if (replaced) c.replacedVaults = [replaced, ...(c.replacedVaults ?? [])].slice(0, 32);
+    c.offlineVault = box;
+  }
+
+  async refreshOfflineVault(signal) {
+    const before = this.#credentials.offlineVault;
+    if (!this.#credentials.separateOwner) return;
+    const { box } = await this.#request("vault", {}, signal);
+    requireValid(typeof box === "string" && box.length <= 65536 && decode(box).length > 60, 403);
+    await this.#keepVault(box, before);
+  }
+
+  // Every use asks for the passphrase, also within the 30 minutes of the management window.
+  async openOfflineFleet(passphrase) {
+    const pins = this.#credentials;
+    const { offlineVault, owner, instance } = pins;
+    requireValid(pins.mobile && pins.separateOwner && offlineVault && passphrase, 403);
+    const bytes = decode(offlineVault),
+      context = this.#vaultContext();
+    const [key, ownerKey] = await vaultKeys(passphrase, bytes.slice(0, 32));
+    const wrong = () => requireValid(false, 403);
+    const { sealed } = await open(key, context, bytes.subarray(32)).catch(wrong);
+    const { credentials, hosts, devices } = await open(ownerKey, context + "/owner", sealed).catch(
+      wrong,
+    );
+    const { publicKey, privateKey, vaultRevision } = credentials;
+    requireValid(
+      credentials.owner === owner &&
+        (await fingerprint(publicKey)) === owner &&
+        credentials.instance === instance &&
+        Number.isSafeInteger(vaultRevision),
+      403,
+    );
+    if (vaultRevision < (pins.vaultRevision ?? 0)) {
+      throw Object.assign(new Error("The saved Fleet is out of date."), {
+        status: 409,
+        code: "stale-fleet",
+      });
+    }
+    pins.vaultRevision = vaultRevision;
+    const known = normalizeFleetDevices(devices, hosts, { allowUnknownKind: true });
+    delete known[owner];
+    delete known[this.id];
+    const sign = async (target) => {
+      requireValid(Object.hasOwn(known, target), 403);
+      const signer = await crypto.subtle.importKey(
+        "pkcs8",
+        decode(privateKey),
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["sign"],
+      );
+      const payload = JSON.stringify(["nostreka/owner-block/1", instance, owner, target]);
+      const signature = await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        signer,
+        utf8.encode(payload),
+      );
+      return { instance, owner, target, publicKey, signature: encode(signature) };
+    };
+    return { hosts, devices: known, sign };
+  }
+
+  async forwardBlock(block, signal) {
+    const { owner, instance } = this.#credentials;
+    requireValid(block.owner === owner && block.instance === instance, 403);
+    await this.#request("owner-block", block, signal).catch((error) => {
+      // The device has left the account. A Connect without signed blocks answers the same.
+      if (error.status !== 404 || !this.#acceptsBlocks) throw error;
+    });
+  }
+
   async phraseKind(signal) {
     return phraseKind(
       this.#vault?.salt ?? decode((await this.#request("vault", {}, signal)).box).slice(0, 32),
@@ -1129,7 +1228,10 @@ export class Connect {
       });
     }
     this.#credentials.vaultRevision = vaultRevision;
+    if (!legacy) await this.#keepVault(box);
     const status = await (manager ?? this).status(signal);
+    if (manager) this.#noteOwner(status);
+    if (!legacy) await this.#keepVault(box);
     const previous = await fingerprint(box);
     signal?.throwIfAborted();
     requireValid(status.status === "connected" && (!manager || status.manager), 403);
@@ -1775,6 +1877,7 @@ export class Connect {
         .filter((h) => h.services.length || h.manage);
       if (mobile) {
         this.#credentials.mobile = true;
+        this.#noteOwner(status);
         cachePeers(scope, fleet, status);
       }
       if (web) this.#credentials.web = true;
@@ -2523,7 +2626,7 @@ export class Connect {
       withdraw,
     });
     requireValid(response.generation === generation + 1, 409);
-    if (box) manager.#sealedVault();
+    if (box) await manager.#sealedVault(box);
     const digest = box ? await fingerprint(box) : previous;
     check();
     manager.#directory.browser = { version: 1, generation: response.generation };

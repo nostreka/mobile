@@ -139,6 +139,10 @@ public final class NostrekaCryptoModule: Module {
       guard byteLength <= raw.count else { throw NostrekaCryptoError.invalidLength }
       return raw.prefix(byteLength)
     }
+
+    AsyncFunction("ecdsaSignSha256") { (privateKeyPkcs8: Data, data: Data) -> Data in
+      try P256.Signing.PrivateKey(derRepresentation: privateKeyPkcs8).signature(for: data).rawRepresentation
+    }
   }
 
   private static func derivePbkdf2Sha256(

@@ -4,6 +4,15 @@ export function decode(value: string): Uint8Array<ArrayBuffer>;
 /** Bytes by service since the last take. */
 export function takeTraffic(): Record<string, { readonly direct: number; readonly relay: number }>;
 
+/** The owner's signed order to cut a device off. It holds no secret. */
+export interface OwnerBlock {
+  readonly instance: string;
+  readonly owner: string;
+  readonly target: string;
+  readonly publicKey: string;
+  readonly signature: string;
+}
+
 export interface ConnectChannelLike {
   readonly binary: boolean;
   readonly path: "direct" | "relay" | undefined;
@@ -18,6 +27,8 @@ export interface ConnectChannelLike {
   onclose: ((code?: number) => void) | null;
   close(): void;
   relayOnly(value: boolean): void;
+  /** Whether the host saved the block. False when it can't, or when this channel needs Connect. */
+  blockDevice?(block: OwnerBlock): Promise<boolean>;
   send(value: unknown): Promise<void>;
   sendBinary(id: number | string, bytes: Uint8Array): Promise<void>;
 }

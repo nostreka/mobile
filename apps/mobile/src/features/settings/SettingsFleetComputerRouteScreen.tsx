@@ -19,6 +19,7 @@ import type {
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { ComputerAddons } from "./ComputerAddons";
 import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
+import { useBlockDevices } from "./FleetOfflineBlock";
 import { Field } from "./computerSettings";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -29,7 +30,6 @@ import {
   findComputerGroup,
   formatHostLoadText,
   groupFleetDevices,
-  openBlockDevicesFlow,
   roleSummary,
   useAuthorizedFleetAction,
   useFleetData,
@@ -54,6 +54,7 @@ export function SettingsFleetComputerRouteScreen({
   const hosts = useMemo(() => fleet.fleetView?.hosts ?? [], [fleet.fleetView?.hosts]);
   const devicesMeta = useMemo(() => fleet.fleetView?.devices ?? {}, [fleet.fleetView?.devices]);
   const dirDevices = useMemo(() => fleet.dirStatus?.devices ?? [], [fleet.dirStatus?.devices]);
+  const blocking = useBlockDevices(fleet, dirDevices);
   const dirRoutes = useMemo(() => fleet.dirStatus?.routes ?? [], [fleet.dirStatus?.routes]);
   const lockedByReview = Boolean(fleet.fleetView?.roles.proposal);
 
@@ -237,6 +238,7 @@ export function SettingsFleetComputerRouteScreen({
           onSuccess={auth.handlePromptSuccess}
         />
       ) : null}
+      {blocking.sheet}
       {homePickerOpen ? (
         <TetHomePickerModal
           tetHosts={tetHosts}
@@ -538,13 +540,7 @@ export function SettingsFleetComputerRouteScreen({
                         label={gt`Block only this device`}
                         tone="danger"
                         onPress={() =>
-                          openBlockDevicesFlow(
-                            device.name || device.id.slice(0, 12),
-                            [device],
-                            dirDevices,
-                            m,
-                            fleet.reload,
-                          )
+                          blocking.block(device.name || device.id.slice(0, 12), [device])
                         }
                       />
                     ) : null}
@@ -593,12 +589,9 @@ export function SettingsFleetComputerRouteScreen({
               label={gt`Block lost computer`}
               tone="danger"
               onPress={() =>
-                openBlockDevicesFlow(
+                blocking.block(
                   computer.name,
                   computer.devices.filter((d) => d.id !== fleet.selfId),
-                  dirDevices,
-                  m,
-                  fleet.reload,
                 )
               }
             />

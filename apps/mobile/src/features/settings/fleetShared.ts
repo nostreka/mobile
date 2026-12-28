@@ -13,6 +13,7 @@ import type {
   FleetDeviceMeta,
   FleetHostPin,
   FleetViewResult,
+  OfflineFleet,
 } from "../../nostreka/connect/NostrekaConnect.d.mts";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
@@ -179,6 +180,25 @@ export function groupFleetDevices(
     (a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name, locale),
   );
   return { computers, sessions };
+}
+
+/** The saved Fleet in the shape of Connect's list. It says who exists, not who is online. */
+export function offlineFleetDevices({
+  hosts,
+  devices,
+}: OfflineFleet): ReadonlyArray<ConnectDeviceEntry> {
+  const pins = new Map(hosts.map((host) => [host.id, host] as const));
+  return Object.entries(devices).map(([id, { name, kind, computer, native }]) => ({
+    id,
+    publicKey: "",
+    phrase: "",
+    name,
+    kind,
+    computer,
+    operator: pins.has(id),
+    services: pins.get(id)?.services,
+    session: !pins.has(id) && native !== true && (kind === "mobile" || kind === "browser"),
+  }));
 }
 
 export function findComputerGroup(

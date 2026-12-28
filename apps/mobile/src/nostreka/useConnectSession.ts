@@ -16,6 +16,12 @@ export function useConnectSession() {
   return useSyncExternalStore(subscribe, snapshot);
 }
 
+const canBlockWithoutConnect = () => nostrekaConnectSession.canBlockWithoutConnect();
+
+export function useCanBlockWithoutConnect() {
+  return useSyncExternalStore(subscribe, canBlockWithoutConnect);
+}
+
 /** Whether the route in use goes through Connect rather than straight to the computer. */
 export function useIsConnectHost(environmentId: EnvironmentId): boolean {
   const connection = useSavedRemoteConnection(environmentId);

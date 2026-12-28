@@ -64,11 +64,13 @@ export function FleetConfirmation(props: {
 export function FleetPassphraseConfirmation({
   confirmLabel,
   description,
+  unlock = (passphrase, signal) => session.unlockFleetForManagement(passphrase, signal),
   onSuccess,
   onCancel,
 }: {
   readonly confirmLabel?: string;
   readonly description?: string;
+  readonly unlock?: (passphrase: string, signal: AbortSignal) => Promise<FleetConfirmationResult>;
   readonly onSuccess?: (result: FleetConfirmationResult) => void;
   readonly onCancel?: () => void;
 }) {
@@ -76,7 +78,7 @@ export function FleetPassphraseConfirmation({
   const phrase = useFleetPassphrase();
   const { clear } = phrase;
   const clearOnLeave = useEffectEvent(clear);
-  const [failure, setFailure] = useState<"wrong" | "network" | null>(null);
+  const [failure, setFailure] = useState<"wrong" | "network" | "outdated" | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the prompt cancels the vault read
@@ -94,18 +96,18 @@ export function FleetPassphraseConfirmation({
     request.current = controller;
     setBusy(true);
     setFailure(null);
-    await session.unlockFleetForManagement(phrase.value, controller.signal).then(
+    await unlock(phrase.value, controller.signal).then(
       (result) => {
         clear();
         if (!controller.signal.aborted) onSuccess?.(result);
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        const status =
-          typeof error === "object" && error !== null && "status" in error
-            ? (error as { readonly status?: unknown }).status
-            : undefined;
-        setFailure(status === 403 ? "wrong" : "network");
+        const { status, code } = (error ?? {}) as {
+          readonly status?: unknown;
+          readonly code?: unknown;
+        };
+        setFailure(status === 403 ? "wrong" : code === "stale-fleet" ? "outdated" : "network");
       },
     );
     request.current = null;
@@ -116,11 +118,13 @@ export function FleetPassphraseConfirmation({
       ? phrase.kind === "words"
         ? gt`Passphrase doesn’t match. Check the spelling and word order.`
         : gt`Passphrase doesn’t match. Try again.`
-      : failure === "network"
-        ? gt`Couldn’t check the passphrase. Check your connection and try again.`
-        : description
-          ? undefined
-          : gt`Refresh access to your computers and allow provider sign-ins for 30 minutes.`;
+      : failure === "outdated"
+        ? gt`The copy of Fleet is out of date. Try again when Connect is back.`
+        : failure === "network"
+          ? gt`Couldn’t check the passphrase. Check your connection and try again.`
+          : description
+            ? undefined
+            : gt`Refresh access to your computers and allow provider sign-ins for 30 minutes.`;
   return (
     <SettingsSection footer={footer}>
       <View className="px-4 py-3">
