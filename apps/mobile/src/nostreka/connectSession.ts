@@ -1160,7 +1160,7 @@ export class NostrekaConnectSession {
   async openOfflineFleet(passphrase: string): Promise<OfflineFleet> {
     const profile = this.#activeProfile;
     if (!profile) throw new Error("Signed out.");
-    const client = await this.#connectFactory.restore(profile.credentials);
+    const client = this.#activeClient ?? (await this.#connectFactory.restore(profile.credentials));
     if (!client.openOfflineFleet) throw new Error("Fleet management unavailable.");
     try {
       return await client.openOfflineFleet(passphrase);

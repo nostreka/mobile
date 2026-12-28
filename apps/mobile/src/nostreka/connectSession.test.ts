@@ -2165,6 +2165,84 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(second.active).toBe(false);
   });
 
+  it("keeps the vault verified during a control outage when the live client refreshes", async () => {
+    const base = sampleMobileProfile();
+    const credentials = {
+      ...base.credentials,
+      separateOwner: true,
+      offlineVault: "old",
+      pendingVault: "new",
+      vaultRevision: 1,
+    };
+    const saved = makeMemoryProfileStore({ profile: { ...base, credentials } });
+    const control: ConnectControlLike & { waiting: number | null } = {
+      active: true,
+      version: 1,
+      waiting: null,
+      open: vi.fn(),
+      close: vi.fn(),
+      hint: vi.fn(),
+      probe: vi.fn(),
+      subscribe: vi.fn(),
+    };
+    let callbacks: AttachControlOptions | undefined;
+    const status = async () => ({
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      version: 1,
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+    });
+    const refreshOfflineVault = vi.fn(async () => {});
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: saved.store,
+      sentinelStore: makeMemorySentinelStore(true).store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async (initial) => {
+          let current = initial;
+          return {
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            attach: async () => ({ wire: 2, ticket: "t", relay: "wss://connect.nos.re/v2/relay" }),
+            resumeMobile: status,
+            status,
+            routes: async () => [],
+            lock: vi.fn(),
+            credentials: () => current,
+            refreshOfflineVault,
+            openOfflineFleet: async () => {
+              const { pendingVault, ...previous } = current;
+              const verified = { ...previous, offlineVault: pendingVault, vaultRevision: 2 };
+              current = verified;
+              return { hosts: [], devices: {}, sign: vi.fn() };
+            },
+          } as unknown as ConnectClientLike;
+        },
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        callbacks = options;
+        return control;
+      },
+    });
+    await session.initialize();
+    control.waiting = 1000;
+    callbacks?.onwaiting?.(true, control);
+    await session.openOfflineFleet("phrase");
+    const verified = { offlineVault: "new", vaultRevision: 2 };
+    expect(saved.current?.profile.credentials).toMatchObject(verified);
+    refreshOfflineVault.mockClear();
+    control.waiting = null;
+    callbacks?.onwaiting?.(false, control);
+    callbacks?.onchange?.(control);
+    await vi.waitFor(() => expect(refreshOfflineVault).toHaveBeenCalled());
+    expect(saved.current?.profile.credentials).toMatchObject(verified);
+    expect(saved.current?.profile.credentials.pendingVault).toBeUndefined();
+  });
+
   it("saves a signed block before sending it, cuts the lost computer off and forwards it once Connect takes it", async () => {
     const base = sampleMobileProfile();
     const profile = {
