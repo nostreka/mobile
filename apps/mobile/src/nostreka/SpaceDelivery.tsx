@@ -87,9 +87,11 @@ function usePullStatus() {
         label:
           reason === "published"
             ? gt({ context: "pull request state" })`Published`
-            : reason === "deployed"
-              ? gt({ context: "pull request state" })`Deployed`
-              : gt({ context: "pull request state" })`Released`,
+            : reason === "installed"
+              ? gt({ context: "pull request state" })`Installed`
+              : reason === "deployed"
+                ? gt({ context: "pull request state" })`Deployed`
+                : gt({ context: "pull request state" })`Released`,
         icon: "checkmark.circle.fill",
         tone: "success",
       };
@@ -125,7 +127,11 @@ function usePullStatus() {
               ? gt`Couldn’t confirm the release’s source and file.`
               : gt`Check GitHub Actions. Nostreka won’t start the workflow again.`,
         };
-      if (reason === "publication_waiting" || reason === "release_revoked")
+      if (
+        reason === "publication_waiting" ||
+        reason === "release_revoked" ||
+        reason === "release_checks"
+      )
         return {
           label: gt({ context: "pull request state" })`Merged`,
           icon: "checkmark.circle",
@@ -133,7 +139,16 @@ function usePullStatus() {
           next:
             reason === "publication_waiting"
               ? gt`It waits for the release file on GitHub.`
-              : gt`Release tracking was turned off.`,
+              : reason === "release_checks"
+                ? gt`It waits for checks and holds on the release branch.`
+                : gt`Release tracking was turned off.`,
+        };
+      if (reason === "dispatch_refused")
+        return {
+          label: gt`Publication failed`,
+          icon: "xmark.circle",
+          tone: "danger",
+          next: gt`The release workflow did not start. Check its inputs and permissions.`,
         };
       if (reason === "main_ci_failed")
         return {
@@ -198,7 +213,11 @@ function usePullStatus() {
         next:
           reason === "prerequisite_cancelled"
             ? gt`An earlier PR was cancelled.`
-            : gt`It won’t merge by itself until the author takes it up again.`,
+            : reason === "prerequisite_superseded"
+              ? gt`An earlier PR was reverted before release.`
+              : reason === "prerequisite_no_rollout"
+                ? gt`An earlier PR will not reach the required destination.`
+                : gt`It won’t merge by itself until the author takes it up again.`,
       };
     if (review === "started")
       return {
