@@ -52,8 +52,10 @@ export function hostReadingState(
     if (confirmed) return "live";
     return window.environments.get(key)?.expired === false ? "cached" : "expired";
   }
+  // Without Connect a grant stays online only while its direct channel works.
+  if (confirmed && grantOnline === true) return "live";
   if (sessionOnline && grantOnline === undefined) return "expired";
-  return readingState(window, sessionOnline, environmentId, confirmed && grantOnline === true);
+  return readingState(window, sessionOnline, environmentId);
 }
 
 export function threadAccess(

@@ -2006,17 +2006,24 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(await session.reconnect()).toBe(true);
     expect([direct.active, directOpens(), ...online()]).toEqual([true, 1, true, false]);
 
+    // The computer stopped, and WebRTC notices that later than Connect.
+    direct.close();
+    expect(online()).toEqual([false, false]);
+    mode = "control";
+    expect(await session.reconnect()).toBe(true);
+    await vi.waitFor(() => expect(online()).toEqual([true, true]));
+    const again = opened.findLast(({ host }) => host === "host-draugr")!.channel;
+
     // A grant withdrawn during an outage ends with the first directory after it.
     controlOptions?.onlost?.(1006, {} as ConnectControlLike);
     granted = [routes[1]!];
-    expect(direct.active).toBe(true);
+    expect(again.active).toBe(true);
     expect(await session.reconnect()).toBe(true);
-    expect(direct.active).toBe(false);
+    expect(again.active).toBe(false);
 
     granted = routes;
-    mode = "control";
     expect(await session.reconnect()).toBe(true);
-    await vi.waitFor(() => expect(directOpens()).toBe(2));
+    await vi.waitFor(() => expect(directOpens()).toBe(3));
     const second = opened.findLast(({ host }) => host === "host-draugr")!.channel;
     await vi.waitFor(() => expect(online()).toEqual([true, true]));
     controlOptions?.onlost?.(1006, {} as ConnectControlLike);

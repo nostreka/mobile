@@ -1500,8 +1500,13 @@ export class NostrekaConnectSession {
             this.#trackChannelClose(channel);
             if (this.#routeChannels.get(route.id) === channel) {
               this.#routeChannels.delete(route.id);
-              // Nothing can open it again until Connect is back.
-              if (epoch === this.#epoch && (this.#control === null || this.#control.waiting))
+              // Nothing can open it again until Connect or the computer is back.
+              if (
+                epoch === this.#epoch &&
+                (this.#control === null ||
+                  this.#control.waiting ||
+                  this.#activeRoutes.get(route.id)?.mode === "offline")
+              )
                 this.#rebuildSnapshotFromActiveRoutes();
             }
             this.#setHostPath(

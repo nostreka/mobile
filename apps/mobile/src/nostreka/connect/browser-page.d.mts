@@ -111,6 +111,8 @@ export interface BrowserTabConnections {
     target: InvitedThread | null,
     ref: string,
   ): Promise<BrowserCatalogTab>;
+  /** Whether the open channel of this route works without Connect. */
+  independent(id: string): boolean;
   sync(routes: ReadonlyArray<ConnectRouteRecord>): void;
   close(): void;
   open(

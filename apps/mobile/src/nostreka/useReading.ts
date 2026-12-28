@@ -115,21 +115,31 @@ export function useThreadSpaces() {
   };
 }
 
-const connectOnline = Atom.make((get) => {
-  const online = () => nostrekaConnectSession.getSnapshot().phase === "connected";
-  get.addFinalizer(nostrekaConnectSession.subscribe(() => get.setSelf(online())));
-  return online();
+/** The computers whose grant is online, or all of them while Connect is. A string compares by value. */
+const reachedHosts = Atom.make((get) => {
+  const reached = () => {
+    const { phase, authorizedHosts } = nostrekaConnectSession.getSnapshot();
+    if (phase === "connected") return "all";
+    return JSON.stringify(
+      authorizedHosts.flatMap((host) => (host.online ? [host.environmentId] : [])),
+    );
+  };
+  get.addFinalizer(nostrekaConnectSession.subscribe(() => get.setSelf(reached())));
+  return reached();
 });
 
 const hostConnections = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
+  const reachedNow = get(reachedHosts);
+  const online =
+    reachedNow === "all" ? null : new Set(JSON.parse(reachedNow) as ReadonlyArray<string>);
   return get(workspaceConnections.environmentsAtom).map((host) => {
     const id = host.environmentId;
     const target = catalog.entries.get(id)?.target;
     const connectionId = target && "connectionId" in target ? target.connectionId : undefined;
     const key = verificationKey(id, connectionId);
     // A computer's own connection can wait, still open, while Connect is out of reach.
-    const reached = key !== id || get(connectOnline);
+    const reached = key !== id || online === null || online.has(id);
     const confirmed = confirmedHost(
       reached && host.isEnabled && host.connectionState === "connected",
       get(unconfirmedEnvironmentAtom(id)),

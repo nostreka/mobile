@@ -106,6 +106,8 @@ export function browserTabs(dial) {
   }
 
   return {
+    // Whether the open channel of this route works without Connect.
+    independent: (id) => services.get(id)?.channel?.independent === true,
     // The tab that a viewer of this page shows.
     shows: (id) => viewers.get(id)?.tab,
     // A viewer ends with the view that opened it.
