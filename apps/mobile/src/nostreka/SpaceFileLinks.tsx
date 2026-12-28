@@ -19,12 +19,21 @@ import { useTetRead } from "./TetPage";
 
 type Props = { actions: LinkActions; onClose: () => void };
 
-function LinkDetails({ link, withdraw }: { link: SpaceFileLink; withdraw?: () => Promise<void> }) {
+function LinkDetails({
+  link,
+  withdraw,
+  copied,
+  onCopy,
+}: {
+  link: SpaceFileLink;
+  withdraw?: () => Promise<void>;
+  copied: boolean;
+  onCopy: (ok: boolean) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
   const colors = useLandscapeColors();
-  const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const { url, files, bytes } = link;
@@ -65,7 +74,7 @@ function LinkDetails({ link, withdraw }: { link: SpaceFileLink; withdraw?: () =>
               onPress={() =>
                 void run(async () => {
                   const ok = await tryCopyTextWithHaptic(url);
-                  setCopied(ok);
+                  onCopy(ok);
                   setFailed(!ok);
                 })
               }
@@ -105,6 +114,7 @@ export function CreateFileLink({ actions, target, onClose }: Props & { target: L
   const gt = useGT();
   const colors = useLandscapeColors();
   const [hours, setHours] = useState(7 * 24);
+  const [copied, setCopied] = useState(false);
   const [created, setCreated] = useState<SpaceFileLink>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -134,14 +144,10 @@ export function CreateFileLink({ actions, target, onClose }: Props & { target: L
     setBusy(false);
   };
   return (
-    <FileSheet
-      title={receive ? gt`Receive files by link` : gt`Share by link`}
-      dismissDisabled={busy}
-      onClose={onClose}
-    >
+    <FileSheet title={receive ? gt`Receive files by link` : gt`Share by link`} onClose={onClose}>
       {created ? (
         <>
-          <LinkDetails link={created} />
+          <LinkDetails link={created} copied={copied} onCopy={setCopied} />
           <Text style={{ color: colors.muted }}>{gt`You can withdraw it earlier in Links.`}</Text>
         </>
       ) : (
@@ -188,6 +194,7 @@ export function CreateFileLink({ actions, target, onClose }: Props & { target: L
 export function FileLinks({ actions, spaceName, onClose }: Props & { spaceName: string }) {
   const gt = useGT();
   const colors = useLandscapeColors();
+  const [copiedId, setCopiedId] = useState<string>();
   const { data, status, reload } = useTetRead(actions.list);
   return (
     <FileSheet title={gt`Links`} onClose={onClose} tall>
@@ -211,6 +218,8 @@ export function FileLinks({ actions, spaceName, onClose }: Props & { spaceName: 
           </Text>
           <LinkDetails
             link={link}
+            copied={copiedId === link.id}
+            onCopy={(ok) => setCopiedId(ok ? link.id : undefined)}
             withdraw={async () => {
               await actions.withdraw(link.id);
               reload();
