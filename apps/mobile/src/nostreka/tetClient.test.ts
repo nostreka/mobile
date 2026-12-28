@@ -8,6 +8,7 @@ import {
   backgroundConsultations,
   conversationRows,
   decodeCaretaker,
+  decodeDelivery,
   matterDraftKey,
   canOpenWorkThread,
   NostrekaTetClient,
@@ -205,6 +206,42 @@ const outbox = (client: NostrekaTetClient) =>
     .outbox.map(({ commandId, tried, stopped }) =>
       [commandId, tried && "tried", stopped].filter(Boolean).join(" "),
     );
+
+// Catches a release offered as a plain switch, which would skip choosing what it publishes.
+it("keeps a release apart from the actions with a switch", () => {
+  const publication = {
+    runId: 1,
+    workflowId: 2,
+    name: "Release",
+    job: "publish",
+    step: "Upload",
+    asset: "app.zip",
+    inputs: {},
+  };
+  const grant = {
+    id: "one",
+    repository: "github.com/studio/app",
+    base: "main",
+    host: "Desk",
+    account: "ada",
+    ready: true,
+    actions: ["merge", "release"],
+    supported: ["merge", "release", "later"],
+    canPublish: true,
+    publication,
+  };
+  const { grants, hosts } = decodeDelivery({
+    grants: [grant],
+    hosts: [{ environmentId: "desk", name: "Desk", actions: ["merge", "release"] }],
+  });
+  expect(grants[0]).toMatchObject({
+    actions: ["merge"],
+    supported: ["merge"],
+    canPublish: true,
+    publication,
+  });
+  expect(hosts[0]?.actions).toEqual(["merge"]);
+});
 
 describe("NostrekaTetClient", () => {
   it("blocks host prefetch until the disk exclusion is known and always blocks the contact pair", async () => {

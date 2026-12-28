@@ -242,8 +242,36 @@ export interface CaretakerChange {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-export const DELIVERY_ACTIONS = ["merge", "update", "retry", "release"] as const;
+/** The actions with a switch of their own. A release is set up per grant instead. */
+export const DELIVERY_ACTIONS = ["merge", "update", "retry"] as const;
 export type DeliveryAction = (typeof DELIVERY_ACTIONS)[number];
+
+/** What an earlier run showed a finished release looks like. */
+export interface DeliveryPublicationChoice {
+  readonly runId: number;
+  readonly job: string;
+  readonly step: string;
+  /** A file name, where `{version}`, `{sha}` or `{tag}` may stand for the part that changes. */
+  readonly asset: string;
+  readonly environment?: string;
+  /** Present, even when empty, only if Nostreka may start the workflow itself. */
+  readonly inputs?: Readonly<Record<string, string>>;
+}
+export interface DeliveryPublication extends DeliveryPublicationChoice {
+  readonly name: string;
+  readonly workflowId: number;
+}
+export interface DeliveryExamples {
+  readonly runs: ReadonlyArray<{
+    readonly runId: number;
+    readonly workflowId: number;
+    readonly name: string;
+    readonly sha: string;
+    readonly steps: ReadonlyArray<{ readonly job: string; readonly step: string }>;
+    readonly assets: readonly string[];
+  }>;
+  readonly environments: readonly string[];
+}
 
 export interface DeliveryGrant {
   readonly id: string;
@@ -255,6 +283,9 @@ export interface DeliveryGrant {
   readonly actions: readonly DeliveryAction[];
   /** What its computer can do now. An older one can do nothing. */
   readonly supported: readonly DeliveryAction[];
+  /** Whether its computer can follow a release now. Older homes leave it out. */
+  readonly canPublish?: boolean;
+  readonly publication?: DeliveryPublication;
 }
 export interface DeliveryHost {
   readonly environmentId: string;
@@ -282,6 +313,9 @@ export interface DeliveryChange {
   };
   readonly change?: { readonly id: string; readonly action: DeliveryAction; readonly on: boolean };
   readonly remove?: string;
+  readonly publication?:
+    | ({ readonly id: string } & DeliveryPublicationChoice)
+    | { readonly id: string; readonly remove: true };
 }
 
 /** Leaves out actions this version has no words for, so nobody agrees to something unnamed. */
@@ -2244,6 +2278,11 @@ export class NostrekaTetClient {
       { look: { environmentId, repository } },
       signal,
     );
+  }
+
+  /** Earlier runs of a grant's repository, to pick what a finished release looks like. */
+  deliveryExamples(spaceId: string, grantId: string, signal?: AbortSignal) {
+    return this.call<DeliveryExamples>("delivery", spaceId, { examples: grantId }, signal);
   }
 
   /** The person's answer to an integration that asked before acting. */

@@ -12,18 +12,18 @@ import {
   type DeliveryAction,
   type DeliveryChange,
   type DeliveryGrant,
+  type DeliveryPublicationChoice,
   type DeliveryState,
   type DeliveryTarget,
 } from "./tetClient";
 import { Action } from "./TetControls";
 import { useTetRead } from "./TetPage";
-import { Toggle } from "./TetReminderEditor";
+import { Field, Toggle } from "./TetReminderEditor";
 
 const ACTIONS = {
   merge: [msg("Merge reviewed changes"), msg("After a good review and passing checks.")],
   update: [msg("Update the branch"), msg("When the base branch has changed the same files.")],
   retry: [msg("Retry failed checks"), msg("Once for each version of a change.")],
-  release: [msg("Start releases"), msg("With the release workflow of this repository.")],
 } as const;
 
 const nameOf = (repository: string) => repository.replace(/^github\.com\//, "");
@@ -61,8 +61,11 @@ function Pick({
   options: ReadonlyArray<readonly [id: string, name: string]>;
   onPick: (id: string) => void;
 }) {
+  const gt = useGT();
   const colors = useLandscapeColors();
-  const shown = options.find(([id]) => id === value)?.[1] ?? "";
+  const shown =
+    options.find(([id]) => id === value)?.[1] ??
+    gt({ context: "verb, pick an option from a menu" })`Choose`;
   const items: AppBarMenuItem[] = options.map(([id, title]) => ({
     id,
     title,
@@ -215,6 +218,275 @@ function NewGrant({
   );
 }
 
+/** The person points at an earlier run, and Nostreka looks for the same step and file after a merge. */
+function PublicationForm({
+  spaceId,
+  grant,
+  disabled,
+  onSave,
+  onClose,
+}: {
+  spaceId: string;
+  grant: DeliveryGrant;
+  disabled: boolean;
+  onSave: (choice: DeliveryPublicationChoice) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const saved = grant.publication;
+  const [runId, setRunId] = useState(saved?.runId);
+  const [mark, setMark] = useState<{ job: string; step: string } | undefined>(saved);
+  const [file, setFile] = useState(saved?.asset);
+  const [place, setPlace] = useState(saved?.environment);
+  const [starts, setStarts] = useState(saved?.inputs !== undefined);
+  const [inputs, setInputs] = useState(() =>
+    Object.entries(saved?.inputs ?? {}).map(([name, value], id) => ({ id, name, value })),
+  );
+  const nextInput = useRef(inputs.length);
+  const examples = useTetRead(
+    useCallback(
+      (signal: AbortSignal) => tet.deliveryExamples(spaceId, grant.id, signal),
+      [spaceId, grant.id],
+    ),
+    true,
+  );
+  const { runs = [], environments = [] } = examples.data ?? {};
+  const run =
+    runs.find((row) => row.runId === runId) ??
+    runs.find((row) => row.workflowId === saved?.workflowId) ??
+    runs[0];
+  // A choice holds only while the chosen run has it too.
+  const stepIndex =
+    run?.steps.findIndex((row) => row.job === mark?.job && row.step === mark.step) ?? -1;
+  const step = run?.steps[stepIndex];
+  const asset = run?.assets.find((name) => name === file);
+  const environmentIndex = environments.findIndex((name) => name === place);
+  const environment = environments[environmentIndex];
+  const filled = inputs
+    .map(({ name, value }) => [name.trim(), value] as const)
+    .filter(([name, value]) => name || value);
+  const named =
+    filled.every(([name]) => name) && new Set(filled.map(([name]) => name)).size === filled.length;
+  const save = async () => {
+    if (!run || !step || !asset) return;
+    const done = await onSave({
+      runId: run.runId,
+      job: step.job,
+      step: step.step,
+      asset,
+      ...(environment !== undefined ? { environment } : {}),
+      ...(starts ? { inputs: Object.fromEntries(filled) } : {}),
+    });
+    if (done) onClose();
+  };
+  const edit = (id: number, change: { name?: string; value?: string }) =>
+    setInputs((before) => before.map((row) => (row.id === id ? { ...row, ...change } : row)));
+  return (
+    <View style={{ gap: 8 }}>
+      {examples.status}
+      {examples.data && !run ? (
+        <Text style={{ color: colors.muted, lineHeight: 20 }}>
+          {gt`There is no earlier release run to choose from.`}
+        </Text>
+      ) : null}
+      {run ? (
+        <>
+          <Pick
+            label={gt`Earlier run`}
+            value={String(run.runId)}
+            options={runs.map(
+              (row) => [String(row.runId), `${row.name} · ${row.sha.slice(0, 7)}`] as const,
+            )}
+            onPick={(id) => setRunId(Number(id))}
+          />
+          <Pick
+            label={gt`Step that publishes`}
+            value={String(stepIndex)}
+            options={run.steps.map(
+              (row, index) => [String(index), `${row.job} · ${row.step}`] as const,
+            )}
+            onPick={(index) => setMark(run.steps[Number(index)])}
+          />
+          <Pick
+            label={gt`Published file`}
+            value={asset ?? ""}
+            options={run.assets.map((name) => [name, name] as const)}
+            onPick={setFile}
+          />
+          {environments.length > 0 ? (
+            <Pick
+              label={gt`Deployment to check too`}
+              value={String(environmentIndex)}
+              options={[
+                ["-1", gt({ context: "no deployment environment" })`None`] as const,
+                ...environments.map((name, index) => [String(index), name] as const),
+              ]}
+              onPick={(index) => setPlace(environments[Number(index)])}
+            />
+          ) : null}
+          <View>
+            <Toggle
+              label={gt`Start this workflow after a merge`}
+              value={starts}
+              disabled={disabled}
+              onChange={setStarts}
+            />
+            <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              {starts
+                ? gt`Runs on the branch ${{ branch: grant.base }}. Inputs are visible on GitHub, so don’t enter secrets.`
+                : gt`Leave this off if GitHub already starts it.`}
+            </Text>
+          </View>
+          {starts ? (
+            <>
+              {inputs.map((row) => (
+                <View key={row.id} style={{ gap: 6 }}>
+                  <Field
+                    label={gt`Input name`}
+                    value={row.name}
+                    editable={!disabled}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onChangeText={(name) => edit(row.id, { name })}
+                  />
+                  <Field
+                    label={gt`Input value`}
+                    value={row.value}
+                    editable={!disabled}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onChangeText={(value) => edit(row.id, { value })}
+                  />
+                  <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
+                    <Action
+                      label={gt`Remove input`}
+                      accessibilityLabel={
+                        row.name ? gt`Remove ${{ name: row.name }}` : gt`Remove input`
+                      }
+                      disabled={disabled}
+                      onPress={() =>
+                        setInputs((before) => before.filter((other) => other.id !== row.id))
+                      }
+                    />
+                  </View>
+                </View>
+              ))}
+              {!named ? (
+                <Text style={{ color: colors.muted, lineHeight: 20 }}>
+                  {gt`Give each input its own name.`}
+                </Text>
+              ) : null}
+              <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
+                <Action
+                  label={gt`Add an input`}
+                  disabled={disabled}
+                  onPress={() => {
+                    const id = nextInput.current++;
+                    setInputs((before) => [...before, { id, name: "", value: "" }]);
+                  }}
+                />
+              </View>
+            </>
+          ) : null}
+        </>
+      ) : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginLeft: -8 }}>
+        <Action
+          label={gt`Save`}
+          disabled={disabled || !grant.ready || !step || !asset || (starts && !named)}
+          onPress={() => void save()}
+        />
+        <Action label={gt`Cancel`} disabled={disabled} onPress={onClose} />
+      </View>
+    </View>
+  );
+}
+
+function Publication({
+  spaceId,
+  grant,
+  disabled,
+  send,
+}: {
+  spaceId: string;
+  grant: DeliveryGrant;
+  disabled: boolean;
+  send: (change: DeliveryChange) => Promise<boolean>;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [editing, setEditing] = useState(false);
+  const { publication } = grant;
+  const supported = grant.canPublish === true;
+  if (!supported && !publication && !editing) return null;
+  const name = nameOf(grant.repository);
+  const inputs = Object.entries(publication?.inputs ?? {});
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: colors.text, fontSize: 16 }}>{gt`Release after a merge`}</Text>
+      {editing ? (
+        <PublicationForm
+          spaceId={spaceId}
+          grant={grant}
+          disabled={disabled}
+          onSave={(choice) => send({ publication: { id: grant.id, ...choice } })}
+          onClose={() => setEditing(false)}
+        />
+      ) : (
+        <>
+          {publication ? (
+            <>
+              <Text style={{ color: colors.muted, lineHeight: 20 }}>
+                {[
+                  publication.name,
+                  `${publication.job} · ${publication.step}`,
+                  publication.asset,
+                  ...(publication.environment !== undefined ? [publication.environment] : []),
+                ].join("\n")}
+              </Text>
+              {publication.inputs ? (
+                <Text style={{ color: colors.muted, lineHeight: 20 }}>
+                  {[
+                    gt`Nostreka starts it on the branch ${{ branch: grant.base }}.`,
+                    ...inputs.map(([key, value]) => `${key}: ${value}`),
+                  ].join("\n")}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              {gt`Nostreka can check that the release went out. Show it an earlier run.`}
+            </Text>
+          )}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginLeft: -8 }}>
+            {supported ? (
+              <Action
+                label={publication ? gt`Change release setup` : gt`Set up release`}
+                accessibilityLabel={
+                  publication
+                    ? gt`Change release setup for ${{ name }}`
+                    : gt`Set up release for ${{ name }}`
+                }
+                disabled={disabled || !grant.ready}
+                onPress={() => setEditing(true)}
+              />
+            ) : null}
+            {publication ? (
+              <Action
+                label={gt`Remove release setup`}
+                accessibilityLabel={gt`Remove release setup for ${{ name }}`}
+                disabled={disabled}
+                onPress={() => void send({ publication: { id: grant.id, remove: true } })}
+              />
+            ) : null}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 /** The repositories where Nostreka may act on pull requests, and what exactly it may do in each. */
 export function DeliveryGrants({ spaceId }: { spaceId: string }) {
   const gt = useGT();
@@ -286,6 +558,12 @@ export function DeliveryGrants({ spaceId }: { spaceId: string }) {
               onChange={(on) => void send({ change: { id: grant.id, action, on } })}
             />
           ))}
+          <Publication
+            spaceId={spaceId}
+            grant={grant}
+            disabled={pending !== undefined}
+            send={send}
+          />
           {!grant.ready ? (
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
               {gt`${{ computer: grant.host }} is offline, so nothing happens until it is back.`}
