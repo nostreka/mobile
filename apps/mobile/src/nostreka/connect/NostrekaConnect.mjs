@@ -2,6 +2,7 @@
 // Vendored from nostreka/nostreka@8e1a41d7cc4ea0bc9ad51faf4d57e24d3930cce8 (overlay/src/zen/urlbar/NostrekaConnect.sys.mjs).
 // The system of an installed browser comes from nostreka/nostreka@057797dc7eec9f87a271098dede0933403d191b9.
 // The default Browser in session grants comes from nostreka/nostreka@4d9f655d49a1c2c8dcb355ef182b1f482796af03.
+// The kind of passphrase comes from nostreka/nostreka@dba7275697a1c505975fa27b063cad22ab70898a.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -450,9 +451,27 @@ async function vaultKey(passphrase, salt, extractable = false) {
   );
 }
 
+// A vault says in its salt that the passphrase is the suggested words, so a new
+// device shows the right fields. Older clients keep the mark as ordinary salt.
+const wordsMark = utf8.encode("6 words:");
+export const phraseKind = (salt) =>
+  wordsMark.every((byte, i) => byte === salt[i]) ? "words" : "own";
+export const phraseWords = (text) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+// Only words have one spelling. A person's own passphrase is taken literally.
+const phraseText = (passphrase, salt) =>
+  typeof passphrase === "string" && phraseKind(salt) === "words"
+    ? phraseWords(passphrase).join(" ")
+    : passphrase;
+
 // The second key opens the owner's own credentials. It is never saved, and the
 // saved key for automatic unlock cannot be turned into it.
-async function vaultKeys(passphrase, salt, extractable) {
+async function vaultKeys(typed, salt, extractable) {
+  const passphrase = phraseText(typed, salt);
   const owner = new Uint8Array(
     await crypto.subtle.digest("SHA-256", new Uint8Array([...utf8.encode("owner"), ...salt])),
   );
@@ -808,11 +827,14 @@ export class Connect {
           validId(remembered.key),
         403,
       );
-    const key = remembered ? await aes(remembered.key) : await vaultKey(passphrase, decode(salt));
+    const bytes = decode(salt);
+    const key = remembered
+      ? await aes(remembered.key)
+      : await vaultKey(phraseText(passphrase, bytes), bytes);
     return open(key, this.#localContext(), box);
   }
 
-  async createFleetVault(passphrase, hosts, devices = {}) {
+  async createFleetVault(passphrase, hosts, devices = {}, kind = "own") {
     const status = await this.status();
     requireValid(
       status.manager &&
@@ -851,6 +873,7 @@ export class Connect {
       initial[this.id] = { name: this.name.trim().slice(0, 60), kind: "browser" };
     }
     const salt = crypto.getRandomValues(new Uint8Array(32));
+    if (kind === "words") salt.set(wordsMark);
     const [key, ownerKey] = await vaultKeys(passphrase, salt);
     this.#ownerKey = ownerKey;
     try {
@@ -1021,6 +1044,12 @@ export class Connect {
         delete device.kind;
       }
     }
+  }
+
+  async phraseKind(signal) {
+    return phraseKind(
+      this.#vault?.salt ?? decode((await this.#request("vault", {}, signal)).box).slice(0, 32),
+    );
   }
 
   async #openVault(passphrase, signal, { remembered, remember, keys } = {}) {

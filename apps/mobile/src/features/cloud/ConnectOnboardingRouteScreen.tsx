@@ -17,6 +17,8 @@ import {
   nostrekaConnectSession as session,
 } from "../../nostreka/connectSession";
 import { useConnectSession } from "../../nostreka/useConnectSession";
+import { errorStatus } from "../settings/fleetShared";
+import { FleetPassphraseField, useFleetPassphrase } from "../settings/FleetPassphraseField";
 import { ConnectStatus } from "./ConnectStatus";
 
 function Field({ label, ...props }: AppTextInputProps & { readonly label: string }) {
@@ -48,13 +50,17 @@ export function ConnectOnboardingRouteScreen() {
   const [device, setDevice] = useState(
     modelName && osName ? `${modelName} · ${osName} ${osVersion ?? ""}`.trim() : "Nostreka Mobile",
   );
-  const [passphrase, setPassphrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const signingIn = phase === "awaiting-sign-in";
   const unlocking = phase === "awaiting-unlock";
   const approving = phase === "unlocked";
+  const passphrase = useFleetPassphrase(unlocking);
+  const wrongPassphrase =
+    passphrase.kind === "words"
+      ? gt`Passphrase doesn’t match. Check the spelling and word order.`
+      : gt`Passphrase doesn’t match. Try again.`;
   const setup = phase === "signed-out" || phase === "revoked";
   const signInError = gt`Could not check sign-in. Check your connection and try again.`;
 
@@ -97,7 +103,9 @@ export function ConnectOnboardingRouteScreen() {
             ? gt`No computer to connect yet`
             : session.getSnapshot().phase === "unlocked"
               ? gt`Could not approve this device. Try again.`
-              : message,
+              : unlocking && errorStatus(cause) === 403
+                ? wrongPassphrase
+                : message,
         );
       }
     }
@@ -120,8 +128,8 @@ export function ConnectOnboardingRouteScreen() {
       void run(
         async (signal) => {
           if (unlocking) {
-            await session.unlockFleet(passphrase, signal);
-            setPassphrase("");
+            await session.unlockFleet(passphrase.value, signal);
+            passphrase.clear();
           }
           const result = await session.approveMobileProfile(signal);
           if (!signal.aborted && result.phase === "connected") {
@@ -141,7 +149,7 @@ export function ConnectOnboardingRouteScreen() {
     : signingIn
       ? !!signIn
       : unlocking
-        ? passphrase.length > 0
+        ? passphrase.complete
         : approving;
   const title = setup
     ? gt`Pair this device`
@@ -237,20 +245,14 @@ export function ConnectOnboardingRouteScreen() {
                 </>
               ) : unlocking ? (
                 <>
-                  <Field
-                    label={gt`Fleet passphrase`}
-                    value={passphrase}
-                    secureTextEntry
-                    autoComplete="off"
-                    textContentType="none"
-                    onChangeText={setPassphrase}
-                    editable={!busy}
-                    returnKeyType="done"
-                    onSubmitEditing={() => {
+                  <FleetPassphraseField
+                    phrase={passphrase}
+                    disabled={busy}
+                    onSubmit={() => {
                       if (enabled) submit();
                     }}
                   />
-                  <Text className="text-sm text-foreground-muted">{gt`Fleet uses a separate password you set on your computer.`}</Text>
+                  <Text className="text-sm text-foreground-muted">{gt`This isn’t your account password.`}</Text>
                   <View className="gap-2 rounded-2xl bg-grouped-card p-4">
                     <Text className="text-sm leading-5 text-foreground-muted">
                       {gt`This phone will be able to open Tet and your threads, start agents and change computer settings. Rules and skills you ask Tet to save keep guiding agents later.`}
