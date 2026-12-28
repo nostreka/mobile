@@ -141,7 +141,10 @@ export function FleetPassphraseField({
               }}
               onSubmitEditing={() => (index < 5 ? inputs.current[index + 1]?.focus() : onSubmit())}
               returnKeyType={index < 5 ? "next" : "done"}
+              selectTextOnFocus
               spellCheck={false}
+              // iOS sets a taller line below the number beside it.
+              style={Platform.OS === "ios" ? { lineHeight: 0 } : undefined}
               submitBehavior="submit"
               textContentType={index === 0 ? "password" : "none"}
               value={word}
