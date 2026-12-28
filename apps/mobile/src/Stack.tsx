@@ -4,6 +4,12 @@ import { SettingsFleetRouteScreen } from "./features/settings/SettingsFleetRoute
 import { TaskBoardScreen } from "./nostreka/TaskBoard";
 import { TetTaskScreen, TetProjectScreen, TetDocumentScreen } from "./nostreka/TetProject";
 import { TetMemoryScreen } from "./nostreka/TetMemory";
+import {
+  TetGuidanceAppliesScreen,
+  TetGuidanceEditScreen,
+  TetGuidanceEntryScreen,
+  TetGuidanceScreen,
+} from "./nostreka/TetGuidance";
 import { OnePasswordScreen } from "./nostreka/OnePassword";
 import { RemoteTabsScreen } from "./nostreka/RemoteTabs";
 import { SpaceFilesScreen } from "./nostreka/SpaceFiles.tsx";
@@ -797,6 +803,22 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     TetMemory: createNativeStackScreen({
       screen: TetMemoryScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetGuidance: createNativeStackScreen({
+      screen: TetGuidanceScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetGuidanceApplies: createNativeStackScreen({
+      screen: TetGuidanceAppliesScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetGuidanceEntry: createNativeStackScreen({
+      screen: TetGuidanceEntryScreen,
+      options: { ...pageRoute(), headerShown: false },
+    }),
+    TetGuidanceEdit: createNativeStackScreen({
+      screen: TetGuidanceEditScreen,
       options: { ...pageRoute(), headerShown: false },
     }),
     TetHistory: createNativeStackScreen({

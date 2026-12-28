@@ -233,6 +233,12 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
           label: gt`Integrations`,
           onPress: () => navigation.navigate("TetIntegrations"),
         },
+        {
+          id: "TetGuidance",
+          icon: "doc.text",
+          label: gt`Rules & Skills`,
+          onPress: () => navigation.navigate("TetGuidance"),
+        },
       ]
     : [...props.connections];
   const { computers, phase } = useConnectSession();

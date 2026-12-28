@@ -1,4 +1,4 @@
-import { useIsFocused } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -10,6 +10,7 @@ import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
 import {
   canUndo,
+  GUIDANCE_FORMAT,
   type ContactMemory,
   type GuidanceChange,
   type Proposal,
@@ -25,12 +26,12 @@ import {
   type TetThreadRef,
 } from "./tetClient";
 
-function Entry({ label, entry }: { label: string; entry: GuidanceEntry }) {
+export function Entry({ label, entry }: { label?: string; entry: GuidanceEntry }) {
   const colors = useLandscapeColors();
   const [file, setFile] = useState<string>();
   return (
     <View style={{ gap: 4 }}>
-      <Text style={{ color: colors.muted }}>{label}</Text>
+      {label ? <Text style={{ color: colors.muted }}>{label}</Text> : null}
       {entry.purpose ? (
         <Text selectable style={{ color: colors.text }}>
           {entry.purpose}
@@ -66,18 +67,26 @@ function GuidanceCard({ row, children }: { row: GuidanceChange | Proposal; child
     ? skill
       ? gt`Proposed skill`
       : gt`Proposed rule`
-    : {
-        saved: before
-          ? skill
-            ? gt`Updated skill`
-            : gt`Updated rule`
-          : skill
-            ? gt`Added skill`
-            : gt`Added rule`,
-        removed: skill ? gt`Removed skill` : gt`Removed rule`,
-        enabled: skill ? gt`Enabled skill` : gt`Enabled rule`,
-        disabled: skill ? gt`Disabled skill` : gt`Disabled rule`,
-      }[row.status];
+    : row.status === "saved" && row.overridesManaged
+      ? skill
+        ? gt`Overrode managed skill`
+        : gt`Overrode managed rule`
+      : row.status === "removed" && row.restoredManaged
+        ? skill
+          ? gt`Restored managed skill`
+          : gt`Restored managed rule`
+        : {
+            saved: before
+              ? skill
+                ? gt`Updated skill`
+                : gt`Updated rule`
+              : skill
+                ? gt`Added skill`
+                : gt`Added rule`,
+            removed: skill ? gt`Removed skill` : gt`Removed rule`,
+            enabled: skill ? gt`Enabled skill` : gt`Enabled rule`,
+            disabled: skill ? gt`Disabled skill` : gt`Disabled rule`,
+          }[row.status];
   const toggle = proposed
     ? row.action === "disable" || row.action === "enable"
     : row.status === "disabled" || row.status === "enabled";
@@ -164,6 +173,7 @@ type Conversation =
 
 export function useGuidanceCards(view: Conversation) {
   const gt = useGT();
+  const navigation = useNavigation();
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
   const [result, setResult] = useState<{ key: string; refresh: string; data: ContactMemory }>();
@@ -225,7 +235,7 @@ export function useGuidanceCards(view: Conversation) {
           messageIds.push(message.id);
       }
     }
-    return { targetThreadId, messageIds, workPreview };
+    return { targetThreadId, messageIds, workPreview, guidanceFormat: GUIDANCE_FORMAT };
   }
   const currentRequest = useEffectEvent(request);
   const refresh = JSON.stringify([key, count, driver, revision, version]);
@@ -259,6 +269,7 @@ export function useGuidanceCards(view: Conversation) {
             proposalId: row.id,
             approve,
             workPreview,
+            guidanceFormat: GUIDANCE_FORMAT,
           });
     await action.catch((error: unknown) => {
       Dialog.alert(
@@ -285,6 +296,23 @@ export function useGuidanceCards(view: Conversation) {
             (revision !== undefined && revision > row.revision)
           }
           onPress={() => void act(row)}
+        />
+        <Action
+          label={gt`Rules & Skills`}
+          onPress={() =>
+            navigation.navigate(
+              "TetGuidance",
+              workPreview?.environmentId && workPreview.threadId
+                ? {
+                    workPreview: {
+                      environmentId: workPreview.environmentId,
+                      threadId: workPreview.threadId,
+                      driver: workPreview.driver,
+                    },
+                  }
+                : undefined,
+            )
+          }
         />
       </GuidanceCard>,
     );

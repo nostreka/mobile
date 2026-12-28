@@ -206,6 +206,12 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`calendar`,
     msg({ context: "settings search keyword" })`mail`,
   ],
+  TetGuidance: [
+    msg({ context: "settings search keyword" })`rules`,
+    msg({ context: "settings search keyword" })`skills`,
+    msg({ context: "settings search keyword" })`instructions`,
+    msg({ context: "settings search keyword" })`managed`,
+  ],
   SettingsArchive: [
     msg({ context: "settings search keyword" })`archive`,
     msg({ context: "settings search keyword" })`archived`,
@@ -268,7 +274,12 @@ const SETTINGS_SEARCH_TERMS = {
   ],
 } satisfies Partial<
   Record<
-    SettingsPageTarget | "account" | "TetModel" | "TetIntegrations" | "SettingsFleet",
+    | SettingsPageTarget
+    | "account"
+    | "TetModel"
+    | "TetIntegrations"
+    | "TetGuidance"
+    | "SettingsFleet",
     readonly (string | Msg)[]
   >
 >;
