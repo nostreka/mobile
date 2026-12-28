@@ -113,10 +113,10 @@ export class EnvironmentRegistry extends Context.Service<
     readonly networkStatus: SubscriptionRef.SubscriptionRef<NetworkStatus>;
     readonly start: Effect.Effect<void>;
     /**
-     * Succeeds with `false` and changes nothing for a platform-managed environment. `adopt` is the
-     * `relayGeneration` of a T3 Connect listing: it skips an environment saved or removed here, or a
-     * listing a later sign-out ended. `knownAddressOnly` fails like `assertKnownAddress`. Every
-     * route takes the registration's label, the name its server reported.
+     * Fails like `assertNotPlatformManaged`. `adopt` is the `relayGeneration` of a T3 Connect
+     * listing: it succeeds with `false` and changes nothing for a platform-managed environment, one
+     * saved or removed here, or a listing a later sign-out ended. `knownAddressOnly` fails like
+     * `assertKnownAddress`. Every route takes the registration's label, the name its server reported.
      */
     readonly register: (
       registration: ConnectionRegistration,
@@ -124,6 +124,10 @@ export class EnvironmentRegistry extends Context.Service<
     ) => Effect.Effect<boolean, Persistence.ConnectionPersistenceError | ConnectionBlockedError>;
     /** Counts sign-out cleanups, each of which ends the T3 Connect listings before it. */
     readonly relayGeneration: Effect.Effect<number>;
+    /** Fails for an environment the platform manages, which hides any route saved beside it. */
+    readonly assertNotPlatformManaged: (
+      environmentId: EnvironmentId,
+    ) => Effect.Effect<void, ConnectionBlockedError>;
     /**
      * Fails when the route would add a new address to a saved user environment. Pairing that does
      * not target an environment checks this, because the server reports its own environment id.
@@ -656,11 +660,23 @@ export const make = Effect.gen(function* () {
     return { entry: rest, addressesChanged: true };
   };
 
+  const assertNotPlatformManaged = Effect.fn("EnvironmentRegistry.assertNotPlatformManaged")(
+    function* (environmentId: EnvironmentId) {
+      if (!(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return;
+      const saved = (yield* SubscriptionRef.get(entries)).get(environmentId);
+      return yield* new ConnectionBlockedError({
+        reason: "configuration",
+        ...translatableDetail(
+          msg`${{ host: saved?.target.label ?? environmentId }} is already added through Nostreka Connect, so it can't be paired directly too.`,
+        ),
+      });
+    },
+  );
+
   const assertKnownAddress = Effect.fn("EnvironmentRegistry.assertKnownAddress")(function* (
     route: ConnectionRoute,
   ) {
     const environmentId = route.target.environmentId;
-    if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return;
     const saved = (yield* SubscriptionRef.get(entries)).get(environmentId);
     if (
       saved !== undefined &&
@@ -691,7 +707,9 @@ export const make = Effect.gen(function* () {
     const save = withLeaseLock(
       environmentId,
       Effect.gen(function* () {
-        if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
+        if (options?.adopt === undefined) {
+          yield* assertNotPlatformManaged(environmentId);
+        } else if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
           return false;
         }
         if (options?.knownAddressOnly === true) {
@@ -1472,6 +1490,7 @@ export const make = Effect.gen(function* () {
     start,
     register,
     relayGeneration: Ref.get(relayGeneration),
+    assertNotPlatformManaged,
     assertKnownAddress,
     reconcilePlatform,
     remove,

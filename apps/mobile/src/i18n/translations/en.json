@@ -7232,6 +7232,10 @@
   "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
   "279a88b41264b2ee": "Pull request routing preferences are unavailable on this client.",
   "6321741d2a855181": "This environment does not have a saved connection endpoint.",
+  "e98c446125190eab": [
+    ["host"],
+    " is already added through Nostreka Connect, so it can't be paired directly too."
+  ],
   "d1e6755c9ba29266": [
     "That address claims to be ",
     ["host"],
