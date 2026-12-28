@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@acd51902bd81b6308bf7a04a8c32a60e5f21f65e (shared/channel.mjs).
+// Channels that outlive Connect come from nostreka/nostreka@46740ecd4811e23481ad5a7894e43a3c6261e290.
 // Mobile adaptation: time the app slept through does not count as a stalled peer.
-import { directPath, encode, decode } from "./transport.mjs";
+import { count, directPath, encode, decode } from "./transport.mjs";
 
 const utf8 = new TextEncoder();
 const text = new TextDecoder("utf-8", { fatal: true });
@@ -143,7 +144,10 @@ export function encryptedChannel(
     localExpiry = Infinity;
   const rtc = directPath(route, Peer, {
     signal,
-    receive: (raw) => receive(new Uint8Array(raw)),
+    receive: (raw) => {
+      count(route.service, "direct", raw.byteLength);
+      receive(new Uint8Array(raw));
+    },
     up() {
       clearTimeout(retry);
       switchTo("direct");
@@ -169,6 +173,10 @@ export function encryptedChannel(
     },
     get active() {
       return live();
+    },
+    // Whether this channel continues without Connect.
+    get independent() {
+      return !closed && !!link.independent?.();
     },
     set expires(value) {
       localExpiry = value;
@@ -197,7 +205,8 @@ export function encryptedChannel(
       !closed &&
       link.alive() &&
       Date.now() < localExpiry &&
-      (route.expires == null || route.expires > Date.now())
+      // A channel that works without Connect also outlives its directory.
+      (link.independent?.() || route.expires == null || route.expires > Date.now())
     );
   }
   function check() {
@@ -264,8 +273,11 @@ export function encryptedChannel(
   }
   function sendFrame(packet) {
     if (!live()) return link.stop();
-    if (path === "direct" && rtc.send(packet)) return;
-    if (path === "relay" && relayed) link.forward(packet);
+    if (path === "direct" && rtc.send(packet)) return count(route.service, "direct", packet.length);
+    if (path === "relay" && relayed) {
+      count(route.service, "relay", packet.length);
+      link.forward(packet);
+    }
   }
   function switchTo(next) {
     if (path === next || !live()) return;
@@ -479,7 +491,11 @@ export function encryptedChannel(
   link.live = live;
   link.opened = () => ready;
   link.unanswered = () => lanes.some((lane) => lane.window.size);
-  link.receive = receive;
+  link.receive = (packet) => {
+    count(route.service, "relay", packet.length);
+    receive(packet);
+  };
+  link.direct = () => ready && path === "direct";
   link.connected = (nonce) => {
     signaling = signaling
       .then(async () => {

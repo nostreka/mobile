@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/transport.mjs).
+// Channels that outlive Connect come from nostreka/nostreka@46740ecd4811e23481ad5a7894e43a3c6261e290.
 // Same implementation in a regular web page, the desktop broker and the operator.
 // A device may reach storage even when the home cannot. Reuse the home's live
 // measurements, but always report this device's own route.
@@ -75,6 +76,18 @@ export async function readHosts(hosts, read, signal, timeout = 9000) {
   // Sparse slots belong to failed or unfinished reads. Keep the caller's order.
   const values = Object.values(replies);
   return { values, partial: values.length !== hosts.length };
+}
+
+// Bytes each service sent and received directly and through the relay since the last
+// take. An installed device keeps them for itself. Nothing here goes to Connect.
+let traffic = {};
+export function count(service, path, bytes) {
+  (traffic[service] ??= { direct: 0, relay: 0 })[path] += bytes;
+}
+export function takeTraffic() {
+  const taken = traffic;
+  traffic = {};
+  return taken;
 }
 
 const random = () => crypto.getRandomValues(new Uint8Array(32));

@@ -1895,6 +1895,136 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     await session.signOut();
   });
 
+  it("keeps a direct channel through an outage of Connect until its grant is withdrawn or the phone signs out", async () => {
+    const profile = sampleMobileProfile();
+    const routes = ["host-draugr", "host-relayed"].map((host) => sampleRoute({ host }));
+    let granted = routes;
+    let mode: "control" | "offline" = "control";
+    let reachable = true;
+    let controlOptions: AttachControlOptions | undefined;
+    const opened: Array<{ readonly host: string; readonly channel: ConnectChannelLike }> = [];
+    const status = async (): Promise<ConnectStatusResponse> => {
+      if (!reachable) throw new TypeError("fetch failed");
+      return {
+        status: "connected",
+        fleet: 1,
+        wire: 2,
+        version: 1,
+        instance: "inst-1",
+        salt: "https://connect.nos.re",
+      };
+    };
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: makeMemoryProfileStore({ profile }).store,
+      sentinelStore: makeMemorySentinelStore(true).store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () =>
+          ({
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            name: "Phone",
+            signIn: { id: "mobile-1", url: "https://connect.nos.re/sign-in", phrase: "test" },
+            unlocked: true,
+            attach: async () => ({
+              wire: 2,
+              ticket: "ticket",
+              relay: "wss://connect.nos.re/v2/relay",
+            }),
+            status,
+            resumeMobile: status,
+            routes: async () => granted.map((route) => ({ ...route, mode })),
+            lock: () => {},
+            unlockFleet: vi.fn(),
+            credentials: () => profile.credentials,
+            authorized: false,
+            managementProof: vi.fn(),
+            confirmMobile: vi.fn(),
+            mobilePeer: vi.fn(),
+            changeMobilePeer: vi.fn(),
+            allowFleet: vi.fn(),
+            mobileProfile: () => profile,
+            cancel: vi.fn(async () => {}),
+            leaveTab: vi.fn(async () => {}),
+          }) satisfies ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        controlOptions = options;
+        return {
+          active: true,
+          version: 1,
+          open: vi.fn(),
+          close: vi.fn(),
+          hint: vi.fn(),
+          probe: vi.fn(),
+          subscribe: vi.fn(),
+        };
+      },
+      connectRouteFn: (route, options) => {
+        const channel = makeFakeHelloChannel({
+          host: { environmentId: `env-${route.host}`, name: route.host },
+        });
+        const close = channel.close;
+        channel.close = () => {
+          if (!channel.active) return;
+          close();
+          options?.onclose?.(4000);
+        };
+        if (route.host === "host-draugr")
+          Object.defineProperty(channel, "independent", { get: () => channel.active });
+        opened.push({ host: route.host, channel });
+        queueMicrotask(() => void options?.onopen?.(channel));
+        return channel;
+      },
+    });
+    const online = () => session.getSnapshot().authorizedHosts.map((host) => host.online);
+
+    await session.initialize();
+    await vi.waitFor(() =>
+      expect(session.getSnapshot().authorizedHosts.map((host) => host.environmentId)).toEqual([
+        "env-host-draugr",
+        "env-host-relayed",
+      ]),
+    );
+    const direct = opened.find(({ host }) => host === "host-draugr")!.channel;
+    const directOpens = () => opened.filter(({ host }) => host === "host-draugr").length;
+
+    reachable = false;
+    controlOptions?.onlost?.(1006, {} as ConnectControlLike);
+    expect(online()).toEqual([true, false]);
+    // Every failed attempt used to end the channels that still worked.
+    expect(await session.reconnect()).toBe(false);
+    session.setForeground(false);
+    session.setForeground(true);
+    expect([direct.active, directOpens()]).toEqual([true, 1]);
+
+    // Connect returns before the computer does.
+    reachable = true;
+    mode = "offline";
+    expect(await session.reconnect()).toBe(true);
+    expect([direct.active, directOpens(), ...online()]).toEqual([true, 1, true, false]);
+
+    // A grant withdrawn during an outage ends with the first directory after it.
+    controlOptions?.onlost?.(1006, {} as ConnectControlLike);
+    granted = [routes[1]!];
+    expect(direct.active).toBe(true);
+    expect(await session.reconnect()).toBe(true);
+    expect(direct.active).toBe(false);
+
+    granted = routes;
+    mode = "control";
+    expect(await session.reconnect()).toBe(true);
+    await vi.waitFor(() => expect(directOpens()).toBe(2));
+    const second = opened.findLast(({ host }) => host === "host-draugr")!.channel;
+    await vi.waitFor(() => expect(online()).toEqual([true, true]));
+    controlOptions?.onlost?.(1006, {} as ConnectControlLike);
+    expect(second.active).toBe(true);
+    await session.signOut();
+    expect(second.active).toBe(false);
+  });
+
   it("defers WebRTC renegotiation across a network change while control is waiting and closes cached browser channels on STUN change", async () => {
     class FakePeer {
       readonly kind = "fake-webrtc-peer";

@@ -116,7 +116,11 @@ export function browserTabs(dial) {
       for (const [id, entry] of services) {
         const route = routes.find((r) => r.id === id && r.token === entry.route.token);
         if (!route) entry.end("revoked");
-        else if (route.mode === "offline" || route.stun !== entry.route.stun) entry.end();
+        else if (
+          (route.mode === "offline" && !entry.channel?.independent) ||
+          route.stun !== entry.route.stun
+        )
+          entry.end();
       }
     },
     close() {

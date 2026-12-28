@@ -10,6 +10,8 @@ export interface EncryptedChannelLink {
   readonly route: string;
   readonly operator?: boolean;
   alive(): boolean;
+  /** Whether this channel works without Connect. */
+  independent?(): boolean;
   stop(code?: number, reason?: string, retryAt?: number): void;
   signal(data: string): void;
   forward(packet: Uint8Array): void;
@@ -19,6 +21,8 @@ export interface EncryptedChannelLink {
   live?: () => boolean;
   opened?: () => boolean;
   unanswered?: () => boolean;
+  /** Whether confirmed keys and WebRTC carry this channel. */
+  direct?: () => boolean;
   receive?: (packet: Uint8Array) => void;
   connected?: (nonce: string) => void;
   signaled?: (data: string) => void;
