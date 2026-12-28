@@ -295,10 +295,20 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
         Connection.expectEntry(legacyHost, { enabled: true, unsupported: false }),
         Onboarding.expectRoutes(legacyHost, { serverUpdateRequiredCleared: true }),
 
-        // Pairing an ID owned by a platform-managed primary leaves it untouched.
+        // Pairing an ID the platform manages fails before the code is sent and leaves it untouched.
         Story.Client.setPlatformPrimary(primaryHost),
         Story.Client.awaitConnected(primaryHost),
-        Story.Client.pair(primaryHost, { pairingCode: "primary-code" }),
+        Onboarding.expectPairBlocked(primaryHost, {
+          pairingCode: "primary-code",
+          reason: "configuration",
+          expectZeroTokenExchanges: true,
+        }),
+        Onboarding.expectPairBlocked(primaryHost, {
+          pairingCode: "primary-code",
+          expectedEnvironmentId: primaryHost.environmentId,
+          reason: "configuration",
+          expectZeroTokenExchanges: true,
+        }),
         Connection.expectEntry(primaryHost, {
           targetTag: "PrimaryConnectionTarget",
           alternateRouteCount: 0,

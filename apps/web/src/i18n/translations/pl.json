@@ -3544,6 +3544,11 @@
   "1519e7e4a83d00bb": "Nie udało się połączyć. Ponowne łączenie...",
   "279a88b41264b2ee": "Preferencje routingu pull requestów są niedostępne w tym kliencie.",
   "6321741d2a855181": "To środowisko nie ma zapisanego punktu końcowego połączenia.",
+  "e98c446125190eab": [
+    "Komputer ",
+    ["host"],
+    " jest już dodany przez Nostreka Connect, więc nie można go dodatkowo sparować bezpośrednio."
+  ],
   "d1e6755c9ba29266": [
     "Ten adres podaje się za ",
     ["host"],
