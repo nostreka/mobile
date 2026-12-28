@@ -157,7 +157,8 @@ export class BrowserTabs {
 
   #route(browser: string) {
     const route = this.#routes.get(browser);
-    if (!route || route.mode === "offline" || !this.#dial) throw new Error("Browser is offline.");
+    const reached = route && (route.mode !== "offline" || this.#connections.independent(route.id));
+    if (!reached || !this.#dial) throw new Error("Browser is offline.");
     return route;
   }
 

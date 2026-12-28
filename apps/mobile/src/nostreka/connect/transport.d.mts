@@ -1,10 +1,15 @@
 export function encode(bytes: ArrayBuffer | Uint8Array): string;
 export function decode(value: string): Uint8Array<ArrayBuffer>;
 
+/** Bytes by service since the last take. */
+export function takeTraffic(): Record<string, { readonly direct: number; readonly relay: number }>;
+
 export interface ConnectChannelLike {
   readonly binary: boolean;
   readonly path: "direct" | "relay" | undefined;
   readonly active: boolean;
+  /** Whether this channel continues without Connect. */
+  readonly independent?: boolean;
   expires: number;
   onmessage: ((message: unknown) => void) | null;
   onbinary: ((id: number | string, bytes: Uint8Array) => void | Promise<void>) | null;
@@ -56,6 +61,8 @@ export interface ConnectControlLike {
   /** Looks for a new connection unless Connect answers within `ms`, or at once while waiting. */
   probe(ms?: number): void;
   close(): void;
+  /** Gives up the connection, but not the channels that work without it. */
+  release?(): void;
   hint(service: string): void;
   subscribe(ids: ReadonlyArray<string>): void;
 }

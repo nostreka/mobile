@@ -14,6 +14,7 @@ import * as Stream from "effect/Stream";
 import { nostrekaBrowserTabs, type BrowserTabs } from "./browserTabs";
 import { ComputerManagement } from "./computerManagement";
 import { attachControl } from "./connect/control.mjs";
+import { saveTraffic } from "./traffic";
 import type {
   AttachControlOptions,
   ConnectAttachInfo,
@@ -447,6 +448,7 @@ export class NostrekaConnectSession {
   #openingChannels = new Set<ConnectChannelLike>();
   #openChannels = new Set<ConnectChannelLike>();
   #pausedDirectChannels = new WeakSet<ConnectChannelLike>();
+  readonly #routeChannels = new Map<string, ConnectChannelLike>();
   #backgrounded = false;
   #hostPaths = new Map<string, "direct" | "relay">();
   #dictationHosts = new Set<string>();
@@ -465,6 +467,8 @@ export class NostrekaConnectSession {
   #connectedAt = 0;
   #lastUsed = 0;
   #generation = 0;
+  /** Changes when every channel ends, unlike the generation of each connection to Connect. */
+  #epoch = 0;
 
   readonly registrationsStream: Stream.Stream<ReadonlyArray<PlatformConnectionRegistration>>;
 
@@ -827,14 +831,26 @@ export class NostrekaConnectSession {
     await this.#router.ensureHostClient(hostId);
   }
 
+  /** Whether the open channel of this grant works without Connect. */
+  #independent(routeId: string): boolean {
+    return this.#routeChannels.get(routeId)?.independent === true;
+  }
+
+  /** Without Connect there is no relay to fall back to, so a direct path must stay. */
+  #keepsDirect(channel: ConnectChannelLike): boolean {
+    return (!this.#control?.active || Boolean(this.#control.waiting)) && !!channel.independent;
+  }
+
   setForeground(foreground: boolean): void {
     this.#backgrounded = !foreground;
     if (this.#backgrounded) {
+      void saveTraffic();
       for (const channel of this.#openingChannels) {
         this.#pausedDirectChannels.add(channel);
         channel.relayOnly?.(true);
       }
       for (const channel of this.#openChannels) {
+        if (this.#keepsDirect(channel)) continue;
         this.#pausedDirectChannels.add(channel);
         channel.relayOnly?.(true);
       }
@@ -853,6 +869,7 @@ export class NostrekaConnectSession {
     // still reconnecting so the first WebRTC offer is not dropped while `waiting`.
     const waiting = Boolean(this.#control?.waiting);
     for (const channel of this.#openChannels) {
+      if (this.#keepsDirect(channel)) continue;
       channel.relayOnly?.(true);
       if (this.#backgrounded || waiting) {
         this.#pausedDirectChannels.add(channel);
@@ -942,7 +959,11 @@ export class NostrekaConnectSession {
       (this.#activeClient?.authorized || this.#activeClient?.canManageFleet)
         ? this.#activeClient
         : null;
-    this.#teardownLiveState(live);
+    if (profile === this.#activeProfile) {
+      this.#releaseConnect();
+      if (!live) this.#activeClient?.lock();
+      this.#activeClient = live;
+    } else this.#teardownLiveState();
     this.#activeProfile = profile;
     this.#setSnapshot({
       ...this.#snapshot,
@@ -1109,7 +1130,10 @@ export class NostrekaConnectSession {
   }
 
   #reachable(route: DirectoryRoute): boolean {
-    return route.mode === "control" && !this.#control?.waiting;
+    return (
+      this.#independent(route.id) ||
+      (route.mode === "control" && this.#control !== null && !this.#control.waiting)
+    );
   }
 
   async #handleDirectoryChange(client: ConnectClientLike, generation: number): Promise<void> {
@@ -1182,8 +1206,13 @@ export class NostrekaConnectSession {
       ...this.#snapshot,
       phase: "offline",
       computers: this.#snapshot.computers?.map((computer) => ({ ...computer, status: "offline" })),
-      authorizedHosts: this.#snapshot.authorizedHosts.map((host) => ({ ...host, online: false })),
-      tetGrant: this.#snapshot.tetGrant ? { ...this.#snapshot.tetGrant, online: false } : null,
+      authorizedHosts: this.#snapshot.authorizedHosts.map((host) => ({
+        ...host,
+        online: this.#independent(host.routeId),
+      })),
+      tetGrant: this.#snapshot.tetGrant
+        ? { ...this.#snapshot.tetGrant, online: this.#independent(this.#snapshot.tetGrant.routeId) }
+        : null,
       lastError: code !== undefined ? `Control channel disconnected (${String(code)}).` : null,
     });
     if (Date.now() - this.#connectedAt >= STABLE_CONNECTION_MS) this.#reconnectAttempt = 0;
@@ -1243,18 +1272,21 @@ export class NostrekaConnectSession {
     if (revoked.length || contactOnlyChanged) void this.#persistActiveProfile();
 
     const hostsToProbe: Array<string> = [];
+    // Replacing a channel below can publish the computers. One missing there would lose its drafts.
     this.#activeRoutes.clear();
+    for (const route of routes)
+      if (["host", "tet", "storage"].includes(route.service))
+        this.#activeRoutes.set(route.id, route);
     for (const route of hostRoutes) {
-      this.#activeRoutes.set(route.id, route);
       const previousSlot = this.#registeredHostSlots.get(route.host);
-      if (sameRouteSlot(previousSlot, route, control)) {
+      if (this.#keepsSlot(previousSlot, route, control)) {
         // Keep the live channel and placeholder token intact across unrelated directory updates.
         this.#registeredHostSlots.set(route.host, { route, control });
         if (route.mode === "control" && !this.#hostHints.has(route.host)) {
           hostsToProbe.push(route.host);
         }
       } else {
-        this.#registerHostRoute(route, control, generation);
+        this.#registerHostRoute(route);
         this.#registeredHostSlots.set(route.host, { route, control });
         if (route.mode === "control") {
           hostsToProbe.push(route.host);
@@ -1263,11 +1295,10 @@ export class NostrekaConnectSession {
     }
 
     if (tetRoute !== null) {
-      this.#activeRoutes.set(tetRoute.id, tetRoute);
-      if (sameRouteSlot(this.#registeredTetSlot ?? undefined, tetRoute, control)) {
+      if (this.#keepsSlot(this.#registeredTetSlot ?? undefined, tetRoute, control)) {
         this.#registeredTetSlot = { route: tetRoute, control };
       } else {
-        this.#registerTetRoute(tetRoute, control, generation);
+        this.#registerTetRoute(tetRoute);
         this.#registeredTetSlot = { route: tetRoute, control };
       }
     } else if (this.#registeredTetSlot !== null) {
@@ -1278,7 +1309,6 @@ export class NostrekaConnectSession {
     this.#applyStorageRoutes(
       routes.filter((route) => route.service === "storage"),
       control,
-      generation,
     );
     this.#syncSnapshotAndRegistrations(hostRoutes, tetRoute);
 
@@ -1348,7 +1378,6 @@ export class NostrekaConnectSession {
   #applyStorageRoutes(
     routes: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
-    generation: number,
   ): void {
     const granted = new Set(routes.map((route) => route.id));
     for (const routeId of Array.from(this.#registeredStorageSlots.keys())) {
@@ -1357,29 +1386,37 @@ export class NostrekaConnectSession {
       this.#storage.revoke(routeId);
     }
     for (const route of routes) {
-      this.#activeRoutes.set(route.id, route);
-      if (!sameRouteSlot(this.#registeredStorageSlots.get(route.id), route, control)) {
-        this.#storage.register(route.id, (signal) =>
-          this.#openRouteChannel(route, control, generation, signal),
-        );
+      if (!this.#keepsSlot(this.#registeredStorageSlots.get(route.id), route, control)) {
+        this.#storage.register(route.id, (signal) => this.#openRouteChannel(route, signal));
       }
       this.#registeredStorageSlots.set(route.id, { route, control });
     }
   }
 
-  #registerHostRoute(
+  /** A new connection to Connect doesn't replace a channel that works without it. */
+  #keepsSlot(
+    previous: RegisteredRouteSlot | undefined,
     route: ConnectRouteRecord,
     control: ConnectControlLike,
-    generation: number,
-  ): void {
-    const openChannel = (signal?: AbortSignal) =>
-      this.#openRouteChannel(route, control, generation, signal);
+  ): boolean {
+    if (previous === undefined || !this.#independent(route.id))
+      return sameRouteSlot(previous, route, control);
+    return sameRouteSlot(
+      { control, route: { ...previous.route, mode: route.mode } },
+      route,
+      control,
+    );
+  }
+
+  #registerHostRoute(route: ConnectRouteRecord): void {
+    const epoch = this.#epoch;
+    const openChannel = (signal?: AbortSignal) => this.#openRouteChannel(route, signal);
 
     this.#router.registerHost({
       hostId: route.host,
       openChannel,
       onClientReady: (client) => {
-        if (generation !== this.#generation) return;
+        if (epoch !== this.#epoch) return;
         const previous = this.#hostHints.get(route.host);
         const changed =
           previous?.environmentId !== client.environmentId || previous?.name !== client.name;
@@ -1400,15 +1437,12 @@ export class NostrekaConnectSession {
     });
   }
 
-  #registerTetRoute(
-    route: ConnectRouteRecord,
-    control: ConnectControlLike,
-    generation: number,
-  ): void {
+  #registerTetRoute(route: ConnectRouteRecord): void {
+    const epoch = this.#epoch;
     this.#router.registerTet({
-      openChannel: (signal) => this.#openRouteChannel(route, control, generation, signal),
+      openChannel: (signal) => this.#openRouteChannel(route, signal),
       onClientReady: (client) => {
-        if (generation !== this.#generation) return;
+        if (epoch !== this.#epoch) return;
         if (this.#snapshot.tetGrant?.routeId === route.id) {
           this.#setSnapshot({
             ...this.#snapshot,
@@ -1424,13 +1458,14 @@ export class NostrekaConnectSession {
     });
   }
 
-  #openRouteChannel(
-    route: ConnectRouteRecord,
-    control: ConnectControlLike,
-    generation: number,
-    signal?: AbortSignal,
-  ): Promise<ConnectChannelLike> {
+  #openRouteChannel(route: ConnectRouteRecord, signal?: AbortSignal): Promise<ConnectChannelLike> {
     return new Promise((resolve, reject) => {
+      const control = this.#control;
+      const epoch = this.#epoch;
+      if (control === null) {
+        reject(new Error("Offline."));
+        return;
+      }
       if (signal?.aborted) {
         reject(signal.reason ?? new Error("Aborted."));
         return;
@@ -1451,10 +1486,11 @@ export class NostrekaConnectSession {
           control,
           Peer: this.#resolvePeer(),
           background: true,
-          onpath: (path) => this.#setHostPath(route, generation, path),
+          onpath: (path) => this.#setHostPath(route, epoch, path),
           onopen: (opened) => {
             lifecycleSettled = true;
             this.#trackChannelOpen(opened);
+            if (epoch === this.#epoch) this.#routeChannels.set(route.id, opened);
             if (settled) return;
             settled = true;
             signal?.removeEventListener("abort", onAbort);
@@ -1463,9 +1499,20 @@ export class NostrekaConnectSession {
           onclose: (code, reason, retryAt) => {
             lifecycleSettled = true;
             this.#trackChannelClose(channel);
+            if (this.#routeChannels.get(route.id) === channel) {
+              this.#routeChannels.delete(route.id);
+              // Nothing can open it again until Connect or the computer is back.
+              if (
+                epoch === this.#epoch &&
+                (this.#control === null ||
+                  this.#control.waiting ||
+                  this.#activeRoutes.get(route.id)?.mode === "offline")
+              )
+                this.#rebuildSnapshotFromActiveRoutes();
+            }
             this.#setHostPath(
               route,
-              generation,
+              epoch,
               null,
               reason === "relay_limited" ? { until: retryAt || null } : undefined,
             );
@@ -1474,8 +1521,8 @@ export class NostrekaConnectSession {
               signal?.removeEventListener("abort", onAbort);
               reject(new Error(reason ?? `Connect channel closed (${String(code ?? 4000)}).`));
             }
-            if (generation === this.#generation && isExplicitRevocationClose(code, reason)) {
-              this.#handleRouteRevoked(route, generation);
+            if (epoch === this.#epoch && isExplicitRevocationClose(code, reason)) {
+              this.#handleRouteRevoked(route);
             }
           },
         });
@@ -1496,11 +1543,11 @@ export class NostrekaConnectSession {
 
   #setHostPath(
     route: ConnectRouteRecord,
-    generation: number,
+    epoch: number,
     path: "direct" | "relay" | null,
     limit?: { readonly until: number | null },
   ): void {
-    if (generation !== this.#generation || route.service !== "host") return;
+    if (epoch !== this.#epoch || route.service !== "host") return;
     if (path) {
       this.#hostPaths.set(route.host, path);
       this.#relayLimits.delete(route.host);
@@ -1521,8 +1568,7 @@ export class NostrekaConnectSession {
     };
   }
 
-  #handleRouteRevoked(route: ConnectRouteRecord, generation: number): void {
-    if (generation !== this.#generation) return;
+  #handleRouteRevoked(route: ConnectRouteRecord): void {
     this.#activeRoutes.delete(route.id);
     if (route.service === "manage") {
       const slot = this.#management.get(route.host);
@@ -2054,12 +2100,7 @@ export class NostrekaConnectSession {
       lost.removeEventListener("abort", close);
     };
     try {
-      const channel = await this.#openRouteChannel(
-        slot.route,
-        slot.control,
-        this.#generation,
-        opening.signal,
-      );
+      const channel = await this.#openRouteChannel(slot.route, opening.signal);
       panel = new ComputerManagement(channel);
       panel.disconnected.addEventListener("abort", cleanup, { once: true });
       opening.signal.throwIfAborted();
@@ -2077,7 +2118,35 @@ export class NostrekaConnectSession {
     }
   }
 
-  #teardownLiveState(retain: ConnectClientLike | null = null): void {
+  /** Connect is unavailable, which withdraws nothing. Its next directory applies withdrawals. */
+  #releaseConnect(): void {
+    this.#clearManagement();
+    this.#control?.release?.();
+    this.#controlAbortController?.abort();
+    this.#controlAbortController = null;
+    this.#control?.close();
+    this.#control = null;
+    this.#lastAppliedVersion = null;
+    this.#directoryRefreshInFlight = false;
+    this.#directoryRefreshDirty = false;
+    for (const [hostId, { route }] of this.#registeredHostSlots) {
+      if (this.#independent(route.id)) continue;
+      this.#registeredHostSlots.delete(hostId);
+      this.#router.unregisterHost(hostId);
+      this.#hostTokens.delete(hostId);
+      this.#hostPaths.delete(hostId);
+      this.#dictationHosts.delete(hostId);
+      this.#threadReadHosts.delete(hostId);
+      this.#relayLimits.delete(hostId);
+    }
+    if (this.#registeredTetSlot && !this.#independent(this.#registeredTetSlot.route.id)) {
+      this.#registeredTetSlot = null;
+      this.#router.unregisterTet();
+    }
+  }
+
+  #teardownLiveState(): void {
+    this.#epoch++;
     this.#clearManagement();
     this.#blockedComputers.clear();
     this.#controlAbortController?.abort();
@@ -2087,9 +2156,12 @@ export class NostrekaConnectSession {
     this.#lastAppliedVersion = null;
     this.#directoryRefreshInFlight = false;
     this.#directoryRefreshDirty = false;
-    if (!retain) this.#activeClient?.lock();
-    this.#activeClient = retain;
+    this.#activeClient?.lock();
+    this.#activeClient = null;
     this.#activeRoutes.clear();
+    // A channel that works without Connect does not end with the connection above.
+    for (const channel of [...this.#openingChannels, ...this.#openChannels]) channel.close();
+    this.#routeChannels.clear();
     this.#openingChannels.clear();
     this.#openChannels.clear();
     this.#hostPaths.clear();

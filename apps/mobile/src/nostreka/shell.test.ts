@@ -210,6 +210,14 @@ it("keeps directly paired hosts readable across sign-out but rejects revoked Con
   expect(hostReadingState(window, false, "a", "nostreka-connect:a", true, undefined)).toBe(
     "expired",
   );
+  // A direct channel outlives Connect, for longer than saved content may be read.
+  for (const [grantOnline, state] of [
+    [true, "live"],
+    [false, "expired"],
+  ] as const)
+    expect(hostReadingState(window, false, "a", "nostreka-connect:a", true, grantOnline)).toBe(
+      state,
+    );
   const fresh = { ...expired, expired: false };
   expect(
     hostReadingState(

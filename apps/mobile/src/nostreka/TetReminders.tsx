@@ -32,7 +32,6 @@ import { Action, styles } from "./TetControls";
 import { isTetRejection, nostrekaTetClient as tet } from "./tetClient";
 import { TetCard } from "./TetMessage";
 import { clockTime, DateField, TetReminderEditor, Toggle, wallTime } from "./TetReminderEditor";
-import { useConnectSession } from "./useConnectSession";
 import { useCacheLabel, useOfflineWindow } from "./useReading";
 
 function reminderDate(at: string, locale: string) {
@@ -535,14 +534,13 @@ export function TetRemindersScreen({
   const { bottom, left, right } = useSafeAreaInsets();
   const { grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const state = useSyncExternalStore(reminders.subscribe, reminders.getSnapshot);
-  const connected = useConnectSession().phase === "connected";
   const expired = useOfflineWindow().session.expired;
   const cacheLabel = useCacheLabel(state.loadedAt);
   const [editing, setEditing] = useState<TetReminder | null>(null);
   const list = useAnimatedRef<Animated.ScrollView>();
   const shown = useRef(false);
   const linked = grant !== "none";
-  const live = connected && grant === "online";
+  const live = grant === "online";
   useFocusEffect(
     useCallback(() => {
       if (live) return followReminders();

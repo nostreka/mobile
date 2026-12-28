@@ -106,6 +106,8 @@ export function browserTabs(dial) {
   }
 
   return {
+    // Whether the open channel of this route works without Connect.
+    independent: (id) => services.get(id)?.channel?.independent === true,
     // The tab that a viewer of this page shows.
     shows: (id) => viewers.get(id)?.tab,
     // A viewer ends with the view that opened it.
@@ -116,7 +118,11 @@ export function browserTabs(dial) {
       for (const [id, entry] of services) {
         const route = routes.find((r) => r.id === id && r.token === entry.route.token);
         if (!route) entry.end("revoked");
-        else if (route.mode === "offline" || route.stun !== entry.route.stun) entry.end();
+        else if (
+          (route.mode === "offline" && !entry.channel?.independent) ||
+          route.stun !== entry.route.stun
+        )
+          entry.end();
       }
     },
     close() {

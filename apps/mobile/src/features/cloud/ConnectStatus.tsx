@@ -51,7 +51,7 @@ export function ConnectStatus() {
     setBusy(false);
   };
   const connection = ({ online, path, relayLimit }: AuthorizedConnectHost) => {
-    if (!online || phase !== "connected") return gt`Offline`;
+    if (!online) return gt`Offline`;
     if (relayLimit && (relayLimit.until === null || relayLimit.until > now)) {
       const time = relayLimitEnd(relayLimit, now, locale);
       return time === null ? gt`Relay limit reached` : gt`Relay limit reached until ${{ time }}`;

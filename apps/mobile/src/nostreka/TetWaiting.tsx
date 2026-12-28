@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { WorkspaceDetail } from "../features/layout/workspace/workspace-detail-selection";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -10,7 +10,6 @@ import { pageNeedLabel } from "./pageNeed";
 import { TetDecision } from "./TetDecision";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import { nostrekaTetClient as tet, waitingThread, type TetWaitingItem } from "./tetClient";
-import { useConnectSession } from "./useConnectSession";
 
 /**
  * Opens what waits where the person can answer it. Render `sheet` beside the list. `show` opens
@@ -75,14 +74,14 @@ export function TetWaitingRow({
   const gt = useGT();
   const m = useMessages();
   const colors = useLandscapeColors();
-  const connected = useConnectSession().phase === "connected";
+  const { grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const titleOf = useWaitingTitle();
   if (item.kind === "action" && !item.masked) {
     return (
       <View style={{ paddingHorizontal: 14 }}>
         <TetIntegrationCard
           action={item.action}
-          disabled={!connected}
+          disabled={grant !== "online"}
           space={space}
           source={{
             label: waitingThread(item, tet.getSnapshot()) ? gt`Open thread` : gt`Open Tet`,

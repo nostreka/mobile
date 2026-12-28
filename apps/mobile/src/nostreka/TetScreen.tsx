@@ -64,7 +64,6 @@ import { TetMessage } from "./TetMessage";
 import { TetOutboxMessage } from "./TetOutbox";
 import { TET_CONTACT_KEY } from "./offlineWindow";
 import { OFFLINE_SHOW_DELAY_MS, useCacheLabel, useOfflineWindow } from "./useReading";
-import { useConnectSession } from "./useConnectSession";
 
 function TetQuestion({
   request,
@@ -232,7 +231,6 @@ export function TetScreen({
   const jump = route.params?.messageId ? route.params : undefined;
   const { catalog, contact, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   const verified = useOfflineWindow().environments.get(TET_CONTACT_KEY);
-  const connected = useConnectSession().phase === "connected";
   const cacheLabel = useCacheLabel(verified?.lastVerifiedAtMs);
   const navigation = useNavigation();
   const back = useWorkspaceBackNavigation();
@@ -278,7 +276,7 @@ export function TetScreen({
   // Offers Try again once: the next page from the home says whether it still makes sense.
   const [retriedOn, setRetriedOn] = useState<TetContactPage | null>(null);
   const denied = contact.status === "denied";
-  const live = connected && grant === "online" && contact.status === "live";
+  const live = grant === "online" && contact.status === "live";
   const expired = !verified || verified.expired;
   const page = linked && !denied && !expired ? contact.page : null;
   const lost = useDelayedStatus("tet", live ? null : true, OFFLINE_SHOW_DELAY_MS) === true && !live;
