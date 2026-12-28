@@ -4,6 +4,7 @@
 // The default Browser in session grants comes from nostreka/nostreka@4d9f655d49a1c2c8dcb355ef182b1f482796af03.
 // The kind of passphrase comes from nostreka/nostreka@dba7275697a1c505975fa27b063cad22ab70898a.
 // The key taken over in confirmFleet comes from nostreka/nostreka@3e714d69f0bc1becb194cb6cab52dae4a52b0377.
+// The list that Connect calls unchanged comes from nostreka/nostreka@d4bcf50d547383a987d181c5bea4a2b7558d1964.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -495,6 +496,7 @@ export class Connect {
   #key;
   #epoch = 0;
   #directory;
+  #listed;
   #overview = false;
   #ownerKey;
   #pages = new Map();
@@ -697,6 +699,9 @@ export class Connect {
   }
 
   async status(signal, { version, wait } = {}) {
+    // Polls ask every few seconds, and every sidebar edit asks too. Connect repeats the list only after a change.
+    // Read it in full now and then, because the last activity of a device, kept to the hour, is no change.
+    const known = Date.now() - this.#listed?.at < 30 * 60_000 ? this.#listed.list : null;
     const result = await this.#request(
       "status",
       {
@@ -707,10 +712,22 @@ export class Connect {
         contactOnly: 1,
         browserSessions: 1,
         overview: this.#overview || !!this.#vault || undefined,
+        directory: known?.directory,
       },
       signal,
     );
     if (!result) return null;
+    if (result.unchanged) {
+      requireValid(known && result.directory === known.directory);
+      Object.assign(result, structuredClone(known));
+    } else if (result.directory) {
+      // Callers may change what they receive.
+      const { directory, devices, routes, contactOnly, people } = result;
+      this.#listed = {
+        at: Date.now(),
+        list: structuredClone({ directory, devices, routes, contactOnly, people }),
+      };
+    }
     requireValid(
       result.fleet === 1 && result.wire === 2 && result.instance && !result.webSessions,
       426,
