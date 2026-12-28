@@ -291,6 +291,8 @@ export interface DeliveryHost {
   readonly environmentId: string;
   readonly name: string;
   readonly actions: readonly DeliveryAction[];
+  /** Whether a repository may be added only to follow its releases. Older homes leave it out. */
+  readonly canPublish?: boolean;
 }
 export interface DeliveryState {
   readonly grants: readonly DeliveryGrant[];
@@ -331,7 +333,7 @@ export function decodeDelivery(raw: unknown): DeliveryState {
     })),
     hosts: hosts
       .map((host) => ({ ...host, actions: known(host.actions) }))
-      .filter((host) => host.actions.length > 0),
+      .filter((host) => host.actions.length > 0 || host.canPublish === true),
   };
 }
 

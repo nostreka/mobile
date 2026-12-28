@@ -128,7 +128,9 @@ function NewGrant({
   );
   const target = found.data;
   const base = branch ?? target?.base;
-  const supported = hosts.find((host) => host.environmentId === environmentId)?.actions ?? [];
+  const host = hosts.find((row) => row.environmentId === environmentId);
+  const supported = host?.actions ?? [];
+  const canPublish = host?.canPublish === true;
   const actions = wanted.filter((action) => supported.includes(action));
   const add = async () => {
     if (!target || !base) return;
@@ -204,12 +206,17 @@ function NewGrant({
               }
             />
           ))}
+          {canPublish ? (
+            <Text style={{ color: colors.muted, lineHeight: 20 }}>
+              {gt`You can set up following releases next, even with everything off.`}
+            </Text>
+          ) : null}
         </>
       ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginLeft: -8 }}>
         <Action
           label={gt({ context: "verb, let Nostreka act in a repository" })`Allow`}
-          disabled={saving || !target || !base || actions.length === 0}
+          disabled={saving || !target || !base || (actions.length === 0 && !canPublish)}
           onPress={() => void add()}
         />
         <Action label={gt`Cancel`} disabled={saving} onPress={onClose} />
@@ -568,7 +575,7 @@ export function DeliveryGrants({ spaceId }: { spaceId: string }) {
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
               {gt`${{ computer: grant.host }} is offline, so nothing happens until it is back.`}
             </Text>
-          ) : grant.supported.length === 0 ? (
+          ) : grant.supported.length === 0 && grant.canPublish !== true ? (
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
               {gt`Update Nostreka AI on ${{ computer: grant.host }}. Until then this stays with you.`}
             </Text>

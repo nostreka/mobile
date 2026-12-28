@@ -232,7 +232,11 @@ it("keeps a release apart from the actions with a switch", () => {
   };
   const { grants, hosts } = decodeDelivery({
     grants: [grant],
-    hosts: [{ environmentId: "desk", name: "Desk", actions: ["merge", "release"] }],
+    hosts: [
+      { environmentId: "desk", name: "Desk", actions: ["merge", "release"] },
+      { environmentId: "watch", name: "Watch", actions: [], canPublish: true },
+      { environmentId: "old", name: "Old", actions: ["release"] },
+    ],
   });
   expect(grants[0]).toMatchObject({
     actions: ["merge"],
@@ -240,7 +244,10 @@ it("keeps a release apart from the actions with a switch", () => {
     canPublish: true,
     publication,
   });
-  expect(hosts[0]?.actions).toEqual(["merge"]);
+  expect(hosts.map((host) => [host.environmentId, host.actions])).toEqual([
+    ["desk", ["merge"]],
+    ["watch", []],
+  ]);
 });
 
 describe("NostrekaTetClient", () => {
