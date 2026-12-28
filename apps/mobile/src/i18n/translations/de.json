@@ -13473,6 +13473,7 @@
   "fdb1a893c4caf560": "Aktualisieren fehlgeschlagen.",
   "6e1d3d2b5e3d9495": "Einige Ergebnisse konnten nicht aktualisiert werden.",
   "660cc8dae49b790d": "Eingereihte Nachricht konnte nicht gesendet werden",
+  "847cf5d530478d61": "Wartet auf den Agenten",
   "5d10a3131a8d5949": "Automatisierung",
   "022c99ada8671b50": "Ohne Rückgängig entfernen?",
   "046798c32f7b0903": "Wenn du die Nachricht jetzt entfernst, kannst du sie nicht zurückholen.",
@@ -13584,6 +13585,16 @@
     ]
   ],
   "ae8b77333f48483d": "Öffnet eingereihte Nachrichten, um sie jetzt zu senden, zu bearbeiten oder zu entfernen",
+  "cb7880b160fb7d3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartet"],
+        "other": [["count"], " warten"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Zum Ende scrollen",
   "0670e7f30dbecd48": "Warte auf Gerätegenehmigung",
   "54749e4dbf685fcb": "Verbinde neu…",
@@ -16712,6 +16723,7 @@
   "c777dcec7fc957e8": [["tokens"], " Tokens"],
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
   "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
+  "6e03853cce8bfc38": ["Space öffnen: ", ["space"]],
   "94b3da05bdb465b1": "Geprüfte Änderungen mergen",
   "8a1f1e3001288050": "Nach einem guten Review und bestandenen Checks.",
   "3f04b355d72ac24f": "Branch aktualisieren",

@@ -956,6 +956,7 @@ export function useThreadComposerState(input: {
         running: activeThreadBusy || setupRunning,
         dispatchMode: followUpDispatchMode,
         isConnected: selectedEnvironmentRuntime?.connectionState === "connected",
+        steersWaitUnread: queueWorkflow?.steersWaitUnread === true,
       }),
     );
     clearThreadComposerError(threadKey);

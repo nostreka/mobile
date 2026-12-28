@@ -59,6 +59,41 @@ export function selectPendingAcknowledgedMessages(
 }
 
 /**
+ * What this phone is sending to a thread, up to the moment the thread holds its item. `unconfirmed`
+ * is set just before a message leaves, so it only means trouble once no attempt is running: a send
+ * that failed or that an app restart cut off goes back to the thread, where it can be edited.
+ */
+export function selectSendingMessages(input: {
+  readonly threadKey: string | null;
+  readonly queuedMessages: ReadonlyArray<QueuedThreadMessage>;
+  readonly acknowledged: ReadonlyArray<AcknowledgedThreadMessage>;
+  readonly dispatching: Readonly<Partial<Record<MessageId, true>>>;
+  readonly retrying: Readonly<Partial<Record<MessageId, true>>>;
+  readonly projectedItems:
+    | ReadonlyArray<{ readonly type: string; readonly messageId?: string | null }>
+    | undefined;
+}): ReadonlyArray<QueuedThreadMessage> {
+  const { queuedMessages, dispatching, retrying } = input;
+  return [
+    ...input.acknowledged.filter(
+      (message) =>
+        scopedThreadKey(message.environmentId, message.threadId) === input.threadKey &&
+        !queuedMessages.some(({ messageId }) => messageId === message.messageId),
+    ),
+    ...queuedMessages.filter(
+      ({ messageId, unconfirmed }) =>
+        (!unconfirmed || dispatching[messageId]) && !retrying[messageId],
+    ),
+  ].filter(
+    ({ creation, messageId }) =>
+      creation === undefined &&
+      !input.projectedItems?.some(
+        (item) => item.type === "user_message" && item.messageId === messageId,
+      ),
+  );
+}
+
+/**
  * Holds the turn's fold slot while a sent message waits for its run, so the live "Working for"
  * row replaces it in place instead of being inserted.
  */

@@ -17,6 +17,10 @@ it("tells a message that shows up in the thread from one that waits in its queue
   // The running turn takes no steering, so the host queues it.
   expect(enters(true, null)).toBe(false);
   expect(enters(true, "queue", false)).toBe(true);
+  // The provider reports reads, so the message waits by the composer until the agent reads it.
+  const held = { running: true, dispatchMode: "steer", steersWaitUnread: true } as const;
+  expect(sendEntersTimeline({ ...held, isConnected: true })).toBe(false);
+  expect(sendEntersTimeline({ ...held, isConnected: false })).toBe(true);
 });
 
 it("blocks steering for explicit compaction, and for automatic compaction unless the provider takes steers then", () => {

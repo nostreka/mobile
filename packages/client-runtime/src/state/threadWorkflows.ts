@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { copySorted } from "@t3tools/shared/Array";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
+import * as DateTime from "effect/DateTime";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -40,6 +41,14 @@ export interface QueuedThreadRun {
   readonly message?: Message;
 }
 
+/** A message sent into a running turn that the agent has not read yet. */
+export interface WaitingSteer {
+  readonly messageId: Message["id"];
+  readonly text: string;
+  readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly context?: Message["context"];
+}
+
 export interface ThreadQueueWorkflowState {
   readonly activeRun: Run | null;
   readonly queuedRuns: ReadonlyArray<QueuedThreadRun>;
@@ -48,6 +57,8 @@ export interface ThreadQueueWorkflowState {
   /** Unlike a composer steer, a queued message waits for automatic compaction on every provider. */
   readonly canPromoteQueuedRun: boolean;
   readonly canSendNow: boolean;
+  /** The provider reports when the agent reads a steer; until then the server keeps it pending. */
+  readonly steersWaitUnread: boolean;
 }
 
 export function resolveActiveThreadRun(projection: Pick<Projection, "runs">): Run | null {
@@ -199,6 +210,49 @@ export function getUserQueuedThreadRuns(
   );
 }
 
+/**
+ * Oldest first. A provider that reports no reads never leaves a steer pending. Once the thread
+ * went on without one, it is only history. Another agent's steer stays in the conversation.
+ */
+export function resolveWaitingSteers(
+  projection: Pick<Projection, "thread" | "runs" | "turnItems">,
+): ReadonlyArray<WaitingSteer> {
+  const steers = projection.turnItems.flatMap((item) =>
+    item.type === "user_message" &&
+    item.status === "pending" &&
+    item.threadId === projection.thread.id &&
+    item.createdBy !== "agent" &&
+    (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
+      ? [item]
+      : [],
+  );
+  if (steers.length === 0) return [];
+  const latest = projection.runs.findLast(
+    (run) =>
+      run.status !== "queued" &&
+      run.status !== "rolled_back" &&
+      (run.status !== "cancelled" || run.startedAt !== null),
+  );
+  return copySorted(
+    steers.filter((item) => {
+      const run = projection.runs.find((candidate) => candidate.id === item.runId);
+      return (
+        run?.status !== "rolled_back" &&
+        !(run !== undefined && latest !== undefined && run.ordinal < latest.ordinal)
+      );
+    }),
+    (left, right) =>
+      (left.startedAt === null ? 0 : DateTime.toEpochMillis(left.startedAt)) -
+        (right.startedAt === null ? 0 : DateTime.toEpochMillis(right.startedAt)) ||
+      left.ordinal - right.ordinal,
+  ).map((item) => ({
+    messageId: item.messageId,
+    text: item.text,
+    attachments: item.attachments,
+    ...(item.context ? { context: item.context } : {}),
+  }));
+}
+
 export function deriveThreadQueueWorkflowState(
   projection: Projection,
   resolve: M = mSource,
@@ -255,6 +309,7 @@ export function deriveThreadQueueWorkflowState(
       projection.thread.archivedAt == null &&
       projection.thread.deletedAt == null,
     canPromoteToSteer,
+    steersWaitUnread: capabilities?.reportsSteerReads === true,
     canPromoteQueuedRun:
       canPromoteToSteer &&
       !runCompactionRunning(projection, activeRun?.id) &&

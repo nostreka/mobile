@@ -92,6 +92,7 @@ function threadDetailToShell(
     activeProviderThreadId: thread.activeProviderThreadId,
     lineage: thread.lineage,
     forkedFrom: thread.forkedFrom,
+    delegatedFrom: thread.delegatedFrom,
     createdBy: thread.createdBy,
     creationSource: thread.creationSource,
     latestRunId: latestRun?.runId ?? null,

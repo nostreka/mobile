@@ -3,7 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { use, useLayoutEffect, useState, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { brandHeading } from "../components/brandAssets";
@@ -100,16 +100,27 @@ export function Conversation({ draft, children }: { draft: boolean; children: Re
   );
 }
 
+const DETAIL_MAX_SCALE = 2;
+
 export function ConversationHeader({
   title,
-  subtitle,
+  space,
+  onOpenSpace,
+  computer,
+  status,
   tools,
   menu,
   pullRequests,
   onBack,
 }: {
   title?: string;
-  subtitle?: string;
+  /** The name of the thread's Space, or undefined when nobody can tell where the thread is. */
+  space?: string | undefined;
+  onOpenSpace?: (() => void) | undefined;
+  /** Gives way first when the line is too narrow. */
+  computer?: string | undefined;
+  /** What is wrong or going on. Has a line of its own and is never shortened. */
+  status?: string | undefined;
   tools?: ReactNode;
   menu?: ReactNode;
   /** Takes a line of its own under the title. */
@@ -123,6 +134,60 @@ export function ConversationHeader({
   const back = useWorkspaceBackNavigation();
   const gt = useGT();
   const pro = "Pro";
+  const detail = {
+    color: colors.night ? "#f3f6ff" : "#243d61",
+    fontWeight: "500",
+    fontSize: 11.75,
+    lineHeight: 15,
+  } as const;
+  // Large text widens the mode switch and leaves the title's column too narrow for a Space's name.
+  const roomy = useWindowDimensions().fontScale > 1.3;
+  const place =
+    space || computer || status ? (
+      <View
+        style={[
+          { flexDirection: "row", flexWrap: "wrap", columnGap: 7, marginTop: 3 },
+          roomy && { width: "100%", paddingHorizontal: 8 },
+        ]}
+      >
+        {space ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Open Space: ${{ space }}`}
+            hitSlop={{ top: 4, bottom: 16, left: 8, right: 4 }}
+            onPress={onOpenSpace}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              gap: 3,
+              maxWidth: "100%",
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <SymbolView name="square.grid.2x2" size={12} tintColor={detail.color} />
+            <Text
+              maxFontSizeMultiplier={DETAIL_MAX_SCALE}
+              style={[detail, { flexShrink: 1, fontWeight: "600" }]}
+            >
+              {space}
+            </Text>
+          </Pressable>
+        ) : null}
+        {computer ? (
+          <Text
+            style={[detail, { flexGrow: 1, flexShrink: 1, flexBasis: 52 }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={DETAIL_MAX_SCALE}
+          >
+            {computer}
+          </Text>
+        ) : null}
+        {status ? (
+          <Text maxFontSizeMultiplier={DETAIL_MAX_SCALE} style={[detail, { width: "100%" }]}>
+            {status}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
   return (
     <>
       <NativeStackScreenOptions options={{ headerShown: false }} />
@@ -140,41 +205,32 @@ export function ConversationHeader({
         >
           <SymbolView name="sidebar.left" size={20} tintColor={colors.text} />
         </Pressable>
-        <Pressable
+        <View
           style={{
             flexGrow: 1,
             flexBasis: title ? 100 : 0,
             justifyContent: "center",
             minHeight: 44,
           }}
-          accessibilityRole={title ? "button" : undefined}
-          accessible={Boolean(title)}
-          disabled={!title}
-          onPress={() => title && Dialog.alert(title, subtitle)}
         >
           {title ? (
-            <Text
-              style={[brandHeading, { color: colors.text, fontSize: 16.25, lineHeight: 19.5 }]}
-              ellipsizeMode="tail"
-              numberOfLines={2}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                Dialog.alert(title, [space, computer, status].filter(Boolean).join(" · "))
+              }
             >
-              {title}
-            </Text>
+              <Text
+                style={[brandHeading, { color: colors.text, fontSize: 16.25, lineHeight: 19.5 }]}
+                ellipsizeMode="tail"
+                numberOfLines={2}
+              >
+                {title}
+              </Text>
+            </Pressable>
           ) : null}
-          {subtitle ? (
-            <Text
-              style={{
-                color: colors.night ? "#f3f6ff" : "#243d61",
-                fontWeight: "500",
-                fontSize: 11.75,
-                lineHeight: 15,
-                marginTop: 3,
-              }}
-            >
-              {subtitle}
-            </Text>
-          ) : null}
-        </Pressable>
+          {roomy ? null : place}
+        </View>
         <View
           style={{
             flexDirection: "row",
@@ -224,6 +280,7 @@ export function ConversationHeader({
           ))}
         </View>
         {menu}
+        {roomy ? place : null}
         {pullRequests}
       </Landscape>
     </>
