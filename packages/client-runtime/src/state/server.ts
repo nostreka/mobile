@@ -2164,6 +2164,21 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:guest-share:create",
       tag: WS_METHODS.guestShareCreate,
     }),
+    // Only where the environment has the `devLinks` capability. The URLs are credentials, so the
+    // list is dropped as soon as nothing shows it.
+    devLinks: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:dev-links",
+      tag: WS_METHODS.devLinksSubscribe,
+      idleTtlMs: 0,
+    }),
+    createDevLink: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:dev-links:create",
+      tag: WS_METHODS.devLinksCreate,
+    }),
+    revokeDevLink: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:dev-links:revoke",
+      tag: WS_METHODS.devLinksRevoke,
+    }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.
     answerSecretRequest: createEnvironmentRpcCommand(runtime, {

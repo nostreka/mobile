@@ -19,6 +19,7 @@ import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useLandscapeColors } from "./Landscape";
+import { CreateFileLink, FileLinks } from "./SpaceFileLinks";
 import {
   CompareCopies,
   DeletedTexts,
@@ -33,6 +34,7 @@ import {
   childPath,
   downloadSpaceFile,
   fileErrorStatus,
+  listSpaceFolder,
   openSpaceFiles,
   parentPath,
   uploadPickedFiles,
@@ -42,12 +44,12 @@ import {
   type DeletePreviewResult,
   type DeleteSummary,
   type DeletionStatusResult,
+  type LinkTarget,
   type PickedFile,
   type SpaceConflict,
   type SpaceEntry,
   type SpaceFile,
   type SpaceFiles,
-  type SpaceListing,
   type TrashResult,
   type UndoRestoreResult,
   type UploadCollision,
@@ -149,6 +151,8 @@ type OpenSheet =
       readonly entries: readonly UploadCollision[];
       readonly finish: (selected: ReadonlySet<UploadCollision>) => void;
     }
+  | { readonly kind: "links" }
+  | { readonly kind: "create-link"; readonly target: LinkTarget }
   | { readonly kind: "new-text" }
   | { readonly kind: "deleted-texts" }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
@@ -191,7 +195,7 @@ export function SpaceFileList({
   const spaceName = displaySpaceName(findSpace(spaceId), gt) ?? gt`Files`;
   const read = useCallback(
     async (signal: AbortSignal) =>
-      (await openSpaceFiles(spaceId, signal)).call<SpaceListing>("list", { path }, signal),
+      listSpaceFolder(await openSpaceFiles(spaceId, signal), path, signal),
     [spaceId, path],
   );
   const { data, error, status, reload } = useTetRead(read, true);
@@ -712,6 +716,14 @@ export function SpaceFileList({
     })();
   };
 
+  const openLinks = (target?: LinkTarget) => {
+    if (!data?.linkActions) {
+      setNotice({ text: gt`Update Nostreka on ${{ computer: computerName }} to share by link.` });
+      return;
+    }
+    setSheet(target ? { kind: "create-link", target } : { kind: "links" });
+  };
+  const canCreateLink = writable && !space.archived;
   const menuItems = (entry: SpaceEntry): AppBarMenuItem[] => [
     ...(entry.kind === "file"
       ? [
@@ -721,6 +733,22 @@ export function SpaceFileList({
             icon: "square.and.arrow.up",
             disabled: blocked,
             onPress: () => share(entry),
+          },
+        ]
+      : []),
+    ...(canCreateLink
+      ? [
+          {
+            id: "create-link",
+            title: entry.kind === "directory" ? gt`Receive files by link` : gt`Share by link`,
+            icon: "link",
+            disabled: blocked,
+            onPress: () =>
+              openLinks({
+                path: entry.path,
+                name: entry.name,
+                receive: entry.kind === "directory",
+              }),
           },
         ]
       : []),
@@ -804,6 +832,17 @@ export function SpaceFileList({
             icon: "square.and.pencil",
             onPress: () => setSheet({ kind: "new-text" }),
           },
+          ...(canCreateLink
+            ? [
+                {
+                  id: "receive",
+                  title: gt`Receive files by link`,
+                  icon: "link",
+                  onPress: () =>
+                    openLinks({ path, name: folders.at(-1) ?? spaceName, receive: true }),
+                },
+              ]
+            : []),
         ]}
       />
     ) : null;
@@ -812,7 +851,7 @@ export function SpaceFileList({
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
         data={entries}
-        extraData={{ colors, blocked, writable }}
+        extraData={{ colors, blocked, writable, canCreateLink, data }}
         keyExtractor={(entry) => entry.path}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -895,6 +934,7 @@ export function SpaceFileList({
                     },
                   ]}
                 />
+                <Action label={gt`Links`} disabled={blocked} onPress={() => openLinks()} />
                 {embedded ? add : null}
               </View>
             ) : null}
@@ -1085,7 +1125,19 @@ export function SpaceFileList({
           )}
         </View>
       ) : null}
-      {sheet?.kind === "replace" ? (
+      {sheet?.kind === "links" && data?.linkActions ? (
+        <FileLinks
+          actions={data.linkActions}
+          spaceName={spaceName}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "create-link" && data?.linkActions && canCreateLink ? (
+        <CreateFileLink
+          actions={data.linkActions}
+          target={sheet.target}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "replace" ? (
         <ReplaceFiles entries={sheet.entries} finish={sheet.finish} />
       ) : sheet?.kind === "new-text" ? (
         <NewTextFile

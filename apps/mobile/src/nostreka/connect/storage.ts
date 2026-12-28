@@ -20,6 +20,7 @@ const failure = (status: number, message: string) => new StorageError({ status, 
 /** What a storage host needs to find a Space's folder; the home owns the binding. */
 export interface StorageSpaceRef {
   readonly id: string;
+  readonly name?: string;
   readonly folderName: string;
   readonly storageRootId: string;
 }
