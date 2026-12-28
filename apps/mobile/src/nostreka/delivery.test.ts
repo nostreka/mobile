@@ -111,3 +111,31 @@ it("plans releases on the clock of the schedule's zone, through a change of time
   expect(hours("2026-03-28T22:30:00Z").slice(0, 3)).toEqual(["23:00", "01:00", "02:00 nightly"]);
   expect(plannedReleases({ zone: "Nowhere/Else", everyHours: 3 }, 0)).toEqual([]);
 });
+
+it("keeps per-destination confirmations compatible and never treats unconfirmed merges as released", () => {
+  const pulls = pullsOf([
+    task("a", [
+      pull(1, {
+        state: "merged",
+        reason: "deployment_waiting",
+        places: ["GitHub Releases"],
+        destinations: [{ place: "GitHub Releases", kind: "published", at: "2026-01-02T10:00:00Z" }],
+      }),
+      pull(2, {
+        state: "done",
+        reason: "installed",
+        places: ["GitHub Releases", "pkg"],
+        destinations: [
+          { place: "GitHub Releases", kind: "published", at: "2026-01-02T10:00:00Z" },
+          { place: "pkg", kind: "installed", at: "2026-01-02T10:05:00Z" },
+        ],
+        releasedAt: "2026-01-02T10:05:00Z",
+      }),
+      pull(3, { state: "stopped", reason: "prerequisite_no_rollout" }),
+      pull(4, { state: "stopped", reason: "prerequisite_superseded" }),
+    ]),
+  ]);
+  expect(releasesOf(pulls).map((r) => [r.places.toSorted().join(), r.pulls.length])).toEqual([
+    ["GitHub Releases,pkg", 1],
+  ]);
+});

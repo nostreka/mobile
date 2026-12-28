@@ -35,6 +35,11 @@ export interface TaskPull {
   readonly reviewedAt?: string;
   readonly mergedAt?: string;
   readonly places?: readonly string[];
+  readonly destinations?: ReadonlyArray<{
+    readonly place: string;
+    readonly kind: string;
+    readonly at?: string;
+  }>;
   readonly releasedAt?: string;
   readonly version?: string;
 }
