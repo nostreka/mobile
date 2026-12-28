@@ -177,10 +177,9 @@ describe("withLaunchingThreads", () => {
       }),
     );
     const pending = withLaunchingThreads({ threads: [], launches, hiddenThreadKeys: new Set() });
-    const list = timeline(pending, "all", () => "live");
+    const list = timeline(pending, () => "live");
     expect(list.rows.map((row) => row.value)).toEqual(["pending", "pending"]);
-    expect(list.running).toBe(0);
-    expect(timeline(pending, "running", () => "live").rows).toHaveLength(0);
+    expect(list.rows.filter((row) => row.running)).toHaveLength(0);
     expect(pending.map((thread) => thread.environmentId)).toEqual([
       queued.environmentId,
       other.environmentId,
