@@ -798,6 +798,11 @@ export function SpaceFileList({
         Number(b.kind === "directory") - Number(a.kind === "directory") ||
         names.compare(a.name, b.name),
     );
+  const shownProjects = childProjects
+    .filter((project) =>
+      (displaySpaceName(project, gt) ?? project.id).toLocaleLowerCase().includes(query),
+    )
+    .sort((a, b) => names.compare(a.name ?? a.id, b.name ?? b.id));
   const kind = preview ? filePreviewKind(preview, { richDocuments: false }) : null;
   const progress = transfer?.total
     ? `${formatAttachmentSize(transfer.done, m, locale)} / ${formatAttachmentSize(transfer.total, m, locale)}`
@@ -882,36 +887,6 @@ export function SpaceFileList({
                 })}
               </View>
             ) : null}
-            {embedded ? (
-              childProjects.map((project) => (
-                <Pressable
-                  key={project.id}
-                  accessibilityRole="button"
-                  onPress={() => navigation.navigate("SpaceFiles", { spaceId: project.id })}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    minHeight: 48,
-                    borderBottomWidth: 1,
-                    borderBottomColor: colors.line,
-                  }}
-                >
-                  <SymbolView name="folder" size={20} tintColor={colors.accent} />
-                  <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>
-                    {displaySpaceName(project, gt) ?? project.id}
-                  </Text>
-                  <SymbolView name="chevron.right" size={12} tintColor={colors.muted} />
-                </Pressable>
-              ))
-            ) : childProjects.length ? (
-              <View style={{ alignItems: "flex-start", marginStart: -8 }}>
-                <Action
-                  label={gt({ context: "projects inside a Space" })`Projects`}
-                  onPress={() => navigation.navigate("Space", { spaceId }, { pop: true })}
-                />
-              </View>
-            ) : null}
             {data ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                 <TextInput
@@ -971,6 +946,29 @@ export function SpaceFileList({
                 </View>
               </View>
             ))}
+            {shownProjects.map((project) => (
+              <Pressable
+                key={project.id}
+                accessibilityRole="button"
+                onPress={() =>
+                  navigation.dispatch(StackActions.push("SpaceFiles", { spaceId: project.id }))
+                }
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  minHeight: 48,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.line,
+                }}
+              >
+                <SymbolView name="folder" size={20} tintColor={colors.accent} />
+                <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>
+                  {displaySpaceName(project, gt) ?? project.id}
+                </Text>
+                <SymbolView name="chevron.right" size={12} tintColor={colors.muted} />
+              </Pressable>
+            ))}
             {error === undefined ? (
               status
             ) : (
@@ -984,7 +982,7 @@ export function SpaceFileList({
           </View>
         }
         ListEmptyComponent={
-          data ? (
+          data && !shownProjects.length ? (
             <Text style={{ color: colors.muted, textAlign: "center", padding: 24 }}>
               {query ? gt`No matches.` : gt`This folder is empty.`}
             </Text>
