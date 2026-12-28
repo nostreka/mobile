@@ -267,6 +267,7 @@ import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
+import { useWaitingMessages } from "./useWaitingMessages";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
@@ -494,9 +495,11 @@ const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
 function ThreadTimelineFeed(
   props: Omit<ComponentProps<typeof ThreadFeed>, "feed" | "isStarting"> & {
     readonly pendingCreationMessage: QueuedThreadMessage | null;
+    /** These wait by the composer, so the thread leaves them out. */
+    readonly waitingMessageIds: ReadonlySet<MessageId>;
   },
 ) {
-  const { pendingCreationMessage, ...feedProps } = props;
+  const { pendingCreationMessage, waitingMessageIds, ...feedProps } = props;
   const resolve = useMessages();
   const locale = useLocale();
   const timelineVisibleTurnItems = useTimelineVisibleTurnItems(feedProps.detailRef);
@@ -519,7 +522,13 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
+  const feedItems =
+    waitingMessageIds.size === 0
+      ? timelineVisibleTurnItems
+      : timelineVisibleTurnItems.filter(
+          ({ item }) => item.type !== "user_message" || !waitingMessageIds.has(item.messageId),
+        );
+  const baseFeed = buildThreadFeed(feedItems, {
     anchoredMessages: pendingCreation,
     attempts: structure?.projection.attempts,
     nodes: structure?.projection.nodes,
@@ -535,7 +544,7 @@ function ThreadTimelineFeed(
   });
   const feed = appendAcceptedThreadMessages(
     baseFeed,
-    pendingAcknowledgments,
+    pendingAcknowledgments.filter(({ messageId }) => !waitingMessageIds.has(messageId)),
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
   return <ThreadFeed {...feedProps} feed={feed} isStarting={pendingCreationMessage !== null} />;
@@ -691,6 +700,7 @@ function ThreadDetailBody(
   const queuedCount = useThreadQueuedCount(
     props.canOperateThread ? props.selectedThreadDetailRef : null,
   );
+  const waiting = useWaitingMessages(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
   const agentsSegment = pro ? resolveSubagentPillSegment(turnSubagents, messages) : null;
@@ -1126,6 +1136,7 @@ function ThreadDetailBody(
   const showFloatingStatus =
     showWorkingControl ||
     queuedCount > 0 ||
+    waiting.messageIds.size > 0 ||
     agentsSegment !== null ||
     (pro && devicePreviewCount > 0) ||
     browserTabCount > 0;
@@ -1874,7 +1885,9 @@ function ThreadDetailBody(
       props.creationState?.kind === "preparing" &&
       props.creationState.preparingWorktree &&
       !props.worktreeSetup,
-    queuedMessages: props.queuedMessages,
+    queuedMessages: props.queuedMessages.filter(
+      ({ messageId }) => !waiting.messageIds.has(messageId),
+    ),
     dispatchingMessageId: props.dispatchingMessageId,
     // A native subagent has no composer to edit a pending message in;
     // Cancel on the edit banner would discard it.
@@ -1967,6 +1980,7 @@ function ThreadDetailBody(
                     <ThreadFeed {...feedProps} feed={props.selectedThreadFeed} />
                   ) : (
                     <ThreadTimelineFeed
+                      waitingMessageIds={waiting.messageIds}
                       {...feedProps}
                       pendingCreationMessage={props.pendingCreationMessage ?? null}
                     />
@@ -2083,6 +2097,7 @@ function ThreadDetailBody(
                     });
                   }}
                   queuedCount={queuedCount}
+                  waitingCount={waiting.messageIds.size}
                   onOpenQueue={() => {
                     Keyboard.dismiss();
                     navigation.navigate("ThreadQueue", {

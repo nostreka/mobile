@@ -13309,6 +13309,7 @@
   "fdb1a893c4caf560": "Kunde inte uppdatera.",
   "6e1d3d2b5e3d9495": "Vissa resultat kunde inte uppdateras.",
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
+  "847cf5d530478d61": "Väntar på agenten",
   "5d10a3131a8d5949": "Automatisering",
   "022c99ada8671b50": "Ta bort utan att kunna ångra?",
   "046798c32f7b0903": "Om du tar bort meddelandet nu kan du inte få tillbaka det.",
@@ -13420,6 +13421,16 @@
     ]
   ],
   "ae8b77333f48483d": "Öppnar köade meddelanden för att skicka nu, redigera eller ta bort",
+  "cb7880b160fb7d3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " väntar"],
+        "other": [["count"], " väntar"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Rulla till slutet",
   "0670e7f30dbecd48": "Väntar på godkännande av enheten",
   "54749e4dbf685fcb": "Återansluter…",

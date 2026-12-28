@@ -14481,6 +14481,7 @@
   "fdb1a893c4caf560": "Nie udało się odświeżyć.",
   "6e1d3d2b5e3d9495": "Nie udało się odświeżyć części wyników.",
   "660cc8dae49b790d": "Nie udało się wysłać wiadomości z kolejki",
+  "847cf5d530478d61": "Czeka na agenta",
   "5d10a3131a8d5949": "Automatyzacja",
   "022c99ada8671b50": "Usunąć bez możliwości cofnięcia?",
   "046798c32f7b0903": "Jeśli teraz usuniesz wiadomość, nie da się jej przywrócić.",
@@ -14593,6 +14594,18 @@
     ]
   ],
   "ae8b77333f48483d": "Otwiera wiadomości w kolejce do wysłania teraz, edycji lub usunięcia",
+  "cb7880b160fb7d3c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " czekają"],
+        "many": [["count"], " czeka"],
+        "one": [["count"], " czeka"],
+        "other": [["count"], " czeka"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Przewiń na koniec",
   "0670e7f30dbecd48": "Oczekiwanie na zatwierdzenie urządzenia",
   "54749e4dbf685fcb": "Łączenie ponownie…",

@@ -13475,6 +13475,7 @@
   "fdb1a893c4caf560": "Impossible d’actualiser.",
   "6e1d3d2b5e3d9495": "Certains résultats n’ont pas pu être actualisés.",
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
+  "847cf5d530478d61": "En attente de l’agent",
   "5d10a3131a8d5949": "Automatisation",
   "022c99ada8671b50": "Retirer sans pouvoir annuler ?",
   "046798c32f7b0903": "Si vous retirez le message maintenant, vous ne pourrez pas le récupérer.",
@@ -13586,6 +13587,16 @@
     ]
   ],
   "ae8b77333f48483d": "Ouvre les messages en file d’attente pour les envoyer maintenant, les modifier ou les supprimer",
+  "cb7880b160fb7d3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en attente"],
+        "other": [["count"], " en attente"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Faire défiler jusqu’à la fin",
   "0670e7f30dbecd48": "En attente d’approbation de l’appareil",
   "54749e4dbf685fcb": "Reconnexion…",

@@ -13207,6 +13207,7 @@
   "fdb1a893c4caf560": "Couldn’t refresh.",
   "6e1d3d2b5e3d9495": "Some results couldn’t be refreshed.",
   "660cc8dae49b790d": "Could not send queued message",
+  "847cf5d530478d61": "Waiting for the agent",
   "5d10a3131a8d5949": "Automation",
   "022c99ada8671b50": "Remove without Undo?",
   "046798c32f7b0903": "If you remove the message now, you can’t bring it back.",
@@ -13316,6 +13317,15 @@
     ]
   ],
   "ae8b77333f48483d": "Opens queued messages to send now, edit, or remove",
+  "cb7880b160fb7d3c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " waiting"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Scroll to end",
   "0670e7f30dbecd48": "Awaiting device approval",
   "54749e4dbf685fcb": "Reconnecting…",

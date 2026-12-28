@@ -13403,6 +13403,7 @@
   "fdb1a893c4caf560": "Não foi possível atualizar.",
   "6e1d3d2b5e3d9495": "Não foi possível atualizar alguns resultados.",
   "660cc8dae49b790d": "Não foi possível enviar a mensagem na fila",
+  "847cf5d530478d61": "Aguardando o agente",
   "5d10a3131a8d5949": "Automação",
   "022c99ada8671b50": "Remover sem poder desfazer?",
   "046798c32f7b0903": "Se você remover a mensagem agora, não poderá recuperá-la.",
@@ -13514,6 +13515,16 @@
     ]
   ],
   "ae8b77333f48483d": "Abre as mensagens da fila para enviar agora, editar ou remover",
+  "cb7880b160fb7d3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aguardando"],
+        "other": [["count"], " aguardando"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Rolar até o fim",
   "0670e7f30dbecd48": "Aguardando aprovação do dispositivo",
   "54749e4dbf685fcb": "Reconectando…",
