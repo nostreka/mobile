@@ -269,7 +269,13 @@ async function mobileFleet() {
   const contactOnly: string[] = [];
   const faults = { offline: false, revoke: false, loseWriteReply: false };
   // What a phone gets from a Connect with signed blocks: its own row and a word about the owner's key.
-  const connect = { ownerVaulted: false, blockStatus: 204, vault: "" };
+  const connect = {
+    ownerVaulted: false,
+    blockStatus: 204,
+    vault: "",
+    vaultHash: "",
+    vaultReads: 0,
+  };
   const blocks: Array<{ readonly body: unknown; readonly authorization: string | null }> = [];
   let writes = 0;
   let box: string | undefined;
@@ -279,6 +285,7 @@ async function mobileFleet() {
     switch (String(url)) {
       case `${origin}/v1/vault`:
         if (body.box) writes++;
+        else connect.vaultReads++;
         box = body.box ?? box;
         if (body.box && faults.loseWriteReply) throw new Error("Lost vault reply");
         return Response.json({ box: body.box ? box : connect.vault || box });
@@ -316,6 +323,7 @@ async function mobileFleet() {
           salt: origin,
           manager,
           ...(narrow && { ownerVaulted: true }),
+          ...(connect.vaultHash && { vaultHash: connect.vaultHash }),
           devices: narrow ? devices.filter((device) => device.id === phone.id) : devices,
           contactOnly,
           routes: routes.filter(
@@ -408,6 +416,12 @@ it("signs a block from the saved vault without Connect, but only with the passph
   await phone.status();
   await phone.refreshOfflineVault();
   const first = saved()!;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(first));
+  connect.vaultHash = encodeBase64Url(new Uint8Array(digest));
+  await phone.status();
+  const reads = connect.vaultReads;
+  await phone.refreshOfflineVault();
+  expect(connect.vaultReads).toBe(reads);
   // The manager's list names the owner's own row, which decides.
   Object.assign(lab.devices[0]!, { vaulted: true });
   await phone.changeMobilePeer(hosts[0]!.id, phrase, undefined, async () => true, signal);

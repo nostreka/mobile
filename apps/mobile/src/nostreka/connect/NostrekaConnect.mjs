@@ -807,6 +807,7 @@ export class Connect {
       );
     if (result.key) await this.#unlock(result);
     this.#acceptsBlocks = result.ownerVaulted === true;
+    this.#vaultHash = result.vaultHash;
     this.#noteOwner(result);
     this.#directory = result;
     return { ...result, sidebar: here.sidebar };
@@ -1073,6 +1074,7 @@ export class Connect {
   }
 
   #acceptsBlocks = false;
+  #vaultHash;
 
   // The first computer used to hold the owner's key and could sign without the passphrase. Only Connect knows
   // whether the vault alone holds it now. A session sees no other device, so it gets that separately.
@@ -1098,6 +1100,7 @@ export class Connect {
   async refreshOfflineVault(signal) {
     const before = this.#credentials.offlineVault;
     if (!this.#credentials.separateOwner) return;
+    if (before && this.#vaultHash && (await fingerprint(before)) === this.#vaultHash) return;
     const { box } = await this.#request("vault", {}, signal);
     requireValid(typeof box === "string" && box.length <= 65536 && decode(box).length > 60, 403);
     await this.#keepVault(box, before);

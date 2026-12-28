@@ -108,6 +108,8 @@ export interface ConnectStatusResponse {
   readonly browserSessions?: number;
   /** Set by a Connect that takes signed blocks, when the owner's key is only in the vault. */
   readonly ownerVaulted?: true;
+  /** The digest of the current vault. Older servers omit it. */
+  readonly vaultHash?: string;
   readonly manager?: boolean;
   readonly sidebar?: boolean;
   readonly devices?: ReadonlyArray<ConnectDeviceEntry>;
