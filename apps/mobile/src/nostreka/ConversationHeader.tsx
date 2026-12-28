@@ -3,7 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { use, useLayoutEffect, useState, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { brandHeading } from "../components/brandAssets";
@@ -100,6 +100,8 @@ export function Conversation({ draft, children }: { draft: boolean; children: Re
   );
 }
 
+const DETAIL_MAX_SCALE = 2;
+
 export function ConversationHeader({
   title,
   space,
@@ -138,6 +140,54 @@ export function ConversationHeader({
     fontSize: 11.75,
     lineHeight: 15,
   } as const;
+  // Large text widens the mode switch and leaves the title's column too narrow for a Space's name.
+  const roomy = useWindowDimensions().fontScale > 1.3;
+  const place =
+    space || computer || status ? (
+      <View
+        style={[
+          { flexDirection: "row", flexWrap: "wrap", columnGap: 7, marginTop: 3 },
+          roomy && { width: "100%", paddingHorizontal: 8 },
+        ]}
+      >
+        {space ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Open Space: ${{ space }}`}
+            hitSlop={{ top: 4, bottom: 16, left: 8, right: 4 }}
+            onPress={onOpenSpace}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              gap: 3,
+              maxWidth: "100%",
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <SymbolView name="square.grid.2x2" size={12} tintColor={detail.color} />
+            <Text
+              maxFontSizeMultiplier={DETAIL_MAX_SCALE}
+              style={[detail, { flexShrink: 1, fontWeight: "600" }]}
+            >
+              {space}
+            </Text>
+          </Pressable>
+        ) : null}
+        {computer ? (
+          <Text
+            style={[detail, { flexGrow: 1, flexShrink: 1, flexBasis: 52 }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={DETAIL_MAX_SCALE}
+          >
+            {computer}
+          </Text>
+        ) : null}
+        {status ? (
+          <Text maxFontSizeMultiplier={DETAIL_MAX_SCALE} style={detail}>
+            {status}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
   return (
     <>
       <NativeStackScreenOptions options={{ headerShown: false }} />
@@ -158,7 +208,6 @@ export function ConversationHeader({
         <View
           style={{
             flexGrow: 1,
-            flexShrink: 1,
             flexBasis: title ? 100 : 0,
             justifyContent: "center",
             minHeight: 44,
@@ -180,36 +229,7 @@ export function ConversationHeader({
               </Text>
             </Pressable>
           ) : null}
-          {space || computer || status ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 7, marginTop: 3 }}>
-              {space ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`Open Space: ${{ space }}`}
-                  hitSlop={{ top: 4, bottom: 16, left: 8, right: 4 }}
-                  onPress={onOpenSpace}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    gap: 3,
-                    maxWidth: "100%",
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                >
-                  <SymbolView name="square.grid.2x2" size={12} tintColor={detail.color} />
-                  <Text style={[detail, { flexShrink: 1, fontWeight: "600" }]}>{space}</Text>
-                </Pressable>
-              ) : null}
-              {computer ? (
-                <Text
-                  style={[detail, { flexGrow: 1, flexShrink: 1, flexBasis: 52 }]}
-                  numberOfLines={1}
-                >
-                  {computer}
-                </Text>
-              ) : null}
-              {status ? <Text style={detail}>{status}</Text> : null}
-            </View>
-          ) : null}
+          {roomy ? null : place}
         </View>
         <View
           style={{
@@ -260,6 +280,7 @@ export function ConversationHeader({
           ))}
         </View>
         {menu}
+        {roomy ? place : null}
         {pullRequests}
       </Landscape>
     </>
