@@ -124,7 +124,12 @@ export function FleetPassphraseConfirmation({
   return (
     <SettingsSection footer={footer}>
       <View className="px-4 py-3">
-        <FleetPassphraseField phrase={phrase} disabled={busy} onSubmit={() => void confirm()} />
+        <FleetPassphraseField
+          phrase={phrase}
+          disabled={busy}
+          inCard
+          onSubmit={() => void confirm()}
+        />
       </View>
       <ListActionRow
         label={confirmLabel ?? gt`Unlock`}

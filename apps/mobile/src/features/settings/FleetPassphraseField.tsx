@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { cn } from "../../lib/cn";
 import type { FleetPhraseKind } from "../../nostreka/connect/NostrekaConnect.mjs";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { fillPhrase, isWholePhrase, phraseWords } from "../../nostreka/fleetPhrase";
@@ -44,23 +45,27 @@ export function useFleetPassphrase(active = true) {
 export function FleetPassphraseField({
   phrase,
   disabled,
+  inCard = false,
   onSubmit,
 }: {
   readonly phrase: ReturnType<typeof useFleetPassphrase>;
   readonly disabled: boolean;
+  /** The fields sit on a card, so they need another background. */
+  readonly inCard?: boolean;
   readonly onSubmit: () => void;
 }) {
   const gt = useGT();
   const [shown, setShown] = useState(false);
   const inputs = useRef<Array<WordInput | null>>([]);
   const label = gt`Fleet passphrase`;
+  const surface = inCard ? "bg-subtle" : "bg-grouped-card";
 
   // Someone who began typing in the single field keeps it. It takes the words too.
   if (phrase.kind === "own" || phrase.own) {
     return (
       <View className="gap-2">
         <Text className="text-sm font-t3-medium text-foreground-muted">{label}</Text>
-        <View className="flex-row items-center rounded-2xl bg-grouped-card pr-2">
+        <View className={cn("flex-row items-center rounded-2xl pr-2", surface)}>
           <AppTextInput
             accessibilityLabel={label}
             autoCapitalize="none"
@@ -99,6 +104,8 @@ export function FleetPassphraseField({
   const paste = async () => {
     const text = await Clipboard.getStringAsync().catch(() => "");
     if (phraseWords(text).length > 0) change(0, text);
+    // The phone may refuse the clipboard. The field still takes a paste by hand.
+    else inputs.current[0]?.focus();
   };
 
   return (
@@ -117,7 +124,7 @@ export function FleetPassphraseField({
           <View
             // oxlint-disable-next-line react/no-array-index-key -- the six places never move
             key={index}
-            className="w-[49%] flex-row items-center rounded-2xl bg-grouped-card"
+            className={cn("w-[49%] flex-row items-center rounded-2xl", surface)}
           >
             <Text className="w-7 text-right text-xs text-foreground-muted" accessible={false}>
               {index + 1}
