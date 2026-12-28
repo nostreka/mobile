@@ -119,7 +119,7 @@ export function ConversationHeader({
   onOpenSpace?: (() => void) | undefined;
   /** Gives way first when the line is too narrow. */
   computer?: string | undefined;
-  /** What is wrong or going on. Never shortened. */
+  /** What is wrong or going on. Has a line of its own and is never shortened. */
   status?: string | undefined;
   tools?: ReactNode;
   menu?: ReactNode;
@@ -182,7 +182,7 @@ export function ConversationHeader({
           </Text>
         ) : null}
         {status ? (
-          <Text maxFontSizeMultiplier={DETAIL_MAX_SCALE} style={detail}>
+          <Text maxFontSizeMultiplier={DETAIL_MAX_SCALE} style={[detail, { width: "100%" }]}>
             {status}
           </Text>
         ) : null}
