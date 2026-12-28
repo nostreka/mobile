@@ -405,6 +405,17 @@ function FleetMainPage() {
           </SettingsSection>
         ) : null}
 
+        {fleet.unlocked ? (
+          <SettingsSection title={gt`Getting back in`}>
+            <View className="gap-1 px-4 py-3">
+              <AppText className="font-t3-medium text-foreground">{gt`Passphrase`}</AppText>
+              <AppText className="text-sm text-foreground-muted">
+                {gt`You’ll need it to open Fleet on a new device. We can’t recover it.`}
+              </AppText>
+            </View>
+          </SettingsSection>
+        ) : null}
+
         {fleet.unlocked && unlistedHosts.length > 0 ? (
           <SettingsSection title={gt`Missing from Connect`}>
             {unlistedHosts.map((host) => (

@@ -203,6 +203,9 @@ export const fleetWarning: string;
 
 export function phrase(id: string): string;
 
+/** Six suggested words, or a passphrase the person made up, which is taken literally. */
+export type FleetPhraseKind = "words" | "own";
+
 export class Connect {
   readonly origin: string;
   readonly id: string;
@@ -276,7 +279,9 @@ export class Connect {
     passphrase: string,
     hosts: readonly FleetHostPin[],
     devices?: Record<string, { name: string; kind: string }>,
+    kind?: FleetPhraseKind,
   ): Promise<void>;
+  phraseKind(signal?: AbortSignal): Promise<FleetPhraseKind>;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
   allowFleet(options: {
     readonly recipient: string;

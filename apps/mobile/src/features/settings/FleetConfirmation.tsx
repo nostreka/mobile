@@ -1,11 +1,11 @@
 import { AppState, Modal, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppText } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
-import { Field } from "./computerSettings";
+import { FleetPassphraseField, useFleetPassphrase } from "./FleetPassphraseField";
 import { SettingsSection } from "./components/SettingsSection";
 
 export interface FleetConfirmationResult {
@@ -73,7 +73,9 @@ export function FleetPassphraseConfirmation({
   readonly onCancel?: () => void;
 }) {
   const gt = useGT();
-  const [value, setValue] = useState("");
+  const phrase = useFleetPassphrase();
+  const { clear } = phrase;
+  const clearOnLeave = useEffectEvent(clear);
   const [failure, setFailure] = useState<"wrong" | "network" | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -82,20 +84,19 @@ export function FleetPassphraseConfirmation({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clear typed passphrase when leaving the app, keeping the prompt open
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") setValue("");
+      if (state === "background") clearOnLeave();
     });
     return () => subscription.remove();
   }, []);
   const confirm = async () => {
-    if (!value || request.current) return;
+    if (!phrase.complete || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setFailure(null);
-    const typed = value;
-    setValue("");
-    await session.unlockFleetForManagement(typed, controller.signal).then(
+    await session.unlockFleetForManagement(phrase.value, controller.signal).then(
       (result) => {
+        clear();
         if (!controller.signal.aborted) onSuccess?.(result);
       },
       (error: unknown) => {
@@ -112,7 +113,9 @@ export function FleetPassphraseConfirmation({
   };
   const footer =
     failure === "wrong"
-      ? gt`Passphrase doesn’t match. Try again.`
+      ? phrase.kind === "words"
+        ? gt`Passphrase doesn’t match. Check the spelling and word order.`
+        : gt`Passphrase doesn’t match. Try again.`
       : failure === "network"
         ? gt`Couldn’t check the passphrase. Check your connection and try again.`
         : description
@@ -120,17 +123,17 @@ export function FleetPassphraseConfirmation({
           : gt`Refresh access to your computers and allow provider sign-ins for 30 minutes.`;
   return (
     <SettingsSection footer={footer}>
-      <Field
-        label={gt`Fleet passphrase`}
-        secureTextEntry
-        value={value}
-        editable={!busy}
-        onChangeText={setValue}
-        onSubmitEditing={confirm}
-      />
+      <View className="px-4 py-3">
+        <FleetPassphraseField
+          phrase={phrase}
+          disabled={busy}
+          inCard
+          onSubmit={() => void confirm()}
+        />
+      </View>
       <ListActionRow
         label={confirmLabel ?? gt`Unlock`}
-        disabled={!value}
+        disabled={!phrase.complete}
         loading={busy}
         onPress={confirm}
       />

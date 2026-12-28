@@ -32,6 +32,7 @@ import type {
   FleetHostPin,
   FleetInspectHostResult,
   FleetPersonContact,
+  FleetPhraseKind,
   FleetRolesState,
   FleetViewResult,
   MobileHostPin,
@@ -166,6 +167,7 @@ export interface ConnectClientLike {
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  readonly phraseKind?: Connect["phraseKind"];
   readonly authorized: boolean;
   readonly canManageFleet?: boolean;
   readonly managementProof: Connect["managementProof"];
@@ -697,6 +699,12 @@ export class NostrekaConnectSession {
         return status;
       }
     }
+  }
+
+  /** Which fields to show. Without an answer the single field opens every Fleet. */
+  async fleetPhraseKind(signal?: AbortSignal): Promise<FleetPhraseKind> {
+    const client = this.#pendingClient ?? this.#activeClient;
+    return (await client?.phraseKind?.(signal).catch(() => undefined)) ?? "own";
   }
 
   async unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult> {
