@@ -17,6 +17,7 @@ import { useLandscapeColors } from "./Landscape";
 import { rowLineOrder, type ReadingState, type TimelineRow } from "./shell";
 import { ThreadMenu } from "./ThreadMenu";
 import { PullRequestMark } from "./ThreadPullRequests";
+import type { TetSpace } from "./tetClient";
 import type { useReading, useThreadSpaces } from "./useReading";
 
 /** What every row of a list shares. */
@@ -34,6 +35,8 @@ export interface ThreadRowContext extends Pick<ReturnType<typeof useReading>, "h
   readonly selectedKey: string | null;
   readonly now: number;
   readonly selection: ThreadSelectionState;
+  /** Left out by a list that shows no archived threads. */
+  readonly onUnarchive?: (thread: EnvironmentThreadShell) => void;
   /** Left out by a list that has no selection bar. */
   readonly onSelect?: (thread: EnvironmentThreadShell) => void;
   readonly onToggle?: (thread: EnvironmentThreadShell) => void;
@@ -91,6 +94,7 @@ export function ThreadRow({
   title,
   detail,
   said,
+  place,
   onSettle,
   onPress,
   hosts,
@@ -104,6 +108,7 @@ export function ThreadRow({
   selectedKey,
   now,
   selection,
+  onUnarchive,
   onSelect,
   onToggle,
 }: ThreadRowContext & {
@@ -119,6 +124,8 @@ export function ThreadRow({
   detail?: string | undefined;
   /** What the agent said last. It takes the line, and the computer moves beside it. */
   said?: string | undefined;
+  /** The Space to name, or null under a heading that names it. By default any but Personal. */
+  place?: TetSpace | null | undefined;
   /** Adds a button that settles the thread. */
   onSettle?: (() => void) | undefined;
   onPress: (thread: EnvironmentThreadShell) => void;
@@ -131,6 +138,7 @@ export function ThreadRow({
   const picked = selection.active && selection.selectedKeys.has(key);
   const selected = picking ? picked : key === selectedKey;
   const space = spaceOf(thread.environmentId, thread.id);
+  const named = place === undefined ? (space?.id === "personal" ? null : space) : place;
   const active = value === "questions" || value === "running";
   const color =
     value === "questions" || value === "limited"
@@ -157,6 +165,7 @@ export function ThreadRow({
   const facts = [
     ...(drafted.has(key) ? [gt`Draft`] : []),
     ...(thread.pinnedAt ? [gt({ context: "thread state" })`Pinned`] : []),
+    ...(thread.archivedAt ? [gt({ context: "thread state" })`Archived`] : []),
     ...(effectiveSnoozed(thread, { now: new Date(now).toISOString() })
       ? [gt({ context: "thread state" })`Snoozed`]
       : thread.settledOverride === "settled"
@@ -166,7 +175,7 @@ export function ThreadRow({
       ? []
       : [
           ...(said ? [] : [computerName(row, { hosts })]),
-          ...(space && space.id !== "personal" && !masked ? [labeledSpaceName(space, gt)] : []),
+          ...(named && !masked ? [labeledSpaceName(named, gt)] : []),
         ]),
   ];
   const line = [...facts, detail, said].filter(Boolean).join(" · ");
@@ -312,6 +321,7 @@ export function ThreadRow({
       archivedSpaces={archivedSpaces}
       spaceId={space?.id}
       masked={masked}
+      onUnarchive={onUnarchive && (() => onUnarchive(thread))}
       onSelect={onSelect && (() => onSelect(thread))}
     >
       {content}

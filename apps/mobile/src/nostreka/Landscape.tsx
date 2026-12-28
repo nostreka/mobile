@@ -70,7 +70,7 @@ export function TimelineLandscape({
   title: ReactNode;
   /** Sits beside the title and leaves with it. */
   action?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
   const colors = useLandscapeColors();

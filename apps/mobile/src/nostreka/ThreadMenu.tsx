@@ -47,6 +47,7 @@ function useThreadMenu({
   archivedSpaces,
   spaceId = "personal",
   masked = false,
+  onUnarchive,
   onSelect,
   remoteTabs = false,
 }: ThreadMenuProps & {
@@ -55,6 +56,8 @@ function useThreadMenu({
   readonly spaceId: string | undefined;
   /** The list hides this thread's title, so nothing here may show it. */
   readonly masked?: boolean;
+  /** Brings back an archived thread, in a list that shows them. */
+  readonly onUnarchive?: (() => void) | undefined;
   /** Starts selecting several threads, in a list. */
   readonly onSelect?: () => void;
   /** Offers a remote tab that this thread can see. */
@@ -164,12 +167,20 @@ function useThreadMenu({
       onPress: () => navigation.navigate("ThreadHandoff", { environmentId, threadId }),
     });
   }
-  if (onSelect) {
+  if (onSelect && !thread.archivedAt) {
     items.push({
       id: "select",
       title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
       icon: "checkmark.circle",
       onPress: onSelect,
+    });
+  }
+  if (operate && own && thread.archivedAt && onUnarchive) {
+    items.push({
+      id: "unarchive",
+      title: gt({ context: "verb, swipe action" })`Unarchive`,
+      icon: "arrow.uturn.backward",
+      onPress: onUnarchive,
     });
   }
   if (operate && own && !thread.archivedAt) {

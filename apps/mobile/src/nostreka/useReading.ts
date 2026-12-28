@@ -87,6 +87,8 @@ export function useThreadSpaces() {
     ),
   );
   return {
+    /** Every Space and project, in the order of the home's catalog. */
+    catalog: all,
     /** For everyday lists and suggestions. */
     spaces,
     /** For lists that offer these apart, by name. */

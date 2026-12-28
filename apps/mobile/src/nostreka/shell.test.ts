@@ -36,6 +36,8 @@ import {
   timelineRow,
   visibleHostThreads,
 } from "./shell";
+import { CASES } from "./threadList.cases.mjs";
+import { openThreads } from "./threadList";
 import {
   NostrekaTetClient,
   type NostrekaTetSnapshot,
@@ -45,7 +47,7 @@ import {
   takesOwnRules,
 } from "./tetClient";
 
-it("orders work across hosts, excludes only Tet's matching pair and counts live work", () => {
+it("orders work across hosts, and excludes only Tet's matching pair", () => {
   const a = EnvironmentId.make("a");
   const b = EnvironmentId.make("b");
   const ask = makeThreadShellFixture({
@@ -76,14 +78,12 @@ it("orders work across hosts, excludes only Tet's matching pair and counts live 
     [{ environmentId: b, threadId: ask.id }],
     state,
   );
-  const all = timeline(threads, "all", state);
-  expect([all.questions, all.running]).toEqual([1, 1]);
+  const all = timeline(threads, state);
   expect(all.rows.map((row) => row.value)).toEqual(["running", "questions", null]);
-  expect(timeline(threads, "questions", state).rows.map((row) => row.thread)).toEqual([ask]);
-  expect(timeline(threads, "running", state).rows.map((row) => row.thread)).toEqual([run]);
+  expect(all.rows.map((row) => row.thread)).toEqual([run, ask, stale]);
 });
 
-it("counts a running question in both filters while searching only live computers", () => {
+it("keeps a running question both asking and at work, and searches only live computers", () => {
   const state = (id: string) => (id === "awake" ? ("live" as const) : ("cached" as const));
   const thread = makeThreadShellFixture({
     id: ThreadId.make("question"),
@@ -92,10 +92,7 @@ it("counts a running question in both filters while searching only live computer
     remoteWorking: true,
     hasPendingUserInput: true,
   });
-  for (const filter of ["questions", "running"] as const) {
-    const list = timeline([thread], filter, state);
-    expect([list.questions, list.running, list.rows.length]).toEqual([1, 1, 1]);
-  }
+  expect(timeline([thread], state).rows).toMatchObject([{ questions: true, running: true }]);
   expect(liveSearchHosts(["sleeping", "awake"], state)).toEqual(["awake"]);
   expect(visibleHostThreads([thread], null, state)).toEqual([]);
 });
@@ -132,22 +129,22 @@ it("lists unseen results as new, drops a failure once seen and names a usage lim
       lastVisitedAt: after,
     }),
   ];
-  const all = timeline(threads, "all", () => "live");
+  const all = timeline(threads, () => "live");
   const value = Object.fromEntries(all.rows.map((row) => [row.thread.id, row.value]));
   expect(value).toEqual({ done: "unread", failed: "failed", seen: null, limit: "limited" });
-  expect(all.new).toBe(2);
+  expect(all.rows.filter((row) => row.new)).toHaveLength(2);
 });
 
-it("keeps a cached question under Questions while its computer is away", () => {
+it("keeps a cached question while its computer is away", () => {
   const thread = makeThreadShellFixture({
     environmentId: EnvironmentId.make("asleep"),
     connectionPhase: "offline",
     hasPendingUserInput: true,
     remoteWorking: true,
   });
-  const list = timeline([thread], "questions", () => "cached");
-  expect([list.questions, list.running]).toEqual([1, 0]);
-  expect(list.rows).toMatchObject([{ value: "questions", offline: true }]);
+  expect(timeline([thread], () => "cached").rows).toMatchObject([
+    { value: "questions", running: false, offline: true },
+  ]);
 });
 
 it("puts what a thread asks the person before a failed check, and the failed check first otherwise", () => {
@@ -408,8 +405,7 @@ it("counts what waits in Tet once, names a hidden Space's items and masks an unk
     } satisfies Partial<NostrekaTetSnapshot>),
   };
   const items = tetWaiting(snapshot, Date.parse("2026-01-01T00:30:00Z"));
-  const list = timeline([added], "questions", () => "live", undefined, items);
-  expect(list.questions).toBe(list.rows.length + list.waiting.length);
+  const list = timeline([added], () => "live", undefined, items);
   expect(
     list.waiting.map(({ kind, spaceId, masked, title, page }) =>
       [kind, spaceId, masked, title, page?.site].slice(0, page ? 5 : 4),
@@ -449,7 +445,7 @@ it("counts what waits in Tet once, names a hidden Space's items and masks an unk
   expect(helpers([card])).toEqual(["Own"]);
   expect(helpers([{ ...card, title: "Own", thread: own }])).toEqual(["Own"]);
   // A helper's own row keeps its question while its computer is away, so Tet does not repeat it.
-  expect(timeline([added], "questions", () => "cached", undefined, items).waiting).toHaveLength(13);
+  expect(timeline([added], () => "cached", undefined, items).waiting).toHaveLength(13);
 });
 
 it("shows a draft only in its own Space, and none of its text where that Space is unknown", () => {
@@ -742,4 +738,53 @@ it("prefers an attached reference when preparing a fresh workspace for an expire
   };
   expect(preferredPrepareSource(expired, [gone])).toBe("loc-exp");
   expect(preferredPrepareSource(expired, [gone, refSameCanonical])).toBe("loc-clone");
+});
+
+it.each(CASES)("the list of threads $name", ({ spaces, threads, chosen = [], list }) => {
+  const environmentId = EnvironmentId.make("a");
+  const now = Date.parse("2026-01-31T12:00:00Z");
+  const at = (days: number) => new Date(now - days * 86_400_000).toISOString();
+  const placed = new Map(threads.map((thread) => [thread.id, thread.spaceId]));
+  const shells = threads.map(({ id, days, ...thread }) => ({
+    ...makeThreadShellFixture({
+      id: ThreadId.make(id),
+      environmentId,
+      latestUserMessageAt: at(days),
+      ...(thread.pinned ? { pinnedAt: at(days) } : {}),
+      ...(thread.settled ? { settledOverride: "settled" as const, settledAt: at(0) } : {}),
+      ...(thread.waiting ? { hasPendingUserInput: true } : {}),
+      ...(thread.running ? { remoteWorking: true } : {}),
+      ...(thread.unread
+        ? {
+            lastVisitedAt: at(days + 1),
+            latestRun: {
+              ...makeThreadShellFixture().latestRun!,
+              status: "completed" as const,
+              requestedAt: at(days),
+              startedAt: at(days),
+              completedAt: at(days),
+            },
+          }
+        : {}),
+    }),
+  }));
+  const hidden = threads.flatMap((thread) =>
+    thread.hidden ? [{ environmentId, threadId: thread.id }] : [],
+  );
+  const { rows } = timeline(
+    visibleHostThreads(shells, hidden, () => "live"),
+    () => "live",
+  );
+  const found = openThreads(
+    rows,
+    spaces,
+    (_, id) => spaces.find((space) => space.id === placed.get(id)),
+    chosen,
+  );
+  const ids = (part: typeof rows) => part.map((row) => row.thread.id);
+  expect({
+    pinned: ids(found.pinned),
+    groups: Object.fromEntries(found.groups.map((group) => [group.space.id, ids([...group.rows])])),
+    singles: ids(found.singles),
+  }).toEqual(list);
 });
