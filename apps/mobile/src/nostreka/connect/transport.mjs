@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@97eb759d6ffb83b0b0d09d5cc40a29eb2c1c90fc (shared/transport.mjs).
 // Channels that outlive Connect come from nostreka/nostreka@46740ecd4811e23481ad5a7894e43a3c6261e290.
+// joinParts comes from nostreka/nostreka@46a2cbbc634beab15f2dcb2ca0c9b4ad78f7610a.
 // Same implementation in a regular web page, the desktop broker and the operator.
 // A device may reach storage even when the home cannot. Reuse the home's live
 // measurements, but always report this device's own route.
@@ -212,4 +213,22 @@ export function connectRoute(route, options = {}) {
   const { control, offer } = options;
   if (!control?.active || route.mode !== "control") throw new Error("Missing control channel.");
   return control.open(route, options, offer);
+}
+
+// Completes an answer of changedParts() (shared/parts.mjs in nostreka/nostreka) from the lists that its reader named.
+export function joinParts(base, { changes = {}, ...value }) {
+  for (const [name, change] of Object.entries(changes)) {
+    const known = base?.[name];
+    if (!known) throw new Error("Unknown list.");
+    if (!change) {
+      value[name] = known;
+      continue;
+    }
+    const list = change.object ? Object.entries(known) : known;
+    const rows = change.steps.flatMap((step) =>
+      Array.isArray(step) ? list.slice(step[0], step[0] + step[1]) : [step.row],
+    );
+    value[name] = change.object ? Object.fromEntries(rows) : rows;
+  }
+  return value;
 }

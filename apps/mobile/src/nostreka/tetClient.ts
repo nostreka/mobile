@@ -10,6 +10,7 @@ import {
   type NostrekaConnectSession,
 } from "./connectSession";
 import { nostrekaHostRouter, type NostrekaHostRouter } from "./hostRouter";
+import { joinParts } from "./connect/transport.mjs";
 import { needOf, type PageNeed } from "./pageNeed";
 import type { BoardTask } from "./taskBoard";
 import type { TetFileInput } from "./remoteClient";
@@ -143,6 +144,8 @@ export interface TetEntrustedMatter {
 }
 
 export interface TetCatalog {
+  /** Digests of the long lists as Tet sent them. */
+  readonly marks?: Readonly<Record<string, string>>;
   /** Moves whose end Tet does not know yet. */
   readonly handoffs?: ReadonlyArray<TetOpenHandoff>;
   readonly taskLinks?: readonly import("./taskLinks").TaskLink[];
@@ -1845,7 +1848,18 @@ export class NostrekaTetClient {
     const home = this.#home();
     const asked = this.#newerPlaces;
     const turn = ++this.#catalogsAsked;
-    const catalog = await this.call<TetCatalog>("catalog", "personal", {}, signal, false);
+    // Tet leaves out the lists that this phone has. Only the catalog named here can complete the answer.
+    const listed = this.#snapshot.catalog;
+    const catalog = joinParts(
+      listed,
+      await this.call<TetCatalog>(
+        "catalog",
+        "personal",
+        listed?.marks ? { have: listed.marks } : {},
+        signal,
+        false,
+      ),
+    );
     if (generation !== this.#generation || home !== this.#home()) return catalog;
     // Answers can overtake each other, and an older one would undo what the newer one said.
     if (turn < this.#catalogTaken) return catalog;
@@ -2313,7 +2327,9 @@ export class NostrekaTetClient {
       const integrationActions = catalog.integrationActions?.map((item) =>
         item.id === action.id ? action : item,
       );
-      this.#update({ catalog: { ...catalog, integrationActions } });
+      // This list no longer matches its digest.
+      const { integrationActions: _, ...marks } = catalog.marks ?? {};
+      this.#update({ catalog: { ...catalog, integrationActions, marks } });
     } finally {
       this.#answering.delete(id);
     }
