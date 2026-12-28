@@ -492,6 +492,63 @@ it("signs a block from the saved vault without Connect, but only with the passph
   await expect(phone.forwardBlock(block)).rejects.toMatchObject({ status: 404 });
 });
 
+it("reads fresh phraseKind and adopts new vault keys on an already-open phone after passphrase change", async () => {
+  using lab = await mobileFleet();
+  const { phone, owner, hosts, signal, phrase } = lab;
+  let ownerCreds = owner.credentials();
+  const rekeyVault = async (nextPhrase: string, kind: "own" | "words") => {
+    const rekeyer = await Connect.restore(
+      { ...ownerCreds, sealed: false },
+      { originalOwner: true },
+    );
+    try {
+      await rekeyer.createFleetVault(
+        nextPhrase,
+        hosts,
+        { [phone.id]: { name: phone.name, kind: "mobile" } },
+        kind,
+      );
+      ownerCreds = rekeyer.credentials();
+    } finally {
+      rekeyer.lock();
+    }
+  };
+  await phone.resumeMobile(hosts);
+  await phone.confirmMobile(phrase, signal);
+  expect(phone.canManageFleet).toBe(true);
+  expect(await phone.phraseKind(signal)).toBe("own");
+
+  // Rekey to suggested words on another computer.
+  const words = "amber cedar frost maple river stone";
+  await rekeyVault(words, "words");
+
+  // Existing mobile routes still work before re-entering the passphrase.
+  const status = await phone.status(signal);
+  expect(status).not.toBeNull();
+  const kept = await phone.routes(status!);
+  expect(kept.filter((r) => r.service === "host").map((r) => r.host)).toEqual(
+    hosts.map((h) => h.id),
+  );
+  // Stale in-memory key cannot refresh the rekeyed vault, and phraseKind reads /v1/vault fresh.
+  await expect(phone.refreshFleet(signal)).rejects.toMatchObject({ status: 403 });
+  expect(await phone.phraseKind(signal)).toBe("words");
+
+  // confirmFleet opens with the new words and adopts the new vault keys.
+  await phone.confirmFleet("  AMBER, cedar-frost\nmaple  river stone ", signal);
+  const refreshed = await phone.refreshFleet(signal);
+  expect(refreshed.hosts.map((h) => h.id)).toEqual(hosts.map((h) => h.id));
+
+  // Rekey back to an own passphrase on another computer; phraseKind must reflect the switch.
+  const ownNext = "my-custom-passphrase-after-words";
+  await rekeyVault(ownNext, "own");
+  expect(await phone.phraseKind(signal)).toBe("own");
+  await expect(phone.confirmFleet(words, signal)).rejects.toMatchObject({ status: 403 });
+  await phone.confirmFleet(ownNext, signal);
+  await phone.setFleetDevice(hosts[0]!.id, { name: "Renamed on phone", kind: "host" });
+  const verified = await owner.unlockFleet(ownNext);
+  expect(verified.devices[hosts[0]!.id]?.name).toBe("Renamed on phone");
+});
+
 it("checks a saved choice against the current vault and reviews stale intent before writing", async () => {
   using lab = await mobileFleet();
   const { phone, owner, hosts, signal, phrase, faults } = lab;

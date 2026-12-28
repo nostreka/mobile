@@ -5,8 +5,9 @@
 // The kind of passphrase comes from nostreka/nostreka@dba7275697a1c505975fa27b063cad22ab70898a.
 // The key taken over in confirmFleet comes from nostreka/nostreka@3e714d69f0bc1becb194cb6cab52dae4a52b0377.
 // The list that Connect calls unchanged comes from nostreka/nostreka@d4bcf50d547383a987d181c5bea4a2b7558d1964.
-// The signed block without Connect follows nostreka/nostreka#z31d (openOfflineFleet and forwardBlock). A phone cannot
+// The signed block without Connect follows nostreka/nostreka@55013c6a (openOfflineFleet and forwardBlock). A phone cannot
 // read a copy that it downloads, so the copy stays a candidate until the passphrase opens it.
+// Reading the current passphrase kind on an open Fleet comes from nostreka/nostreka@c46d9f8eb214b8fc405de3ecac1f3bce407d63f8.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -1180,9 +1181,7 @@ export class Connect {
   }
 
   async phraseKind(signal) {
-    return phraseKind(
-      this.#vault?.salt ?? decode((await this.#request("vault", {}, signal)).box).slice(0, 32),
-    );
+    return phraseKind(decode((await this.#request("vault", {}, signal)).box).slice(0, 32));
   }
 
   async #openVault(passphrase, signal, { remembered, remember, keys } = {}) {
