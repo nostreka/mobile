@@ -408,14 +408,18 @@ it("resumes only the saved computers after a refresh granted routes before savin
 it("signs a block from the saved vault without Connect, but only with the passphrase and the owner's separate key", async () => {
   using lab = await mobileFleet();
   const { phone, owner, hosts, signal, phrase, faults, connect, blocks } = lab;
-  const saved = () => phone.credentials().offlineVault;
+  const copies = () => {
+    const { offlineVault, pendingVault } = phone.credentials();
+    return { verified: offlineVault, candidate: pendingVault };
+  };
   await phone.resumeMobile(hosts);
   await phone.refreshOfflineVault();
-  expect(saved()).toBeUndefined();
+  expect(copies()).toEqual({});
   connect.ownerVaulted = true;
   await phone.status();
   await phone.refreshOfflineVault();
-  const first = saved()!;
+  const first = copies().candidate!;
+  expect(copies()).toEqual({ candidate: first });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(first));
   connect.vaultHash = encodeBase64Url(new Uint8Array(digest));
   await phone.status();
@@ -425,23 +429,38 @@ it("signs a block from the saved vault without Connect, but only with the passph
   // The manager's list names the owner's own row, which decides.
   Object.assign(lab.devices[0]!, { vaulted: true });
   await phone.changeMobilePeer(hosts[0]!.id, phrase, undefined, async () => true, signal);
-  const latest = saved()!;
+  const latest = copies().verified!;
   expect(latest).not.toBe(first);
+  expect(copies()).toEqual({ verified: latest });
+  // Connect rolls back to a vault from before that change.
   connect.vault = first;
-  await expect(phone.refreshOfflineVault()).rejects.toMatchObject({ status: 409 });
-  expect(saved()).toBe(latest);
+  connect.vaultHash = "";
+  await phone.status();
+  await phone.refreshOfflineVault();
+  expect(copies()).toEqual({ verified: latest, candidate: first });
 
   faults.offline = true;
   const offline = await Connect.restore(phone.credentials());
   await expect(offline.openOfflineFleet("not the right passphrase")).rejects.toMatchObject({
     status: 403,
   });
-  const older = await Connect.restore({ ...phone.credentials(), offlineVault: first });
+  const { offlineVault: _, ...candidateOnly } = phone.credentials();
+  const older = await Connect.restore(candidateOnly);
   await expect(older.openOfflineFleet(phrase)).rejects.toMatchObject({ code: "stale-fleet" });
   const shared = await Connect.restore({ ...phone.credentials(), separateOwner: false });
   await expect(shared.openOfflineFleet(phrase)).rejects.toMatchObject({ status: 403 });
+  const newer = await Connect.restore({
+    ...phone.credentials(),
+    offlineVault: first,
+    pendingVault: latest,
+  });
+  await newer.openOfflineFleet(phrase);
+  expect(newer.credentials().offlineVault).toBe(latest);
+  expect(newer.credentials().pendingVault).toBeUndefined();
 
   const fleet = await offline.openOfflineFleet(phrase);
+  expect(offline.credentials().offlineVault).toBe(latest);
+  expect(offline.credentials().pendingVault).toBeUndefined();
   const target = hosts[1]!.id;
   await expect(fleet.sign(owner.id)).rejects.toThrow();
   await expect(fleet.sign(phone.id)).rejects.toThrow();
@@ -468,11 +487,8 @@ it("signs a block from the saved vault without Connect, but only with the passph
   faults.offline = false;
   await phone.forwardBlock(block);
   expect(blocks).toEqual([{ body: block, authorization: null }]);
-  // The device has left the account. An older Connect gives the same answer to every signed block.
+  // An older Connect or a proxy gives this answer too.
   connect.blockStatus = 404;
-  await phone.forwardBlock(block);
-  connect.ownerVaulted = false;
-  await phone.status();
   await expect(phone.forwardBlock(block)).rejects.toMatchObject({ status: 404 });
 });
 
@@ -2176,6 +2192,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     const channels = new Map<string, ConnectChannelLike>();
     const sent: Array<string> = [];
     const forwardBlock = vi.fn(async () => {});
+    let roster = [{ id: "host-draugr" }, { id: "host-lost" }];
     let controlOptions: AttachControlOptions | undefined;
     const start = async () => {
       const client = {
@@ -2187,6 +2204,7 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
         lock: () => {},
         credentials: () => profile.credentials,
         forwardBlock,
+        refreshFleet: async () => ({ roster }),
         leaveTab: async () => {},
       } as unknown as ConnectClientLike;
       const session = createNostrekaConnectSession({
@@ -2265,6 +2283,17 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(saved).toHaveLength(1);
     await restarted.reconnect();
     await vi.waitFor(() => expect(saved).toEqual([]));
+
+    // A refusal can come from an older Connect, so only the full list shows that the device is gone.
+    forwardBlock.mockClear();
+    forwardBlock.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }));
+    await restarted.blockWithoutConnect(fleet, lost);
+    await vi.waitFor(() => expect(forwardBlock).toHaveBeenCalledTimes(1));
+    await restarted.refreshFleet();
+    expect(saved).toHaveLength(1);
+    roster = [{ id: "host-draugr" }];
+    await restarted.refreshFleet();
+    expect(saved).toEqual([]);
     await restarted.signOut();
     await session.signOut();
   });

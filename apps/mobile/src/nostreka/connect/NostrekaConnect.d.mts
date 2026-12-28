@@ -54,9 +54,10 @@ export interface ConnectCredentials {
   readonly format?: number;
   /** Connect confirmed that the owner's key is only in the vault. */
   readonly separateOwner?: boolean;
-  /** The last encrypted vault, which only the passphrase opens. */
+  /** The last encrypted vault that the passphrase opened. */
   readonly offlineVault?: string;
-  readonly replacedVaults?: ReadonlyArray<string>;
+  /** A later download, not opened yet. */
+  readonly pendingVault?: string;
 }
 
 /** The saved vault, opened with the passphrase. It can only sign blocks. */

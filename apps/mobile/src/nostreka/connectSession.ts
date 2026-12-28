@@ -726,7 +726,8 @@ export class NostrekaConnectSession {
   /** Which fields to show. Without an answer the single field opens every Fleet. */
   async fleetPhraseKind(signal?: AbortSignal): Promise<FleetPhraseKind> {
     const client = this.#pendingClient ?? this.#activeClient;
-    const saved = this.#pendingClient ? null : this.#activeProfile?.credentials.offlineVault;
+    const credentials = this.#pendingClient ? undefined : this.#activeProfile?.credentials;
+    const saved = credentials?.pendingVault ?? credentials?.offlineVault;
     const savedKind = saved ? phraseKind(decode(saved).slice(0, 32)) : undefined;
     if (savedKind && this.#snapshot.phase !== "connected") return savedKind;
     return (await client?.phraseKind?.(signal).catch(() => undefined)) ?? savedKind ?? "own";
@@ -1141,6 +1142,7 @@ export class NostrekaConnectSession {
     const saved = this.#activeProfile.credentials;
     if (
       credentials.offlineVault === saved.offlineVault &&
+      credentials.pendingVault === saved.pendingVault &&
       credentials.separateOwner === saved.separateOwner
     )
       return;
@@ -1150,7 +1152,9 @@ export class NostrekaConnectSession {
 
   canBlockWithoutConnect(): boolean {
     const credentials = this.#activeProfile?.credentials;
-    return Boolean(credentials?.separateOwner && credentials.offlineVault);
+    return Boolean(
+      credentials?.separateOwner && (credentials.pendingVault ?? credentials.offlineVault),
+    );
   }
 
   async openOfflineFleet(passphrase: string): Promise<OfflineFleet> {
@@ -1158,13 +1162,15 @@ export class NostrekaConnectSession {
     if (!profile) throw new Error("Signed out.");
     const client = await this.#connectFactory.restore(profile.credentials);
     if (!client.openOfflineFleet) throw new Error("Fleet management unavailable.");
-    const fleet = await client.openOfflineFleet(passphrase);
-    // The copy just showed its revision. An older one must not open from now on.
-    if (profile === this.#activeProfile) {
-      this.#activeProfile = { ...profile, credentials: client.credentials() };
-      await this.#persistActiveProfile();
+    try {
+      return await client.openOfflineFleet(passphrase);
+    } finally {
+      // The passphrase verified the candidate or showed that it is older.
+      if (profile === this.#activeProfile) {
+        this.#activeProfile = { ...profile, credentials: client.credentials() };
+        await this.#persistActiveProfile();
+      }
     }
-    return fleet;
   }
 
   /** Signs and saves the blocks, then sends them. Resolves once they can no longer get lost. */
@@ -2062,7 +2068,14 @@ export class NostrekaConnectSession {
   async refreshFleet(signal?: AbortSignal): Promise<FleetViewResult> {
     const { connect } = this.#requireFleetClient();
     if (!connect.refreshFleet) throw new Error("Fleet management unavailable.");
-    return connect.refreshFleet(signal);
+    const view = await connect.refreshFleet(signal);
+    // Connect can refuse a block for a device that is already gone. Only its full list proves that.
+    if (view.roster) {
+      const active = new Set(view.roster.filter(({ blocked }) => !blocked).map(({ id }) => id));
+      for (const { block } of this.pendingBlocks())
+        if (!active.has(block.target)) await this.ownerBlocks.remove(block).catch(() => {});
+    }
+    return view;
   }
 
   async unlockFleetForManagement(
