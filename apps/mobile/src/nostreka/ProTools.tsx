@@ -10,7 +10,7 @@ import {
   LocationId,
   ThreadId,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { use, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -27,6 +27,7 @@ import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { ConversationContext } from "./conversationContext";
 import { preferredPrepareSource, proWorkspace } from "./shell";
+import { useDevLinks } from "./useDevLinks";
 import { useThreadResourceAccess } from "./useConnectSession";
 import { useLandscapeColors } from "./Landscape";
 
@@ -149,11 +150,14 @@ export function ProTools({
   threadId: rawId,
   workspace,
   items,
+  canPublish,
 }: {
   environmentId: EnvironmentId;
   threadId: string;
   workspace: ReturnType<typeof useProLocations>;
   items: readonly AppBarMenuItem[];
+  /** Whether this thread may have public links; an archived one may not. */
+  canPublish: boolean;
 }) {
   const threadId = ThreadId.make(rawId);
   const target = { environmentId, threadId };
@@ -173,6 +177,7 @@ export function ProTools({
   const canOpenThreadViews = read || threadResources.isConnectHost;
   const terminalRead = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const terminalOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const devLinks = useDevLinks(environmentId, canPublish ? threadId : null);
   const targeting = !active && (locations.isPending || !!locations.error);
   const operations = locations.data?.operations.filter((item) => item.status !== "ready") ?? [];
   const locationWarning = operations.length > 0 || expired.length > 0 || !!locations.error;
@@ -196,6 +201,18 @@ export function ProTools({
   }
   // The Changes button opens the same review.
   more.push(...items.filter((item) => item.id !== "git-review"));
+  if (devLinks) {
+    const count = devLinks.links.length;
+    more.push({
+      id: "dev-links",
+      title: gt`Public links`,
+      icon: "link",
+      subtitle: count
+        ? gt`${plural({ count }, { one: part`${{ count }} active`, other: part`${{ count }} active` })}`
+        : undefined,
+      onPress: () => navigation.navigate("ThreadDevLinks", target),
+    });
+  }
   const close = () => setChoosing(false);
   const openTerminal = () => {
     if (!cwd) return;

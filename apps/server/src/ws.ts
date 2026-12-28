@@ -1,4 +1,5 @@
 import {
+  DevLinkError,
   AgentToolsListError,
   GitCommandError,
   OrchestrationDispatchCommandError,
@@ -4007,6 +4008,12 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(guestShares.create(input)),
             ),
+          // This server advertises no `devLinks`.
+          [WS_METHODS.devLinksCreate]: (_input) =>
+            Effect.fail(new DevLinkError({ reason: "unavailable" })),
+          [WS_METHODS.devLinksRevoke]: (_input) => Effect.void,
+          [WS_METHODS.devLinksSubscribe]: (_input) =>
+            Stream.succeed({ available: false, online: false, links: [] }),
           [WS_METHODS.secretsAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(secretRequests.answer(input)),

@@ -151,6 +151,7 @@ export function ThreadHeader(props: {
             environmentId={environmentId}
             threadId={String(props.gitControls.threadId)}
             workspace={props.workspace}
+            canPublish={props.thread !== undefined && props.thread.archivedAt === null}
             items={[
               ...(props.workspace.allowDefaultActions &&
               !props.workspace.locations.isPending &&
