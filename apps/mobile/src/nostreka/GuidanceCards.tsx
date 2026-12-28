@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ReactNo
 import { Text, View } from "react-native";
 import { Button } from "../components/ui/Button";
 import * as Dialog from "../components/ui/Dialog";
+import { nostrekaConnectSession } from "./connectSession";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetCard } from "./TetMessage";
@@ -176,6 +177,14 @@ export function useGuidanceCards(view: Conversation) {
   const navigation = useNavigation();
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
+  const authorizedHosts = useSyncExternalStore(
+    nostrekaConnectSession.subscribe,
+    () => nostrekaConnectSession.getSnapshot().authorizedHosts,
+  );
+  const tetGrant = useSyncExternalStore(
+    nostrekaConnectSession.subscribe,
+    () => nostrekaConnectSession.getSnapshot().tetGrant,
+  );
   const [result, setResult] = useState<{ key: string; refresh: string; data: ContactMemory }>();
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -211,7 +220,12 @@ export function useGuidanceCards(view: Conversation) {
   const running = work ? view.running : view.page?.running;
   const focused = useIsFocused();
   const driver = work ? view.driver : undefined;
-  const workPreview = work ? { environmentId, threadId, driver } : undefined;
+  const host =
+    work && environmentId
+      ? (authorizedHosts.find((h) => h.environmentId === environmentId)?.name ??
+        (tetGrant?.homeEnvironmentId === environmentId ? tetGrant.name : undefined))
+      : undefined;
+  const workPreview = work ? { environmentId, threadId, driver, host } : undefined;
   const count = work ? view.messageCount : view.page?.messages.length;
   const [previousRunning, setPreviousRunning] = useState(running);
   if (previousRunning !== running) {
@@ -238,7 +252,7 @@ export function useGuidanceCards(view: Conversation) {
     return { targetThreadId, messageIds, workPreview, guidanceFormat: GUIDANCE_FORMAT };
   }
   const currentRequest = useEffectEvent(request);
-  const refresh = JSON.stringify([key, count, driver, revision, version]);
+  const refresh = JSON.stringify([key, count, driver, host, revision, version]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh confirmed writes and proposals from the home as the conversation changes
   useEffect(() => {
     if (!online || !focused || !key || blockedByHome) return;
@@ -308,6 +322,7 @@ export function useGuidanceCards(view: Conversation) {
                       environmentId: workPreview.environmentId,
                       threadId: workPreview.threadId,
                       driver: workPreview.driver,
+                      host: workPreview.host,
                     },
                   }
                 : undefined,

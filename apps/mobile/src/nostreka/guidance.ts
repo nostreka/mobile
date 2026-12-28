@@ -119,6 +119,7 @@ export interface GuidanceWorkContext {
   environmentId: string;
   threadId: string;
   driver?: string | undefined;
+  host?: string | undefined;
 }
 
 interface NamedEntry {
