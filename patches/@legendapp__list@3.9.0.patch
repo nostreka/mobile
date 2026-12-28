@@ -1,5 +1,5 @@
 diff --git a/react-native.js b/react-native.js
-index 785118ab1ac204e831ea6167331a6e8dbc34ed98..50be006bc9cdb1ff4ae96492110776ebe64c5b8c 100644
+index 785118ab1ac204e831ea6167331a6e8dbc34ed98..b769ac919f8b12c069304458a6df97148c96109f 100644
 --- a/react-native.js
 +++ b/react-native.js
 @@ -1344,7 +1344,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
@@ -12,7 +12,19 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..50be006bc9cdb1ff4ae96492110776eb
      const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
      const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
      if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
-@@ -2032,6 +2033,11 @@ function prepareMVCP(ctx, dataChanged, adjustmentSource) {
+@@ -2023,15 +2024,21 @@ function prepareMVCP(ctx, dataChanged, adjustmentSource) {
+         }
+         positionDiff = endOffset - state.scroll;
+       }
+-      if (Platform.OS === "android" && !dataChanged && scrollTarget === void 0) {
++      // T3 patch: iOS also moves the view to the new end of shorter content before it adjusts.
++      if ((Platform.OS === "android" || Platform.OS === "ios" && !state.props.automaticInsets) && !dataChanged && scrollTarget === void 0) {
+         const maxScroll = getScrollRangeEnd(ctx);
+         if (state.scroll > maxScroll + MVCP_POSITION_EPSILON) {
+-          const targetScroll = Math.max(0, Math.min(state.scroll + positionDiff, maxScroll));
++          const targetScroll = Math.max(-getContentInsetTop(ctx), Math.min(state.scroll + positionDiff, maxScroll));
+           state.scroll = maxScroll;
+           state.scrollPending = maxScroll;
            positionDiff = targetScroll - maxScroll;
          }
        }
@@ -24,7 +36,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..50be006bc9cdb1ff4ae96492110776eb
        if (shouldQueueNativeMVCPAdjust(dataChanged, state, positionDiff, prevTotalSize, prevScroll, scrollTarget)) {
          state.pendingNativeMVCPAdjust = {
            amount: positionDiff,
-@@ -7486,6 +7492,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -7486,6 +7493,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -35,7 +47,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..50be006bc9cdb1ff4ae96492110776eb
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
-@@ -8288,7 +8298,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -8288,7 +8299,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,
@@ -47,7 +59,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..50be006bc9cdb1ff4ae96492110776eb
        elementAtIndex: (index) => {
          var _a3;
          return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
-@@ -8957,6 +8970,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+@@ -8957,6 +8971,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
      anchoredEndSpace,
      anchoredEndSpaceOwner,
      animatedProps: animatedPropsInternal,
@@ -56,7 +68,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..50be006bc9cdb1ff4ae96492110776eb
      contentContainerMinSize,
      contentExtentComponentInternal,
 diff --git a/react-native.mjs b/react-native.mjs
-index 8aae009e1fcd890150e5f216c488ef8ee1747940..7c1cdc4afb37c7c96b24cc880843faf8ac30d4b4 100644
+index 8aae009e1fcd890150e5f216c488ef8ee1747940..883c58385a6fe9401b4247be572a3cc712dc1c4c 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
 @@ -1323,7 +1323,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
@@ -69,7 +81,19 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..7c1cdc4afb37c7c96b24cc880843faf8
      const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
      const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
      if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
-@@ -2011,6 +2012,11 @@ function prepareMVCP(ctx, dataChanged, adjustmentSource) {
+@@ -2002,15 +2003,21 @@ function prepareMVCP(ctx, dataChanged, adjustmentSource) {
+         }
+         positionDiff = endOffset - state.scroll;
+       }
+-      if (Platform.OS === "android" && !dataChanged && scrollTarget === void 0) {
++      // T3 patch: iOS also moves the view to the new end of shorter content before it adjusts.
++      if ((Platform.OS === "android" || Platform.OS === "ios" && !state.props.automaticInsets) && !dataChanged && scrollTarget === void 0) {
+         const maxScroll = getScrollRangeEnd(ctx);
+         if (state.scroll > maxScroll + MVCP_POSITION_EPSILON) {
+-          const targetScroll = Math.max(0, Math.min(state.scroll + positionDiff, maxScroll));
++          const targetScroll = Math.max(-getContentInsetTop(ctx), Math.min(state.scroll + positionDiff, maxScroll));
+           state.scroll = maxScroll;
+           state.scrollPending = maxScroll;
            positionDiff = targetScroll - maxScroll;
          }
        }
@@ -81,7 +105,7 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..7c1cdc4afb37c7c96b24cc880843faf8
        if (shouldQueueNativeMVCPAdjust(dataChanged, state, positionDiff, prevTotalSize, prevScroll, scrollTarget)) {
          state.pendingNativeMVCPAdjust = {
            amount: positionDiff,
-@@ -7465,6 +7471,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -7465,6 +7472,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -92,7 +116,7 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..7c1cdc4afb37c7c96b24cc880843faf8
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
-@@ -8267,7 +8277,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -8267,7 +8278,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,
@@ -104,7 +128,7 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..7c1cdc4afb37c7c96b24cc880843faf8
        elementAtIndex: (index) => {
          var _a3;
          return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
-@@ -8936,6 +8949,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+@@ -8936,6 +8950,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
      anchoredEndSpace,
      anchoredEndSpaceOwner,
      animatedProps: animatedPropsInternal,
