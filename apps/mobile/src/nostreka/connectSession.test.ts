@@ -1991,6 +1991,29 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     const direct = opened.find(({ host }) => host === "host-draugr")!.channel;
     const directOpens = () => opened.filter(({ host }) => host === "host-draugr").length;
 
+    // A computer missing from one published list loses its drafts and unsent messages. Here the
+    // directory says that a computer stopped before its relayed channel has closed.
+    const published: Array<ReadonlyArray<string>> = [];
+    const registrations = Stream.toReadableStream(session.registrationsStream).getReader();
+    const listening = (async () => {
+      for (let next = await registrations.read(); !next.done; next = await registrations.read())
+        published.push(next.value.map(({ target }) => target.environmentId));
+    })();
+    await vi.waitFor(() => expect(published).toHaveLength(1));
+    granted = routes.toReversed();
+    mode = "offline";
+    controlOptions?.onchange?.({} as ConnectControlLike);
+    await vi.waitFor(() => expect(online()).toEqual([false, true]));
+    granted = routes;
+    mode = "control";
+    controlOptions?.onchange?.({} as ConnectControlLike);
+    await vi.waitFor(() => expect(online()).toEqual([true, true]));
+    await vi.waitFor(() => expect(published.at(-1)?.[0]).toBe("env-host-draugr"));
+    for (const list of published)
+      expect(list.toSorted()).toEqual(["env-host-draugr", "env-host-relayed"]);
+    await registrations.cancel();
+    await listening;
+
     reachable = false;
     controlOptions?.onlost?.(1006, {} as ConnectControlLike);
     expect(online()).toEqual([true, false]);

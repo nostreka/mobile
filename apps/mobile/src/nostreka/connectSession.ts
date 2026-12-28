@@ -1272,9 +1272,12 @@ export class NostrekaConnectSession {
     if (revoked.length || contactOnlyChanged) void this.#persistActiveProfile();
 
     const hostsToProbe: Array<string> = [];
+    // Replacing a channel below can publish the computers. One missing there would lose its drafts.
     this.#activeRoutes.clear();
+    for (const route of routes)
+      if (["host", "tet", "storage"].includes(route.service))
+        this.#activeRoutes.set(route.id, route);
     for (const route of hostRoutes) {
-      this.#activeRoutes.set(route.id, route);
       const previousSlot = this.#registeredHostSlots.get(route.host);
       if (this.#keepsSlot(previousSlot, route, control)) {
         // Keep the live channel and placeholder token intact across unrelated directory updates.
@@ -1292,7 +1295,6 @@ export class NostrekaConnectSession {
     }
 
     if (tetRoute !== null) {
-      this.#activeRoutes.set(tetRoute.id, tetRoute);
       if (this.#keepsSlot(this.#registeredTetSlot ?? undefined, tetRoute, control)) {
         this.#registeredTetSlot = { route: tetRoute, control };
       } else {
@@ -1384,7 +1386,6 @@ export class NostrekaConnectSession {
       this.#storage.revoke(routeId);
     }
     for (const route of routes) {
-      this.#activeRoutes.set(route.id, route);
       if (!this.#keepsSlot(this.#registeredStorageSlots.get(route.id), route, control)) {
         this.#storage.register(route.id, (signal) => this.#openRouteChannel(route, signal));
       }
