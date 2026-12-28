@@ -49,7 +49,7 @@ export function useInvolvement(): ReadonlyArray<{
       value: "accept",
       icon: "person.fill.checkmark",
       label: gt({ context: "answers: When do you want to step in?" })`To accept the result`,
-      hint: gt`The task closes only after you accept it.`,
+      hint: gt`The task closes only after you accept it. Tasks that build on it wait for that too.`,
     },
     {
       value: "decide",
