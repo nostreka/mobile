@@ -82,3 +82,6 @@ export function connectRoute(
   route: ConnectRouteRecord,
   options?: ConnectChannelOpenOptions,
 ): ConnectChannelLike;
+
+/** Fills in the lists that the sender left out or shortened, from the ones named in the request. */
+export function joinParts<T extends object>(base: T | null | undefined, answer: T): T;

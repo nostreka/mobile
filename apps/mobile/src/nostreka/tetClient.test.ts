@@ -796,6 +796,51 @@ describe("NostrekaTetClient", () => {
     expect(tet.count).toBe(0);
   });
 
+  // On a phone network the whole catalog, most of a megabyte, used to arrive again after every change.
+  it("names the lists it has and completes a catalog that holds only the changed rows", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: TET_GRANT }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    const row = (threadId: string) => ({
+      ref: { environmentId: "work", threadId },
+      spaceId: "personal",
+    });
+    const common = { homeEnvironmentId: HOME, available: true, contact: CONTACT };
+    client.start();
+    (await tet.nextChanges()).answer(200, { revision: "r1" });
+    const whole = await tet.next();
+    expect(whole.params).toEqual({});
+    whole.answer(200, {
+      value: {
+        ...common,
+        spaces: [{ id: "personal" }],
+        assignments: [row("one"), row("two"), row("three")],
+        marks: { assignments: "first", spaces: "same" },
+        changes: {},
+      },
+    });
+    (await tet.nextChanges()).answer(200, { revision: "r2" });
+    const changed = await tet.next();
+    expect(changed.params).toEqual({ have: { assignments: "first", spaces: "same" } });
+    changed.answer(200, {
+      value: {
+        ...common,
+        marks: { assignments: "second", spaces: "same" },
+        changes: { spaces: 0, assignments: { steps: [{ row: row("new") }, [0, 1], [2, 1]] } },
+      },
+    });
+    await tet.nextChanges();
+    expect(client.getSnapshot().catalog).toMatchObject({
+      spaces: [{ id: "personal" }],
+      assignments: [row("new"), row("one"), row("three")],
+      marks: { assignments: "second" },
+    });
+  });
+
   it("reads the catalog again after a change and hides only Tet's private helpers", async () => {
     const tet = makeTetOnlyRouter();
     const storage = makeMemoryStorage();
