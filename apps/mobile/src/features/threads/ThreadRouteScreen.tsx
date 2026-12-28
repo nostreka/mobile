@@ -782,6 +782,7 @@ function ThreadRouteHeader(
     <ThreadHeader
       {...headerProps}
       subtitle={subtitle}
+      computer={environmentLabel}
       subtitleAccent={statusLabel !== null && statusAccent}
     />
   );

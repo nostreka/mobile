@@ -1,6 +1,9 @@
 import { use } from "react";
 import { ProTools, type useProLocations } from "../../nostreka/ProTools";
-import { useCacheLabel, useReading } from "../../nostreka/useReading";
+import { useCacheLabel, useReading, useThreadSpaces } from "../../nostreka/useReading";
+import { placeOf } from "../../nostreka/threadPlace";
+import { labeledSpaceName } from "../../i18n/spaceName";
+import { useNavigation } from "@react-navigation/native";
 import { ConversationContext } from "../../nostreka/conversationContext";
 import { ConversationHeader } from "../../nostreka/ConversationHeader";
 import { ThreadMenuButton } from "../../nostreka/ThreadMenu";
@@ -8,7 +11,7 @@ import { ThreadPullRequestsButton } from "../../nostreka/ThreadPullRequests";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -39,6 +42,7 @@ export function ThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
+  readonly computer?: string | null;
   readonly gitControls: ThreadGitControlsProps;
   readonly activityMenu?: AppBarMenu | null;
   readonly onReturnToThread?: () => void;
@@ -109,22 +113,29 @@ export function ThreadHeader(props: {
 
   const { shownState, verifiedAt } = useReading();
   const cached = useCacheLabel(verifiedAt(environmentId));
-  const host = serverConfig?.environment.label ?? props.subtitle;
+  const { spaces, spaceOf } = useThreadSpaces();
+  const navigation = useNavigation();
+  const place = placeOf({
+    environmentId,
+    threadId: ThreadId.make(String(props.gitControls.threadId)),
+  });
+  const found = spaceOf(place.environmentId, place.threadId);
+  // Someone with Personal alone has nothing to tell apart.
+  const space = found && (found.archived || spaces.length > 1) ? found : undefined;
+  const offline = !props.live && shownState(environmentId) !== "live";
   const permission = canOperate ? gt`Can operate` : gt`Read only`;
   const bar = inConversation ? (
     <ConversationHeader
       title={props.title}
-      subtitle={
-        !props.live && shownState(environmentId) !== "live"
-          ? conversation.pro
-            ? [host, cached].filter(Boolean).join(" · ")
-            : cached
-          : conversation.pro
-            ? [host, props.live ? permission : null].filter(Boolean).join(" · ")
-            : props.subtitleAccent
-              ? props.subtitle
-              : undefined
-      }
+      space={labeledSpaceName(space, gt)}
+      onOpenSpace={space && (() => navigation.navigate("Space", { spaceId: space.id }))}
+      computer={[
+        props.computer ?? serverConfig?.environment.label,
+        conversation.pro && props.live ? permission : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      status={offline ? cached : props.subtitleAccent ? props.subtitle : undefined}
       onBack={props.onReturnToThread ?? goBack}
       menu={
         props.thread ? (

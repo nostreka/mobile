@@ -16376,6 +16376,7 @@
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "0de2d4bb5d4f4472": ["Context ", ["percent"]],
   "a1629abf1d5337bc": ["Context: ", ["usage"]],
+  "6e03853cce8bfc38": ["Open Space: ", ["space"]],
   "94b3da05bdb465b1": "Merge reviewed changes",
   "8a1f1e3001288050": "After a good review and passing checks.",
   "3f04b355d72ac24f": "Update the branch",
