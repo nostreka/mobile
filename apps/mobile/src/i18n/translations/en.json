@@ -15589,7 +15589,7 @@
   "59c1ae2fe76c6e7a": "When it’s done",
   "66d93b76b9b15718": "You get a summary once everything works.",
   "6a37d05c9f26d545": "To accept the result",
-  "a55f7391217a2b16": "The task closes only after you accept it.",
+  "e7f9140792b0d120": "The task closes only after you accept it. Tasks that build on it wait for that too.",
   "ef1cbe2af923a0ae": "For important decisions",
   "1a89f6cc3085fdc5": "Agents bring options and wait for your choice.",
   "3a2ecb44c8c8984c": "Only with me",
