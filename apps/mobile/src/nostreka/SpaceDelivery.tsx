@@ -84,11 +84,57 @@ function usePullStatus() {
     const { state, review, ci, releasedAt, reason } = pull;
     if (releasedAt)
       return {
-        label: gt({ context: "pull request state" })`Released`,
+        label:
+          reason === "published"
+            ? gt({ context: "pull request state" })`Published`
+            : reason === "deployed"
+              ? gt({ context: "pull request state" })`Deployed`
+              : gt({ context: "pull request state" })`Released`,
         icon: "checkmark.circle.fill",
         tone: "success",
       };
     if (isMerged(pull)) {
+      if (reason === "deployment_waiting")
+        return {
+          label: gt({ context: "pull request state" })`Published`,
+          icon: "checkmark.circle",
+          tone: "success",
+          next: gt`It waits for deployment.`,
+        };
+      if (reason === "publication_failed")
+        return {
+          label: gt`Publication failed`,
+          icon: "xmark.circle",
+          tone: "danger",
+          next: gt`Check the publishing step in GitHub Actions.`,
+        };
+      if (reason === "superseded")
+        return {
+          label: gt({ context: "pull request state" })`Reverted`,
+          icon: "slash.circle",
+          tone: "muted",
+          next: gt`The change was reverted before release.`,
+        };
+      if (reason === "release_unknown" || reason === "dispatch_unknown")
+        return {
+          label: gt({ context: "pull request state" })`Merged`,
+          icon: "exclamationmark.triangle",
+          tone: "question",
+          next:
+            reason === "release_unknown"
+              ? gt`Couldn’t confirm the release’s source and file.`
+              : gt`Check GitHub Actions. Nostreka won’t start the workflow again.`,
+        };
+      if (reason === "publication_waiting" || reason === "release_revoked")
+        return {
+          label: gt({ context: "pull request state" })`Merged`,
+          icon: "checkmark.circle",
+          tone: "success",
+          next:
+            reason === "publication_waiting"
+              ? gt`It waits for the release file on GitHub.`
+              : gt`Release tracking was turned off.`,
+        };
       if (reason === "main_ci_failed")
         return {
           label: gt`CI failed on main`,
