@@ -26,8 +26,14 @@ export function sendEntersTimeline(input: {
   readonly dispatchMode: ComposerDispatchMode | null;
   /** Offline, the message waits in the thread itself. */
   readonly isConnected: boolean;
+  /** The server holds a steer as unread until the agent reads it. */
+  readonly steersWaitUnread?: boolean;
 }): boolean {
-  return !input.isConnected || !input.running || input.dispatchMode === "steer";
+  return (
+    !input.isConnected ||
+    !input.running ||
+    (input.dispatchMode === "steer" && input.steersWaitUnread !== true)
+  );
 }
 
 // Automatic compaction takes steers only where the provider says a steer leaves it running.

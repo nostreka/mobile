@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { RunId, type OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 
@@ -5,6 +6,7 @@ import {
   canForkProjectedAssistantItem,
   deriveThreadQueueWorkflowState,
   resolveLatestMergeBackRun,
+  resolveWaitingSteers,
   queuedRunMoves,
   threadCanSteer,
   threadSupportsProviderHandoff,
@@ -550,5 +552,53 @@ describe("thread workflows", () => {
     expect(targets(2)).toEqual([b, undefined]);
     expect(targets(-1)).toEqual([]);
     expect(queuedRunMoves(queued.slice(0, 1), 0)).toEqual([]);
+  });
+
+  // An unread message shown in the thread jumped when the agent read it; one kept waiting after
+  // its turn was over would never leave the composer.
+  it("keeps unread messages waiting until the agent reads them or the thread goes on", () => {
+    const steer = (messageId: string, second: number, over: object = {}) => ({
+      type: "user_message",
+      threadId: "thread",
+      runId: "work",
+      messageId,
+      text: messageId,
+      attachments: [],
+      createdBy: "user",
+      inputIntent: "steer",
+      status: "pending",
+      ordinal: 10 - second,
+      startedAt: DateTime.makeUnsafe(`2026-01-01T00:00:0${second}Z`),
+      ...over,
+    });
+    const waiting = (items: ReadonlyArray<object>, status = "running", later: object[] = []) =>
+      resolveWaitingSteers({
+        thread: { id: "thread" },
+        runs: [
+          { id: "work", ordinal: 1, status, startedAt: "now" },
+          ...later,
+          { id: "next", ordinal: 9, status: "queued", startedAt: null },
+        ],
+        turnItems: items,
+      } as unknown as OrchestrationV2ThreadProjection).map(({ messageId }) => messageId);
+    const items = [
+      steer("second", 2, { inputIntent: "promoted_queued_to_steer" }),
+      steer("first", 1),
+      steer("read", 3, { status: "completed" }),
+      steer("dropped", 4, { status: "cancelled" }),
+      steer("agent", 5, { createdBy: "agent" }),
+      steer("queued", 6, { inputIntent: "queued_turn" }),
+    ];
+    expect(waiting(items)).toEqual(["first", "second"]);
+    // The server still has to send them on or say that Stop dropped them.
+    for (const status of ["completed", "interrupted", "failed"]) {
+      expect(waiting(items, status)).toEqual(["first", "second"]);
+    }
+    expect(waiting(items, "rolled_back")).toEqual([]);
+    expect(
+      waiting(items, "failed", [
+        { id: "later", ordinal: 2, status: "completed", startedAt: "now" },
+      ]),
+    ).toEqual([]);
   });
 });

@@ -71,6 +71,8 @@ export function FloatingWorkingControl(props: {
   readonly agents: SubagentPillSegment | null;
   readonly onOpenAgents: () => void;
   readonly queuedCount: number;
+  /** Messages the agent has not read yet. */
+  readonly waitingCount: number;
   readonly onOpenQueue: () => void;
   readonly lift?: SharedValue<number>;
 }) {
@@ -91,7 +93,8 @@ export function FloatingWorkingControl(props: {
         ? [props.status.action]
         : [];
   const [agentsWidth, setAgentsWidth] = useState(0);
-  const hasQueue = props.queuedCount > 0;
+  const queueCount = props.waitingCount + props.queuedCount;
+  const hasQueue = queueCount > 0;
   const hasPreview = props.devicePreview !== null || props.browserPreview !== null;
   const [previewWidth, setPreviewWidth] = useState(0);
   const agents = props.agents;
@@ -282,10 +285,10 @@ export function FloatingWorkingControl(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`${plural(
-            { count: props.queuedCount },
+            { count: queueCount },
             {
-              one: part`Open queue, ${{ count: props.queuedCount }} message`,
-              other: part`Open queue, ${{ count: props.queuedCount }} messages`,
+              one: part`Open queue, ${{ count: queueCount }} message`,
+              other: part`Open queue, ${{ count: queueCount }} messages`,
             },
           )}`}
           accessibilityHint={gt`Opens queued messages to send now, edit, or remove`}
@@ -299,12 +302,9 @@ export function FloatingWorkingControl(props: {
           ) : null}
           <SymbolView name="list.number" size={13} tintColorClassName="accent-foreground" />
           <Text className="shrink font-t3-medium text-xs tabular-nums" numberOfLines={1}>
-            {gt`${plural(
-              { count: props.queuedCount },
-              {
-                other: part`${{ count: props.queuedCount }} queued`,
-              },
-            )}`}
+            {props.queuedCount === 0
+              ? gt`${plural({ count: queueCount }, { other: part`${{ count: queueCount }} waiting` })}`
+              : gt`${plural({ count: queueCount }, { other: part`${{ count: queueCount }} queued` })}`}
           </Text>
         </Pressable>
       ) : null}

@@ -12,9 +12,11 @@ import {
   deriveThreadQueueWorkflowState,
   getUserQueuedThreadRuns,
   resolveActiveThreadRun,
+  resolveWaitingSteers,
   runCompactionRunning,
   runStopRequested,
   type ThreadQueueWorkflowState,
+  type WaitingSteer,
 } from "./threadWorkflows.ts";
 import { NO_INCOMING_MESSAGES, resolveIncomingMessages } from "./newMessages.ts";
 import { resolveRetryTarget, resolveRewindTargets, type RewindTarget } from "./ownMessages.ts";
@@ -47,6 +49,7 @@ import {
 import { arrayElementsEqual, parseThreadKey, threadKey } from "./entities.ts";
 import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
 
+const NO_WAITING_STEERS: ReadonlyArray<WaitingSteer> = Object.freeze([]);
 const NO_REWIND_TARGETS: ReadonlyMap<MessageId, RewindTarget> = new Map();
 const EMPTY_VISIBLE_TURN_ITEMS: OrchestrationV2ThreadProjection["visibleTurnItems"] = Object.freeze(
   [],
@@ -141,6 +144,7 @@ function queueWorkflowStatesEqual(
     left.activeRun === right.activeRun &&
     left.isHeld === right.isHeld &&
     left.canSendNow === right.canSendNow &&
+    left.steersWaitUnread === right.steersWaitUnread &&
     left.canPromoteToSteer === right.canPromoteToSteer &&
     left.canPromoteQueuedRun === right.canPromoteQueuedRun &&
     left.queuedRuns.length === right.queuedRuns.length &&
@@ -870,6 +874,22 @@ export function createEnvironmentThreadDetailAtoms<E>(
       return previous;
     };
   });
+  const waitingSteersAtomFamily = structureFamily("environment-thread-waiting-steers", () => {
+    let previous: ReadonlyArray<WaitingSteer> = NO_WAITING_STEERS;
+    return (projection) => {
+      const next = projection === null ? NO_WAITING_STEERS : resolveWaitingSteers(projection);
+      const same =
+        next.length === previous.length &&
+        next.every(
+          (steer, index) =>
+            steer.messageId === previous[index]!.messageId &&
+            steer.text === previous[index]!.text &&
+            steer.attachments === previous[index]!.attachments,
+        );
+      if (!same) previous = next;
+      return previous;
+    };
+  });
   const runStopAtomFamily = structureFamily("environment-thread-run-stop", makeRunStopSelector);
   const queuedCountAtomFamily = stateFamily(
     "environment-thread-queue-count",
@@ -962,6 +982,8 @@ export function createEnvironmentThreadDetailAtoms<E>(
     pendingRequestsAtom: (ref: ScopedThreadRef) => pendingRequestsAtomFamily(threadKey(ref)),
     queueWorkflowAtom: (ref: ScopedThreadRef) => queueWorkflowAtomFamily(threadKey(ref)),
     queuedCountAtom: (ref: ScopedThreadRef) => queuedCountAtomFamily(threadKey(ref)),
+    /** Messages sent into the running turn that the agent has not read yet, oldest first. */
+    waitingSteersAtom: (ref: ScopedThreadRef) => waitingSteersAtomFamily(threadKey(ref)),
     /** The person's last message while it can be sent again. */
     retryMessageIdAtom: (ref: ScopedThreadRef) => retryMessageIdAtomFamily(threadKey(ref)),
     /** The person's messages the thread can go back to. */

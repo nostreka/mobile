@@ -12,7 +12,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { isOwnMessage, withdrawQueuedMessage } from "@t3tools/client-runtime/state/own-messages";
-import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
+import { queuedRunMoves, type WaitingSteer } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
   withoutVoiceReferences,
@@ -58,12 +58,14 @@ import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edi
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { copySentMessage, discardCopies } from "../../state/restore-sent-message";
+import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { offerWithdrawnMessage } from "../../state/withdrawn-message";
 import {
   REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
   buildCancelQueuedRunCommand,
   resolveThreadQueueRowControls,
 } from "./threadQueueControlPresentation";
+import { useWaitingMessages } from "./useWaitingMessages";
 import { WithdrawnMessageNotice } from "./WithdrawnMessageNotice";
 
 const REMOVE_ACTION_WIDTH = 76;
@@ -144,8 +146,49 @@ function QueuedRunSender(props: {
   );
 }
 
+/** The agent may already have these, so they offer nothing to edit or take back. */
+function WaitingMessageRows({ target }: { readonly target: QueueTarget }) {
+  const gt = useGT();
+  const { steers, sending } = useWaitingMessages(target);
+  const row = (message: WaitingSteer | QueuedThreadMessage, state: string) => {
+    const { displayText } = resolveThreadQueueRowControls({
+      busy: true,
+      canPromoteToSteer: false,
+      canSendNow: false,
+      text: message.text,
+    });
+    const title = displayText || (message.attachments.length > 0 ? gt`Attachments` : "");
+    return (
+      <View
+        key={message.messageId}
+        accessible
+        className="mx-5 min-h-14 justify-center gap-0.5 border-b border-border py-2.5"
+      >
+        <Text numberOfLines={1} className="font-t3-medium text-2xs text-foreground-muted">
+          {state}
+        </Text>
+        <Text numberOfLines={1} className="text-sm text-foreground">
+          {title}
+        </Text>
+      </View>
+    );
+  };
+  return (
+    <>
+      {steers.map((steer) =>
+        row(
+          { ...steer, text: withoutVoiceReferences(steer.text, steer.context, steer.attachments) },
+          gt`Waiting for the agent`,
+        ),
+      )}
+      {sending.map((message) => row(message, gt`Sending…`))}
+    </>
+  );
+}
+
 export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const { live, canOperate } = useThreadAccess(route.params.environmentId);
+  const waitingCount = useWaitingMessages(route.params).messageIds.size;
   const navigation = useNavigation();
   const gt = useGT();
   return (
@@ -156,7 +199,11 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           onClose={() => navigation.goBack()}
         />
         {live ? (
-          <LiveQueue target={route.params} canOperate={canOperate} />
+          <LiveQueue target={route.params} canOperate={canOperate} waitingCount={waitingCount} />
+        ) : waitingCount > 0 ? (
+          <ScrollView contentInsetAdjustmentBehavior="automatic" className="flex-1">
+            <WaitingMessageRows target={route.params} />
+          </ScrollView>
         ) : (
           <View className="flex-1 items-center justify-center">
             <Text className="text-foreground-muted">{gt`Reconnect to refresh`}</Text>
@@ -167,7 +214,15 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   );
 }
 
-function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: boolean }) {
+function LiveQueue({
+  target,
+  canOperate,
+  waitingCount,
+}: {
+  target: QueueTarget;
+  canOperate: boolean;
+  waitingCount: number;
+}) {
   const theme = useUniwindTheme();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -200,15 +255,16 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
   const queuedRuns = workflow?.queuedRuns ?? [];
   const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
 
-  const hadQueuedRuns = useRef(queuedRuns.length > 0);
+  const messageCount = waitingCount + queuedRuns.length;
+  const hadQueuedRuns = useRef(messageCount > 0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pops the navigator once the server-side queue empties after it had runs
   useEffect(() => {
-    if (queuedRuns.length > 0) {
+    if (messageCount > 0) {
       hadQueuedRuns.current = true;
       return;
     }
     if (hadQueuedRuns.current) navigation.goBack();
-  }, [navigation, queuedRuns.length]);
+  }, [navigation, messageCount]);
 
   const act = async (runId: RunId, action: QueueAction, withoutUndo = false) => {
     if (!canOperate || busyRef.current) return;
@@ -317,6 +373,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
       contentContainerClassName="pb-6"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
+      <WaitingMessageRows target={target} />
       {workflow?.isHeld && queuedRuns.length > 0 ? (
         <View className="gap-2 px-5 py-3">
           <Text className="text-sm text-foreground-muted">
@@ -360,7 +417,7 @@ function LiveQueue({ target, canOperate }: { target: QueueTarget; canOperate: bo
       {editBlockedReason !== null && queuedRuns.length > 0 ? (
         <Text className="px-5 py-3 text-sm text-foreground-muted">{editBlockedReason}</Text>
       ) : null}
-      {queuedRuns.length === 0 ? (
+      {messageCount === 0 ? (
         <Text className="px-5 pt-6 text-center text-sm text-foreground-muted">
           <T>No messages waiting in this queue.</T>
         </Text>
