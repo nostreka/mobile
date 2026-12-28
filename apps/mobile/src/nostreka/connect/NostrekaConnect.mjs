@@ -3,6 +3,7 @@
 // The system of an installed browser comes from nostreka/nostreka@057797dc7eec9f87a271098dede0933403d191b9.
 // The default Browser in session grants comes from nostreka/nostreka@4d9f655d49a1c2c8dcb355ef182b1f482796af03.
 // The kind of passphrase comes from nostreka/nostreka@dba7275697a1c505975fa27b063cad22ab70898a.
+// The key taken over in confirmFleet comes from nostreka/nostreka@3e714d69f0bc1becb194cb6cab52dae4a52b0377.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -1212,7 +1213,7 @@ export class Connect {
       vault = this.#vault;
     requireValid(this.canManageFleet, 403);
     const until = Date.now() + ownerWindow;
-    const { manager, status, hosts, devices, previous, legacy } = await this.#openVault(
+    const { manager, status, hosts, devices, key, salt, previous, legacy } = await this.#openVault(
       passphrase,
       signal,
     );
@@ -1231,7 +1232,9 @@ export class Connect {
             hosts.find((n) => n.id === h.id),
           ),
       ) || Object.keys(shown).some((id) => !same(shown[id], devices[id]));
-    Object.assign(vault, { hosts, devices, previous });
+    // The passphrase may have changed on another computer. The old key would
+    // then seal a vault that no passphrase opens.
+    Object.assign(vault, { hosts, devices, key, salt, previous });
     if (this.#credentials.mobile) cachePeers(fleet.hosts, vault, status);
     this.#authorize({ manager, until });
     return { changed, ...this.#fleetView(status) };
