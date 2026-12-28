@@ -1,7 +1,7 @@
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { scopeThreadShell, type EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useArchivedThreadSnapshots } from "../features/archive/useArchivedThreadSnapshots";
 import { useArchivedThreadListActions } from "../features/home/useThreadListActions";
@@ -19,6 +19,26 @@ import { ThreadSwipeList } from "./ThreadSwipe";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 
 const PAGE = 40;
+
+/** Archived threads of the connected computers, which only search shows. */
+export function useArchivedThreads() {
+  const { hosts, state } = useReading();
+  const hidden = useHiddenTetThreads();
+  const archive = useArchivedThreadSnapshots(
+    hosts.map((host) => host.environmentId).filter((id) => state(id) === "live"),
+  );
+  const { unarchiveThread } = useArchivedThreadListActions(archive.refresh);
+  const threads = visibleHostThreads(
+    archive.snapshots.flatMap(({ environmentId, snapshot }) =>
+      snapshot.threads.flatMap((thread) =>
+        thread.archivedAt === null ? [] : [scopeThreadShell(environmentId, thread)],
+      ),
+    ),
+    hidden,
+    state,
+  );
+  return { threads, unarchiveThread };
+}
 
 /** What search lists before anything is typed: every thread by last message, also settled and archived ones. */
 export function ThreadHistory({
@@ -40,14 +60,13 @@ export function ThreadHistory({
   /** The header shows drafts or says why threads are missing. */
   hasHeader: boolean;
   onOpen: (thread: EnvironmentThreadShell) => void;
-  onSelectionChange: React.ComponentProps<typeof ThreadSelectionBar>["onChange"];
+  onSelectionChange: ComponentProps<typeof ThreadSelectionBar>["onChange"];
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const { hosts, state } = useReading();
   const hidden = useHiddenTetThreads();
   const { isPrivate } = useThreadSpaces();
-  const { shownState, spaceOf, now } = rowContext;
+  const { hosts, shownState, spaceOf, now } = rowContext;
   const hostIds = hosts.map((host) => host.environmentId);
   const hostKey = JSON.stringify(hostIds);
   const scopes = useMemo(
@@ -60,17 +79,7 @@ export function ThreadHistory({
   );
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const older = useOlderSettledShelf({ scopes, expanded: visible, visibleCount });
-  const archive = useArchivedThreadSnapshots(hostIds.filter((id) => state(id) === "live"));
-  const { unarchiveThread } = useArchivedThreadListActions(archive.refresh);
-  const archived = visibleHostThreads(
-    archive.snapshots.flatMap(({ environmentId, snapshot }) =>
-      snapshot.threads.flatMap((thread) =>
-        thread.archivedAt === null ? [] : [scopeThreadShell(environmentId, thread)],
-      ),
-    ),
-    hidden,
-    state,
-  );
+  const { threads: archived, unarchiveThread } = useArchivedThreads();
   // Pages come in the order in which threads were settled. A thread older than the last page waits
   // for the next one, so nothing appears above what the person has already scrolled past.
   const from = older.frontier === null ? -Infinity : Date.parse(older.frontier.settledAt);

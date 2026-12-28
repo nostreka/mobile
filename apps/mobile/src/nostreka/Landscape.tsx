@@ -77,7 +77,9 @@ export function TimelineLandscape({
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: -Math.min(TRAVEL, scroll.get()) }],
   }));
-  const height = top + TRAVEL + 55;
+  // Without anything under the title the landscape ends sooner.
+  const foot = children ? 55 : 32;
+  const height = top + TRAVEL + foot;
   const pull = useAnimatedStyle(() => ({
     transform: [{ translateY: Math.max(0, -scroll.get()) }],
   }));
@@ -133,8 +135,8 @@ export function TimelineLandscape({
           </Animated.View>
         ) : null}
       </View>
-      <Animated.View style={[{ paddingTop: 2, paddingBottom: 7 }, slide]}>
-        <Fade height={55} color={colors.paper} start={8} />
+      <Animated.View style={[{ minHeight: foot, paddingTop: 2, paddingBottom: 7 }, slide]}>
+        <Fade height={foot} color={colors.paper} start={8} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper }, fade]} />
         {children}
       </Animated.View>
