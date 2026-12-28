@@ -220,7 +220,7 @@ import { workspaceConnections } from "./workspace";
 import { retryTurn } from "@t3tools/client-runtime/state/own-messages";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { nostrekaTetClient, type TetSpace } from "../nostreka/tetClient";
-import { bySpaceRules, forkPlace, handoffOf } from "../nostreka/threadPlace";
+import { bySpaceRules, findPlace, forkPlace, handoffOf } from "../nostreka/threadPlace";
 import { mergeComposerDraftContent, updateComposerDraftSettings } from "./use-composer-drafts";
 
 const message = (overrides: Partial<QueuedThreadMessage> = {}): QueuedThreadMessage => ({
@@ -544,6 +544,34 @@ describe("turns that leave outside the queue", () => {
       expect([id, move(id).block]).toEqual([id, "follows-thread"]);
     expect(move("side-personal")).toEqual({ spaceId: "personal", block: null });
     expect(move("closed")).toEqual({ spaceId: "closed-space", block: null });
+  });
+
+  it("knows a subagent's place only when the way to its thread is known", () => {
+    const at = (id: string, parentThreadId: string | null, over: object = {}) =>
+      ({
+        ...state.thread,
+        environmentId: secondary,
+        id: ThreadId.make(id),
+        lineage: {
+          rootThreadId: "root",
+          parentThreadId,
+          relationshipToParent: parentThreadId && "subagent",
+        },
+        ...over,
+      }) as unknown as Parameters<typeof findPlace>[0];
+    const place = (thread: ReturnType<typeof at>, ...listed: ReturnType<typeof at>[]) => {
+      const found = findPlace(
+        thread,
+        (ref) => listed.find(({ id }) => id === ref.threadId) ?? null,
+      );
+      return [found.place.threadId, found.known];
+    };
+    const [root, child, nested] = [at("root", null), at("child", "root"), at("nested", "child")];
+    expect(place(nested, root, child)).toEqual(["root", true]);
+    expect(place(child)).toEqual(["root", false]);
+    expect(place(nested, root)).toEqual(["child", false]);
+    const elsewhere = { environmentId: "primary", threadId: "asker" };
+    expect(place(at("handed", null, { delegatedFrom: elsewhere }))).toEqual(["asker", false]);
   });
 
   it("puts a fork where the thread on screen is, not where an inherited reply came from", () => {

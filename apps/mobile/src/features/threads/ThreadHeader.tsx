@@ -1,7 +1,7 @@
 import { use } from "react";
 import { ProTools, type useProLocations } from "../../nostreka/ProTools";
 import { useCacheLabel, useReading, useThreadSpaces } from "../../nostreka/useReading";
-import { placeOf } from "../../nostreka/threadPlace";
+import { useThreadPlace } from "../../nostreka/threadPlace";
 import { labeledSpaceName } from "../../i18n/spaceName";
 import { useNavigation } from "@react-navigation/native";
 import { ConversationContext } from "../../nostreka/conversationContext";
@@ -11,7 +11,7 @@ import { ThreadPullRequestsButton } from "../../nostreka/ThreadPullRequests";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -39,6 +39,8 @@ import {
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
+  /** The thread on screen, also when no list has it. */
+  readonly selectedThread: EnvironmentThreadShell;
   readonly title: string;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
@@ -113,15 +115,13 @@ export function ThreadHeader(props: {
 
   const { shownState, verifiedAt } = useReading();
   const cached = useCacheLabel(verifiedAt(environmentId));
-  const { spaces, spaceOf } = useThreadSpaces();
+  const { spaceOf, isPlaced } = useThreadSpaces();
   const navigation = useNavigation();
-  const place = placeOf({
-    environmentId,
-    threadId: ThreadId.make(String(props.gitControls.threadId)),
-  });
-  const found = spaceOf(place.environmentId, place.threadId);
-  // Someone with Personal alone has nothing to tell apart.
-  const space = found && (found.archived || spaces.length > 1) ? found : undefined;
+  const { place, known } = useThreadPlace(props.selectedThread);
+  const space =
+    known || isPlaced(place.environmentId, place.threadId)
+      ? spaceOf(place.environmentId, place.threadId)
+      : undefined;
   const offline = !props.live && shownState(environmentId) !== "live";
   const permission = canOperate ? gt`Can operate` : gt`Read only`;
   const bar = inConversation ? (
