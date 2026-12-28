@@ -1,5 +1,5 @@
 import type { ConnectAttachInfo } from "./control.d.mts";
-import type { ConnectRouteRecord } from "./transport.d.mts";
+import type { ConnectRouteRecord, OwnerBlock } from "./transport.d.mts";
 
 export type FleetServiceName = "host" | "tet" | "tools" | "storage" | "browser";
 
@@ -52,6 +52,20 @@ export interface ConnectCredentials {
   readonly revision?: number;
   readonly epoch?: number;
   readonly format?: number;
+  /** Connect confirmed that the owner's key is only in the vault. */
+  readonly separateOwner?: boolean;
+  /** The last encrypted vault that the passphrase opened. */
+  readonly offlineVault?: string;
+  /** A later download, not opened yet. */
+  readonly pendingVault?: string;
+}
+
+/** The saved vault, opened with the passphrase. It can only sign blocks. */
+export interface OfflineFleet {
+  readonly hosts: ReadonlyArray<FleetHostPin>;
+  /** Without this phone and the owner's key, which cannot be blocked here. */
+  readonly devices: Readonly<Record<string, FleetDeviceMeta>>;
+  sign(target: string): Promise<OwnerBlock>;
 }
 
 export interface ConnectMobileProfile {
@@ -93,6 +107,10 @@ export interface ConnectStatusResponse {
   readonly stun?: string;
   /** Set by a Connect that can give sessions access to Browser tabs. */
   readonly browserSessions?: number;
+  /** Set by a Connect that takes signed blocks, when the owner's key is only in the vault. */
+  readonly ownerVaulted?: true;
+  /** The digest of the current vault. Older servers omit it. */
+  readonly vaultHash?: string;
   readonly manager?: boolean;
   readonly sidebar?: boolean;
   readonly devices?: ReadonlyArray<ConnectDeviceEntry>;
@@ -203,6 +221,8 @@ export const fleetWarning: string;
 
 export function phrase(id: string): string;
 
+export function phraseKind(salt: Uint8Array): FleetPhraseKind;
+
 /** Six suggested words, or a passphrase the person made up, which is taken literally. */
 export type FleetPhraseKind = "words" | "own";
 
@@ -297,6 +317,9 @@ export class Connect {
     readonly mobile?: boolean;
   }): Promise<ConnectStatusResponse | null>;
   mobileProfile(): ConnectMobileProfile;
+  refreshOfflineVault(signal?: AbortSignal): Promise<void>;
+  openOfflineFleet(passphrase: string): Promise<OfflineFleet>;
+  forwardBlock(block: OwnerBlock, signal?: AbortSignal): Promise<void>;
   resumeMobile(
     hosts: ReadonlyArray<MobileHostPin>,
     signal?: AbortSignal,

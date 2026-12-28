@@ -12,6 +12,7 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
@@ -119,6 +120,23 @@ class NostrekaCryptoModule : Module() {
         padded.copyOf(byteLength)
       }
     }
+
+    AsyncFunction("ecdsaSignSha256").Coroutine { privateKeyPkcs8: ByteArray, data: ByteArray ->
+      withContext(Dispatchers.Default) {
+        val signer = Signature.getInstance("SHA256withECDSA")
+        signer.initSign(KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(privateKeyPkcs8)))
+        signer.update(data)
+        rawP256Signature(signer.sign())
+      }
+    }
+  }
+
+  /** Java signs as DER `SEQUENCE { INTEGER r, INTEGER s }`, always under 128 bytes for P-256. WebCrypto uses r || s. */
+  private fun rawP256Signature(der: ByteArray): ByteArray {
+    val sAt = 4 + der[3]
+    val r = BigInteger(der.copyOfRange(4, sAt))
+    val s = BigInteger(der.copyOfRange(sAt + 2, sAt + 2 + der[sAt + 1]))
+    return toFixed32(r) + toFixed32(s)
   }
 
   private fun derivePbkdf2Sha256(

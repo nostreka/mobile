@@ -19,6 +19,7 @@ import type {
 } from "../../nostreka/connect/NostrekaConnect.d.mts";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
+import { PendingBlocks, useBlockDevices } from "./FleetOfflineBlock";
 import { Field } from "./computerSettings";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -32,7 +33,6 @@ import {
   formatServicesList,
   formatSessionCountHeader,
   groupFleetDevices,
-  openBlockDevicesFlow,
   roleSummary,
   sessionDisplayName,
   useAuthorizedFleetAction,
@@ -71,6 +71,7 @@ function FleetMainPage() {
   const unlistedHosts = fleet.fleetView?.unlistedHosts ?? [];
   const roles = fleet.fleetView?.roles ?? {};
   const dirDevices = useMemo(() => fleet.dirStatus?.devices ?? [], [fleet.dirStatus?.devices]);
+  const blocking = useBlockDevices(fleet, dirDevices);
 
   const { computers, sessions } = useMemo(
     () => groupFleetDevices(dirDevices, hosts, devicesMeta, fleet.knownNames, locale),
@@ -144,6 +145,7 @@ function FleetMainPage() {
           onSuccess={auth.handlePromptSuccess}
         />
       ) : null}
+      {blocking.sheet}
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -176,6 +178,18 @@ function FleetMainPage() {
             {auth.drift}
           </AppText>
         ) : null}
+
+        {blocking.offline ? (
+          <SettingsSection>
+            <ListActionRow
+              icon="shield"
+              label={gt`Block a lost device`}
+              tone="danger"
+              onPress={blocking.choose}
+            />
+          </SettingsSection>
+        ) : null}
+        <PendingBlocks knownNames={fleet.knownNames} />
 
         {!fleet.unlocked && fleet.supported && !fleet.offline ? (
           <SettingsSection
@@ -359,12 +373,9 @@ function FleetMainPage() {
                             label={gt`Block…`}
                             accessibilityLabel={gt`Block ${{ name: computer.name }}`}
                             onPress={() =>
-                              openBlockDevicesFlow(
+                              blocking.block(
                                 computer.name,
                                 computer.devices.filter((d) => d.id !== fleet.selfId),
-                                dirDevices,
-                                m,
-                                fleet.reload,
                               )
                             }
                           />
@@ -480,6 +491,7 @@ function FleetSessionsPage() {
   const hosts = useMemo(() => fleet.fleetView?.hosts ?? [], [fleet.fleetView?.hosts]);
   const devicesMeta = useMemo(() => fleet.fleetView?.devices ?? {}, [fleet.fleetView?.devices]);
   const dirDevices = useMemo(() => fleet.dirStatus?.devices ?? [], [fleet.dirStatus?.devices]);
+  const blocking = useBlockDevices(fleet, dirDevices);
   const lockedByReview = Boolean(fleet.fleetView?.roles.proposal);
   const hasRemoteBrowser = hosts.some((h) => h.services.includes("browser"));
 
@@ -538,6 +550,7 @@ function FleetSessionsPage() {
           onSuccess={auth.handlePromptSuccess}
         />
       ) : null}
+      {blocking.sheet}
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -628,7 +641,7 @@ function FleetSessionsPage() {
                 <ListActionRow
                   label={gt`Block…`}
                   tone="danger"
-                  onPress={() => openBlockDevicesFlow(name, [entry], dirDevices, m, fleet.reload)}
+                  onPress={() => blocking.block(name, [entry])}
                 />
               ) : null}
             </SettingsSection>
