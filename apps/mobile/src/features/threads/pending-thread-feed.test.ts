@@ -7,6 +7,7 @@ import {
   createPendingTurnAppender,
   createThreadFeedGrouping,
   selectPendingAcknowledgedMessages,
+  selectSendingMessages,
 } from "./pending-thread-feed";
 
 const pending = (id: string): QueuedThreadMessage => ({
@@ -114,6 +115,41 @@ describe("pending timeline messages", () => {
     expect(rows(true, null)).toEqual(["message"]);
     // The next attempt goes out.
     expect(rows(true, MessageId.make("sent"))).toEqual(["message", "thinking"]);
+  });
+
+  it("keeps a message by the composer for the whole send and gives a failed one back", () => {
+    const threadKey = "env:thread";
+    const select = (
+      message: QueuedThreadMessage | null,
+      flags: Partial<Parameters<typeof selectSendingMessages>[0]> = {},
+    ) =>
+      selectSendingMessages({
+        threadKey,
+        queuedMessages: message === null ? [] : [message],
+        acknowledged: [],
+        dispatching: {},
+        retrying: {},
+        projectedItems: [],
+        ...flags,
+      }).map(({ messageId }) => messageId);
+    const queued = pending("sent");
+    // Marked as unconfirmed before the request leaves, so it is that for the whole request.
+    const sent = { ...queued, unconfirmed: true };
+    const flag = { [queued.messageId]: true } as const;
+    expect(select(queued)).toEqual(["sent"]);
+    expect(select(sent, { dispatching: flag })).toEqual(["sent"]);
+    // The answer came: first beside the outbox, then alone, until the thread has the item.
+    expect(select(sent, { dispatching: flag, acknowledged: [sent] })).toEqual(["sent"]);
+    expect(select(null, { acknowledged: [sent] })).toEqual(["sent"]);
+    expect(
+      select(sent, {
+        dispatching: flag,
+        projectedItems: [{ type: "user_message", messageId: "sent" }],
+      }),
+    ).toEqual([]);
+    // It failed and waits for the next attempt, or an app restart cut the send off.
+    expect(select(sent, { retrying: flag })).toEqual([]);
+    expect(select(sent)).toEqual([]);
   });
 
   it("reuses the message id and suppresses the pending copy when delivery appears", () => {

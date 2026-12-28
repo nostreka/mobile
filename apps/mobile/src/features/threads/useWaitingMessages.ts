@@ -11,9 +11,11 @@ import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { environmentThreadDetails } from "../../state/threads";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import {
+  dispatchingQueuedMessageIdsAtom,
   retryingQueuedMessageIdsAtom,
   useThreadOutboxMessages,
 } from "../../state/use-thread-outbox";
+import { selectSendingMessages } from "./pending-thread-feed";
 
 const NO_STEERS_ATOM = Atom.make<ReadonlyArray<WaitingSteer>>([]);
 const NO_WORKFLOW_ATOM = Atom.make(null);
@@ -35,23 +37,20 @@ export function useWaitingMessages(ref: ScopedThreadRef | null): {
   );
   const { live } = useThreadAccess(ref?.environmentId);
   const outbox = useThreadOutboxMessages();
+  const dispatching = useAtomValue(dispatchingQueuedMessageIdsAtom);
   const retrying = useAtomValue(retryingQueuedMessageIdsAtom);
   const acknowledged = useAtomValue(acknowledgedThreadMessagesAtom);
-  const projected = useQuietThreadStructure(ref)?.projection.messages;
-  const key = ref === null ? null : scopedThreadKey(ref.environmentId, ref.threadId);
-  const queued = key === null ? [] : (outbox[key] ?? []);
-  const sending = [
-    ...acknowledged.filter(
-      (message) =>
-        scopedThreadKey(message.environmentId, message.threadId) === key &&
-        !queued.some(({ messageId }) => messageId === message.messageId),
-    ),
-    // One that failed goes back to the thread, where it can be edited.
-    ...queued.filter((message) => !message.unconfirmed && !retrying[message.messageId]),
-  ].filter(
+  const projectedItems = useQuietThreadStructure(ref)?.projection.turnItems;
+  const threadKey = ref === null ? null : scopedThreadKey(ref.environmentId, ref.threadId);
+  const sending = selectSendingMessages({
+    threadKey,
+    queuedMessages: threadKey === null ? [] : (outbox[threadKey] ?? []),
+    acknowledged,
+    dispatching,
+    retrying,
+    projectedItems,
+  }).filter(
     (message) =>
-      message.creation === undefined &&
-      !projected?.some(({ id }) => id === message.messageId) &&
       !sendEntersTimeline({
         running: workflow?.activeRun != null,
         dispatchMode: message.dispatchMode ?? "auto",
