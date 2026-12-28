@@ -3,6 +3,8 @@ import { expect, it, vi } from "vite-plus/test";
 import { StorageError } from "./connect/storage";
 import {
   downloadSpaceFile,
+  listSpaceFolder,
+  openSpaceFiles,
   saveTargets,
   uploadPickedFiles,
   uploadSpaceFile,
@@ -150,4 +152,60 @@ it("keeps a second edit made while choosing replacements without losing the rest
   });
   expect(disk.get("docs/first")).toBe("newer");
   expect(disk.get("docs/second")).toBe("uploaded");
+});
+
+it("does not offer link operations on a computer that only supports Trash", async () => {
+  const call = vi.fn(() => ({ entries: [], conflicts: [], trash: true }));
+  const folder = await listSpaceFolder(makeFiles(call), "", new AbortController().signal);
+  expect(folder.linkActions).toBeNull();
+  expect(call.mock.calls).toEqual([["list", { path: "" }]]);
+});
+
+it.each(["home", "other"])("routes file links to the storage computer %s", async (host) => {
+  const space = { id: "s", folderName: "folder", storageRootId: "root" };
+  const calls: unknown[] = [];
+  const tet = {
+    getSnapshot: () => ({
+      catalog: { homeEnvironmentId: "home", spaces: [{ id: "s", name: "Photos" }] },
+    }),
+    call: async (method: string, id: string, params: unknown) => {
+      if (method === "spaceStorageBindings") return { space: { ...space, storageHostId: host } };
+      calls.push([method, id, params]);
+      return { links: true };
+    },
+  } as unknown as Parameters<typeof openSpaceFiles>[2];
+  const files = await openSpaceFiles("s", undefined, tet, {
+    use: (computer, run) =>
+      run({
+        call: async <T>(action: string, params?: Record<string, unknown>) => {
+          calls.push([action, computer, params]);
+          return { links: true } as T;
+        },
+        uploadChunk: vi.fn(),
+        downloadChunk: vi.fn(),
+      }),
+  });
+  const signal = new AbortController().signal;
+  const { linkActions } = await listSpaceFolder(files, "", signal);
+  if (!linkActions) throw new Error("Missing link actions");
+  await linkActions.list(signal);
+  await linkActions.create({ name: "Photos", path: "", receive: true }, 123456);
+  await linkActions.withdraw("link-id");
+  const ref = { ...space, name: "Photos" };
+  const create = { path: "", receive: true, expires: 123456 };
+  expect(calls).toEqual(
+    host === "home"
+      ? [
+          ["spaceFilesList", "s", { path: "" }],
+          ["spaceFilesLinks", "s", {}],
+          ["spaceFilesCreateLink", "s", create],
+          ["spaceFilesWithdrawLink", "s", { link: "link-id" }],
+        ]
+      : [
+          ["list", "other", { space: ref, path: "" }],
+          ["links", "other", { space: ref }],
+          ["createLink", "other", { space: ref, ...create }],
+          ["withdrawLink", "other", { space: ref, link: "link-id" }],
+        ],
+  );
 });
