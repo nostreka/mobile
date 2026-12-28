@@ -8,7 +8,9 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 
-import { AsyncResult } from "effect/reactivity";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { useMemo } from "react";
 
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentThreadShells } from "../state/threads";
@@ -22,7 +24,16 @@ type Placed = Pick<EnvironmentThreadShell, "environmentId" | "id" | "lineage" | 
  * The thread whose Space counts, by the home's own rule: side threads and subagents follow the
  * thread they came from. A fork has its own Space, although its `rootThreadId` is its source's.
  */
-export function placedThread(thread: Placed) {
+export const placedThread = (thread: Placed) => findPlace(thread, readShell).place;
+
+const readShell = (ref: ScopedThreadRef) =>
+  appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+
+/** `known` is false where the way ends at a parent this phone has no row for, which may follow another. */
+export function findPlace(
+  thread: Placed,
+  shellOf: (ref: ScopedThreadRef) => Placed | null,
+): { readonly place: ScopedThreadRef; readonly known: boolean } {
   const seen = new Set<string>();
   for (let current = thread; ;) {
     const { environmentId, id, lineage, delegatedFrom } = current;
@@ -30,12 +41,24 @@ export function placedThread(thread: Placed) {
     const parent = delegatedFrom
       ? { environmentId: delegatedFrom.environmentId, threadId: delegatedFrom.threadId }
       : parentId && { environmentId, threadId: parentId };
-    if (!parent || seen.has(id)) return { environmentId, threadId: id };
+    if (!parent || seen.has(id)) return { place: { environmentId, threadId: id }, known: true };
     seen.add(id);
-    const shell = appAtomRegistry.get(environmentThreadShells.threadShellAtom(parent));
-    if (!shell) return parent;
+    const shell = shellOf(parent);
+    if (!shell) return { place: parent, known: false };
     current = shell;
   }
+}
+
+/** `findPlace` that follows rows as they arrive. */
+export function useThreadPlace(thread: Placed) {
+  const place = useMemo(
+    () =>
+      Atom.make((get) =>
+        findPlace(thread, (ref) => get(environmentThreadShells.threadShellAtom(ref))),
+      ),
+    [thread],
+  );
+  return useAtomValue(place);
 }
 
 /** `placedThread` for a thread known by its ID. A new or archived one has no shell here. */

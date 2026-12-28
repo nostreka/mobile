@@ -782,6 +782,7 @@ function ThreadRouteHeader(
     <ThreadHeader
       {...headerProps}
       subtitle={subtitle}
+      computer={environmentLabel}
       subtitleAccent={statusLabel !== null && statusAccent}
     />
   );
@@ -1711,6 +1712,7 @@ function ThreadRouteContent(
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
+              selectedThread={selectedThread}
               title={selectedThread.title}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}

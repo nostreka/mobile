@@ -102,6 +102,9 @@ export function useThreadSpaces() {
       const entry = byId.get(id);
       return entry ? owningSpaceId(entry) : id;
     },
+    /** Whether the home named this very thread, rather than leaving it to Personal. */
+    isPlaced: (environmentId: string, threadId: string) =>
+      placement.has(placementKey(environmentId, threadId)),
     /** Undefined while the home has yet to say where a thread went. */
     spaceOf: (environmentId: string, threadId: string) => {
       const key = placementKey(environmentId, threadId);
