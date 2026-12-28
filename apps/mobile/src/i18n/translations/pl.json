@@ -13457,6 +13457,11 @@
     ", żeby usuwać pliki do Kosza."
   ],
   "832aacefde3cecf9": ["„", ["name"], "” zmienił się w międzyczasie. Nic nie usunięto."],
+  "81c26ff32e7087c9": [
+    "Zaktualizuj Nostrekę na komputerze ",
+    ["computer"],
+    ", żeby udostępniać przez link."
+  ],
   "5fd8869f9a81c154": "Usuń trwale…",
   "04d01774687ef70c": "Zachowano",
   "f34be8ca929d5d3e": "Limit dla nieaktywnych worktree (GiB)",
@@ -16943,6 +16948,36 @@
   "cb729a1ad63a924e": "Co mówi przegląd",
   "babcd4b974e6ebd8": "Otwórz pull request",
   "bec94dde668860b2": "Tego pull requestu nie ma już przy zadaniu.",
+  "877d5a3be517a5eb": ["Działa do ", ["date"]],
+  "fe2b41b8de2bd5b3": ["Odebrane pliki: ", ["files"]],
+  "4e2c50070723524d": ["Pobrania: ", ["files"]],
+  "7c1fcb0a3d03a045": "Cofnij",
+  "80873a3db7ef1f2a": "1 godzinę",
+  "e2eda3619661f16f": "1 dzień",
+  "31d67745f32ff01e": "7 dni",
+  "034099202926ab1d": "30 dni",
+  "c8e602ad6903da25": "Komputer musi mieć połączenie z aktualną wersją Nostreka Connect, żeby linki działały.",
+  "6952e2f7cddc6afe": "Za dużo linków. Najpierw cofnij jeden z nich.",
+  "b7cae3ce621d7815": "Zbieraj pliki przez link",
+  "2499fab46360c498": "Udostępnij przez link",
+  "a4b3ae5af07bc7d4": "Możesz go cofnąć wcześniej w Linkach.",
+  "d2ed3e61ccfcd84c": [
+    "Każdy, kto ma link, doda pliki do folderu „",
+    ["name"],
+    "”. Nie zobaczy jego zawartości i niczego nie zastąpi."
+  ],
+  "14784a7f225fff1b": [
+    "Każdy, kto ma link, pobierze plik „",
+    ["name"],
+    "”. Nie zobaczy innych plików ani rozmów."
+  ],
+  "bc90272f68e18320": "Do 2 GB na plik i 10 GB łącznie.",
+  "e1006a3b5f93e033": "Jak długo działa",
+  "bd1b7dcaebc94718": "Linki",
+  "c477dc6d16345be5": "Komputer z tymi plikami nie ma połączenia z Connect, więc linki teraz nie działają.",
+  "df79822e4b0e6f66": "Brak aktywnych linków.",
+  "4ac62a585175ae93": "Zbiera pliki",
+  "d95a1b82644604f3": "Do pobrania",
   "3ad97052a46b73ce": "Zadanie ma jeszcze otwarte podzadania.",
   "6b274b2b04b9df1e": "Zadanie zmieniło się w międzyczasie. Tak wygląda teraz.",
   "2951d8b388749a59": "Twoja niewysłana odpowiedź",

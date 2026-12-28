@@ -151,11 +151,15 @@ export interface SpaceListing {
   readonly entries: ReadonlyArray<SpaceEntry>;
   readonly conflicts: ReadonlyArray<SpaceConflict>;
   readonly trash?: boolean;
+  readonly links?: boolean;
   readonly computer?: StorageComputer;
 }
 
 type SpaceAction =
   | "list"
+  | "links"
+  | "createLink"
+  | "withdrawLink"
   | "stat"
   | "read"
   | "write"
@@ -200,7 +204,8 @@ export async function openSpaceFiles(
   const { space } = await tet.call<{
     readonly space?: StorageSpaceRef & { readonly storageHostId?: string | null };
   }>("spaceStorageBindings", spaceId, {}, signal);
-  const home = tet.getSnapshot().catalog?.homeEnvironmentId;
+  const { catalog } = tet.getSnapshot();
+  const home = catalog?.homeEnvironmentId;
   if (space?.id !== spaceId || !home)
     throw new StorageError({ status: 404, message: "Space not found." });
   const { storageHostId, folderName, storageRootId } = space;
@@ -212,7 +217,8 @@ export async function openSpaceFiles(
       uploadChunk: (params, abort) => tet.call("spaceFilesUploadChunk", spaceId, params, abort),
     };
   }
-  const ref = { id: spaceId, folderName, storageRootId };
+  const name = catalog.spaces.find((row) => row.id === spaceId)?.name ?? folderName;
+  const ref = { id: spaceId, name, folderName, storageRootId };
   return {
     call: (action, params, abort) =>
       storage.use(
@@ -226,6 +232,39 @@ export async function openSpaceFiles(
       storage.use(storageHostId, (client) => client.uploadChunk(ref, params, abort), abort),
   };
 }
+
+export interface SpaceFileLink {
+  readonly id: string;
+  readonly path: string;
+  readonly receive: boolean;
+  readonly expires: number;
+  readonly files: number;
+  readonly bytes: number;
+  readonly url: string | null;
+}
+
+export async function listSpaceFolder(files: SpaceFiles, path: string, signal: AbortSignal) {
+  const listing = await files.call<SpaceListing>("list", { path }, signal);
+  // Keep the capability and the route together if the storage computer changes.
+  const linkActions =
+    listing.links === true
+      ? {
+          list: (abort: AbortSignal) =>
+            files.call<{ links: readonly SpaceFileLink[]; online: boolean }>("links", {}, abort),
+          create: (target: LinkTarget, expires: number) =>
+            files.call<SpaceFileLink>("createLink", {
+              path: target.path,
+              receive: target.receive,
+              expires,
+            }),
+          withdraw: (link: string) => files.call("withdrawLink", { link }),
+        }
+      : null;
+  return { ...listing, linkActions };
+}
+
+export type LinkTarget = { path: string; name: string; receive: boolean };
+export type LinkActions = NonNullable<Awaited<ReturnType<typeof listSpaceFolder>>["linkActions"]>;
 
 export type TransferProgress = (done: number, total: number) => void;
 
