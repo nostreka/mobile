@@ -267,7 +267,8 @@ function PublicationForm({
   const stepIndex =
     run?.steps.findIndex((row) => row.job === mark?.job && row.step === mark.step) ?? -1;
   const step = run?.steps[stepIndex];
-  const asset = run?.assets.find((name) => name === file);
+  const files = step?.assets ?? run?.assets ?? [];
+  const asset = files.find((name) => name === file);
   const environmentIndex = environments.findIndex((name) => name === place);
   const environment = environments[environmentIndex];
   const filled = inputs
@@ -318,7 +319,7 @@ function PublicationForm({
           <Pick
             label={gt`Published file`}
             value={asset ?? ""}
-            options={run.assets.map((name) => [name, name] as const)}
+            options={files.map((name) => [name, name] as const)}
             onPick={setFile}
           />
           {environments.length > 0 ? (

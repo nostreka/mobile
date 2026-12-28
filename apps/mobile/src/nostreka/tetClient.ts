@@ -267,7 +267,12 @@ export interface DeliveryExamples {
     readonly workflowId: number;
     readonly name: string;
     readonly sha: string;
-    readonly steps: ReadonlyArray<{ readonly job: string; readonly step: string }>;
+    readonly steps: ReadonlyArray<{
+      readonly job: string;
+      readonly step: string;
+      /** The files this step published. Without it, any file of the run may be its own. */
+      readonly assets?: readonly string[];
+    }>;
     readonly assets: readonly string[];
   }>;
   readonly environments: readonly string[];
