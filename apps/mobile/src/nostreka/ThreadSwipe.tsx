@@ -96,7 +96,7 @@ export function ThreadSwipe({
   const snoozeLabel = gt({ context: "verb, thread action" })`Snooze`;
   return (
     <ThreadSwipeable
-      // Settled and snoozed rows stay in this list, so the key must not match the one that
+      // Settled and snoozed rows stay in search, so the key must not match the one that
       // `withThreadDismissal` slides away.
       threadKey={`timeline:${thread.environmentId}:${thread.id}`}
       backgroundColor={paper}

@@ -9,6 +9,7 @@ import {
   resolveThreadListRowStatus,
   resolveThreadRequest,
 } from "@t3tools/client-runtime/state/thread-status";
+import * as DateTime from "effect/DateTime";
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 import { relativeTime } from "../lib/time";
@@ -199,7 +200,11 @@ export function timelineRow(
 ) {
   // The row names a lost connection on its own, so it must not hide the thread's state.
   const status = resolveThreadListRowStatus({ ...thread, connectionPhase: "connected" });
-  const date = resolveThreadActivityTimestamp(thread) ?? thread.updatedAt;
+  const activity = resolveThreadActivityTimestamp(thread) ?? thread.updatedAt;
+  // An agent that has worked for an hour may have written a minute ago.
+  const message = thread.source.latestVisibleMessage?.updatedAt;
+  const written = message ? DateTime.formatIso(message) : activity;
+  const date = Date.parse(written) > Date.parse(activity) ? written : activity;
   const pending = thread.pendingSend === true;
   const live = state(thread.environmentId) === "live";
   const questions = !pending && resolveThreadRequest(thread) !== null;
@@ -277,10 +282,9 @@ export function draftRows<T extends RowDraft>(
   });
 }
 
-export type TimelineFilter = "all" | "new" | "running" | "questions";
+/** Every thread, newest first, and what else waits for the person. */
 export function timeline(
   threads: readonly TimelineThread[],
-  filter: TimelineFilter,
   state: (id: string) => ReadingState,
   isPrivate?: (environmentId: string, threadId: string) => boolean,
   tetItems: readonly TetWaitingItem[] = [],
@@ -300,10 +304,7 @@ export function timeline(
   );
   return {
     waiting,
-    questions: asking.length + waiting.length,
-    running: rows.filter((row) => row.running).length,
-    new: rows.filter((row) => row.new).length,
-    rows: rows.filter((row) => filter === "all" || row[filter]).sort((a, b) => b.time - a.time),
+    rows: rows.sort((a, b) => b.time - a.time),
   };
 }
 

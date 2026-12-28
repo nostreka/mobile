@@ -20,6 +20,7 @@ import { searchThreadShellsAtom } from "../state/threads";
 import { useSavedEnvironmentLabels } from "../state/use-remote-environment-registry";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { useLandscapeColors } from "./Landscape";
+import { ThreadsMissing, useArchivedThreads } from "./ThreadHistory";
 import { timelineRow } from "./shell";
 import { Action } from "./TetControls";
 import { ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
@@ -58,15 +59,19 @@ export function ThreadResults({
   const colors = useLandscapeColors();
   const { hosts, live, shownState, spaceOf, now } = rowContext;
   const { remember } = useThreadSearchHistory(() => {});
-  // Live rows, so a match that arrives while searching shows.
-  const threads = useTitledThreads(
-    useLaunchingThreads(useAtomValueWhileVisible(searchThreadShellsAtom, visible)),
-  ).filter(
-    (thread) =>
-      !thread.archivedAt &&
-      (!spaceIds.length ||
-        spaceIds.includes(spaceOf(thread.environmentId, thread.id)?.id ?? "personal")),
+  const archive = useArchivedThreads();
+  const archived = new Map(
+    archive.threads.map((thread) => [scopedThreadKey(thread.environmentId, thread.id), thread]),
   );
+  // Live rows, so a match that arrives while searching shows. The search itself leaves out archived
+  // threads, so they take part without their mark and get it back below.
+  const threads = useTitledThreads([
+    ...useLaunchingThreads(useAtomValueWhileVisible(searchThreadShellsAtom, visible)),
+    ...archive.threads.map((thread) => ({ ...thread, archivedAt: null })),
+  ]).filter((thread) => {
+    const space = spaceOf(thread.environmentId, thread.id);
+    return !spaceIds.length || spaceIds.includes(space?.parentId ?? space?.id ?? "personal");
+  });
   const { search, searchMatches, similarThreads, projectTitleByKey, environmentLabelById } =
     useThreadListSearchMatches({
       threads,
@@ -86,7 +91,9 @@ export function ThreadResults({
     ...(environmentLabelById === undefined ? {} : { environmentLabelById }),
     now: new Date(now).toISOString(),
   });
-  const rows = found.items.map(({ thread }) => {
+  const rows = found.items.map((item) => {
+    const thread =
+      archived.get(scopedThreadKey(item.thread.environmentId, item.thread.id)) ?? item.thread;
     const key = threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id });
     const similar = found.similarThreadKeys.has(key);
     // A thread found by its title opens where it was left.
@@ -111,7 +118,8 @@ export function ThreadResults({
     return true;
   });
   const rowTime = useRowTime(now);
-  const empty = search.isPending
+  const pending = search.isPending || archive.loading;
+  const empty = pending
     ? gt`Searching…`
     : search.failed
       ? gt`Couldn't search thread messages`
@@ -134,8 +142,10 @@ export function ThreadResults({
             contentInsetAdjustmentBehavior="never"
             contentContainerStyle={{ paddingTop: 6, paddingBottom: 10 }}
             ListHeaderComponent={<>{header}</>}
+            ListFooterComponent={archive.failed ? <ThreadsMissing onRetry={archive.retry} /> : null}
             ListEmptyComponent={
-              foundOthers && !spaceIds.length ? undefined : (
+              // Nobody knows yet whether an archived thread matches.
+              (foundOthers && !spaceIds.length) || (archive.failed && !pending) ? undefined : (
                 <View style={{ alignItems: "center", padding: 24, gap: 4 }}>
                   <Text
                     accessibilityLiveRegion="polite"
@@ -143,7 +153,7 @@ export function ThreadResults({
                   >
                     {empty}
                   </Text>
-                  {spaceIds.length && !search.isPending ? (
+                  {spaceIds.length && !pending ? (
                     <Action label={gt`Search all Spaces`} onPress={onSearchAll} />
                   ) : null}
                 </View>
@@ -168,6 +178,7 @@ export function ThreadResults({
                 ) : null}
                 <ThreadRow
                   {...rowContext}
+                  onUnarchive={archive.unarchiveThread}
                   row={item}
                   match={item.match}
                   time={rowTime(item)}
@@ -180,7 +191,11 @@ export function ThreadResults({
           />
         )}
       </ThreadSwipeList>
-      <ThreadSelectionBar rows={rows} rowContext={rowContext} onChange={onSelectionChange} />
+      <ThreadSelectionBar
+        rows={rows.filter((row) => !row.thread.archivedAt)}
+        rowContext={rowContext}
+        onChange={onSelectionChange}
+      />
     </>
   );
 }

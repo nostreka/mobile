@@ -33,7 +33,6 @@ export function useWaiting(visible: boolean) {
     .filter((thread) => spaceOf(thread.environmentId, thread.id));
   const list = timeline(
     threads,
-    "all",
     shownState,
     isPrivate,
     tetWaiting({ catalog, contact, grant }, now),

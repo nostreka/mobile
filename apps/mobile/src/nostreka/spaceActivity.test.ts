@@ -75,7 +75,6 @@ it("puts each thread in the section and order the other clients use", () => {
       thread("asleep mid-run", { runtime }, "asleep"),
       thread("settled failure", { ...failed, settledOverride: "settled" }),
     ],
-    "all",
     (id) => (id === "asleep" ? "cached" : "live"),
   ).rows;
   const sections = spaceThreads(rows);
