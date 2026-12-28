@@ -117,6 +117,7 @@ catalog:
   unified: 11.0.5
 
 overrides:
+  cross-spawn@7: 7.1.1
   hast-util-raw@9.1.0: 9.2.0
   parse5@8: 8.1.1
   # Pin every patched package, including transitive dependencies, so lockfile-free
