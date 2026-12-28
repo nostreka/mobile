@@ -20,7 +20,7 @@ import { searchThreadShellsAtom } from "../state/threads";
 import { useSavedEnvironmentLabels } from "../state/use-remote-environment-registry";
 import { useLaunchingThreads } from "../state/use-pending-new-tasks";
 import { useLandscapeColors } from "./Landscape";
-import { useArchivedThreads } from "./ThreadHistory";
+import { ThreadsMissing, useArchivedThreads } from "./ThreadHistory";
 import { timelineRow } from "./shell";
 import { Action } from "./TetControls";
 import { ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
@@ -118,7 +118,8 @@ export function ThreadResults({
     return true;
   });
   const rowTime = useRowTime(now);
-  const empty = search.isPending
+  const pending = search.isPending || archive.loading;
+  const empty = pending
     ? gt`Searching…`
     : search.failed
       ? gt`Couldn't search thread messages`
@@ -141,8 +142,10 @@ export function ThreadResults({
             contentInsetAdjustmentBehavior="never"
             contentContainerStyle={{ paddingTop: 6, paddingBottom: 10 }}
             ListHeaderComponent={<>{header}</>}
+            ListFooterComponent={archive.failed ? <ThreadsMissing onRetry={archive.retry} /> : null}
             ListEmptyComponent={
-              foundOthers && !spaceIds.length ? undefined : (
+              // Nobody knows yet whether an archived thread matches.
+              (foundOthers && !spaceIds.length) || (archive.failed && !pending) ? undefined : (
                 <View style={{ alignItems: "center", padding: 24, gap: 4 }}>
                   <Text
                     accessibilityLiveRegion="polite"
@@ -150,7 +153,7 @@ export function ThreadResults({
                   >
                     {empty}
                   </Text>
-                  {spaceIds.length && !search.isPending ? (
+                  {spaceIds.length && !pending ? (
                     <Action label={gt`Search all Spaces`} onPress={onSearchAll} />
                   ) : null}
                 </View>

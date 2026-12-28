@@ -37,7 +37,27 @@ export function useArchivedThreads() {
     hidden,
     state,
   );
-  return { threads, unarchiveThread };
+  return {
+    threads,
+    unarchiveThread,
+    loading: archive.isLoading,
+    failed: archive.error !== null,
+    retry: archive.refresh,
+  };
+}
+
+/** Ends a list that a computer has not sent in full. */
+export function ThreadsMissing({ onRetry }: { onRetry: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  return (
+    <View style={{ alignItems: "center", padding: 16 }}>
+      <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>
+        {gt`Some threads could not be loaded.`}
+      </Text>
+      <Action label={gt`Try again`} onPress={onRetry} />
+    </View>
+  );
 }
 
 /** What search lists before anything is typed: every thread by last message, also settled and archived ones. */
@@ -79,11 +99,11 @@ export function ThreadHistory({
   );
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const older = useOlderSettledShelf({ scopes, expanded: visible, visibleCount });
-  const { threads: archived, unarchiveThread } = useArchivedThreads();
+  const archive = useArchivedThreads();
   // Pages come in the order in which threads were settled. A thread older than the last page waits
   // for the next one, so nothing appears above what the person has already scrolled past.
   const from = older.frontier === null ? -Infinity : Date.parse(older.frontier.settledAt);
-  const rows = [...threads, ...archived]
+  const rows = [...threads, ...archive.threads]
     .filter((thread) => {
       if (!spaceIds.length) return true;
       const space = spaceOf(thread.environmentId, thread.id);
@@ -92,12 +112,19 @@ export function ThreadHistory({
     .map((thread) => timelineRow(thread, shownState, isPrivate))
     .filter((row) => !(row.time < from))
     .sort((a, b) => b.time - a.time);
-  const failed = useOlderSettledShelfGrowth(
+  useOlderSettledShelfGrowth(
     older,
     rows.map((row) => row.thread),
   );
-  const loading = !failed && older.frontier !== null;
-  const context = { ...rowContext, onUnarchive: unarchiveThread };
+  // A computer that failed holds the others back no longer, so they go on while it waits for a retry.
+  const hasMore = older.frontier !== null;
+  const failed = older.failed || archive.failed;
+  const loading = hasMore || archive.loading;
+  const retry = () => {
+    older.retry();
+    if (archive.failed) archive.retry();
+  };
+  const context = { ...rowContext, onUnarchive: archive.unarchiveThread };
 
   const formatTime = useMessageTimeFormatter();
   const locale = useFormattingLocale();
@@ -125,18 +152,16 @@ export function ThreadHistory({
             contentContainerStyle={{ paddingBottom: 10 }}
             onEndReachedThreshold={1}
             onEndReached={() => {
-              if (loading) setVisibleCount(rows.length + PAGE);
+              if (hasMore) setVisibleCount(rows.length + PAGE);
             }}
             ListHeaderComponent={<>{header}</>}
             ListFooterComponent={
-              failed ? (
-                <View style={{ alignItems: "center", padding: 16 }}>
-                  <Text style={{ color: colors.muted }}>{gt`Could not load older threads.`}</Text>
-                  <Action label={gt`Try again`} onPress={older.retry} />
-                </View>
-              ) : loading ? (
-                <ActivityIndicator style={{ padding: 16 }} color={colors.muted} />
-              ) : null
+              <>
+                {failed ? <ThreadsMissing onRetry={retry} /> : null}
+                {loading ? (
+                  <ActivityIndicator style={{ padding: 16 }} color={colors.muted} />
+                ) : null}
+              </>
             }
             ListEmptyComponent={
               hidden === null || hasHeader || loading || failed ? undefined : (
