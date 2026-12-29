@@ -24,6 +24,7 @@ import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useHardwareBack } from "../lib/backHandler";
 import { PullList, ReleaseList, useReleaseSummary } from "./SpaceDelivery";
 import { IconMenu, SpaceFileList } from "./SpaceFiles";
+import { SpaceTopics } from "./SpaceTopics";
 import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
 import { displaySpaceName, labeledSpaceName } from "../i18n/spaceName";
 import { useAppForeground } from "../lib/appState";
@@ -94,16 +95,31 @@ import { useWaiting } from "./useWaiting";
 /** A home from before these two reads refuses the methods themselves. */
 const isUnknownMethod = (error: unknown) => isTetCallError(error) && error.status === 403;
 
-type SpaceTab = "start" | "tasks" | "pulls" | "releases" | "files";
+type SpaceTab = "start" | "tasks" | "pulls" | "releases" | "topics" | "files";
 const NOTICE_MS = 6_500;
 
 export function SpacePageScreen({
   route,
-}: StaticScreenProps<{ spaceId: string; openReports?: boolean }>) {
+}: StaticScreenProps<{
+  spaceId: string;
+  initialTab?: SpaceTab;
+  initialProjectFilter?: string;
+  openReports?: boolean;
+}>) {
   return <SpacePage {...route.params} />;
 }
 
-export function SpacePage({ spaceId, openReports }: { spaceId: string; openReports?: boolean }) {
+export function SpacePage({
+  spaceId,
+  initialTab,
+  initialProjectFilter,
+  openReports,
+}: {
+  spaceId: string;
+  initialTab?: SpaceTab;
+  initialProjectFilter?: string;
+  openReports?: boolean;
+}) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const navigation = useNavigation();
@@ -290,8 +306,8 @@ export function SpacePage({ spaceId, openReports }: { spaceId: string; openRepor
   };
 
   const countTasks = useTaskCount();
-  const [chosenTab, setTab] = useState<SpaceTab>("start");
-  const tab = hasBoard || chosenTab === "files" ? chosenTab : "start";
+  const [chosenTab, setTab] = useState<SpaceTab>(initialTab ?? "start");
+  const tab = hasBoard || chosenTab === "files" || chosenTab === "topics" ? chosenTab : "start";
   const [taskView, setTaskView] = useState<TaskView>(START_VIEW);
   const [careFor, setCareFor] = useState<string | null>(null);
   const goToSpace = (id: string) => {
@@ -482,6 +498,11 @@ export function SpacePage({ spaceId, openReports }: { spaceId: string; openRepor
         />
       ),
     })),
+    {
+      key: "topics",
+      kind: "more",
+      render: () => <MoreRow label={gt`Browse topics`} onPress={() => setTab("topics")} />,
+    },
     {
       key: "files",
       kind: "more",
@@ -687,6 +708,7 @@ export function SpacePage({ spaceId, openReports }: { spaceId: string; openRepor
           { id: "releases", label: gt`Releases` },
         ] as const)
       : []),
+    { id: "topics", label: gt`Topics` },
     { id: "files", label: gt`Files` },
   ];
 
@@ -728,6 +750,31 @@ export function SpacePage({ spaceId, openReports }: { spaceId: string; openRepor
         <PullList {...boardPart} />
       ) : tab === "releases" ? (
         <ReleaseList spaceId={spaceId} {...boardPart} />
+      ) : tab === "topics" ? (
+        all ? (
+          <PageList
+            items={spaces.map((entry) => ({
+              key: entry.id,
+              kind: "row",
+              render: () => (
+                <PageRow
+                  title={displaySpaceName(entry, gt) ?? entry.id}
+                  onPress={() =>
+                    navigation.navigate("Space", { spaceId: entry.id, initialTab: "topics" })
+                  }
+                />
+              ),
+            }))}
+          />
+        ) : (
+          <SpaceTopics
+            key={spaceId}
+            spaceId={spaceId}
+            spaceName={name ?? spaceId}
+            initialProjectFilter={initialProjectFilter}
+            onOpenFiles={() => setTab("files")}
+          />
+        )
       ) : tab === "files" ? (
         all ? (
           <PageList
