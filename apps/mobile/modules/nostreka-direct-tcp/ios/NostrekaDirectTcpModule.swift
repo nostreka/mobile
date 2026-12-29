@@ -71,7 +71,9 @@ public final class NostrekaDirectTcpModule: Module {
           let denied = connection.currentPath?.unsatisfiedReason == .localNetworkDenied
           if denied {
             self.finish(entry, errorMessage: "Local network access denied.", localNetworkDenied: true)
-          } else if case .posix(let code) = error, code == .ECONNREFUSED {
+          } else if case .posix(let code) = error,
+            code == .ECONNREFUSED || code == .ENETUNREACH || code == .EHOSTUNREACH
+          {
             self.finish(entry, errorMessage: error.localizedDescription, localNetworkDenied: false)
           }
         case .failed(let error):

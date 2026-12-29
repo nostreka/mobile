@@ -341,4 +341,270 @@ describe("NostrekaConnectSession direct LAN/tailnet without Connect", () => {
     expect(session.getDirectHostConfig(hostRoute.host).enabled).toBe(false);
     expect(session.getSnapshot().authorizedHosts[0]?.online).toBe(false);
   });
+
+  it("keeps a live LAN channel when Connect returns with new stun, then falls back to Connect if LAN drops", async () => {
+    const hostRoute = fakeRoute("host");
+    const tetRoute = fakeRoute("tet", hostRoute.host);
+    const storageRoute = fakeRoute("storage", hostRoute.host);
+    const lanAddr: DirectAddress = { host: "192.168.1.50", port: 4242, kind: "lan" };
+    let stored: PersistedMobileProfileRecord | null = makeStoredRecord(
+      hostRoute,
+      tetRoute,
+      storageRoute,
+      [lanAddr],
+    );
+
+    let connectOnline = false;
+    let lanReachable = true;
+    const transports: Array<DirectTcpTransport & { triggerClose(): void }> = [];
+    let connectRouteCalls = 0;
+    const router = createNostrekaHostRouter();
+
+    const liveHostRoute = {
+      ...hostRoute,
+      mode: "control" as const,
+      stun: "stun:new.nos.re:3478",
+      online: true,
+    };
+    const fakeStatus = {
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      instance: "test",
+      salt: "test",
+    };
+
+    const session = createNostrekaConnectSession({
+      router,
+      storage: new StorageRoutes(),
+      autoReconnect: false,
+      sentinelStore: { exists: async () => true, write: async () => {} },
+      profileStore: {
+        load: async () => stored,
+        save: async (rec) => {
+          stored = rec;
+        },
+        delete: async () => {
+          stored = null;
+        },
+      },
+      ownerBlockStore: { load: async () => [], save: async () => {} },
+      connectFactory: {
+        begin: async () => {
+          throw new Error("Offline.");
+        },
+        restore: async () =>
+          ({
+            id: "device-phone",
+            name: "Phone",
+            origin: "https://connect.nos.re",
+            unlocked: true,
+            authorized: true,
+            resumeMobile: async () => {
+              if (!connectOnline) throw new Error("Connect unreachable.");
+              return fakeStatus;
+            },
+            routes: async () => [liveHostRoute],
+            attach: async () => ({
+              wire: 2,
+              ticket: "ticket",
+              relay: "wss://connect.nos.re",
+            }),
+            mobileProfile: () => stored!.profile,
+            credentials: () => stored!.profile.credentials,
+            lock: () => {},
+          }) as unknown as ConnectClientLike,
+      },
+      attachControlFn: async () => ({
+        active: true,
+        waiting: 0,
+        version: 1,
+        open: () => {
+          throw new Error("Unused.");
+        },
+        close: () => {},
+        hint: () => {},
+        probe: () => {},
+        subscribe: () => () => {},
+      }),
+      connectRouteFn: (_route, options) => {
+        connectRouteCalls++;
+        let active = true;
+        const ch = {
+          get active() {
+            return active;
+          },
+          binary: false,
+          expires: 0,
+          path: "relay" as const,
+          independent: false,
+          attachToken: null,
+          onmessage: null,
+          onbinary: null,
+          onclose: null,
+          relayOnly: () => {},
+          send: async () => {},
+          sendBinary: async () => {},
+          close: () => {
+            if (!active) return;
+            active = false;
+            options?.onclose?.(1000, "closed");
+          },
+        };
+        queueMicrotask(() => {
+          options?.onopen?.(ch);
+          options?.onpath?.("relay");
+        });
+        return ch;
+      },
+      dialDirectOpenFn: async (addr) => {
+        if (!lanReachable) throw new Error("LAN unreachable.");
+        const fake = await makeFakeDirectOpenResult(addr.kind, [lanAddr]);
+        transports.push(fake.transport);
+        return fake.result;
+      },
+    });
+
+    await session.initialize();
+    await vi.waitFor(() => expect(session.getSnapshot().authorizedHosts[0]?.path).toBe("lan"));
+    expect(transports).toHaveLength(1);
+    expect(transports[0]?.open).toBe(true);
+
+    // Connect comes back with a new STUN URL while the LAN channel is open.
+    connectOnline = true;
+    await session.reconnect();
+    expect(session.getSnapshot().phase).toBe("connected");
+    // Live LAN channel must not have been torn down.
+    expect(transports[0]?.open).toBe(true);
+    expect(session.getSnapshot().authorizedHosts[0]?.path).toBe("lan");
+
+    // Leave home: LAN drops and is no longer reachable. Re-open must fall back to Connect.
+    lanReachable = false;
+    transports[0]?.triggerClose();
+    await vi.waitFor(() => expect(session.getSnapshot().authorizedHosts[0]?.path).toBeNull());
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+
+    void session.retryHost(hostRoute.host).catch(() => {});
+    await vi.waitFor(() => expect(connectRouteCalls).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(session.getSnapshot().authorizedHosts[0]?.path).toBe("relay"));
+  });
+
+  it("races Connect against hanging direct dials when Connect is online", async () => {
+    const hostRoute = fakeRoute("host");
+    const tetRoute = fakeRoute("tet", hostRoute.host);
+    const storageRoute = fakeRoute("storage", hostRoute.host);
+    const lanAddr: DirectAddress = { host: "192.168.1.50", port: 4242, kind: "lan" };
+    const tailnetAddr: DirectAddress = { host: "100.80.1.2", port: 4242, kind: "tailnet" };
+    let stored: PersistedMobileProfileRecord | null = makeStoredRecord(
+      hostRoute,
+      tetRoute,
+      storageRoute,
+      [lanAddr, tailnetAddr],
+    );
+
+    const abortedDials: Array<string> = [];
+    const liveHostRoute = { ...hostRoute, mode: "control" as const, online: true };
+    const fakeStatus = {
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      instance: "test",
+      salt: "test",
+    };
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      storage: new StorageRoutes(),
+      autoReconnect: false,
+      sentinelStore: { exists: async () => true, write: async () => {} },
+      profileStore: {
+        load: async () => stored,
+        save: async (rec) => {
+          stored = rec;
+        },
+        delete: async () => {
+          stored = null;
+        },
+      },
+      ownerBlockStore: { load: async () => [], save: async () => {} },
+      connectFactory: {
+        begin: async () => {
+          throw new Error("Offline.");
+        },
+        restore: async () =>
+          ({
+            id: "device-phone",
+            name: "Phone",
+            origin: "https://connect.nos.re",
+            unlocked: true,
+            authorized: true,
+            resumeMobile: async () => fakeStatus,
+            routes: async () => [liveHostRoute],
+            attach: async () => ({
+              wire: 2,
+              ticket: "ticket",
+              relay: "wss://connect.nos.re",
+            }),
+            mobileProfile: () => stored!.profile,
+            credentials: () => stored!.profile.credentials,
+            lock: () => {},
+          }) as unknown as ConnectClientLike,
+      },
+      attachControlFn: async () => ({
+        active: true,
+        waiting: 0,
+        version: 1,
+        open: () => {
+          throw new Error("Unused.");
+        },
+        close: () => {},
+        hint: () => {},
+        probe: () => {},
+        subscribe: () => () => {},
+      }),
+      connectRouteFn: (_route, options) => {
+        let active = true;
+        const ch = {
+          get active() {
+            return active;
+          },
+          binary: false,
+          expires: 0,
+          path: "relay" as const,
+          independent: false,
+          attachToken: null,
+          onmessage: null,
+          onbinary: null,
+          onclose: null,
+          relayOnly: () => {},
+          send: async () => {},
+          sendBinary: async () => {},
+          close: () => {
+            if (!active) return;
+            active = false;
+            options?.onclose?.(1000, "closed");
+          },
+        };
+        queueMicrotask(() => {
+          options?.onopen?.(ch);
+          options?.onpath?.("relay");
+        });
+        return ch;
+      },
+      dialDirectOpenFn: (addr, _route, _hello, options) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener(
+            "abort",
+            () => {
+              abortedDials.push(addr.host);
+              reject(new Error("Aborted."));
+            },
+            { once: true },
+          );
+        }),
+    });
+
+    await session.initialize();
+    await vi.waitFor(() => expect(session.getSnapshot().authorizedHosts[0]?.path).toBe("relay"));
+    expect([...new Set(abortedDials)].sort()).toEqual(["100.80.1.2", "192.168.1.50"]);
+  });
 });

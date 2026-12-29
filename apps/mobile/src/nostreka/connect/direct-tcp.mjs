@@ -502,9 +502,7 @@ function createTcpTransport(socket, kind, leftover) {
 
 function withTimeout(promise, ms, socket, signal) {
   let timer;
-  const abort = () => {
-    socket.destroy();
-  };
+  let onAbort;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
       socket.destroy();
@@ -515,20 +513,17 @@ function withTimeout(promise, ms, socket, signal) {
         socket.destroy();
         reject(signal.reason ?? new Error("Aborted."));
       } else {
-        signal.addEventListener(
-          "abort",
-          () => {
-            abort();
-            reject(signal.reason ?? new Error("Aborted."));
-          },
-          { once: true },
-        );
+        onAbort = () => {
+          socket.destroy();
+          reject(signal.reason ?? new Error("Aborted."));
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
       }
     }
   });
   return Promise.race([promise, timeout]).finally(() => {
     clearTimeout(timer);
-    signal?.removeEventListener("abort", abort);
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
   });
 }
 

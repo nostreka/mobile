@@ -469,12 +469,16 @@ describe("direct-tcp", () => {
       ),
     ).rejects.toThrow();
 
+    const dialController = new AbortController();
     const opened = await dialDirectOpen(
       { host: "127.0.0.1", port, kind: "lan" },
       route,
       { hello: "device", window: 32, bulk: true },
-      { connectSocket: nodeConnectSocket, timeoutMs: 2000 },
+      { connectSocket: nodeConnectSocket, timeoutMs: 2000, signal: dialController.signal },
     );
+    // Aborting the dial signal after the handshake finishes must not destroy the live transport.
+    dialController.abort();
+    expect(opened.transport.open).toBe(true);
     expect(opened.addresses).toEqual(advertised);
 
     const learnedFromChannel = Promise.withResolvers<ReadonlyArray<DirectAddress>>();
