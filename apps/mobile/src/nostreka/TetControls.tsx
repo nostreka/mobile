@@ -1,4 +1,6 @@
-import { AccessibilityInfo, Pressable, StyleSheet, Text } from "react-native";
+import { useState, type ReactNode } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
 
 export function Action({
@@ -33,6 +35,30 @@ export function Action({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** A row that shows and hides what is under it. */
+export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  const colors = useLandscapeColors();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
+      >
+        <Text style={{ color: colors.accent, fontWeight: "600", flexShrink: 1 }}>{label}</Text>
+        <SymbolView
+          name={expanded ? "chevron.up" : "chevron.down"}
+          size={12}
+          tintColor={colors.accent}
+        />
+      </Pressable>
+      {expanded ? children : null}
+    </View>
   );
 }
 

@@ -11,6 +11,7 @@ import { Sheet } from "../components/ui/Sheet";
 import { Toast } from "../components/ui/Toast";
 import { useHardwareBack } from "../lib/backHandler";
 import { useLandscapeColors } from "./Landscape";
+import { useDecisionItems } from "./SpaceDecisions";
 import { IconMenu } from "./SpaceFiles";
 import { Muted, noteItem, PageList, PageRow, type PageItem } from "./SpaceLists";
 import {
@@ -45,11 +46,13 @@ export function SpaceTopics({
   spaceId,
   spaceName,
   initialProjectFilter = "",
+  initialView,
   onOpenFiles,
 }: {
   spaceId: string;
   spaceName: string;
   initialProjectFilter?: string;
+  initialView?: "decisions" | undefined;
   onOpenFiles: () => void;
 }) {
   const gt = useGT();
@@ -57,6 +60,7 @@ export function SpaceTopics({
   const navigation = useNavigation();
 
   const [category, setCategory] = useState<TopicCategory>("current");
+  const [decisionsChosen, setDecisionsChosen] = useState(initialView === "decisions");
   const [projectFilter, setProjectFilter] = useState(initialProjectFilter);
   const [query, setQuery] = useState("");
   const [organizing, setOrganizing] = useState(false);
@@ -77,6 +81,20 @@ export function SpaceTopics({
     overrideData?.spaceId === spaceId && (!read.last || overrideData.revision > read.last.revision)
       ? overrideData
       : read.last;
+  // An answer to an edit does not say whether the home lists decisions.
+  const hasDecisions = read.last?.decisions === true;
+  const showsDecisions = decisionsChosen && hasDecisions;
+  const clearFilters = () => {
+    setQuery("");
+    setProjectFilter("");
+  };
+  const decisions = useDecisionItems({
+    spaceId,
+    active: showsDecisions,
+    projectFilter,
+    query,
+    onClearFilters: clearFilters,
+  });
 
   const toggleOrganize = useCallback(
     (next: boolean) => {
@@ -256,6 +274,8 @@ export function SpaceTopics({
     );
   } else if (!data) {
     items.push(noteItem("topics/loading", <Muted>{gt`Loading…`}</Muted>));
+  } else if (showsDecisions) {
+    items.push(...decisions.items);
   } else if (!organizing && data.topics.length === 0 && data.areas.length === 0) {
     items.push(
       noteItem(
@@ -291,15 +311,7 @@ export function SpaceTopics({
             {hasFilters ? gt`No matching topics.` : gt`No topics in this category yet.`}
           </Muted>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {hasFilters ? (
-              <Action
-                label={gt`Clear filters`}
-                onPress={() => {
-                  setQuery("");
-                  setProjectFilter("");
-                }}
-              />
-            ) : null}
+            {hasFilters ? <Action label={gt`Clear filters`} onPress={clearFilters} /> : null}
             {historyHit ? (
               <Action label={gt`Search history`} onPress={() => setCategory("history")} />
             ) : null}
@@ -496,8 +508,9 @@ export function SpaceTopics({
       <PageList
         items={items}
         refresh={{
-          active: read.data === undefined && !read.error,
+          active: (read.data === undefined && !read.error) || decisions.refreshing,
           onRefresh: () => {
+            if (showsDecisions) decisions.reload();
             setOverrideData(null);
             read.reload();
           },
@@ -509,43 +522,37 @@ export function SpaceTopics({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 6 }}
             >
-              {TOPIC_CATEGORIES.map((cat) => {
-                const selected = cat === category;
-                return (
-                  <Pressable
-                    key={cat}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setCategory(cat)}
-                    style={{
-                      minHeight: 36,
-                      paddingHorizontal: 12,
-                      borderRadius: 18,
-                      justifyContent: "center",
-                      backgroundColor: selected ? colors.accent : colors.surface,
-                      borderWidth: 1,
-                      borderColor: selected ? colors.accent : colors.rim,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: selected ? "#ffffff" : colors.text,
-                        fontSize: 13.5,
-                        fontWeight: selected ? "600" : "500",
-                      }}
-                    >
-                      {categoryLabel(cat)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {TOPIC_CATEGORIES.flatMap((cat) => [
+                <ChoiceChip
+                  key={cat}
+                  label={categoryLabel(cat)}
+                  selected={!showsDecisions && cat === category}
+                  onPress={() => {
+                    setDecisionsChosen(false);
+                    setCategory(cat);
+                  }}
+                />,
+                ...(cat === "current" && hasDecisions
+                  ? [
+                      <ChoiceChip
+                        key="decisions"
+                        label={gt({ context: "what is settled and applies in a Space" })`Decisions`}
+                        selected={showsDecisions}
+                        onPress={() => {
+                          toggleOrganize(false);
+                          setDecisionsChosen(true);
+                        }}
+                      />,
+                    ]
+                  : []),
+              ])}
             </ScrollView>
 
             {!organizing ? (
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder={gt`Search topics…`}
+                placeholder={showsDecisions ? gt`Search decisions…` : gt`Search topics…`}
                 placeholderTextColor={colors.muted}
                 clearButtonMode="while-editing"
                 style={{
@@ -599,7 +606,7 @@ export function SpaceTopics({
               ) : (
                 <View />
               )}
-              {data ? (
+              {data && !showsDecisions ? (
                 <Action
                   label={organizing ? gt`Done` : gt`Organize`}
                   onPress={() => toggleOrganize(!organizing)}

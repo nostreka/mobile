@@ -66,8 +66,9 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
   };
 
   const openDocument = async (href: string) => {
-    const name = documentLink(href, document);
-    if (!name || !spaceId) return false;
+    const target = documentLink(href, document);
+    if (!target || !spaceId) return false;
+    const { name } = target;
     const isProject = !!tet.getSnapshot().catalog?.spaces.find((space) => space.id === spaceId)
       ?.kataProject;
     if (isProject) {
@@ -78,7 +79,7 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
       if (!found) return false;
       const { revisionId } = found;
       leaveSheet?.();
-      navigation.dispatch(StackActions.push("TetDocument", { spaceId, name, revisionId }));
+      navigation.dispatch(StackActions.push("TetDocument", { spaceId, ...target, revisionId }));
       return true;
     }
     const exists = await openSpaceFiles(spaceId)
@@ -87,7 +88,7 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
       .catch(() => false);
     if (!exists) return false;
     leaveSheet?.();
-    navigation.dispatch(StackActions.push("TetDocument", { spaceId, name, revisionId: "" }));
+    navigation.dispatch(StackActions.push("TetDocument", { spaceId, ...target, revisionId: "" }));
     return true;
   };
 

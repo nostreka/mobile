@@ -103,12 +103,14 @@ export function SpacePageScreen({
   spaceId: string;
   initialTab?: SpaceTab;
   initialProjectFilter?: string;
+  initialView?: "decisions";
 }>) {
   return (
     <SpacePage
       spaceId={route.params.spaceId}
       initialTab={route.params.initialTab}
       initialProjectFilter={route.params.initialProjectFilter}
+      initialView={route.params.initialView}
     />
   );
 }
@@ -117,10 +119,12 @@ export function SpacePage({
   spaceId,
   initialTab,
   initialProjectFilter,
+  initialView,
 }: {
   spaceId: string;
   initialTab?: SpaceTab;
   initialProjectFilter?: string;
+  initialView?: "decisions";
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -318,7 +322,11 @@ export function SpacePage({
     // The other Space has other projects.
     setTaskView((view) => ({ ...view, filters: { ...view.filters, project: undefined } }));
     setShowQuiet(false);
-    navigation.setParams({ spaceId: id });
+    navigation.setParams({
+      spaceId: id,
+      initialProjectFilter: undefined,
+      initialView: undefined,
+    });
   };
   const openTasksAt = (view: Partial<TaskView>) => {
     setTaskView({ ...START_VIEW, ...view });
@@ -762,6 +770,7 @@ export function SpacePage({
             spaceId={spaceId}
             spaceName={name ?? spaceId}
             initialProjectFilter={initialProjectFilter}
+            initialView={initialView}
             onOpenFiles={() => setTab("files")}
           />
         )
