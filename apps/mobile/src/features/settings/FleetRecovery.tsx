@@ -337,6 +337,7 @@ export function FleetRecovery({
             setLeak(true);
             go("fresh");
           })}
+          <Detail>{gt`If you find the device, unblock it with your passphrase.`}</Detail>
         </>
       )}
       {step === "lostphrase" && (
