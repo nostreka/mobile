@@ -225,14 +225,16 @@ function FleetMainPage() {
                   ? gt`New device in your Fleet`
                   : gt`Fleet passphrase was changed`
               }
-              footer={
-                ev.kind === "device-added"
-                  ? `${addedName}, ${formatRelativeDay(ev.at, locale, m)}`
-                  : actorName
-                    ? `${actorName}, ${formatRelativeDay(ev.at, locale, m)}`
-                    : formatRelativeDay(ev.at, locale, m)
-              }
             >
+              <View className="px-4 py-3">
+                <AppText className="text-foreground">
+                  {ev.kind === "device-added"
+                    ? `${addedName}, ${formatRelativeDay(ev.at, locale, m)}`
+                    : actorName
+                      ? `${actorName}, ${formatRelativeDay(ev.at, locale, m)}`
+                      : formatRelativeDay(ev.at, locale, m)}
+                </AppText>
+              </View>
               {ev.kind === "device-added" && addedDev && !addedDev.blocked ? (
                 <ListActionRow
                   icon="shield"

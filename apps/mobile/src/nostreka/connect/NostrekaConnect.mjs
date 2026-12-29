@@ -7,7 +7,7 @@
 // The list that Connect calls unchanged comes from nostreka/nostreka@d4bcf50d547383a987d181c5bea4a2b7558d1964.
 // The signed block without Connect follows nostreka/nostreka@55013c6a (openOfflineFleet and forwardBlock). A phone cannot
 // read a copy that it downloads, so the copy stays a candidate until the passphrase opens it.
-// The key a phone holds behind its biometrics and changing the passphrase come from nostreka/nostreka@439b82024c4d84f95796c217b11dd635bfb35cd4.
+// The key a phone holds behind its biometrics and changing the passphrase come from nostreka/nostreka@15307c6d9ee0bdca663870056f641c898fd230f0.
 // Reading the current passphrase kind on an open Fleet comes from nostreka/nostreka@c46d9f8eb214b8fc405de3ecac1f3bce407d63f8.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
