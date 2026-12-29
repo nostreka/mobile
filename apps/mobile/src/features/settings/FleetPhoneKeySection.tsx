@@ -89,6 +89,9 @@ export function FleetPhoneKeySection({
     })();
   }, [offline, announced, refreshStatus]);
 
+  const turnedOn = isFaceId
+    ? gt`Face ID is on for Fleet.`
+    : gt`Fingerprint or face is on for Fleet.`;
   const handleEnableWithPassphrase = async () => {
     if (busy || !enablePassphrase.complete) return;
     setBusy(true);
@@ -99,7 +102,7 @@ export function FleetPhoneKeySection({
       setModal(null);
       setBannerError(null);
       await refreshStatus();
-      onNotice(isFaceId ? gt`Face ID is on for Fleet.` : gt`Fingerprint or face is on for Fleet.`);
+      onNotice(turnedOn);
     } catch (cause) {
       if (errorStatus(cause) === 403) {
         setModalError(
@@ -110,9 +113,8 @@ export function FleetPhoneKeySection({
       } else {
         setModalError(gt`Not confirmed. Try again.`);
       }
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const handleOpenScan = async () => {
@@ -145,9 +147,8 @@ export function FleetPhoneKeySection({
           ? gt`That sign-in expired or belongs to another account. Show a new code on the other device.`
           : gt`Could not add this device. Check your connection and try again.`,
       );
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const closeWithoutKey = async (reason: PhoneKeyUnlock) => {
@@ -170,9 +171,8 @@ export function FleetPhoneKeySection({
       else await closeWithoutKey(result);
     } catch {
       setBannerError(gt`Could not open Fleet. Check your connection and try again.`);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const handleResetResult = async (result: PassphraseResetResult, phrase: string) => {
@@ -221,9 +221,8 @@ export function FleetPhoneKeySection({
           ? gt`Fleet changed on another device. Try again.`
           : gt`Could not change the passphrase. Check your connection and try again.`,
       );
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const handleCheckReset = async (phrase: string) => {
@@ -238,21 +237,17 @@ export function FleetPhoneKeySection({
     } catch {
       // Someone else has set another passphrase meanwhile.
       await closeWithoutKey("passphrase-changed");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const handleDisable = async () => {
     if (busy) return;
     setBusy(true);
     setBannerError(null);
-    try {
-      await session.disablePhoneKey();
-      await refreshStatus();
-    } finally {
-      setBusy(false);
-    }
+    await session.disablePhoneKey().catch(() => setBannerError(gt`Not confirmed. Try again.`));
+    await refreshStatus();
+    setBusy(false);
   };
 
   if (!loaded || (!enabled && !canUseBiometrics)) return null;
