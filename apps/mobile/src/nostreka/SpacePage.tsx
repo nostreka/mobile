@@ -104,6 +104,7 @@ export function SpacePageScreen({
   spaceId: string;
   initialTab?: SpaceTab;
   initialProjectFilter?: string;
+  initialView?: "decisions";
   openReports?: boolean;
 }>) {
   return <SpacePage {...route.params} />;
@@ -113,11 +114,13 @@ export function SpacePage({
   spaceId,
   initialTab,
   initialProjectFilter,
+  initialView,
   openReports,
 }: {
   spaceId: string;
   initialTab?: SpaceTab;
   initialProjectFilter?: string;
+  initialView?: "decisions";
   openReports?: boolean;
 }) {
   const gt = useGT();
@@ -316,7 +319,12 @@ export function SpacePage({
     // The other Space has other projects.
     setTaskView((view) => ({ ...view, filters: { ...view.filters, project: undefined } }));
     setShowQuiet(false);
-    navigation.setParams({ spaceId: id, openReports: false });
+    navigation.setParams({
+      spaceId: id,
+      initialProjectFilter: undefined,
+      initialView: undefined,
+      openReports: false,
+    });
   };
   const openTasksAt = (view: Partial<TaskView>) => {
     setTaskView({ ...START_VIEW, ...view });
@@ -772,6 +780,7 @@ export function SpacePage({
             spaceId={spaceId}
             spaceName={name ?? spaceId}
             initialProjectFilter={initialProjectFilter}
+            initialView={initialView}
             onOpenFiles={() => setTab("files")}
           />
         )

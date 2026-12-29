@@ -13,6 +13,8 @@ import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown, TetTime } from "./TetMessage";
+import { TetDocumentText } from "./TetDocumentText";
+import { isDecisionsFile } from "./spaceDecisions";
 import { readSpaceDocument } from "./spaceFiles";
 import {
   MoreRow,
@@ -25,6 +27,7 @@ import {
   useTaskList,
   type PageItem,
 } from "./SpaceLists";
+import { DecisionOrFile, DocumentDecisions } from "./DocumentDecisions";
 import { DocumentLinksView, SourceLink } from "./DocumentLinks";
 import type { LinkedSource } from "./documentLinks";
 import { TaskPulls } from "./SpaceDelivery";
@@ -58,7 +61,11 @@ type Detail = ProjectTask &
     comments?: ReadonlyArray<{ author: string; body: string; createdAt: string }>;
   };
 /** Without a revision it is the current version. */
-type DocumentRef = { name: string; revisionId?: string; itemId?: string };
+type DocumentRef = {
+  name: string;
+  revisionId?: string | undefined;
+  itemId?: string | undefined;
+};
 type DocumentData =
   | { text: string }
   | { base64: string; mime: string }
@@ -431,9 +438,50 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
 
 export function TetDocumentScreen({
   route,
-}: StaticScreenProps<DocumentRef & { spaceId: string; fromTopics?: boolean }>) {
-  const { spaceId, name, revisionId, itemId, fromTopics } = route.params;
+}: StaticScreenProps<DocumentRef & { spaceId: string; anchor?: string; fromTopics?: boolean }>) {
+  const { spaceId, name, revisionId, itemId, anchor, fromTopics } = route.params;
   const navigation = useNavigation();
+  const colors = useLandscapeColors();
+  const gt = useGT();
+  const file = (
+    <DocumentFile spaceId={spaceId} name={name} revisionId={revisionId} itemId={itemId} />
+  );
+  return (
+    <TetPage title={name}>
+      {fromTopics ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Back to topics`}
+          onPress={() => navigation.goBack()}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            alignSelf: "flex-start",
+            gap: 4,
+            minHeight: 44,
+          }}
+        >
+          <SymbolView name="chevron.left" size={13} tintColor={colors.accent} />
+          <Text style={{ color: colors.accent, fontWeight: "600" }}>{gt`Topics`}</Text>
+        </Pressable>
+      ) : null}
+      {!isDecisionsFile(name) ? (
+        <>
+          <DocumentDecisions spaceId={spaceId} name={name} itemId={itemId} />
+          {file}
+        </>
+      ) : anchor ? (
+        <DecisionOrFile spaceId={spaceId} slug={anchor}>
+          {file}
+        </DecisionOrFile>
+      ) : (
+        file
+      )}
+    </TetPage>
+  );
+}
+
+function DocumentFile({ spaceId, name, revisionId, itemId }: DocumentRef & { spaceId: string }) {
   const colors = useLandscapeColors();
   const gt = useGT();
   const project = useSyncExternalStore(
@@ -455,29 +503,12 @@ export function TetDocumentScreen({
   );
   const { data, status } = useTetRead(read);
   return (
-    <TetPage title={name}>
-      {fromTopics ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Back to topics`}
-          onPress={() => navigation.goBack()}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            alignSelf: "flex-start",
-            gap: 4,
-            minHeight: 44,
-          }}
-        >
-          <SymbolView name="chevron.left" size={13} tintColor={colors.accent} />
-          <Text style={{ color: colors.accent, fontWeight: "600" }}>{gt`Topics`}</Text>
-        </Pressable>
-      ) : null}
+    <>
       {status}
       {data &&
         ("text" in data && name.toLowerCase().endsWith(".md") ? (
           data.text ? (
-            <TetMarkdown text={data.text} spaceId={spaceId} document={name} />
+            <TetDocumentText text={data.text} spaceId={spaceId} document={name} />
           ) : (
             <Text style={{ color: colors.muted }}>{gt`Empty file`}</Text>
           )
@@ -498,7 +529,7 @@ export function TetDocumentScreen({
           />
         ))}
       {data ? <DocumentLinksView spaceId={spaceId} name={name} itemId={itemId} /> : null}
-    </TetPage>
+    </>
   );
 }
 
