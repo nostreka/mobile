@@ -2135,6 +2135,7 @@ export class NostrekaConnectSession {
     const openViaConnect = (
       liveControl: ConnectControlLike,
       connectSignal?: AbortSignal,
+      targetRoute: ConnectRouteRecord = route,
     ): Promise<ConnectChannelLike> =>
       new Promise((resolve, reject) => {
         if (connectSignal?.aborted) {
@@ -2153,17 +2154,17 @@ export class NostrekaConnectSession {
 
         try {
           let lifecycleSettled = false;
-          channel = this.#connectRoute(route, {
+          channel = this.#connectRoute(targetRoute, {
             control: liveControl,
             Peer: this.#resolvePeer(),
             background: true,
             onDirectAddresses: (addresses) => {
-              if (epoch === this.#epoch) this.#recordLearnedAddresses(route.host, addresses);
+              if (epoch === this.#epoch) this.#recordLearnedAddresses(targetRoute.host, addresses);
             },
             onpath: (path) => {
               if (connectSignal?.aborted) return;
               if (path === "direct" || path === "lan" || path === "tailnet") this.#sendBlocks();
-              this.#setHostPath(route, epoch, path);
+              this.#setHostPath(targetRoute, epoch, path);
             },
             onopen: (opened) => {
               lifecycleSettled = true;
@@ -2171,10 +2172,10 @@ export class NostrekaConnectSession {
                 opened.close();
                 return;
               }
-              this.#trackChannelOpen(opened, route.host);
+              this.#trackChannelOpen(opened, targetRoute.host);
               if (epoch === this.#epoch) {
-                this.#routeChannels.set(route.id, opened);
-                void this.#probeUpgrade(route);
+                this.#routeChannels.set(targetRoute.id, opened);
+                void this.#probeUpgrade(targetRoute);
               }
               settled = true;
               connectSignal?.removeEventListener("abort", onAbort);
@@ -2183,20 +2184,23 @@ export class NostrekaConnectSession {
             onclose: (code, reason, retryAt) => {
               lifecycleSettled = true;
               this.#trackChannelClose(channel);
-              const ownsRoute = this.#routeChannels.get(route.id) === channel;
+              const ownsRoute = this.#routeChannels.get(targetRoute.id) === channel;
               if (ownsRoute) {
-                this.#routeChannels.delete(route.id);
+                this.#routeChannels.delete(targetRoute.id);
                 if (
                   epoch === this.#epoch &&
                   (this.#control === null ||
                     this.#control.waiting ||
-                    this.#activeRoutes.get(route.id)?.mode === "offline")
+                    this.#activeRoutes.get(targetRoute.id)?.mode === "offline")
                 )
                   this.#rebuildSnapshotFromActiveRoutes();
               }
-              if (!connectSignal?.aborted && (ownsRoute || !this.#routeChannels.has(route.id))) {
+              if (
+                !connectSignal?.aborted &&
+                (ownsRoute || !this.#routeChannels.has(targetRoute.id))
+              ) {
                 this.#setHostPath(
-                  route,
+                  targetRoute,
                   epoch,
                   null,
                   reason === "relay_limited" ? { until: retryAt || null } : undefined,
@@ -2208,13 +2212,13 @@ export class NostrekaConnectSession {
                 reject(new Error(reason ?? `Connect channel closed (${String(code ?? 4000)}).`));
               }
               if (epoch === this.#epoch && isExplicitRevocationClose(code, reason)) {
-                this.#handleRouteRevoked(route);
+                this.#handleRouteRevoked(targetRoute);
               }
             },
           });
           if (!lifecycleSettled) {
             this.#openingChannels.add(channel);
-            this.#channelHosts.set(channel, route.host);
+            this.#channelHosts.set(channel, targetRoute.host);
             if (this.#backgrounded) {
               this.#pausedDirectChannels.add(channel);
               channel.relayOnly?.(true);
@@ -2363,7 +2367,7 @@ export class NostrekaConnectSession {
       const latest = this.#activeRoutes.get(route.id) ?? route;
       const liveControl = this.#control;
       if (liveControl !== null && liveControl.active && latest.mode === "control") {
-        return openViaConnect(liveControl, signal);
+        return openViaConnect(liveControl, signal, latest);
       }
       throw new Error("Offline.");
     })();
