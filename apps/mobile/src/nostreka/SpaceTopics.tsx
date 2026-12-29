@@ -241,13 +241,18 @@ export function SpaceTopics({
   const hasFilters = !organizing && (activeQuery.trim().length > 0 || activeProject.length > 0);
   const selectedProjectLabel =
     activeProject === ""
-      ? gt`All projects`
+      ? gt({ context: "projects in a Space" })`All projects`
       : activeProject === SPACE_ONLY_FILTER
         ? gt`Space only`
-        : (projects.find((project) => project.id === activeProject)?.name ?? gt`All projects`);
+        : (projects.find((project) => project.id === activeProject)?.name ??
+          gt({ context: "projects in a Space" })`All projects`);
 
   const projectMenuItems: AppBarMenuItem[] = [
-    { id: "all", title: gt`All projects`, onPress: () => setProjectFilter("") },
+    {
+      id: "all",
+      title: gt({ context: "projects in a Space" })`All projects`,
+      onPress: () => setProjectFilter(""),
+    },
     { id: "space", title: gt`Space only`, onPress: () => setProjectFilter(SPACE_ONLY_FILTER) },
     ...projects.map((project) => ({
       id: project.id,
