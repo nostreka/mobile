@@ -51,7 +51,7 @@ type Detail = ProjectTask &
     proposal?: Proposal;
     comments?: ReadonlyArray<{ author: string; body: string; createdAt: string }>;
   };
-type DocumentRef = { name: string; revisionId: string };
+type DocumentRef = { name: string; revisionId?: string };
 type DocumentData =
   | { text: string }
   | { base64: string; mime: string }
@@ -327,6 +327,26 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
         />
       ),
     })),
+    ...(holder
+      ? [
+          {
+            key: "topics",
+            kind: "more",
+            render: () => (
+              <MoreRow
+                label={gt`Project topics`}
+                onPress={() =>
+                  navigation.navigate("Space", {
+                    spaceId: holder.id,
+                    initialTab: "topics",
+                    initialProjectFilter: spaceId,
+                  })
+                }
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: "files",
       kind: "more",
@@ -390,8 +410,11 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   );
 }
 
-export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { spaceId: string }>) {
-  const { spaceId, name, revisionId } = route.params;
+export function TetDocumentScreen({
+  route,
+}: StaticScreenProps<DocumentRef & { spaceId: string; fromTopics?: boolean }>) {
+  const { spaceId, name, revisionId, fromTopics } = route.params;
+  const navigation = useNavigation();
   const colors = useLandscapeColors();
   const gt = useGT();
   const project = useSyncExternalStore(
@@ -408,6 +431,23 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
   const { data, status } = useTetRead(read);
   return (
     <TetPage title={name}>
+      {fromTopics ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Back to topics`}
+          onPress={() => navigation.goBack()}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            alignSelf: "flex-start",
+            gap: 4,
+            minHeight: 44,
+          }}
+        >
+          <SymbolView name="chevron.left" size={13} tintColor={colors.accent} />
+          <Text style={{ color: colors.accent, fontWeight: "600" }}>{gt`Topics`}</Text>
+        </Pressable>
+      ) : null}
       {status}
       {data &&
         ("text" in data && name.toLowerCase().endsWith(".md") ? (
