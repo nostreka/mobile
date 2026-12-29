@@ -131,6 +131,9 @@ it("rereads after a stale delete and only hides reports when the read is denied 
   const older = createReports("b", true, () => Promise.reject(404), status);
   await older.refresh();
   expect(older.snapshot().hidden).toBe(true);
+  const pre801 = createReports("c", true, () => Promise.reject(400), status);
+  await pre801.refresh();
+  expect(pre801.snapshot().hidden).toBe(true);
 });
 
 it("drops private titles, counts and late replies on access loss or a Space switch", async () => {

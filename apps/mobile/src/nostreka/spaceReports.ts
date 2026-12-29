@@ -148,7 +148,9 @@ export function createReports(
       if (controller.signal.aborted) return;
       const status = statusOf(error);
       update(
-        status === 403 || status === 404 ? { ...empty, hidden: true } : { ...state, failed: true },
+        status === 400 || status === 403 || status === 404
+          ? { ...empty, hidden: true }
+          : { ...state, failed: true },
       );
     }
   };
