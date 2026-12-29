@@ -1563,7 +1563,9 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
           ],
         };
         const removed = Promise.withResolvers<void>();
-        const unsubscribe = session.subscribe((snapshot) => {
+        // React calls subscribe without the session as its receiver in useSyncExternalStore.
+        const { subscribe } = session;
+        const unsubscribe = subscribe((snapshot) => {
           if (!snapshot.tetGrant && !snapshot.authorizedHosts.length) removed.resolve();
         });
         controlOptions?.onchange?.({} as ConnectControlLike);

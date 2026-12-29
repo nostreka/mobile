@@ -588,12 +588,12 @@ export class NostrekaConnectSession {
     return this.#registrations;
   }
 
-  subscribe(listener: (snapshot: ConnectSessionSnapshot) => void): () => void {
+  readonly subscribe = (listener: (snapshot: ConnectSessionSnapshot) => void): (() => void) => {
     this.#listeners.add(listener);
     return () => {
       this.#listeners.delete(listener);
     };
-  }
+  };
 
   initialize(signal?: AbortSignal): Promise<InitializeResult> {
     return (this.#initialization ??= this.#initialize(signal).catch((error) => {
