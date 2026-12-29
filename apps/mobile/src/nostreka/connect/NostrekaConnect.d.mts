@@ -91,7 +91,44 @@ export interface ConnectDeviceEntry {
   readonly sidebar?: boolean;
   readonly approvedBy?: string;
   readonly services?: ReadonlyArray<string>;
+  readonly phoneKey?: "face-id" | "biometric";
 }
+
+export interface FleetSecurityEvent {
+  readonly id: number;
+  readonly kind: "device-added" | "passphrase-changed";
+  readonly deviceId?: string | null;
+  readonly actorId?: string | null;
+  readonly at: number;
+}
+
+export interface PhoneAddRequest {
+  readonly id: string;
+  readonly kind: "web" | "browser";
+  readonly name: string;
+  readonly origin: string;
+  readonly nonce: string;
+}
+
+export interface ExportedPhoneKey {
+  readonly owner: string;
+  readonly recipient: string;
+  readonly context: string;
+  readonly salt: string;
+  readonly key: string;
+  readonly ownerKey: string;
+}
+
+export interface PassphraseChange {
+  readonly before: string;
+  readonly after: string;
+  readonly previous: string;
+}
+
+/** After a lost answer nobody knows which passphrase Connect holds until it is asked again. */
+export type PassphraseChangeResult = "changed" | "unchanged" | "unsure";
+
+export function parsePhoneAddRequest(text: string): PhoneAddRequest | null;
 
 export interface ConnectStatusResponse {
   readonly sessionManage?: 1;
@@ -115,6 +152,7 @@ export interface ConnectStatusResponse {
   readonly sidebar?: boolean;
   readonly devices?: ReadonlyArray<ConnectDeviceEntry>;
   readonly routes?: ReadonlyArray<Record<string, unknown>>;
+  readonly fleetEvents?: ReadonlyArray<FleetSecurityEvent>;
 }
 
 export interface FleetDeviceMeta {
@@ -303,6 +341,33 @@ export class Connect {
   ): Promise<void>;
   phraseKind(signal?: AbortSignal): Promise<FleetPhraseKind>;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  exportPhoneKey(passphrase: string, signal?: AbortSignal): Promise<ExportedPhoneKey>;
+  unlockFleetWithPhoneKey(phoneKey: ExportedPhoneKey, signal?: AbortSignal): Promise<void>;
+  setPhoneKeyStatus(
+    input:
+      | {
+          readonly enabled: true;
+          readonly biometry: "face-id" | "biometric";
+          readonly salt: string;
+        }
+      | { readonly enabled: false },
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+  approveScannedDevice(
+    request: PhoneAddRequest,
+    signal?: AbortSignal,
+  ): Promise<{ readonly id: string; readonly name: string; readonly kind: "web" | "browser" }>;
+  changeFleetPassphrase(
+    next: string,
+    repeated: string,
+    kind: FleetPhraseKind,
+    signal?: AbortSignal,
+    options?: { readonly pending?: (change: PassphraseChange, key: ExportedPhoneKey) => void },
+  ): Promise<PassphraseChangeResult>;
+  checkFleetPassphraseChange(
+    change: PassphraseChange,
+    signal?: AbortSignal,
+  ): Promise<PassphraseChangeResult>;
   allowFleet(options: {
     readonly recipient: string;
     readonly sidebar?: boolean;

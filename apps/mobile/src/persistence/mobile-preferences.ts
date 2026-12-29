@@ -165,6 +165,9 @@ export interface Preferences {
   /** Unset means on: connection traces are sent unless the user turns them off. */
   readonly connectionTracesEnabled?: boolean;
   readonly connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
+  /** The Connect device that was asked whether to hold the Fleet key. Pairing again asks again. */
+  readonly fleetPhoneKeyAskedFor?: string;
+  readonly dismissedFleetEvents?: ReadonlyArray<number>;
   readonly collapsedProjectGroups?: readonly string[];
   readonly dismissedDatabaseStorageNotices?: readonly string[];
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
@@ -298,6 +301,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     crashReportsEnabled?: boolean;
     connectionTracesEnabled?: boolean;
     connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
+    fleetPhoneKeyAskedFor?: string;
+    dismissedFleetEvents?: ReadonlyArray<number>;
     collapsedProjectGroups?: readonly string[];
     dismissedDatabaseStorageNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
@@ -440,6 +445,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.connectOnboardingOptOutAccounts = parsed.connectOnboardingOptOutAccounts.filter(
       (account): account is string => typeof account === "string",
     );
+  }
+  if (typeof parsed.fleetPhoneKeyAskedFor === "string") {
+    preferences.fleetPhoneKeyAskedFor = parsed.fleetPhoneKeyAskedFor;
+  }
+  if (Array.isArray(parsed.dismissedFleetEvents)) {
+    preferences.dismissedFleetEvents = parsed.dismissedFleetEvents.filter(Number.isSafeInteger);
   }
   if (Array.isArray(parsed.collapsedProjectGroups)) {
     preferences.collapsedProjectGroups = parsed.collapsedProjectGroups.filter(

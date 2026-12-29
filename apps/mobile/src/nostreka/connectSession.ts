@@ -21,6 +21,17 @@ import type {
   ControlWebSocketConstructor,
 } from "./connect/control.d.mts";
 import { Connect, phraseKind } from "./connect/NostrekaConnect.mjs";
+import {
+  canUseStrongBiometrics,
+  clearPhoneKey,
+  currentPhoneBiometry,
+  loadPhoneKeyMetadata,
+  readPhoneKey,
+  savePhoneKey,
+  type PhoneKeyBiometry,
+  type PhoneKeyReadResult,
+  type StoredPhoneKey,
+} from "./fleetPhoneKey";
 import type {
   AddFleetHostInput,
   ConnectCredentials,
@@ -37,6 +48,9 @@ import type {
   FleetViewResult,
   MobileHostPin,
   OfflineFleet,
+  PassphraseChange,
+  PassphraseChangeResult,
+  PhoneAddRequest,
   SaveBrowserAccessInput,
   SaveFleetRolesInput,
 } from "./connect/NostrekaConnect.d.mts";
@@ -162,6 +176,16 @@ export interface InstallSentinelStore {
   write(): Promise<void>;
 }
 
+export interface PhoneKeyStatus {
+  readonly enabled: boolean;
+  readonly canUseBiometrics: boolean;
+  readonly biometry: PhoneKeyBiometry;
+}
+
+export type PhoneKeyUnlock = PhoneKeyReadResult["status"] | "passphrase-changed";
+/** `changed-key-off` means that the passphrase is new but this phone could not keep its key. */
+export type PassphraseResetResult = PassphraseChangeResult | "changed-key-off";
+
 export interface ConnectClientLike {
   readonly origin: string;
   readonly id: string;
@@ -175,6 +199,12 @@ export interface ConnectClientLike {
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  readonly exportPhoneKey?: Connect["exportPhoneKey"];
+  readonly unlockFleetWithPhoneKey?: Connect["unlockFleetWithPhoneKey"];
+  readonly setPhoneKeyStatus?: Connect["setPhoneKeyStatus"];
+  readonly approveScannedDevice?: Connect["approveScannedDevice"];
+  readonly changeFleetPassphrase?: Connect["changeFleetPassphrase"];
+  readonly checkFleetPassphraseChange?: Connect["checkFleetPassphraseChange"];
   readonly phraseKind?: Connect["phraseKind"];
   readonly authorized: boolean;
   readonly canManageFleet?: boolean;
@@ -441,6 +471,8 @@ export class NostrekaConnectSession {
   #initialization: Promise<InitializeResult> | undefined;
   #profileWrites = Promise.resolve();
   #pendingClient: ConnectClientLike | null = null;
+  #passphraseReset: { readonly change: PassphraseChange; readonly key: StoredPhoneKey } | null =
+    null;
   #approval: {
     profile: PersistedMobileProfileRecord["profile"];
     status: ConnectStatusResponse;
@@ -749,6 +781,145 @@ export class NostrekaConnectSession {
     return result;
   }
 
+  /** Keeps the owner's key behind this phone's biometrics. The passphrase itself is never kept. */
+  async enablePhoneKey(
+    passphrase: string,
+    authenticationPrompt: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const client = this.#activeClient;
+    if (!client?.exportPhoneKey) throw new Error("Connect is not signed in.");
+    const key = await client.exportPhoneKey(passphrase, signal);
+    signal?.throwIfAborted();
+    await savePhoneKey(key, authenticationPrompt);
+    await this.syncPhoneKey(signal).catch(() => {});
+  }
+
+  async disablePhoneKey(signal?: AbortSignal): Promise<void> {
+    await clearPhoneKey();
+    await this.syncPhoneKey(signal).catch(() => {});
+  }
+
+  async getPhoneKeyStatus(): Promise<PhoneKeyStatus> {
+    const [canUseBiometrics, meta, biometry] = await Promise.all([
+      canUseStrongBiometrics(),
+      loadPhoneKeyMetadata(),
+      currentPhoneBiometry(),
+    ]);
+    return {
+      enabled: meta !== null && meta.recipient === this.getSelfDeviceId(),
+      canUseBiometrics,
+      biometry,
+    };
+  }
+
+  /**
+   * Tells Connect whether this phone holds the key, which an earlier attempt may have failed to do.
+   * Connect refuses a key that the current passphrase has replaced.
+   */
+  async syncPhoneKey(signal?: AbortSignal): Promise<"ok" | "passphrase-changed"> {
+    const client = this.#activeClient;
+    if (!client?.setPhoneKeyStatus) return "ok";
+    const meta = await loadPhoneKeyMetadata();
+    if (meta?.recipient !== client.id) {
+      await client.setPhoneKeyStatus({ enabled: false }, signal);
+      return "ok";
+    }
+    try {
+      const { biometry, salt } = meta;
+      await client.setPhoneKeyStatus({ enabled: true, biometry, salt }, signal);
+      return "ok";
+    } catch (error) {
+      if ((error as { readonly status?: unknown }).status !== 409) throw error;
+      await clearPhoneKey();
+      return "passphrase-changed";
+    }
+  }
+
+  async #unlockWithPhoneKey(
+    authenticationPrompt: string,
+    signal?: AbortSignal,
+  ): Promise<PhoneKeyUnlock> {
+    const client = this.#activeClient;
+    if (!client?.unlockFleetWithPhoneKey) return "not-enabled";
+    const read = await readPhoneKey(authenticationPrompt);
+    if (read.status !== "ok") {
+      if (read.status === "biometric-changed") await this.syncPhoneKey(signal).catch(() => {});
+      return read.status;
+    }
+    try {
+      await client.unlockFleetWithPhoneKey(read.key, signal);
+      return "ok";
+    } catch (error) {
+      if (isBlockedDeviceError(error)) {
+        await this.#handleExplicitRevocation(msg("This device was blocked."));
+      }
+      if ((error as { readonly code?: unknown }).code !== "passphrase-changed") throw error;
+      await clearPhoneKey();
+      return "passphrase-changed";
+    }
+  }
+
+  async approveScannedDevice(
+    request: PhoneAddRequest,
+    authenticationPrompt: string,
+    signal?: AbortSignal,
+  ): Promise<PhoneKeyUnlock> {
+    const unlocked = await this.#unlockWithPhoneKey(authenticationPrompt, signal);
+    if (unlocked === "ok") await this.#activeClient?.approveScannedDevice?.(request, signal);
+    return unlocked;
+  }
+
+  openPassphraseReset(authenticationPrompt: string, signal?: AbortSignal): Promise<PhoneKeyUnlock> {
+    return this.#unlockWithPhoneKey(authenticationPrompt, signal);
+  }
+
+  async resetPassphrase(
+    next: string,
+    repeated: string,
+    authenticationPrompt: string,
+    signal?: AbortSignal,
+  ): Promise<PassphraseResetResult> {
+    const client = this.#activeClient;
+    if (!client?.changeFleetPassphrase) throw new Error("Connect is not signed in.");
+    this.#passphraseReset = null;
+    const result = await client.changeFleetPassphrase(next, repeated, "words", signal, {
+      pending: (change, key) => {
+        this.#passphraseReset = { change, key };
+      },
+    });
+    return this.#finishPassphraseReset(result, authenticationPrompt);
+  }
+
+  /** Asks Connect which passphrase it holds after an answer got lost. */
+  async checkPassphraseReset(
+    authenticationPrompt: string,
+    signal?: AbortSignal,
+  ): Promise<PassphraseResetResult> {
+    const client = this.#activeClient;
+    const reset = this.#passphraseReset;
+    if (!client?.checkFleetPassphraseChange || !reset) throw new Error("No change to check.");
+    const result = await client.checkFleetPassphraseChange(reset.change, signal);
+    return this.#finishPassphraseReset(result, authenticationPrompt);
+  }
+
+  async #finishPassphraseReset(
+    result: PassphraseChangeResult,
+    authenticationPrompt: string,
+  ): Promise<PassphraseResetResult> {
+    const reset = this.#passphraseReset;
+    if (result === "unsure") return result;
+    this.#passphraseReset = null;
+    if (result !== "changed" || !reset) return result;
+    // The old key no longer opens anything. Without the new one the passphrase has still changed.
+    const kept = await savePhoneKey(reset.key, authenticationPrompt, { verify: false }).then(
+      () => true,
+      () => false,
+    );
+    await this.syncPhoneKey().catch(() => {});
+    return kept ? "changed" : "changed-key-off";
+  }
+
   async approveMobileProfile(signal?: AbortSignal): Promise<ConnectSessionSnapshot> {
     const client = this.#pendingClient;
     if (client === null) {
@@ -963,11 +1134,16 @@ export class NostrekaConnectSession {
     const client = this.#activeClient ?? this.#pendingClient;
     const credentials = this.#activeProfile?.credentials;
     this.#pendingClient = null;
+    this.#passphraseReset = null;
     this.#approval = null;
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
-    const cleanup = Promise.all([this.#writeProfile(null), this.#push?.clear(credentials)]);
+    const cleanup = Promise.all([
+      this.#writeProfile(null),
+      this.#push?.clear(credentials),
+      clearPhoneKey().catch(() => {}),
+    ]);
     this.#setSnapshot({
       phase: "signed-out",
       signIn: null,
@@ -1906,11 +2082,16 @@ export class NostrekaConnectSession {
     this.#clearReconnectTimer();
     this.#generation++;
     this.#pendingClient = null;
+    this.#passphraseReset = null;
     this.#approval = null;
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
-    const cleanup = Promise.all([this.#writeProfile(null), this.#push?.clear(credentials)]);
+    const cleanup = Promise.all([
+      this.#writeProfile(null),
+      this.#push?.clear(credentials),
+      clearPhoneKey().catch(() => {}),
+    ]);
     this.#setSnapshot({
       phase: "revoked",
       signIn: null,
