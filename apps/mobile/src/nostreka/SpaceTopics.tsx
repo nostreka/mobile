@@ -73,7 +73,10 @@ export function SpaceTopics({
     [spaceId],
   );
   const read = useTetRead(loadTopics, true, spaceId);
-  const data = overrideData?.spaceId === spaceId ? overrideData : read.last;
+  const data =
+    overrideData?.spaceId === spaceId && (!read.last || overrideData.revision > read.last.revision)
+      ? overrideData
+      : read.last;
 
   const toggleOrganize = useCallback(
     (next: boolean) => {
@@ -492,7 +495,13 @@ export function SpaceTopics({
     <View style={{ flex: 1 }}>
       <PageList
         items={items}
-        refresh={{ active: read.data === undefined && !read.error, onRefresh: () => read.reload() }}
+        refresh={{
+          active: read.data === undefined && !read.error,
+          onRefresh: () => {
+            setOverrideData(null);
+            read.reload();
+          },
+        }}
         header={
           <View style={{ paddingHorizontal: 16, gap: 10, paddingBottom: 8 }}>
             <ScrollView
@@ -957,7 +966,7 @@ function AssignDocumentSheet({
   const presetArea = presetAreaId ? areas.find((a) => a.id === presetAreaId) : undefined;
   const [docSearch, setDocSearch] = useState("");
   const [selectedDoc, setSelectedDoc] = useState<SpaceTopicDocument | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [cat, setCat] = useState<TopicCategory>(presetArea?.category ?? defaultCategory);
   const [areaId, setAreaId] = useState(presetAreaId ?? "");
@@ -986,7 +995,7 @@ function AssignDocumentSheet({
       )
     : docs;
 
-  const effectiveTitle = title || (chosen ? chosen.name.replace(/\.[^.]+$/, "") : "");
+  const effectiveTitle = title ?? (chosen ? chosen.name.replace(/\.[^.]+$/, "") : "");
 
   const submit = async () => {
     if (!chosen || !effectiveTitle.trim() || saving) return;
@@ -1048,7 +1057,6 @@ function AssignDocumentSheet({
                   key={`${doc.spaceId}/${doc.path}`}
                   onPress={() => {
                     setSelectedDoc(doc);
-                    if (!title) setTitle(doc.name.replace(/\.[^.]+$/, ""));
                   }}
                   style={{
                     minHeight: 44,
