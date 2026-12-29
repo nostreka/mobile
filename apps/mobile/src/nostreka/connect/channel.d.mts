@@ -1,6 +1,8 @@
+import type { DirectAddress, DirectAddressKind, DirectTcpTransport } from "./direct-tcp.d.mts";
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
+  ConnectChannelPath,
   ConnectRouteRecord,
 } from "./transport.d.mts";
 
@@ -9,6 +11,7 @@ export interface EncryptedChannelLink {
   readonly nonce: string;
   readonly route: string;
   readonly operator?: boolean;
+  readonly tcpOnly?: boolean;
   alive(): boolean;
   /** Whether this channel works without Connect. */
   independent?(): boolean;
@@ -21,7 +24,7 @@ export interface EncryptedChannelLink {
   live?: () => boolean;
   opened?: () => boolean;
   unanswered?: () => boolean;
-  /** Whether confirmed keys and WebRTC carry this channel. */
+  /** Whether confirmed keys and a direct path carry this channel. */
   direct?: () => boolean;
   receive?: (packet: Uint8Array) => void;
   connected?: (nonce: string) => void;
@@ -35,4 +38,22 @@ export function encryptedChannel(
   route: ConnectRouteRecord,
   link: EncryptedChannelLink,
   options: ConnectChannelOpenOptions,
+): ConnectChannelLike;
+
+export interface DirectTcpChannelOptions {
+  readonly encrypt: CryptoKey;
+  readonly decrypt: CryptoKey;
+  readonly attachToken: string;
+  readonly peerHello?: Record<string, unknown>;
+  readonly transport: DirectTcpTransport;
+  readonly kind?: DirectAddressKind;
+  readonly onopen?: (channel: ConnectChannelLike) => void | Promise<void>;
+  readonly onclose?: (code?: number, reason?: string, retryAt?: number) => void;
+  readonly onpath?: (path: ConnectChannelPath) => void;
+  readonly onDirectAddresses?: (addresses: ReadonlyArray<DirectAddress>) => void;
+}
+
+export function directTcpChannel(
+  route: ConnectRouteRecord,
+  options: DirectTcpChannelOptions,
 ): ConnectChannelLike;

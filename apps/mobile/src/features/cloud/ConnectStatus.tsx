@@ -2,7 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import * as WebBrowser from "expo-web-browser";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { NOSTREKA_CONNECT } from "../../components/brandAssets";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -23,7 +23,8 @@ export function ConnectStatus() {
   const m = useMessages();
   const locale = useFormattingLocale();
   const retryEnvironment = useRetryEnvironment();
-  const { phase, authorizedHosts, tetGrant, lastError, idle } = useConnectSession();
+  const { phase, authorizedHosts, tetGrant, lastError, idle, localNetworkDenied } =
+    useConnectSession();
   const now = useNowMinuteMs(authorizedHosts.some((host) => host.relayLimit?.until != null));
   const [busy, setBusy] = useState(false);
   const paired = phase === "connected" || phase === "offline" || phase === "connecting";
@@ -56,11 +57,15 @@ export function ConnectStatus() {
       const time = relayLimitEnd(relayLimit, now, locale);
       return time === null ? gt`Relay limit reached` : gt`Relay limit reached until ${{ time }}`;
     }
-    return path === "direct"
-      ? gt({ context: "connection route to a computer" })`Direct`
-      : path === "relay"
-        ? gt({ context: "connection route to a computer" })`Relay`
-        : gt`Online`;
+    return path === "lan"
+      ? gt({ context: "connection route to a computer" })`LAN`
+      : path === "tailnet"
+        ? gt({ context: "connection route to a computer" })`Tailnet`
+        : path === "direct"
+          ? gt({ context: "connection route to a computer" })`Direct`
+          : path === "relay"
+            ? gt({ context: "connection route to a computer" })`Relay`
+            : gt`Online`;
   };
   const retry = (host: AuthorizedConnectHost) =>
     void run(async () => {
@@ -98,8 +103,24 @@ export function ConnectStatus() {
       </View>
       {phase === "offline" ? (
         <Text className="text-sm text-foreground-muted">
-          {gt`Can’t reach Connect. We’ll keep trying.`}
+          {authorizedHosts.some((host) => host.online) || tetGrant?.online
+            ? gt`Can’t reach Connect. Direct connections continue while we keep trying.`
+            : gt`Can’t reach Connect. We’ll keep trying.`}
         </Text>
+      ) : null}
+      {localNetworkDenied ? (
+        <View className="gap-2 rounded-2xl bg-surface-muted p-3">
+          <Text className="text-sm text-foreground-muted">
+            {gt`Local network access is turned off for Nostreka AI, so this phone can’t reach computers directly over LAN. Turn on Local Network in iOS Settings to connect without Connect.`}
+          </Text>
+          <View className="flex-row">
+            <Button
+              size="compact"
+              label={gt`Open Settings`}
+              onPress={() => void Linking.openSettings().catch(() => {})}
+            />
+          </View>
+        </View>
       ) : null}
       {phase === "revoked" && lastError ? (
         <Text className="text-sm text-foreground-muted">{m(lastError)}</Text>

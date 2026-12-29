@@ -66,6 +66,8 @@ export interface SpaceTopicsResponse {
   readonly topics: readonly SpaceTopicEntry[];
   readonly documents?: readonly SpaceTopicDocument[];
   readonly documentsPartial?: boolean;
+  /** Whether the home can list decisions. An older home does not say. */
+  readonly decisions?: boolean;
   readonly areaId?: string;
   readonly topicId?: string;
   readonly removed?: SpaceTopicEntry;

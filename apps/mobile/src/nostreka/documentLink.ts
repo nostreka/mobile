@@ -1,10 +1,25 @@
+export interface DocumentTarget {
+  readonly name: string;
+  /** The heading or decision after `#`. */
+  readonly anchor?: string;
+}
+
+function decodeAnchor(anchor: string): string {
+  try {
+    return decodeURIComponent(anchor);
+  } catch {
+    return anchor;
+  }
+}
+
 /**
  * The Space document a relative link names, or null when it leaves the Space's folder or is not a
  * relative link. Follows `documentLink` in nostreka/nostreka's client/view/space-path.js.
  */
-export function documentLink(href: string, from = ""): string | null {
+export function documentLink(href: string, from = ""): DocumentTarget | null {
   const parts = from.split("/").slice(0, -1);
-  const path = href.split(/[?#]/)[0]!;
+  const [address = "", ...hash] = href.split("#");
+  const path = address.split("?")[0]!;
   try {
     for (const raw of path.split("/")) {
       const name = decodeURIComponent(raw);
@@ -17,5 +32,7 @@ export function documentLink(href: string, from = ""): string | null {
   } catch {
     return null;
   }
-  return /(?:^|\/)\.{1,2}$/.test(path) || !parts.length ? null : parts.join("/");
+  if (/(?:^|\/)\.{1,2}$/.test(path) || !parts.length) return null;
+  const anchor = decodeAnchor(hash.join("#"));
+  return { name: parts.join("/"), ...(anchor ? { anchor } : {}) };
 }

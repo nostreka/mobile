@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Vendored from nostreka/nostreka@acd51902bd81b6308bf7a04a8c32a60e5f21f65e (shared/channel.mjs).
-// Channels that outlive Connect come from nostreka/nostreka@46740ecd4811e23481ad5a7894e43a3c6261e290.
-// blockDevice and the ownerBlock greeting follow nostreka/nostreka#z31d.
-// Mobile adaptation: time the app slept through does not count as a stalled peer.
+// Vendored from nostreka/nostreka@55397e74 (shared/channel.mjs).
 import { count, directPath, encode, decode } from "./transport.mjs";
 
 const utf8 = new TextEncoder();
@@ -20,10 +17,15 @@ const imageWindow = 64;
 const empty = new Uint8Array();
 const disconnected = () => new Error("Disconnected.");
 
+const PATH_RANK = { lan: 4, tailnet: 3, direct: 2, relay: 1 };
+const isDirectPath = (p) => p === "lan" || p === "tailnet" || p === "direct";
+const isTcpPath = (p) => p === "lan" || p === "tailnet";
+
 async function keys(route, link, peerNonce) {
   if (!/^[\w-]{43}$/.test(peerNonce) || peerNonce === link.nonce) throw disconnected();
   const material = await crypto.subtle.importKey("raw", decode(route.secret), "HKDF", false, [
     "deriveKey",
+    "deriveBits",
   ]);
   const nonces = route.side === "host" ? [link.nonce, peerNonce] : [peerNonce, link.nonce];
   const transcript = [
@@ -50,7 +52,88 @@ async function keys(route, link, peerNonce) {
       [sender === route.side ? "encrypt" : "decrypt"],
     );
   }
-  return Promise.all([derive(route.side), derive(route.side === "host" ? "device" : "host")]);
+  const [enc, dec, attachBits] = await Promise.all([
+    derive(route.side),
+    derive(route.side === "host" ? "device" : "host"),
+    crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: decode(route.id),
+        info: utf8.encode(JSON.stringify([...transcript, "attach-token"])),
+      },
+      material,
+      256,
+    ),
+  ]);
+  return [enc, dec, encode(new Uint8Array(attachBits))];
+}
+
+async function ephemeralKeys(route, link, peerNonce, ownEphPriv, ownEphPubB64, peerEphPubB64) {
+  const peerPubBytes = decode(peerEphPubB64);
+  if (peerPubBytes.length !== 65 || peerPubBytes[0] !== 0x04) throw disconnected();
+  const peerPub = await crypto.subtle.importKey(
+    "raw",
+    peerPubBytes,
+    { name: "ECDH", namedCurve: "P-256" },
+    false,
+    [],
+  );
+  const shared = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: "ECDH", public: peerPub }, ownEphPriv, 256),
+  );
+  const secret = decode(route.secret);
+  const ikm = new Uint8Array(secret.length + shared.length);
+  ikm.set(secret, 0);
+  ikm.set(shared, secret.length);
+  const material = await crypto.subtle.importKey("raw", ikm, "HKDF", false, [
+    "deriveKey",
+    "deriveBits",
+  ]);
+  const nonces = route.side === "host" ? [link.nonce, peerNonce] : [peerNonce, link.nonce];
+  const ephs =
+    route.side === "host" ? [ownEphPubB64, peerEphPubB64] : [peerEphPubB64, ownEphPubB64];
+  const transcript = [
+    "nostreka/2",
+    "binary",
+    link.id,
+    route.id,
+    route.host,
+    route.device,
+    route.service,
+    ...nonces,
+    "ephemeral",
+    ...ephs,
+  ];
+  function derive(sender) {
+    return crypto.subtle.deriveKey(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: decode(route.id),
+        info: utf8.encode(JSON.stringify([...transcript, sender])),
+      },
+      material,
+      { name: "AES-GCM", length: 256 },
+      false,
+      [sender === route.side ? "encrypt" : "decrypt"],
+    );
+  }
+  const [enc, dec, attachBits] = await Promise.all([
+    derive(route.side),
+    derive(route.side === "host" ? "device" : "host"),
+    crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: decode(route.id),
+        info: utf8.encode(JSON.stringify([...transcript, "attach-token"])),
+      },
+      material,
+      256,
+    ),
+  ]);
+  return [enc, dec, encode(new Uint8Array(attachBits))];
 }
 
 // Guidance has its own confirmed channel. Never route a library request
@@ -104,7 +187,7 @@ export function guidanceSession(channel, route, current) {
 export function encryptedChannel(
   route,
   link,
-  { Peer = globalThis.RTCPeerConnection, onopen, onclose, onpath, brief },
+  { Peer = globalThis.RTCPeerConnection, onopen, onclose, onpath, onDirectAddresses, brief },
 ) {
   const viewer = route.service === "browser" && route.side === "device";
   const pendingLimit = viewer ? 1024 * 1024 : 512 * 1024;
@@ -126,7 +209,13 @@ export function encryptedChannel(
   const confirmed = Promise.withResolvers();
   let encrypt,
     decrypt,
-    counter = 0,
+    attachToken = null,
+    ownEphPriv = null,
+    ownEphPubB64 = null,
+    savedPeerNonce = null;
+  let tcp = null,
+    tcpKind = null;
+  let counter = 0,
     signalNumber = 0,
     lastSignal = 0;
   let outgoing = Promise.resolve(),
@@ -151,31 +240,36 @@ export function encryptedChannel(
     },
     up() {
       clearTimeout(retry);
-      switchTo("direct");
+      if (!isTcpPath(path)) switchTo("direct");
       link.useRelay(false);
     },
     down() {
-      if (!live()) return;
+      if (!live() || isTcpPath(path)) return;
       switchTo(relayed ? "relay" : null);
       if (limitedUntil > Date.now()) waitForDirect();
       else link.useRelay(true);
     },
   });
-  // Each answer belongs to this authenticated channel and one device.
+  // Acknowledgements are bound to this authenticated channel and target.
   const blocks = new Map();
-  let acceptsBlocks = false;
+  let acceptsBlocks = false,
+    acceptsAddresses = false;
   const channel = {
-    // Whether the host saved the owner's signed block. An older host would close some channels over it.
+    onOwnerBlock: null,
+    onDirectAddresses: onDirectAddresses ?? null,
+    get acceptsAddresses() {
+      return acceptsAddresses;
+    },
     async blockDevice(block) {
       if (!acceptsBlocks || !channel.independent || route.side !== "device") return false;
       const { target } = block;
       if (blocks.has(target)) return blocks.get(target).promise;
-      const saved = Promise.withResolvers();
-      blocks.set(target, saved);
-      const timer = setTimeout(() => saved.resolve(false), 5000);
+      const ack = Promise.withResolvers();
+      blocks.set(target, ack);
+      const timer = setTimeout(() => ack.resolve(false), 5000);
       try {
-        channel.send({ type: "owner-block", block }).catch(() => saved.resolve(false));
-        return await saved.promise;
+        channel.send({ type: "owner-block", block }).catch(() => ack.resolve(false));
+        return await ack.promise;
       } finally {
         clearTimeout(timer);
         blocks.delete(target);
@@ -187,6 +281,9 @@ export function encryptedChannel(
     onclose: null,
     get path() {
       return path;
+    },
+    get attachToken() {
+      return attachToken;
     },
     get limitedUntil() {
       return limitedUntil;
@@ -200,6 +297,45 @@ export function encryptedChannel(
     },
     set expires(value) {
       localExpiry = value;
+    },
+    attachTcp(transport, kind = transport.kind || "lan") {
+      if (!ready || !live() || !isTcpPath(kind)) {
+        transport.close();
+        return false;
+      }
+      if (path && (PATH_RANK[path] ?? 0) > (PATH_RANK[kind] ?? 0)) {
+        transport.close();
+        return false;
+      }
+      const prev = tcp;
+      tcp = transport;
+      tcpKind = kind;
+      if (prev) {
+        prev.onpacket = prev.onclose = null;
+        setTimeout(() => prev.close(), 50);
+      }
+      transport.onpacket = (frame) => {
+        if (tcp !== transport) return;
+        count(route.service, "direct", frame.length);
+        receive(frame);
+      };
+      transport.onclose = () => {
+        if (tcp !== transport) return;
+        tcp = null;
+        const lostKind = tcpKind;
+        tcpKind = null;
+        if (link.tcpOnly) return link.stop();
+        if (!live()) return;
+        if (path === lostKind) {
+          switchTo(relayed ? "relay" : null);
+          if (limitedUntil > Date.now()) waitForDirect();
+          else link.useRelay(true);
+        }
+      };
+      clearTimeout(retry);
+      switchTo(kind);
+      link.useRelay(false);
+      return true;
     },
     close: () => link.stop(),
     relayOnly: (value) => rtc.onlyRelay(value),
@@ -293,6 +429,7 @@ export function encryptedChannel(
   }
   function sendFrame(packet) {
     if (!live()) return link.stop();
+    if (isTcpPath(path) && tcp?.send(packet)) return count(route.service, "direct", packet.length);
     if (path === "direct" && rtc.send(packet)) return count(route.service, "direct", packet.length);
     if (path === "relay" && relayed) {
       count(route.service, "relay", packet.length);
@@ -457,8 +594,24 @@ export function encryptedChannel(
     state.size = 0;
     state.parts = [];
     const message = JSON.parse(text.decode(full));
-    if (message?.type === "owner-blocked" && route.side === "device")
-      return blocks.get(message.target)?.resolve(true);
+    if (message?.type === "owner-block" && route.side === "host") {
+      if (await channel.onOwnerBlock?.(message.block)) {
+        void channel.send({ type: "owner-blocked", target: message.block.target }).catch(() => {});
+      }
+      return;
+    }
+    if (message?.type === "owner-blocked" && route.side === "device") {
+      blocks.get(message.target)?.resolve(true);
+      return;
+    }
+    if (
+      message?.type === "direct-addresses" &&
+      route.side === "device" &&
+      Array.isArray(message.addresses)
+    ) {
+      channel.onDirectAddresses?.(message.addresses);
+      return;
+    }
     channel.onmessage?.(message);
   }
 
@@ -518,16 +671,35 @@ export function encryptedChannel(
     count(route.service, "relay", packet.length);
     receive(packet);
   };
-  link.direct = () => ready && path === "direct";
+  link.direct = () => ready && isDirectPath(path);
   link.connected = (nonce) => {
     signaling = signaling
       .then(async () => {
-        [encrypt, decrypt] = await keys(route, link, nonce);
+        savedPeerNonce = nonce;
+        [encrypt, decrypt, attachToken] = await keys(route, link, nonce);
+        let ephField;
+        try {
+          const pair = await crypto.subtle.generateKey(
+            { name: "ECDH", namedCurve: "P-256" },
+            false,
+            ["deriveBits"],
+          );
+          ownEphPriv = pair.privateKey;
+          ownEphPubB64 = encode(
+            new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)),
+          );
+          ephField = { eph: ownEphPubB64 };
+        } catch {
+          ownEphPriv = ownEphPubB64 = null;
+        }
         await signal({
           hello: route.side,
+          ...(route.side === "host" && { ownerBlock: true }),
+          directAddresses: true,
           window: smallWindow,
           bulk: true,
           ...(viewer && { imageWindow }),
+          ...ephField,
         });
       })
       .catch(() => link.stop());
@@ -544,6 +716,17 @@ export function encryptedChannel(
         const message = JSON.parse(text.decode(bytes));
         if (!ready) {
           if (message.hello !== (route.side === "device" ? "host" : "device")) throw disconnected();
+          if (typeof message.eph === "string" && ownEphPriv && ownEphPubB64 && savedPeerNonce) {
+            [encrypt, decrypt, attachToken] = await ephemeralKeys(
+              route,
+              link,
+              savedPeerNonce,
+              ownEphPriv,
+              ownEphPubB64,
+              message.eph,
+            );
+          }
+          ownEphPriv = ownEphPubB64 = savedPeerNonce = null;
           if (
             route.service === "browser" &&
             route.side === "host" &&
@@ -551,8 +734,9 @@ export function encryptedChannel(
           )
             binaryWindow = imageWindow;
           if (message.window === smallWindow) messageWindow = smallWindow;
-          if (message.bulk === true) bulkMessages = true;
           acceptsBlocks = message.ownerBlock === true;
+          acceptsAddresses = message.directAddresses === true;
+          if (message.bulk === true) bulkMessages = true;
           ready = true;
           link.useRelay(true);
           if (!brief) void rtc.start();
@@ -567,7 +751,7 @@ export function encryptedChannel(
   };
   link.relayed = (value) => {
     relayed = value;
-    if (path !== "direct") switchTo(value ? "relay" : null);
+    if (!isDirectPath(path)) switchTo(value ? "relay" : null);
   };
   function startDirect() {
     brief = false;
@@ -577,7 +761,7 @@ export function encryptedChannel(
     clearTimeout(retry);
     retry = setTimeout(
       () => {
-        if (!live() || path === "direct") return;
+        if (!live() || isDirectPath(path)) return;
         if (Date.now() >= limitedUntil) link.useRelay(true);
         else link.stop(4008, "relay_limited", limitedUntil);
       },
@@ -587,10 +771,43 @@ export function encryptedChannel(
   link.limited = (retryAt) => {
     limitedUntil = retryAt;
     relayed = false;
-    if (path === "direct") return;
+    if (isDirectPath(path)) return;
     switchTo(null);
     startDirect();
     waitForDirect();
+  };
+  // Allow directTcpChannel() to initialize a pre-authenticated direct TCP channel cleanly.
+  link.initDirectTcp = ({ enc, dec, token, peerHello, transport, kind }) => {
+    encrypt = enc;
+    decrypt = dec;
+    attachToken = token;
+    if (
+      route.service === "browser" &&
+      route.side === "host" &&
+      peerHello?.imageWindow === imageWindow
+    )
+      binaryWindow = imageWindow;
+    if (peerHello?.window === smallWindow) messageWindow = smallWindow;
+    acceptsBlocks = peerHello?.ownerBlock === true;
+    acceptsAddresses = true;
+    if (peerHello?.bulk === true) bulkMessages = true;
+    ready = true;
+    if (!channel.attachTcp(transport, kind)) return link.stop();
+    if (route.side === "device" && Array.isArray(peerHello?.addresses)) {
+      channel.onDirectAddresses?.(peerHello.addresses);
+    }
+    const opening = onopen?.(channel);
+    if (route.side === "host") {
+      Promise.resolve(opening)
+        .then(() => {
+          check();
+          confirmed.resolve();
+        })
+        .catch(() => link.stop());
+    } else {
+      Promise.resolve(opening).catch(() => link.stop());
+      confirmed.resolve();
+    }
   };
   const started = performance.now();
   // Connect holds the channel of a peer that lost its connection and closes it
@@ -598,6 +815,7 @@ export function encryptedChannel(
   const patience = () => (!link.resumes ? 15000 : path ? 60000 : 200000);
   let ticked = started;
   const timer = setInterval(() => {
+    // Time the device slept through does not count as a stalled peer.
     const slept = performance.now() - ticked > 5000;
     ticked = performance.now();
     if (slept && link.resumes) for (const lane of lanes) lane.progress = ticked;
@@ -632,6 +850,12 @@ export function encryptedChannel(
     clearTimeout(ackTimer);
     clearTimeout(retry);
     rtc.close();
+    if (tcp) {
+      const old = tcp;
+      tcp = null;
+      old.onpacket = old.onclose = null;
+      old.close();
+    }
     for (const state of lanes) {
       for (const item of state.window.values()) item.done.resolve();
       state.buffered.clear();
@@ -647,5 +871,55 @@ export function encryptedChannel(
       onclose?.(code, reason, retryAt);
     }
   };
+  return channel;
+}
+
+export function directTcpChannel(
+  route,
+  {
+    encrypt,
+    decrypt,
+    attachToken,
+    peerHello,
+    transport,
+    kind,
+    onopen,
+    onclose,
+    onpath,
+    onDirectAddresses,
+  },
+) {
+  let stopped = false;
+  const link = {
+    id: 1,
+    nonce: "",
+    route: route.id,
+    tcpOnly: true,
+    alive: () => !stopped,
+    independent: () => !stopped,
+    stop(code = 4000, reason, retryAt) {
+      if (stopped) return;
+      stopped = true;
+      link.finish?.(code, reason, retryAt);
+    },
+    signal() {},
+    forward() {},
+    useRelay() {},
+  };
+  const channel = encryptedChannel(route, link, {
+    Peer: null,
+    onopen,
+    onclose,
+    onpath,
+    onDirectAddresses,
+  });
+  link.initDirectTcp({
+    enc: encrypt,
+    dec: decrypt,
+    token: attachToken,
+    peerHello,
+    transport,
+    kind: kind ?? transport.kind ?? "lan",
+  });
   return channel;
 }
