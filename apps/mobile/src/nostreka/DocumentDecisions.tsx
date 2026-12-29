@@ -51,7 +51,14 @@ export function DocumentDecisions({
   );
   const { last } = useTetRead(read, true);
   const total = last?.scopes.reduce((sum, { count }) => sum + count, 0) ?? 0;
-  if (!last || total === 0) return null;
+  if (
+    !last ||
+    (total === 0 &&
+      !last.linked.length &&
+      !last.partial &&
+      !last.scopes.some(({ unparsed }) => unparsed))
+  )
+    return null;
   const { scopes, linked, partial } = last;
   const openScope = (scope: DecisionScope) =>
     navigation.dispatch(
@@ -87,7 +94,9 @@ export function DocumentDecisions({
       label={
         linked.length
           ? gt`Decisions: ${{ n: linked.length }} about this document`
-          : gt`Decisions in force: ${{ n: total }}`
+          : total > 0
+            ? gt`Decisions in force: ${{ n: total }}`
+            : gt({ context: "what is settled and applies in a Space" })`Decisions`
       }
     >
       {linked.map((decision) => {
