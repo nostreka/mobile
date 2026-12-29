@@ -9,7 +9,7 @@
 // read a copy that it downloads, so the copy stays a candidate until the passphrase opens it.
 // The key a phone holds behind its biometrics and changing the passphrase come from nostreka/nostreka@15307c6d9ee0bdca663870056f641c898fd230f0.
 // Reading the current passphrase kind on an open Fleet comes from nostreka/nostreka@c46d9f8eb214b8fc405de3ecac1f3bce407d63f8.
-// Starting, restoring and moving between Fleets follow nostreka/nostreka@3f2bcd637ca68d896d24b0efe1793075253adbaf.
+// Starting, restoring and moving between Fleets follow nostreka/nostreka@2a447e5ac82ed2f3cdd662231fdd3d5f59fcb482.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
