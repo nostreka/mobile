@@ -38,6 +38,8 @@ export interface NativeCryptoBackend {
     publicKeyRaw: Uint8Array,
     bitLength: number,
   ): Promise<Uint8Array>;
+  /** ECDSA over P-256, as r followed by s. */
+  ecdsaSignSha256(privateKeyPkcs8: Uint8Array, data: Uint8Array): Promise<Uint8Array>;
 }
 
 const KEY_DATA_SYMBOL = Symbol("nostrekaCryptoKeyBytes");
@@ -172,6 +174,15 @@ export function createNativeSubtleCrypto(backend: NativeCryptoBackend): SubtleCr
           return makeKey("private", keyAlgorithm, extractable, keyUsages, bytes);
         }
         throw new Error(`Unsupported ECDH importKey format: ${format}`);
+      }
+
+      if (name === "ECDSA") {
+        const { namedCurve } = algorithm as EcKeyImportParams;
+        if (format !== "pkcs8" || namedCurve !== "P-256") {
+          throw new Error("ECDSA importKey requires a P-256 key in pkcs8 format.");
+        }
+        const keyAlgorithm: EcKeyAlgorithm = { name, namedCurve };
+        return makeKey("private", keyAlgorithm, extractable, keyUsages, bytes);
       }
 
       throw new Error(`Unsupported importKey algorithm: ${name}`);
@@ -329,6 +340,19 @@ export function createNativeSubtleCrypto(backend: NativeCryptoBackend): SubtleCr
       const aad = params.additionalData ? toUint8ArrayCopy(params.additionalData) : null;
       const result = await backend.aesGcmDecrypt(keyBytes, iv, toUint8ArrayCopy(data), aad);
       return toArrayBuffer(result);
+    },
+
+    async sign(
+      algorithm: AlgorithmIdentifier,
+      key: CryptoKey,
+      data: BufferSource,
+    ): Promise<ArrayBuffer> {
+      if (algorithmName(algorithm) !== "ECDSA") {
+        throw new Error(`Unsupported sign algorithm: ${algorithmName(algorithm)}`);
+      }
+      assertSha256Hash((algorithm as EcdsaParams).hash);
+      const privateBytes = readKeyBytes(key, "ECDSA", "sign");
+      return toArrayBuffer(await backend.ecdsaSignSha256(privateBytes, toUint8ArrayCopy(data)));
     },
   };
 

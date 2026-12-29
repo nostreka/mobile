@@ -20,7 +20,7 @@ import type {
   ConnectAttachInfo,
   ControlWebSocketConstructor,
 } from "./connect/control.d.mts";
-import { Connect } from "./connect/NostrekaConnect.mjs";
+import { Connect, phraseKind } from "./connect/NostrekaConnect.mjs";
 import type {
   AddFleetHostInput,
   ConnectCredentials,
@@ -36,10 +36,11 @@ import type {
   FleetRolesState,
   FleetViewResult,
   MobileHostPin,
+  OfflineFleet,
   SaveBrowserAccessInput,
   SaveFleetRolesInput,
 } from "./connect/NostrekaConnect.d.mts";
-import { connectRoute, encode as encodeBase64Url } from "./connect/transport.mjs";
+import { connectRoute, decode, encode as encodeBase64Url } from "./connect/transport.mjs";
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
@@ -56,6 +57,12 @@ import {
   nostrekaHostRouter,
   type NostrekaHostRouter,
 } from "./hostRouter";
+import {
+  createExpoOwnerBlockStore,
+  OwnerBlocks,
+  type OwnerBlockStore,
+  type PendingOwnerBlock,
+} from "./ownerBlocks";
 import { nostrekaStorageRoutes, type StorageRoutes } from "./storageRoutes";
 
 const MOBILE_PROFILE_KEYCHAIN_KEY = "nostreka.connect.mobile-profile.v1";
@@ -69,6 +76,7 @@ const STABLE_CONNECTION_MS = 30_000;
 const WAKE_PROBE_TIMEOUT_MS = 3_000;
 /** The first limit for a retry's opening request. It doubles, so a slow network still gets through. */
 const RETRY_REQUEST_TIMEOUT_MS = 6_000;
+const OWNER_BLOCK_RETRY_MS = 30_000;
 
 export type ConnectSessionPhase =
   | "idle"
@@ -190,6 +198,9 @@ export interface ConnectClientLike {
   readonly mobilePeer: Connect["mobilePeer"];
   readonly changeMobilePeer: Connect["changeMobilePeer"];
   readonly allowFleet: Connect["allowFleet"];
+  readonly refreshOfflineVault?: Connect["refreshOfflineVault"];
+  readonly openOfflineFleet?: Connect["openOfflineFleet"];
+  readonly forwardBlock?: Connect["forwardBlock"];
   credentials(): ConnectCredentials;
   mobileProfile(): ConnectMobileProfile;
   resumeMobile(
@@ -217,6 +228,7 @@ export interface NostrekaConnectSessionOptions {
   readonly browserTabs?: BrowserTabs;
   readonly profileStore?: SecureProfileStore;
   readonly sentinelStore?: InstallSentinelStore;
+  readonly ownerBlockStore?: OwnerBlockStore;
   readonly connectFactory?: ConnectFactory;
   readonly attachControlFn?: (
     origin: string,
@@ -397,6 +409,7 @@ export class NostrekaConnectSession {
   readonly #browserTabs: BrowserTabs;
   readonly #profileStore: SecureProfileStore;
   readonly #sentinelStore: InstallSentinelStore;
+  readonly ownerBlocks: OwnerBlocks;
   readonly #connectFactory: ConnectFactory;
   readonly #attachControl: (
     origin: string,
@@ -449,6 +462,9 @@ export class NostrekaConnectSession {
   #activeRoutes = new Map<string, ConnectRouteRecord>();
   #openingChannels = new Set<ConnectChannelLike>();
   #openChannels = new Set<ConnectChannelLike>();
+  readonly #channelHosts = new WeakMap<ConnectChannelLike, string>();
+  #forwardingBlocks = false;
+  #blockRetryTimer: ReturnType<typeof setTimeout> | null = null;
   #pausedDirectChannels = new WeakSet<ConnectChannelLike>();
   readonly #routeChannels = new Map<string, ConnectChannelLike>();
   #backgrounded = false;
@@ -480,6 +496,7 @@ export class NostrekaConnectSession {
     this.#browserTabs = options.browserTabs ?? nostrekaBrowserTabs;
     this.#profileStore = options.profileStore ?? createExpoSecureProfileStore();
     this.#sentinelStore = options.sentinelStore ?? createExpoInstallSentinelStore();
+    this.ownerBlocks = new OwnerBlocks(options.ownerBlockStore ?? createExpoOwnerBlockStore());
     this.#connectFactory = options.connectFactory ?? defaultConnectFactory;
     this.#attachControl = options.attachControlFn ?? attachControl;
     this.#connectRoute = options.connectRouteFn ?? connectRoute;
@@ -571,7 +588,11 @@ export class NostrekaConnectSession {
     if (!sentinelPresent) {
       // A missing local app-sandbox sentinel means a fresh install or reinstall; wipe any
       // Keychain item that survived uninstall before attempting resume.
-      await Promise.all([this.#writeProfile(null), this.#push?.clear()]);
+      await Promise.all([
+        this.#writeProfile(null),
+        this.#push?.clear(),
+        this.ownerBlocks.clear().catch(() => {}),
+      ]);
       await this.#sentinelStore.write();
       this.#teardownLiveState();
       this.#setSnapshot({
@@ -585,6 +606,7 @@ export class NostrekaConnectSession {
       return { resumed: false, wipedStaleKeychain: true, phase: "signed-out" };
     }
 
+    await this.ownerBlocks.load().catch(() => {});
     const stored = await this.#profileStore.load();
     if (stored === null) {
       await this.#push?.clear();
@@ -614,7 +636,7 @@ export class NostrekaConnectSession {
     this.#activeProfile = stored.profile;
     const saved = (service: "host" | "tet"): Array<DirectoryRoute> =>
       stored.profile.hosts
-        .filter((host) => host.services.includes(service))
+        .filter((host) => host.services.includes(service) && !this.#ownerBlocked(host.id))
         .map(({ id }) => ({ id, host: id, mode: "offline" }));
     this.#syncSnapshotAndRegistrations(
       saved("host").filter(({ host }) => this.#hostHints.has(host)),
@@ -704,7 +726,11 @@ export class NostrekaConnectSession {
   /** Which fields to show. Without an answer the single field opens every Fleet. */
   async fleetPhraseKind(signal?: AbortSignal): Promise<FleetPhraseKind> {
     const client = this.#pendingClient ?? this.#activeClient;
-    return (await client?.phraseKind?.(signal).catch(() => undefined)) ?? "own";
+    const credentials = this.#pendingClient ? undefined : this.#activeProfile?.credentials;
+    const saved = credentials?.pendingVault ?? credentials?.offlineVault;
+    const savedKind = saved ? phraseKind(decode(saved).slice(0, 32)) : undefined;
+    if (savedKind && this.#snapshot.phase !== "connected") return savedKind;
+    return (await client?.phraseKind?.(signal).catch(() => undefined)) ?? savedKind ?? "own";
   }
 
   async unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult> {
@@ -1102,6 +1128,131 @@ export class NostrekaConnectSession {
       signIn: null,
       lastError: null,
     });
+    void this.#keepOfflineVault(client, generation);
+    void this.#forwardBlocks();
+  }
+
+  /** Saves the encrypted Fleet, so its passphrase can block a device while Connect is down. */
+  async #keepOfflineVault(client: ConnectClientLike, generation: number): Promise<void> {
+    if (!client.refreshOfflineVault) return;
+    await client.refreshOfflineVault().catch(() => {});
+    if (generation !== this.#generation || client !== this.#activeClient || !this.#activeProfile)
+      return;
+    const credentials = client.credentials();
+    const saved = this.#activeProfile.credentials;
+    if (
+      credentials.offlineVault === saved.offlineVault &&
+      credentials.pendingVault === saved.pendingVault &&
+      credentials.separateOwner === saved.separateOwner
+    )
+      return;
+    this.#activeProfile = { ...this.#activeProfile, credentials };
+    await this.#persistActiveProfile();
+  }
+
+  canBlockWithoutConnect(): boolean {
+    const credentials = this.#activeProfile?.credentials;
+    return Boolean(
+      credentials?.separateOwner && (credentials.pendingVault ?? credentials.offlineVault),
+    );
+  }
+
+  async openOfflineFleet(passphrase: string): Promise<OfflineFleet> {
+    const profile = this.#activeProfile;
+    if (!profile) throw new Error("Signed out.");
+    const client = this.#activeClient ?? (await this.#connectFactory.restore(profile.credentials));
+    if (!client.openOfflineFleet) throw new Error("Fleet management unavailable.");
+    try {
+      return await client.openOfflineFleet(passphrase);
+    } finally {
+      // The passphrase verified the candidate or showed that it is older.
+      if (profile === this.#activeProfile) {
+        this.#activeProfile = { ...profile, credentials: client.credentials() };
+        await this.#persistActiveProfile();
+      }
+    }
+  }
+
+  /** Signs and saves the blocks, then sends them. Resolves once they can no longer get lost. */
+  async blockWithoutConnect(
+    fleet: OfflineFleet,
+    devices: ReadonlyArray<{ readonly id: string; readonly name: string }>,
+  ): Promise<void> {
+    const blocks = await Promise.all(
+      devices.map(async ({ id, name }) => ({ block: await fleet.sign(id), name, confirmed: [] })),
+    );
+    await this.ownerBlocks.add(blocks);
+    for (const channel of [...this.#openingChannels, ...this.#openChannels]) {
+      const host = this.#channelHosts.get(channel);
+      if (host && this.#ownerBlocked(host)) channel.close();
+    }
+    for (const route of this.#activeRoutes.values())
+      if (this.#ownerBlocked(route.host)) this.#handleRouteRevoked(route);
+    this.#sendBlocks();
+    void this.#forwardBlocks();
+  }
+
+  /** The blocks of the Fleet that this phone uses now. */
+  pendingBlocks(saved: ReadonlyArray<PendingOwnerBlock> = this.ownerBlocks.getSnapshot()) {
+    const credentials = this.#activeProfile?.credentials;
+    return saved.filter(
+      ({ block }) => block.owner === credentials?.owner && block.instance === credentials.instance,
+    );
+  }
+
+  #ownerBlocked(hostId: string): boolean {
+    return this.pendingBlocks().some(({ block }) => block.target === hostId);
+  }
+
+  /** Once per computer, over any channel that works without Connect. */
+  #sendBlocks(): void {
+    const blocks = this.pendingBlocks();
+    if (blocks.length === 0) return;
+    const channels = new Map<string, ConnectChannelLike>();
+    for (const channel of this.#openChannels) {
+      const host = this.#channelHosts.get(channel);
+      if (host && channel.independent && !this.#ownerBlocked(host)) channels.set(host, channel);
+    }
+    for (const [host, channel] of channels) {
+      for (const { block, confirmed } of blocks) {
+        if (confirmed.includes(host)) continue;
+        void channel
+          .blockDevice?.(block)
+          .then((saved) => (saved ? this.ownerBlocks.confirm(block, host) : undefined))
+          .catch(() => {});
+      }
+    }
+  }
+
+  async #forwardBlocks(): Promise<void> {
+    const client = this.#activeClient;
+    if (this.#forwardingBlocks || !client?.forwardBlock) return;
+    const connected = () =>
+      client === this.#activeClient && this.#control?.active === true && !this.#control.waiting;
+    let retry = false;
+    this.#forwardingBlocks = true;
+    try {
+      for (const { block } of this.pendingBlocks()) {
+        if (!connected()) break;
+        await client
+          .forwardBlock(block)
+          .then(() => this.ownerBlocks.remove(block))
+          .catch((error: { readonly status?: number }) => {
+            // A refusal waits for the next connection. Asking again sooner changes nothing.
+            retry ||= !error.status || error.status === 429 || error.status >= 500;
+          });
+      }
+    } finally {
+      this.#forwardingBlocks = false;
+    }
+    this.#clearBlockRetry();
+    if (retry && connected())
+      this.#blockRetryTimer = setTimeout(() => void this.#forwardBlocks(), OWNER_BLOCK_RETRY_MS);
+  }
+
+  #clearBlockRetry(): void {
+    if (this.#blockRetryTimer !== null) clearTimeout(this.#blockRetryTimer);
+    this.#blockRetryTimer = null;
   }
 
   /** Channels outlive a lost connection for a while. Only the state people see says offline. */
@@ -1118,6 +1269,7 @@ export class NostrekaConnectSession {
     this.#rebuildSnapshotFromActiveRoutes();
     if (waiting) return;
     renewConnectConnection();
+    void this.#forwardBlocks();
     if (!this.#backgrounded) {
       for (const channel of this.#openChannels) {
         if (this.#pausedDirectChannels.delete(channel)) {
@@ -1172,6 +1324,7 @@ export class NostrekaConnectSession {
           }
           this.#applyRoutes(routes, control, generation, status);
           this.#applyBrowserRoutes(status, routes, control);
+          void this.#keepOfflineVault(client, generation);
         } catch (error) {
           if (generation !== this.#generation) return;
           if (isBlockedDeviceError(error)) {
@@ -1228,11 +1381,13 @@ export class NostrekaConnectSession {
   }
 
   #applyRoutes(
-    routes: ReadonlyArray<ConnectRouteRecord>,
+    listed: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
     generation: number,
     status: ConnectStatusResponse,
   ): void {
+    // Connect may not know yet about a computer blocked without it.
+    const routes = listed.filter((route) => !this.#ownerBlocked(route.host));
     this.#blockedComputers.clear();
     for (const device of status.devices ?? []) {
       if (device.blocked) this.#blockedComputers.add(device.id);
@@ -1331,9 +1486,11 @@ export class NostrekaConnectSession {
       : getConnectPeerConnectionConstructor();
   }
 
-  #trackChannelOpen(channel: ConnectChannelLike): void {
+  #trackChannelOpen(channel: ConnectChannelLike, hostId: string): void {
     this.#openingChannels.delete(channel);
     this.#openChannels.add(channel);
+    this.#channelHosts.set(channel, hostId);
+    this.#sendBlocks();
     if (this.#backgrounded) {
       this.#pausedDirectChannels.add(channel);
       channel.relayOnly?.(true);
@@ -1351,9 +1508,10 @@ export class NostrekaConnectSession {
 
   #applyBrowserRoutes(
     status: ConnectStatusResponse,
-    routes: ReadonlyArray<ConnectRouteRecord>,
+    listed: ReadonlyArray<ConnectRouteRecord>,
     control: ConnectControlLike,
   ): void {
+    const routes = listed.filter((route) => !this.#ownerBlocked(route.host));
     this.#browserTabs.sync(routes, status.browserSessions === 1, (route, options) => {
       let channel: ConnectChannelLike | undefined;
       let lifecycleSettled = false;
@@ -1361,9 +1519,13 @@ export class NostrekaConnectSession {
         control,
         Peer: this.#resolvePeer(),
         ...options,
+        onpath: (path) => {
+          if (path === "direct") this.#sendBlocks();
+          options?.onpath?.(path);
+        },
         onopen: (opened) => {
           lifecycleSettled = true;
-          this.#trackChannelOpen(opened);
+          this.#trackChannelOpen(opened, route.host);
           return options?.onopen?.(opened);
         },
         onclose: (code, reason, retryAt) => {
@@ -1374,6 +1536,7 @@ export class NostrekaConnectSession {
       });
       if (!lifecycleSettled) {
         this.#openingChannels.add(channel);
+        this.#channelHosts.set(channel, route.host);
         if (this.#backgrounded) {
           this.#pausedDirectChannels.add(channel);
           channel.relayOnly?.(true);
@@ -1494,10 +1657,13 @@ export class NostrekaConnectSession {
           control,
           Peer: this.#resolvePeer(),
           background: true,
-          onpath: (path) => this.#setHostPath(route, epoch, path),
+          onpath: (path) => {
+            if (path === "direct") this.#sendBlocks();
+            this.#setHostPath(route, epoch, path);
+          },
           onopen: (opened) => {
             lifecycleSettled = true;
-            this.#trackChannelOpen(opened);
+            this.#trackChannelOpen(opened, route.host);
             if (epoch === this.#epoch) this.#routeChannels.set(route.id, opened);
             if (settled) return;
             settled = true;
@@ -1536,6 +1702,7 @@ export class NostrekaConnectSession {
         });
         if (!lifecycleSettled) {
           this.#openingChannels.add(channel);
+          this.#channelHosts.set(channel, route.host);
           if (this.#backgrounded) {
             this.#pausedDirectChannels.add(channel);
             channel.relayOnly?.(true);
@@ -1901,7 +2068,14 @@ export class NostrekaConnectSession {
   async refreshFleet(signal?: AbortSignal): Promise<FleetViewResult> {
     const { connect } = this.#requireFleetClient();
     if (!connect.refreshFleet) throw new Error("Fleet management unavailable.");
-    return connect.refreshFleet(signal);
+    const view = await connect.refreshFleet(signal);
+    // Connect can refuse a block for a device that is already gone. Only its full list proves that.
+    if (view.roster) {
+      const active = new Set(view.roster.filter(({ blocked }) => !blocked).map(({ id }) => id));
+      for (const { block } of this.pendingBlocks())
+        if (!active.has(block.target)) await this.ownerBlocks.remove(block).catch(() => {});
+    }
+    return view;
   }
 
   async unlockFleetForManagement(
@@ -1984,6 +2158,7 @@ export class NostrekaConnectSession {
         await this.#persistActiveProfile();
         this.#rebuildSnapshotFromActiveRoutes();
       }
+      void this.#keepOfflineVault(connect, generation);
     }
     return result;
   }
@@ -2128,6 +2303,7 @@ export class NostrekaConnectSession {
 
   /** Connect is unavailable, which withdraws nothing. Its next directory applies withdrawals. */
   #releaseConnect(): void {
+    this.#clearBlockRetry();
     this.#clearManagement();
     this.#control?.release?.();
     this.#controlAbortController?.abort();
@@ -2155,6 +2331,7 @@ export class NostrekaConnectSession {
 
   #teardownLiveState(): void {
     this.#epoch++;
+    this.#clearBlockRetry();
     this.#clearManagement();
     this.#blockedComputers.clear();
     this.#controlAbortController?.abort();

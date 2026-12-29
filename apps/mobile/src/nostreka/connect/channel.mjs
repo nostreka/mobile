@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Vendored from nostreka/nostreka@acd51902bd81b6308bf7a04a8c32a60e5f21f65e (shared/channel.mjs).
 // Channels that outlive Connect come from nostreka/nostreka@46740ecd4811e23481ad5a7894e43a3c6261e290.
+// blockDevice and the ownerBlock greeting follow nostreka/nostreka#z31d.
 // Mobile adaptation: time the app slept through does not count as a stalled peer.
 import { count, directPath, encode, decode } from "./transport.mjs";
 
@@ -160,7 +161,26 @@ export function encryptedChannel(
       else link.useRelay(true);
     },
   });
+  // Each answer belongs to this authenticated channel and one device.
+  const blocks = new Map();
+  let acceptsBlocks = false;
   const channel = {
+    // Whether the host saved the owner's signed block. An older host would close some channels over it.
+    async blockDevice(block) {
+      if (!acceptsBlocks || !channel.independent || route.side !== "device") return false;
+      const { target } = block;
+      if (blocks.has(target)) return blocks.get(target).promise;
+      const saved = Promise.withResolvers();
+      blocks.set(target, saved);
+      const timer = setTimeout(() => saved.resolve(false), 5000);
+      try {
+        channel.send({ type: "owner-block", block }).catch(() => saved.resolve(false));
+        return await saved.promise;
+      } finally {
+        clearTimeout(timer);
+        blocks.delete(target);
+      }
+    },
     binary: true,
     onmessage: null,
     onbinary: null,
@@ -436,7 +456,10 @@ export function encryptedChannel(
     }
     state.size = 0;
     state.parts = [];
-    channel.onmessage?.(JSON.parse(text.decode(full)));
+    const message = JSON.parse(text.decode(full));
+    if (message?.type === "owner-blocked" && route.side === "device")
+      return blocks.get(message.target)?.resolve(true);
+    channel.onmessage?.(message);
   }
 
   async function accept(packet) {
@@ -529,6 +552,7 @@ export function encryptedChannel(
             binaryWindow = imageWindow;
           if (message.window === smallWindow) messageWindow = smallWindow;
           if (message.bulk === true) bulkMessages = true;
+          acceptsBlocks = message.ownerBlock === true;
           ready = true;
           link.useRelay(true);
           if (!brief) void rtc.start();

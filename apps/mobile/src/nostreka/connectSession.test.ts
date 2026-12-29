@@ -14,8 +14,9 @@ import {
   Connect,
   type ConnectMobileProfile,
   type ConnectStatusResponse,
+  type OfflineFleet,
 } from "./connect/NostrekaConnect.mjs";
-import { encode as encodeBase64Url } from "./connect/transport.mjs";
+import { decode as decodeBase64Url, encode as encodeBase64Url } from "./connect/transport.mjs";
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
@@ -26,6 +27,7 @@ import {
   createNostrekaConnectSession,
   type ConnectClientLike,
   type InstallSentinelStore,
+  type NostrekaConnectSession,
   type PersistedMobileProfileRecord,
   type SecureProfileStore,
 } from "./connectSession";
@@ -38,6 +40,7 @@ import {
   registryLinkState,
 } from "./providerAccounts";
 import { createNativeSubtleCrypto, type NativeCryptoBackend } from "./crypto";
+import type { OwnerBlockStore, PendingOwnerBlock } from "./ownerBlocks";
 import { PushRegistration } from "./pushRegistration";
 import { createNostrekaHostRouter } from "./hostRouter";
 import { StorageRoutes } from "./storageRoutes";
@@ -265,6 +268,15 @@ async function mobileFleet() {
   const routes: Record<string, unknown>[] = [];
   const contactOnly: string[] = [];
   const faults = { offline: false, revoke: false, loseWriteReply: false };
+  // What a phone gets from a Connect with signed blocks: its own row and a word about the owner's key.
+  const connect = {
+    ownerVaulted: false,
+    blockStatus: 204,
+    vault: "",
+    vaultHash: "",
+    vaultReads: 0,
+  };
+  const blocks: Array<{ readonly body: unknown; readonly authorization: string | null }> = [];
   let writes = 0;
   let box: string | undefined;
   const relay = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
@@ -273,9 +285,13 @@ async function mobileFleet() {
     switch (String(url)) {
       case `${origin}/v1/vault`:
         if (body.box) writes++;
+        else connect.vaultReads++;
         box = body.box ?? box;
         if (body.box && faults.loseWriteReply) throw new Error("Lost vault reply");
-        return Response.json({ box });
+        return Response.json({ box: body.box ? box : connect.vault || box });
+      case `${origin}/v1/owner-block`:
+        blocks.push({ body, authorization: new Headers(init?.headers).get("Authorization") });
+        return new Response(null, { status: connect.blockStatus });
       case `${origin}/v1/revoke`: {
         if (faults.revoke) return new Response(null, { status: 503 });
         const index = routes.findIndex((r) => r.id === body.id);
@@ -292,7 +308,11 @@ async function mobileFleet() {
           mode: "control",
         });
         return new Response(null, { status: 204 });
-      case `${origin}/v1/status`:
+      case `${origin}/v1/status`: {
+        const manager =
+          new Headers(init?.headers).get("Authorization") ===
+          `Bearer ${owner.credentials().access}`;
+        const narrow = connect.ownerVaulted && !manager;
         return Response.json({
           status: "connected",
           fleet: 1,
@@ -301,10 +321,10 @@ async function mobileFleet() {
           sessionManage: 1,
           instance: "test",
           salt: origin,
-          manager:
-            new Headers(init?.headers).get("Authorization") ===
-            `Bearer ${owner.credentials().access}`,
-          devices,
+          manager,
+          ...(narrow && { ownerVaulted: true }),
+          ...(connect.vaultHash && { vaultHash: connect.vaultHash }),
+          devices: narrow ? devices.filter((device) => device.id === phone.id) : devices,
           contactOnly,
           routes: routes.filter(
             (r) =>
@@ -313,6 +333,7 @@ async function mobileFleet() {
               !contactOnly.some((id) => id === r.host),
           ),
         });
+      }
       default:
         throw new Error("Unexpected relay request");
     }
@@ -330,6 +351,8 @@ async function mobileFleet() {
     devices,
     contactOnly,
     faults,
+    connect,
+    blocks,
     signal,
     phrase,
     get writes() {
@@ -380,6 +403,150 @@ it("resumes only the saved computers after a refresh granted routes before savin
     [["host"], true],
   ]);
   narrowed.lock();
+});
+
+it("signs a block from the saved vault without Connect, but only with the passphrase and the owner's separate key", async () => {
+  using lab = await mobileFleet();
+  const { phone, owner, hosts, signal, phrase, faults, connect, blocks } = lab;
+  const copies = () => {
+    const { offlineVault, pendingVault } = phone.credentials();
+    return { verified: offlineVault, candidate: pendingVault };
+  };
+  await phone.resumeMobile(hosts);
+  await phone.refreshOfflineVault();
+  expect(copies()).toEqual({});
+  connect.ownerVaulted = true;
+  await phone.status();
+  await phone.refreshOfflineVault();
+  const first = copies().candidate!;
+  expect(copies()).toEqual({ candidate: first });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(first));
+  connect.vaultHash = encodeBase64Url(new Uint8Array(digest));
+  await phone.status();
+  const reads = connect.vaultReads;
+  await phone.refreshOfflineVault();
+  expect(connect.vaultReads).toBe(reads);
+  // The manager's list names the owner's own row, which decides.
+  Object.assign(lab.devices[0]!, { vaulted: true });
+  await phone.changeMobilePeer(hosts[0]!.id, phrase, undefined, async () => true, signal);
+  const latest = copies().verified!;
+  expect(latest).not.toBe(first);
+  expect(copies()).toEqual({ verified: latest });
+  // Connect rolls back to a vault from before that change.
+  connect.vault = first;
+  connect.vaultHash = "";
+  await phone.status();
+  await phone.refreshOfflineVault();
+  expect(copies()).toEqual({ verified: latest, candidate: first });
+
+  faults.offline = true;
+  const offline = await Connect.restore(phone.credentials());
+  await expect(offline.openOfflineFleet("not the right passphrase")).rejects.toMatchObject({
+    status: 403,
+  });
+  const { offlineVault: _, ...candidateOnly } = phone.credentials();
+  const older = await Connect.restore(candidateOnly);
+  await expect(older.openOfflineFleet(phrase)).rejects.toMatchObject({ code: "stale-fleet" });
+  const shared = await Connect.restore({ ...phone.credentials(), separateOwner: false });
+  await expect(shared.openOfflineFleet(phrase)).rejects.toMatchObject({ status: 403 });
+  const newer = await Connect.restore({
+    ...phone.credentials(),
+    offlineVault: first,
+    pendingVault: latest,
+  });
+  await newer.openOfflineFleet(phrase);
+  expect(newer.credentials().offlineVault).toBe(latest);
+  expect(newer.credentials().pendingVault).toBeUndefined();
+
+  const fleet = await offline.openOfflineFleet(phrase);
+  expect(offline.credentials().offlineVault).toBe(latest);
+  expect(offline.credentials().pendingVault).toBeUndefined();
+  const target = hosts[1]!.id;
+  await expect(fleet.sign(owner.id)).rejects.toThrow();
+  await expect(fleet.sign(phone.id)).rejects.toThrow();
+  const block = await fleet.sign(target);
+  const { publicKey, instance } = owner.credentials();
+  expect(block).toMatchObject({ instance, owner: owner.id, target, publicKey });
+  const verifier = await crypto.subtle.importKey(
+    "raw",
+    decodeBase64Url(publicKey),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["verify"],
+  );
+  const signed = `["nostreka/owner-block/1","${instance}","${owner.id}","${target}"]`;
+  expect(
+    await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      verifier,
+      decodeBase64Url(block.signature),
+      new TextEncoder().encode(signed),
+    ),
+  ).toBe(true);
+
+  faults.offline = false;
+  await phone.forwardBlock(block);
+  expect(blocks).toEqual([{ body: block, authorization: null }]);
+  // An older Connect or a proxy gives this answer too.
+  connect.blockStatus = 404;
+  await expect(phone.forwardBlock(block)).rejects.toMatchObject({ status: 404 });
+});
+
+it("reads fresh phraseKind and adopts new vault keys on an already-open phone after passphrase change", async () => {
+  using lab = await mobileFleet();
+  const { phone, owner, hosts, signal, phrase } = lab;
+  let ownerCreds = owner.credentials();
+  const rekeyVault = async (nextPhrase: string, kind: "own" | "words") => {
+    const rekeyer = await Connect.restore(
+      { ...ownerCreds, sealed: false },
+      { originalOwner: true },
+    );
+    try {
+      await rekeyer.createFleetVault(
+        nextPhrase,
+        hosts,
+        { [phone.id]: { name: phone.name, kind: "mobile" } },
+        kind,
+      );
+      ownerCreds = rekeyer.credentials();
+    } finally {
+      rekeyer.lock();
+    }
+  };
+  await phone.resumeMobile(hosts);
+  await phone.confirmMobile(phrase, signal);
+  expect(phone.canManageFleet).toBe(true);
+  expect(await phone.phraseKind(signal)).toBe("own");
+
+  // Rekey to suggested words on another computer.
+  const words = "amber cedar frost maple river stone";
+  await rekeyVault(words, "words");
+
+  // Existing mobile routes still work before re-entering the passphrase.
+  const status = await phone.status(signal);
+  expect(status).not.toBeNull();
+  const kept = await phone.routes(status!);
+  expect(kept.filter((r) => r.service === "host").map((r) => r.host)).toEqual(
+    hosts.map((h) => h.id),
+  );
+  // Stale in-memory key cannot refresh the rekeyed vault, and phraseKind reads /v1/vault fresh.
+  await expect(phone.refreshFleet(signal)).rejects.toMatchObject({ status: 403 });
+  expect(await phone.phraseKind(signal)).toBe("words");
+
+  // confirmFleet opens with the new words and adopts the new vault keys.
+  await phone.confirmFleet("  AMBER, cedar-frost\nmaple  river stone ", signal);
+  const refreshed = await phone.refreshFleet(signal);
+  expect(refreshed.hosts.map((h) => h.id)).toEqual(hosts.map((h) => h.id));
+
+  // Rekey back to an own passphrase on another computer; phraseKind must reflect the switch.
+  const ownNext = "my-custom-passphrase-after-words";
+  await rekeyVault(ownNext, "own");
+  expect(await phone.phraseKind(signal)).toBe("own");
+  await expect(phone.confirmFleet(words, signal)).rejects.toMatchObject({ status: 403 });
+  await phone.confirmFleet(ownNext, signal);
+  await phone.setFleetDevice(hosts[0]!.id, { name: "Renamed on phone", kind: "host" });
+  const verified = await owner.unlockFleet(ownNext);
+  expect(verified.devices[hosts[0]!.id]?.name).toBe("Renamed on phone");
 });
 
 it("checks a saved choice against the current vault and reviews stale intent before writing", async () => {
@@ -2055,6 +2222,217 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(second.active).toBe(false);
   });
 
+  it("keeps the vault verified during a control outage when the live client refreshes", async () => {
+    const base = sampleMobileProfile();
+    const credentials = {
+      ...base.credentials,
+      separateOwner: true,
+      offlineVault: "old",
+      pendingVault: "new",
+      vaultRevision: 1,
+    };
+    const saved = makeMemoryProfileStore({ profile: { ...base, credentials } });
+    const control: ConnectControlLike & { waiting: number | null } = {
+      active: true,
+      version: 1,
+      waiting: null,
+      open: vi.fn(),
+      close: vi.fn(),
+      hint: vi.fn(),
+      probe: vi.fn(),
+      subscribe: vi.fn(),
+    };
+    let callbacks: AttachControlOptions | undefined;
+    const status = async () => ({
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      version: 1,
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+    });
+    const refreshOfflineVault = vi.fn(async () => {});
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: saved.store,
+      sentinelStore: makeMemorySentinelStore(true).store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async (initial) => {
+          let current = initial;
+          return {
+            origin: "https://connect.nos.re",
+            id: "mobile-1",
+            attach: async () => ({ wire: 2, ticket: "t", relay: "wss://connect.nos.re/v2/relay" }),
+            resumeMobile: status,
+            status,
+            routes: async () => [],
+            lock: vi.fn(),
+            credentials: () => current,
+            refreshOfflineVault,
+            openOfflineFleet: async () => {
+              const { pendingVault, ...previous } = current;
+              const verified = { ...previous, offlineVault: pendingVault, vaultRevision: 2 };
+              current = verified;
+              return { hosts: [], devices: {}, sign: vi.fn() };
+            },
+          } as unknown as ConnectClientLike;
+        },
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        callbacks = options;
+        return control;
+      },
+    });
+    await session.initialize();
+    control.waiting = 1000;
+    callbacks?.onwaiting?.(true, control);
+    await session.openOfflineFleet("phrase");
+    const verified = { offlineVault: "new", vaultRevision: 2 };
+    expect(saved.current?.profile.credentials).toMatchObject(verified);
+    refreshOfflineVault.mockClear();
+    control.waiting = null;
+    callbacks?.onwaiting?.(false, control);
+    callbacks?.onchange?.(control);
+    await vi.waitFor(() => expect(refreshOfflineVault).toHaveBeenCalled());
+    expect(saved.current?.profile.credentials).toMatchObject(verified);
+    expect(saved.current?.profile.credentials.pendingVault).toBeUndefined();
+  });
+
+  it("saves a signed block before sending it, cuts the lost computer off and forwards it once Connect takes it", async () => {
+    const base = sampleMobileProfile();
+    const profile = {
+      ...base,
+      credentials: { ...base.credentials, separateOwner: true, offlineVault: "saved" },
+    };
+    const routes = ["host-draugr", "host-lost"].map((host) => sampleRoute({ host }));
+    const status: ConnectStatusResponse = {
+      status: "connected",
+      fleet: 1,
+      wire: 2,
+      version: 1,
+      instance: "inst-1",
+      salt: "https://connect.nos.re",
+    };
+    let saved: ReadonlyArray<PendingOwnerBlock> = [];
+    let full = false;
+    const ownerBlockStore: OwnerBlockStore = {
+      load: async () => saved,
+      save: async (blocks) => {
+        if (full) throw new Error("Keychain unavailable");
+        saved = structuredClone(blocks);
+      },
+    };
+    const channels = new Map<string, ConnectChannelLike>();
+    const sent: Array<string> = [];
+    const forwardBlock = vi.fn(async () => {});
+    let roster = [{ id: "host-draugr" }, { id: "host-lost" }];
+    let controlOptions: AttachControlOptions | undefined;
+    const start = async () => {
+      const client = {
+        origin: "https://connect.nos.re",
+        id: "mobile-1",
+        attach: async () => ({ wire: 2, ticket: "t", relay: "wss://connect.nos.re/v2/relay" }),
+        resumeMobile: async () => status,
+        routes: async () => routes,
+        lock: () => {},
+        credentials: () => profile.credentials,
+        forwardBlock,
+        refreshFleet: async () => ({ roster }),
+        leaveTab: async () => {},
+      } as unknown as ConnectClientLike;
+      const session = createNostrekaConnectSession({
+        router: createNostrekaHostRouter(),
+        profileStore: makeMemoryProfileStore({ profile }).store,
+        sentinelStore: makeMemorySentinelStore(true).store,
+        ownerBlockStore,
+        autoReconnect: false,
+        connectFactory: { begin: vi.fn(), restore: async () => client },
+        attachControlFn: async (_origin, _info, options) => {
+          controlOptions = options;
+          return {
+            active: true,
+            version: 1,
+            open: vi.fn(),
+            close: vi.fn(),
+            hint: vi.fn(),
+            probe: vi.fn(),
+            subscribe: vi.fn(),
+          };
+        },
+        connectRouteFn: (route, options) => {
+          const channel = makeFakeHelloChannel({
+            host: { environmentId: `env-${route.host}`, name: route.host },
+          });
+          Object.defineProperty(channel, "independent", { get: () => channel.active });
+          channel.blockDevice = async ({ target }) => {
+            expect(saved.map(({ block }) => block.target)).toContain(target);
+            sent.push(route.host);
+            return true;
+          };
+          channels.set(route.host, channel);
+          queueMicrotask(() => void options?.onopen?.(channel));
+          return channel;
+        },
+      });
+      await session.initialize();
+      return session;
+    };
+    const fleet: OfflineFleet = {
+      hosts: [],
+      devices: {},
+      sign: async (target) => ({
+        instance: "inst-1",
+        owner: profile.credentials.owner!,
+        target,
+        publicKey: "key",
+        signature: `signature-${target}`,
+      }),
+    };
+    const lost = [{ id: "host-lost", name: "Lost laptop" }];
+    const listed = (session: NostrekaConnectSession) =>
+      session.getSnapshot().authorizedHosts.map((host) => host.hostId);
+
+    const session = await start();
+    await vi.waitFor(() => expect(channels.size).toBe(2));
+    controlOptions?.onlost?.(1006, {} as ConnectControlLike);
+    full = true;
+    await expect(session.blockWithoutConnect(fleet, lost)).rejects.toThrow("Keychain unavailable");
+    expect(sent).toEqual([]);
+    full = false;
+    await session.blockWithoutConnect(fleet, lost);
+    await vi.waitFor(() => expect(saved[0]?.confirmed).toEqual(["host-draugr"]));
+    expect(sent).toEqual(["host-draugr"]);
+    expect(channels.get("host-lost")!.active).toBe(false);
+    expect(listed(session)).toEqual(["host-draugr"]);
+    expect(forwardBlock).not.toHaveBeenCalled();
+
+    // The app restarts. Connect is back but fails once, and still lists the lost computer.
+    channels.clear();
+    forwardBlock.mockRejectedValueOnce(Object.assign(new Error("Busy"), { status: 503 }));
+    const restarted = await start();
+    await vi.waitFor(() => expect(forwardBlock).toHaveBeenCalledTimes(1));
+    expect(listed(restarted)).toEqual(["host-draugr"]);
+    expect([...channels.keys()]).toEqual(["host-draugr"]);
+    expect(saved).toHaveLength(1);
+    await restarted.reconnect();
+    await vi.waitFor(() => expect(saved).toEqual([]));
+
+    // A refusal can come from an older Connect, so only the full list shows that the device is gone.
+    forwardBlock.mockClear();
+    forwardBlock.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }));
+    await restarted.blockWithoutConnect(fleet, lost);
+    await vi.waitFor(() => expect(forwardBlock).toHaveBeenCalledTimes(1));
+    await restarted.refreshFleet();
+    expect(saved).toHaveLength(1);
+    roster = [{ id: "host-draugr" }];
+    await restarted.refreshFleet();
+    expect(saved).toEqual([]);
+    await restarted.signOut();
+    await session.signOut();
+  });
+
   it("defers WebRTC renegotiation across a network change while control is waiting and closes cached browser channels on STUN change", async () => {
     class FakePeer {
       readonly kind = "fake-webrtc-peer";
@@ -2530,6 +2908,18 @@ describe("createNativeSubtleCrypto WebCrypto compatibility", () => {
           await nodeSubtle.deriveBits({ name: "ECDH", public: pub }, priv, bitLength),
         );
       },
+      ecdsaSignSha256: async (privateKeyPkcs8, data) => {
+        const key = await nodeSubtle.importKey(
+          "pkcs8",
+          privateKeyPkcs8 as BufferSource,
+          { name: "ECDSA", namedCurve: "P-256" },
+          false,
+          ["sign"],
+        );
+        return new Uint8Array(
+          await nodeSubtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, data as BufferSource),
+        );
+      },
     };
 
     const subtle = createNativeSubtleCrypto(backend);
@@ -2593,5 +2983,26 @@ describe("createNativeSubtleCrypto WebCrypto compatibility", () => {
       await nodeSubtle.deriveBits({ name: "ECDH", public: importedPubA }, pairB.privateKey, 256),
     );
     expect(sharedA).toEqual(sharedB);
+
+    // The owner's key was made for ECDH and also signs.
+    const signingKey = await subtle.importKey(
+      "pkcs8",
+      await subtle.exportKey("pkcs8", pairA.privateKey),
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["sign"],
+    );
+    const message = new TextEncoder().encode("block");
+    const signature = await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signingKey, message);
+    const verifier = await nodeSubtle.importKey(
+      "raw",
+      pubARaw,
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    expect(
+      await nodeSubtle.verify({ name: "ECDSA", hash: "SHA-256" }, verifier, signature, message),
+    ).toBe(true);
   });
 });
