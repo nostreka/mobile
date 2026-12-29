@@ -18,6 +18,7 @@ import {
 } from "../../nostreka/connectSession";
 import { useConnectSession } from "../../nostreka/useConnectSession";
 import { errorStatus } from "../settings/fleetShared";
+import { FleetPhoneKeyQuestion, phoneKeyQuestion } from "../settings/FleetPhoneKeyQuestion";
 import { FleetPassphraseField, useFleetPassphrase } from "../settings/FleetPassphraseField";
 import { ConnectStatus } from "./ConnectStatus";
 
@@ -52,6 +53,11 @@ export function ConnectOnboardingRouteScreen() {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<{
+    readonly passphrase: string;
+    readonly faceId: boolean;
+  } | null>(null);
+  const typed = useRef("");
   const request = useRef<AbortController | null>(null);
   const signingIn = phase === "awaiting-sign-in";
   const unlocking = phase === "awaiting-unlock";
@@ -113,6 +119,13 @@ export function ConnectOnboardingRouteScreen() {
     request.current = null;
   };
 
+  const goHome = () =>
+    resetRootStack(navigation, (state) => ({
+      ...state,
+      index: 0,
+      routes: [state.routes.find((route) => route.name === "Home") ?? { name: "Home" }],
+    }));
+
   const submit = () => {
     if (setup) {
       void run(
@@ -129,15 +142,16 @@ export function ConnectOnboardingRouteScreen() {
         async (signal) => {
           if (unlocking) {
             await session.unlockFleet(passphrase.value, signal);
+            typed.current = passphrase.value;
             passphrase.clear();
           }
           const result = await session.approveMobileProfile(signal);
           if (!signal.aborted && result.phase === "connected") {
-            resetRootStack(navigation, (state) => ({
-              ...state,
-              index: 0,
-              routes: [state.routes.find((route) => route.name === "Home") ?? { name: "Home" }],
-            }));
+            const ask = typed.current ? await phoneKeyQuestion().catch(() => null) : null;
+            if (signal.aborted) return;
+            if (ask) setQuestion({ ...ask, passphrase: typed.current });
+            else goHome();
+            typed.current = "";
           }
         },
         gt`Could not unlock Fleet. Check your passphrase and connection.`,
@@ -185,7 +199,15 @@ export function ConnectOnboardingRouteScreen() {
         }}
       >
         <View className="w-full max-w-[500px] self-center gap-5">
-          {setup || signingIn || unlocking || approving ? (
+          {question ? (
+            <FleetPhoneKeyQuestion
+              {...question}
+              onDone={() => {
+                // Closed while the key was being saved.
+                if (navigation.isFocused()) goHome();
+              }}
+            />
+          ) : setup || signingIn || unlocking || approving ? (
             <>
               <View className="gap-3">
                 <View className="flex-row gap-1.5" accessible={false}>

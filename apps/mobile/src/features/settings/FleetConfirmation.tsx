@@ -6,6 +6,7 @@ import { AppText } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { FleetPassphraseField, useFleetPassphrase } from "./FleetPassphraseField";
+import { FleetPhoneKeyQuestion, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
 import { SettingsSection } from "./components/SettingsSection";
 
 export interface FleetConfirmationResult {
@@ -22,6 +23,15 @@ export function FleetConfirmation(props: {
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
+  const [question, setQuestion] = useState<{
+    readonly passphrase: string;
+    readonly faceId: boolean;
+    readonly result: FleetConfirmationResult;
+  } | null>(null);
+  if (question) {
+    const { result, ...ask } = question;
+    return <FleetPhoneKeyQuestion sheet {...ask} onDone={() => props.onSuccess(result)} />;
+  }
   return (
     <Modal visible presentationStyle="pageSheet" onRequestClose={props.onCancel}>
       <View className="flex-1 bg-sheet">
@@ -51,7 +61,11 @@ export function FleetConfirmation(props: {
             <FleetPassphraseConfirmation
               confirmLabel={props.confirmLabel}
               description={props.description}
-              onSuccess={props.onSuccess}
+              onSuccess={async (result, passphrase) => {
+                const ask = await phoneKeyQuestion().catch(() => null);
+                if (ask) setQuestion({ ...ask, passphrase, result });
+                else props.onSuccess(result);
+              }}
               onCancel={props.onCancel}
             />
           </ScrollView>
@@ -61,7 +75,7 @@ export function FleetConfirmation(props: {
   );
 }
 
-const unlockForManagement = (
+export const unlockForManagement = (
   passphrase: string,
   signal: AbortSignal,
 ): Promise<FleetConfirmationResult> => session.unlockFleetForManagement(passphrase, signal);
@@ -76,7 +90,7 @@ export function FleetPassphraseConfirmation({
   readonly confirmLabel?: string;
   readonly description?: string;
   readonly unlock?: typeof unlockForManagement;
-  readonly onSuccess?: (result: FleetConfirmationResult) => void;
+  readonly onSuccess?: (result: FleetConfirmationResult, passphrase: string) => void;
   readonly onCancel?: () => void;
 }) {
   const gt = useGT();
@@ -104,7 +118,7 @@ export function FleetPassphraseConfirmation({
     await unlock(phrase.value, controller.signal).then(
       (result) => {
         clear();
-        if (!controller.signal.aborted) onSuccess?.(result);
+        if (!controller.signal.aborted) onSuccess?.(result, phrase.value);
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;

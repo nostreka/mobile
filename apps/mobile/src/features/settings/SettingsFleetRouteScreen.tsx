@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useMemo, useState } from "react";
@@ -20,6 +22,9 @@ import type {
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
 import { PendingBlocks, useBlockDevices } from "./FleetOfflineBlock";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { FleetPhoneKeySection } from "./FleetPhoneKeySection";
 import { Field } from "./computerSettings";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -113,6 +118,27 @@ function FleetMainPage() {
     return extra > 0 ? `${names.join(", ")} +${extra}` : names.join(", ");
   })();
 
+  const [phoneNotice, setPhoneNotice] = useState<string | null>(null);
+  const allEvents = fleet.dirStatus?.fleetEvents ?? [];
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const dismissedEvents = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.dismissedFleetEvents ?? [])
+    : null;
+  // Once a new device is blocked, there is nothing left to do about it.
+  const fleetEvents = dismissedEvents
+    ? allEvents.filter(
+        ({ id, deviceId }) =>
+          !dismissedEvents.includes(id) && !dirDevices.some((d) => d.id === deviceId && d.blocked),
+      )
+    : [];
+  const dismissEvent = (dismissed: number) =>
+    void savePreferences({
+      // Keep only what Connect still lists.
+      dismissedFleetEvents: allEvents
+        .map(({ id }) => id)
+        .filter((id) => id === dismissed || dismissedEvents?.includes(id)),
+    });
   const canAddComputer = fleet.unlocked && fleet.supported && !fleet.offline && !lockedByReview;
 
   return (
@@ -178,6 +204,57 @@ function FleetMainPage() {
             {auth.drift}
           </AppText>
         ) : null}
+
+        {phoneNotice ? (
+          <AppText accessibilityRole="alert" className="text-sm text-foreground">
+            {phoneNotice}
+          </AppText>
+        ) : null}
+        {fleetEvents.map((ev) => {
+          const addedName =
+            (ev.deviceId && devicesMeta[ev.deviceId]?.name) ||
+            ev.deviceId?.slice(0, 12) ||
+            gt`New device`;
+          const actorName = ev.actorId && devicesMeta[ev.actorId]?.name;
+          const addedDev = ev.deviceId ? dirDevices.find((d) => d.id === ev.deviceId) : undefined;
+          return (
+            <SettingsSection
+              key={ev.id}
+              title={
+                ev.kind === "device-added"
+                  ? gt`New device in your Fleet`
+                  : gt`Fleet passphrase was changed`
+              }
+            >
+              <View className="px-4 py-3">
+                <AppText className="text-foreground">
+                  {ev.kind === "device-added"
+                    ? `${addedName}, ${formatRelativeDay(ev.at, locale, m)}`
+                    : actorName
+                      ? `${actorName}, ${formatRelativeDay(ev.at, locale, m)}`
+                      : formatRelativeDay(ev.at, locale, m)}
+                </AppText>
+              </View>
+              {ev.kind === "device-added" && addedDev && !addedDev.blocked ? (
+                <ListActionRow
+                  icon="shield"
+                  label={gt`Block`}
+                  tone="danger"
+                  onPress={() => blocking.block(addedName, [addedDev])}
+                />
+              ) : null}
+              <ListActionRow
+                label={ev.kind === "device-added" ? gt`It’s me` : gt`OK`}
+                onPress={() => dismissEvent(ev.id)}
+              />
+            </SettingsSection>
+          );
+        })}
+        <FleetPhoneKeySection
+          offline={fleet.offline}
+          announced={dirDevices.find(({ id }) => id === fleet.selfId)?.phoneKey}
+          onNotice={setPhoneNotice}
+        />
 
         {blocking.offline ? (
           <SettingsSection>

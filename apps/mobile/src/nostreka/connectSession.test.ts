@@ -16,6 +16,7 @@ import {
   type ConnectStatusResponse,
   type OfflineFleet,
 } from "./connect/NostrekaConnect.mjs";
+import type { ExportedPhoneKey, PassphraseChange } from "./connect/NostrekaConnect.d.mts";
 import { decode as decodeBase64Url, encode as encodeBase64Url } from "./connect/transport.mjs";
 import type {
   ConnectChannelLike,
@@ -547,6 +548,47 @@ it("reads fresh phraseKind and adopts new vault keys on an already-open phone af
   await phone.setFleetDevice(hosts[0]!.id, { name: "Renamed on phone", kind: "host" });
   const verified = await owner.unlockFleet(ownNext);
   expect(verified.devices[hosts[0]!.id]?.name).toBe("Renamed on phone");
+});
+
+it("sets a new passphrase with the phone's key and keeps the new key only once Connect confirms the change", async () => {
+  using lab = await mobileFleet();
+  const { phone, owner, hosts, signal, phrase, faults } = lab;
+  await phone.resumeMobile(hosts);
+  const old = await phone.exportPhoneKey(phrase, signal);
+  await phone.unlockFleetWithPhoneKey(old, signal);
+  expect(phone.authorized).toBe(true);
+
+  const words = "amber cedar frost maple river stone";
+  const saved: Array<{ change: PassphraseChange; key: ExportedPhoneKey }> = [];
+  const pending = (change: PassphraseChange, key: ExportedPhoneKey) => {
+    saved.push({ change, key });
+    // The write arrives, but neither its answer nor the check does.
+    faults.offline = true;
+  };
+  expect(await phone.changeFleetPassphrase(words, words, "words", signal, { pending })).toBe(
+    "unsure",
+  );
+  expect(phone.authorized).toBe(false);
+  faults.offline = false;
+  const { change, key } = saved[0]!;
+  expect(await phone.checkFleetPassphraseChange(change, signal)).toBe("unchanged");
+  await owner.unlockFleet(phrase);
+
+  await phone.unlockFleetWithPhoneKey(old, signal);
+  faults.loseWriteReply = true;
+  const retry = vi.fn();
+  expect(await phone.changeFleetPassphrase(words, words, "words", signal, { pending: retry })).toBe(
+    "changed",
+  );
+  faults.loseWriteReply = false;
+  await expect(phone.unlockFleetWithPhoneKey(old, signal)).rejects.toMatchObject({
+    code: "passphrase-changed",
+  });
+  await expect(phone.unlockFleetWithPhoneKey(key, signal)).rejects.toMatchObject({
+    code: "passphrase-changed",
+  });
+  await phone.unlockFleetWithPhoneKey(retry.mock.calls[0]![1], signal);
+  await owner.unlockFleet(words);
 });
 
 it("checks a saved choice against the current vault and reviews stale intent before writing", async () => {
