@@ -1,4 +1,4 @@
-import type { TetSpace } from "./tetClient";
+import type { TetSpace, TetThreadRef } from "./tetClient";
 
 export interface ReportTask {
   uid: string;
@@ -82,17 +82,35 @@ export function reportMarkers(task: ReportTask | null, unavailable: boolean) {
   };
 }
 
+export interface ReportSourceAccess {
+  readonly assignments?: ReadonlyArray<{
+    readonly ref: TetThreadRef;
+    readonly spaceId: string;
+  }>;
+  readonly privateThreads?: ReadonlyArray<TetThreadRef>;
+  readonly isolatedThreads?: ReadonlyArray<TetThreadRef & { readonly ownRules?: boolean }>;
+}
+
+const compareTuple = (a: readonly string[], b: readonly string[]) => {
+  for (let i = 0; i < a.length; i++) {
+    const diff = a[i]!.localeCompare(b[i]!);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+};
+
 export function reportAccessKey(
   spaceId: string,
   grant: string,
   home: string | undefined,
-  ...memberships: (readonly TetSpace[] | undefined)[]
+  memberships: readonly (readonly TetSpace[] | undefined)[],
+  sources?: ReportSourceAccess,
 ) {
   return JSON.stringify([
     spaceId,
     grant,
     home,
-    ...memberships.map((spaces) =>
+    memberships.map((spaces) =>
       spaces
         ?.map(({ id, parentId, archived, visibleToOthers, seesOthers, kataProject }) => [
           id,
@@ -104,6 +122,19 @@ export function reportAccessKey(
         ])
         .sort(([a], [b]) => String(a).localeCompare(String(b))),
     ),
+    sources?.assignments
+      ?.map(({ ref, spaceId: target }) => [ref.environmentId, ref.threadId, target])
+      .sort(compareTuple),
+    sources?.privateThreads
+      ?.map(({ environmentId, threadId }) => [environmentId, threadId])
+      .sort(compareTuple),
+    sources?.isolatedThreads
+      ?.map(({ environmentId, threadId, ownRules }) => [
+        environmentId,
+        threadId,
+        ownRules ? "1" : "0",
+      ])
+      .sort(compareTuple),
   ]);
 }
 
@@ -148,7 +179,7 @@ export function createReports(
       if (controller.signal.aborted) return;
       const status = statusOf(error);
       update(
-        status === 400 || status === 403 || status === 404
+        status === 400 || status === 401 || status === 403 || status === 404
           ? { ...empty, hidden: true }
           : { ...state, failed: true },
       );
@@ -169,10 +200,17 @@ export function createReports(
         update({ ...state, data, failed: false, deleted: id, deleting: state.deleting.slice(1) });
       } catch (error) {
         if (controller.signal.aborted) return;
-        const missing = statusOf(error) === 404;
+        const status = statusOf(error);
+        if (status === 401 || status === 403) {
+          write = undefined;
+          update({ ...empty, hidden: true });
+          return;
+        }
+        const missing = status === 404;
         reload ||= missing;
         update({
           ...state,
+          ...(missing ? { data: undefined, failed: false } : {}),
           deleting: state.deleting.slice(1),
           errors: missing ? state.errors : [...state.errors, id],
         });

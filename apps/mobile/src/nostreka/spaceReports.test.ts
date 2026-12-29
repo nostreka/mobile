@@ -136,37 +136,176 @@ it("rereads after a stale delete and only hides reports when the read is denied 
   expect(pre801.snapshot().hidden).toBe(true);
 });
 
-it("drops private titles, counts and late replies on access loss or a Space switch", async () => {
+it("clears data and hides on 401/403 after a read, withdraws stale data on 404 delete, and keeps network retry", async () => {
+  // 401 on refresh after a successful read clears data and hides the section.
+  let answer: FrictionReportsResponse | number = list;
+  const authLost = createReports(
+    "a",
+    true,
+    async () => (typeof answer === "number" ? Promise.reject(answer) : answer),
+    status,
+  );
+  await authLost.refresh();
+  expect(authLost.snapshot().data).toEqual(list);
+  answer = 401;
+  await authLost.refresh();
+  expect(authLost.snapshot()).toMatchObject({ hidden: true, deleting: [] });
+  expect(authLost.snapshot().data).toBeUndefined();
+
+  // 401 and 403 on delete clear data, drop queued deletes and hide immediately.
+  for (const denied of [401, 403] as const) {
+    const calls: (string | undefined)[] = [];
+    const reports = createReports(
+      `denied-${denied}`,
+      true,
+      async (_, id) => {
+        calls.push(id);
+        if (!id) return list;
+        return Promise.reject(denied);
+      },
+      status,
+    );
+    await reports.refresh();
+    const firstDelete = reports.remove("second");
+    reports.remove("first");
+    await firstDelete;
+    expect(calls).toEqual([undefined, "second"]);
+    expect(reports.snapshot()).toMatchObject({
+      hidden: true,
+      deleting: [],
+      errors: [],
+    });
+    expect(reports.snapshot().data).toBeUndefined();
+  }
+
+  // 404 on delete withdraws stale data before rereading and keeps it gone if the reread fails.
+  const rereadStarted = Promise.withResolvers<void>();
+  const reread = Promise.withResolvers<FrictionReportsResponse>();
+  let reads = 0;
+  const stale = createReports(
+    "stale",
+    true,
+    async (_, id) => {
+      if (id) return Promise.reject(404);
+      reads += 1;
+      if (reads === 1) return list;
+      if (reads === 2) {
+        rereadStarted.resolve();
+        return reread.promise;
+      }
+      return remaining;
+    },
+    status,
+  );
+  await stale.refresh();
+  const snapshots: Array<FrictionReportsResponse | undefined> = [];
+  stale.subscribe(() => snapshots.push(stale.snapshot().data));
+  const removing = stale.remove("second");
+  await rereadStarted.promise;
+  expect(stale.snapshot().data).toBeUndefined();
+  expect(snapshots).toContain(undefined);
+  reread.reject(500);
+  await removing;
+  expect(stale.snapshot()).toMatchObject({ failed: true });
+  expect(stale.snapshot().data).toBeUndefined();
+  expect(stale.snapshot().hidden).toBeUndefined();
+  await stale.refresh();
+  expect(stale.snapshot()).toMatchObject({ data: remaining, failed: false });
+});
+
+it("drops private titles, counts and late replies on access loss, source move, or Space switch", async () => {
   const spaces = [{ id: "a" }, { id: "p", parentId: "a" }];
-  const key = reportAccessKey("a", "online", "home", spaces);
-  expect(reportAccessKey("a", "online", "home", [...spaces].reverse())).toBe(key);
+  const sources = {
+    assignments: [
+      { ref: { environmentId: "env-1", threadId: "t-1" }, spaceId: "a" },
+      { ref: { environmentId: "env-1", threadId: "t-2" }, spaceId: "p" },
+    ],
+    privateThreads: [{ environmentId: "env-1", threadId: "t-3" }],
+    isolatedThreads: [{ environmentId: "env-1", threadId: "t-4", ownRules: true }],
+  };
+  const key = reportAccessKey("a", "online", "home", [spaces], sources);
+  expect(
+    reportAccessKey("a", "online", "home", [[...spaces].reverse()], {
+      assignments: [...sources.assignments].reverse(),
+      privateThreads: [...sources.privateThreads],
+      isolatedThreads: [...sources.isolatedThreads],
+    }),
+  ).toBe(key);
   for (const changed of [
-    reportAccessKey("b", "online", "home", spaces),
-    reportAccessKey("a", "none", "home", spaces),
-    reportAccessKey("a", "online", "other", spaces),
-    reportAccessKey("a", "online", "home", [{ id: "a" }]),
-    reportAccessKey("a", "online", "home", [{ id: "a", visibleToOthers: false }, spaces[1]!]),
+    reportAccessKey("b", "online", "home", [spaces], sources),
+    reportAccessKey("a", "none", "home", [spaces], sources),
+    reportAccessKey("a", "online", "other", [spaces], sources),
+    reportAccessKey("a", "online", "home", [[{ id: "a" }]], sources),
+    reportAccessKey(
+      "a",
+      "online",
+      "home",
+      [[{ id: "a", visibleToOthers: false }, spaces[1]!]],
+      sources,
+    ),
+    // Moving a source thread or marking it private/isolated invalidates even when Spaces are unchanged.
+    reportAccessKey("a", "online", "home", [spaces], {
+      ...sources,
+      assignments: [
+        { ref: { environmentId: "env-1", threadId: "t-1" }, spaceId: "other" },
+        sources.assignments[1]!,
+      ],
+    }),
+    reportAccessKey("a", "online", "home", [spaces], {
+      ...sources,
+      privateThreads: [...sources.privateThreads, { environmentId: "env-1", threadId: "t-1" }],
+    }),
+    reportAccessKey("a", "online", "home", [spaces], {
+      ...sources,
+      isolatedThreads: [{ environmentId: "env-1", threadId: "t-4", ownRules: false }],
+    }),
   ])
     expect(changed).not.toBe(key);
-  const pending = Promise.withResolvers<FrictionReportsResponse>();
+  // A late read or delete from before a source thread moved is aborted and ignored.
+  const pendingRead = Promise.withResolvers<FrictionReportsResponse>();
+  const pendingDelete = Promise.withResolvers<FrictionReportsResponse>();
   const signals: AbortSignal[] = [];
+  let reads = 0;
   const reports = createReports(
     key,
     true,
     async (signal, id) => {
       signals.push(signal);
-      return id ? pending.promise : list;
+      if (id) return pendingDelete.promise;
+      return ++reads === 1 ? list : pendingRead.promise;
     },
     status,
   );
   await reports.refresh();
   reports.toggleGroup("g");
-  const deletion = reports.remove("second");
+  const lateRead = reports.refresh();
   reports.dispose();
   expect(signals[1]?.aborted).toBe(true);
-  pending.resolve(remaining);
-  await deletion;
+  pendingRead.resolve(list);
+  await lateRead;
   expect(reports.snapshot()).toEqual({ expanded: true, opened: [], errors: [], deleting: [] });
+
+  const deletingReports = createReports(
+    key,
+    true,
+    async (signal, id) => {
+      signals.push(signal);
+      return id ? pendingDelete.promise : list;
+    },
+    status,
+  );
+  await deletingReports.refresh();
+  const deletion = deletingReports.remove("second");
+  deletingReports.dispose();
+  expect(signals[3]?.aborted).toBe(true);
+  pendingDelete.resolve(remaining);
+  await deletion;
+  expect(deletingReports.snapshot()).toEqual({
+    expanded: true,
+    opened: [],
+    errors: [],
+    deleting: [],
+  });
 });
 
 it("ignores an earlier refresh that arrives after deletion and preserves expansion", async () => {

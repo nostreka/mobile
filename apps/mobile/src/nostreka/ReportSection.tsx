@@ -131,7 +131,10 @@ export function useReportItems(
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const foreground = useAppForeground();
-  const { grant, catalog, threadSpaces } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { grant, catalog, threadSpaces, privateThreads, isolatedThreads } = useSyncExternalStore(
+    tet.subscribe,
+    tet.getSnapshot,
+  );
   const { spaces, findSpace } = useThreadSpaces();
   const all = spaceId === ALL_SPACES;
   const space = findSpace(spaceId);
@@ -140,8 +143,12 @@ export function useReportItems(
     spaceId,
     grant,
     catalog?.homeEnvironmentId,
-    catalog?.spaces,
-    threadSpaces?.spaces,
+    [catalog?.spaces, threadSpaces?.spaces],
+    {
+      assignments: threadSpaces?.assignments,
+      privateThreads,
+      isolatedThreads,
+    },
   );
   const reports = useMemo(
     () =>
