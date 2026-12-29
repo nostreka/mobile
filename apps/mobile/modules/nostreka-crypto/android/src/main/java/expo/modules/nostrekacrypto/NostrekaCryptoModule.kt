@@ -52,6 +52,15 @@ class NostrekaCryptoModule : Module() {
       }
     }
 
+    AsyncFunction("hmacSha256").Coroutine { key: ByteArray, data: ByteArray ->
+      withContext(Dispatchers.Default) {
+        val mac = Mac.getInstance("HmacSHA256")
+        val keyBytes = if (key.isEmpty()) ByteArray(1) else key
+        mac.init(SecretKeySpec(keyBytes, "HmacSHA256"))
+        mac.doFinal(data)
+      }
+    }
+
     AsyncFunction("pbkdf2Sha256").Coroutine { password: ByteArray, salt: ByteArray, iterations: Int, keyLength: Int ->
       require(iterations > 0 && keyLength > 0) { "Invalid PBKDF2 parameters." }
       withContext(Dispatchers.Default) {

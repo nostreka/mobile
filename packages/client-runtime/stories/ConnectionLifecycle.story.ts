@@ -960,4 +960,41 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       Connection.expectState(approvalBox, { minAttempt: 4 }),
     );
   });
+
+  it.effect(
+    "keeps persisted direct routes alongside a platform bearer registration so LAN works when Connect is silent",
+    () => {
+      const box = Story.Host.define("env-platform-direct-merge", {
+        label: "Home Box",
+        httpBaseUrl: "http://192.168.1.44:3773",
+        aliasOrigins: ["https://home-box.remote.invalid"],
+      });
+
+      return Story.make({
+        name: "platform-bearer-merges-persisted-direct-routes",
+        hosts: [box],
+      })(
+        Story.Client.registerBearer(box, {
+          connectionId: "direct:lan",
+          httpBaseUrl: "http://192.168.1.44:3773",
+          bearerToken: "direct-token",
+        }),
+        Story.Client.awaitConnected(box, { minGeneration: 1 }),
+
+        // Connect route is silent (offline), while LAN remains reachable.
+        Connection.setEndpoint(box, {
+          origin: "https://home-box.remote.invalid",
+          httpSilent: true,
+        }),
+        Connection.setPlatformBearer(box, {
+          connectionId: "nostreka-connect:host-home",
+          httpBaseUrl: "https://home-box.remote.invalid",
+          token: "connect-token",
+        }),
+        Story.settle(2),
+        // Both routes live under one environmentId and the direct LAN route stays connected.
+        Story.Client.awaitConnected(box),
+      );
+    },
+  );
 });

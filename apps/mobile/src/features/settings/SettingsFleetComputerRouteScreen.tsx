@@ -17,6 +17,7 @@ import type {
   FleetHostPin,
 } from "../../nostreka/connect/NostrekaConnect.d.mts";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
+import { useConnectSession } from "../../nostreka/useConnectSession";
 import { ComputerAddons } from "./ComputerAddons";
 import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
 import { useBlockDevices } from "./FleetOfflineBlock";
@@ -65,9 +66,12 @@ export function SettingsFleetComputerRouteScreen({
   const computer = useMemo(() => findComputerGroup(computers, computerId), [computers, computerId]);
 
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftAddress, setDraftAddress] = useState<string | null>(null);
+  const [savingDirect, setSavingDirect] = useState(false);
   const [techExpanded, setTechExpanded] = useState(false);
   const [homePickerOpen, setHomePickerOpen] = useState(false);
   const [partialRemoveFailed, setPartialRemoveFailed] = useState(false);
+  const { authorizedHosts } = useConnectSession();
 
   const tetHosts = useMemo(() => hosts.filter((h) => h.services.includes("tet")), [hosts]);
   const currentHome = useMemo(() => tetHosts.find((h) => h.roles?.home === true), [tetHosts]);
@@ -145,6 +149,37 @@ export function SettingsFleetComputerRouteScreen({
   );
   const canEdit = fleet.unlocked && !lockedByReview && !fleet.offline;
   const canBlockComputer = !computer.devices.every((d) => d.id === fleet.selfId || d.blocked);
+
+  const primaryHostId = computer.hosts[0]?.id ?? null;
+  const directConfig = primaryHostId ? session.getDirectHostConfig(primaryHostId) : null;
+  const activeHostPath = primaryHostId
+    ? (authorizedHosts.find((h) => h.hostId === primaryHostId)?.path ?? null)
+    : null;
+  const directPathLabel =
+    activeHostPath === "lan"
+      ? gt({ context: "connection route to a computer" })`LAN`
+      : activeHostPath === "tailnet"
+        ? gt({ context: "connection route to a computer" })`Tailnet`
+        : activeHostPath === "direct"
+          ? gt({ context: "connection route to a computer" })`Direct`
+          : activeHostPath === "relay"
+            ? gt({ context: "connection route to a computer" })`Relay`
+            : null;
+  const effectiveAddress = draftAddress ?? directConfig?.custom ?? "";
+  const saveDirectAddress = () => {
+    if (!primaryHostId) return;
+    setSavingDirect(true);
+    void session
+      .setDirectHostCustomAddress(primaryHostId, effectiveAddress)
+      .then((ok) => {
+        if (!ok) {
+          Dialog.alert(gt`Enter an address as host:port, for example 192.168.1.10:4242.`);
+        } else {
+          setDraftAddress(null);
+        }
+      })
+      .finally(() => setSavingDirect(false));
+  };
 
   const kindForDevice = (d: ConnectDeviceEntry) =>
     devicesMeta[d.id]?.kind ??
@@ -301,6 +336,47 @@ export function SettingsFleetComputerRouteScreen({
         {!fleet.unlocked && fleet.supported && !fleet.offline ? (
           <SettingsSection>
             <ListActionRow icon="shield" label={gt`Unlock Fleet`} onPress={auth.openUnlock} />
+          </SettingsSection>
+        ) : null}
+
+        {primaryHostId && directConfig ? (
+          <SettingsSection title={gt`Direct connection`}>
+            {directPathLabel ? (
+              <View className="flex-row items-center justify-between px-4 py-3">
+                <AppText className="text-sm text-foreground">{gt`Current path`}</AppText>
+                <AppText className="text-sm text-foreground-muted">{directPathLabel}</AppText>
+              </View>
+            ) : null}
+            <SettingsSwitchRow
+              label={gt`Direct over LAN and tailnet`}
+              subtitle={gt`Connect straight to this computer on your local network or tailnet, even when Connect is down.`}
+              value={directConfig.enabled}
+              disabled={savingDirect}
+              onValueChange={(next) => {
+                setSavingDirect(true);
+                void session
+                  .setDirectHostEnabled(primaryHostId, next)
+                  .finally(() => setSavingDirect(false));
+              }}
+            />
+            {directConfig.enabled ? (
+              <>
+                <Field
+                  label={gt`Custom address (optional)`}
+                  value={effectiveAddress}
+                  placeholder="192.168.1.10:4242"
+                  maxLength={255}
+                  onChangeText={setDraftAddress}
+                  onSubmitEditing={saveDirectAddress}
+                />
+                <ListActionRow
+                  label={gt`Save address`}
+                  disabled={effectiveAddress.trim() === directConfig.custom || savingDirect}
+                  loading={savingDirect}
+                  onPress={saveDirectAddress}
+                />
+              </>
+            ) : null}
           </SettingsSection>
         ) : null}
 

@@ -13,7 +13,21 @@ import * as Stream from "effect/Stream";
 
 import { nostrekaBrowserTabs, type BrowserTabs } from "./browserTabs";
 import { ComputerManagement } from "./computerManagement";
+import { directTcpChannel } from "./connect/channel.mjs";
 import { attachControl } from "./connect/control.mjs";
+import {
+  dialDirectAttach,
+  dialDirectOpen,
+  isDirectTcpAvailable,
+  isLocalNetworkDeniedError,
+  parseCustomAddress,
+} from "./connect/direct-tcp.mjs";
+import type {
+  DirectAddress,
+  DirectAttachResult,
+  DirectDialOptions,
+  DirectOpenResult,
+} from "./connect/direct-tcp.d.mts";
 import { saveTraffic } from "./traffic";
 import type {
   AttachControlOptions,
@@ -44,6 +58,7 @@ import { connectRoute, decode, encode as encodeBase64Url } from "./connect/trans
 import type {
   ConnectChannelLike,
   ConnectChannelOpenOptions,
+  ConnectChannelPath,
   ConnectControlLike,
   ConnectRouteRecord,
 } from "./connect/transport.d.mts";
@@ -98,7 +113,7 @@ export interface AuthorizedConnectHost {
   readonly wsBaseUrl: string;
   readonly online: boolean;
   /** How the open channel reaches the computer; null while there is none. */
-  readonly path: "direct" | "relay" | null;
+  readonly path: ConnectChannelPath | null;
   /** Set while Connect refuses to relay; `until` is null when it gave no time. */
   readonly relayLimit: { readonly until: number | null } | null;
   /** Whether the computer takes dictation from this person, as it said when last connected. */
@@ -135,6 +150,21 @@ export interface ConnectSessionSnapshot {
   /** Set with the phase "revoked" when the session ended from lack of use. */
   readonly idle?: true;
   readonly directoryVersion?: number | string | null;
+  /** True when iOS refused a local network direct connection; cleared once LAN succeeds. */
+  readonly localNetworkDenied?: boolean;
+}
+
+export interface PersistedDirectHostConfig {
+  readonly enabled?: boolean;
+  readonly custom?: string;
+  readonly learned?: ReadonlyArray<DirectAddress>;
+  readonly lastWorked?: DirectAddress | null;
+}
+
+export interface DirectHostView {
+  readonly enabled: boolean;
+  readonly custom: string;
+  readonly learned: ReadonlyArray<DirectAddress>;
 }
 
 export interface PersistedHostEnvironmentHint {
@@ -149,6 +179,10 @@ export interface PersistedMobileProfileRecord {
   readonly lastUsed?: number;
   /** Hosts without management, so a launch without a network does not list them. */
   readonly contactOnly?: ReadonlyArray<string>;
+  /** Permanent device grants kept locally so LAN/tailnet connects without Connect. */
+  readonly directGrants?: ReadonlyArray<ConnectRouteRecord>;
+  /** Learned and custom direct addresses per host, plus per-host direct toggle. */
+  readonly directHosts?: Readonly<Record<string, PersistedDirectHostConfig>>;
 }
 
 export interface SecureProfileStore {
@@ -239,6 +273,18 @@ export interface NostrekaConnectSessionOptions {
     route: ConnectRouteRecord,
     options?: ConnectChannelOpenOptions,
   ) => ConnectChannelLike;
+  readonly dialDirectOpenFn?: (
+    addr: DirectAddress,
+    route: ConnectRouteRecord,
+    clientHello: Record<string, unknown>,
+    options?: DirectDialOptions,
+  ) => Promise<DirectOpenResult>;
+  readonly dialDirectAttachFn?: (
+    addr: DirectAddress,
+    route: ConnectRouteRecord,
+    token: string,
+    options?: DirectDialOptions,
+  ) => Promise<DirectAttachResult>;
   readonly webSocketConstructor?: ControlWebSocketConstructor;
   readonly peerConstructor?: ConnectPeerConstructor | null;
   readonly autoReconnect?: boolean;
@@ -283,17 +329,74 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const PATH_RANK: Readonly<Record<ConnectChannelPath, number>> = {
+  lan: 4,
+  tailnet: 3,
+  direct: 2,
+  relay: 1,
+};
+
+function isDirectGrantEligible(route: ConnectRouteRecord): boolean {
+  return (
+    route.side === "device" &&
+    route.web !== true &&
+    route.expires === undefined &&
+    (route.service === "host" || route.service === "tet" || route.service === "storage")
+  );
+}
+
+function sanitizeDirectAddresses(list: unknown): Array<DirectAddress> {
+  if (!Array.isArray(list)) return [];
+  const out: Array<DirectAddress> = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof (item as { host?: unknown }).host !== "string" ||
+      !(item as { host: string }).host ||
+      typeof (item as { port?: unknown }).port !== "number" ||
+      !Number.isInteger((item as { port: number }).port) ||
+      (item as { port: number }).port < 1 ||
+      (item as { port: number }).port > 65535 ||
+      ((item as { kind?: unknown }).kind !== "lan" &&
+        (item as { kind?: unknown }).kind !== "tailnet")
+    ) {
+      continue;
+    }
+    const addr = item as DirectAddress;
+    const key = `${addr.host}:${String(addr.port)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ host: addr.host, port: addr.port, kind: addr.kind });
+  }
+  return out;
+}
+
+function sameDirectAddresses(
+  a: ReadonlyArray<DirectAddress> | undefined,
+  b: ReadonlyArray<DirectAddress>,
+): boolean {
+  if (!a || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]!.host !== b[i]!.host || a[i]!.port !== b[i]!.port || a[i]!.kind !== b[i]!.kind) {
+      return false;
+    }
+  }
+  return true;
+}
+
 type DirectoryRoute = Pick<ConnectRouteRecord, "id" | "host" | "mode">;
 
 interface RegisteredRouteSlot {
   readonly route: ConnectRouteRecord;
-  readonly control: ConnectControlLike;
+  readonly control: ConnectControlLike | null;
 }
 
 function sameRouteSlot(
   previous: RegisteredRouteSlot | undefined,
   route: ConnectRouteRecord,
-  control: ConnectControlLike,
+  control: ConnectControlLike | null,
 ): boolean {
   return (
     previous !== undefined &&
@@ -420,6 +523,19 @@ export class NostrekaConnectSession {
     route: ConnectRouteRecord,
     options?: ConnectChannelOpenOptions,
   ) => ConnectChannelLike;
+  readonly #dialDirectOpen: (
+    addr: DirectAddress,
+    route: ConnectRouteRecord,
+    clientHello: Record<string, unknown>,
+    options?: DirectDialOptions,
+  ) => Promise<DirectOpenResult>;
+  readonly #dialDirectAttach: (
+    addr: DirectAddress,
+    route: ConnectRouteRecord,
+    token: string,
+    options?: DirectDialOptions,
+  ) => Promise<DirectAttachResult>;
+  readonly #customDirectDialer: boolean;
   readonly #webSocketConstructor?: ControlWebSocketConstructor;
   readonly #peerConstructor?: ConnectPeerConstructor | null;
   readonly #autoReconnect: boolean;
@@ -460,6 +576,10 @@ export class NostrekaConnectSession {
     }
   >();
   #activeRoutes = new Map<string, ConnectRouteRecord>();
+  #directGrants = new Map<string, ConnectRouteRecord>();
+  #directHosts = new Map<string, PersistedDirectHostConfig>();
+  #upgradingRoutes = new Set<string>();
+  #localNetworkDenied = false;
   #openingChannels = new Set<ConnectChannelLike>();
   #openChannels = new Set<ConnectChannelLike>();
   readonly #channelHosts = new WeakMap<ConnectChannelLike, string>();
@@ -468,7 +588,7 @@ export class NostrekaConnectSession {
   #pausedDirectChannels = new WeakSet<ConnectChannelLike>();
   readonly #routeChannels = new Map<string, ConnectChannelLike>();
   #backgrounded = false;
-  #hostPaths = new Map<string, "direct" | "relay">();
+  #hostPaths = new Map<string, ConnectChannelPath>();
   #dictationHosts = new Set<string>();
   #threadReadHosts = new Set<string>();
   #relayLimits = new Map<string, { readonly until: number | null }>();
@@ -500,6 +620,10 @@ export class NostrekaConnectSession {
     this.#connectFactory = options.connectFactory ?? defaultConnectFactory;
     this.#attachControl = options.attachControlFn ?? attachControl;
     this.#connectRoute = options.connectRouteFn ?? connectRoute;
+    this.#dialDirectOpen = options.dialDirectOpenFn ?? dialDirectOpen;
+    this.#dialDirectAttach = options.dialDirectAttachFn ?? dialDirectAttach;
+    this.#customDirectDialer =
+      options.dialDirectOpenFn !== undefined || options.dialDirectAttachFn !== undefined;
     if (options.webSocketConstructor !== undefined) {
       this.#webSocketConstructor = options.webSocketConstructor;
     }
@@ -631,17 +755,51 @@ export class NostrekaConnectSession {
 
     this.#lastUsed = stored.lastUsed ?? 0;
     this.#contactOnly = stored.contactOnly ?? [];
+    this.#directHosts.clear();
+    if (stored.directHosts) {
+      for (const [hostId, cfg] of Object.entries(stored.directHosts)) {
+        if (!cfg || typeof cfg !== "object") continue;
+        const learned = sanitizeDirectAddresses(cfg.learned);
+        const lastWorked = cfg.lastWorked
+          ? (sanitizeDirectAddresses([cfg.lastWorked])[0] ?? null)
+          : null;
+        this.#directHosts.set(hostId, {
+          ...(cfg.enabled === false && { enabled: false }),
+          ...(typeof cfg.custom === "string" && cfg.custom.trim() && { custom: cfg.custom.trim() }),
+          ...(learned.length > 0 && { learned }),
+          ...(lastWorked && { lastWorked }),
+        });
+      }
+    }
+    this.#directGrants.clear();
+    if (Array.isArray(stored.directGrants)) {
+      for (const route of stored.directGrants) {
+        if (route && isDirectGrantEligible(route) && !this.#ownerBlocked(route.host)) {
+          this.#directGrants.set(route.id, { ...route, mode: "offline" });
+        }
+      }
+    }
 
     // Saved threads open before Connect answers. Its directory then replaces this list.
     this.#activeProfile = stored.profile;
-    const saved = (service: "host" | "tet"): Array<DirectoryRoute> =>
-      stored.profile.hosts
+    this.#installPersistedDirectRoutes();
+    const saved = (service: "host" | "tet"): Array<DirectoryRoute> => {
+      const fromGrants = [...this.#activeRoutes.values()].filter((r) => r.service === service);
+      if (fromGrants.length > 0) return fromGrants;
+      return stored.profile.hosts
         .filter((host) => host.services.includes(service) && !this.#ownerBlocked(host.id))
         .map(({ id }) => ({ id, host: id, mode: "offline" }));
+    };
     this.#syncSnapshotAndRegistrations(
       saved("host").filter(({ host }) => this.#hostHints.has(host)),
       saved("tet")[0] ?? null,
     );
+    const initGeneration = this.#generation;
+    for (const route of this.#activeRoutes.values()) {
+      if (route.service === "host" && this.#hasDirectCandidates(route)) {
+        void this.#probeHostHello(route.host, initGeneration);
+      }
+    }
 
     const resumed = await this.#resumeProfile(stored.profile, signal);
     return { resumed, wipedStaleKeychain: false, phase: this.#snapshot.phase };
@@ -840,6 +998,9 @@ export class NostrekaConnectSession {
       this.#teardownLiveState();
       this.#activeProfile = null;
       this.#hostHints.clear();
+      this.#directGrants.clear();
+      this.#directHosts.clear();
+      this.#localNetworkDenied = false;
       this.#publishRegistrations([]);
     } else client.lock();
     this.#setSnapshot({
@@ -895,6 +1056,7 @@ export class NostrekaConnectSession {
         channel.relayOnly?.(false);
       }
     }
+    this.#probeBetterPaths();
   }
 
   async handleNetworkChange(): Promise<boolean> {
@@ -912,6 +1074,7 @@ export class NostrekaConnectSession {
         channel.relayOnly?.(false);
       }
     }
+    this.#probeBetterPaths();
     return this.retryNow();
   }
 
@@ -925,6 +1088,19 @@ export class NostrekaConnectSession {
       this.#snapshot.phase === "unlocked"
     ) {
       return false;
+    }
+    // Always re-verify and probe direct LAN/tailnet routes on foreground return,
+    // even when Connect is offline or still reconnecting.
+    this.#installPersistedDirectRoutes();
+    this.#probeBetterPaths();
+    for (const route of this.#activeRoutes.values()) {
+      if (
+        route.service === "host" &&
+        this.#hasDirectCandidates(route) &&
+        !this.#routeChannels.get(route.id)?.active
+      ) {
+        void this.#probeHostHello(route.host, this.#generation);
+      }
     }
     if (this.#snapshot.phase !== "connecting" && this.#control?.active === true) {
       // The socket can have died while the app slept, without a close event. While its
@@ -967,6 +1143,9 @@ export class NostrekaConnectSession {
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
+    this.#directGrants.clear();
+    this.#directHosts.clear();
+    this.#localNetworkDenied = false;
     const cleanup = Promise.all([this.#writeProfile(null), this.#push?.clear(credentials)]);
     this.#setSnapshot({
       phase: "signed-out",
@@ -1274,11 +1453,16 @@ export class NostrekaConnectSession {
       for (const channel of this.#openChannels) {
         if (this.#pausedDirectChannels.delete(channel)) {
           channel.relayOnly?.(false);
-        } else if (channel.path !== "direct") {
+        } else if (
+          channel.path !== "direct" &&
+          channel.path !== "lan" &&
+          channel.path !== "tailnet"
+        ) {
           channel.relayOnly?.(true);
           channel.relayOnly?.(false);
         }
       }
+      this.#probeBetterPaths();
     }
     // The new HTTP session dropped a directory request that was still under way.
     if (this.#directoryRefreshInFlight || control.version !== this.#lastAppliedVersion)
@@ -1290,8 +1474,10 @@ export class NostrekaConnectSession {
   }
 
   #reachable(route: DirectoryRoute): boolean {
+    const fullRoute = this.#activeRoutes.get(route.id);
     return (
       this.#independent(route.id) ||
+      (fullRoute !== undefined && this.#hasDirectCandidates(fullRoute)) ||
       (route.mode === "control" && this.#control !== null && !this.#control.waiting)
     );
   }
@@ -1367,12 +1553,25 @@ export class NostrekaConnectSession {
       ...this.#snapshot,
       phase: "offline",
       computers: this.#snapshot.computers?.map((computer) => ({ ...computer, status: "offline" })),
-      authorizedHosts: this.#snapshot.authorizedHosts.map((host) => ({
-        ...host,
-        online: this.#independent(host.routeId),
-      })),
+      authorizedHosts: this.#snapshot.authorizedHosts.map((host) => {
+        const route = this.#activeRoutes.get(host.routeId);
+        return {
+          ...host,
+          online:
+            this.#independent(host.routeId) ||
+            (route !== undefined && this.#hasDirectCandidates(route)),
+        };
+      }),
       tetGrant: this.#snapshot.tetGrant
-        ? { ...this.#snapshot.tetGrant, online: this.#independent(this.#snapshot.tetGrant.routeId) }
+        ? {
+            ...this.#snapshot.tetGrant,
+            online:
+              this.#independent(this.#snapshot.tetGrant.routeId) ||
+              (() => {
+                const route = this.#activeRoutes.get(this.#snapshot.tetGrant!.routeId);
+                return route !== undefined && this.#hasDirectCandidates(route);
+              })(),
+          }
         : null,
       lastError: code !== undefined ? `Control channel disconnected (${String(code)}).` : null,
     });
@@ -1432,11 +1631,13 @@ export class NostrekaConnectSession {
     // A host that lost its grant must not come back on a launch without a network.
     const revoked = [...this.#hostHints.keys()].filter((hostId) => !nextHostIds.has(hostId));
     for (const hostId of revoked) this.#hostHints.delete(hostId);
-    if (revoked.length || contactOnlyChanged) void this.#persistActiveProfile();
+    const grantsChanged = this.#syncDirectGrants(routes);
+    if (revoked.length || contactOnlyChanged || grantsChanged) void this.#persistActiveProfile();
 
     const hostsToProbe: Array<string> = [];
     // Replacing a channel below can publish the computers. One missing there would lose its drafts.
     this.#activeRoutes.clear();
+    this.#upgradingRoutes.clear();
     for (const route of routes)
       if (["host", "tet", "storage"].includes(route.service))
         this.#activeRoutes.set(route.id, route);
@@ -1570,13 +1771,263 @@ export class NostrekaConnectSession {
     route: ConnectRouteRecord,
     control: ConnectControlLike,
   ): boolean {
-    if (previous === undefined || !this.#independent(route.id))
-      return sameRouteSlot(previous, route, control);
-    return sameRouteSlot(
-      { control, route: { ...previous.route, mode: route.mode } },
-      route,
-      control,
+    if (previous === undefined) return false;
+    if (this.#independent(route.id)) {
+      return sameRouteSlot(
+        { control, route: { ...previous.route, mode: route.mode } },
+        route,
+        control,
+      );
+    }
+    return sameRouteSlot(previous, route, control);
+  }
+
+  #hasDirectTcpSupport(): boolean {
+    return this.#customDirectDialer || isDirectTcpAvailable();
+  }
+
+  #addressesFor(hostId: string): Array<DirectAddress> {
+    const entry = this.#directHosts.get(hostId);
+    if (entry?.enabled === false) return [];
+    const custom = entry?.custom ? parseCustomAddress(entry.custom) : null;
+    const learned = Array.isArray(entry?.learned) ? entry.learned : [];
+    const combined: Array<DirectAddress> = [];
+    const seen = new Set<string>();
+    const push = (addr: DirectAddress) => {
+      if (!addr?.host || !addr?.port) return;
+      const key = `${addr.host}:${String(addr.port)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      combined.push(addr);
+    };
+    if (entry?.lastWorked) {
+      const lwKey = `${entry.lastWorked.host}:${String(entry.lastWorked.port)}`;
+      const stillValid =
+        (custom && `${custom.host}:${String(custom.port)}` === lwKey) ||
+        learned.some((a) => `${a.host}:${String(a.port)}` === lwKey);
+      if (stillValid) push(entry.lastWorked);
+    }
+    if (custom?.kind === "lan") push(custom);
+    for (const a of learned) if (a.kind === "lan") push(a);
+    if (custom?.kind === "tailnet") push(custom);
+    for (const a of learned) if (a.kind === "tailnet") push(a);
+    return combined;
+  }
+
+  #directCandidatesFor(route: ConnectRouteRecord): Array<DirectAddress> {
+    if (!isDirectGrantEligible(route) || !this.#hasDirectTcpSupport()) return [];
+    return this.#addressesFor(route.host);
+  }
+
+  #hasDirectCandidates(route: ConnectRouteRecord): boolean {
+    return this.#directCandidatesFor(route).length > 0;
+  }
+
+  #syncDirectGrants(routes: ReadonlyArray<ConnectRouteRecord>): boolean {
+    const next = new Map<string, ConnectRouteRecord>();
+    for (const route of routes) {
+      if (!isDirectGrantEligible(route) || this.#ownerBlocked(route.host)) continue;
+      next.set(route.id, { ...route, mode: "offline" });
+    }
+    let changed = next.size !== this.#directGrants.size;
+    if (!changed) {
+      for (const [id, route] of next) {
+        const prev = this.#directGrants.get(id);
+        if (
+          !prev ||
+          prev.secret !== route.secret ||
+          prev.host !== route.host ||
+          prev.device !== route.device ||
+          prev.service !== route.service
+        ) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) this.#directGrants = next;
+    return changed;
+  }
+
+  #installPersistedDirectRoutes(): void {
+    for (const route of this.#directGrants.values()) {
+      if (this.#ownerBlocked(route.host)) continue;
+      if (!this.#activeRoutes.has(route.id)) {
+        this.#activeRoutes.set(route.id, route);
+      }
+      if (!this.#hasDirectCandidates(route)) continue;
+      if (route.service === "host" && !this.#registeredHostSlots.has(route.host)) {
+        this.#registerHostRoute(route);
+        this.#registeredHostSlots.set(route.host, { route, control: null });
+      } else if (route.service === "tet" && this.#registeredTetSlot === null) {
+        this.#registerTetRoute(route);
+        this.#registeredTetSlot = { route, control: null };
+      } else if (route.service === "storage" && !this.#registeredStorageSlots.has(route.id)) {
+        this.#storage.register(route.id, (signal) => this.#openRouteChannel(route, signal));
+        this.#registeredStorageSlots.set(route.id, { route, control: null });
+      }
+    }
+  }
+
+  #recordLearnedAddresses(hostId: string, rawAddresses: ReadonlyArray<DirectAddress>): void {
+    const learned = sanitizeDirectAddresses(rawAddresses);
+    const prev = this.#directHosts.get(hostId) ?? {};
+    if (sameDirectAddresses(prev.learned, learned)) return;
+    this.#directHosts.set(hostId, { ...prev, learned });
+    void this.#persistActiveProfile();
+    this.#installPersistedDirectRoutes();
+    if (this.#control === null || this.#control.waiting) {
+      this.#rebuildSnapshotFromActiveRoutes();
+    }
+    this.#probeBetterPaths(hostId);
+  }
+
+  #recordWorkedAddress(hostId: string, addr: DirectAddress): void {
+    const clean: DirectAddress = { host: addr.host, port: addr.port, kind: addr.kind };
+    const prev = this.#directHosts.get(hostId) ?? {};
+    if (addr.kind === "lan") this.#setLocalNetworkDenied(false);
+    if (
+      prev.lastWorked?.host === clean.host &&
+      prev.lastWorked?.port === clean.port &&
+      prev.lastWorked?.kind === clean.kind
+    ) {
+      return;
+    }
+    this.#directHosts.set(hostId, { ...prev, lastWorked: clean });
+    void this.#persistActiveProfile();
+  }
+
+  #setLocalNetworkDenied(denied: boolean): void {
+    if (this.#localNetworkDenied === denied) return;
+    this.#localNetworkDenied = denied;
+    this.#setSnapshot({ ...this.#snapshot, localNetworkDenied: denied });
+  }
+
+  getDirectHostConfig(hostId: string): DirectHostView {
+    const entry = this.#directHosts.get(hostId);
+    return {
+      enabled: entry?.enabled !== false,
+      custom: entry?.custom ?? "",
+      learned: entry?.learned ?? [],
+    };
+  }
+
+  async setDirectHostEnabled(hostId: string, enabled: boolean): Promise<void> {
+    const prev = this.#directHosts.get(hostId) ?? {};
+    this.#directHosts.set(hostId, { ...prev, enabled });
+    await this.#persistActiveProfile();
+    if (!enabled) {
+      for (const [routeId, channel] of Array.from(this.#routeChannels)) {
+        const route = this.#activeRoutes.get(routeId);
+        if (route?.host !== hostId) continue;
+        if (channel.path === "lan" || channel.path === "tailnet") {
+          channel.close();
+        }
+      }
+      this.#rebuildSnapshotFromActiveRoutes();
+    } else {
+      this.#installPersistedDirectRoutes();
+      this.#rebuildSnapshotFromActiveRoutes();
+      this.#probeBetterPaths(hostId);
+    }
+  }
+
+  async setDirectHostCustomAddress(hostId: string, raw: string): Promise<boolean> {
+    const trimmed = raw.trim();
+    if (trimmed && !parseCustomAddress(trimmed)) return false;
+    const prev = this.#directHosts.get(hostId) ?? {};
+    this.#directHosts.set(hostId, {
+      ...prev,
+      ...(trimmed ? { custom: trimmed } : { custom: undefined }),
+    });
+    await this.#persistActiveProfile();
+    this.#installPersistedDirectRoutes();
+    this.#rebuildSnapshotFromActiveRoutes();
+    if (trimmed) this.#probeBetterPaths(hostId);
+    return true;
+  }
+
+  #probeBetterPaths(hostId?: string): void {
+    for (const route of this.#activeRoutes.values()) {
+      if (hostId && route.host !== hostId) continue;
+      if (this.#routeChannels.get(route.id)?.active) {
+        void this.#probeUpgrade(route);
+      }
+    }
+  }
+
+  async #probeUpgrade(route: ConnectRouteRecord): Promise<void> {
+    if (this.#upgradingRoutes.has(route.id)) return;
+    const channel = this.#routeChannels.get(route.id);
+    if (!channel?.active || !channel.attachToken || !channel.attachTcp) return;
+    const currentRank = channel.path ? (PATH_RANK[channel.path] ?? 0) : 0;
+    const candidates = this.#directCandidatesFor(route).filter(
+      (addr) => PATH_RANK[addr.kind] > currentRank,
     );
+    if (candidates.length === 0) return;
+    this.#upgradingRoutes.add(route.id);
+    try {
+      for (const addr of candidates) {
+        if (!channel.active || this.#routeChannels.get(route.id) !== channel) return;
+        const liveRank = channel.path ? (PATH_RANK[channel.path] ?? 0) : 0;
+        if (liveRank >= PATH_RANK[addr.kind]) return;
+        const token = channel.attachToken;
+        if (!token) return;
+        try {
+          const { transport, addresses } = await this.#dialDirectAttach(addr, route, token);
+          if (
+            !channel.active ||
+            this.#routeChannels.get(route.id) !== channel ||
+            !channel.attachTcp(transport, addr.kind)
+          ) {
+            transport.close();
+            continue;
+          }
+          this.#recordWorkedAddress(route.host, addr);
+          if (addresses.length > 0) this.#recordLearnedAddresses(route.host, addresses);
+          return;
+        } catch (error) {
+          if (addr.kind === "lan" && isLocalNetworkDeniedError(error)) {
+            this.#setLocalNetworkDenied(true);
+          }
+        }
+      }
+    } finally {
+      this.#upgradingRoutes.delete(route.id);
+    }
+  }
+
+  async #tryDirectOpen(
+    route: ConnectRouteRecord,
+    candidates: ReadonlyArray<DirectAddress>,
+    signal?: AbortSignal,
+  ): Promise<{ readonly addr: DirectAddress; readonly result: DirectOpenResult } | null> {
+    const viewer = route.service === "browser" && route.side === "device";
+    const clientHello: Record<string, unknown> = {
+      hello: "device",
+      window: 32,
+      bulk: true,
+      directAddresses: true,
+      ...(viewer && { imageWindow: 64 }),
+    };
+    let deniedError: unknown = null;
+    for (const addr of candidates) {
+      if (signal?.aborted) throw signal.reason ?? new Error("Aborted.");
+      try {
+        const result = await this.#dialDirectOpen(addr, route, clientHello, { signal });
+        return { addr, result };
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason ?? new Error("Aborted.");
+        if (addr.kind === "lan" && isLocalNetworkDeniedError(error)) {
+          this.#setLocalNetworkDenied(true);
+          deniedError = error;
+        }
+      }
+    }
+    if (deniedError && (!this.#control?.active || route.mode !== "control")) {
+      throw deniedError;
+    }
+    return null;
   }
 
   #registerHostRoute(route: ConnectRouteRecord): void {
@@ -1630,96 +2081,174 @@ export class NostrekaConnectSession {
   }
 
   #openRouteChannel(route: ConnectRouteRecord, signal?: AbortSignal): Promise<ConnectChannelLike> {
-    return new Promise((resolve, reject) => {
-      const control = this.#control;
-      const epoch = this.#epoch;
-      if (control === null) {
-        reject(new Error("Offline."));
-        return;
-      }
-      if (signal?.aborted) {
-        reject(signal.reason ?? new Error("Aborted."));
-        return;
-      }
-      let settled = false;
-      let channel: ConnectChannelLike;
-      const onAbort = () => {
-        if (settled) return;
-        settled = true;
-        channel?.close();
-        reject(signal?.reason ?? new Error("Aborted."));
-      };
-      signal?.addEventListener("abort", onAbort, { once: true });
+    const epoch = this.#epoch;
+    if (signal?.aborted) {
+      return Promise.reject(signal.reason ?? new Error("Aborted."));
+    }
+    const candidates = this.#directCandidatesFor(route);
+    const control = this.#control;
+    const canConnect = control !== null && control.active && route.mode === "control";
+    if (!canConnect && candidates.length === 0) {
+      return Promise.reject(new Error("Offline."));
+    }
 
-      try {
-        let lifecycleSettled = false;
-        channel = this.#connectRoute(route, {
-          control,
-          Peer: this.#resolvePeer(),
-          background: true,
-          onpath: (path) => {
-            if (path === "direct") this.#sendBlocks();
-            this.#setHostPath(route, epoch, path);
-          },
-          onopen: (opened) => {
-            lifecycleSettled = true;
-            this.#trackChannelOpen(opened, route.host);
-            if (epoch === this.#epoch) this.#routeChannels.set(route.id, opened);
-            if (settled) return;
-            settled = true;
-            signal?.removeEventListener("abort", onAbort);
-            resolve(opened);
-          },
-          onclose: (code, reason, retryAt) => {
-            lifecycleSettled = true;
-            this.#trackChannelClose(channel);
-            if (this.#routeChannels.get(route.id) === channel) {
-              this.#routeChannels.delete(route.id);
-              // Nothing can open it again until Connect or the computer is back.
-              if (
-                epoch === this.#epoch &&
-                (this.#control === null ||
-                  this.#control.waiting ||
-                  this.#activeRoutes.get(route.id)?.mode === "offline")
-              )
-                this.#rebuildSnapshotFromActiveRoutes();
-            }
-            this.#setHostPath(
-              route,
-              epoch,
-              null,
-              reason === "relay_limited" ? { until: retryAt || null } : undefined,
-            );
-            if (!settled) {
+    const openViaConnect = (liveControl: ConnectControlLike): Promise<ConnectChannelLike> =>
+      new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+          reject(signal.reason ?? new Error("Aborted."));
+          return;
+        }
+        let settled = false;
+        let channel: ConnectChannelLike;
+        const onAbort = () => {
+          if (settled) return;
+          settled = true;
+          channel?.close();
+          reject(signal?.reason ?? new Error("Aborted."));
+        };
+        signal?.addEventListener("abort", onAbort, { once: true });
+
+        try {
+          let lifecycleSettled = false;
+          channel = this.#connectRoute(route, {
+            control: liveControl,
+            Peer: this.#resolvePeer(),
+            background: true,
+            onDirectAddresses: (addresses) => {
+              if (epoch === this.#epoch) this.#recordLearnedAddresses(route.host, addresses);
+            },
+            onpath: (path) => {
+              if (path === "direct" || path === "lan" || path === "tailnet") this.#sendBlocks();
+              this.#setHostPath(route, epoch, path);
+            },
+            onopen: (opened) => {
+              lifecycleSettled = true;
+              this.#trackChannelOpen(opened, route.host);
+              if (epoch === this.#epoch) {
+                this.#routeChannels.set(route.id, opened);
+                void this.#probeUpgrade(route);
+              }
+              if (settled) return;
               settled = true;
               signal?.removeEventListener("abort", onAbort);
-              reject(new Error(reason ?? `Connect channel closed (${String(code ?? 4000)}).`));
+              resolve(opened);
+            },
+            onclose: (code, reason, retryAt) => {
+              lifecycleSettled = true;
+              this.#trackChannelClose(channel);
+              if (this.#routeChannels.get(route.id) === channel) {
+                this.#routeChannels.delete(route.id);
+                if (
+                  epoch === this.#epoch &&
+                  (this.#control === null ||
+                    this.#control.waiting ||
+                    this.#activeRoutes.get(route.id)?.mode === "offline")
+                )
+                  this.#rebuildSnapshotFromActiveRoutes();
+              }
+              this.#setHostPath(
+                route,
+                epoch,
+                null,
+                reason === "relay_limited" ? { until: retryAt || null } : undefined,
+              );
+              if (!settled) {
+                settled = true;
+                signal?.removeEventListener("abort", onAbort);
+                reject(new Error(reason ?? `Connect channel closed (${String(code ?? 4000)}).`));
+              }
+              if (epoch === this.#epoch && isExplicitRevocationClose(code, reason)) {
+                this.#handleRouteRevoked(route);
+              }
+            },
+          });
+          if (!lifecycleSettled) {
+            this.#openingChannels.add(channel);
+            this.#channelHosts.set(channel, route.host);
+            if (this.#backgrounded) {
+              this.#pausedDirectChannels.add(channel);
+              channel.relayOnly?.(true);
             }
-            if (epoch === this.#epoch && isExplicitRevocationClose(code, reason)) {
-              this.#handleRouteRevoked(route);
-            }
-          },
-        });
-        if (!lifecycleSettled) {
-          this.#openingChannels.add(channel);
-          this.#channelHosts.set(channel, route.host);
-          if (this.#backgrounded) {
-            this.#pausedDirectChannels.add(channel);
-            channel.relayOnly?.(true);
           }
+        } catch (error) {
+          settled = true;
+          signal?.removeEventListener("abort", onAbort);
+          reject(error);
         }
-      } catch (error) {
-        settled = true;
-        signal?.removeEventListener("abort", onAbort);
-        reject(error);
+      });
+
+    if (candidates.length === 0) {
+      return openViaConnect(control!);
+    }
+
+    return (async () => {
+      const directResult = await this.#tryDirectOpen(route, candidates, signal);
+      if (directResult !== null) {
+        if (epoch !== this.#epoch) {
+          directResult.result.transport.close();
+          throw new Error("Offline.");
+        }
+        const { addr, result } = directResult;
+        this.#recordWorkedAddress(route.host, addr);
+        if (result.addresses.length > 0) {
+          this.#recordLearnedAddresses(route.host, result.addresses);
+        }
+        return await new Promise<ConnectChannelLike>((resolve, reject) => {
+          let settled = false;
+          let channel: ConnectChannelLike;
+          channel = directTcpChannel(route, {
+            encrypt: result.encrypt,
+            decrypt: result.decrypt,
+            attachToken: result.attachToken,
+            peerHello: result.peerHello,
+            transport: result.transport,
+            kind: addr.kind,
+            onDirectAddresses: (addresses) => {
+              if (epoch === this.#epoch) this.#recordLearnedAddresses(route.host, addresses);
+            },
+            onpath: (path) => {
+              if (path === "direct" || path === "lan" || path === "tailnet") this.#sendBlocks();
+              this.#setHostPath(route, epoch, path);
+            },
+            onopen: (opened) => {
+              this.#trackChannelOpen(opened, route.host);
+              if (epoch === this.#epoch) {
+                this.#routeChannels.set(route.id, opened);
+                this.#setHostPath(route, epoch, addr.kind);
+                if (addr.kind === "tailnet") void this.#probeUpgrade(route);
+              }
+              if (!settled) {
+                settled = true;
+                resolve(opened);
+              }
+            },
+            onclose: (code, reason) => {
+              this.#trackChannelClose(channel);
+              if (this.#routeChannels.get(route.id) === channel) {
+                this.#routeChannels.delete(route.id);
+                if (epoch === this.#epoch) this.#rebuildSnapshotFromActiveRoutes();
+              }
+              this.#setHostPath(route, epoch, null);
+              if (!settled) {
+                settled = true;
+                reject(new Error(reason ?? `Direct TCP channel closed (${String(code ?? 4000)}).`));
+              }
+            },
+          });
+        });
       }
-    });
+      const liveControl = this.#control;
+      if (liveControl !== null && liveControl.active && route.mode === "control") {
+        return openViaConnect(liveControl);
+      }
+      throw new Error("Offline.");
+    })();
   }
 
   #setHostPath(
     route: ConnectRouteRecord,
     epoch: number,
-    path: "direct" | "relay" | null,
+    path: ConnectChannelPath | null,
     limit?: { readonly until: number | null },
   ): void {
     if (epoch !== this.#epoch || route.service !== "host") return;
@@ -1745,6 +2274,7 @@ export class NostrekaConnectSession {
 
   #handleRouteRevoked(route: ConnectRouteRecord): void {
     this.#activeRoutes.delete(route.id);
+    if (this.#directGrants.delete(route.id)) void this.#persistActiveProfile();
     if (route.service === "manage") {
       const slot = this.#management.get(route.host);
       if (slot?.route.id !== route.id) return;
@@ -1890,6 +2420,7 @@ export class NostrekaConnectSession {
           };
         }),
       tetGrant,
+      localNetworkDenied: this.#localNetworkDenied,
     });
     this.#publishRegistrations(registrations);
   }
@@ -1910,6 +2441,9 @@ export class NostrekaConnectSession {
     this.#teardownLiveState();
     this.#activeProfile = null;
     this.#hostHints.clear();
+    this.#directGrants.clear();
+    this.#directHosts.clear();
+    this.#localNetworkDenied = false;
     const cleanup = Promise.all([this.#writeProfile(null), this.#push?.clear(credentials)]);
     this.#setSnapshot({
       phase: "revoked",
@@ -1927,11 +2461,15 @@ export class NostrekaConnectSession {
 
   async #persistActiveProfile(): Promise<void> {
     if (this.#activeProfile === null) return;
+    const directGrants = [...this.#directGrants.values()];
+    const directHosts = Object.fromEntries(this.#directHosts);
     await this.#writeProfile({
       profile: this.#activeProfile,
       hostHints: Object.fromEntries(this.#hostHints),
       ...(this.#lastUsed > 0 && { lastUsed: this.#lastUsed }),
       ...(this.#contactOnly.length > 0 && { contactOnly: this.#contactOnly }),
+      ...(directGrants.length > 0 && { directGrants }),
+      ...(Object.keys(directHosts).length > 0 && { directHosts }),
     }).catch(() => {});
   }
 
@@ -2228,7 +2766,7 @@ export class NostrekaConnectSession {
       !slot ||
       slot.route.id !== routeId ||
       slot.route.mode !== "control" ||
-      !slot.control.active
+      !slot.control?.active
     )
       throw new Error("Access ended.");
     signal.throwIfAborted();
@@ -2314,7 +2852,7 @@ export class NostrekaConnectSession {
     this.#directoryRefreshInFlight = false;
     this.#directoryRefreshDirty = false;
     for (const [hostId, { route }] of this.#registeredHostSlots) {
-      if (this.#independent(route.id)) continue;
+      if (this.#independent(route.id) || this.#hasDirectCandidates(route)) continue;
       this.#registeredHostSlots.delete(hostId);
       this.#router.unregisterHost(hostId);
       this.#hostTokens.delete(hostId);
@@ -2323,7 +2861,11 @@ export class NostrekaConnectSession {
       this.#threadReadHosts.delete(hostId);
       this.#relayLimits.delete(hostId);
     }
-    if (this.#registeredTetSlot && !this.#independent(this.#registeredTetSlot.route.id)) {
+    if (
+      this.#registeredTetSlot &&
+      !this.#independent(this.#registeredTetSlot.route.id) &&
+      !this.#hasDirectCandidates(this.#registeredTetSlot.route)
+    ) {
       this.#registeredTetSlot = null;
       this.#router.unregisterTet();
     }
@@ -2344,6 +2886,7 @@ export class NostrekaConnectSession {
     this.#activeClient?.lock();
     this.#activeClient = null;
     this.#activeRoutes.clear();
+    this.#upgradingRoutes.clear();
     // A channel that works without Connect does not end with the connection above.
     for (const channel of [...this.#openingChannels, ...this.#openChannels]) channel.close();
     this.#routeChannels.clear();

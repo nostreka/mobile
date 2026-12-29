@@ -63,6 +63,11 @@ public final class NostrekaCryptoModule: Module {
       Data(SHA256.hash(data: data))
     }
 
+    AsyncFunction("hmacSha256") { (key: Data, data: Data) -> Data in
+      let code = HMAC<SHA256>.authenticationCode(for: data, using: SymmetricKey(data: key))
+      return Data(code)
+    }
+
     AsyncFunction("pbkdf2Sha256") { (password: Data, salt: Data, iterations: Int, keyLength: Int, promise: Promise) in
       guard iterations > 0, keyLength > 0, iterations <= Int(UInt32.max) else {
         promise.reject(NostrekaCryptoError.invalidLength)

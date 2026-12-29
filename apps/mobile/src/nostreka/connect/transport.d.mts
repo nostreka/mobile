@@ -1,3 +1,7 @@
+import type { DirectAddress, DirectAddressKind, DirectTcpTransport } from "./direct-tcp.d.mts";
+
+export type ConnectChannelPath = "lan" | "tailnet" | "direct" | "relay";
+
 export function encode(bytes: ArrayBuffer | Uint8Array): string;
 export function decode(value: string): Uint8Array<ArrayBuffer>;
 
@@ -15,15 +19,18 @@ export interface OwnerBlock {
 
 export interface ConnectChannelLike {
   readonly binary: boolean;
-  readonly path: "direct" | "relay" | undefined;
+  readonly path: ConnectChannelPath | undefined;
+  readonly attachToken?: string | null;
   readonly active: boolean;
   /** Whether this channel continues without Connect. */
   readonly independent?: boolean;
   expires: number;
   onmessage: ((message: unknown) => void) | null;
   onbinary: ((id: number | string, bytes: Uint8Array) => void | Promise<void>) | null;
+  onDirectAddresses?: ((addresses: ReadonlyArray<DirectAddress>) => void) | null;
   readonly limitedUntil?: number;
   recordUse?(): void;
+  attachTcp?(transport: DirectTcpTransport, kind?: DirectAddressKind): boolean;
   onclose: ((code?: number) => void) | null;
   close(): void;
   relayOnly(value: boolean): void;
@@ -84,7 +91,8 @@ export interface ConnectChannelOpenOptions {
   readonly Peer?: null | (new (...args: ReadonlyArray<unknown>) => unknown);
   readonly onopen?: (channel: ConnectChannelLike) => void | Promise<void>;
   readonly onclose?: (code?: number, reason?: string, retryAt?: number) => void;
-  readonly onpath?: (path: "direct" | "relay") => void;
+  readonly onpath?: (path: ConnectChannelPath) => void;
+  readonly onDirectAddresses?: (addresses: ReadonlyArray<DirectAddress>) => void;
   readonly brief?: boolean;
   readonly background?: boolean;
 }
