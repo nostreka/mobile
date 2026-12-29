@@ -20,7 +20,9 @@ import {
   FleetConfirmation,
   FleetPassphraseConfirmation,
   type FleetConfirmationResult,
+  unlockForManagement,
 } from "./FleetConfirmation";
+import { FleetPhoneKeyQuestionSheet, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
 
 export { FleetConfirmation, type FleetConfirmationResult };
 
@@ -34,9 +36,34 @@ const services = {
 type Page = keyof typeof services;
 type Action = (panel: ComputerManagement) => Promise<void>;
 
-export function ComputerSettingsRouteScreen({
+type ScreenProps = StaticScreenProps<{ hostId: string; page?: Page }>;
+
+/** Unlocking replaces the page that asked for the passphrase, so the question belongs above it. */
+export function ComputerSettingsRouteScreen({ route }: ScreenProps) {
+  const [question, setQuestion] = useState<{
+    readonly passphrase: string;
+    readonly faceId: boolean;
+  } | null>(null);
+  const unlock: typeof unlockForManagement = async (passphrase, signal) => {
+    const result = await unlockForManagement(passphrase, signal);
+    const ask = await phoneKeyQuestion().catch(() => null);
+    if (ask) setQuestion({ ...ask, passphrase });
+    return result;
+  };
+  return (
+    <>
+      <ComputerSettings route={route} unlock={unlock} />
+      {question ? (
+        <FleetPhoneKeyQuestionSheet {...question} onDone={() => setQuestion(null)} />
+      ) : null}
+    </>
+  );
+}
+
+function ComputerSettings({
   route,
-}: StaticScreenProps<{ hostId: string; page?: Page }>) {
+  unlock,
+}: ScreenProps & { readonly unlock: typeof unlockForManagement }) {
   const { hostId, page } = route.params;
   const { computers, phase } = useConnectSession();
   const computer = computers?.find((c) => c.hostId === hostId);
@@ -78,7 +105,7 @@ export function ComputerSettingsRouteScreen({
             {computer.status === "withdrawn" ? (
               <AppText className="text-foreground-muted">{gt`Access ended. Refresh Fleet access to reconnect.`}</AppText>
             ) : null}
-            <FleetPassphraseConfirmation />
+            <FleetPassphraseConfirmation unlock={unlock} />
           </>
         ) : (
           <AppText className="text-foreground-muted">

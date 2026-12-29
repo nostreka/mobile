@@ -6,7 +6,7 @@ import { AppText } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { FleetPassphraseField, useFleetPassphrase } from "./FleetPassphraseField";
-import { FleetPhoneKeyQuestion, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
+import { FleetPhoneKeyQuestionSheet, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
 import { SettingsSection } from "./components/SettingsSection";
 
 export interface FleetConfirmationResult {
@@ -29,22 +29,8 @@ export function FleetConfirmation(props: {
     readonly result: FleetConfirmationResult;
   } | null>(null);
   if (question) {
-    const done = () => props.onSuccess(question.result);
-    return (
-      <Modal visible presentationStyle="pageSheet" onRequestClose={done}>
-        <View className="flex-1 bg-sheet">
-          <SafeAreaView style={{ flex: 1 }}>
-            <ScrollView contentContainerClassName="px-5 pt-8 pb-8">
-              <FleetPhoneKeyQuestion
-                passphrase={question.passphrase}
-                faceId={question.faceId}
-                onDone={done}
-              />
-            </ScrollView>
-          </SafeAreaView>
-        </View>
-      </Modal>
-    );
+    const { result, ...ask } = question;
+    return <FleetPhoneKeyQuestionSheet {...ask} onDone={() => props.onSuccess(result)} />;
   }
   return (
     <Modal visible presentationStyle="pageSheet" onRequestClose={props.onCancel}>
@@ -89,7 +75,7 @@ export function FleetConfirmation(props: {
   );
 }
 
-const unlockForManagement = (
+export const unlockForManagement = (
   passphrase: string,
   signal: AbortSignal,
 ): Promise<FleetConfirmationResult> => session.unlockFleetForManagement(passphrase, signal);

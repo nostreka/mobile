@@ -471,8 +471,7 @@ export class NostrekaConnectSession {
   #initialization: Promise<InitializeResult> | undefined;
   #profileWrites = Promise.resolve();
   #pendingClient: ConnectClientLike | null = null;
-  #passphraseReset: { readonly change: PassphraseChange; readonly key: StoredPhoneKey } | null =
-    null;
+  #passphraseReset: PassphraseChange | null = null;
   #approval: {
     profile: PersistedMobileProfileRecord["profile"];
     status: ConnectStatusResponse;
@@ -885,39 +884,42 @@ export class NostrekaConnectSession {
     const client = this.#activeClient;
     if (!client?.changeFleetPassphrase) throw new Error("Connect is not signed in.");
     this.#passphraseReset = null;
+    let key: StoredPhoneKey | undefined;
     const result = await client.changeFleetPassphrase(next, repeated, "words", signal, {
-      pending: (change, key) => {
-        this.#passphraseReset = { change, key };
+      pending: (change, nextKey) => {
+        this.#passphraseReset = change;
+        key = nextKey;
       },
     });
-    return this.#finishPassphraseReset(result, authenticationPrompt);
+    return this.#finishPassphraseReset(result, key, authenticationPrompt);
   }
 
   /** Asks Connect which passphrase it holds after an answer got lost. */
-  async checkPassphraseReset(
-    authenticationPrompt: string,
-    signal?: AbortSignal,
-  ): Promise<PassphraseResetResult> {
+  async checkPassphraseReset(signal?: AbortSignal): Promise<PassphraseResetResult> {
     const client = this.#activeClient;
-    const reset = this.#passphraseReset;
-    if (!client?.checkFleetPassphraseChange || !reset) throw new Error("No change to check.");
-    const result = await client.checkFleetPassphraseChange(reset.change, signal);
-    return this.#finishPassphraseReset(result, authenticationPrompt);
+    const change = this.#passphraseReset;
+    if (!client?.checkFleetPassphraseChange || !change) throw new Error("No change to check.");
+    return this.#finishPassphraseReset(await client.checkFleetPassphraseChange(change, signal));
   }
 
+  // The new key is gone after an unclear answer, because the wait for another check has no end.
+  // The new passphrase then turns the biometrics back on.
   async #finishPassphraseReset(
     result: PassphraseChangeResult,
-    authenticationPrompt: string,
+    key?: StoredPhoneKey,
+    authenticationPrompt = "",
   ): Promise<PassphraseResetResult> {
-    const reset = this.#passphraseReset;
     if (result === "unsure") return result;
     this.#passphraseReset = null;
-    if (result !== "changed" || !reset) return result;
-    // The old key no longer opens anything. Without the new one the passphrase has still changed.
-    const kept = await savePhoneKey(reset.key, authenticationPrompt, { verify: false }).then(
-      () => true,
-      () => false,
-    );
+    if (result !== "changed") return result;
+    const kept =
+      key !== undefined &&
+      (await savePhoneKey(key, authenticationPrompt, { verify: false }).then(
+        () => true,
+        () => false,
+      ));
+    // The old key no longer opens anything.
+    if (!kept) await clearPhoneKey().catch(() => {});
     await this.syncPhoneKey().catch(() => {});
     return kept ? "changed" : "changed-key-off";
   }

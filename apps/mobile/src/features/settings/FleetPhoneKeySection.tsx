@@ -31,7 +31,7 @@ type PhoneKeyModal =
   | { readonly kind: "approved"; readonly name: string }
   | { readonly kind: "reset-save"; readonly phrase: string; readonly copied: boolean }
   | { readonly kind: "reset-check"; readonly phrase: string }
-  | { readonly kind: "reset-unsure"; readonly phrase: string };
+  | { readonly kind: "reset-unsure" };
 
 export function FleetPhoneKeySection({
   offline,
@@ -57,6 +57,13 @@ export function FleetPhoneKeySection({
   const scannedRef = useRef(false);
 
   const enablePassphrase = useFleetPassphrase(modal?.kind === "enable-passphrase");
+
+  // Whatever way the sheet closes, a typed passphrase must not wait in it for the next person.
+  const closeModal = () => {
+    enablePassphrase.clear();
+    setCheckWords(NO_WORDS);
+    setModal(null);
+  };
 
   const refreshStatus = useCallback(async () => {
     const st = await session.getPhoneKeyStatus();
@@ -98,8 +105,7 @@ export function FleetPhoneKeySection({
     setModalError(null);
     try {
       await session.enablePhoneKey(enablePassphrase.value, biometricPrompt);
-      enablePassphrase.clear();
-      setModal(null);
+      closeModal();
       setBannerError(null);
       await refreshStatus();
       onNotice(turnedOn);
@@ -152,7 +158,7 @@ export function FleetPhoneKeySection({
   };
 
   const closeWithoutKey = async (reason: PhoneKeyUnlock) => {
-    setModal(null);
+    closeModal();
     if (reason === "biometric-changed") setBannerError(biometricChangedMessage);
     else if (reason === "passphrase-changed") setBannerError(passphraseChangedMessage);
     await refreshStatus();
@@ -175,13 +181,13 @@ export function FleetPhoneKeySection({
     setBusy(false);
   };
 
-  const handleResetResult = async (result: PassphraseResetResult, phrase: string) => {
+  const handleResetResult = async (result: PassphraseResetResult) => {
     if (result === "unsure") {
-      setModal({ kind: "reset-unsure", phrase });
+      setCheckWords(NO_WORDS);
+      setModal({ kind: "reset-unsure" });
       return;
     }
-    setCheckWords(NO_WORDS);
-    setModal(null);
+    closeModal();
     await refreshStatus();
     if (result === "unchanged") {
       setBannerError(gt`The passphrase didn’t change. The previous one still works.`);
@@ -211,10 +217,7 @@ export function FleetPhoneKeySection({
     setBusy(true);
     setModalError(null);
     try {
-      await handleResetResult(
-        await session.resetPassphrase(phrase, typed, biometricPrompt),
-        phrase,
-      );
+      await handleResetResult(await session.resetPassphrase(phrase, typed, biometricPrompt));
     } catch (cause) {
       setModalError(
         errorStatus(cause) === 409
@@ -225,15 +228,15 @@ export function FleetPhoneKeySection({
     setBusy(false);
   };
 
-  const handleCheckReset = async (phrase: string) => {
+  const handleCheckReset = async () => {
     if (busy) return;
     setBusy(true);
     setModalError(null);
     try {
-      const result = await session.checkPassphraseReset(biometricPrompt);
+      const result = await session.checkPassphraseReset();
       if (result === "unsure") {
         setModalError(gt`Couldn’t check the passphrase. Check your connection and try again.`);
-      } else await handleResetResult(result, phrase);
+      } else await handleResetResult(result);
     } catch {
       // Someone else has set another passphrase meanwhile.
       await closeWithoutKey("passphrase-changed");
@@ -314,7 +317,7 @@ export function FleetPhoneKeySection({
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => {
-          if (!busy) setModal(null);
+          if (!busy) closeModal();
         }}
       >
         <View className="flex-1 bg-sheet">
@@ -325,7 +328,7 @@ export function FleetPhoneKeySection({
                   <AppText className="text-lg font-t3-semibold text-foreground">
                     {gt`Scan the code on the other device`}
                   </AppText>
-                  <Pressable onPress={() => setModal(null)}>
+                  <Pressable onPress={() => closeModal()}>
                     <AppText className="text-base text-accent">{gt`Cancel`}</AppText>
                   </Pressable>
                 </View>
@@ -390,10 +393,7 @@ export function FleetPhoneKeySection({
                       label={gt`Cancel`}
                       tone="secondary"
                       disabled={busy}
-                      onPress={() => {
-                        enablePassphrase.clear();
-                        setModal(null);
-                      }}
+                      onPress={closeModal}
                     />
                   </>
                 ) : null}
@@ -432,7 +432,7 @@ export function FleetPhoneKeySection({
                       label={gt`Don’t add`}
                       tone="secondary"
                       disabled={busy}
-                      onPress={() => setModal(null)}
+                      onPress={() => closeModal()}
                     />
                   </>
                 ) : null}
@@ -447,7 +447,7 @@ export function FleetPhoneKeySection({
                       fullWidth
                       tone="primary"
                       label={gt`Done`}
-                      onPress={() => setModal(null)}
+                      onPress={() => closeModal()}
                     />
                   </>
                 ) : null}
@@ -486,12 +486,7 @@ export function FleetPhoneKeySection({
                         setModal({ kind: "reset-check", phrase: modal.phrase });
                       }}
                     />
-                    <Button
-                      fullWidth
-                      label={gt`Cancel`}
-                      tone="text"
-                      onPress={() => setModal(null)}
-                    />
+                    <Button fullWidth label={gt`Cancel`} tone="text" onPress={() => closeModal()} />
                   </>
                 ) : null}
 
@@ -560,7 +555,7 @@ export function FleetPhoneKeySection({
                       label={gt`Check`}
                       loading={busy}
                       disabled={busy}
-                      onPress={() => void handleCheckReset(modal.phrase)}
+                      onPress={() => void handleCheckReset()}
                     />
                   </>
                 ) : null}

@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -90,5 +91,21 @@ export function FleetPhoneKeyQuestion({
         />
       </View>
     </View>
+  );
+}
+
+export function FleetPhoneKeyQuestionSheet(
+  props: React.ComponentProps<typeof FleetPhoneKeyQuestion>,
+) {
+  return (
+    <Modal visible presentationStyle="pageSheet" onRequestClose={props.onDone}>
+      <View className="flex-1 bg-sheet">
+        <SafeAreaView style={{ flex: 1 }}>
+          <ScrollView contentContainerClassName="px-5 pt-8 pb-8">
+            <FleetPhoneKeyQuestion {...props} />
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
   );
 }
