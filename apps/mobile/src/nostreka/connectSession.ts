@@ -806,8 +806,10 @@ export class NostrekaConnectSession {
       loadPhoneKeyMetadata(),
       currentPhoneBiometry(),
     ]);
+    // Offline the phone may not know its ID yet, and the key must still be possible to turn off.
+    const id = this.getSelfDeviceId() ?? meta?.recipient;
     return {
-      enabled: meta !== null && meta.recipient === this.getSelfDeviceId(),
+      enabled: meta !== null && meta.recipient === id,
       canUseBiometrics,
       biometry,
     };
