@@ -26,6 +26,7 @@ import {
   type PageItem,
 } from "./SpaceLists";
 import { TaskPulls } from "./SpaceDelivery";
+import { useReportItems } from "./ReportSection";
 import { SpacePage } from "./SpacePage";
 import { boardTaskOf, commonSettings, isClosed, stageOf, type BoardTask } from "./taskBoard";
 import { TaskPreferences, TaskSwitches } from "./TaskSettings";
@@ -36,6 +37,7 @@ import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from
 import { linkedTasks, taskCanShowThread } from "./taskLinks";
 import { useThreadSpaces, useThreadListFilter } from "./useReading";
 import {
+  useCaretaker,
   readTask,
   useEditedTask,
   useKnownTasks,
@@ -303,6 +305,15 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
     incomplete: data?.truncated === true && !hasBoard,
     onAll: hasBoard ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
+  const revision = useTaskRevision(spaceId);
+  const supportsCare = useSyncExternalStore(
+    tet.subscribe,
+    () => tet.getSnapshot().catalog?.caretaker,
+  );
+  const canCare = !!holder && !holder.archived && !holder.kataProject && supportsCare === true;
+  const caretaker = useCaretaker(holder?.id, canCare, revision);
+  const mode = canCare ? caretaker.state?.mode : holder || !project?.parentId ? null : undefined;
+  const { items: reportItems, accessKey, toast } = useReportItems(spaceId, revision, mode);
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({
     key,
@@ -312,6 +323,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const items: PageItem[] = [
     ...taskList,
     ...(settled && status ? [noteItem("status", status)] : []),
+    ...reportItems,
     ...(documents.last?.length
       ? [heading("documents", gt`Documents`)]
       : !documents.last && !settled
@@ -356,6 +368,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   return (
     <TetFrame title={name}>
       <PageList
+        key={accessKey}
         items={items}
         header={
           <View style={{ paddingHorizontal: 16 }}>
@@ -386,6 +399,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
           </View>
         }
       />
+      {toast}
     </TetFrame>
   );
 }
