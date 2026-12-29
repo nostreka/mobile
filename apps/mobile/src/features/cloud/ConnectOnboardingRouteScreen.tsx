@@ -20,6 +20,7 @@ import { useConnectSession } from "../../nostreka/useConnectSession";
 import { errorStatus } from "../settings/fleetShared";
 import { FleetPhoneKeyQuestion, phoneKeyQuestion } from "../settings/FleetPhoneKeyQuestion";
 import { FleetPassphraseField, useFleetPassphrase } from "../settings/FleetPassphraseField";
+import { FleetRecovery } from "../settings/FleetRecovery";
 import { ConnectStatus } from "./ConnectStatus";
 
 function Field({ label, ...props }: AppTextInputProps & { readonly label: string }) {
@@ -43,7 +44,7 @@ export function ConnectOnboardingRouteScreen() {
   const insets = useSafeAreaInsets();
   const m = useMessages();
   const dark = useControlTheme().colorScheme === "dark";
-  const { phase, signIn, lastError } = useConnectSession();
+  const { phase, signIn, lastError, canStartNewFleet } = useConnectSession();
   const [server, setServer] = useState(
     process.env.EXPO_PUBLIC_NOSTREKA_CONNECT_URL?.trim() || "https://ai.nos.re",
   );
@@ -57,6 +58,7 @@ export function ConnectOnboardingRouteScreen() {
     readonly passphrase: string;
     readonly faceId: boolean;
   } | null>(null);
+  const [recovery, setRecovery] = useState<Awaited<ReturnType<typeof session.recoveryStatus>>>();
   const typed = useRef("");
   const request = useRef<AbortController | null>(null);
   const signingIn = phase === "awaiting-sign-in";
@@ -199,7 +201,15 @@ export function ConnectOnboardingRouteScreen() {
         }}
       >
         <View className="w-full max-w-[500px] self-center gap-5">
-          {question ? (
+          {recovery ? (
+            <FleetRecovery
+              entry="lost"
+              status={recovery}
+              origin={recovery.origin}
+              onClose={() => setRecovery(undefined)}
+              onDone={goHome}
+            />
+          ) : question ? (
             <FleetPhoneKeyQuestion
               {...question}
               onDone={() => {
@@ -298,6 +308,26 @@ export function ConnectOnboardingRouteScreen() {
                 disabled={!enabled}
                 onPress={submit}
               />
+              {unlocking && canStartNewFleet && (
+                <Button
+                  fullWidth
+                  tone="text"
+                  label={gt`I don’t have my passphrase`}
+                  disabled={busy}
+                  onPress={() =>
+                    void run(async (signal) => {
+                      const status = await session.recoveryStatus(signal);
+                      if (signal.aborted) return;
+                      passphrase.clear();
+                      if (status.status !== "pending" || status.newFleet !== 1) {
+                        setError(gt`Update Connect to manage Fleet here.`);
+                        return;
+                      }
+                      setRecovery(status);
+                    }, signInError)
+                  }
+                />
+              )}
               {signingIn && (
                 <Button
                   fullWidth

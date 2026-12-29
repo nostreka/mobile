@@ -168,6 +168,7 @@ export interface Preferences {
   /** The Connect device that was asked whether to hold the Fleet key. Pairing again asks again. */
   readonly fleetPhoneKeyAskedFor?: string;
   readonly dismissedFleetEvents?: ReadonlyArray<number>;
+  readonly dismissedFleetReplacement?: number;
   readonly collapsedProjectGroups?: readonly string[];
   readonly dismissedDatabaseStorageNotices?: readonly string[];
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
@@ -303,6 +304,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
     fleetPhoneKeyAskedFor?: string;
     dismissedFleetEvents?: ReadonlyArray<number>;
+    dismissedFleetReplacement?: number;
     collapsedProjectGroups?: readonly string[];
     dismissedDatabaseStorageNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
@@ -449,6 +451,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.fleetPhoneKeyAskedFor === "string") {
     preferences.fleetPhoneKeyAskedFor = parsed.fleetPhoneKeyAskedFor;
   }
+  if (
+    typeof parsed.dismissedFleetReplacement === "number" &&
+    Number.isSafeInteger(parsed.dismissedFleetReplacement)
+  )
+    preferences.dismissedFleetReplacement = parsed.dismissedFleetReplacement;
   if (Array.isArray(parsed.dismissedFleetEvents)) {
     preferences.dismissedFleetEvents = parsed.dismissedFleetEvents.filter(Number.isSafeInteger);
   }

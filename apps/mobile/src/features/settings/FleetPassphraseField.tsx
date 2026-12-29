@@ -14,7 +14,7 @@ type WordInput = React.ComponentRef<typeof AppTextInput>;
 const NO_WORDS: ReadonlyArray<string> = ["", "", "", "", "", ""];
 
 /** The passphrase being typed. The single field opens every Fleet, so it stays while Connect says which kind this is. */
-export function useFleetPassphrase(active = true) {
+export function useFleetPassphrase(active = true, fleet?: string) {
   const [kind, setKind] = useState<FleetPhraseKind>("own");
   const [own, setOwn] = useState("");
   const [words, setWords] = useState(NO_WORDS);
@@ -22,11 +22,11 @@ export function useFleetPassphrase(active = true) {
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    void session.fleetPhraseKind(controller.signal).then((next) => {
+    void session.fleetPhraseKind(controller.signal, fleet).then((next) => {
       if (!controller.signal.aborted) setKind(next);
     });
     return () => controller.abort();
-  }, [active]);
+  }, [active, fleet]);
   return {
     kind,
     own,
@@ -46,18 +46,20 @@ export function FleetPassphraseField({
   phrase,
   disabled,
   inCard = false,
+  label: customLabel,
   onSubmit,
 }: {
   readonly phrase: ReturnType<typeof useFleetPassphrase>;
   readonly disabled: boolean;
   /** The fields sit on a card, so they need another background. */
   readonly inCard?: boolean;
+  readonly label?: string;
   readonly onSubmit: () => void;
 }) {
   const gt = useGT();
   const [shown, setShown] = useState(false);
   const inputs = useRef<Array<WordInput | null>>([]);
-  const label = gt`Fleet passphrase`;
+  const label = customLabel ?? gt`Fleet passphrase`;
   const surface = inCard ? "bg-subtle" : "bg-grouped-card";
 
   // Someone who began typing in the single field keeps it. It takes the words too.

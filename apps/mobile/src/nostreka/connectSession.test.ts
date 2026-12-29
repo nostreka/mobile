@@ -1039,6 +1039,36 @@ it("locks an empty Fleet and allows a fresh unlock without saving a partial prof
   expect(session.getSnapshot().phase).toBe("connected");
 });
 
+it("keeps the previous Fleet and its credential until an empty replacement profile is saved", async () => {
+  using lab = await mobileFleet();
+  await lab.phone.resumeMobile([]);
+  const store = makeMemoryProfileStore();
+  const { session, client } = await startApproval(store.store);
+  await session.approveMobileProfile();
+  const previous = store.current;
+  const restoreFleet: Connect["restoreFleet"] = async (_phrase, _id, options) => {
+    await options.save(lab.phone);
+    return lab.phone;
+  };
+  Object.assign(client, { restoreFleet });
+  const save = vi
+    .spyOn(store.store, "save")
+    .mockRejectedValueOnce(new Error("Keychain unavailable"));
+  await expect(session.switchFleet("old", { restore: "old" })).rejects.toThrow(
+    "Keychain unavailable",
+  );
+  expect(store.current).toEqual(previous);
+  expect(session.getSelfDeviceId()).toBe(client.id);
+  expect(client.lock).not.toHaveBeenCalled();
+  save.mockRestore();
+  await session.switchFleet("old", { restore: "old" });
+  expect(store.current?.profile.credentials.owner).toBe(lab.owner.id);
+  expect(store.current?.profile.hosts).toEqual([]);
+  expect(store.current?.profile.pairingId).not.toBe(previous?.profile.pairingId);
+  expect(client.lock).toHaveBeenCalledOnce();
+  await session.signOut();
+});
+
 it("returns to pairing when the final approval status confirms removal", async () => {
   const store = makeMemoryProfileStore();
   const { session, client } = await startApproval(store.store);

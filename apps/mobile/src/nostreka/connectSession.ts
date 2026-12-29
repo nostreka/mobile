@@ -157,6 +157,7 @@ export interface ConnectSessionSnapshot {
   readonly computers?: readonly ManagedComputer[];
   readonly phase: ConnectSessionPhase;
   readonly signIn: ConnectSignInInfo | null;
+  readonly canStartNewFleet?: boolean;
   readonly authorizedHosts: ReadonlyArray<AuthorizedConnectHost>;
   readonly tetGrant: AuthorizedTetGrant | null;
   /** After a revocation, a `msg()` reason to show; otherwise a diagnostic in English. */
@@ -229,10 +230,16 @@ export interface ConnectClientLike {
   attach(signal?: AbortSignal): Promise<ConnectAttachInfo>;
   status(
     signal?: AbortSignal,
-    options?: { readonly version?: string | number; readonly wait?: boolean },
+    options?: { readonly version?: string | number; readonly wait?: boolean; readonly summary?: 1 },
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
+  readonly startNewFleet?: Connect["startNewFleet"];
+  readonly restoreFleet?: Connect["restoreFleet"];
+  readonly showMoveCode?: Connect["showMoveCode"];
+  readonly nextMoveCode?: Connect["nextMoveCode"];
+  readonly checkMoves?: Connect["checkMoves"];
+  readonly hideMoveCode?: Connect["hideMoveCode"];
   readonly exportPhoneKey?: Connect["exportPhoneKey"];
   readonly unlockFleetWithPhoneKey?: Connect["unlockFleetWithPhoneKey"];
   readonly setPhoneKeyStatus?: Connect["setPhoneKeyStatus"];
@@ -727,10 +734,13 @@ export class NostrekaConnectSession {
   }
 
   // Keychain writes cannot be interrupted. A cancel must delete after the pending save, before any new pairing saves.
-  #writeProfile(record: PersistedMobileProfileRecord | null) {
-    const write = this.#profileWrites.then(() =>
-      record === null ? this.#profileStore.delete() : this.#profileStore.save(record),
-    );
+  #writeProfile(record: PersistedMobileProfileRecord | null, update = false) {
+    const write = this.#profileWrites.then(() => {
+      if (!record) return this.#profileStore.delete();
+      // A late background update of the old Fleet must not overwrite a new pairing.
+      if (update && record.profile.pairingId !== this.#activeProfile?.pairingId) return;
+      return this.#profileStore.save(record);
+    });
     this.#profileWrites = write.catch(() => {});
     return write;
   }
@@ -878,6 +888,7 @@ export class NostrekaConnectSession {
       this.#setSnapshot({
         ...this.#snapshot,
         phase: "awaiting-unlock",
+        canStartNewFleet: status.status === "pending" && status.newFleet === 1,
         lastError: null,
       });
     }
@@ -905,6 +916,7 @@ export class NostrekaConnectSession {
         this.#setSnapshot({
           ...this.#snapshot,
           phase: "awaiting-unlock",
+          canStartNewFleet: status.status === "pending" && status.newFleet === 1,
           lastError: null,
         });
         return status;
@@ -912,9 +924,99 @@ export class NostrekaConnectSession {
     }
   }
 
-  /** Which fields to show. Without an answer the single field opens every Fleet. */
-  async fleetPhraseKind(signal?: AbortSignal): Promise<FleetPhraseKind> {
+  async recoveryStatus(signal?: AbortSignal) {
+    const client = this.#pendingClient;
+    if (!client) throw new Error("No pairing session is in progress.");
+    const status = await client.status(signal, { summary: 1 });
+    if (!status || client !== this.#pendingClient) throw new Error("Pairing changed.");
+    return {
+      ...status,
+      origin: client.origin,
+      blockDevices: status.blockDevices?.filter((d) => d.id !== client.id),
+    };
+  }
+
+  async switchFleet(
+    passphrase: string,
+    choice: { kind: FleetPhraseKind } | { restore: string },
+    signal?: AbortSignal,
+  ) {
     const client = this.#pendingClient ?? this.#activeClient;
+    if (!client) throw new Error("Connect is not signed in.");
+    const save = async (next: Connect) => {
+      const profile = { ...next.mobileProfile(), pairingId: randomId() };
+      await this.#sentinelStore.write();
+      signal?.throwIfAborted();
+      if (client !== (this.#pendingClient ?? this.#activeClient))
+        throw new Error("Pairing changed.");
+      const lastUsed = Date.now();
+      await this.#writeProfile({ profile, hostHints: {}, lastUsed });
+      if (client !== (this.#pendingClient ?? this.#activeClient))
+        throw new Error("Pairing changed.");
+      this.#generation++;
+      this.#pendingClient?.lock();
+      this.#pendingClient = null;
+      this.#approval = null;
+      this.#passphraseReset = null;
+      this.#teardownLiveState();
+      this.#directGrants.clear();
+      this.#directHosts.clear();
+      this.#hostHints.clear();
+      this.#contactOnly = [];
+      this.#localNetworkDenied = false;
+      this.#activeProfile = profile;
+      this.#activeClient = next;
+      this.#lastUsed = lastUsed;
+      this.#setSnapshot({
+        phase: "connecting",
+        signIn: null,
+        authorizedHosts: [],
+        tetGrant: null,
+        lastError: null,
+      });
+      this.#publishRegistrations([]);
+      await clearPhoneKey().catch(() => {});
+      if (this.#activeClient === next) await this.#resumeProfile(profile);
+    };
+    const options = { session: "mobile", save } as const;
+    if ("restore" in choice && client.restoreFleet) {
+      await client.restoreFleet(passphrase, choice.restore, options, signal);
+    } else if ("kind" in choice && client === this.#pendingClient && client.startNewFleet) {
+      await client.startNewFleet(passphrase, choice.kind, options, signal);
+    } else throw new Error("Fleet management unavailable.");
+  }
+
+  async openMoveCode(passphrase: string, signal: AbortSignal) {
+    const { connect, control, generation } = this.#requireFleetClient();
+    if (!connect.showMoveCode || !connect.checkMoves || !connect.nextMoveCode)
+      throw new Error("Fleet management unavailable.");
+    if (!connect.canManageFleet) await this.unlockFleetForManagement(passphrase, signal);
+    const check = connect.checkMoves.bind(connect);
+    const code = await connect.showMoveCode(passphrase, signal);
+    if (signal.aborted || generation !== this.#generation) {
+      connect.hideMoveCode?.();
+      throw new Error("Connection changed.");
+    }
+    signal.addEventListener("abort", () => connect.hideMoveCode?.(), { once: true });
+    return {
+      code,
+      next: connect.nextMoveCode.bind(connect),
+      check: async () => {
+        if (generation !== this.#generation)
+          throw Object.assign(new Error("Connection changed."), { code: "passphrase" });
+        const result = await check(signal);
+        if (result.moved.length && this.#activeClient === connect) {
+          await this.#syncFleetSessionRoutes(connect, control, generation, signal);
+        }
+        return result;
+      },
+    };
+  }
+
+  /** Which fields to show. Without an answer the single field opens every Fleet. */
+  async fleetPhraseKind(signal?: AbortSignal, fleet?: string): Promise<FleetPhraseKind> {
+    const client = this.#pendingClient ?? this.#activeClient;
+    if (fleet) return (await client?.phraseKind?.(signal, fleet).catch(() => undefined)) ?? "own";
     const credentials = this.#pendingClient ? undefined : this.#activeProfile?.credentials;
     const saved = credentials?.pendingVault ?? credentials?.offlineVault;
     const savedKind = saved ? phraseKind(decode(saved).slice(0, 32)) : undefined;
@@ -1001,6 +1103,7 @@ export class NostrekaConnectSession {
   ): Promise<PhoneKeyUnlock> {
     const client = this.#activeClient;
     if (!client?.unlockFleetWithPhoneKey) return "not-enabled";
+    if ((await loadPhoneKeyMetadata())?.recipient !== client.id) return "not-enabled";
     const read = await readPhoneKey(authenticationPrompt);
     if (read.status !== "ok") {
       if (read.status === "biometric-changed") await this.syncPhoneKey(signal).catch(() => {});
@@ -1395,7 +1498,8 @@ export class NostrekaConnectSession {
     signal?: AbortSignal,
   ) {
     renewConnectConnection();
-    if (!this.#connectedAt) return client.resumeMobile(profile.hosts, signal);
+    if (!this.#connectedAt && !client.canManageFleet)
+      return client.resumeMobile(profile.hosts, signal);
     const request = new AbortController();
     const cancel = () => request.abort();
     if (signal?.aborted) cancel();
@@ -2776,14 +2880,17 @@ export class NostrekaConnectSession {
     if (this.#activeProfile === null) return;
     const directGrants = [...this.#directGrants.values()];
     const directHosts = Object.fromEntries(this.#directHosts);
-    await this.#writeProfile({
-      profile: this.#activeProfile,
-      hostHints: Object.fromEntries(this.#hostHints),
-      ...(this.#lastUsed > 0 && { lastUsed: this.#lastUsed }),
-      ...(this.#contactOnly.length > 0 && { contactOnly: this.#contactOnly }),
-      ...(directGrants.length > 0 && { directGrants }),
-      ...(Object.keys(directHosts).length > 0 && { directHosts }),
-    }).catch(() => {});
+    await this.#writeProfile(
+      {
+        profile: this.#activeProfile,
+        hostHints: Object.fromEntries(this.#hostHints),
+        ...(this.#lastUsed > 0 && { lastUsed: this.#lastUsed }),
+        ...(this.#contactOnly.length > 0 && { contactOnly: this.#contactOnly }),
+        ...(directGrants.length > 0 && { directGrants }),
+        ...(Object.keys(directHosts).length > 0 && { directHosts }),
+      },
+      true,
+    ).catch(() => {});
   }
 
   #scheduleReconnect(generation: number): void {
