@@ -167,9 +167,13 @@ function OfflineBlockSheet({
                     <ListRow
                       key={choice.devices[0]!.id}
                       label={choice.name}
-                      description={choice.devices
-                        .map((device) => deviceTypeLabel(device, m))
-                        .join(" · ")}
+                      description={[
+                        ...choice.devices.map((device) => deviceTypeLabel(device, m)),
+                        // A block can't be undone, so devices with the same name need their IDs.
+                        ...(choices.some((other) => other !== choice && other.name === choice.name)
+                          ? [choice.devices[0]!.id.slice(0, 12)]
+                          : []),
+                      ].join(" · ")}
                       onPress={() => setTarget(choice)}
                     />
                   ))}
