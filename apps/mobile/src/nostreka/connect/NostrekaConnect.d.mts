@@ -130,7 +130,25 @@ export type PassphraseChangeResult = "changed" | "unchanged" | "unsure";
 
 export function parsePhoneAddRequest(text: string): PhoneAddRequest | null;
 
+export interface BlockDevice {
+  readonly id: string;
+  readonly kind: "host" | "storage" | "browser-host" | "browser" | "session";
+  readonly blocked: boolean;
+  readonly online: boolean;
+  readonly lastUsed?: number;
+  readonly old?: boolean;
+}
+
+export interface OldFleet {
+  readonly id: string;
+  readonly until: number;
+}
+
 export interface ConnectStatusResponse {
+  readonly newFleet?: 1;
+  readonly blockDevices?: ReadonlyArray<BlockDevice>;
+  readonly oldFleets?: ReadonlyArray<OldFleet>;
+  readonly replacement?: { readonly at: number; readonly restored: boolean };
   readonly sessionManage?: 1;
   /** Hosts that take only conversations with Tet, never management. Older servers omit it. */
   readonly contactOnly?: ReadonlyArray<string>;
@@ -264,7 +282,30 @@ export function phraseKind(salt: Uint8Array): FleetPhraseKind;
 /** Six suggested words, or a passphrase the person made up, which is taken literally. */
 export type FleetPhraseKind = "words" | "own";
 
+interface MobileFleetOptions {
+  readonly session: "mobile";
+  readonly save: (next: Connect) => Promise<void>;
+}
+
 export class Connect {
+  startNewFleet(
+    passphrase: string,
+    kind: FleetPhraseKind,
+    options: MobileFleetOptions,
+    signal?: AbortSignal,
+  ): Promise<Connect>;
+  restoreFleet(
+    passphrase: string,
+    id: string,
+    options: MobileFleetOptions,
+    signal?: AbortSignal,
+  ): Promise<Connect>;
+  showMoveCode(passphrase: string, signal?: AbortSignal): Promise<string>;
+  nextMoveCode(): string;
+  checkMoves(
+    signal?: AbortSignal,
+  ): Promise<{ code: string | null; moved: Array<{ id: string; name: string }> }>;
+  hideMoveCode(): void;
   readonly origin: string;
   readonly id: string;
   readonly name: string;
@@ -330,7 +371,7 @@ export class Connect {
   attach(signal?: AbortSignal): Promise<ConnectAttachInfo>;
   status(
     signal?: AbortSignal,
-    options?: { readonly version?: string | number; readonly wait?: boolean },
+    options?: { readonly version?: string | number; readonly wait?: boolean; readonly summary?: 1 },
   ): Promise<ConnectStatusResponse | null>;
   lock(): void;
   createFleetVault(
@@ -339,7 +380,7 @@ export class Connect {
     devices?: Record<string, { name: string; kind: string }>,
     kind?: FleetPhraseKind,
   ): Promise<void>;
-  phraseKind(signal?: AbortSignal): Promise<FleetPhraseKind>;
+  phraseKind(signal?: AbortSignal, fleet?: string): Promise<FleetPhraseKind>;
   unlockFleet(passphrase: string, signal?: AbortSignal): Promise<ConnectUnlockResult>;
   exportPhoneKey(passphrase: string, signal?: AbortSignal): Promise<ExportedPhoneKey>;
   unlockFleetWithPhoneKey(phoneKey: ExportedPhoneKey, signal?: AbortSignal): Promise<void>;

@@ -9,6 +9,7 @@
 // read a copy that it downloads, so the copy stays a candidate until the passphrase opens it.
 // The key a phone holds behind its biometrics and changing the passphrase come from nostreka/nostreka@15307c6d9ee0bdca663870056f641c898fd230f0.
 // Reading the current passphrase kind on an open Fleet comes from nostreka/nostreka@c46d9f8eb214b8fc405de3ecac1f3bce407d63f8.
+// Starting, restoring and moving between Fleets follow nostreka/nostreka@3f2bcd637ca68d896d24b0efe1793075253adbaf.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -507,6 +508,104 @@ export function parsePhoneAddRequest(text) {
   }
 }
 
+// A computer moves to a new Fleet after someone types there the six digits that
+// the new device shows. CPace on P-256 turns them into a shared key: whoever
+// relays the messages can test one code per attempt and nothing afterwards. Only
+// x coordinates travel, which WebCrypto computes itself, and a sign changes nothing.
+const fieldPrime = 2n ** 256n - 2n ** 224n + 2n ** 192n + 2n ** 96n - 1n;
+const curveB = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+const hex = (bytes) =>
+  Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+const unhex = (text) => Uint8Array.from(text.match(/../g), (b) => parseInt(b, 16));
+
+function curvePoint(bytes) {
+  const x = BigInt("0x" + hex(bytes));
+  if (x >= fieldPrime) return null;
+  const square = ((((x * x - 3n) * x + curveB) % fieldPrime) + fieldPrime) % fieldPrime;
+  let y = 1n;
+  for (let base = square, exponent = (fieldPrime + 1n) / 4n; exponent; exponent >>= 1n) {
+    if (exponent & 1n) y = (y * base) % fieldPrime;
+    base = (base * base) % fieldPrime;
+  }
+  if ((y * y) % fieldPrime !== square) return null;
+  return new Uint8Array([
+    4,
+    ...unhex(x.toString(16).padStart(64, "0")),
+    ...unhex(y.toString(16).padStart(64, "0")),
+  ]);
+}
+
+async function multiply(point, privateKey) {
+  requireValid(point, 403);
+  const key = await crypto.subtle.importKey("raw", point, curve, false, []);
+  return new Uint8Array(
+    await crypto.subtle.deriveBits({ name: "ECDH", public: key }, privateKey, 256),
+  );
+}
+
+export async function moveShare(code, context) {
+  requireValid(/^\d{6}$/.test(code), 403);
+  let point;
+  for (let i = 0; !point; i++) {
+    point = curvePoint(
+      await crypto.subtle.digest(
+        "SHA-256",
+        utf8.encode(JSON.stringify(["nostreka/move/1", context, code, i])),
+      ),
+    );
+  }
+  const { privateKey } = await crypto.subtle.generateKey(curve, false, ["deriveBits"]);
+  return { privateKey, share: encode(await multiply(point, privateKey)) };
+}
+
+// The tags are derived values, never ciphertexts. A ciphertext could be made to open under many keys and
+// so test many codes at once.
+export async function moveKeys({ privateKey }, peer, transcript) {
+  requireValid(validId(peer), 403);
+  const secret = await multiply(curvePoint(decode(peer)), privateKey);
+  const material = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveBits"]);
+  const salt = await crypto.subtle.digest("SHA-256", utf8.encode(JSON.stringify(transcript)));
+  const derive = async (name) =>
+    encode(
+      await crypto.subtle.deriveBits(
+        { name: "HKDF", hash: "SHA-256", salt, info: utf8.encode("nostreka/move/1/" + name) },
+        material,
+        256,
+      ),
+    );
+  const [answer, confirm, sealing] = await Promise.all(
+    ["answer", "confirm", "sealing"].map(derive),
+  );
+  return { answer, confirm, key: await aes(sealing) };
+}
+
+function sameText(a, b) {
+  if (typeof a !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function moveCode() {
+  for (;;) {
+    const [n] = crypto.getRandomValues(new Uint32Array(1));
+    if (n < 4_294_000_000) return String(n % 1_000_000).padStart(6, "0");
+  }
+}
+
+const pause = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
+  });
+
 const vaultDigest = ({ vaultRevision, hosts, devices }) =>
   fingerprint(JSON.stringify([vaultRevision, hosts, devices]));
 
@@ -727,16 +826,18 @@ export class Connect {
     return this.#request("/v2/attach", {}, signal);
   }
 
-  async status(signal, { version, wait } = {}) {
+  async status(signal, { version, wait, summary } = {}) {
     // Polls ask every few seconds, and every sidebar edit asks too. Connect repeats the list only after a change.
     // Read it in full now and then, because the last activity of a device, kept to the hour, is no change.
-    const known = Date.now() - this.#listed?.at < 30 * 60_000 ? this.#listed.list : null;
+    const known =
+      !summary && Date.now() - this.#listed?.at < 30 * 60_000 ? this.#listed.list : null;
     const result = await this.#request(
       "status",
       {
         sync: 2,
         version,
         wait,
+        summary,
         sessionManage: 1,
         contactOnly: 1,
         browserSessions: 1,
@@ -883,13 +984,13 @@ export class Connect {
     return open(key, this.#localContext(), box);
   }
 
-  async createFleetVault(passphrase, hosts, devices = {}, kind = "own") {
+  async createFleetVault(passphrase, hosts, devices = {}, kind = "own", { fresh = false } = {}) {
     const status = await this.status();
     requireValid(
       status.manager &&
         !this.#credentials.sealed &&
         this.#credentials.owner === this.id &&
-        hosts.length,
+        (fresh ? !hosts.length : hosts.length),
       403,
     );
     const pins = hosts.map(({ id, name, services }) => {
@@ -918,7 +1019,12 @@ export class Connect {
       409,
     );
     const initial = normalizeFleetDevices(devices, pins);
-    if (!Object.hasOwn(initial, this.id) && typeof this.name === "string" && this.name.trim()) {
+    if (
+      !fresh &&
+      !Object.hasOwn(initial, this.id) &&
+      typeof this.name === "string" &&
+      this.name.trim()
+    ) {
       initial[this.id] = { name: this.name.trim().slice(0, 60), kind: "browser" };
     }
     const salt = crypto.getRandomValues(new Uint8Array(32));
@@ -1090,6 +1196,7 @@ export class Connect {
     this.#peerChange?.abort();
     this.#generation++;
     this.#fleet = null;
+    this.#moves = undefined;
     this.#authorize(null);
     this.#overview = false;
     if (this.#directory?.devices) {
@@ -1207,8 +1314,10 @@ export class Connect {
     await this.#request("owner-block", block, signal);
   }
 
-  async phraseKind(signal) {
-    return phraseKind(decode((await this.#request("vault", {}, signal)).box).slice(0, 32));
+  async phraseKind(signal, fleet) {
+    return phraseKind(
+      decode((await this.#request("vault", fleet ? { fleet } : {}, signal)).box).slice(0, 32),
+    );
   }
 
   async #decodeVault(box, passphrase, { remembered, remember, keys, exportPhoneKey = false } = {}) {
@@ -1768,6 +1877,351 @@ export class Connect {
     if (changed) await this.#rewriteVault(fleet, devices, check);
   }
 
+  // The owner's key of a new or restored Fleet stays only in its vault. This
+  // device goes on under a key of its own, which `save` stores.
+  async #enter(manager, passphrase, { session, installed, remember, system, save }, signal) {
+    const next = await Connect.begin(this.origin, this.name, signal, {
+      checkSidebar: this.#checkSidebar,
+    });
+    signal?.throwIfAborted();
+    await manager.#request(
+      "adopt",
+      { id: next.id, routes: [], ...(session && { session: true }) },
+      signal,
+    );
+    await next.unlockFleet(passphrase, signal, { installed, remember, system });
+    await next.allowFleet({
+      recipient: next.id,
+      web: session === "web",
+      mobile: session === "mobile",
+    });
+    await save?.(next);
+    return next;
+  }
+
+  // This pending device has signed in to an account that already has a Fleet.
+  // Nothing reaches the computers of the old one.
+  async startNewFleet(passphrase, kind, options = {}, signal) {
+    requireValid(kind === "own" || (kind === "words" && phraseWords(passphrase).length === 6));
+    let status = await this.status(signal);
+    requireValid(status.newFleet === 1, 426);
+    if (status.status === "pending") {
+      await this.#request("start", { fresh: true }, signal);
+      this.#credentials.owner = this.id;
+      status = await this.status(signal);
+    }
+    requireValid(status.manager && this.#credentials.owner === this.id, 403);
+    if (!this.#credentials.sealed)
+      await this.createFleetVault(passphrase, [], {}, kind, { fresh: true });
+    return this.#enter(this, passphrase, options, signal);
+  }
+
+  // Resolves to the device that belongs to the restored Fleet: this one if it
+  // never left, otherwise a new one.
+  async restoreFleet(passphrase, id, options = {}, signal) {
+    requireValid(validId(id), 403);
+    const { box } = await this.#request("vault", { fleet: id }, signal);
+    requireValid(typeof box === "string" && box.length <= 65536, 404);
+    const bytes = decode(box),
+      context = this.#vaultContext();
+    const [key, ownerKey] = await vaultKeys(passphrase, bytes.slice(0, 32));
+    const wrong = () => requireValid(false, 403);
+    let value = await open(key, context, bytes.subarray(32)).catch(wrong);
+    if (value.sealed) value = await open(ownerKey, context + "/owner", value.sealed).catch(wrong);
+    const { publicKey, privateKey, owner } = value.credentials;
+    const manager = await Connect.restore(value.credentials, { checkSidebar: this.#checkSidebar });
+    const { instance } = this.#credentials;
+    requireValid(manager.id === owner && manager.#vaultContext() === context, 403);
+    const signer = await crypto.subtle.importKey(
+      "pkcs8",
+      decode(privateKey),
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["sign"],
+    );
+    const payload = utf8.encode(
+      JSON.stringify(["nostreka/fleet-restore/1", instance, id, this.id]),
+    );
+    const signature = encode(
+      await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signer, payload),
+    );
+    signal?.throwIfAborted();
+    await this.#request("restore", { fleet: id, publicKey, signature }, signal);
+    if (this.#credentials.owner === owner) return this;
+    return this.#enter(manager, passphrase, options, signal);
+  }
+
+  // Connect can answer as many times as it likes, so every answer counts as a
+  // guess until the computer proves that it knows the code. After three of them
+  // the code changes, and after nine a person has to ask for another one.
+  #moves;
+  async showMoveCode(passphrase, signal) {
+    const fleet = this.#fleet,
+      vault = this.#vault;
+    requireValid(vault, 403);
+    const until = Date.now() + ownerWindow;
+    // A moved browser gets the outer key, as one added with a phone does.
+    const { manager, owner, hosts, devices, key, previous, salt } = await this.#openVault(
+      passphrase,
+      signal,
+      { remember: true },
+    );
+    requireValid(
+      this.#fleet === fleet && owner === vault.owner && encode(salt) === this.fleetSalt,
+      409,
+    );
+    const access = {
+      owner,
+      salt: encode(salt),
+      key: encode(await crypto.subtle.exportKey("raw", key)),
+    };
+    Object.assign(vault, { hosts, devices, previous });
+    this.#authorize({ manager, until });
+    this.#moves = { code: moveCode(), guesses: new Map(), spent: 0, access };
+    return this.#moves.code;
+  }
+
+  nextMoveCode() {
+    requireValid(this.#moves, 403);
+    Object.assign(this.#moves, { code: moveCode(), spent: 0 });
+    this.#moves.guesses.clear();
+    return this.#moves.code;
+  }
+
+  hideMoveCode() {
+    this.#moves = undefined;
+  }
+
+  #moveTranscript(id, request, answer) {
+    const { instance, salt } = this.#credentials;
+    return [instance, salt, id, request, answer];
+  }
+
+  async #answerMove({ id, request }, signal) {
+    const moves = this.#moves,
+      manager = this.#manager;
+    let offer;
+    try {
+      offer = JSON.parse(request);
+    } catch {
+      return;
+    }
+    if (
+      !validId(offer?.share) ||
+      !Array.isArray(offer.operators) ||
+      !offer.operators.length ||
+      !offer.operators.every(validId) ||
+      (offer.browser !== undefined && !validId(offer.browser))
+    )
+      return;
+    if (moves.guesses.size >= 3) {
+      moves.spent += moves.guesses.size;
+      moves.guesses.clear();
+      moves.code = moves.spent >= 9 ? null : moveCode();
+    }
+    if (!moves.code) return;
+    const own = await moveShare(moves.code, this.#credentials.instance);
+    const answer = { share: own.share, publicKey: manager.#credentials.publicKey };
+    const keys = await moveKeys(own, offer.share, this.#moveTranscript(id, request, answer));
+    // Count it before anyone can see it.
+    moves.guesses.set(id, { keys, offer });
+    await manager.#request(
+      "move",
+      { op: "answer", id, answer: JSON.stringify({ ...answer, tag: keys.answer }) },
+      signal,
+    );
+  }
+
+  async #finishMove({ id, confirm }, { keys, offer }, signal) {
+    const { tag, box } = JSON.parse(confirm);
+    requireValid(sameText(tag, keys.confirm), 403);
+    const fleet = this.#fleet,
+      vault = this.#vault,
+      manager = this.#manager;
+    const check = () => requireValid(this.#fleet === fleet && this.#manager === manager, 403);
+    const { hosts: moved, browser } = await open(keys.key, "confirm", box);
+    requireValid(
+      moved.length === offer.operators.length &&
+        moved.every((h) => offer.operators.includes(h.id)) &&
+        browser?.id === offer.browser,
+      403,
+    );
+    if (browser) await manager.#request("adopt", { id: browser.id, routes: [] }, signal);
+    await manager.status(signal);
+    const hosts = vault.hosts.filter((h) => !moved.some((m) => m.id === h.id));
+    const devices = { ...vault.devices };
+    if (browser) {
+      devices[browser.id] = {
+        ...normalizeDeviceMeta({ name: browser.name, kind: "browser" }),
+        native: true,
+        ...(typeof browser.system === "string" &&
+          browser.system.length <= 20 &&
+          browser.system && { system: browser.system }),
+      };
+    }
+    for (const { id: host, name, services, home } of moved) {
+      const meta = normalizeDeviceMeta({ name, kind: inferHostKind(services) });
+      requireValid(
+        services.length &&
+          services.every((s) => ["host", "tet", "tools", "storage", "browser"].includes(s)),
+        403,
+      );
+      hosts.push({
+        id: host,
+        name: meta.name,
+        services,
+        ...(services.includes("browser") && {
+          placement: hosts.some((h) => h.placement === "open") ? "existing-only" : "open",
+        }),
+        roles: {
+          home: home !== false && services.includes("tet") && !hosts.some((h) => h.roles?.home),
+          ...(services.includes("host") && { peer: true }),
+          agents: services.includes("tools"),
+        },
+      });
+      devices[host] = {
+        ...meta,
+        ...(browser && { computer: browser.id }),
+        ...(services.includes("host") && { browserAccess: true }),
+      };
+    }
+    if (!(await this.#browserPolicy(vault, hosts, devices))) {
+      const previous = await manager.#writeVault(
+        vault.key,
+        vault.salt,
+        hosts,
+        devices,
+        vault.previous,
+        check,
+      );
+      Object.assign(vault, { hosts, devices, previous });
+    }
+    check();
+    const result = await seal(keys.key, "result", this.#moves.access);
+    await manager.#request(
+      "move",
+      { op: "finish", id, devices: moved.map((h) => h.id), result },
+      signal,
+    );
+    this.#moves?.guesses.delete(id);
+    // Every route here can also be added by a later reconciliation.
+    for (const { id: host } of moved) await this.grantComputers(host).catch(() => {});
+    await this.reconcileFleetRoles().catch(() => {});
+    if (fleet !== vault) await this.syncSessionRoutes(signal).catch(() => {});
+    return moved.map(({ id: host, name }) => ({ id: host, name }));
+  }
+
+  // Call it every second or two while the code is on the screen.
+  async checkMoves(signal) {
+    const manager = this.#manager;
+    const state = this.#moves;
+    requireValid(state, 403);
+    const { moves } = await manager.#request("move", { op: "list" }, signal);
+    const moved = [];
+    for (const entry of moves) {
+      if (this.#moves !== state) break;
+      const guess = this.#moves.guesses.get(entry.id);
+      if (!guess && !entry.answered)
+        await this.#answerMove(entry, signal).catch((error) => {
+          if (error.status !== 404 && error.status !== 409) throw error;
+        });
+      else if (guess && entry.confirm) {
+        try {
+          moved.push(...(await this.#finishMove(entry, guess, signal)));
+        } catch (error) {
+          signal?.throwIfAborted();
+          if (error.code === "passphrase") throw error;
+          await manager.#request("move", { op: "end", id: entry.id }, signal).catch(() => {});
+        }
+      }
+    }
+    if (
+      this.#moves === state &&
+      state.guesses.size >= 3 &&
+      !moves.some((m) => state.guesses.has(m.id))
+    ) {
+      state.spent += state.guesses.size;
+      state.guesses.clear();
+      state.code = state.spent >= 9 ? null : moveCode();
+    }
+    return { code: state.code, moved };
+  }
+
+  // This runs on the computer that moves, as its installed browser or as one of
+  // its operators. `agree` makes every operator accept the new owner, and only
+  // after the code has proved who that is.
+  async moveComputer(code, { hosts, browser, agree }, signal) {
+    requireValid(hosts.length && !this.#credentials.web && !this.#credentials.mobile, 403);
+    const status = await this.status(signal);
+    requireValid(status.newFleet === 1, 426);
+    requireValid(status.replacement, 409);
+    const digits = String(code).replace(/\s/g, "");
+    requireValid(/^\d{6}$/.test(digits), 403);
+    const own = await moveShare(digits, this.#credentials.instance);
+    const request = JSON.stringify({
+      share: own.share,
+      operators: hosts.map((h) => h.id),
+      browser: browser?.id,
+    });
+    const { id } = await this.#request("move", { op: "open", request }, signal);
+    const until = Date.now() + 60_000;
+    const poll = async (ready) => {
+      for (;;) {
+        const state = await this.#request("move", { op: "get", id }, signal);
+        if (ready(state)) return state;
+        if (Date.now() > until)
+          throw Object.assign(new Error("The new device did not answer."), {
+            status: 408,
+            code: "move-timeout",
+          });
+        await pause(1000, signal);
+      }
+    };
+    try {
+      const { tag, ...answer } = JSON.parse((await poll((s) => s.answer)).answer);
+      requireValid(typeof answer.publicKey === "string" && Object.keys(answer).length === 2, 403);
+      const keys = await moveKeys(own, answer.share, this.#moveTranscript(id, request, answer));
+      if (!sameText(tag, keys.answer))
+        throw Object.assign(new Error("Wrong code."), { status: 403, code: "wrong-code" });
+      const owner = await fingerprint(answer.publicKey);
+      await agree({ id, owner });
+      const box = await seal(keys.key, "confirm", { hosts, browser });
+      await this.#request(
+        "move",
+        { op: "confirm", id, confirm: JSON.stringify({ tag: keys.confirm, box }) },
+        signal,
+      );
+      const { result } = await poll((s) => s.done);
+      const access = await open(keys.key, "result", result);
+      requireValid(access.owner === owner && validId(access.salt) && validId(access.key), 403);
+      return access;
+    } catch (error) {
+      await this.#request("move", { op: "end", id }).catch(() => {});
+      throw error;
+    }
+  }
+
+  // Each operator speaks for itself. Connect moves only those that did.
+  async agreeToMove({ id, owner }, signal) {
+    requireValid(validId(id) && validId(owner), 403);
+    await this.#request("move", { op: "agree", id, owner }, signal);
+  }
+
+  // The browser of a moved computer joins with the key it received there.
+  async joinMovedFleet({ owner, salt, key }, { localOperators, remember, system } = {}, signal) {
+    this.#credentials.owner = owner;
+    this.#credentials.sealed = true;
+    const saved = { owner, recipient: this.id, context: this.#vaultContext(), salt, key };
+    const fleet = await this.unlockFleet(undefined, signal, {
+      remembered: saved,
+      localOperators,
+      installed: true,
+      system,
+    });
+    remember?.(saved);
+    return fleet;
+  }
+
   // Reopen the vault for one Space only. Never install the manager in the active tab.
   async allowTabGuidance(passphrase, { tetRouteId, homeEnvironmentId, spaceId }, signal) {
     const fleet = this.#fleet;
@@ -2116,7 +2570,12 @@ export class Connect {
         guidance: guidanceScope(edit, "edit"),
       });
     }
-    if (target.pending && !selected.length && !sidebar) {
+    if (
+      target.pending &&
+      !selected.length &&
+      !sidebar &&
+      !(mobile && status.newFleet === 1 && !hosts.length)
+    ) {
       throw Object.assign(new Error("No computer to connect yet"), { code: "no-fleet-host" });
     }
     const check = () => requireValid(this.#fleet === fleet && this.#manager === manager, 403);
@@ -2707,7 +3166,6 @@ export class Connect {
         validId(owner) &&
         owner !== this.id &&
         Array.isArray(hosts) &&
-        (!web || hosts.length) &&
         hosts.every(
           (h) =>
             validId(h?.id) &&

@@ -24,6 +24,7 @@ import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
 import { PendingBlocks, useBlockDevices } from "./FleetOfflineBlock";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FleetRecoverySection } from "./FleetRecoverySection";
 import { FleetPhoneKeySection } from "./FleetPhoneKeySection";
 import { Field } from "./computerSettings";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -119,7 +120,10 @@ function FleetMainPage() {
   })();
 
   const [phoneNotice, setPhoneNotice] = useState<string | null>(null);
-  const allEvents = fleet.dirStatus?.fleetEvents ?? [];
+  const allEvents =
+    fleet.dirStatus?.fleetEvents?.filter(
+      (ev) => ev.kind === "device-added" || ev.kind === "passphrase-changed",
+    ) ?? [];
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const dismissedEvents = AsyncResult.isSuccess(preferences)
@@ -210,6 +214,18 @@ function FleetMainPage() {
             {phoneNotice}
           </AppText>
         ) : null}
+        <FleetRecoverySection
+          dismissed={
+            AsyncResult.isSuccess(preferences)
+              ? preferences.value.dismissedFleetReplacement
+              : undefined
+          }
+          onDismiss={(at) => void savePreferences({ dismissedFleetReplacement: at })}
+          status={fleet.offline ? null : fleet.dirStatus}
+          locked={!fleet.unlocked}
+          reload={fleet.reload}
+          onNotice={setPhoneNotice}
+        />
         {fleetEvents.map((ev) => {
           const addedName =
             (ev.deviceId && devicesMeta[ev.deviceId]?.name) ||
@@ -251,6 +267,7 @@ function FleetMainPage() {
           );
         })}
         <FleetPhoneKeySection
+          key={fleet.selfId}
           offline={fleet.offline}
           announced={dirDevices.find(({ id }) => id === fleet.selfId)?.phoneKey}
           onNotice={setPhoneNotice}
@@ -501,6 +518,20 @@ function FleetMainPage() {
                 {gt`You’ll need it to open Fleet on a new device. We can’t recover it.`}
               </AppText>
             </View>
+            {fleet.dirStatus?.newFleet === 1 && (
+              <>
+                <View className="gap-1 px-4 py-3">
+                  <AppText className="font-t3-medium text-foreground">{gt`Without either`}</AppText>
+                  <AppText className="text-sm text-foreground-muted">{gt`You start a new Fleet. Conversations stay on your computers.`}</AppText>
+                </View>
+                {computers.filter((c) => c.services.has("host") && !c.blocked).length === 1 && (
+                  <View className="gap-1 px-4 py-3">
+                    <AppText className="font-t3-medium text-foreground">{gt`You have one computer with agents`}</AppText>
+                    <AppText className="text-sm text-foreground-muted">{gt`If you lose it, your conversations and files are gone. Back it up.`}</AppText>
+                  </View>
+                )}
+              </>
+            )}
           </SettingsSection>
         ) : null}
 
