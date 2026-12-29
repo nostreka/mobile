@@ -26,18 +26,12 @@ const PHONE_KEY_SERVICE = "nostreka.fleet.phoneKey";
 const PHONE_KEY_ITEM = "nostreka.fleet.phoneKey.v1";
 const PHONE_KEY_META_ITEM = "nostreka.fleet.phoneKey.meta.v1";
 
-async function isIosPlatform(): Promise<boolean> {
-  try {
-    const { Platform } = await import("react-native");
-    return Platform.OS === "ios";
-  } catch {
-    return false;
-  }
-}
+// Importing react-native on demand would load every module it lists, including ones this app lacks.
+const isIos = process.env.EXPO_OS === "ios";
 
 /** An iPhone SE and most iPads have Touch ID, so only the others are asked for Face ID by name. */
 export async function currentPhoneBiometry(): Promise<PhoneKeyBiometry> {
-  if (!(await isIosPlatform())) return "biometric";
+  if (!isIos) return "biometric";
   const { modelId, modelName } = await import("expo-device");
   const touchId =
     ["iPhone12,8", "iPhone14,6"].includes(modelId ?? "") ||
@@ -97,7 +91,7 @@ export async function savePhoneKey(
   await SecureStore.setItemAsync(PHONE_KEY_ITEM, JSON.stringify(key), storeOptions);
   // On iOS, SecItemAdd does not prompt Face ID until the first read. Verify immediately so
   // the user confirms with biometrics now and we know the entry is readable.
-  if (verify && (await isIosPlatform())) {
+  if (verify && isIos) {
     try {
       const check = await SecureStore.getItemAsync(PHONE_KEY_ITEM, storeOptions);
       if (!check) throw new Error("Biometric confirmation did not return the saved key.");

@@ -248,7 +248,11 @@ function FleetMainPage() {
             </SettingsSection>
           );
         })}
-        <FleetPhoneKeySection offline={fleet.offline} onNotice={setPhoneNotice} />
+        <FleetPhoneKeySection
+          offline={fleet.offline}
+          announced={dirDevices.find(({ id }) => id === fleet.selfId)?.phoneKey}
+          onNotice={setPhoneNotice}
+        />
 
         {blocking.offline ? (
           <SettingsSection>

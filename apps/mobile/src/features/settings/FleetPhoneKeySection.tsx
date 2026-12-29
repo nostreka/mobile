@@ -1,13 +1,12 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { Modal, Pressable, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Modal, Pressable, ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListActionRow } from "../../components/ui/ListActionRow";
-import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { parsePhoneAddRequest } from "../../nostreka/connect/NostrekaConnect.mjs";
 import type { PhoneAddRequest } from "../../nostreka/connect/NostrekaConnect.d.mts";
@@ -36,13 +35,15 @@ type PhoneKeyModal =
 
 export function FleetPhoneKeySection({
   offline,
+  announced,
   onNotice,
 }: {
   readonly offline: boolean;
+  /** What Connect says about this phone. It drops the key when the passphrase changes. */
+  readonly announced: string | undefined;
   readonly onNotice: (text: string) => void;
 }) {
   const gt = useGT();
-  const insets = useSafeAreaInsets();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [enabled, setEnabled] = useState(false);
   const [isFaceId, setIsFaceId] = useState(false);
@@ -80,11 +81,13 @@ export function FleetPhoneKeySection({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the key lives in the system's store, and Connect knows whether it still fits
   useEffect(() => {
     void (async () => {
-      const synced = offline ? "ok" : await session.syncPhoneKey().catch(() => "ok" as const);
+      const { enabled: held } = await session.getPhoneKeyStatus();
+      const agreed = offline || held === (announced !== undefined);
+      const synced = agreed ? "ok" : await session.syncPhoneKey().catch(() => "ok" as const);
       await refreshStatus();
       if (synced === "passphrase-changed") showPassphraseChanged();
     })();
-  }, [offline, refreshStatus]);
+  }, [offline, announced, refreshStatus]);
 
   const handleEnableWithPassphrase = async () => {
     if (busy || !enablePassphrase.complete) return;
@@ -319,252 +322,256 @@ export function FleetPhoneKeySection({
           if (!busy) setModal(null);
         }}
       >
-        <View
-          className="flex-1 bg-sheet"
-          style={{ paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 20) }}
-        >
-          {modal?.kind === "scan" ? (
-            <View className="flex-1">
-              <View className="flex-row items-center justify-between px-5 pb-3">
-                <AppText className="text-lg font-t3-semibold text-foreground">
-                  {gt`Scan the code on the other device`}
-                </AppText>
-                <Pressable onPress={() => setModal(null)}>
-                  <AppText className="text-base text-accent">{gt`Cancel`}</AppText>
-                </Pressable>
-              </View>
-              <CameraView
-                style={{ flex: 1 }}
-                facing="back"
-                barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-                onBarcodeScanned={({ data }) => {
-                  if (scannedRef.current) return;
-                  const parsed = parsePhoneAddRequest(data);
-                  if (!parsed) {
-                    setModalError(gt`That isn’t a Nostreka device code.`);
-                    return;
-                  }
-                  scannedRef.current = true;
-                  setModalError(null);
-                  setModal({ kind: "approve", request: parsed });
-                }}
-              />
-              {modalError ? (
-                <View className="px-5 py-3">
-                  <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
-                    {modalError}
+        <View className="flex-1 bg-sheet">
+          <SafeAreaView style={{ flex: 1 }}>
+            {modal?.kind === "scan" ? (
+              <View className="flex-1">
+                <View className="flex-row items-center justify-between px-5 pt-4 pb-3">
+                  <AppText className="text-lg font-t3-semibold text-foreground">
+                    {gt`Scan the code on the other device`}
                   </AppText>
+                  <Pressable onPress={() => setModal(null)}>
+                    <AppText className="text-base text-accent">{gt`Cancel`}</AppText>
+                  </Pressable>
                 </View>
-              ) : null}
-            </View>
-          ) : (
-            <ScreenScrollView
-              className="flex-1"
-              keyboardShouldPersistTaps="handled"
-              contentContainerClassName="gap-4 px-5 pt-4 pb-8"
-            >
-              {modal?.kind === "enable-passphrase" ? (
-                <>
-                  <AppText className="text-2xl font-t3-semibold text-foreground">
-                    {gt`Unlock Fleet`}
-                  </AppText>
-                  <AppText className="text-sm text-foreground-muted">
-                    {gt`Enter your Fleet passphrase first. This phone doesn’t keep it.`}
-                  </AppText>
-                  <FleetPassphraseField
-                    phrase={enablePassphrase}
-                    disabled={busy}
-                    onSubmit={() => void handleEnableWithPassphrase()}
-                  />
-                  {modalError ? (
+                <CameraView
+                  style={{ flex: 1 }}
+                  facing="back"
+                  barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                  onBarcodeScanned={({ data }) => {
+                    if (scannedRef.current) return;
+                    const parsed = parsePhoneAddRequest(data);
+                    if (!parsed) {
+                      setModalError(gt`That isn’t a Nostreka device code.`);
+                      return;
+                    }
+                    scannedRef.current = true;
+                    setModalError(null);
+                    setModal({ kind: "approve", request: parsed });
+                  }}
+                />
+                {modalError ? (
+                  <View className="px-5 py-3">
                     <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
                       {modalError}
                     </AppText>
-                  ) : null}
-                  <Button
-                    fullWidth
-                    tone="primary"
-                    label={isFaceId ? gt`Turn on Face ID` : gt`Turn on`}
-                    loading={busy}
-                    disabled={!enablePassphrase.complete || busy}
-                    onPress={() => void handleEnableWithPassphrase()}
-                  />
-                  <Button
-                    fullWidth
-                    label={gt`Cancel`}
-                    tone="secondary"
-                    disabled={busy}
-                    onPress={() => {
-                      enablePassphrase.clear();
-                      setModal(null);
-                    }}
-                  />
-                </>
-              ) : null}
-
-              {modal?.kind === "approve" ? (
-                <>
-                  <AppText className="text-2xl font-t3-semibold text-foreground">
-                    {gt`Add this browser?`}
-                  </AppText>
-                  <View className="rounded-2xl bg-grouped-card p-4 gap-1">
-                    <AppText className="text-base font-t3-semibold text-foreground">
-                      {modal.request.name}
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <ScrollView
+                automaticallyAdjustKeyboardInsets
+                keyboardShouldPersistTaps="handled"
+                contentContainerClassName="gap-4 px-5 pt-4 pb-8"
+              >
+                {modal?.kind === "enable-passphrase" ? (
+                  <>
+                    <AppText className="text-2xl font-t3-semibold text-foreground">
+                      {gt`Unlock Fleet`}
                     </AppText>
                     <AppText className="text-sm text-foreground-muted">
-                      {gt`Signed in to your account just now`}
+                      {gt`Enter your Fleet passphrase first. This phone doesn’t keep it.`}
                     </AppText>
-                  </View>
-                  <AppText className="text-sm text-foreground">
-                    {gt`Add it only if it’s in front of you. Don’t add it because someone asked you to.`}
-                  </AppText>
-                  {modalError ? (
-                    <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
-                      {modalError}
-                    </AppText>
-                  ) : null}
-                  <Button
-                    fullWidth
-                    tone="primary"
-                    label={gt`Add`}
-                    loading={busy}
-                    disabled={busy}
-                    onPress={() => void handleApproveScanned(modal.request)}
-                  />
-                  <Button
-                    fullWidth
-                    label={gt`Don’t add`}
-                    tone="secondary"
-                    disabled={busy}
-                    onPress={() => setModal(null)}
-                  />
-                </>
-              ) : null}
-
-              {modal?.kind === "approved" ? (
-                <>
-                  <AppText className="text-2xl font-t3-semibold text-foreground">
-                    {gt`Browser added`}
-                  </AppText>
-                  <AppText className="text-sm text-foreground-muted">{modal.name}</AppText>
-                  <Button
-                    fullWidth
-                    tone="primary"
-                    label={gt`Done`}
-                    onPress={() => setModal(null)}
-                  />
-                </>
-              ) : null}
-
-              {modal?.kind === "reset-save" ? (
-                <>
-                  <AppText className="text-2xl font-t3-semibold text-foreground">
-                    {gt`Save your new passphrase`}
-                  </AppText>
-                  <AppText className="text-sm text-foreground-muted">
-                    {gt`You’ll need it to open Fleet on a new device. We can’t recover it.`}
-                  </AppText>
-                  <View className="rounded-2xl bg-grouped-card p-4 gap-2">
-                    {modal.phrase.split(" ").map((word, index) => (
-                      <AppText key={word} className="text-base font-t3-medium text-foreground">
-                        {`${index + 1}. ${word}`}
+                    <FleetPassphraseField
+                      phrase={enablePassphrase}
+                      disabled={busy}
+                      onSubmit={() => void handleEnableWithPassphrase()}
+                    />
+                    {modalError ? (
+                      <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
+                        {modalError}
                       </AppText>
-                    ))}
-                  </View>
-                  <Button
-                    fullWidth
-                    label={modal.copied ? gt`Copied` : gt`Copy`}
-                    tone="secondary"
-                    onPress={() => {
-                      void copyTextWithHaptic(modal.phrase);
-                      setModal({ ...modal, copied: true });
-                    }}
-                  />
-                  <Button
-                    fullWidth
-                    tone="primary"
-                    label={gt`I’ve saved it`}
-                    onPress={() => {
-                      setCheckWords(NO_WORDS);
-                      setModalError(null);
-                      setModal({ kind: "reset-check", phrase: modal.phrase });
-                    }}
-                  />
-                  <Button fullWidth label={gt`Cancel`} tone="text" onPress={() => setModal(null)} />
-                </>
-              ) : null}
+                    ) : null}
+                    <Button
+                      fullWidth
+                      tone="primary"
+                      label={isFaceId ? gt`Turn on Face ID` : gt`Turn on`}
+                      loading={busy}
+                      disabled={!enablePassphrase.complete || busy}
+                      onPress={() => void handleEnableWithPassphrase()}
+                    />
+                    <Button
+                      fullWidth
+                      label={gt`Cancel`}
+                      tone="secondary"
+                      disabled={busy}
+                      onPress={() => {
+                        enablePassphrase.clear();
+                        setModal(null);
+                      }}
+                    />
+                  </>
+                ) : null}
 
-              {modal?.kind === "reset-check" ? (
-                <>
-                  <AppText className="text-2xl font-t3-semibold text-foreground">
-                    {gt`Check your copy`}
-                  </AppText>
-                  <AppText className="text-sm text-foreground-muted">
-                    {gt`Enter all six words from your saved copy.`}
-                  </AppText>
-                  <FleetPassphraseField
-                    phrase={{
-                      kind: "words",
-                      own: "",
-                      words: checkWords,
-                      setOwn: () => {},
-                      setWords: setCheckWords,
-                      value: checkWords.join(" "),
-                      complete: checkWords.every((word) => word.trim()),
-                      clear: () => setCheckWords(NO_WORDS),
-                    }}
-                    disabled={busy}
-                    onSubmit={() => void handleFinishPassphraseReset(modal.phrase)}
-                  />
-                  {modalError ? (
-                    <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
-                      {modalError}
+                {modal?.kind === "approve" ? (
+                  <>
+                    <AppText className="text-2xl font-t3-semibold text-foreground">
+                      {gt`Add this browser?`}
                     </AppText>
-                  ) : null}
-                  <Button
-                    fullWidth
-                    tone="primary"
-                    label={gt`Change passphrase`}
-                    loading={busy}
-                    disabled={busy || checkWords.some((w) => !w.trim())}
-                    onPress={() => void handleFinishPassphraseReset(modal.phrase)}
-                  />
-                  <Button
-                    fullWidth
-                    label={gt`Show passphrase`}
-                    tone="secondary"
-                    disabled={busy}
-                    onPress={() =>
-                      setModal({ kind: "reset-save", phrase: modal.phrase, copied: false })
-                    }
-                  />
-                </>
-              ) : null}
-              {modal?.kind === "reset-unsure" ? (
-                <>
-                  <AppText className="text-2xl font-t3-semibold text-foreground">
-                    {gt`We don’t know if the passphrase changed`}
-                  </AppText>
-                  <AppText className="text-sm text-foreground">
-                    {gt`The connection dropped. Keep both passphrases until you’ve checked.`}
-                  </AppText>
-                  {modalError ? (
-                    <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
-                      {modalError}
+                    <View className="rounded-2xl bg-grouped-card p-4 gap-1">
+                      <AppText className="text-base font-t3-semibold text-foreground">
+                        {modal.request.name}
+                      </AppText>
+                      <AppText className="text-sm text-foreground-muted">
+                        {gt`Signed in to your account just now`}
+                      </AppText>
+                    </View>
+                    <AppText className="text-sm text-foreground">
+                      {gt`Add it only if it’s in front of you. Don’t add it because someone asked you to.`}
                     </AppText>
-                  ) : null}
-                  <Button
-                    fullWidth
-                    tone="primary"
-                    label={gt`Check`}
-                    loading={busy}
-                    disabled={busy}
-                    onPress={() => void handleCheckReset(modal.phrase)}
-                  />
-                </>
-              ) : null}
-            </ScreenScrollView>
-          )}
+                    {modalError ? (
+                      <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
+                        {modalError}
+                      </AppText>
+                    ) : null}
+                    <Button
+                      fullWidth
+                      tone="primary"
+                      label={gt`Add`}
+                      loading={busy}
+                      disabled={busy}
+                      onPress={() => void handleApproveScanned(modal.request)}
+                    />
+                    <Button
+                      fullWidth
+                      label={gt`Don’t add`}
+                      tone="secondary"
+                      disabled={busy}
+                      onPress={() => setModal(null)}
+                    />
+                  </>
+                ) : null}
+
+                {modal?.kind === "approved" ? (
+                  <>
+                    <AppText className="text-2xl font-t3-semibold text-foreground">
+                      {gt`Browser added`}
+                    </AppText>
+                    <AppText className="text-sm text-foreground-muted">{modal.name}</AppText>
+                    <Button
+                      fullWidth
+                      tone="primary"
+                      label={gt`Done`}
+                      onPress={() => setModal(null)}
+                    />
+                  </>
+                ) : null}
+
+                {modal?.kind === "reset-save" ? (
+                  <>
+                    <AppText className="text-2xl font-t3-semibold text-foreground">
+                      {gt`Save your new passphrase`}
+                    </AppText>
+                    <AppText className="text-sm text-foreground-muted">
+                      {gt`You’ll need it to open Fleet on a new device. We can’t recover it.`}
+                    </AppText>
+                    <View className="rounded-2xl bg-grouped-card p-4 gap-2">
+                      {modal.phrase.split(" ").map((word, index) => (
+                        <AppText key={word} className="text-base font-t3-medium text-foreground">
+                          {`${index + 1}. ${word}`}
+                        </AppText>
+                      ))}
+                    </View>
+                    <Button
+                      fullWidth
+                      label={modal.copied ? gt`Copied` : gt`Copy`}
+                      tone="secondary"
+                      onPress={() => {
+                        void copyTextWithHaptic(modal.phrase);
+                        setModal({ ...modal, copied: true });
+                      }}
+                    />
+                    <Button
+                      fullWidth
+                      tone="primary"
+                      label={gt`I’ve saved it`}
+                      onPress={() => {
+                        setCheckWords(NO_WORDS);
+                        setModalError(null);
+                        setModal({ kind: "reset-check", phrase: modal.phrase });
+                      }}
+                    />
+                    <Button
+                      fullWidth
+                      label={gt`Cancel`}
+                      tone="text"
+                      onPress={() => setModal(null)}
+                    />
+                  </>
+                ) : null}
+
+                {modal?.kind === "reset-check" ? (
+                  <>
+                    <AppText className="text-2xl font-t3-semibold text-foreground">
+                      {gt`Check your copy`}
+                    </AppText>
+                    <AppText className="text-sm text-foreground-muted">
+                      {gt`Enter all six words from your saved copy.`}
+                    </AppText>
+                    <FleetPassphraseField
+                      phrase={{
+                        kind: "words",
+                        own: "",
+                        words: checkWords,
+                        setOwn: () => {},
+                        setWords: setCheckWords,
+                        value: checkWords.join(" "),
+                        complete: checkWords.every((word) => word.trim()),
+                        clear: () => setCheckWords(NO_WORDS),
+                      }}
+                      disabled={busy}
+                      onSubmit={() => void handleFinishPassphraseReset(modal.phrase)}
+                    />
+                    {modalError ? (
+                      <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
+                        {modalError}
+                      </AppText>
+                    ) : null}
+                    <Button
+                      fullWidth
+                      tone="primary"
+                      label={gt`Change passphrase`}
+                      loading={busy}
+                      disabled={busy || checkWords.some((w) => !w.trim())}
+                      onPress={() => void handleFinishPassphraseReset(modal.phrase)}
+                    />
+                    <Button
+                      fullWidth
+                      label={gt`Show passphrase`}
+                      tone="secondary"
+                      disabled={busy}
+                      onPress={() =>
+                        setModal({ kind: "reset-save", phrase: modal.phrase, copied: false })
+                      }
+                    />
+                  </>
+                ) : null}
+                {modal?.kind === "reset-unsure" ? (
+                  <>
+                    <AppText className="text-2xl font-t3-semibold text-foreground">
+                      {gt`We don’t know if the passphrase changed`}
+                    </AppText>
+                    <AppText className="text-sm text-foreground">
+                      {gt`The connection dropped. Keep both passphrases until you’ve checked.`}
+                    </AppText>
+                    {modalError ? (
+                      <AppText accessibilityRole="alert" className="text-sm text-danger-foreground">
+                        {modalError}
+                      </AppText>
+                    ) : null}
+                    <Button
+                      fullWidth
+                      tone="primary"
+                      label={gt`Check`}
+                      loading={busy}
+                      disabled={busy}
+                      onPress={() => void handleCheckReset(modal.phrase)}
+                    />
+                  </>
+                ) : null}
+              </ScrollView>
+            )}
+          </SafeAreaView>
         </View>
       </Modal>
     </>

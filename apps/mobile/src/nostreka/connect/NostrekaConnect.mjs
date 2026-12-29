@@ -490,17 +490,17 @@ async function vaultKeys(typed, salt, extractable, ownerExtractable = false) {
   ]);
 }
 
-const phoneAddPrefix = "nostreka-fleet-add:1:";
+const phoneAddPrefix = "nostreka-fleet-add:1";
 
+// Plain lines keep the code small enough for a camera to read from a screen.
 export function parsePhoneAddRequest(text) {
-  if (typeof text !== "string" || !text.startsWith(phoneAddPrefix)) return null;
+  if (typeof text !== "string") return null;
+  const [prefix, kind, id, nonce, origin, name, ...rest] = text.split("\n");
+  if (prefix !== phoneAddPrefix || rest.length || (kind !== "web" && kind !== "browser"))
+    return null;
+  if (!validId(id) || !/^[\w-]{16,43}$/.test(nonce) || !name?.trim() || name.length > 60)
+    return null;
   try {
-    const parsed = JSON.parse(decodeText.decode(decode(text.slice(phoneAddPrefix.length))));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const { id, kind, name, origin, nonce } = parsed;
-    if (!validId(id) || (kind !== "web" && kind !== "browser")) return null;
-    if (typeof name !== "string" || !name.trim() || name.length > 60) return null;
-    if (typeof nonce !== "string" || !/^[\w-]{16,43}$/.test(nonce)) return null;
     return { id, kind, name: name.trim(), origin: serverOrigin(origin), nonce };
   } catch {
     return null;
