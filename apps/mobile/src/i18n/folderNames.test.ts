@@ -24,6 +24,8 @@ const STAYS = new Set([
   "3a63b9cf5cc13d86",
   "ffa4d32bc837e4c8",
   "32b9f52dad4aa807",
+  "7573be1b1a512e11",
+  "c3f232dde5df8094",
   // An open-source project on the licenses page.
   "3b9f6d1b64931317",
   "4fa0e35cea153c02",
