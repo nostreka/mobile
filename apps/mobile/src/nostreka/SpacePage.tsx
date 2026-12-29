@@ -87,6 +87,7 @@ import { useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSwipeList } from "./ThreadSwipe";
 import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
+import { useReportItems } from "./ReportSection";
 import { useReading, useThreadSpaces } from "./useReading";
 import { useCaretaker, useCaretakerState, useTaskBoard, useTaskCount } from "./useTaskBoard";
 import { useWaiting } from "./useWaiting";
@@ -104,15 +105,9 @@ export function SpacePageScreen({
   initialTab?: SpaceTab;
   initialProjectFilter?: string;
   initialView?: "decisions";
+  openReports?: boolean;
 }>) {
-  return (
-    <SpacePage
-      spaceId={route.params.spaceId}
-      initialTab={route.params.initialTab}
-      initialProjectFilter={route.params.initialProjectFilter}
-      initialView={route.params.initialView}
-    />
-  );
+  return <SpacePage {...route.params} />;
 }
 
 export function SpacePage({
@@ -120,11 +115,13 @@ export function SpacePage({
   initialTab,
   initialProjectFilter,
   initialView,
+  openReports,
 }: {
   spaceId: string;
   initialTab?: SpaceTab;
   initialProjectFilter?: string;
   initialView?: "decisions";
+  openReports?: boolean;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -326,6 +323,7 @@ export function SpacePage({
       spaceId: id,
       initialProjectFilter: undefined,
       initialView: undefined,
+      openReports: false,
     });
   };
   const openTasksAt = (view: Partial<TaskView>) => {
@@ -473,6 +471,17 @@ export function SpacePage({
       ]
     : [];
   const statusItems = status ? [noteItem("status", status)] : [];
+  const {
+    items: reportItems,
+    accessKey,
+    toast: reportToast,
+  } = useReportItems(
+    spaceId,
+    revision,
+    canCare ? caretaker.state?.mode : null,
+    openReports,
+    tab === "start",
+  );
   const documentItems: PageItem[] = [
     ...(recent.length
       ? [heading("documents", gt`Recent documents`)]
@@ -577,6 +586,7 @@ export function SpacePage({
     ...caretakerItems,
     ...releaseItems,
     ...taskItems,
+    ...reportItems,
     ...documentItems,
     ...(all ? [] : projectItems),
   ];
@@ -796,7 +806,7 @@ export function SpacePage({
           {(scrollHandlers) => (
             <PageList
               // Another Space starts at its top.
-              key={spaceId}
+              key={accessKey}
               writes
               items={items}
               extraData={context}
@@ -870,6 +880,7 @@ export function SpacePage({
           />
         </View>
       ) : null}
+      {reportToast}
       {waiting.sheet}
       {careFor ? (
         <CaretakerSheet
@@ -1375,8 +1386,8 @@ function CaretakerSection({
   if (!state) return null;
   const descriptions: Record<CaretakerMode, string> = {
     off: state.reviews
-      ? gt`Only the reviews below run by themselves. You hand tasks to agents.`
-      : gt`Nothing starts by itself. You hand tasks to agents.`,
+      ? gt`Only the reviews below run by themselves. You hand tasks to agents. Ongoing conversations can still record observations. The caretaker won’t start work on them automatically.`
+      : gt`Nothing starts by itself. You hand tasks to agents. Ongoing conversations can still record observations. The caretaker won’t start work on them automatically.`,
     care: gt`Finishes what was started, checks what looks done, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.`,
     act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back.`,
   };
