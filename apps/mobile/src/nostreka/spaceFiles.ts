@@ -295,12 +295,17 @@ export async function downloadSpaceFile(
 }
 
 /** A document at the top of a Space: Markdown with its text, anything else to open on demand. */
-export async function readSpaceDocument(spaceId: string, name: string, signal: AbortSignal) {
+export async function readSpaceDocument(
+  spaceId: string,
+  name: string,
+  signal: AbortSignal,
+  revisionId = "",
+) {
   const files = await openSpaceFiles(spaceId, signal);
   const entry = await files.call<SpaceEntry>("stat", { path: name }, signal);
   if (entry.kind !== "file") throw new StorageError({ status: 404, message: "File not found." });
   if (name.toLowerCase().endsWith(".md")) {
-    const params = { path: name, allowHydrate: true };
+    const params = { path: name, allowHydrate: true, ...(revisionId ? { revisionId } : {}) };
     const { text } = await files.call<{ text?: string }>("read", params, signal);
     if (text !== undefined) return { text };
   }

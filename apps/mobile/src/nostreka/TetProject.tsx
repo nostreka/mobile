@@ -25,6 +25,8 @@ import {
   useTaskList,
   type PageItem,
 } from "./SpaceLists";
+import { DocumentLinksView, SourceLink } from "./DocumentLinks";
+import type { LinkedSource } from "./documentLinks";
 import { TaskPulls } from "./SpaceDelivery";
 import { SpacePage } from "./SpacePage";
 import { boardTaskOf, commonSettings, isClosed, stageOf, type BoardTask } from "./taskBoard";
@@ -49,9 +51,12 @@ type Detail = ProjectTask &
   Partial<BoardTask> & {
     body: string;
     proposal?: Proposal;
+    /** An older home sends none. */
+    source?: LinkedSource;
     comments?: ReadonlyArray<{ author: string; body: string; createdAt: string }>;
   };
-type DocumentRef = { name: string; revisionId: string };
+/** Without a revision it is the current version. */
+type DocumentRef = { name: string; revisionId: string; itemId?: string };
 type DocumentData =
   | { text: string }
   | { base64: string; mime: string }
@@ -391,7 +396,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
 }
 
 export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { spaceId: string }>) {
-  const { spaceId, name, revisionId } = route.params;
+  const { spaceId, name, revisionId, itemId } = route.params;
   const colors = useLandscapeColors();
   const gt = useGT();
   const project = useSyncExternalStore(
@@ -401,9 +406,15 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
   const read = useCallback(
     (signal: AbortSignal): Promise<DocumentData> =>
       project
-        ? tet.call("projectDocuments", spaceId, { name, revisionId }, signal)
-        : readSpaceDocument(spaceId, name, signal),
-    [project, spaceId, name, revisionId],
+        ? tet.call(
+            "projectDocuments",
+            spaceId,
+            { name, ...(itemId ? { itemId } : {}), ...(revisionId ? { revisionId } : {}) },
+            signal,
+          )
+        : // The home reads the version of a link. A list of files names the version it was read with.
+          readSpaceDocument(spaceId, name, signal, itemId ? revisionId : ""),
+    [project, spaceId, name, revisionId, itemId],
   );
   const { data, status } = useTetRead(read);
   return (
@@ -432,6 +443,7 @@ export function TetDocumentScreen({ route }: StaticScreenProps<DocumentRef & { s
             }
           />
         ))}
+      {data ? <DocumentLinksView spaceId={spaceId} name={name} itemId={itemId} /> : null}
     </TetPage>
   );
 }
@@ -466,6 +478,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
               </View>
             ) : null}
             {data.owner && <Text style={{ color: colors.muted }}>{data.owner}</Text>}
+            {data.source ? <SourceLink source={data.source} /> : null}
             {data.proposal && (
               <Decision
                 key={data.proposal.id}
