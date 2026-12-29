@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["NostrekaDirectTcpModule"] },
+  "android": { "modules": ["expo.modules.nostrekadirecttcp.NostrekaDirectTcpModule"] }
+}

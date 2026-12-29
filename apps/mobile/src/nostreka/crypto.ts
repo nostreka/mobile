@@ -5,6 +5,7 @@
 export interface NativeCryptoBackend {
   getRandomBytes?(length: number): Uint8Array;
   sha256(data: Uint8Array): Promise<Uint8Array>;
+  hmacSha256?(key: Uint8Array, data: Uint8Array): Promise<Uint8Array>;
   pbkdf2Sha256(
     password: Uint8Array,
     salt: Uint8Array,
@@ -185,6 +186,18 @@ export function createNativeSubtleCrypto(backend: NativeCryptoBackend): SubtleCr
         return makeKey("private", keyAlgorithm, extractable, keyUsages, bytes);
       }
 
+      if (name === "HMAC") {
+        if (format !== "raw") throw new Error("HMAC importKey requires raw format.");
+        const hash = (algorithm as HmacImportParams).hash;
+        assertSha256Hash(hash);
+        const keyAlgorithm: HmacKeyAlgorithm = {
+          name: "HMAC",
+          hash: { name: "SHA-256" },
+          length: bytes.byteLength * 8,
+        };
+        return makeKey("secret", keyAlgorithm, extractable, keyUsages, bytes);
+      }
+
       throw new Error(`Unsupported importKey algorithm: ${name}`);
     },
 
@@ -233,6 +246,21 @@ export function createNativeSubtleCrypto(backend: NativeCryptoBackend): SubtleCr
       length: number,
     ): Promise<ArrayBuffer> {
       const name = algorithmName(algorithm);
+      if (name === "HKDF") {
+        if (length <= 0 || length % 8 !== 0) {
+          throw new Error(`Unsupported HKDF deriveBits length: ${String(length)}`);
+        }
+        const params = algorithm as HkdfParams;
+        assertSha256Hash(params.hash);
+        const ikm = readKeyBytes(baseKey, "HKDF", "deriveBits");
+        const derived = await backend.hkdfSha256(
+          ikm,
+          toUint8ArrayCopy(params.salt),
+          toUint8ArrayCopy(params.info),
+          length / 8,
+        );
+        return toArrayBuffer(derived);
+      }
       if (name !== "ECDH") {
         throw new Error(`Unsupported deriveBits algorithm: ${name}`);
       }
@@ -347,8 +375,31 @@ export function createNativeSubtleCrypto(backend: NativeCryptoBackend): SubtleCr
       key: CryptoKey,
       data: BufferSource,
     ): Promise<ArrayBuffer> {
-      if (algorithmName(algorithm) !== "ECDSA") {
-        throw new Error(`Unsupported sign algorithm: ${algorithmName(algorithm)}`);
+      const name = algorithmName(algorithm);
+      if (name === "HMAC") {
+        const keyBytes = readKeyBytes(key, "HMAC", "sign");
+        const msgBytes = toUint8ArrayCopy(data);
+        if (backend.hmacSha256) {
+          return toArrayBuffer(await backend.hmacSha256(keyBytes, msgBytes));
+        }
+        // RFC 2104 fallback when running on an older native build without hmacSha256.
+        const blockSize = 64;
+        const normalizedKey =
+          keyBytes.byteLength > blockSize ? await backend.sha256(keyBytes) : keyBytes;
+        const oPad = new Uint8Array(blockSize + 32);
+        const iPad = new Uint8Array(blockSize + msgBytes.byteLength);
+        for (let i = 0; i < blockSize; i++) {
+          const b = i < normalizedKey.byteLength ? normalizedKey[i]! : 0;
+          oPad[i] = b ^ 0x5c;
+          iPad[i] = b ^ 0x36;
+        }
+        iPad.set(msgBytes, blockSize);
+        const inner = await backend.sha256(iPad);
+        oPad.set(inner, blockSize);
+        return toArrayBuffer(await backend.sha256(oPad));
+      }
+      if (name !== "ECDSA") {
+        throw new Error(`Unsupported sign algorithm: ${name}`);
       }
       assertSha256Hash((algorithm as EcdsaParams).hash);
       const privateBytes = readKeyBytes(key, "ECDSA", "sign");

@@ -320,6 +320,7 @@ export const make = Effect.gen(function* () {
   const platformEnvironmentIds = yield* Ref.make<ReadonlySet<EnvironmentId>>(new Set());
   // A platform bearer can temporarily take over a saved environment without owning its routes or data.
   const shadowedEntries = new Map<EnvironmentId, ConnectionCatalogEntry>();
+  const platformBearerIds = new Map<EnvironmentId, string>();
   const persistedEnvironmentIds = yield* Ref.make<ReadonlySet<EnvironmentId>>(
     new Set(persistedRoutesByEnvironment.keys()),
   );
@@ -859,8 +860,21 @@ export const make = Effect.gen(function* () {
               Option.isSome(stored) && !Equal.equals(stored.value, registration.credential);
           }
 
+          let installedEntry = entry;
           if (persisted && registration._tag === "BearerConnectionRegistration") {
             if (previous && !platformManaged) shadowedEntries.set(target.environmentId, previous);
+            const direct = shadowedEntries.get(target.environmentId);
+            if (direct !== undefined) {
+              const platformRoute: ConnectionRoute = {
+                target: entry.target,
+                profile: entry.profile,
+              };
+              const mergedRoutes = upsertRoute(connectionRoutes(direct), platformRoute);
+              installedEntry = entryWithLabel(
+                entryWithRoutes(entry, mergedRoutes),
+                entry.target.label,
+              );
+            }
           } else if (persisted) {
             const removed = yield* registrations
               .remove(target.environmentId, { preservePin: true })
@@ -904,9 +918,14 @@ export const make = Effect.gen(function* () {
             // failed write leaves the rejected one in place.
             bearerReplaced = written && bearerChanged;
             applied &&= written;
+            if (written) {
+              platformBearerIds.set(target.environmentId, registration.target.connectionId);
+            }
+          } else {
+            platformBearerIds.delete(target.environmentId);
           }
 
-          yield* installEntryLocked(entry, { retainEquivalentRuntime: true });
+          yield* installEntryLocked(installedEntry, { retainEquivalentRuntime: true });
 
           if (
             bearerReplaced &&
@@ -974,8 +993,17 @@ export const make = Effect.gen(function* () {
             next.delete(environmentId);
             return next;
           });
-          if (entry !== undefined && entry.target._tag === "BearerConnectionTarget") {
-            yield* credentials.remove(entry.target.connectionId).pipe(
+          const platformBearerId = platformBearerIds.get(environmentId);
+          platformBearerIds.delete(environmentId);
+          const credentialIdToRemove =
+            platformBearerId ??
+            (entry !== undefined &&
+            entry.target._tag === "BearerConnectionTarget" &&
+            !shadowedEntries.has(environmentId)
+              ? entry.target.connectionId
+              : undefined);
+          if (credentialIdToRemove !== undefined) {
+            yield* credentials.remove(credentialIdToRemove).pipe(
               Effect.catch((error) =>
                 Effect.logWarning("Could not clear the platform bearer credential.", {
                   environmentId,
