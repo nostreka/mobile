@@ -6,7 +6,7 @@ import { AppText } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
 import { FleetPassphraseField, useFleetPassphrase } from "./FleetPassphraseField";
-import { FleetPhoneKeyQuestionSheet, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
+import { FleetPhoneKeyQuestion, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
 import { SettingsSection } from "./components/SettingsSection";
 
 export interface FleetConfirmationResult {
@@ -30,7 +30,7 @@ export function FleetConfirmation(props: {
   } | null>(null);
   if (question) {
     const { result, ...ask } = question;
-    return <FleetPhoneKeyQuestionSheet {...ask} onDone={() => props.onSuccess(result)} />;
+    return <FleetPhoneKeyQuestion sheet {...ask} onDone={() => props.onSuccess(result)} />;
   }
   return (
     <Modal visible presentationStyle="pageSheet" onRequestClose={props.onCancel}>

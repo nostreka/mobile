@@ -200,7 +200,13 @@ export function ConnectOnboardingRouteScreen() {
       >
         <View className="w-full max-w-[500px] self-center gap-5">
           {question ? (
-            <FleetPhoneKeyQuestion {...question} onDone={goHome} />
+            <FleetPhoneKeyQuestion
+              {...question}
+              onDone={() => {
+                // Closed while the key was being saved.
+                if (navigation.isFocused()) goHome();
+              }}
+            />
           ) : setup || signingIn || unlocking || approving ? (
             <>
               <View className="gap-3">

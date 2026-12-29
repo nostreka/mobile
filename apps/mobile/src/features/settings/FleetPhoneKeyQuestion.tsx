@@ -12,31 +12,30 @@ import { loadPreferences, updatePreferences } from "../../persistence/imperative
 export async function phoneKeyQuestion(): Promise<{ readonly faceId: boolean } | null> {
   const { enabled, canUseBiometrics, biometry } = await session.getPhoneKeyStatus();
   if (enabled || !canUseBiometrics) return null;
-  const { fleetPhoneKeyAskedFor } = await loadPreferences();
-  return fleetPhoneKeyAskedFor === session.getSelfDeviceId()
-    ? null
-    : { faceId: biometry === "face-id" };
+  const id = session.getSelfDeviceId();
+  if (!id || (await loadPreferences()).fleetPhoneKeyAskedFor === id) return null;
+  // Being asked counts, whichever way the person leaves the question. Settings still offers it.
+  await updatePreferences(() => ({ fleetPhoneKeyAskedFor: id }));
+  return { faceId: biometry === "face-id" };
 }
 
 /** Asks after the passphrase was typed, while it is still at hand. */
 export function FleetPhoneKeyQuestion({
   passphrase,
   faceId,
+  sheet = false,
   onDone,
 }: {
   readonly passphrase: string;
   readonly faceId: boolean;
+  /** Shows the question in a sheet of its own. */
+  readonly sheet?: boolean;
   readonly onDone: () => void;
 }) {
   const gt = useGT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const finish = async () => {
-    const id = session.getSelfDeviceId();
-    if (id) await updatePreferences(() => ({ fleetPhoneKeyAskedFor: id })).catch(() => {});
-    onDone();
-  };
   const turnOn = async () => {
     setBusy(true);
     setFailed(false);
@@ -45,12 +44,12 @@ export function FleetPhoneKeyQuestion({
       () => true,
       () => false,
     );
-    if (saved) await finish();
-    else setFailed(true);
     setBusy(false);
+    if (saved) onDone();
+    else setFailed(true);
   };
 
-  return (
+  const question = (
     <View className="gap-5">
       <AppText
         accessibilityRole="header"
@@ -82,28 +81,22 @@ export function FleetPhoneKeyQuestion({
           disabled={busy}
           onPress={() => void turnOn()}
         />
-        <Button
-          fullWidth
-          tone="text"
-          label={gt`Not now`}
-          disabled={busy}
-          onPress={() => void finish()}
-        />
+        <Button fullWidth tone="text" label={gt`Not now`} disabled={busy} onPress={onDone} />
       </View>
     </View>
   );
-}
-
-export function FleetPhoneKeyQuestionSheet(
-  props: React.ComponentProps<typeof FleetPhoneKeyQuestion>,
-) {
+  if (!sheet) return question;
   return (
-    <Modal visible presentationStyle="pageSheet" onRequestClose={props.onDone}>
+    <Modal
+      visible
+      presentationStyle="pageSheet"
+      onRequestClose={() => {
+        if (!busy) onDone();
+      }}
+    >
       <View className="flex-1 bg-sheet">
         <SafeAreaView style={{ flex: 1 }}>
-          <ScrollView contentContainerClassName="px-5 pt-8 pb-8">
-            <FleetPhoneKeyQuestion {...props} />
-          </ScrollView>
+          <ScrollView contentContainerClassName="px-5 pt-8 pb-8">{question}</ScrollView>
         </SafeAreaView>
       </View>
     </Modal>

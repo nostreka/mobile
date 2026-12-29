@@ -22,7 +22,7 @@ import {
   type FleetConfirmationResult,
   unlockForManagement,
 } from "./FleetConfirmation";
-import { FleetPhoneKeyQuestionSheet, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
+import { FleetPhoneKeyQuestion, phoneKeyQuestion } from "./FleetPhoneKeyQuestion";
 
 export { FleetConfirmation, type FleetConfirmationResult };
 
@@ -54,7 +54,7 @@ export function ComputerSettingsRouteScreen({ route }: ScreenProps) {
     <>
       <ComputerSettings route={route} unlock={unlock} />
       {question ? (
-        <FleetPhoneKeyQuestionSheet {...question} onDone={() => setQuestion(null)} />
+        <FleetPhoneKeyQuestion sheet {...question} onDone={() => setQuestion(null)} />
       ) : null}
     </>
   );
