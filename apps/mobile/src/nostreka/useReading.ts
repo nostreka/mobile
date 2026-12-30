@@ -62,10 +62,12 @@ const placementKey = (environmentId: string, threadId: string) =>
 
 /** Where each thread belongs, by the home's catalog. A thread without a record is Personal. */
 export function useThreadSpaces() {
-  const { threadSpaces, privateThreads, isolatedThreads } = useSyncExternalStore(
-    nostrekaTetClient.subscribe,
-    nostrekaTetClient.getSnapshot,
-  );
+  const {
+    threadSpaces,
+    catalog: tetCatalog,
+    privateThreads,
+    isolatedThreads,
+  } = useSyncExternalStore(nostrekaTetClient.subscribe, nostrekaTetClient.getSnapshot);
   const gt = useGT();
   const all =
     threadSpaces?.spaces.map((space) =>
@@ -80,6 +82,11 @@ export function useThreadSpaces() {
       placementKey(ref.environmentId, ref.threadId),
       spaceId,
     ]),
+  );
+  const projectPlacement = new Map(
+    threadSpaces?.assignments.flatMap(({ ref, projectId }) =>
+      projectId ? [[placementKey(ref.environmentId, ref.threadId), projectId] as const] : [],
+    ),
   );
   const masked = new Set(
     (threadSpaces ? privateThreads : [...privateThreads, ...isolatedThreads]).map((ref) =>
@@ -112,6 +119,17 @@ export function useThreadSpaces() {
       const key = placementKey(environmentId, threadId);
       return masked.has(key) ? undefined : byId.get(placement.get(key) ?? "personal");
     },
+    /** The optional project assigned to this thread inside its current Space. */
+    projectOf: (environmentId: string, threadId: string) => {
+      const key = placementKey(environmentId, threadId);
+      if (masked.has(key)) return undefined;
+      const spaceId = placement.get(key) ?? "personal";
+      const projectId = projectPlacement.get(key);
+      if (!projectId) return undefined;
+      const project = byId.get(projectId);
+      return project && project.parentId === spaceId ? project : undefined;
+    },
+    projectsVersion: tetCatalog?.projectsVersion,
     // A thread whose Space nobody can name now keeps its title to itself.
     isPrivate: (environmentId: string, threadId: string) => {
       const key = placementKey(environmentId, threadId);

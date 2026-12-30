@@ -106,6 +106,8 @@ export function ConversationHeader({
   title,
   space,
   onOpenSpace,
+  project,
+  onOpenProject,
   computer,
   status,
   tools,
@@ -117,6 +119,9 @@ export function ConversationHeader({
   /** The name of the thread's Space, or undefined when nobody can tell where the thread is. */
   space?: string | undefined;
   onOpenSpace?: (() => void) | undefined;
+  /** Optional project assigned to this thread inside its Space. */
+  project?: string | undefined;
+  onOpenProject?: (() => void) | undefined;
   /** Gives way first when the line is too narrow. */
   computer?: string | undefined;
   /** What is wrong or going on. Has a line of its own and is never shortened. */
@@ -169,6 +174,28 @@ export function ConversationHeader({
               style={[detail, { flexShrink: 1, fontWeight: "600" }]}
             >
               {space}
+            </Text>
+          </Pressable>
+        ) : null}
+        {project ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Change project: ${{ project }}`}
+            hitSlop={{ top: 4, bottom: 16, left: 4, right: 4 }}
+            onPress={onOpenProject}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              gap: 3,
+              maxWidth: "100%",
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <SymbolView name="folder" size={12} tintColor={detail.color} />
+            <Text
+              maxFontSizeMultiplier={DETAIL_MAX_SCALE}
+              style={[detail, { flexShrink: 1, fontWeight: "600" }]}
+            >
+              {project}
             </Text>
           </Pressable>
         ) : null}

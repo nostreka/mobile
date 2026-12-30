@@ -6,6 +6,7 @@ import { labeledSpaceName } from "../../i18n/spaceName";
 import { useNavigation } from "@react-navigation/native";
 import { ConversationContext } from "../../nostreka/conversationContext";
 import { ConversationHeader } from "../../nostreka/ConversationHeader";
+import { openThreadProject } from "../../nostreka/ThreadProject";
 import { ThreadMenuButton } from "../../nostreka/ThreadMenu";
 import { ThreadPullRequestsButton } from "../../nostreka/ThreadPullRequests";
 import { useGT, useMessages } from "gt-react-native";
@@ -115,13 +116,15 @@ export function ThreadHeader(props: {
 
   const { shownState, verifiedAt } = useReading();
   const cached = useCacheLabel(verifiedAt(environmentId));
-  const { spaceOf, isPlaced } = useThreadSpaces();
+  const { spaceOf, projectOf, projectsVersion, isPlaced } = useThreadSpaces();
   const navigation = useNavigation();
   const { place, known } = useThreadPlace(props.selectedThread);
   const space =
     known || isPlaced(place.environmentId, place.threadId)
       ? spaceOf(place.environmentId, place.threadId)
       : undefined;
+  const assignedProject =
+    projectsVersion === 1 && space ? projectOf(place.environmentId, place.threadId) : undefined;
   const offline = !props.live && shownState(environmentId) !== "live";
   const permission = canOperate ? gt`Can operate` : gt`Read only`;
   const bar = inConversation ? (
@@ -129,6 +132,18 @@ export function ThreadHeader(props: {
       title={props.title}
       space={labeledSpaceName(space, gt)}
       onOpenSpace={space && (() => navigation.navigate("Space", { spaceId: space.id }))}
+      project={assignedProject?.name ?? assignedProject?.id}
+      onOpenProject={
+        space &&
+        assignedProject &&
+        (() =>
+          openThreadProject({
+            environmentId: place.environmentId,
+            threadId: place.threadId,
+            spaceId: space.id,
+            currentProjectId: assignedProject.id,
+          }))
+      }
       computer={[
         props.computer ?? serverConfig?.environment.label,
         conversation.pro && props.live ? permission : null,

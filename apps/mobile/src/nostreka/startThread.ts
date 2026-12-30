@@ -55,6 +55,7 @@ async function startDraft(
     draftKey,
     environmentId,
     spaceId,
+    projectId,
     metadata,
     model,
     mode,
@@ -63,6 +64,7 @@ async function startDraft(
     readonly draftKey: string;
     readonly environmentId: EnvironmentId;
     readonly spaceId: string;
+    readonly projectId?: string | null;
     readonly metadata: TurnCommandMetadata;
     readonly model: ModelSelection;
     readonly mode: RuntimeMode;
@@ -75,9 +77,11 @@ async function startDraft(
   if (!text && !current.attachments.length) return null;
   const messageId = MessageId.make(metadata.messageId);
   let threadId = ThreadId.make(metadata.threadId);
-  if (spaceId !== "personal") {
+  if (spaceId !== "personal" || projectId) {
     try {
-      threadId = ThreadId.make(await nostrekaTetClient.reserveThread(environmentId, spaceId));
+      threadId = ThreadId.make(
+        await nostrekaTetClient.reserveThread(environmentId, spaceId, projectId),
+      );
     } catch {
       Dialog.alert(
         gt`Could not start in this Space`,

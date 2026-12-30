@@ -26,6 +26,7 @@ import { nostrekaBrowserTabs } from "./browserTabs";
 import { lookupOffIn, setLookupOff } from "./conversationLookup";
 import { useLandscapeColors } from "./Landscape";
 import { openMoveThread } from "./MoveThread";
+import { openThreadProject } from "./ThreadProject";
 import { ThreadSwipe } from "./ThreadSwipe";
 import { isOwnBackgroundCommand } from "./StopBackgroundCommand";
 import { nostrekaTetClient as tet, type TetSpace } from "./tetClient";
@@ -75,6 +76,12 @@ function useThreadMenu({
     tet.subscribe,
     () => tet.getSnapshot().grant === "online" && !tet.isTetContactThread(environmentId, threadId),
   );
+  const projectsVersion = useSyncExternalStore(
+    tet.subscribe,
+    () => tet.getSnapshot().catalog?.projectsVersion,
+  );
+  const { projectOf } = useThreadSpaces();
+  const currentProject = projectOf(environmentId, threadId);
   const lookupOff = useSyncExternalStore(tet.subscribe, () =>
     lookupOffIn(tet.getSnapshot().catalog, { environmentId, threadId }),
   );
@@ -144,6 +151,20 @@ function useThreadMenu({
       title: gt`Move to…`,
       icon: "folder",
       onPress: () => openMoveThread({ environmentId, threadId, from: spaceId }),
+    });
+  }
+  if (movable && projectsVersion === 1 && own && sideThreadKindOf(thread) === null && !masked) {
+    items.push({
+      id: "project",
+      title: currentProject ? gt`Change project…` : gt`Continue as a project…`,
+      icon: "folder.badge.plus",
+      onPress: () =>
+        openThreadProject({
+          environmentId,
+          threadId,
+          spaceId,
+          currentProjectId: currentProject?.id ?? null,
+        }),
     });
   }
   if (movable && lookupOff !== undefined && sideThreadKindOf(thread) === null && own) {
