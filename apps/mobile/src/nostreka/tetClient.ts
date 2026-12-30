@@ -165,7 +165,10 @@ export interface TetCatalog {
   }[];
   readonly files?: readonly { id: string; spaceId: string; fileRef?: FileRef }[];
   readonly fileRefVersion?: number;
+  /** 1 when the home keeps the files of conversations, so they can be deleted and corrected. */
   readonly fileDeliveryVersion?: number;
+  /** Whether an imported chat outlives the thread that continued it. */
+  readonly continuationsFollow?: boolean;
   readonly savedChunkVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;

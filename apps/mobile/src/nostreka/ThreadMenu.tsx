@@ -78,6 +78,16 @@ function useThreadMenu({
   const lookupOff = useSyncExternalStore(tet.subscribe, () =>
     lookupOffIn(tet.getSnapshot().catalog, { environmentId, threadId }),
   );
+  // An older home ties an imported chat to its thread for good, so nobody could reply there again.
+  const tiedToChat = useSyncExternalStore(tet.subscribe, () => {
+    const { catalog } = tet.getSnapshot();
+    return (
+      catalog?.continuationsFollow !== true &&
+      catalog?.history?.some(
+        ({ live }) => live?.threadId === threadId && live.environmentId === environmentId,
+      ) === true
+    );
+  });
   // A subagent's thread follows its parent.
   const own = thread.lineage.relationshipToParent !== "subagent";
   const commands = thread.pendingBackgroundTasks.filter((task) =>
@@ -208,6 +218,16 @@ function useThreadMenu({
         void actions.archiveThread(thread).then((archived) => {
           if (archived) onArchived?.();
         }),
+    });
+  }
+  if (operate && own && !tiedToChat && !tet.isTetContactThread(environmentId, threadId)) {
+    items.push({
+      id: "delete",
+      title: gt`Delete`,
+      icon: "trash",
+      destructive: true,
+      disabled: !thread.archivedAt && !threadCanArchive(thread.runtime),
+      onPress: () => actions.confirmDeleteThread(thread),
     });
   }
   return {

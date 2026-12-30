@@ -10,16 +10,22 @@ import { Menu } from "../components/ui/Menu";
 import { FileReader, useLoadedDocument } from "../features/files/FileReader";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { fileVersionLabel } from "./fileState";
-import type { CollectionEntry } from "./spaceCollection";
+import { nameOf, type CollectionEntry } from "./spaceCollection";
 import { loadCollectionFile } from "./spaceFileSource";
 import { usePlaceLabel } from "./SpaceFileRows";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { useOpenTetLink } from "./useOpenTetLink";
 
 /** A file from the Files of a Space. Back returns to the list as it was. */
-export function SpaceFileScreen({ route }: StaticScreenProps<{ entry: CollectionEntry }>) {
+export function SpaceFileScreen({
+  route,
+}: StaticScreenProps<{
+  entry: CollectionEntry;
+  /** Opens this version instead of the current one. */
+  revisionId?: string | undefined;
+}>) {
   const { entry } = route.params;
-  const [revisionId, setRevisionId] = useState(entry.revisionId);
+  const [revisionId, setRevisionId] = useState(route.params.revisionId ?? entry.revisionId);
   return <Reader key={revisionId} entry={entry} revisionId={revisionId} onSelect={setRevisionId} />;
 }
 
@@ -32,7 +38,8 @@ function Reader({
   revisionId: string;
   onSelect: (revisionId: string) => void;
 }) {
-  const { spaceId, name } = entry;
+  const { spaceId } = entry;
+  const name = nameOf(entry, revisionId);
   const placeLabel = usePlaceLabel();
   const { catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   // The computer whose rules the links and images of a Markdown file follow.

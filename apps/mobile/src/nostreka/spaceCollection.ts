@@ -1,5 +1,5 @@
 import { readFileRef } from "@t3tools/contracts";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { filePreviewKind, hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import type { LibraryItem } from "./fileRef";
 import { parentPath, type SpaceFile } from "./spaceFiles";
 
@@ -36,9 +36,27 @@ export type CollectionEntry = {
       readonly source: "library";
       readonly itemId: string;
       readonly fromConversation: boolean;
+      /** The home keeps this file itself, so its versions can be corrected and it has a trash. */
+      readonly delivered: boolean;
       readonly versions: SavedItem["versions"];
     }
 );
+
+export type LibraryEntry = Extract<CollectionEntry, { source: "library" }>;
+
+/** The name of one version. Files that were combined can differ in name and type. */
+export const nameOf = (entry: CollectionEntry, revisionId: string) =>
+  (entry.source === "library" && entry.versions?.find(({ id }) => id === revisionId)?.name) ||
+  entry.name;
+
+/** What to save one version of a library file as, before its bytes tell the type. */
+export function savedFileOf(entry: LibraryEntry, revisionId: string) {
+  const name = nameOf(entry, revisionId);
+  const mimeType =
+    hostPreviewMimeTypeFromExtension(name.slice(name.lastIndexOf("."))) ??
+    "application/octet-stream";
+  return { name, mimeType };
+}
 
 /** Folds like the home's own search, so "zolty" finds "Żółty". */
 const fold = (text: string) =>
@@ -148,6 +166,7 @@ export function collectEntries({
       ),
       itemId: item.id,
       fromConversation: !inFolder,
+      delivered: readFileRef(item.fileRef)?.delivery === "confirmed",
       versions: item.versions,
     });
   }
