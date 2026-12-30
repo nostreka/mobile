@@ -33,6 +33,7 @@ import {
   FileRowFrame,
   FileSelectionBar,
   IconMenu,
+  FolderRow,
   PlaceRow,
   SeriesRow,
 } from "./SpaceFileRows";
@@ -937,11 +938,12 @@ export function SpaceFileList({
           </Text>
         ) : null}
         {shownFolders.map((folder) => (
-          <PlaceRow
+          <FolderRow
             key={folder.path}
-            kind="folder"
-            name={folder.name}
+            folder={folder}
             onPress={() => openFolder(folder.path)}
+            itemsOf={menuItems}
+            selecting={selection !== null}
           />
         ))}
       </View>
@@ -1170,21 +1172,14 @@ export function SpaceFileList({
             );
           if (row.kind === "folder") {
             const { folder } = row;
-            const items = menuItems(folder);
             return (
               <FileRowFrame>
-                <PlaceRow
-                  kind="folder"
-                  name={folder.name}
+                <FolderRow
+                  folder={folder}
                   onPress={() => openFolder(folder.path)}
+                  itemsOf={menuItems}
+                  selecting={selection !== null}
                 />
-                {items.length && !selection ? (
-                  <IconMenu
-                    icon="ellipsis"
-                    label={gt`Actions for ${{ name: folder.name }}`}
-                    items={items}
-                  />
-                ) : null}
               </FileRowFrame>
             );
           }

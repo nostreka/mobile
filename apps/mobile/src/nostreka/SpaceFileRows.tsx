@@ -13,6 +13,7 @@ import { Dock } from "./Dock";
 import { fileVersionLabel } from "./fileState";
 import { useLandscapeColors } from "./Landscape";
 import type { CollectionEntry, FileSelection } from "./spaceCollection";
+import type { SpaceFolder } from "./spaceFiles";
 import { useFileDetails } from "./SpaceFileSheets";
 import { Action, DockIcon } from "./TetControls";
 import { useThreadSpaces } from "./useReading";
@@ -282,6 +283,38 @@ export function PlaceRow({
       <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>{name}</Text>
       <SymbolView name="chevron.right" size={12} tintColor={colors.muted} />
     </Pressable>
+  );
+}
+
+/** A folder of this Space with what can be done with it. */
+export function FolderRow({
+  folder,
+  onPress,
+  itemsOf,
+  selecting,
+}: {
+  folder: SpaceFolder;
+  onPress: () => void;
+  itemsOf: (folder: SpaceFolder) => ReadonlyArray<AppBarMenuItem>;
+  selecting: boolean;
+}) {
+  const gt = useGT();
+  const items = selecting ? [] : itemsOf(folder);
+  return (
+    <View
+      style={{
+        flexGrow: 1,
+        flexShrink: 1,
+        minHeight: 48,
+        flexDirection: "row",
+        alignItems: "center",
+      }}
+    >
+      <PlaceRow kind="folder" name={folder.name} onPress={onPress} />
+      {items.length ? (
+        <IconMenu icon="ellipsis" label={gt`Actions for ${{ name: folder.name }}`} items={items} />
+      ) : null}
+    </View>
   );
 }
 
