@@ -5,8 +5,8 @@ import { brandHeading } from "../components/brandAssets";
 import { Button } from "../components/ui/Button";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
-import { boardTaskOf, isClosed, stageOf } from "./taskBoard";
-import { StageMark, TaskState } from "./TaskState";
+import { boardTaskOf, isClosed } from "./taskBoard";
+import { stageLook, StageMark, TaskState } from "./TaskState";
 import { Action, styles } from "./TetControls";
 import { TetCard, TetMarkdown } from "./TetMessage";
 import { LeaveSheetContext } from "./leaveSheet";
@@ -122,7 +122,7 @@ export function TetDecision({
               </TetCard>
             ) : asked ? (
               <View style={{ marginBottom: 14, gap: 10, alignItems: "stretch" }}>
-                <StageMark stage={stageOf(asked)} size={15} />
+                <StageMark look={stageLook(asked)} size={15} />
                 <LeaveSheetContext value={onClose}>
                   <TaskState
                     task={asked}

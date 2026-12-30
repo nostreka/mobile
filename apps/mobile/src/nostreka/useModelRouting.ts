@@ -70,17 +70,17 @@ export function useDraftModel(
     stickySelection: null,
     modelOptions: buildModelOptions(config, selection ?? preferred, undefined, null),
   });
-  const automatic = !selection || !!routedComplexity;
+  // A picked model is fixed. On Auto the computer may continue on another one at a usage limit.
+  const automatic = !selection;
   const auto = automatic ? routing.tier : undefined;
-  const pin = auto && routedComplexity === auto.complexity ? modelSelection : undefined;
   const winner = auto?.winner;
-  const model = pin ?? (winner?.available ? candidateSelection(winner) : fallback);
+  const model = winner?.available ? candidateSelection(winner) : fallback;
   const blocked =
     routing.pending && automatic
       ? gt`Choosing a model…`
       : routing.failed && automatic
         ? gt`Choose a model`
-        : auto && !pin && !winner?.available
+        : auto && !winner?.available
           ? gt`No model available`
           : null;
   return { ...routing, model, mode, blocked, autoTier: auto?.complexity };

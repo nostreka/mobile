@@ -11,9 +11,17 @@ import {
 } from "../state/use-composer-drafts";
 import { useLandscapeColors } from "./Landscape";
 import type { landscapePalette } from "./landscapePalette";
-import { AnswerField, AnswerFooter, ChoiceList, useSettledTap } from "./QuickAnswer";
-import { questionOf, taskChoices, withNote, type Choice } from "./spaceQueue";
-import { stageOf, type BoardTask, type TaskStage } from "./taskBoard";
+import { giveAnswer, undoAnswer, useQueueAnswers } from "./queueAnswers";
+import {
+  AnswerField,
+  AnswerFooter,
+  ChoiceList,
+  SentAnswer,
+  useSettledTap,
+  useTrustAnswer,
+} from "./QuickAnswer";
+import { questionOf, taskChoices, taskItem, withNote, type Choice } from "./spaceQueue";
+import { stageOf, taskKey, type BoardTask, type TaskStage } from "./taskBoard";
 import { Action } from "./TetControls";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { useOpenFromPage } from "./useOpenFromPage";
@@ -35,7 +43,13 @@ export type Tone = {
     : never;
 }[keyof ReturnType<typeof landscapePalette>];
 
-export const STAGES: Record<TaskStage, { label: string | Msg; icon: AppSymbolName; tone: Tone }> = {
+interface StageLook {
+  readonly label: string | Msg;
+  readonly icon: AppSymbolName;
+  readonly tone: Tone;
+}
+
+export const STAGES: Record<TaskStage, StageLook> = {
   ready: { label: msg({ context: "task stage" })`Ready`, icon: "circle.dashed", tone: "muted" },
   assigned: {
     label: msg({ context: "task stage" })`Assigned`,
@@ -88,10 +102,19 @@ export const STAGES: Record<TaskStage, { label: string | Msg; icon: AppSymbolNam
   },
 };
 
-export function StageMark({ stage, size = 13 }: { stage: TaskStage; size?: number }) {
+const CONSULTING: StageLook = {
+  label: msg({ context: "task stage" })`Waiting for the lead thread`,
+  icon: "bubble.left.and.bubble.right",
+  tone: "question",
+};
+
+export const stageLook = (task: BoardTask): StageLook =>
+  stageOf(task) === "waiting" && task.consulting === true ? CONSULTING : STAGES[stageOf(task)];
+
+export function StageMark({ look, size = 13 }: { look: StageLook; size?: number }) {
   const m = useMessages();
   const colors = useLandscapeColors();
-  const { label, icon, tone } = STAGES[stage];
+  const { label, icon, tone } = look;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
       <SymbolView name={icon} size={size} tintColor={colors[tone]} />
@@ -327,9 +350,15 @@ function TaskAnswer({
   // Another question can replace this one under the person's finger.
   const outdated = written && draft.asked !== undefined && draft.asked !== asked;
   const [sending, setSending] = useState<"accept" | "answer" | null>(null);
+  const trust = useTrustAnswer();
+  const { owningSpaceOf } = useThreadSpaces();
+  const { outgoing, answered } = useQueueAnswers();
+  // Outside the queue: it can be taken back for a moment, then it goes out.
+  const answeredHere = !queue && answered.has(taskKey(task));
+  const canUndo = answeredHere && outgoing?.answer.id === taskKey(task);
   const tap = useSettledTap();
   const give = (given: GivenAnswer) => {
-    if (sending) return;
+    if (sending || answeredHere) return;
     if (queue) return queue.onGive(given);
     void (async () => {
       setSending(given.accepted ? "accept" : "answer");
@@ -339,6 +368,28 @@ function TaskAnswer({
       if (problem) onProblem(problem);
       else if (now) onAnswered?.(now);
     })();
+  };
+  const handOver = () => {
+    const given = { accepted: false, text: withNote(trust.text, text), involve: "trust" } as const;
+    if (sending || answeredHere) return;
+    if (queue) return queue.onGive(given);
+    onProblem(null);
+    // Shared with the queue, so leaving the task neither loses the answer nor the way to take it back.
+    giveAnswer({
+      answer: {
+        id: taskKey(task),
+        item: taskItem(task),
+        spaceId: owningSpaceOf(project),
+        title: task.title,
+        text: given.text,
+      },
+      send: async () => {
+        const { task: now, problem } = await sendTaskAnswer(task, given);
+        if (now && !problem) onAnswered?.(now);
+        return problem;
+      },
+      onFailed: onProblem,
+    });
   };
   const agree: Choice = {
     label: gt`I agree with the recommendation`,
@@ -352,7 +403,7 @@ function TaskAnswer({
   const choose = ({ value }: Choice) =>
     tap(() => give({ accepted: false, text: withNote(value, text) }));
   const [only] = choices;
-  const blocked = sending !== null || outdated;
+  const blocked = sending !== null || answeredHere || outdated;
   const label = accepts
     ? gt`Something to fix? Describe it…`
     : gt`Add a note or answer in your own words…`;
@@ -366,7 +417,7 @@ function TaskAnswer({
           // What still has to change speaks against accepting.
           {...(written ? { accessibilityHint: gt`Clear your comments to accept.` } : {})}
           loading={sending === "accept"}
-          disabled={sending !== null || written}
+          disabled={sending !== null || answeredHere || written}
           onPress={() => tap(() => give({ accepted: true, text: "" }))}
         />
       ) : choices.length > 1 ? (
@@ -385,10 +436,19 @@ function TaskAnswer({
           ) : null}
         </View>
       ) : null}
+      {accepts ? null : (
+        <Button
+          tone="outline"
+          label={trust.label}
+          loading={answeredHere && !canUndo}
+          disabled={blocked}
+          onPress={() => tap(handOver)}
+        />
+      )}
       <AnswerField
         label={label}
         value={text}
-        editable={sending === null}
+        editable={sending === null && !answeredHere}
         onChange={(value) => tet.setTaskAnswer(value, text ? draft.asked : asked, draftKey)}
       />
       {outdated ? (
@@ -411,7 +471,12 @@ function TaskAnswer({
             : gt`Could not confirm that your answer was saved. Try again.`}
         </Text>
       ) : null}
-      <AnswerFooter onLater={queue?.onLater} sent={queue?.sent}>
+      <AnswerFooter
+        onLater={queue?.onLater}
+        sent={
+          canUndo ? <SentAnswer text={outgoing.answer.text} onUndo={undoAnswer} /> : queue?.sent
+        }
+      >
         {written ? (
           <Button
             tone="primary"

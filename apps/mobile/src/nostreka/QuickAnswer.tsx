@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
 import type { Choice } from "./spaceQueue";
+import { Action } from "./TetControls";
 
 /** The next question comes up under the finger. The second tap of a double tap is not an answer to it. */
 const SETTLE_MS = 350;
@@ -151,6 +152,37 @@ export function AnswerField({
         backgroundColor: colors.paper,
       }}
     />
+  );
+}
+
+/** Leaves the matter to agents. `text` is what goes to them. */
+export function useTrustAnswer() {
+  const gt = useGT();
+  return {
+    label: gt({
+      context: "what the person says to an agent to leave the matter to it",
+    })`You handle it`,
+    text: gt({
+      context: "sent to an agent as the person's answer",
+    })`You handle it. I trust you to decide and see this through.`,
+  };
+}
+
+/** What was answered last, for as long as it can be taken back. */
+export function SentAnswer({ text, onUndo }: { text: string; onUndo: () => void }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 }}
+    >
+      <SymbolView name="checkmark" size={14} tintColor={colors.success} />
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.muted, fontSize: 14 }}>
+        {text.split("\n")[0]}
+      </Text>
+      <Action label={gt`Undo`} onPress={onUndo} />
+    </View>
   );
 }
 

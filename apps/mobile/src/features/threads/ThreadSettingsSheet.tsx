@@ -1408,8 +1408,8 @@ export function DraftModelSettingsScreen({
       onTier={(routedComplexity) =>
         updateComposerDraftSettings(draftKey, { modelSelection: undefined, routedComplexity })
       }
-      onPick={(modelSelection, routedComplexity) =>
-        updateComposerDraftSettings(draftKey, { modelSelection, routedComplexity })
+      onPick={(modelSelection) =>
+        updateComposerDraftSettings(draftKey, { modelSelection, routedComplexity: undefined })
       }
     >
       <ThreadSettingsPickerScreen
