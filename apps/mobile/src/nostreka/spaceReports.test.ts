@@ -2,6 +2,7 @@ import { expect, it } from "vite-plus/test";
 import {
   createReports,
   groupAssessment,
+  handedReport,
   repairProject,
   reportAccessKey,
   reportMarkers,
@@ -367,4 +368,21 @@ it("suggests a project only when the report leaves no doubt", () => {
   expect(repairProject({ ...group, projectId: "p" }, ["o", "p"])).toBe("p");
   expect(repairProject(group, ["o"])).toBe("o");
   expect(repairProject(group, ["o", "p"])).toBeUndefined();
+});
+
+it("keeps the form only while the result it repeats still holds", () => {
+  const handing = { entry: "first", assessment: "read" };
+  const showing = (assessment?: ReportEntry["assessment"]) =>
+    handedReport(
+      {
+        ...list,
+        groups: [{ ...group, entries: [{ ...first, ...(assessment && { assessment }) }] }],
+      },
+      handing,
+    );
+  expect(showing({ ...checked, id: "read" })?.entry.id).toBe("first");
+  expect(showing({ ...checked, id: "read", task })).toBeDefined();
+  expect(showing({ ...checked, id: "other" })).toBeUndefined();
+  expect(showing()).toBeUndefined();
+  expect(handedReport(undefined, handing)).toBeUndefined();
 });

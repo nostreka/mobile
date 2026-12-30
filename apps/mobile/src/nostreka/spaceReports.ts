@@ -21,6 +21,8 @@ interface Observation {
 
 /** What an agent found out about a report. Homes before nostreka/nostreka#839 never send it. */
 export interface ReportAssessment {
+  /** Changes with the result. A task made from it names it, so that outdated words are refused. */
+  id?: string;
   verdict: "confirmed" | "handled" | "gone" | "expected" | "unproven";
   conclusion: string;
   evidence?: string;
@@ -110,6 +112,17 @@ export function groupAssessment(group: ReportGroup) {
       ? []
       : [...new Set(all.map(reportOutcome).filter((outcome) => outcome !== undefined))],
   };
+}
+
+/** The report whose text fills the form, as long as the result the person read still holds. */
+export function handedReport(
+  data: FrictionReportsResponse | undefined,
+  handing: { readonly entry: string; readonly assessment: string } | undefined,
+) {
+  if (!handing) return undefined;
+  return data?.groups
+    .flatMap((group) => group.entries.map((entry) => ({ group, entry })))
+    .find(({ entry }) => entry.id === handing.entry && entry.assessment?.id === handing.assessment);
 }
 
 /** The project of the report, or the only one there is. Otherwise the person chooses. */

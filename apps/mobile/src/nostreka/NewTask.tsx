@@ -25,6 +25,8 @@ interface NewTaskDraft {
 /** A confirmed problem that becomes a task. The home makes one task from it, whoever asks and however often. */
 export interface TaskFromReport {
   readonly id: string;
+  /** The result that the text repeats. */
+  readonly assessment: string;
   readonly title: string;
   readonly body: string;
 }
@@ -32,6 +34,23 @@ const EMPTY: NewTaskDraft = { title: "", body: "", priority: null };
 
 /** By home and Space, so that a closed sheet or a lost reply does not lose what was written. */
 const draftsAtom = Atom.make<ReadonlyMap<string, NewTaskDraft>>(new Map()).pipe(Atom.keepAlive);
+
+const draftKey = (home: string | undefined, spaceId: string, ...report: readonly string[]) =>
+  JSON.stringify([home, spaceId, ...report]);
+
+/** Drops what was written from an earlier result of this report, which may no longer be visible. */
+export function forgetOutdatedDrafts(
+  spaceId: string,
+  { id, assessment }: { readonly id: string; readonly assessment: string },
+) {
+  const home = tet.getSnapshot().catalog?.homeEnvironmentId;
+  const report = draftKey(home, spaceId, id).slice(0, -1) + ",";
+  const current = draftKey(home, spaceId, id, assessment);
+  appAtomRegistry.update(
+    draftsAtom,
+    (drafts) => new Map([...drafts].filter(([key]) => key === current || !key.startsWith(report))),
+  );
+}
 
 export function NewTask({
   spaceId,
@@ -58,7 +77,7 @@ export function NewTask({
     tet.subscribe,
     () => tet.getSnapshot().catalog?.homeEnvironmentId,
   );
-  const key = JSON.stringify(report ? [home, spaceId, report.id] : [home, spaceId]);
+  const key = draftKey(home, spaceId, ...(report ? [report.id, report.assessment] : []));
   const start = report ? { ...EMPTY, title: report.title, body: report.body } : EMPTY;
   const draft = useAtomValue(draftsAtom).get(key) ?? start;
   const write = (change: Partial<NewTaskDraft>) =>
@@ -80,7 +99,7 @@ export function NewTask({
       title,
       body: draft.body.trim(),
       ...(draft.priority === null ? {} : { priority: draft.priority }),
-      ...(report ? { report: report.id } : {}),
+      ...(report ? { report: report.id, assessment: report.assessment } : {}),
     };
     const same = JSON.stringify(task);
     const once = draft.tried?.task === same ? draft.tried.once : uuidv4();

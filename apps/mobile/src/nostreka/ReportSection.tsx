@@ -17,12 +17,13 @@ import { Toast } from "../components/ui/Toast";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useAppForeground } from "../lib/appState";
 import { useLandscapeColors } from "./Landscape";
-import { NewTask, type TaskFromReport } from "./NewTask";
+import { forgetOutdatedDrafts, NewTask, type TaskFromReport } from "./NewTask";
 import { Muted, noteItem, PageRow, type PageItem } from "./SpaceLists";
 import { ALL_SPACES } from "./spaceActivity";
 import {
   createReports,
   groupAssessment,
+  handedReport,
   repairProject,
   reportAccessKey,
   reportMarkers,
@@ -203,6 +204,7 @@ function useTaskText() {
     const conversation = gt`The conversation where it was noticed`;
     return {
       id,
+      assessment: assessment?.id ?? "",
       title: symptom.slice(0, 240),
       body: [
         symptom,
@@ -344,19 +346,24 @@ export function useReportItems(
   const open = useOpenFromPage();
   const outcomeLabel = useOutcomeLabel();
   const taskText = useTaskText();
-  const [handing, setHanding] = useState<{ readonly scope: string; readonly entry: string }>();
-  // The form leaves with the report, and with the access to it.
+  const [handing, setHanding] = useState<{
+    readonly scope: string;
+    readonly entry: string;
+    readonly assessment: string;
+  }>();
+  // The form leaves with the result it repeats, and with the access to it.
   const handed =
     available && handing?.scope === reports.accessKey
-      ? state.data?.groups
-          .flatMap((group) => group.entries.map((entry) => ({ group, entry })))
-          .find(({ entry }) => entry.id === handing.entry)
+      ? handedReport(state.data, handing)
       : undefined;
   // A try whose reply got lost may have made the task, so the projects of the first look stay.
   const [repairIn, setRepairIn] = useState<readonly string[]>([]);
   const handOver = (entry: ReportEntry) => {
-    setRepairIn(entry.assessment?.repairIn ?? []);
-    setHanding({ scope: reports.accessKey, entry: entry.id });
+    const { id: assessment, repairIn: projects } = entry.assessment ?? {};
+    if (!assessment || !projects) return;
+    forgetOutdatedDrafts(spaceId, { id: entry.id, assessment });
+    setRepairIn(projects);
+    setHanding({ scope: reports.accessKey, entry: entry.id, assessment });
   };
   const items: PageItem[] = [];
   const result = {
