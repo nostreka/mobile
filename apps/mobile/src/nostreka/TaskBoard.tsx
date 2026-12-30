@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, Text, View } from "react-native";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
@@ -39,7 +39,7 @@ import {
 } from "./taskBoard";
 import { TaskBulkEditor, useInvolvement, usePriorityLabel } from "./TaskSettings";
 import { stageLook, StageMark, STAGES } from "./TaskState";
-import { Action, styles } from "./TetControls";
+import { Action, DockIcon, SearchBox, styles } from "./TetControls";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { LoadFailed, TetFrame } from "./TetPage";
 import { useRowTime } from "./ThreadRow";
@@ -184,7 +184,11 @@ export function TaskBoardView({
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 12, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <SearchBox query={view.query} onChange={(query) => look({ query })} />
+          <SearchBox
+            label={gt`Search tasks`}
+            query={view.query}
+            onChange={(query) => look({ query })}
+          />
           <FilterButton
             count={Object.values(view.filters).filter((value) => value !== undefined).length}
             onPress={() => {
@@ -323,65 +327,6 @@ export function TaskBoardView({
           onChange={(filters) => look({ filters })}
           onClose={() => setSheet(null)}
         />
-      ) : null}
-    </View>
-  );
-}
-
-function DockIcon({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: AppSymbolName;
-  label: string;
-  onPress: () => void;
-}) {
-  const colors = useLandscapeColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={styles.action}
-    >
-      <SymbolView name={icon} size={18} tintColor={colors.text} />
-    </Pressable>
-  );
-}
-
-function SearchBox({ query, onChange }: { query: string; onChange: (query: string) => void }) {
-  const gt = useGT();
-  const colors = useLandscapeColors();
-  const label = gt`Search tasks`;
-  return (
-    <View
-      style={{
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-        paddingLeft: 14,
-        borderRadius: 23,
-        borderWidth: 1,
-        borderColor: colors.rim,
-        backgroundColor: colors.quiet,
-      }}
-    >
-      <SymbolView name="magnifyingglass" size={16} tintColor={colors.muted} />
-      <TextInput
-        accessibilityLabel={label}
-        placeholder={label}
-        placeholderTextColor={colors.muted}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-        value={query}
-        onChangeText={onChange}
-        style={{ flex: 1, minHeight: 44, paddingVertical: 8, fontSize: 16, color: colors.text }}
-      />
-      {query ? (
-        <DockIcon icon="xmark.circle.fill" label={gt`Clear`} onPress={() => onChange("")} />
       ) : null}
     </View>
   );

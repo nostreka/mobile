@@ -23,7 +23,8 @@ import * as Dialog from "../components/ui/Dialog";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useHardwareBack } from "../lib/backHandler";
 import { PullList, ReleaseList, useReleaseSummary } from "./SpaceDelivery";
-import { IconMenu, SpaceFileList } from "./SpaceFiles";
+import { IconMenu } from "./SpaceFileRows";
+import { SpaceFileList } from "./SpaceFiles";
 import { SpaceTopics } from "./SpaceTopics";
 import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
 import { displaySpaceName, labeledSpaceName } from "../i18n/spaceName";
@@ -330,10 +331,6 @@ export function SpacePage({
     setTab("tasks");
   };
   const leavesTab = tab !== "start";
-  useHardwareBack(leavesTab, () => {
-    setTab("start");
-    return true;
-  });
   const [notice, setNotice] = useState<QueueNotice | null>(null);
   const noticeEnd = useRef<ReturnType<typeof setTimeout>>(undefined);
   const showNotice = (next: QueueNotice | null) => {
@@ -743,6 +740,7 @@ export function SpacePage({
         menu.length ? <IconMenu icon="ellipsis" label={gt`Space actions`} items={menu} /> : null
       }
     >
+      <LeaveTabOnBack active={leavesTab} onLeave={() => setTab("start")} />
       <SpaceTabs
         tabs={tabs}
         selected={tab}
@@ -892,6 +890,18 @@ export function SpacePage({
       ) : null}
     </TetFrame>
   );
+}
+
+/**
+ * Stands before the tab's content. The newest listener gets Back first, so a selection in the tab
+ * ends before the tab does, also after the page was covered and all listeners register again.
+ */
+function LeaveTabOnBack({ active, onLeave }: { active: boolean; onLeave: () => void }) {
+  useHardwareBack(active, () => {
+    onLeave();
+    return true;
+  });
+  return null;
 }
 
 /** The newest documents of the Spaces. One that cannot be read makes the list partial. */

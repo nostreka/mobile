@@ -12,7 +12,7 @@ import { Toast } from "../components/ui/Toast";
 import { useHardwareBack } from "../lib/backHandler";
 import { useLandscapeColors } from "./Landscape";
 import { useDecisionItems } from "./SpaceDecisions";
-import { IconMenu } from "./SpaceFiles";
+import { IconMenu } from "./SpaceFileRows";
 import { Muted, noteItem, PageList, PageRow, type PageItem } from "./SpaceLists";
 import {
   editSpaceTopics,

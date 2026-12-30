@@ -158,6 +158,9 @@ export interface SpaceListing {
   readonly links?: boolean;
   readonly fileRefVersion?: number;
   readonly computer?: StorageComputer;
+  /** The files of every subfolder. An older computer does not send them. */
+  readonly nested?: ReadonlyArray<SpaceFile>;
+  readonly nestedTruncated?: boolean;
 }
 
 type SpaceAction =
@@ -248,21 +251,26 @@ export interface SpaceFileLink {
   readonly url: string | null;
 }
 
+/** Drops a reference this app cannot read, and keeps the file. */
+function withReadableRef<T extends SpaceEntry>(entry: T): T {
+  if (entry.kind !== "file" || entry.fileRef === undefined) return entry;
+  const { fileRef: raw, ...rest } = entry;
+  const fileRef = readFileRef(raw);
+  return (fileRef === undefined ? rest : { ...rest, fileRef }) as T;
+}
+
+/** The top of a Space comes with the files of all its subfolders. */
 export async function listSpaceFolder(files: SpaceFiles, path: string, signal: AbortSignal) {
-  const rawListing = await files.call<SpaceListing>("list", { path }, signal);
-  const listing: SpaceListing = Array.isArray(rawListing.entries)
-    ? {
-        ...rawListing,
-        entries: rawListing.entries.map((entry) => {
-          if (entry.kind !== "file" || !("fileRef" in entry) || entry.fileRef === undefined) {
-            return entry;
-          }
-          const parsed = readFileRef(entry.fileRef);
-          const { fileRef: _raw, ...rest } = entry;
-          return parsed !== undefined ? { ...rest, fileRef: parsed } : rest;
-        }),
-      }
-    : rawListing;
+  const { nested, ...raw } = await files.call<SpaceListing>(
+    "list",
+    path ? { path } : { path, recursive: true },
+    signal,
+  );
+  const listing: SpaceListing = {
+    ...raw,
+    ...(Array.isArray(raw.entries) ? { entries: raw.entries.map(withReadableRef) } : {}),
+    ...(Array.isArray(nested) ? { nested: nested.map(withReadableRef) } : {}),
+  };
   // Keep the capability and the route together if the storage computer changes.
   const linkActions =
     listing.links === true

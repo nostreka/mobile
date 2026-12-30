@@ -2,29 +2,44 @@ import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
-import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
-import { FilePreviewModal } from "../components/ui/FilePreviewModal";
-import { Menu } from "../components/ui/Menu";
-import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { writeStreamedAttachmentFile, type AttachmentPreviewFile } from "../lib/attachmentDownload";
 import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { useLandscapeColors } from "./Landscape";
+import {
+  collectEntries,
+  collectionRows,
+  folderEntry,
+  matches,
+  movableFiles,
+  searchEntries,
+  toggleSelected,
+  type CollectionEntry,
+  type CollectionRow,
+  type FileSelection,
+  type RecentDocument,
+  type SavedItem,
+} from "./spaceCollection";
 import { CreateFileLink, FileLinks } from "./SpaceFileLinks";
+import {
+  FileRow,
+  FileRowFrame,
+  FileSelectionBar,
+  IconMenu,
+  PlaceRow,
+  SeriesRow,
+} from "./SpaceFileRows";
+import { loadCollectionFile } from "./spaceFileSource";
 import {
   CompareCopies,
   DeletedTexts,
-  FileSheet,
-  INLINE_TEXT_BYTES,
   MoveFile,
   NewTextFile,
   ReplaceFiles,
@@ -32,7 +47,6 @@ import {
 } from "./SpaceFileSheets";
 import {
   childPath,
-  downloadSpaceFile,
   fileErrorStatus,
   listSpaceFolder,
   openSpaceFiles,
@@ -50,15 +64,14 @@ import {
   type SpaceEntry,
   type SpaceFile,
   type SpaceFiles,
+  type SpaceFolder,
   type TrashResult,
   type UndoRestoreResult,
   type UploadCollision,
-  type TransferProgress,
 } from "./spaceFiles";
-import { Action, styles } from "./TetControls";
-import { TetMarkdown } from "./TetMessage";
+import { Action, Disclosure, SearchBox, styles } from "./TetControls";
 import { TetFrame, useTetRead } from "./TetPage";
-import { nostrekaTetClient as tet } from "./tetClient";
+import { isSpace, nostrekaTetClient as tet } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
 
 async function pickPhotos(): Promise<PickedFile[]> {
@@ -91,21 +104,6 @@ async function pickDocuments(): Promise<PickedFile[]> {
   }
 }
 
-const mimeOf = (file: SpaceFile | SpaceConflict) => ("mime" in file ? file.mime : "");
-
-async function downloadToCache(
-  spaceId: string,
-  file: SpaceFile | SpaceConflict,
-  signal: AbortSignal,
-  progress: TransferProgress,
-) {
-  const files = await openSpaceFiles(spaceId, signal);
-  return writeStreamedAttachmentFile({
-    attachment: { name: file.name, mimeType: mimeOf(file) },
-    write: (append) => downloadSpaceFile(files, file.path, append, signal, progress),
-  });
-}
-
 const moveEntry = (files: SpaceFiles, entry: SpaceEntry, to: string) =>
   files.call("move", {
     from: entry.path,
@@ -113,31 +111,6 @@ const moveEntry = (files: SpaceFiles, entry: SpaceEntry, to: string) =>
     baseRevisionId: entry.revisionId,
     expectedKind: entry.kind === "directory" ? "folder" : "file",
   });
-
-export function IconMenu({
-  label,
-  icon,
-  items,
-}: {
-  label: string;
-  icon: "plus" | "ellipsis";
-  items: ReadonlyArray<AppBarMenuItem>;
-}) {
-  const colors = useLandscapeColors();
-  return (
-    <Menu
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      actions={menuActionsFromAppBarItems(items)}
-      onPressAction={({ nativeEvent }) => findAppBarMenuItem(items, nativeEvent.event)?.onPress()}
-    >
-      <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-        <SymbolView name={icon} size={18} tintColor={colors.text} />
-      </View>
-    </Menu>
-  );
-}
 
 interface Notice {
   readonly text: string;
@@ -156,8 +129,12 @@ type OpenSheet =
   | { readonly kind: "new-text" }
   | { readonly kind: "deleted-texts" }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
-  | { readonly kind: "compare"; readonly conflict: SpaceConflict }
-  | { readonly kind: "text"; readonly name: string; readonly text: string };
+  | { readonly kind: "move-selected"; readonly files: readonly SpaceFile[] }
+  | { readonly kind: "compare"; readonly conflict: SpaceConflict };
+
+type ListRow =
+  | { readonly kind: "folder"; readonly key: string; readonly folder: SpaceFolder }
+  | CollectionRow;
 
 const makeOperationId = () =>
   `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -166,6 +143,59 @@ const isUncertainDeleteError = (cause: unknown) => {
   const code = fileErrorStatus(cause);
   return code === undefined || code === null || code === 502 || code === 503 || code === 504;
 };
+
+/** An older home does not know the method, and that is no failure. */
+async function readIfKnown<T>(read: Promise<T>, none: T): Promise<T> {
+  try {
+    return await read;
+  } catch (error) {
+    const status = fileErrorStatus(error);
+    if (status === 403 || status === 404) return none;
+    throw error;
+  }
+}
+
+const NO_DOCUMENTS = { documents: [] as readonly RecentDocument[], partial: false };
+
+/** What the home knows beside the folder. Each source loads and fails on its own. */
+function useKnownFiles(spaceId: string, atTop: boolean, hasProjects: boolean) {
+  const library = useTetRead(
+    useCallback(
+      async (signal: AbortSignal): Promise<readonly SavedItem[]> =>
+        atTop
+          ? readIfKnown(tet.call<readonly SavedItem[]>("library", spaceId, {}, signal), [])
+          : [],
+      [spaceId, atTop],
+    ),
+    true,
+  );
+  const documents = useTetRead(
+    useCallback(
+      async (signal: AbortSignal): Promise<typeof NO_DOCUMENTS> =>
+        hasProjects
+          ? readIfKnown(
+              tet.call<typeof NO_DOCUMENTS>("spaceDocuments", spaceId, {}, signal),
+              NO_DOCUMENTS,
+            )
+          : NO_DOCUMENTS,
+      [spaceId, hasProjects],
+    ),
+    true,
+  );
+  return {
+    library: library.last ?? [],
+    documents: documents.last?.documents ?? [],
+    loaded: library.data !== undefined && documents.data !== undefined,
+    partial:
+      library.error !== undefined ||
+      documents.error !== undefined ||
+      documents.last?.partial === true,
+    reload: () => {
+      library.reload();
+      documents.reload();
+    },
+  };
+}
 
 export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string; path?: string }>) {
   return <SpaceFileList spaceId={route.params.spaceId} path={route.params.path} />;
@@ -198,8 +228,15 @@ export function SpaceFileList({
       listSpaceFolder(await openSpaceFiles(spaceId, signal), path, signal),
     [spaceId, path],
   );
-  const { data, error, status, reload } = useTetRead(read, true);
+  const { data, last: listing, error, status, reload } = useTetRead(read, true);
+  const known = useKnownFiles(
+    spaceId,
+    !path,
+    !path && space !== undefined && isSpace(space) && childProjects.length > 0,
+  );
   const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [selection, setSelection] = useState<FileSelection | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [transfer, setTransfer] = useState<{ name: string; done: number; total: number } | null>(
@@ -207,17 +244,14 @@ export function SpaceFileList({
   );
   const [stopping, setStopping] = useState(false);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
-  const [preview, setPreview] = useState<{
-    file: AttachmentPreviewFile;
-    name: string;
-    mimeType: string;
-  } | null>(null);
   const running = useRef<AbortController | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels a transfer when its folder closes
   useEffect(() => () => running.current?.abort(), []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the cached file after the native preview closes
-  useEffect(() => () => preview?.file.dispose(), [preview]);
 
+  const reloadAll = () => {
+    reload();
+    known.reload();
+  };
   const writable = grant === "online" && !!data && !!space;
   const blocked = busy || transfer !== null;
   const explain = (cause: unknown) => {
@@ -315,39 +349,49 @@ export function SpaceFileList({
     reload();
   };
 
-  const open = (file: SpaceFile | SpaceConflict) => {
-    void start(file.name, async (signal, progress) => {
-      if (/\.(md|markdown)$/i.test(file.name) && file.size <= INLINE_TEXT_BYTES) {
-        const files = await openSpaceFiles(spaceId, signal);
-        const document = await files.call<{ text?: string }>(
-          "read",
-          { path: file.path, allowHydrate: true },
-          signal,
-        );
-        if (document.text !== undefined) {
-          setSheet({ kind: "text", name: file.name, text: document.text });
-          return;
-        }
-      }
-      const cached = await downloadToCache(spaceId, file, signal, (done, total) =>
-        progress(file.name, done, total),
-      );
-      if (signal.aborted) cached.dispose();
-      else setPreview({ file: cached, name: file.name, mimeType: mimeOf(file) });
-    });
+  const open = (entry: CollectionEntry) => {
+    Keyboard.dismiss();
+    navigation.dispatch(StackActions.push("SpaceFile", { entry }));
   };
 
-  const share = (file: SpaceFile) =>
-    void start(file.name, async (signal, progress) => {
-      const cached = await downloadToCache(spaceId, file, signal, (done, total) =>
-        progress(file.name, done, total),
+  const share = (entry: CollectionEntry) =>
+    void start(entry.name, async (signal, progress) => {
+      const { copy } = await loadCollectionFile(entry, entry.revisionId, signal, (done, total) =>
+        progress(entry.name, done, total),
       );
-      await cached.share(signal).finally(cached.dispose);
+      await copy.share(signal).finally(copy.dispose);
+    });
+
+  /** Moves one by one, so a file that cannot move stops none of the others and stays selected. */
+  const moveSelected = (picked: readonly SpaceFile[], folder: string) =>
+    run(async (files) => {
+      const settled = new Set<string>();
+      let moved = 0;
+      const failures: string[] = [];
+      for (const file of picked) {
+        try {
+          if (parentPath(file.path) !== folder) {
+            await moveEntry(files, file, childPath(folder, file.name));
+            moved++;
+          }
+          settled.add(folderEntry(spaceId, file).key);
+        } catch (cause) {
+          failures.push(`${file.name}: ${explain(cause)}`);
+        }
+      }
+      setSelection((current) => {
+        const left = [...(current ?? [])].filter(([key]) => !settled.has(key));
+        return left.length ? new Map(left) : null;
+      });
+      if (failures.length)
+        Dialog.alert(gt`Not moved: ${{ count: failures.length }}`, failures.join("\n"));
+      return moved ? { text: gt`Moved: ${{ count: moved }}` } : null;
     });
 
   const create = async (
     name: string,
     action: (files: SpaceFiles, target: string) => Promise<unknown>,
+    folder = path,
   ) => {
     if (!name || /[/\\]/.test(name)) {
       const text = gt`This name can’t be used.`;
@@ -355,7 +399,7 @@ export function SpaceFileList({
       return text;
     }
     const result = await run(async (files) => {
-      await action(files, childPath(path, name));
+      await action(files, childPath(folder, name));
       return null;
     });
     return result?.text ?? null;
@@ -369,7 +413,11 @@ export function SpaceFileList({
       onConfirm: (value) => {
         const name = value.trim();
         if (name === entry.name) return;
-        void create(name, (files, target) => moveEntry(files, entry, target));
+        void create(
+          name,
+          (files, target) => moveEntry(files, entry, target),
+          parentPath(entry.path),
+        );
       },
     });
 
@@ -382,7 +430,7 @@ export function SpaceFileList({
         void create(value.trim(), (files, target) => files.call("mkdir", { path: target })),
     });
 
-  const computerName = data?.computer?.name || gt`the storage computer`;
+  const computerName = listing?.computer?.name || gt`the storage computer`;
 
   const formatSummaryText = (entry: SpaceEntry | SpaceConflict, summary: DeleteSummary) => {
     const directory = "kind" in entry && entry.kind === "directory";
@@ -732,7 +780,7 @@ export function SpaceFileList({
             title: gt`Save or share`,
             icon: "square.and.arrow.up",
             disabled: blocked,
-            onPress: () => share(entry),
+            onPress: () => share(folderEntry(spaceId, entry)),
           },
         ]
       : []),
@@ -788,25 +836,116 @@ export function SpaceFileList({
       : []),
   ];
 
+  const itemsOf = (entry: CollectionEntry): AppBarMenuItem[] =>
+    entry.source === "folder"
+      ? menuItems(entry.file)
+      : [
+          {
+            id: "share",
+            title: gt`Save or share`,
+            icon: "square.and.arrow.up",
+            disabled: blocked,
+            onPress: () => share(entry),
+          },
+        ];
+
   const folders = path.split("/").filter(Boolean);
-  const query = filter.trim().toLocaleLowerCase();
+  const query = filter.trim();
   const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-  const entries = (data?.entries ?? [])
-    .filter((entry) => entry.name.toLocaleLowerCase().includes(query))
-    .sort(
-      (a, b) =>
-        Number(b.kind === "directory") - Number(a.kind === "directory") ||
-        names.compare(a.name, b.name),
-    );
-  const shownProjects = childProjects
-    .filter((project) =>
-      (displaySpaceName(project, gt) ?? project.id).toLocaleLowerCase().includes(query),
-    )
-    .sort((a, b) => names.compare(a.name ?? a.id, b.name ?? b.id));
-  const kind = preview ? filePreviewKind(preview, { richDocuments: false }) : null;
+  const byName = (a: { name: string }, b: { name: string }) => names.compare(a.name, b.name);
+  const listed = listing?.entries ?? [];
+  const shownFolders = listed
+    .filter((entry) => entry.kind === "directory")
+    .filter((entry) => matches(entry.name, query))
+    .sort(byName);
+  const files = listed.filter((entry) => entry.kind === "file");
+  const projects = childProjects.map((project) => ({
+    id: project.id,
+    name: displaySpaceName(project, gt) ?? project.id,
+  }));
+  const shownProjects = projects.filter(({ name }) => matches(name, query)).sort(byName);
+  const collection = path
+    ? []
+    : collectEntries({
+        spaceId,
+        projects: new Map(projects.map(({ id, name }) => [id, name])),
+        files: [...files, ...(listing?.nested ?? [])],
+        complete: listing?.nested !== undefined && !listing.nestedTruncated,
+        library: known.library,
+        documents: known.documents,
+      });
+  const found = query ? searchEntries(collection, query) : collection;
+  const rows: readonly ListRow[] = path
+    ? [
+        ...shownFolders.map((folder) => ({ kind: "folder" as const, key: folder.path, folder })),
+        ...files
+          .filter((file) => matches(file.name, query))
+          .sort(byName)
+          .map((file) => {
+            const entry = folderEntry(spaceId, file);
+            return { kind: "file" as const, key: entry.key, entry };
+          }),
+      ]
+    : query
+      ? found.map((entry) => ({ kind: "file" as const, key: entry.key, entry }))
+      : collectionRows(found).flatMap((row): readonly CollectionRow[] =>
+          row.kind === "series" && expanded.has(row.key)
+            ? [
+                row,
+                ...row.entries.map((entry) => ({ kind: "file" as const, key: entry.key, entry })),
+              ]
+            : [row],
+        );
+  const partial = known.partial || listing?.nestedTruncated === true;
+  const withoutSubfolders =
+    !path && data !== undefined && data.nested === undefined && shownFolders.length > 0;
+  const complete =
+    data !== undefined && (path !== "" || (known.loaded && !partial && !withoutSubfolders));
+  const movable = selection && writable ? movableFiles(selection) : [];
   const progress = transfer?.total
     ? `${formatAttachmentSize(transfer.done, m, locale)} / ${formatAttachmentSize(transfer.total, m, locale)}`
     : null;
+  const openFolder = (folder: string) =>
+    navigation.dispatch(StackActions.push("SpaceFiles", { spaceId, path: folder }));
+  const groupLabel = {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "600" as const,
+    paddingTop: 8,
+  };
+  const places =
+    !path && (shownProjects.length || shownFolders.length) ? (
+      <View>
+        {shownProjects.length ? (
+          <Text accessibilityRole="header" style={groupLabel}>
+            {gt({ context: "projects inside a Space" })`Projects`}
+          </Text>
+        ) : null}
+        {shownProjects.map((project) => (
+          <PlaceRow
+            key={project.id}
+            kind="project"
+            name={project.name}
+            onPress={() =>
+              navigation.dispatch(StackActions.push("SpaceFiles", { spaceId: project.id }))
+            }
+          />
+        ))}
+        {shownFolders.length ? (
+          <Text accessibilityRole="header" style={groupLabel}>
+            {gt`Folders`}
+          </Text>
+        ) : null}
+        {shownFolders.map((folder) => (
+          <PlaceRow
+            key={folder.path}
+            kind="folder"
+            name={folder.name}
+            onPress={() => openFolder(folder.path)}
+          />
+        ))}
+      </View>
+    ) : null;
   const add =
     writable && !blocked ? (
       <IconMenu
@@ -851,13 +990,39 @@ export function SpaceFileList({
         ]}
       />
     ) : null;
+  const more = data ? (
+    <IconMenu
+      icon="ellipsis"
+      label={gt`More file actions`}
+      items={[
+        {
+          id: "links",
+          title: gt`Public links`,
+          icon: "link",
+          disabled: blocked,
+          onPress: () => openLinks(),
+        },
+        ...(path
+          ? []
+          : [
+              {
+                id: "deleted-texts",
+                title: gt`Deleted texts`,
+                icon: "trash",
+                onPress: () => setSheet({ kind: "deleted-texts" }),
+              },
+            ]),
+      ]}
+    />
+  ) : null;
   const content = (
     <>
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
-        data={entries}
-        extraData={{ colors, blocked, writable, canCreateLink, data }}
-        keyExtractor={(entry) => entry.path}
+        data={rows}
+        extraData={{ colors, blocked, writable, canCreateLink, listing, selection, expanded }}
+        keyExtractor={(row) => row.key}
+        getItemType={(row) => row.kind}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
@@ -887,33 +1052,20 @@ export function SpaceFileList({
                 })}
               </View>
             ) : null}
-            {data ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <TextInput
-                  accessibilityLabel={gt`Filter files`}
-                  placeholder={gt`Filter files`}
-                  placeholderTextColor={colors.muted}
-                  value={filter}
-                  onChangeText={setFilter}
-                  autoCorrect={false}
-                  clearButtonMode="while-editing"
-                  style={[
-                    styles.input,
-                    Platform.OS === "ios" && { lineHeight: 20 },
-                    { flex: 1 },
-                    {
-                      backgroundColor: colors.quiet,
-                      borderColor: colors.rim,
-                      borderWidth: 1,
-                      color: colors.text,
-                    },
-                  ]}
-                />
-                <Action label={gt`Links`} disabled={blocked} onPress={() => openLinks()} />
-                {embedded ? add : null}
-              </View>
-            ) : null}
-            {data?.conflicts.map((conflict) => (
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <SearchBox
+                label={
+                  path
+                    ? gt`Filter this folder`
+                    : gt({ context: "searches the names and paths of files" })`Search files`
+                }
+                query={filter}
+                onChange={setFilter}
+              />
+              {add}
+              {more}
+            </View>
+            {listing?.conflicts.map((conflict) => (
               <View
                 key={conflict.path}
                 style={[
@@ -946,122 +1098,107 @@ export function SpaceFileList({
                 </View>
               </View>
             ))}
-            {shownProjects.map((project) => (
-              <Pressable
-                key={project.id}
-                accessibilityRole="button"
-                onPress={() =>
-                  navigation.dispatch(StackActions.push("SpaceFiles", { spaceId: project.id }))
-                }
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  minHeight: 48,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.line,
-                }}
-              >
-                <SymbolView name="folder" size={20} tintColor={colors.accent} />
-                <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>
-                  {displaySpaceName(project, gt) ?? project.id}
-                </Text>
-                <SymbolView name="chevron.right" size={12} tintColor={colors.muted} />
-              </Pressable>
-            ))}
             {error === undefined ? (
               status
             ) : (
-              <View>
-                <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+              <View style={styles.buttons}>
+                <Text accessibilityRole="alert" style={{ color: colors.danger, flexShrink: 1 }}>
                   {explain(error)}
                 </Text>
-                <Action label={gt`Try again`} onPress={reload} />
+                <Action label={gt`Try again`} onPress={reloadAll} />
               </View>
             )}
+            {partial && error === undefined ? (
+              <View style={styles.buttons}>
+                <Text style={{ color: colors.muted, flexShrink: 1 }}>
+                  {gt`Not all files could be loaded.`}
+                </Text>
+                <Action label={gt`Try again`} onPress={reloadAll} />
+              </View>
+            ) : null}
+            {withoutSubfolders ? (
+              <Text style={{ color: colors.muted }}>
+                {gt`Files in subfolders are not included here. Open a folder to see them.`}
+              </Text>
+            ) : null}
+            {query ? (
+              places
+            ) : places ? (
+              <Disclosure label={gt`Projects and folders`}>{places}</Disclosure>
+            ) : null}
+            {!path && (rows.length > 0 || query) ? (
+              <Text
+                accessibilityRole="header"
+                accessibilityLiveRegion={query ? "polite" : "none"}
+                style={{ color: colors.text, fontSize: 18, fontWeight: "600", paddingTop: 6 }}
+              >
+                {query
+                  ? gt`Results · ${{ count: found.length }}`
+                  : gt({ context: "files, the newest first" })`Recent`}
+              </Text>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
-          data && !shownProjects.length ? (
+          complete || (query && listing) ? (
             <Text style={{ color: colors.muted, textAlign: "center", padding: 24 }}>
-              {query ? gt`No matches.` : gt`This folder is empty.`}
+              {query
+                ? gt`No matches.`
+                : path
+                  ? gt`This folder is empty.`
+                  : writable
+                    ? gt`There’s nothing here yet, but you can upload files with the plus button.`
+                    : gt`There’s nothing here yet.`}
             </Text>
           ) : undefined
         }
-        ListFooterComponent={
-          data && !path ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSheet({ kind: "deleted-texts" })}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                paddingHorizontal: 16,
-                minHeight: 52,
-                marginTop: 8,
-              }}
-            >
-              <SymbolView name="doc" size={18} tintColor={colors.muted} />
-              <Text style={{ color: colors.accent, fontSize: 15 }}>{gt`Deleted texts`}</Text>
-            </Pressable>
-          ) : undefined
-        }
-        renderItem={({ item: entry }) => {
-          const items = menuItems(entry);
-          const directory = entry.kind === "directory";
-          return (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                marginLeft: 16,
-                paddingRight: 8,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.line,
-              }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                disabled={!directory && blocked}
+        renderItem={({ item: row }) => {
+          if (row.kind === "series")
+            return (
+              <SeriesRow
+                entries={row.entries}
+                within={spaceId}
+                expanded={expanded.has(row.key)}
                 onPress={() =>
-                  directory
-                    ? navigation.dispatch(
-                        StackActions.push("SpaceFiles", { spaceId, path: entry.path }),
-                      )
-                    : open(entry)
+                  setExpanded((current) => {
+                    const next = new Set(current);
+                    if (!next.delete(row.key)) next.add(row.key);
+                    return next;
+                  })
                 }
-                style={{
-                  flex: 1,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  minHeight: 56,
-                  paddingVertical: 8,
-                }}
-              >
-                <SymbolView
-                  name={directory ? "folder" : "doc"}
-                  size={20}
-                  tintColor={directory ? colors.accent : colors.muted}
+              />
+            );
+          if (row.kind === "folder") {
+            const { folder } = row;
+            const items = menuItems(folder);
+            return (
+              <FileRowFrame>
+                <PlaceRow
+                  kind="folder"
+                  name={folder.name}
+                  onPress={() => openFolder(folder.path)}
                 />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text numberOfLines={2} style={{ color: colors.text, fontSize: 16 }}>
-                    {entry.name}
-                  </Text>
-                  <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>
-                    {details(entry)}
-                  </Text>
-                </View>
-              </Pressable>
-              {items.length ? (
-                <IconMenu
-                  icon="ellipsis"
-                  label={gt`Actions for ${{ name: entry.name }}`}
-                  items={items}
-                />
-              ) : null}
-            </View>
+                {items.length && !selection ? (
+                  <IconMenu
+                    icon="ellipsis"
+                    label={gt`Actions for ${{ name: folder.name }}`}
+                    items={items}
+                  />
+                ) : null}
+              </FileRowFrame>
+            );
+          }
+          const { entry } = row;
+          return (
+            <FileRow
+              entry={entry}
+              within={spaceId}
+              showPlace={!path}
+              picked={selection?.has(entry.key)}
+              items={itemsOf(entry)}
+              onOpen={() => open(entry)}
+              onToggle={() => setSelection((current) => toggleSelected(current, entry))}
+            />
           );
         }}
       />
@@ -1073,7 +1210,7 @@ export function SpaceFileList({
               gap: 8,
               paddingHorizontal: 16,
               paddingTop: 6,
-              paddingBottom: Math.max(bottom, 8),
+              paddingBottom: selection ? 6 : Math.max(bottom, 8),
               backgroundColor: colors.quiet,
               borderTopWidth: 1,
               borderTopColor: colors.rim,
@@ -1123,6 +1260,15 @@ export function SpaceFileList({
           )}
         </View>
       ) : null}
+      {selection ? (
+        <FileSelectionBar selection={selection} onChange={setSelection}>
+          <Action
+            label={gt({ context: "verb, moves a file to another folder" })`Move`}
+            disabled={!movable.length || blocked}
+            onPress={() => setSheet({ kind: "move-selected", files: movable })}
+          />
+        </FileSelectionBar>
+      ) : null}
       {sheet?.kind === "links" && data?.linkActions ? (
         <FileLinks
           actions={data.linkActions}
@@ -1161,7 +1307,7 @@ export function SpaceFileList({
         <MoveFile
           spaceId={spaceId}
           spaceName={spaceName}
-          entry={sheet.entry}
+          entries={[sheet.entry]}
           onMove={(folder) => {
             setSheet(null);
             void run(async (files) => {
@@ -1171,47 +1317,34 @@ export function SpaceFileList({
           }}
           onClose={() => setSheet(null)}
         />
-      ) : sheet?.kind === "compare" && data ? (
-        <CompareCopies
+      ) : sheet?.kind === "move-selected" ? (
+        <MoveFile
           spaceId={spaceId}
-          conflict={sheet.conflict}
-          entries={data.entries}
-          onOpen={(file) => {
+          spaceName={spaceName}
+          entries={sheet.files}
+          onMove={(folder) => {
             setSheet(null);
-            open(file);
+            void moveSelected(sheet.files, folder);
           }}
           onClose={() => setSheet(null)}
         />
-      ) : sheet?.kind === "text" ? (
-        <FileSheet title={sheet.name} onClose={() => setSheet(null)}>
-          {sheet.text ? (
-            <TetMarkdown text={sheet.text} {...(path ? {} : { spaceId })} />
-          ) : (
-            <Text style={{ color: colors.muted }}>{gt`Empty file`}</Text>
-          )}
-        </FileSheet>
+      ) : sheet?.kind === "compare" && listing ? (
+        <CompareCopies
+          spaceId={spaceId}
+          conflict={sheet.conflict}
+          entries={listing.entries}
+          onOpen={(file) => {
+            setSheet(null);
+            open(folderEntry(spaceId, { mime: "", ...file, kind: "file" }));
+          }}
+          onClose={() => setSheet(null)}
+        />
       ) : null}
-      <FilePreviewModal
-        source={
-          preview
-            ? {
-                name: preview.name,
-                mimeType: preview.mimeType,
-                kind: kind === "image" || kind === "pdf" ? kind : "document",
-                uri: preview.file.uri,
-              }
-            : null
-        }
-        onRequestClose={() => setPreview(null)}
-      />
     </>
   );
   if (embedded) return content;
   return (
-    <TetFrame
-      title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}
-      action={add}
-    >
+    <TetFrame title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}>
       {content}
     </TetFrame>
   );

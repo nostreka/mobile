@@ -1,6 +1,7 @@
+import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from "react-native";
-import { SymbolView } from "../components/ui/AppSymbol";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
 
 export function Action({
@@ -35,6 +36,72 @@ export function Action({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+export function DockIcon({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: AppSymbolName;
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useLandscapeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.action}
+    >
+      <SymbolView name={icon} size={18} tintColor={colors.text} />
+    </Pressable>
+  );
+}
+
+export function SearchBox({
+  label,
+  query,
+  onChange,
+}: {
+  label: string;
+  query: string;
+  onChange: (query: string) => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  return (
+    <View
+      style={{
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingLeft: 14,
+        borderRadius: 23,
+        borderWidth: 1,
+        borderColor: colors.rim,
+        backgroundColor: colors.quiet,
+      }}
+    >
+      <SymbolView name="magnifyingglass" size={16} tintColor={colors.muted} />
+      <TextInput
+        accessibilityLabel={label}
+        placeholder={label}
+        placeholderTextColor={colors.muted}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        value={query}
+        onChangeText={onChange}
+        style={{ flex: 1, minHeight: 44, paddingVertical: 8, fontSize: 16, color: colors.text }}
+      />
+      {query ? (
+        <DockIcon icon="xmark.circle.fill" label={gt`Clear`} onPress={() => onChange("")} />
+      ) : null}
+    </View>
   );
 }
 

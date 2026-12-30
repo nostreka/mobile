@@ -165,7 +165,7 @@ it("does not offer link operations on a computer that only supports Trash", asyn
   const call = vi.fn(() => ({ entries: [], conflicts: [], trash: true }));
   const folder = await listSpaceFolder(makeFiles(call), "", new AbortController().signal);
   expect(folder.linkActions).toBeNull();
-  expect(call.mock.calls).toEqual([["list", { path: "" }]]);
+  expect(call.mock.calls).toEqual([["list", { path: "", recursive: true }]]);
 });
 
 it.each(["home", "other"])("routes file links to the storage computer %s", async (host) => {
@@ -203,13 +203,13 @@ it.each(["home", "other"])("routes file links to the storage computer %s", async
   expect(calls).toEqual(
     host === "home"
       ? [
-          ["spaceFilesList", "s", { path: "" }],
+          ["spaceFilesList", "s", { path: "", recursive: true }],
           ["spaceFilesLinks", "s", {}],
           ["spaceFilesCreateLink", "s", create],
           ["spaceFilesWithdrawLink", "s", { link: "link-id" }],
         ]
       : [
-          ["list", "other", { space: ref, path: "" }],
+          ["list", "other", { space: ref, path: "", recursive: true }],
           ["links", "other", { space: ref }],
           ["createLink", "other", { space: ref, ...create }],
           ["withdrawLink", "other", { space: ref, link: "link-id" }],
