@@ -327,7 +327,11 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const canCare = !!holder && !holder.archived && !holder.kataProject && supportsCare === true;
   const caretaker = useCaretaker(holder?.id, canCare, revision);
   const mode = canCare ? caretaker.state?.mode : holder || !project?.parentId ? null : undefined;
-  const { items: reportItems, accessKey, toast } = useReportItems(spaceId, revision, mode);
+  const {
+    items: reportItems,
+    accessKey,
+    overlay,
+  } = useReportItems(spaceId, revision, mode, caretaker.state?.work, tasks.reload);
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({
     key,
@@ -433,7 +437,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
           </View>
         }
       />
-      {toast}
+      {overlay}
     </TetFrame>
   );
 }
