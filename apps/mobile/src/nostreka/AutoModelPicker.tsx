@@ -28,7 +28,7 @@ export function AutoModelPicker(props: {
   config: ServerConfig | null;
   current: ModelSelection;
   lockedProvider?: ProviderInstanceId | undefined;
-  onPick: (model: ModelSelection, tier: TaskComplexity) => void;
+  onPick: (model: ModelSelection) => void;
   onTier?: (tier: TaskComplexity) => void;
   children: ReactNode;
 }) {
@@ -172,7 +172,8 @@ export function AutoModelPicker(props: {
                 accessibilityState={{ disabled, selected }}
                 disabled={disabled}
                 onPress={() => {
-                  props.onPick(model, tier.complexity);
+                  if (row === winner && props.onTier) props.onTier(tier.complexity);
+                  else props.onPick(model);
                   navigation.goBack();
                 }}
                 style={{
