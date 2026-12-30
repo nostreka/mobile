@@ -89,6 +89,7 @@ import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import { markdownCodeRanges } from "@t3tools/shared/markdownCode";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   compactDynamicToolOutput,
@@ -442,6 +443,8 @@ const projectedEntriesCache = new WeakMap<
     readonly entries: ReadonlyArray<RawThreadFeedEntry>;
   }
 >();
+// The feed is rebuilt on every update, and parsing long answers each time is slow on a phone.
+const messageCodeRanges = new WeakMap<object, ReturnType<typeof markdownCodeRanges>>();
 const localMessageEntriesCache = new WeakMap<
   LocalThreadMessage,
   Extract<RawThreadFeedEntry, { readonly type: "message" }>
@@ -3677,8 +3680,7 @@ export function buildThreadFeed(
       entry.message.role !== "assistant" ||
       entry.message.streaming ||
       !entry.message.runId ||
-      !entry.message.text.includes("](/") ||
-      entry.message.text.includes("`")
+      !entry.message.text.includes("](/")
     )
       continue;
     const { message } = entry;
@@ -3697,7 +3699,20 @@ export function buildThreadFeed(
     if (!published) continue;
     const text = message.text.replace(
       /(?<!!|\\)\[([^[\]\n]+)\]\((\/[^()\n]+)\)/g,
-      (link, label: string, path: string) => (published.has(path) ? label : link),
+      (link, label: string, path: string, start: number) => {
+        if (!published.has(path)) return link;
+        let code = messageCodeRanges.get(message);
+        if (!code) messageCodeRanges.set(message, (code = markdownCodeRanges(message.text)));
+        // The label itself may hold a code span, as in [`report.pdf`](/tmp/report.pdf).
+        const labelEnd = start + 1 + label.length;
+        const inCode = code.some(
+          (range) =>
+            range.start < start + link.length &&
+            range.end > start &&
+            !(range.start > start && range.end <= labelEnd),
+        );
+        return inCode ? link : label;
+      },
     );
     if (text !== message.text) entries[i] = { ...entry, message: { ...message, text } };
   }

@@ -605,6 +605,10 @@
       "types": "./src/markdownGithubAlerts.ts",
       "import": "./src/markdownGithubAlerts.ts"
     },
+    "./markdownCode": {
+      "types": "./src/markdownCode.ts",
+      "import": "./src/markdownCode.ts"
+    },
     "./markdownChunks": {
       "types": "./src/markdownChunks.ts",
       "import": "./src/markdownChunks.ts"
