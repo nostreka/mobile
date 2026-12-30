@@ -1,6 +1,7 @@
+import { legacyRef } from "./fileRef";
 import { labeledSpaceName } from "../i18n/spaceName";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, readFileRef, ThreadId, type FileRef } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -22,8 +23,12 @@ import {
 import { passageSpace } from "./shell";
 import { useThreadSpaces } from "./useReading";
 
-export type PassageRef = TetThreadRef & { source: string; messageId?: string };
-type Hit = { ref: PassageRef; title?: string; text: string; createdAt?: string };
+export type PassageRef = TetThreadRef & {
+  source: string;
+  messageId?: string;
+  readonly fileRef?: FileRef;
+};
+type Hit = { ref: PassageRef; fileRef?: unknown; title?: string; text: string; createdAt?: string };
 type Results = { hits: Hit[]; partial?: boolean; gaps?: string[] };
 type History = {
   messages: readonly { id: string; author: string; createdAt: string; text: string }[];
@@ -64,13 +69,28 @@ export function TetHistoryScreen({
   const colors = useLandscapeColors();
   const read = useCallback(
     async (signal: AbortSignal) => {
-      if (ref.source === "library")
-        return tet.call<{ name: string; mime: string; base64: string }>(
-          "openSaved",
-          spaceId,
-          { id: ref.threadId, versionId: ref.messageId },
-          signal,
-        );
+      if (ref.source === "library") {
+        const saved = await tet.call<{
+          name: string;
+          mime: string;
+          base64: string;
+          fileRef?: unknown;
+        }>("openSaved", spaceId, { id: ref.threadId, versionId: ref.messageId }, signal);
+        const fileRef =
+          readFileRef(saved.fileRef) ??
+          (ref.messageId ? legacyRef(spaceId, "saved", ref.threadId, ref.messageId) : undefined);
+        if (
+          fileRef &&
+          (fileRef.spaceId !== spaceId || (ref.messageId && fileRef.revisionId !== ref.messageId))
+        )
+          throw new Error("Missing file");
+        return {
+          name: saved.name,
+          mime: saved.mime,
+          base64: saved.base64,
+          ...(fileRef && { fileRef }),
+        };
+      }
       const { messages } = await tet.call<History>("history", spaceId, { ref }, signal);
       const index = messages.findIndex((m) => m.id === ref.messageId);
       if (index < 0) throw new Error("Missing message");
@@ -83,7 +103,7 @@ export function TetHistoryScreen({
     <TetPage title={gt`History`}>
       {status}
       {data &&
-        ("messages" in data ? (
+        (data.messages ? (
           data.messages.map((m, i) => (
             <View
               key={m.id}
@@ -210,16 +230,20 @@ export function HistorySearch({
       .then(
         (response) => {
           if (signal.aborted) return;
-          setResult(response);
+          const hits = response.hits.map((hit) => {
+            const fileRef = readFileRef(hit.fileRef);
+            return fileRef && hit.ref.source === "library"
+              ? { ...hit, ref: { ...hit.ref, fileRef } }
+              : hit;
+          });
+          setResult({ ...response, hits });
           if (scope === "tet")
-            void dateHits(response.hits, signal, (hits) => setResult({ ...response, hits })).catch(
-              () => {
-                if (!signal.aborted)
-                  setResponseState((old) =>
-                    old?.value ? { key, value: { ...old.value, partial: true } } : old,
-                  );
-              },
-            );
+            void dateHits(hits, signal, (hits) => setResult({ ...response, hits })).catch(() => {
+              if (!signal.aborted)
+                setResponseState((old) =>
+                  old?.value ? { key, value: { ...old.value, partial: true } } : old,
+                );
+            });
         },
         () => {
           if (!signal.aborted) setResult(null);

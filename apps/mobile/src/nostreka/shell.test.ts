@@ -524,6 +524,40 @@ it("finds a passage's own Space, also a hidden one, and none for an unknown Spac
     undefined,
     undefined,
   ]);
+
+  const fileRef = {
+    version: 1 as const,
+    spaceId: "personal",
+    itemId: "doc1",
+    revisionId: "r1",
+    currentRevisionId: "r2",
+    origin: "saved" as const,
+    delivery: "confirmed" as const,
+  };
+  const catalogWithFileRefs = {
+    ...catalog,
+    files: [{ id: "note", spaceId: "personal", fileRef }],
+  };
+  expect(
+    passageSpace(catalogWithFileRefs, { ...ref("note", "library"), fileRef }, spaceOf)?.id,
+  ).toBe("personal");
+  // Unauthorized Space in fileRef must never resolve or expose its title.
+  expect(
+    passageSpace(
+      catalogWithFileRefs,
+      { ...ref("note", "library"), fileRef: { ...fileRef, spaceId: "forbidden" } },
+      spaceOf,
+    ),
+  ).toBeUndefined();
+  // Unsupported fileRef falls back to legacy exact ID lookup.
+  expect(
+    passageSpace(
+      catalogWithFileRefs,
+      { ...ref("note", "library"), fileRef: { ...fileRef, version: 2 } },
+      spaceOf,
+    )?.id,
+  ).toBe("personal");
+  expect(passageSpace(catalogWithFileRefs, ref("doc1", "library"), spaceOf)?.id).toBe("personal");
 });
 
 it("groups child tasks by Space without exposing private links or crossing isolated Spaces", () => {

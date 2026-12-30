@@ -1,8 +1,13 @@
+import { messageFile } from "./fileRef";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { nostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { type PageRequest, PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
+import {
+  type FileRef,
+  type PageRequest,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+} from "@t3tools/contracts";
 
 import {
   nostrekaConnectSession,
@@ -157,7 +162,8 @@ export interface TetCatalog {
     /** The thread that continues this chat. */
     live?: TetThreadRef | null;
   }[];
-  readonly files?: readonly { id: string; spaceId: string }[];
+  readonly files?: readonly { id: string; spaceId: string; fileRef?: FileRef }[];
+  readonly fileRefVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;
   readonly tetOnly?: boolean;
@@ -413,10 +419,13 @@ const MessageReply = Schema.Struct({ messageId: Schema.String, text: Schema.Stri
 export interface TetContactFile {
   readonly id: string;
   readonly fileId?: string;
+  readonly latestAttachmentId?: string;
+  readonly publishedHeight?: number;
   readonly name: string;
   readonly mime: string;
   readonly version?: string;
   readonly ref: TetSeszatRef;
+  readonly fileRef?: FileRef;
 }
 
 /** Why a turn failed. A newer home can name a cause this version does not know. */
@@ -580,7 +589,7 @@ export interface TetRespondParams {
   readonly dismiss?: boolean;
 }
 
-export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime">;
+export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime" | "fileRef">;
 
 /** A published answer of a helper, or the person's own follow-up to it. */
 export interface TetMatterReply {
@@ -1077,13 +1086,55 @@ function storedClosedThreads(
   );
 }
 
+function normalizeContactPage(page: TetContactPage, spaceId: string): TetContactPage {
+  return {
+    ...page,
+    messages: page.messages.map((message) =>
+      message.files?.length > 0
+        ? { ...message, files: message.files.map((file) => messageFile(file, spaceId)) }
+        : message,
+    ),
+  };
+}
+
+function normalizeMatterFiles(matter: TetMatter): TetMatter {
+  return {
+    ...matter,
+    ...(matter.files
+      ? { files: matter.files.map((file) => messageFile(file, matter.spaceId, matter.result)) }
+      : {}),
+    ...(matter.replies
+      ? {
+          replies: matter.replies.map((reply) =>
+            !reply.own && reply.files
+              ? {
+                  ...reply,
+                  files: reply.files.map((file) => messageFile(file, matter.spaceId, reply.result)),
+                }
+              : reply,
+          ),
+        }
+      : {}),
+  };
+}
+
 function storedPage(value: unknown) {
   if (typeof value !== "object" || value === null) return null;
   const { version, page, matters, eventFiles } = value as Partial<TetContactState> & {
     readonly version?: unknown;
   };
   if (version !== 1 || !Array.isArray(page?.messages) || !Array.isArray(page.requests)) return null;
-  return { page, matters: matters ?? [], eventFiles: eventFiles ?? {} };
+  const normalizedEventFiles: Record<string, TetWorkFile[]> = {};
+  for (const [eventId, list] of Object.entries(eventFiles ?? {})) {
+    normalizedEventFiles[eventId] = Array.isArray(list)
+      ? (list as ReadonlyArray<TetWorkFile>).map((file) => messageFile(file, "personal", eventId))
+      : [];
+  }
+  return {
+    page: normalizeContactPage(page, "personal"),
+    matters: (matters ?? []).map(normalizeMatterFiles),
+    eventFiles: normalizedEventFiles,
+  };
 }
 
 const UNKNOWN_HOME = "";
@@ -1928,8 +1979,10 @@ export class NostrekaTetClient {
           const contact = this.#snapshot.contact;
           if (!current.signal.aborted && contact.page?.ref?.threadId === threadId) {
             const eventFiles: Record<string, TetWorkFile[]> = {};
-            for (const file of work.files ?? []) (eventFiles[file.eventId] ??= []).push(file);
-            const matters = work.matters ?? [];
+            for (const file of work.files ?? []) {
+              (eventFiles[file.eventId] ??= []).push(messageFile(file, spaceId, file.eventId));
+            }
+            const matters = (work.matters ?? []).map(normalizeMatterFiles);
             this.#updateContact({ ...contact, matters, eventFiles, workReady: true });
             this.#savePageSoon();
           }
@@ -1992,7 +2045,7 @@ export class NostrekaTetClient {
             this.#updateContact({
               status: "live",
               spaceId,
-              page,
+              page: normalizeContactPage(page, spaceId),
               loadingOlder: false,
               matters: same ? previous.matters : [],
               eventFiles: same ? previous.eventFiles : {},

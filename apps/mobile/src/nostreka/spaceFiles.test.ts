@@ -1,10 +1,12 @@
 import { expect, it, vi } from "vite-plus/test";
 
+import { nostrekaTetClient } from "./tetClient";
 import { StorageError } from "./connect/storage";
 import {
   downloadSpaceFile,
   listSpaceFolder,
   openSpaceFiles,
+  readSpaceDocument,
   saveTargets,
   uploadPickedFiles,
   uploadSpaceFile,
@@ -74,6 +76,11 @@ it("refuses to download a folder that took a file's place instead of sharing an 
     downloadSpaceFile(files, "a", write, new AbortController().signal, () => {}),
   ).rejects.toMatchObject({ status: 409 });
   expect(write).not.toHaveBeenCalled();
+  const newer = makeFiles(() => ({ kind: "file", size: 5, revisionId: "r2" }));
+  await expect(
+    downloadSpaceFile(newer, "a", write, new AbortController().signal, () => {}, "r1"),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(newer.downloadChunk).not.toHaveBeenCalled();
 });
 
 it("reports a file as saved when the cancel or a lost answer came during its commit", async () => {
@@ -208,4 +215,92 @@ it.each(["home", "other"])("routes file links to the storage computer %s", async
           ["withdrawLink", "other", { space: ref, link: "link-id" }],
         ],
   );
+});
+
+it("keeps valid fileRef on listed Space files and drops unsupported or malformed ones", async () => {
+  const validRef = {
+    version: 1 as const,
+    spaceId: "s1",
+    itemId: "doc1",
+    revisionId: "r1",
+    currentRevisionId: "r2",
+    origin: "file" as const,
+    delivery: "confirmed" as const,
+  };
+  const files: SpaceFiles = {
+    call: async () =>
+      ({
+        fileRefVersion: 1,
+        entries: [
+          {
+            kind: "file",
+            name: "valid.md",
+            path: "valid.md",
+            size: 10,
+            mtimeMs: 1,
+            mime: "text/markdown",
+            revisionId: "r1",
+            fileRef: validRef,
+          },
+          {
+            kind: "file",
+            name: "future.md",
+            path: "future.md",
+            size: 10,
+            mtimeMs: 1,
+            mime: "text/markdown",
+            revisionId: "r1",
+            fileRef: { ...validRef, version: 2 },
+          },
+        ],
+        conflicts: [],
+      }) as never,
+    downloadChunk: vi.fn(),
+    uploadChunk: vi.fn(),
+  };
+
+  const listing = await listSpaceFolder(files, "", new AbortController().signal);
+  expect(listing.fileRefVersion).toBe(1);
+  expect(listing.entries[0]?.kind === "file" ? listing.entries[0].fileRef : undefined).toEqual(
+    validRef,
+  );
+  expect(
+    listing.entries[1]?.kind === "file" ? listing.entries[1].fileRef : undefined,
+  ).toBeUndefined();
+});
+
+it("reads the linked binary revision and rejects a host returning the current bytes instead", async () => {
+  const snapshot = nostrekaTetClient.getSnapshot();
+  const state = vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({
+    ...snapshot,
+    catalog: { homeEnvironmentId: "home", spaces: [], available: true },
+  });
+  const call = vi.spyOn(nostrekaTetClient, "call");
+  try {
+    const signal = new AbortController().signal;
+    call
+      .mockResolvedValueOnce({ space: { id: "s1" } })
+      .mockResolvedValueOnce({
+        kind: "file",
+        itemId: "doc1",
+        revisionId: "r2",
+        mime: "application/pdf",
+      })
+      .mockResolvedValueOnce({ revisionId: "r1", base64: "YQ==" })
+      .mockResolvedValueOnce({ revisionId: "r2", base64: "Yg==" });
+    const result = await readSpaceDocument("s1", "draft.pdf", signal, "r1");
+    expect(result.fileRef).toMatchObject({ revisionId: "r1", currentRevisionId: "r2" });
+    if (!("load" in result)) throw new Error("Missing file reader");
+    expect(await result.load(signal)).toEqual({ base64: "YQ==" });
+    expect(call).toHaveBeenLastCalledWith(
+      "spaceFilesRead",
+      "s1",
+      expect.objectContaining({ revisionId: "r1" }),
+      signal,
+    );
+    await expect(result.load(signal)).rejects.toMatchObject({ status: 409 });
+  } finally {
+    call.mockRestore();
+    state.mockRestore();
+  }
 });

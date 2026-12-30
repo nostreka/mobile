@@ -48,4 +48,28 @@ describe("ExecutionEnvironmentDescriptor", () => {
       ).toBeUndefined();
     }
   });
+
+  it("decodes fileRefVersion capability and drops malformed values", () => {
+    expect(decodeDescriptor(descriptor).capabilities.fileRefVersion).toBeUndefined();
+    expect(
+      decodeDescriptor({
+        ...descriptor,
+        capabilities: { ...descriptor.capabilities, fileRefVersion: 1 },
+      }).capabilities.fileRefVersion,
+    ).toBe(1);
+    expect(
+      decodeDescriptor({
+        ...descriptor,
+        capabilities: { ...descriptor.capabilities, fileRefVersion: 2 },
+      }).capabilities.fileRefVersion,
+    ).toBe(2);
+    for (const bad of [0, -1, 1.5, "1", null, {}]) {
+      expect(
+        decodeDescriptor({
+          ...descriptor,
+          capabilities: { ...descriptor.capabilities, fileRefVersion: bad },
+        }).capabilities.fileRefVersion,
+      ).toBeUndefined();
+    }
+  });
 });

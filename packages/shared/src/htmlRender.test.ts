@@ -168,4 +168,35 @@ describe("htmlRenderFromToolItem", () => {
       expect(htmlRenderFromToolItem({ toolName, output })).toEqual(reference);
     }
   });
+
+  it("reads optional fileRef and explicit revisionOf, dropping unsupported or malformed fileRef", () => {
+    const fileRef = {
+      version: 1 as const,
+      spaceId: "s1",
+      itemId: "doc1",
+      revisionId: "r1",
+      currentRevisionId: "r2",
+      origin: "html" as const,
+      delivery: "confirmed" as const,
+    };
+    expect(
+      htmlRenderFromToolItem({
+        toolName: "html_render",
+        output: { htmlRender: { ...reference, revisionOf: "html-v0", fileRef } },
+      }),
+    ).toEqual({ ...reference, revisionOf: "html-v0", fileRef });
+
+    expect(
+      htmlRenderFromToolItem({
+        toolName: "html_render",
+        output: {
+          htmlRender: {
+            ...reference,
+            revisionOf: "html-v0",
+            fileRef: { ...fileRef, version: 2 },
+          },
+        },
+      }),
+    ).toEqual({ ...reference, revisionOf: "html-v0" });
+  });
 });
