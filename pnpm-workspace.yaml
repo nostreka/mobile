@@ -244,6 +244,12 @@ overrides:
   # zod 3 has a high advisory (GHSA-mrhx-c7xc-m3w5) fixed only in 4.6.6. @vercel/config only
   # builds a z.object of z.string().regex() and calls parse, which zod 4 keeps unchanged.
   "@vercel/config>zod": 4.6.7
+  # tar 7.5.x has high advisories (CVE-2026-140118..CVE-2026-140252) fixed in 8.x.
+  # node-gyp 13 uses tar 8 natively, app-builder-lib only uses promise tar.create/extract,
+  # and @mapbox/node-pre-gyp is pinned and patched for tar 8's promise/input API.
+  "node-gyp@^12": 13.2.0
+  "@mapbox/node-pre-gyp": 2.0.3
+  "tar@^7": 8.2.3
 
 packageExtensions:
   # Our patch makes @effect/vitest import vite-plus/test. A catalog: spec here
@@ -346,6 +352,8 @@ patchedDependencies:
   # Its warning pill's window took the status bar, keeping the iPhone Duo's clock in the rail over sheets.
   nitro-ui-dev@0.6.1: patches/nitro-ui-dev@0.6.1.patch
   nitro-ui-runtime@0.6.1: patches/nitro-ui-runtime@0.6.1.patch
+  # tar 8 removed callback and Node stream APIs; adapt package/install to its promise/input API.
+  "@mapbox/node-pre-gyp@2.0.3": patches/@mapbox__node-pre-gyp@2.0.3.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
