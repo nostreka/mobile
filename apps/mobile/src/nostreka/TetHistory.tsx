@@ -1,4 +1,3 @@
-import { legacyRef } from "./fileRef";
 import { labeledSpaceName } from "../i18n/spaceName";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, MessageId, readFileRef, ThreadId, type FileRef } from "@t3tools/contracts";
@@ -20,6 +19,7 @@ import {
   type TetThreadRef,
   type TetContactPage,
 } from "./tetClient";
+import { openSaved } from "./savedFile";
 import { passageSpace } from "./shell";
 import { useThreadSpaces } from "./useReading";
 
@@ -69,28 +69,7 @@ export function TetHistoryScreen({
   const colors = useLandscapeColors();
   const read = useCallback(
     async (signal: AbortSignal) => {
-      if (ref.source === "library") {
-        const saved = await tet.call<{
-          name: string;
-          mime: string;
-          base64: string;
-          fileRef?: unknown;
-        }>("openSaved", spaceId, { id: ref.threadId, versionId: ref.messageId }, signal);
-        const fileRef =
-          readFileRef(saved.fileRef) ??
-          (ref.messageId ? legacyRef(spaceId, "saved", ref.threadId, ref.messageId) : undefined);
-        if (
-          fileRef &&
-          (fileRef.spaceId !== spaceId || (ref.messageId && fileRef.revisionId !== ref.messageId))
-        )
-          throw new Error("Missing file");
-        return {
-          name: saved.name,
-          mime: saved.mime,
-          base64: saved.base64,
-          ...(fileRef && { fileRef }),
-        };
-      }
+      if (ref.source === "library") return openSaved(spaceId, ref.threadId, ref.messageId, signal);
       const { messages } = await tet.call<History>("history", spaceId, { ref }, signal);
       const index = messages.findIndex((m) => m.id === ref.messageId);
       if (index < 0) throw new Error("Missing message");
@@ -103,7 +82,7 @@ export function TetHistoryScreen({
     <TetPage title={gt`History`}>
       {status}
       {data &&
-        (data.messages ? (
+        ("messages" in data ? (
           data.messages.map((m, i) => (
             <View
               key={m.id}

@@ -593,7 +593,7 @@ export interface TetRespondParams {
   readonly dismiss?: boolean;
 }
 
-export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime" | "fileRef">;
+export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime" | "fileRef" | "version">;
 
 /** A published answer of a helper, or the person's own follow-up to it. */
 export interface TetMatterReply {

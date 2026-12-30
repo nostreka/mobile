@@ -5,9 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { Button } from "../components/ui/Button";
 import { useMarkdownPreviewStyles } from "../features/files/FileMarkdownPreview";
-import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
-import { useFormattingLocale } from "../i18n/formattingLocale";
-import { useDeadlinePassed, useNowMinuteMs } from "../lib/clock";
+import { useDeadlinePassed } from "../lib/clock";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { useLandscapeColors } from "./Landscape";
 import { MessageFold } from "./MessageFold";
@@ -18,6 +16,7 @@ import { styles } from "./TetControls";
 import { endEntrustedMatter } from "./reminders";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { noteName } from "./spaceFiles";
+import { useTimeLabel } from "./useTimeLabel";
 import type {
   TetAnswer,
   TetContactMessage,
@@ -27,18 +26,6 @@ import type {
 } from "./tetClient";
 
 export { TetMarkdown };
-
-/** The time alone today, with its date on another day. */
-function useTimeLabel(at: string | number) {
-  const formatTime = useMessageTimeFormatter();
-  const locale = useFormattingLocale();
-  const date = new Date(at);
-  const time = formatTime(date.toISOString(), date.getTime());
-  const today = date.toDateString() === new Date(useNowMinuteMs(true)).toDateString();
-  return today
-    ? time
-    : `${date.toLocaleDateString(locale, { day: "numeric", month: "short" })}, ${time}`;
-}
 
 export function TetTime({ at }: { at: string | number }) {
   const colors = useLandscapeColors();

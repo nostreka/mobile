@@ -1,3 +1,4 @@
+import { RegistryContext } from "@effect/atom-react";
 import { act, createElement, Fragment, useEffect, useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -10,9 +11,12 @@ import {
 } from "../features/threads/ThreadMarkdownVideo";
 import { AudioFilePreview } from "../features/files/AudioFilePreview";
 import { MediaVideoPlayer } from "../components/MediaVideoPlayer";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId, type ChatAttachment } from "@t3tools/contracts";
 import { acquireAudioSession, activateAudioSession, releaseAudioSession } from "./audioSession";
 import { ThreadFeed } from "../features/threads/ThreadFeed";
+import { nostrekaTetClient, TetCallError } from "../nostreka/tetClient";
+import { loadSentFile } from "../nostreka/savedFile";
+import { appAtomRegistry } from "../state/atom-registry";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { MarkdownImageRenderer } from "../native/SelectableMarkdownText";
 import type { FilePreviewItem, FilePreviewSource } from "../components/ui/FilePreviewModal.types";
@@ -56,6 +60,9 @@ const audio = vi.hoisted(() => ({
   videoRequestListeners: new Set<(event: { isPlaybackRequested: boolean }) => void>(),
   navigate: vi.fn(),
   query: vi.fn(),
+  mintUrl: vi.fn(async () => null),
+  alert: vi.fn(),
+  writeCopy: vi.fn(async () => ({ uri: "file:///copy", share: vi.fn(), dispose: vi.fn() })),
 }));
 vi.mock("../features/read-aloud/ReadAloudButton", () => ({
   ReadAloudButton: () => null,
@@ -172,6 +179,7 @@ vi.mock("../state/assets", () => ({
     const url = await audio.refresh();
     return url === null ? null : { url };
   },
+  refreshAssetUrl: audio.mintUrl,
   useAssetUrlState: () => ({ _tag: "Success", url: "https://example.com/clip.mp4" }),
   useImageAssetUrlState: () => ({ _tag: "Success", url: "https://example.com/clip.mp4" }),
   assetEnvironment: {},
@@ -206,7 +214,10 @@ vi.mock("../state/session", () => ({
   readEnvironmentScope: () => true,
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
 }));
-vi.mock("../state/atom-registry", () => ({ appAtomRegistry: {} }));
+vi.mock("../state/atom-registry", async () => {
+  const { AtomRegistry } = await import("effect/reactivity");
+  return { appAtomRegistry: AtomRegistry.make() };
+});
 vi.mock("../state/threads", () => ({
   environmentThreadDetails: {},
   environmentThreadShells: {},
@@ -294,12 +305,17 @@ vi.mock("react-native-reanimated", () => {
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
 }));
+vi.mock("expo-file-system", () => ({}));
+vi.mock("./attachmentDocument", () => ({ isLocalUri: () => false }));
+vi.mock("../state/use-remote-environment-registry", () => ({
+  useSavedEnvironmentLabels: () => new Map(),
+}));
 vi.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
 vi.mock("react-native-svg", () => ({}));
 vi.mock("uniwind", () => ({}));
-vi.mock("../components/ui/Dialog", () => ({}));
+vi.mock("../components/ui/Dialog", () => ({ alert: audio.alert }));
 vi.mock("../components/ui/Sheet", () => ({
   Sheet: ({ children }: { children?: ReactNode }) => children,
 }));
@@ -364,7 +380,7 @@ vi.mock("./useUniwindTheme", () => ({
 vi.mock("./composerContextClipboard", () => ({}));
 vi.mock("./copyTextWithHaptic", () => ({}));
 vi.mock("./openExternalUrl", () => ({}));
-vi.mock("./attachmentDownload", () => ({}));
+vi.mock("./attachmentDownload", () => ({ writeGeneratedAttachmentFile: audio.writeCopy }));
 vi.mock("./uuid", () => ({}));
 vi.mock("../features/threads/thread-context-divider", () => ({}));
 vi.mock("../features/threads/thread-handoff-row", () => ({ ThreadModelSwitchDivider: () => null }));
@@ -632,54 +648,64 @@ describe("inline file previews", () => {
 });
 
 describe("ThreadFeed previews", () => {
-  it("opens a tapped workspace image on its own gallery page, in message order", async () => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const messageFeed = (message: {
+    role: "user" | "assistant";
+    text: string;
+    attachments: ReadonlyArray<ChatAttachment>;
+  }) => {
     const threadId = ThreadId.make("thread-1");
     const messageId = MessageId.make("message-1");
     const timestamp = "2026-10-20T00:00:00.000Z";
+    return createElement(ThreadFeed, {
+      environmentId: EnvironmentId.make("environment-1"),
+      threadId,
+      detailRef: null,
+      threadTitle: "preview",
+      workspaceRoot: "/repo",
+      feed: [
+        {
+          type: "message",
+          id: messageId,
+          createdAt: timestamp,
+          message: {
+            id: messageId,
+            ...message,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            runId: null,
+            streaming: false,
+            visibility: "local",
+            sourceThreadId: threadId,
+          },
+        },
+      ],
+      queuedMessages: [],
+      dispatchingMessageId: null,
+      onEditPendingMessage: null,
+      contentPresentation: { kind: "ready" },
+      latestRun: null,
+      activeWorkStartedAt: null,
+      listRef: { current: null },
+      freeze: { value: false } as Parameters<typeof ThreadFeed>[0]["freeze"],
+      contentInsetEndAdjustment: { value: 0 } as Parameters<
+        typeof ThreadFeed
+      >[0]["contentInsetEndAdjustment"],
+      anchorMessageId: null,
+      keyboardOffset: 0,
+    });
+  };
+
+  it("opens a tapped workspace image on its own gallery page, in message order", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const container = document.createElement("div");
     const root = createRoot(container);
     try {
       await act(async () =>
         root.render(
-          createElement(ThreadFeed, {
-            environmentId: EnvironmentId.make("environment-1"),
-            threadId,
-            detailRef: null,
-            threadTitle: "preview",
-            workspaceRoot: "/repo",
-            feed: [
-              {
-                type: "message",
-                id: messageId,
-                createdAt: timestamp,
-                message: {
-                  id: messageId,
-                  role: "assistant",
-                  text: "![Red](./red.png)\n\n![Blue](./blue.png)",
-                  attachments: [],
-                  createdAt: timestamp,
-                  updatedAt: timestamp,
-                  runId: null,
-                  streaming: false,
-                  visibility: "local",
-                  sourceThreadId: threadId,
-                },
-              },
-            ],
-            queuedMessages: [],
-            dispatchingMessageId: null,
-            onEditPendingMessage: null,
-            contentPresentation: { kind: "ready" },
-            latestRun: null,
-            activeWorkStartedAt: null,
-            listRef: { current: null },
-            freeze: { value: false } as Parameters<typeof ThreadFeed>[0]["freeze"],
-            contentInsetEndAdjustment: { value: 0 } as Parameters<
-              typeof ThreadFeed
-            >[0]["contentInsetEndAdjustment"],
-            anchorMessageId: null,
-            keyboardOffset: 0,
+          messageFeed({
+            role: "assistant",
+            text: "![Red](./red.png)\n\n![Blue](./blue.png)",
+            attachments: [],
           }),
         ),
       );
@@ -693,6 +719,104 @@ describe("ThreadFeed previews", () => {
       );
     } finally {
       await act(async () => root.unmount());
+    }
+  });
+
+  it("never downloads a saved document the library deleted from its message", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const snapshot = nostrekaTetClient.getSnapshot();
+    vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({ ...snapshot, grant: "online" });
+    const call = vi
+      .spyOn(nostrekaTetClient, "call")
+      .mockRejectedValue(new TetCallError({ status: 404, message: "" }));
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const download = () =>
+      container.querySelector<HTMLButtonElement>('[aria-label="Download report.pdf"]');
+    try {
+      await act(async () =>
+        root.render(
+          createElement(
+            RegistryContext.Provider,
+            { value: appAtomRegistry },
+            messageFeed({
+              role: "user",
+              text: "",
+              attachments: [
+                {
+                  type: "file",
+                  id: "report",
+                  name: "report.pdf",
+                  mimeType: "application/pdf",
+                  sizeBytes: 10,
+                  fileRef: {
+                    version: 1,
+                    spaceId: "s1",
+                    itemId: "report",
+                    revisionId: "r1",
+                    currentRevisionId: "r1",
+                    origin: "attachment",
+                    delivery: "confirmed",
+                  },
+                },
+              ],
+            }),
+          ),
+        ),
+      );
+      await act(async () => download()!.click());
+      expect(call).toHaveBeenCalledOnce();
+      expect(audio.mintUrl).not.toHaveBeenCalled();
+      expect(audio.alert).toHaveBeenCalledWith(
+        "Could not open attachment",
+        "This file is no longer available.",
+      );
+      expect(container.textContent).toContain("Unavailable");
+      expect(download()).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("reads a refused document again only from the library", async () => {
+    const snapshot = nostrekaTetClient.getSnapshot();
+    const getSnapshot = vi.spyOn(nostrekaTetClient, "getSnapshot");
+    const call = vi.spyOn(nostrekaTetClient, "call");
+    const answer = (status: number | null) =>
+      call.mockRejectedValue(new TetCallError({ status, message: "" }));
+    const fromMessage = vi.fn(async () => {
+      throw new Error("the message's copy");
+    });
+    const load = (online: boolean, revisionId = "r1") => {
+      getSnapshot.mockReturnValue({ ...snapshot, grant: online ? "online" : "offline" });
+      const fileRef = {
+        version: 1,
+        spaceId: "s1",
+        itemId: "refused",
+        revisionId,
+        currentRevisionId: revisionId,
+        origin: "attachment",
+        delivery: "confirmed",
+      } as const;
+      const file = { name: "report.pdf", mimeType: "application/pdf", fileRef };
+      return loadSentFile(file, new AbortController().signal, fromMessage);
+    };
+    try {
+      answer(403);
+      await expect(load(true)).rejects.toMatchObject({ status: 403 });
+      answer(503);
+      await expect(load(true)).rejects.toMatchObject({ status: 503 });
+      await expect(load(false)).rejects.toMatchObject({ status: 403 });
+      expect(fromMessage).not.toHaveBeenCalled();
+      await expect(load(true, "r2")).rejects.toMatchObject({ status: 503 });
+      expect(fromMessage).toHaveBeenCalledOnce();
+
+      call.mockResolvedValue({ name: "report.pdf", mime: "application/pdf", base64: "YQ==" });
+      await expect(load(true)).resolves.toMatchObject({ uri: "file:///copy" });
+      await expect(load(false)).rejects.toThrow("the message's copy");
+    } finally {
+      vi.restoreAllMocks();
     }
   });
 });

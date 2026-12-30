@@ -232,14 +232,21 @@ function decodeBoundedText(bounded: Uint8Array, truncated: boolean) {
   }
 }
 
+/** The `cause` of a read that worked but whose bytes are no text. */
+export const NOT_TEXT = "not-text";
+
 export function decodeFilePreviewText(bytes: Uint8Array, truncated = false) {
   const bounded = bytes.subarray(0, FILE_TEXT_PREVIEW_MAX_BYTES);
   if (bounded.some((byte) => byte === 0))
-    throw new Error("This file contains binary data and cannot be shown as text.");
+    throw new Error("This file contains binary data and cannot be shown as text.", {
+      cause: NOT_TEXT,
+    });
   const isTruncated = truncated || bytes.length > bounded.length;
   const text = decodeBoundedText(bounded, isTruncated);
   if (text === null)
-    throw new Error("This file is not UTF-8 text. Open it in another app to view its contents.");
+    throw new Error("This file is not UTF-8 text. Open it in another app to view its contents.", {
+      cause: NOT_TEXT,
+    });
   return { text, truncated: isTruncated };
 }
 

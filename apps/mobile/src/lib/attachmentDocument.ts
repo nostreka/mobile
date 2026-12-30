@@ -13,8 +13,13 @@ import { msg, useMessages } from "gt-react-native";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import { readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
-import { filePreviewKind, FILE_TEXT_PREVIEW_MAX_BYTES } from "@t3tools/shared/filePreview";
+import {
+  filePreviewKind,
+  FILE_TEXT_PREVIEW_MAX_BYTES,
+  NOT_TEXT,
+} from "@t3tools/shared/filePreview";
 import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
+import { isFileGone } from "../nostreka/missingFiles";
 import { nativeAsset } from "./nativeAsset";
 import { fetch } from "expo/fetch";
 import { File } from "expo-file-system";
@@ -29,7 +34,7 @@ import { downloadAndShareAttachment, shareLocalAttachment } from "./attachmentDo
 import { refreshAssetUrl, useFreshAssetUrl, useRefreshAssetUrl } from "../state/assets";
 import { attachmentDocumentPresentation } from "./attachmentDocumentPresentation";
 
-const isLocalUri = (uri: string) => /^(file|content):/.test(uri);
+export const isLocalUri = (uri: string) => /^(file|content):/.test(uri);
 
 /** Signed asset URLs live for an hour; treat anything older than this as worth re-minting. */
 const STALE_URL_MS = 5 * 60_000;
@@ -76,7 +81,11 @@ async function readAttachmentText(key: AttachmentTextKey, signal: AbortSignal) {
       ...(key.revision > 0 ? { "Cache-Control": "no-cache" } : {}),
     },
   });
-  return readFilePreviewResponse(response, signal);
+  return readFilePreviewResponse(response, signal).catch((error: unknown) => {
+    throw response.ok || !(error instanceof Error)
+      ? error
+      : Object.assign(error, { status: response.status });
+  });
 }
 
 class AttachmentTextReadError extends Schema.TaggedError<AttachmentTextReadError>()(
@@ -108,6 +117,15 @@ export const attachmentTextAtom = Atom.family((key: AttachmentTextKey) =>
 export const noAttachmentText = Atom.make(
   AsyncResult.initial<{ text: string; truncated: boolean }, AttachmentTextReadError>(),
 ).pipe(Atom.withLabel("attachment-text:none"));
+
+/** Why a sent file cannot be shown: gone for good, not a text after all, or worth another try. */
+export type FileReadFailure = "gone" | "not-text" | "failed";
+
+export function fileReadFailure(error: unknown): FileReadFailure {
+  const cause = error instanceof Error ? error.cause : undefined;
+  if (cause instanceof Error && cause.cause === NOT_TEXT) return "not-text";
+  return isFileGone(error) ? "gone" : "failed";
+}
 
 /** Captured bytes never resolve against the workspace. */
 export function useAttachmentDocument(input: {
@@ -183,6 +201,10 @@ export function useAttachmentDocument(input: {
       ? (errorDisplayMessage(Option.getOrNull(AsyncResult.error(remote)), resolve) ??
         resolve(msg("The attachment is unavailable.")))
       : null;
+  const readError = Option.getOrNull(
+    AsyncResult.isFailure(remote) ? AsyncResult.error(remote) : AsyncResult.error(text),
+  );
+  const readFailure = readError === null ? null : fileReadFailure(readError);
   const share = async () => {
     if (!uri || sharing) return;
     setSharing(true);
@@ -216,6 +238,9 @@ export function useAttachmentDocument(input: {
     content,
     table,
     error: error ?? contentError,
+    /** A local file only reports that it is no text; its `error` says what else to do. */
+    failure:
+      readFailure === null || (attachment && readFailure !== "not-text") ? null : readFailure,
     needsText,
     rendered,
     setRendered,
@@ -226,5 +251,7 @@ export function useAttachmentDocument(input: {
     },
     share,
     sharing,
+    /** Mints the file's address again; null for a local file. */
+    refresh,
   };
 }
