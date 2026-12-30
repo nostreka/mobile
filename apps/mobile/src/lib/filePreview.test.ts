@@ -15,6 +15,7 @@ import { EnvironmentId, MessageId, ThreadId, type ChatAttachment } from "@t3tool
 import { acquireAudioSession, activateAudioSession, releaseAudioSession } from "./audioSession";
 import { ThreadFeed } from "../features/threads/ThreadFeed";
 import { nostrekaTetClient, TetCallError } from "../nostreka/tetClient";
+import { loadSentFile } from "../nostreka/savedFile";
 import { appAtomRegistry } from "../state/atom-registry";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { MarkdownImageRenderer } from "../native/SelectableMarkdownText";
@@ -61,6 +62,7 @@ const audio = vi.hoisted(() => ({
   query: vi.fn(),
   mintUrl: vi.fn(async () => null),
   alert: vi.fn(),
+  writeCopy: vi.fn(async () => ({ uri: "file:///copy", share: vi.fn(), dispose: vi.fn() })),
 }));
 vi.mock("../features/read-aloud/ReadAloudButton", () => ({
   ReadAloudButton: () => null,
@@ -378,7 +380,7 @@ vi.mock("./useUniwindTheme", () => ({
 vi.mock("./composerContextClipboard", () => ({}));
 vi.mock("./copyTextWithHaptic", () => ({}));
 vi.mock("./openExternalUrl", () => ({}));
-vi.mock("./attachmentDownload", () => ({}));
+vi.mock("./attachmentDownload", () => ({ writeGeneratedAttachmentFile: audio.writeCopy }));
 vi.mock("./uuid", () => ({}));
 vi.mock("../features/threads/thread-context-divider", () => ({}));
 vi.mock("../features/threads/thread-handoff-row", () => ({ ThreadModelSwitchDivider: () => null }));
@@ -773,6 +775,47 @@ describe("ThreadFeed previews", () => {
       expect(download()).toBeNull();
     } finally {
       await act(async () => root.unmount());
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("reads a refused document again only from the library", async () => {
+    const snapshot = nostrekaTetClient.getSnapshot();
+    const getSnapshot = vi.spyOn(nostrekaTetClient, "getSnapshot");
+    const call = vi.spyOn(nostrekaTetClient, "call");
+    const answer = (status: number | null) =>
+      call.mockRejectedValue(new TetCallError({ status, message: "" }));
+    const fromMessage = vi.fn(async () => {
+      throw new Error("the message's copy");
+    });
+    const load = (online: boolean, revisionId = "r1") => {
+      getSnapshot.mockReturnValue({ ...snapshot, grant: online ? "online" : "offline" });
+      const fileRef = {
+        version: 1,
+        spaceId: "s1",
+        itemId: "refused",
+        revisionId,
+        currentRevisionId: revisionId,
+        origin: "attachment",
+        delivery: "confirmed",
+      } as const;
+      const file = { name: "report.pdf", mimeType: "application/pdf", fileRef };
+      return loadSentFile(file, new AbortController().signal, fromMessage);
+    };
+    try {
+      answer(403);
+      await expect(load(true)).rejects.toMatchObject({ status: 403 });
+      answer(503);
+      await expect(load(true)).rejects.toMatchObject({ status: 503 });
+      await expect(load(false)).rejects.toMatchObject({ status: 403 });
+      expect(fromMessage).not.toHaveBeenCalled();
+      await expect(load(true, "r2")).rejects.toMatchObject({ status: 503 });
+      expect(fromMessage).toHaveBeenCalledOnce();
+
+      call.mockResolvedValue({ name: "report.pdf", mime: "application/pdf", base64: "YQ==" });
+      await expect(load(true)).resolves.toMatchObject({ uri: "file:///copy" });
+      await expect(load(false)).rejects.toThrow("the message's copy");
+    } finally {
       vi.restoreAllMocks();
     }
   });

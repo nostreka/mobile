@@ -6,7 +6,7 @@ import {
   type AttachmentPreviewFile,
 } from "../lib/attachmentDownload";
 import { legacyRef } from "./fileRef";
-import { isFileMissing, noteReadFailure } from "./missingFiles";
+import { forgetReadFailure, knownReadFailure, noteReadFailure } from "./missingFiles";
 import { base64ToBytes } from "./remoteClient";
 import { isSaved, readSentFile, savedFileKey } from "./sentFile";
 import { nostrekaTetClient as tet, TetCallError } from "./tetClient";
@@ -54,14 +54,15 @@ export async function loadSentFile(
     signal,
     fromMessage: async () => {
       // The library said so before it went out of reach.
-      if (savedKey && isFileMissing(savedKey))
-        throw new TetCallError({ status: 404, message: "Missing file" });
+      const status = savedKey === undefined ? null : knownReadFailure(savedKey);
+      if (status !== null) throw new TetCallError({ status, message: "Missing file" });
       return fromMessage();
     },
     fromLibrary: async (fileRef) => {
       try {
         const { spaceId, itemId, revisionId } = fileRef;
         const { base64 } = await openSaved(spaceId, itemId, revisionId, signal);
+        forgetReadFailure(savedFileKey(fileRef)!);
         return await writeGeneratedAttachmentFile({
           attachment: file,
           bytes: base64ToBytes(base64),

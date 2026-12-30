@@ -33,8 +33,9 @@ import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
 import type { AttachmentPreviewFile } from "../../lib/attachmentDownload";
 import { loadThreadFile } from "../../lib/downloadSentFile";
 import { fileNoticeLabel, fileVersionLabel } from "../../nostreka/fileState";
-import { isFileGone, useMissingFiles } from "../../nostreka/missingFiles";
+import { isFileGone, useIsFileRefused, useMissingFiles } from "../../nostreka/missingFiles";
 import { isThreadFileMissing, useOpensFromLibrary } from "../../nostreka/savedFile";
+import { savedFileKey } from "../../nostreka/sentFile";
 import { ThreadFilesContext } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -378,7 +379,9 @@ export function ThreadHtmlRender(props: {
       ? Option.getOrNull(AsyncResult.error(saved))
       : null;
   const knownMissing = isThreadFileMissing(useMissingFiles(), file);
-  const gone = knownMissing || (savedError !== null && isFileGone(savedError));
+  // Refused before the library went out of reach, so the host's copy must not stand in for it.
+  const refused = useIsFileRefused(savedFileKey(file.fileRef));
+  const gone = knownMissing || refused || (savedError !== null && isFileGone(savedError));
   const state = useContext(ThreadFilesContext).state(props.render);
   const notice = gone ? "missing" : state.notice;
   const about = [
@@ -400,7 +403,9 @@ export function ThreadHtmlRender(props: {
   if (hostUri === null && asset._tag === "Success") setHostUri(asset.url);
   const savedUri = AsyncResult.isSuccess(saved) && !saved.waiting ? saved.value.uri : null;
   const uri = gone ? null : fromLibrary ? savedUri : hostUri;
-  const unavailable = failed || (fromLibrary ? savedError !== null : asset._tag === "Failure");
+  const canRetry = fromLibrary && !knownMissing;
+  const unavailable =
+    failed || gone || (fromLibrary ? savedError !== null : asset._tag === "Failure");
   const [attempt, setAttempt] = useState(0);
   const retried = useRef(false);
   const handleLoadError = () => {
@@ -466,7 +471,7 @@ export function ThreadHtmlRender(props: {
         ) : null}
       </View>
       <View style={{ height }}>
-        {gone ? (
+        {gone && !canRetry ? (
           <View className="flex-1 items-center justify-center">
             <Text className="text-sm text-foreground-muted">
               <T>Page unavailable</T>
