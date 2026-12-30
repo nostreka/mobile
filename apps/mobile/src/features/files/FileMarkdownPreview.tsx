@@ -99,6 +99,8 @@ export function FileMarkdownPreview(props: {
   readonly relativePath: string;
   readonly threadId: ThreadId | null;
   readonly onRefresh?: () => Promise<void> | void;
+  /** Opens a link that is no media, in place of the browser. */
+  readonly onOpenLink?: ((href: string) => void) | undefined;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -241,7 +243,9 @@ export function FileMarkdownPreview(props: {
     openMedia(href, true);
   };
   const onLinkPress = (href: string) => {
-    if (!openMedia(href)) void tryOpenWebLink(href, "markdown-link");
+    if (openMedia(href)) return;
+    if (props.onOpenLink) props.onOpenLink(href);
+    else void tryOpenWebLink(href, "markdown-link");
   };
 
   const refreshControl = props.onRefresh ? (

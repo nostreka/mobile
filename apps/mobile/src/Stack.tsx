@@ -13,6 +13,7 @@ import {
 import { OnePasswordScreen } from "./nostreka/OnePassword";
 import { RemoteTabsScreen } from "./nostreka/RemoteTabs";
 import { SpaceFilesScreen } from "./nostreka/SpaceFiles.tsx";
+import { SpaceFileScreen } from "./nostreka/SpaceFileScreen";
 import {
   SpacePullRequestScreen,
   SpaceReleaseScreen,
@@ -778,6 +779,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     SpaceFiles: createNativeStackScreen({
       screen: SpaceFilesScreen,
       options: { ...pageRoute(), headerShown: false },
+    }),
+    SpaceFile: createNativeStackScreen({
+      screen: SpaceFileScreen,
+      options: pageRoute({ header: "solid" }),
     }),
     RemoteTabs: createNativeStackScreen({
       screen: RemoteTabsScreen,

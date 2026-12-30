@@ -46,6 +46,7 @@ export function AttachmentDocumentBody(props: {
   readonly nativeViewer: "pending" | "open" | "closed" | "unavailable" | null;
   readonly nativeError: string | null;
   readonly onOpenNative: () => void;
+  readonly onOpenLink?: ((href: string) => void) | undefined;
 }) {
   const { document } = props;
   const gt = useGT();
@@ -133,6 +134,7 @@ export function AttachmentDocumentBody(props: {
             threadId={null}
             markdown={content.text}
             captured
+            onOpenLink={props.onOpenLink}
           />
         ) : (
           <SourceFileSurface contents={content.text} path={props.name} selectable />

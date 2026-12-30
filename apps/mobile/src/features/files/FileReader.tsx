@@ -38,6 +38,8 @@ export function FileReader(props: {
   /** Leaves with the system's viewer instead of staying on a page that has nothing to add. */
   readonly closeWithViewer?: boolean;
   readonly onRemove?: (() => void) | undefined;
+  /** Follows a link in a Markdown file. Without it, only web links open. */
+  readonly onOpenLink?: ((href: string) => void) | undefined;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -194,6 +196,7 @@ export function FileReader(props: {
           nativeViewer={nativeViewer}
           nativeError={nativeError}
           onOpenNative={openNative}
+          onOpenLink={props.onOpenLink}
         />
       </BarStrip>
       {nativeOpen && nativeSource ? (

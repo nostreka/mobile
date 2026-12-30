@@ -25,8 +25,8 @@ import { Row, useTetRead } from "./TetPage";
 import { Field, Toggle } from "./TetReminderEditor";
 import { LeaveSheetContext } from "./leaveSheet";
 
-/** Larger text opens in the device's viewer instead. */
-export const INLINE_TEXT_BYTES = 1024 * 1024;
+/** Larger text shows no preview beside the other copy. */
+const INLINE_TEXT_BYTES = 1024 * 1024;
 
 export function FileSheet({
   title,
@@ -183,37 +183,39 @@ function useFolder(spaceId: string, path: string) {
 export function MoveFile({
   spaceId,
   spaceName,
-  entry,
+  entries,
   onMove,
   onClose,
 }: {
   spaceId: string;
   spaceName: string;
-  entry: SpaceEntry;
+  entries: readonly SpaceEntry[];
   onMove: (folder: string) => void;
   onClose: () => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const current = parentPath(entry.path);
-  const [folder, setFolder] = useState(current);
+  const parents = new Set(entries.map((entry) => parentPath(entry.path)));
+  const [folder, setFolder] = useState(parents.size === 1 ? [...parents][0]! : "");
   const { data, status } = useFolder(spaceId, folder);
   const folders = data?.entries.filter(
-    (child) => child.kind === "directory" && child.path !== entry.path,
+    (child) => child.kind === "directory" && !entries.some((entry) => entry.path === child.path),
   );
   return (
     <FileSheet
       title={gt({ context: "verb, moves a file to another folder" })`Move`}
       onClose={onClose}
     >
-      <Text style={{ color: colors.muted }}>{entry.name}</Text>
+      <Text style={{ color: colors.muted }}>
+        {entries.length === 1 ? entries[0]!.name : gt`Files: ${{ count: entries.length }}`}
+      </Text>
       <Text accessibilityRole="header" style={{ color: colors.text, fontWeight: "600" }}>
         {[spaceName, ...folder.split("/").filter(Boolean)].join(" / ")}
       </Text>
       <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
         <Action
           label={gt`Move here`}
-          disabled={folder === current || !data}
+          disabled={(parents.size === 1 && parents.has(folder)) || !data}
           onPress={() => onMove(folder)}
         />
         {folder ? (

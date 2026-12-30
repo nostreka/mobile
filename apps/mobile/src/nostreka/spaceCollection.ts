@@ -1,0 +1,212 @@
+import { readFileRef } from "@t3tools/contracts";
+import { filePreviewKind } from "@t3tools/shared/filePreview";
+import type { LibraryItem } from "./fileRef";
+import { parentPath, type SpaceFile } from "./spaceFiles";
+
+/** What the home's `library` sends: saved versions of files, newest first. */
+export interface SavedItem extends LibraryItem {
+  readonly title: string;
+  readonly revisionId: string;
+  readonly createdAt: string;
+}
+
+export interface RecentDocument {
+  readonly spaceId: string;
+  readonly name: string;
+  readonly revisionId: string;
+  readonly updatedAt: string;
+}
+
+/** One file in the Files of a Space, whichever source told about it. */
+export type CollectionEntry = {
+  readonly key: string;
+  readonly spaceId: string;
+  readonly name: string;
+  /** The folder that holds it, empty at the top of its Space and for a file from a conversation. */
+  readonly folder: string;
+  readonly at: number;
+  readonly revisionId: string;
+  /** Its path and every name it had, folded for `matches`. */
+  readonly words: string;
+} & (
+  | { readonly source: "folder"; readonly file: SpaceFile }
+  /** In the folder of a project, which the project's own computer reads. */
+  | { readonly source: "document"; readonly path: string }
+  | {
+      readonly source: "library";
+      readonly itemId: string;
+      readonly fromConversation: boolean;
+      readonly versions: SavedItem["versions"];
+    }
+);
+
+/** Folds like the home's own search, so "zolty" finds "Żółty". */
+const fold = (text: string) =>
+  text.normalize("NFD").toLowerCase().replace(/\p{M}/gu, "").replaceAll("ł", "l");
+
+/** Whether `words`, folded before, hold every word of the query. */
+const holds = (words: string, query: string) =>
+  fold(query)
+    .split(/\s+/)
+    .every((word) => words.includes(word));
+export const matches = (text: string, query: string) => holds(fold(text), query);
+export const searchEntries = (entries: readonly CollectionEntry[], query: string) =>
+  entries.filter((entry) => holds(entry.words, query));
+
+export function folderEntry(
+  spaceId: string,
+  file: SpaceFile,
+  earlierNames: readonly string[] = [],
+): CollectionEntry {
+  return {
+    source: "folder",
+    key: `folder:${file.path}`,
+    spaceId,
+    name: file.name,
+    folder: parentPath(file.path),
+    at: file.mtimeMs,
+    revisionId: file.revisionId,
+    words: fold([file.path, ...earlierNames].join("\n")),
+    file,
+  };
+}
+
+/** The library also lists what lies in folders. A confirmed version was delivered in a conversation. */
+function isFolderItem(item: SavedItem) {
+  const ref = readFileRef(item.fileRef);
+  return ref?.origin === "file" && ref.delivery !== "confirmed";
+}
+
+/** Every file of a Space and its projects once, newest first. */
+export function collectEntries({
+  spaceId,
+  projects,
+  files,
+  complete,
+  library,
+  documents,
+}: {
+  spaceId: string;
+  /** The names of the Space's projects by ID. */
+  projects: ReadonlyMap<string, string>;
+  files: readonly SpaceFile[];
+  /** Whether `files` is all that lies in the Space's folder. */
+  complete: boolean;
+  library: readonly SavedItem[];
+  documents: readonly RecentDocument[];
+}): readonly CollectionEntry[] {
+  const place = (space: string, path: string) => JSON.stringify([space, path]);
+  const saved = new Map(library.map((item) => [item.id, item]));
+  const known = new Set<string>();
+  const entries: CollectionEntry[] = [];
+  for (const file of files) {
+    if (known.has(place(spaceId, file.path))) continue;
+    known.add(place(spaceId, file.path));
+    const id = file.itemId ?? file.fileRef?.itemId;
+    const names = (id === undefined ? undefined : saved.get(id))?.versions.map(({ name }) => name);
+    if (id !== undefined) known.add(id);
+    entries.push(folderEntry(spaceId, file, names));
+  }
+  for (const { spaceId: project, name: path, revisionId, updatedAt } of documents) {
+    const projectName = projects.get(project);
+    if (projectName === undefined) continue;
+    known.add(place(project, path));
+    entries.push({
+      source: "document",
+      key: `document:${place(project, path)}`,
+      spaceId: project,
+      name: path.split("/").at(-1) ?? path,
+      folder: parentPath(path),
+      at: Date.parse(updatedAt) || 0,
+      revisionId,
+      words: fold(`${projectName}\n${path}`),
+      path,
+    });
+  }
+  for (const item of library) {
+    const inFolder = isFolderItem(item);
+    const own = item.spaceId === spaceId;
+    const projectName = projects.get(item.spaceId);
+    if (
+      (!own && projectName === undefined) ||
+      (item.kind !== "file" && !inFolder) ||
+      known.has(item.id) ||
+      // The library can still list a file for a moment after it left its folder.
+      (inFolder && (known.has(place(item.spaceId, item.title)) || (own && complete)))
+    )
+      continue;
+    entries.push({
+      source: "library",
+      key: `library:${item.id}`,
+      spaceId: item.spaceId,
+      name: inFolder ? (item.title.split("/").at(-1) ?? item.title) : item.title,
+      folder: inFolder ? parentPath(item.title) : "",
+      at: Date.parse(item.createdAt) || 0,
+      revisionId: item.revisionId,
+      words: fold(
+        [projectName ?? "", item.title, ...item.versions.map(({ name }) => name)].join("\n"),
+      ),
+      itemId: item.id,
+      fromConversation: !inFolder,
+      versions: item.versions,
+    });
+  }
+  return entries.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+}
+
+export type CollectionRow =
+  | { readonly kind: "file"; readonly key: string; readonly entry: CollectionEntry }
+  | {
+      readonly kind: "series";
+      readonly key: string;
+      readonly entries: readonly [CollectionEntry, ...CollectionEntry[]];
+    };
+
+const SERIES_FROM = 3;
+
+/** Where and when an image was added, or null for any other file. */
+function seriesPlace(entry: CollectionEntry) {
+  const mimeType = entry.source === "folder" ? entry.file.mime : "";
+  if (filePreviewKind({ name: entry.name, mimeType }) !== "image") return null;
+  const from = entry.source === "library" && entry.fromConversation;
+  return JSON.stringify([entry.spaceId, from, entry.folder, new Date(entry.at).toDateString()]);
+}
+
+/** Folds each run of images from one place and day into a single row. */
+export function collectionRows(entries: readonly CollectionEntry[]): readonly CollectionRow[] {
+  const rows: CollectionRow[] = [];
+  for (let start = 0; start < entries.length;) {
+    const first = entries[start]!;
+    const place = seriesPlace(first);
+    let end = start + 1;
+    while (place !== null && end < entries.length && seriesPlace(entries[end]!) === place) end++;
+    const run = entries.slice(start, end);
+    if (run.length >= SERIES_FROM)
+      // The oldest image names the series, so that a new one does not close it.
+      rows.push({
+        kind: "series",
+        key: `series:${run.at(-1)!.key}`,
+        entries: [first, ...run.slice(1)],
+      });
+    else rows.push(...run.map((entry) => ({ kind: "file" as const, key: entry.key, entry })));
+    start = end;
+  }
+  return rows;
+}
+
+/** The picked files by key. Each stays the exact revision that the person picked. */
+export type FileSelection = ReadonlyMap<string, CollectionEntry>;
+
+export function toggleSelected(selection: FileSelection | null, entry: CollectionEntry) {
+  const next = new Map(selection);
+  if (!next.delete(entry.key)) next.set(entry.key, entry);
+  return next;
+}
+
+/** The selected files when all of them lie in this Space's own folder, otherwise none. */
+export function movableFiles(selection: FileSelection): readonly SpaceFile[] {
+  const files = [...selection.values()].flatMap((entry) =>
+    entry.source === "folder" ? [entry.file] : [],
+  );
+  return files.length === selection.size ? files : [];
+}
