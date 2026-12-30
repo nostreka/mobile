@@ -16138,6 +16138,7 @@
   "a8fabfd0805f9d69": "Quand vous intervenez",
   "50c8d16fe223e3a2": "Sans priorité",
   "d4d9d7bde70489ce": "En tête de file",
+  "64482fceec15f98a": "Les agents décident eux-mêmes et notent leurs choix. Ils ne demandent que ce qu’ils n’ont pas le droit de faire ou ne peuvent pas faire sans vous.",
   "59c1ae2fe76c6e7a": "Une fois terminé",
   "66d93b76b9b15718": "Vous recevez un résumé une fois que tout fonctionne.",
   "6a37d05c9f26d545": "Pour accepter le résultat",
@@ -16198,6 +16199,12 @@
     "Ce réglage s’applique à tout le plan « ",
     ["plan"],
     " ». Vous pouvez le modifier là-bas."
+  ],
+  "fe4c9101d2b3a47a": "Tout un plan dans un autre projet est confié aux agents. Vous pouvez choisir autre chose pour cette tâche.",
+  "5b7587789bdf7946": [
+    "Tout le plan « ",
+    ["plan"],
+    " » est confié aux agents. Vous pouvez choisir autre chose pour cette tâche."
   ],
   "7d21ddeac77f1368": "Ces tâches ont des réponses différentes. Elles restent telles quelles tant que vous n’en choisissez pas une.",
   "0809143d6b29678f": "Suivre",
@@ -16558,6 +16565,8 @@
   "9ad2772c8889d96f": "Sélectionnez une ou plusieurs options.",
   "5ca92b106f07b22b": "Suivant",
   "ca0a2ebbf97e75bf": "Recommandé",
+  "69a4d6cc6281bf2a": "Je te laisse gérer",
+  "45d85ff6408ccf5b": "Je te laisse gérer. Je te fais confiance pour décider et mener cela à bien.",
   "bca6a2af138a537f": "Tet prépare une réponse",
   "57a22d22bafcb893": "Pas de réponse",
   "5011ce52eaa80614": "Interrompu",

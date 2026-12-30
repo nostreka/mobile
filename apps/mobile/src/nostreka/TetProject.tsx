@@ -60,6 +60,8 @@ type Detail = ProjectTask &
     proposal?: Proposal;
     /** An older home sends none. */
     source?: LinkedSource;
+    /** Whether the home knows `trust`. An older home does not say. */
+    canTrust?: boolean;
     comments?: ReadonlyArray<{ author: string; body: string; createdAt: string }>;
   };
 /** Without a revision it is the current version. */
@@ -599,6 +601,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
                   <TaskPreferences
                     settings={commonSettings([task])}
                     tasks={[task]}
+                    canTrust={data.canTrust === true}
                     onChange={(set) => change([task], set)}
                   />
                 )}

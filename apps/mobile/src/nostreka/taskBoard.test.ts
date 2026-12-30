@@ -130,3 +130,37 @@ it("shows and filters inherited involvement but only changes and undoes the task
   expect(refs(viewTasks(pending, view, new Map()))).toEqual(["b"]);
   expect(changesFor(pending, { involve: "together" }).map(({ ref }) => ref)).toEqual(["a", "c"]);
 });
+
+it("filters what a plan leaves to agents and undoes to what the task itself said", () => {
+  const own = task("a", { trust: true });
+  const child = task("b", { trust: "Garden" });
+  const accepts = task("c", { trust: "", involve: "accept" });
+  const plain = task("d");
+  const all = [own, child, accepts, plain];
+  const view: TaskView = {
+    tab: "open",
+    query: "",
+    filters: { involve: "trust" },
+    sort: "recent",
+  };
+  expect(refs(viewTasks(all, view, new Map()))).toEqual(["a", "b", "c"]);
+  expect(commonSettings([own, child]).involve).toBe("trust");
+  expect(commonSettings([accepts]).involve).toBe("accept");
+  expect(changesFor(all, { involve: "report" }).map(({ ref }) => ref)).toEqual(["a", "c"]);
+  const changes = changesFor(all, { involve: "decide" });
+  expect(undoOf(all, changes).map(({ set }) => set.involve)).toEqual([
+    "trust",
+    "report",
+    "accept",
+    "report",
+  ]);
+  const pending = withEdits(all, 0, { pending: [changes], saved: new Map() });
+  expect(refs(viewTasks(pending, view, new Map()))).toEqual([]);
+  const undone = withEdits(pending, 0, { pending: [undoOf(all, changes)], saved: new Map() });
+  expect(commonSettings([undone[0]!]).involve).toBe("trust");
+  const cleared = withEdits([accepts], 0, {
+    pending: [changesFor([accepts], { involve: "report" })],
+    saved: new Map(),
+  });
+  expect(commonSettings(cleared).involve).toBe("trust");
+});

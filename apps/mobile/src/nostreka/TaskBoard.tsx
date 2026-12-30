@@ -288,6 +288,7 @@ export function TaskBoardView({
       {sheet === "edit" ? (
         <TaskBulkEditor
           tasks={selected}
+          canTrust={board?.canTrust === true}
           onClose={() => setSheet(null)}
           onSave={(set) => {
             change(selected, set);

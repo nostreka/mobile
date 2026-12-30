@@ -14,11 +14,13 @@ import {
   commonSettings,
   isClosed,
   planOf,
+  trustedPlanOf,
   type BoardTask,
   type Involvement,
   type TaskPriority,
   type TaskSet,
 } from "./taskBoard";
+import { useTrustAnswer } from "./QuickAnswer";
 import { useTaskCount } from "./useTaskBoard";
 
 export function usePriorityLabel() {
@@ -31,14 +33,25 @@ export function usePriorityLabel() {
         : `P${priority}`;
 }
 
-export function useInvolvement(): ReadonlyArray<{
+export function useInvolvement(canTrust = true): ReadonlyArray<{
   value: Involvement;
   icon: AppSymbolName;
   label: string;
   hint: string;
 }> {
   const gt = useGT();
+  const { label } = useTrustAnswer();
   return [
+    ...(canTrust
+      ? [
+          {
+            value: "trust" as const,
+            icon: "bolt.circle" as const,
+            label,
+            hint: gt`Agents decide on their own and write down what they chose. They ask only about what they may not or cannot do without you.`,
+          },
+        ]
+      : []),
     {
       value: "report",
       icon: "envelope.badge",
@@ -160,18 +173,23 @@ export function MenuRow({
 export function TaskPreferences({
   settings: { priority, involve, deep },
   tasks,
+  canTrust = false,
   onChange,
 }: {
   settings: TaskSet;
   tasks: readonly BoardTask[];
+  canTrust?: boolean;
   onChange: (set: TaskSet) => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const priorityLabel = usePriorityLabel();
-  const involvement = useInvolvement();
+  const involvement = useInvolvement(canTrust || involve === "trust");
   const plans = new Set(tasks.map(planOf));
   const inherited = !plans.has(undefined);
+  const trustedPlans = new Set(tasks.map(trustedPlanOf));
+  // Clearing the setting would only follow the plan again.
+  const followsPlan = involve === "trust" && !trustedPlans.has(undefined);
   const priorities: AppBarMenuItem[] = ([0, 1, 2, 3, 4, null] as const).map((value) => ({
     id: String(value),
     title: priorityLabel(value),
@@ -216,11 +234,20 @@ export function TaskPreferences({
           </Text>
         ) : null,
       )}
+      {[...trustedPlans].map((plan) =>
+        plan !== undefined ? (
+          <Text key={plan} style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+            {plan === ""
+              ? gt`A whole plan in another project is left to agents. You can choose differently for this task.`
+              : gt`The whole plan “${{ plan }}” is left to agents. You can choose differently for this task.`}
+          </Text>
+        ) : null,
+      )}
       {involvement.map(({ value, icon, label, hint }) => (
         <Choice
           key={value}
           radio
-          disabled={inherited}
+          disabled={inherited || (value === "report" && followsPlan)}
           icon={icon}
           label={label}
           hint={hint}
@@ -296,10 +323,12 @@ export function TaskSwitches({
 /** Changes many tasks at once. Settings that differ stay as they are until the person picks one. */
 export function TaskBulkEditor({
   tasks,
+  canTrust = false,
   onSave,
   onClose,
 }: {
   tasks: readonly BoardTask[];
+  canTrust?: boolean;
   onSave: (set: TaskSet) => void;
   onClose: () => void;
 }) {
@@ -349,7 +378,12 @@ export function TaskBulkEditor({
               value={settings.paused}
               onPress={() => change({ paused: !settings.paused })}
             />
-            <TaskPreferences settings={settings} tasks={open} onChange={change} />
+            <TaskPreferences
+              settings={settings}
+              tasks={open}
+              canTrust={canTrust}
+              onChange={change}
+            />
           </>
         ) : null}
         {closed && open.length ? (

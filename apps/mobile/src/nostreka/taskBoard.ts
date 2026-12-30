@@ -17,7 +17,7 @@ export const TASK_STAGES = [
   "done",
 ] as const;
 export type TaskStage = (typeof TASK_STAGES)[number];
-export type Involvement = "report" | "accept" | "decide" | "together";
+export type Involvement = "report" | "accept" | "decide" | "together" | "trust";
 /** 0 is "First in line". */
 export type TaskPriority = 0 | 1 | 2 | 3 | 4;
 
@@ -86,6 +86,8 @@ export interface BoardTask {
   readonly involve?: Involvement;
   /** True on the task itself, or the title of the plan it inherits this from. */
   readonly together?: true | string | undefined;
+  /** Left to agents, written like `together`. Under such a plan a task can still have its own `involve`. */
+  readonly trust?: true | string | undefined;
   readonly labels?: readonly string[];
   readonly parent?: string;
   readonly children?: { readonly open: number; readonly total: number };
@@ -101,6 +103,8 @@ export interface TaskBoard {
   readonly tasks: readonly BoardTask[];
   /** Whether the home takes a new task here. An older home does not say. */
   readonly canCreate?: boolean;
+  /** Whether the home knows `trust`. An older home does not say. */
+  readonly canTrust?: boolean;
 }
 
 export interface TaskSettings {
@@ -134,8 +138,12 @@ export const boardTaskOf = (
 
 export const planOf = (task: BoardTask) =>
   typeof task.together === "string" ? task.together : undefined;
+export const trustedPlanOf = (task: BoardTask) =>
+  typeof task.trust === "string" ? task.trust : undefined;
 export const involvementOf = (task: BoardTask): Involvement =>
-  task.together !== undefined ? "together" : (task.involve ?? "report");
+  task.together !== undefined
+    ? "together"
+    : (task.involve ?? (task.trust !== undefined ? "trust" : "report"));
 
 const settingsOf = (task: BoardTask): TaskSettings => ({
   watch: task.watch === true,
@@ -143,6 +151,13 @@ const settingsOf = (task: BoardTask): TaskSettings => ({
   paused: task.paused === true,
   involve: involvementOf(task),
   priority: task.priority ?? null,
+});
+/** What the task itself says, without the trust it has from a plan. */
+const ownSettingsOf = (task: BoardTask): TaskSettings => ({
+  ...settingsOf(task),
+  ...(trustedPlanOf(task) !== undefined && planOf(task) === undefined
+    ? { involve: task.involve ?? "report" }
+    : {}),
 });
 const SETTINGS = ["watch", "deep", "paused", "involve", "priority"] as const;
 
@@ -161,10 +176,12 @@ export function commonSettings(tasks: readonly BoardTask[]): TaskSet {
 export function changesFor(tasks: readonly BoardTask[], set: TaskSet): TaskChange[] {
   return tasks.flatMap((task) => {
     const before = settingsOf(task);
+    const own = ownSettingsOf(task);
     const names = SETTINGS.filter(
       (name) =>
         set[name] !== undefined &&
         set[name] !== before[name] &&
+        set[name] !== own[name] &&
         (name !== "involve" || planOf(task) === undefined) &&
         (name === "watch" || !isClosed(task)),
     );
@@ -182,7 +199,7 @@ export function changesFor(tasks: readonly BoardTask[], set: TaskSet): TaskChang
 
 /** Sends back what `changes` replaced. */
 export function undoOf(tasks: readonly BoardTask[], changes: readonly TaskChange[]): TaskChange[] {
-  const before = new Map(tasks.map((task) => [taskKey(task), settingsOf(task)]));
+  const before = new Map(tasks.map((task) => [taskKey(task), ownSettingsOf(task)]));
   return changes.flatMap((change) => {
     const settings = before.get(taskKey(change));
     if (!settings) return [];
@@ -198,6 +215,21 @@ export interface TaskEdits {
   /** The home's answers, with the time each came. */
   readonly saved: ReadonlyMap<string, { readonly task: BoardTask; readonly at: number }>;
 }
+
+/** How the home writes the answer to "When do you want to step in?" on a task. */
+const involvementFields = (
+  involve: Involvement,
+  trustedPlan: string | undefined,
+): Pick<BoardTask, "involve" | "together" | "trust"> => ({
+  involve: involve === "accept" || involve === "decide" ? involve : undefined,
+  together: involve === "together" ? true : undefined,
+  trust:
+    involve === "trust"
+      ? true
+      : involve === "together" || involve === "decide"
+        ? undefined
+        : trustedPlan,
+});
 
 /** The tasks of a read that started at `readAt`, with newer changes on top. */
 export function withEdits(
@@ -222,7 +254,7 @@ export function withEdits(
       ...task,
       ...set,
       ...(set.involve !== undefined && planOf(task) === undefined
-        ? { together: set.involve === "together" ? (true as const) : undefined }
+        ? involvementFields(set.involve, trustedPlanOf(task))
         : {}),
       ...(set.paused && !isClosed(task) ? { stage: "paused" } : {}),
     };
@@ -254,7 +286,12 @@ export const matchesFilters = (task: BoardTask, filters: TaskFilters, now: numbe
   (filters.project === undefined || task.project === filters.project) &&
   (filters.priority === undefined || (task.priority ?? "none") === filters.priority) &&
   (filters.involve === undefined ||
-    (filters.involve === "deep" ? task.deep === true : involvementOf(task) === filters.involve));
+    (filters.involve === "deep"
+      ? task.deep === true
+      : // Under a plan left to agents, a task can still wait for the person to accept it.
+        filters.involve === "trust"
+        ? task.trust !== undefined
+        : involvementOf(task) === filters.involve));
 
 /** The boards of several Spaces as one. A Space that could not be read makes it partial. */
 export const joinBoards = (boards: ReadonlyArray<TaskBoard | undefined>): TaskBoard | undefined => {
@@ -265,6 +302,7 @@ export const joinBoards = (boards: ReadonlyArray<TaskBoard | undefined>): TaskBo
         tasks: read.flatMap(({ tasks }) => tasks),
         partial: read.length < boards.length || read.some(({ partial }) => partial),
         canCreate: read.some(({ canCreate }) => canCreate),
+        canTrust: read.some(({ canTrust }) => canTrust),
       }
     : undefined;
 };

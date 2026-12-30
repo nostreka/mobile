@@ -35,7 +35,13 @@ import {
 } from "../state/use-selected-thread-requests";
 import { useLandscapeColors } from "./Landscape";
 import { ThreadPageRequests } from "./PageRequests";
-import { AnswerField, AnswerFooter, ChoiceList, useSettledTap } from "./QuickAnswer";
+import {
+  AnswerField,
+  AnswerFooter,
+  ChoiceList,
+  useSettledTap,
+  useTrustAnswer,
+} from "./QuickAnswer";
 import type { TimelineRow } from "./shell";
 import { hasRequest, isAnswerable, LINE_LENGTH, plainLine } from "./spaceActivity";
 import { answersOf, questionChoices, takesWords, withNote, type Choice } from "./spaceQueue";
@@ -185,6 +191,7 @@ function Answers({
   onGive: (answer: ThreadAnswer) => void;
 }) {
   const gt = useGT();
+  const trust = useTrustAnswer();
   const respond = useAtomCommand(
     threadEnvironment.respondToUserInput,
     "thread user input response",
@@ -264,6 +271,27 @@ function Answers({
       written[question.id]?.customAnswer?.trim() || labelsOf(question, written[question.id]).length,
   );
   const answers = begun ? answersOf(questions, written) : null;
+  // Only words can hand a question over. An option is never chosen for the person.
+  const handOver = questions.every(takesWords) ? (
+    <Button
+      tone="outline"
+      label={trust.label}
+      onPress={() =>
+        tap(() => {
+          const words = questions.map(({ id }) =>
+            withNote(trust.text, seeded[id]?.customAnswer ?? ""),
+          );
+          const answers = answersOf(
+            questions,
+            Object.fromEntries(
+              questions.map(({ id }, index) => [id, { customAnswer: words[index] }]),
+            ),
+          );
+          if (answers) give(answers, words.join("\n"));
+        })
+      }
+    />
+  ) : null;
   return (
     <View style={{ gap: 12 }}>
       {questions.map((question) => {
@@ -287,6 +315,7 @@ function Answers({
                 onChoose={(choice) => choose(question, choice)}
               />
             ) : null}
+            {direct ? handOver : null}
             {takesWords(question) ? (
               <AnswerField
                 label={
@@ -301,6 +330,7 @@ function Answers({
           </View>
         );
       })}
+      {direct ? null : handOver}
       <AnswerFooter onLater={onLater} sent={sent}>
         {begun ? (
           <Button
