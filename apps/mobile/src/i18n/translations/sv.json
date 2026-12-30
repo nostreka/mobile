@@ -11133,6 +11133,8 @@
   "57ab226eb61221f6": "Lösenfras för Fleet",
   "7ae2d86a404c246d": "Klistra in allt",
   "201648969dd38684": ["Ord ", ["number"]],
+  "88eca7ac01b9d9c6": "Ange lösenfrasen för Fleet",
+  "6e5549cc9139616c": "Dina datorer erbjuder något nytt. Ange lösenfrasen för Fleet en gång för att använda det här.",
   "c15172826ece153c": "Bekräfta med Face ID",
   "c53f115c64f70c23": "Bekräfta med fingeravtryck eller ansikte",
   "e324c1d199ce6e5e": "Om du förlorar din lösenfras",
@@ -13946,6 +13948,7 @@
   "e73066565ec617af": "Nedladdad, men appen kunde inte startas om.",
   "33ceaf55cd028504": "En ny version har laddats ned och installeras automatiskt nästa gång du lämnar appen. Vill du installera den nu i stället?",
   "e821adbeb7085e2f": "Senare",
+  "a2e22dda34c28364": "Ange lösenfras",
   "f6b7dae49b652100": "Installera nu",
   "6753deea17e91bf5": "Delad användning i ChatGPT",
   "6548d89073d94bb4": [

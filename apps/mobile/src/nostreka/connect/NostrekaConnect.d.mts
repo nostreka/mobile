@@ -315,6 +315,8 @@ export class Connect {
   readonly authorized: boolean;
   managementProof(route: ConnectRouteRecord, challenge: string): Promise<string>;
   confirmMobile(passphrase: string, signal?: AbortSignal): Promise<ConnectStatusResponse>;
+  /** Reasons to ask for the passphrase. Empty when typing it would change nothing. */
+  phraseNeeds(status: ConnectStatusResponse): Array<string>;
   confirmFleet(passphrase: string, signal?: AbortSignal): Promise<FleetConfirmResult>;
   refreshFleet(signal?: AbortSignal): Promise<FleetViewResult>;
   fleetView(status?: ConnectStatusResponse): FleetViewResult;

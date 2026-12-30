@@ -10,6 +10,7 @@
 // The key a phone holds behind its biometrics and changing the passphrase come from nostreka/nostreka@15307c6d9ee0bdca663870056f641c898fd230f0.
 // Reading the current passphrase kind on an open Fleet comes from nostreka/nostreka@c46d9f8eb214b8fc405de3ecac1f3bce407d63f8.
 // Starting, restoring and moving between Fleets follow nostreka/nostreka@2a447e5ac82ed2f3cdd662231fdd3d5f59fcb482.
+// What a device lacks until somebody types the passphrase (phraseNeeds) follows nostreka/nostreka@caf45aad952dd997b5654f98ff9762d729f2204a.
 // Mobile adaptations: avoid Buffer/Blob.arrayBuffer on Hermes, support RN fetch responses without ReadableStream,
 // send requests through connectFetch, whose connection can be replaced, let a phone manage computers like a
 // web session (sessionManage, confirmMobile) and close an unfinished pairing when its passphrase expires.
@@ -2687,7 +2688,52 @@ export class Connect {
         vault,
       };
     }
-    return this.status();
+    const result = await this.status();
+    if (scoped) this.#settleNeeds(result);
+    return result;
+  }
+
+  // What this phone lacks until somebody types the passphrase, for example after an update that changed what
+  // computers offer. A saved session can't grant. A new reason needs a line here and its repair where access
+  // is granted.
+  #needs(status, vault = this.#vault) {
+    const fleet = this.#fleet,
+      self = status.devices?.find((d) => d.id === this.id);
+    if (!fleet || !self || self.pending || self.blocked) return [];
+    // A saved session knows only its own scope, so it looks for what its computers offer beyond that.
+    const missing = vault
+      ? this.#missing(status, self, { web: !!fleet.web, session: true }).selected
+      : fleet.hosts
+          .flatMap(({ id: host }) => ["host", "storage"].map((service) => ({ host, service })))
+          .filter(
+            ({ host, service }) =>
+              status.devices.some(
+                (d) =>
+                  d.id === host &&
+                  d.operator &&
+                  !d.pending &&
+                  !d.blocked &&
+                  d.approvedBy === fleet.owner &&
+                  serves(d.services, service),
+              ) &&
+              !status.routes?.some(
+                (r) => r.device === this.id && r.host === host && r.service === service,
+              ),
+          );
+    return missing.map(({ host, service }) => `access ${host} ${service}`);
+  }
+
+  phraseNeeds(status) {
+    const { settledNeeds = [] } = this.#credentials;
+    const needs = this.#needs(status).filter((need) => !settledNeeds.includes(need));
+    return [...new Set(needs.map((need) => need.split(" ")[0]))];
+  }
+
+  // Whatever is still missing right after the passphrase would not change by typing it again.
+  #settleNeeds(status) {
+    const needs = [...this.#needs(status), ...this.#needs(status, null)];
+    if (needs.length) this.#credentials.settledNeeds = [...new Set(needs)];
+    else delete this.#credentials.settledNeeds;
   }
 
   // The first computer used to be the owner itself. It continues under a new
@@ -2934,7 +2980,9 @@ export class Connect {
     if (mobile) cachePeers(scope, vault, status);
     fleet.hosts = scope;
     const nextStatus = await this.status(signal);
-    return web ? this.approvedWebRoutes(nextStatus) : this.routes(nextStatus);
+    const routes = await (web ? this.approvedWebRoutes(nextStatus) : this.routes(nextStatus));
+    this.#settleNeeds(nextStatus);
+    return routes;
   }
 
   async mobilePeer(id, signal) {
