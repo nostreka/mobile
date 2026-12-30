@@ -1,3 +1,4 @@
+import { RetryThreadFile } from "../../nostreka/RetryFileDelivery";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -13,7 +14,7 @@ import { loadThreadFile } from "../../lib/downloadSentFile";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { FileDetails } from "../../nostreka/FileDetails";
-import { fileVersionLabel, goneFileState } from "../../nostreka/fileState";
+import { retryOperation, fileVersionLabel, goneFileState } from "../../nostreka/fileState";
 import { readsFromLibrary } from "../../nostreka/savedFile";
 import { threadFilesAtom } from "../../nostreka/threadFiles";
 import { useRefreshAssetUrl } from "../../state/assets";
@@ -71,11 +72,22 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     ...(sizeBytes > 0 ? [formatAttachmentSize(sizeBytes, messages, locale)] : []),
   ].join(" · ");
   const state = sent && conversation.state(sent);
+  const operationId = sent && retryOperation(sent);
   const details =
     sent && state ? (
       <FileDetails
         state={document.failure === "gone" ? goneFileState(state) : state}
         source={sent.source}
+        retry={
+          environmentId && threadId && operationId ? (
+            <RetryThreadFile
+              environmentId={environmentId}
+              threadId={threadId}
+              operationId={operationId}
+              name={sent.name}
+            />
+          ) : null
+        }
         onOpenNewer={
           newer && environmentId
             ? () =>

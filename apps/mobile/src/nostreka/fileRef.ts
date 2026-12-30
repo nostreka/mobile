@@ -137,15 +137,14 @@ export function libraryChoices(items: readonly LibraryItem[], spaceId: string) {
   });
 }
 
-export function selectedRevision(
-  choice: ReturnType<typeof libraryChoices>[number],
-  value: unknown,
-) {
+export type LibraryRevision = Pick<FileRef, "spaceId" | "itemId" | "revisionId">;
+
+export function selectedRevision(choice: LibraryRevision, value: unknown) {
   const ref = readFileRef(value);
   return ref?.delivery === "confirmed" &&
     ref.spaceId === choice.spaceId &&
-    ref.itemId === choice.ref.threadId &&
-    ref.revisionId === choice.ref.messageId
+    ref.itemId === choice.itemId &&
+    ref.revisionId === choice.revisionId
     ? ref
     : undefined;
 }

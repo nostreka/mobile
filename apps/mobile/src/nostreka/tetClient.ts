@@ -40,6 +40,7 @@ export interface TetThreadRef {
 
 export interface TetSeszatRef extends TetThreadRef {
   readonly source: "seszat";
+  readonly spaceId?: string;
   readonly messageId?: string;
   readonly fileId?: string;
 }
@@ -168,6 +169,7 @@ export interface TetCatalog {
   readonly fileDeliveryVersion?: number;
   /** Whether an imported chat outlives the thread that continued it. */
   readonly continuationsFollow?: boolean;
+  readonly savedChunkVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;
   readonly tetOnly?: boolean;
@@ -423,6 +425,7 @@ const MessageReply = Schema.Struct({ messageId: Schema.String, text: Schema.Stri
 export interface TetContactFile {
   readonly id: string;
   readonly fileId?: string;
+  readonly canRetryDelivery?: boolean;
   readonly delivery?: import("@t3tools/contracts").FileDelivery;
   readonly sourcePath?: string;
   readonly fullSizeBytes?: number;
@@ -596,7 +599,10 @@ export interface TetRespondParams {
   readonly dismiss?: boolean;
 }
 
-export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime" | "fileRef" | "version">;
+export type TetWorkFile = Pick<
+  TetContactFile,
+  "id" | "name" | "mime" | "fileRef" | "version" | "delivery" | "canRetryDelivery" | "fullSizeBytes"
+> & { readonly ref?: TetSeszatRef };
 
 /** A published answer of a helper, or the person's own follow-up to it. */
 export interface TetMatterReply {

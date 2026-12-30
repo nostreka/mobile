@@ -3,13 +3,14 @@ import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useSyncExternalStore } from "react";
 import {
   writeGeneratedAttachmentFile,
+  writeStreamedAttachmentFile,
   type AttachmentPreviewFile,
 } from "../lib/attachmentDownload";
 import { legacyRef } from "./fileRef";
 import { forgetReadFailure, knownReadFailure, noteReadFailure } from "./missingFiles";
 import { base64ToBytes } from "./remoteClient";
 import { isSaved, readSentFile, savedFileKey } from "./sentFile";
-import { nostrekaTetClient as tet, TetCallError } from "./tetClient";
+import { nostrekaTetClient as tet, isTetCallError, TetCallError } from "./tetClient";
 
 /** Reads one version from Tet's library. Without `versionId` the home picks it. */
 export async function openSaved(
@@ -37,11 +38,78 @@ export async function openSaved(
   };
 }
 
+type SavedChunk = { offset: number; size: number; sha256: string; base64: string };
+
+export async function loadSavedCopy(
+  spaceId: string,
+  id: string,
+  versionId: string,
+  file: { name: string; mimeType: string; sizeBytes?: number | undefined },
+  signal: AbortSignal,
+  progress?: (done: number, total: number) => void,
+) {
+  const chunks = tet.getSnapshot().catalog?.savedChunkVersion === 1;
+  if (!chunks || (file.sizeBytes ?? 0) <= 20 * 1024 * 1024) {
+    try {
+      const { mime, base64 } = await openSaved(spaceId, id, versionId, signal);
+      const copy = await writeGeneratedAttachmentFile({
+        attachment: { name: file.name, mimeType: mime },
+        bytes: base64ToBytes(base64),
+      });
+      return { copy, mime };
+    } catch (error) {
+      if (!chunks || !isTetCallError(error) || error.status !== 413) throw error;
+    }
+  }
+  const { File } = await import("expo-file-system");
+  let sha256: string | undefined;
+  const copy = await writeStreamedAttachmentFile({
+    attachment: file,
+    write: async (append) => {
+      let size: number | undefined;
+      let offset = 0;
+      do {
+        if (signal.aborted) throw new Error("Aborted.");
+        const chunk = await tet.call<SavedChunk>(
+          "savedChunk",
+          spaceId,
+          { id, versionId, offset },
+          signal,
+        );
+        size ??= chunk.size;
+        sha256 ??= chunk.sha256;
+        const bytes = base64ToBytes(chunk.base64);
+        if (
+          !Number.isSafeInteger(size) ||
+          size < 0 ||
+          chunk.size !== size ||
+          chunk.sha256 !== sha256 ||
+          chunk.offset !== offset ||
+          bytes.length !== Math.min(size - offset, 512 * 1024)
+        )
+          throw new Error("Invalid file chunk.");
+        await append(bytes);
+        offset += bytes.length;
+        progress?.(offset, size);
+      } while (offset < size);
+    },
+  });
+  try {
+    if (signal.aborted || (await new File(copy.uri).digest("SHA-256")) !== sha256)
+      throw new Error("Incomplete download.");
+    return { copy, mime: file.mimeType };
+  } catch (error) {
+    copy.dispose();
+    throw error;
+  }
+}
+
 /** Brings a local copy of a sent file; `fromMessage` reads the message's own copy. */
 export async function loadSentFile(
   file: {
     readonly name: string;
     readonly mimeType: string;
+    readonly sizeBytes?: number | undefined;
     readonly fileRef?: FileRef | undefined;
   },
   signal: AbortSignal,
@@ -61,12 +129,9 @@ export async function loadSentFile(
     fromLibrary: async (fileRef) => {
       try {
         const { spaceId, itemId, revisionId } = fileRef;
-        const { base64 } = await openSaved(spaceId, itemId, revisionId, signal);
+        const { copy } = await loadSavedCopy(spaceId, itemId, revisionId, file, signal);
         forgetReadFailure(savedFileKey(fileRef)!);
-        return await writeGeneratedAttachmentFile({
-          attachment: file,
-          bytes: base64ToBytes(base64),
-        });
+        return copy;
       } catch (error) {
         noteReadFailure(savedFileKey(fileRef)!, error);
         throw error;

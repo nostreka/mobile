@@ -17,6 +17,7 @@ const server = vi.hoisted(() => ({
 vi.mock("../../state/entities", () => ({
   useEnvironmentServerConfig: () => ({ environment: { capabilities: server.capabilities } }),
 }));
+vi.mock("../../state/attachments", () => ({ attachmentEnvironment: {} }));
 vi.mock("../../state/assets", () => ({
   useRefreshAssetUrl: () => server.refresh,
   refreshAssetUrl: server.refresh,

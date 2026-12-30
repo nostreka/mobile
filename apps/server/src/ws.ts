@@ -1,4 +1,5 @@
 import {
+  AttachmentRetryDeliveryError,
   DevLinkError,
   AgentToolsListError,
   GitCommandError,
@@ -4702,6 +4703,13 @@ const layerWsRpc = (
               { discard: true },
             ).pipe(Effect.andThen(taskFolders.layoutCommands(input.projectId))),
           [WS_METHODS.attachmentsCreateUploadUrl]: (input) => issueAttachmentUploadUrl(input),
+          [WS_METHODS.attachmentsRetryDelivery]: () =>
+            Effect.fail(
+              new AttachmentRetryDeliveryError({
+                reason: "unavailable",
+                message: "This server does not store files in the library.",
+              }),
+            ),
           [WS_METHODS.attachmentsDelete]: (input) => deletePendingAttachment(input.attachmentId),
           [WS_METHODS.agentSessionsScan]: () => agentSessionScanner.scan,
           [WS_METHODS.agentSessionsImport]: (input) =>
