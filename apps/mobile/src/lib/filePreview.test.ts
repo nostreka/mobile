@@ -294,6 +294,11 @@ vi.mock("react-native-reanimated", () => {
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
 }));
+vi.mock("expo-file-system", () => ({}));
+vi.mock("./attachmentDocument", () => ({ isLocalUri: () => false }));
+vi.mock("../state/use-remote-environment-registry", () => ({
+  useSavedEnvironmentLabels: () => new Map(),
+}));
 vi.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
