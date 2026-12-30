@@ -134,7 +134,9 @@ function Result({
   return (
     <View
       style={{
-        backgroundColor: colors.surface,
+        backgroundColor: colors.quiet,
+        borderColor: colors.line,
+        borderWidth: 1,
         borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 10,
@@ -277,6 +279,7 @@ export function useReportItems(
   revision: string,
   mode: CaretakerMode | null | undefined,
   work: readonly CaretakerWork[] | undefined,
+  onTaskAdded: () => void,
   initiallyOpen = false,
   active = true,
 ) {
@@ -371,6 +374,7 @@ export function useReportItems(
             onAdded={({ project, ref }) => {
               setHanding(undefined);
               void reports.refresh();
+              onTaskAdded();
               navigation.navigate("TetTask", { spaceId: project, issue: ref });
             }}
             onFailed={() => void reports.refresh()}

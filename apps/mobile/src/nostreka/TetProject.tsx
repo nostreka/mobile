@@ -331,7 +331,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
     items: reportItems,
     accessKey,
     overlay,
-  } = useReportItems(spaceId, revision, mode, caretaker.state?.work);
+  } = useReportItems(spaceId, revision, mode, caretaker.state?.work, tasks.reload);
   const inner = projectsOf(spaceId);
   const heading = (key: string, title: string): PageItem => ({
     key,

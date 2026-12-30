@@ -480,6 +480,7 @@ export function SpacePage({
     revision,
     canCare ? caretaker.state?.mode : null,
     caretaker.state?.work,
+    reloadBoard,
     openReports,
     tab === "start",
   );
