@@ -1,3 +1,16 @@
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { projectlessDraftKey } from "../state/new-task-draft-key";
+import {
+  composerDraftsLoadedAtom,
+  updateComposerDraftSettings,
+} from "../state/use-composer-drafts";
+import { uuidv4 } from "../lib/uuid";
+import { FileScopeBar } from "./FileScopeBar";
+import { draftFiles, LibraryPicker, useAddFiles, type LibraryTarget } from "./LibraryPicker";
+import { localMatches, mergeHits, type FileScope } from "./fileSearch";
+import { useFileSearch } from "./useFileSearch";
+import { useOpenFromPage } from "./useOpenFromPage";
 import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -22,16 +35,17 @@ import {
   matches,
   movableFiles,
   searchEntries,
+  selectionKey,
   toggleSelected,
   type CollectionEntry,
   type CollectionRow,
-  type FileSelection,
   type LibraryEntry,
   type RecentDocument,
   type SavedItem,
 } from "./spaceCollection";
 import { CreateFileLink, FileLinks } from "./SpaceFileLinks";
 import {
+  fileSelectionAtom,
   FileRow,
   FileRowFrame,
   FileSelectionBar,
@@ -75,7 +89,7 @@ import {
 } from "./spaceFiles";
 import { Action, Disclosure, SearchBox, styles } from "./TetControls";
 import { TetFrame, useTetRead } from "./TetPage";
-import { isSpace, nostrekaTetClient as tet } from "./tetClient";
+import { isSpace, nostrekaTetClient as tet, type TetThreadRef } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
 
 async function pickPhotos(): Promise<PickedFile[]> {
@@ -205,15 +219,29 @@ function useKnownFiles(spaceId: string, atTop: boolean, hasProjects: boolean) {
   };
 }
 
-export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string; path?: string }>) {
-  return <SpaceFileList spaceId={route.params.spaceId} path={route.params.path} />;
+export function SpaceFilesScreen({
+  route,
+}: StaticScreenProps<{
+  spaceId: string;
+  path?: string;
+  picker?: LibraryTarget;
+  thread?: TetThreadRef;
+  show?: CollectionEntry;
+}>) {
+  return <SpaceFileList {...route.params} />;
 }
 
 export function SpaceFileList({
   spaceId,
   path = "",
   embedded = false,
+  picker,
+  thread,
+  show,
 }: {
+  picker?: LibraryTarget;
+  thread?: TetThreadRef;
+  show?: CollectionEntry;
   spaceId: string;
   path?: string | undefined;
   /** Stands inside the Space's own page, which has the frame. */
@@ -227,7 +255,7 @@ export function SpaceFileList({
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { projectsOf, findSpace } = useThreadSpaces();
+  const { projectsOf, findSpace, owningSpaceOf } = useThreadSpaces();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
   const childProjects = path ? [] : projectsOf(spaceId);
   const spaceName = displaySpaceName(findSpace(spaceId), gt) ?? gt`Files`;
@@ -244,7 +272,41 @@ export function SpaceFileList({
   );
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [selection, setSelection] = useState<FileSelection | null>(null);
+  const [selectionId] = useState(uuidv4);
+  const [picked, setSelection] = useAtom(fileSelectionAtom(selectionId));
+  const selection = picked ?? (picker ? new Map<string, CollectionEntry>() : null);
+  const { add: addFiles, adding } = useAddFiles();
+  const openDraft = useOpenFromPage();
+  const draftsReady = useAtomValue(composerDraftsLoadedAtom);
+  const root = owningSpaceOf(spaceId);
+  const origin = picker
+    ? picker.draftKey === undefined
+      ? (catalog?.contact ?? undefined)
+      : picker.thread
+    : thread;
+  const [scope, setScope] = useState<FileScope>(() =>
+    path
+      ? { kind: "folder", id: spaceId, path }
+      : spaceId === root
+        ? { kind: "space" }
+        : { kind: "project", id: spaceId },
+  );
+  const searchable = catalog?.fileSearchVersion === 1;
+  const browsing =
+    scope.kind === "folder"
+      ? scope.path === path
+      : scope.kind === "space"
+        ? root === spaceId && !path
+        : scope.kind === "project" && scope.id === spaceId && !path;
+  const searching = searchable && (!!filter.trim() || !!picker || !browsing);
+  const search = useFileSearch(root, scope, filter.trim(), searching);
+  const initial = useRef(show);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Open the delivered version over Files once, so Back returns to its Space.
+  useEffect(() => {
+    if (!initial.current) return;
+    navigation.dispatch(StackActions.push("SpaceFile", { entry: initial.current, selectionId }));
+    initial.current = undefined;
+  }, [navigation, selectionId]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [transfer, setTransfer] = useState<{ name: string; done: number; total: number } | null>(
@@ -265,7 +327,7 @@ export function SpaceFileList({
   const keepsFiles = catalog?.fileDeliveryVersion === 1;
   const correctable = keepsFiles && grant === "online" && !!space;
   const deliveredProblem = useDeliveredProblem();
-  const blocked = busy || transfer !== null;
+  const blocked = busy || transfer !== null || adding;
   const explain = (cause: unknown) => {
     const code = fileErrorStatus(cause);
     if (code === 401) return gt`Access to the computer with these files has ended.`;
@@ -363,7 +425,7 @@ export function SpaceFileList({
 
   const open = (entry: CollectionEntry, revisionId?: string) => {
     Keyboard.dismiss();
-    navigation.dispatch(StackActions.push("SpaceFile", { entry, revisionId }));
+    navigation.dispatch(StackActions.push("SpaceFile", { entry, revisionId, selectionId }));
   };
 
   /** Changes a file that the home itself keeps, which needs no computer with a folder. */
@@ -434,7 +496,7 @@ export function SpaceFileList({
             await moveEntry(files, file, childPath(folder, file.name));
             moved++;
           }
-          settled.add(folderEntry(spaceId, file).key);
+          settled.add(selectionKey(folderEntry(spaceId, file)));
         } catch (cause) {
           failures.push(`${file.name}: ${explain(cause)}`);
         }
@@ -957,28 +1019,35 @@ export function SpaceFileList({
         library: known.library,
         documents: known.documents,
       });
-  const found = query ? searchEntries(collection, query) : collection;
-  const rows: readonly ListRow[] = path
-    ? [
-        ...shownFolders.map((folder) => ({ kind: "folder" as const, key: folder.path, folder })),
-        ...files
-          .filter((file) => matches(file.name, query))
-          .sort(byName)
-          .map((file) => {
-            const entry = folderEntry(spaceId, file);
-            return { kind: "file" as const, key: entry.key, entry };
-          }),
-      ]
+  const local = path ? files.map((file) => folderEntry(spaceId, file)) : collection;
+  const found = searching
+    ? mergeHits(localMatches(local, query, scope), search.page.items, local)
     : query
-      ? found.map((entry) => ({ kind: "file" as const, key: entry.key, entry }))
-      : collectionRows(found).flatMap((row): readonly CollectionRow[] =>
-          row.kind === "series" && expanded.has(row.key)
-            ? [
-                row,
-                ...row.entries.map((entry) => ({ kind: "file" as const, key: entry.key, entry })),
-              ]
-            : [row],
-        );
+      ? searchEntries(collection, query)
+      : collection;
+  const rows: readonly ListRow[] = searching
+    ? found.map((entry) => ({ kind: "file", key: entry.key, entry }))
+    : path
+      ? [
+          ...shownFolders.map((folder) => ({ kind: "folder" as const, key: folder.path, folder })),
+          ...files
+            .filter((file) => matches(file.name, query))
+            .sort(byName)
+            .map((file) => {
+              const entry = folderEntry(spaceId, file);
+              return { kind: "file" as const, key: entry.key, entry };
+            }),
+        ]
+      : query
+        ? found.map((entry) => ({ kind: "file" as const, key: entry.key, entry }))
+        : collectionRows(found).flatMap((row): readonly CollectionRow[] =>
+            row.kind === "series" && expanded.has(row.key)
+              ? [
+                  row,
+                  ...row.entries.map((entry) => ({ kind: "file" as const, key: entry.key, entry })),
+                ]
+              : [row],
+          );
   const partial = known.partial || listing?.nestedTruncated === true;
   const withoutSubfolders =
     !path && data !== undefined && data.nested === undefined && shownFolders.length > 0;
@@ -997,7 +1066,7 @@ export function SpaceFileList({
     paddingTop: 8,
   };
   const places =
-    !path && (shownProjects.length || shownFolders.length) ? (
+    !searching && !path && (shownProjects.length || shownFolders.length) ? (
       <View>
         {shownProjects.length ? (
           <Text accessibilityRole="header" style={groupLabel}>
@@ -1118,6 +1187,47 @@ export function SpaceFileList({
         ]}
       />
     ) : null;
+  const ask = async () => {
+    if (!selection?.size || !catalog) return;
+    const owners = new Set([...selection.values()].map((entry) => owningSpaceOf(entry.spaceId)));
+    if (picker) for (const file of draftFiles(picker)) owners.add(owningSpaceOf(file.space));
+    if (owners.size !== 1) {
+      setNotice({ problem: true, text: gt`Choose files from one Space and its projects.` });
+      return;
+    }
+    const owner = [...owners][0]!;
+    const draftId = projectlessDraftKey(
+      "files-" + JSON.stringify([catalog.homeEnvironmentId, owner]),
+    );
+    setNotice(null);
+    if (!picker) updateComposerDraftSettings(draftId, { spaceId: owner });
+    const failed = await addFiles(
+      picker ?? { spaceId: owner, draftKey: draftId, maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
+      selection,
+    );
+    if (!failed) return;
+    if (failed.size) {
+      setSelection(failed);
+      setNotice({
+        problem: true,
+        text: gt`Couldn’t add: ${{ names: [...failed.values()].map((e) => e.name).join(", ") }}`,
+      });
+      if (!picker && failed.size < selection.size)
+        Dialog.alert(gt`Could not attach file`, [...failed.values()].map((e) => e.name).join("\n"));
+    }
+    if (!navigation.isFocused() || failed.size === selection.size) return;
+    if (picker) {
+      if (!failed.size) navigation.goBack();
+    } else openDraft({ name: "Thread", params: { draft: { projectless: true, draftId } } });
+  };
+  if (picker && !searchable)
+    return picker.draftKey !== undefined && picker.canReuse === false ? (
+      <TetFrame title={gt`From Files`}>
+        <Text style={{ padding: 16, color: colors.muted }}>{gt`Could not load data.`}</Text>
+      </TetFrame>
+    ) : (
+      <LibraryPicker target={picker} close={() => navigation.goBack()} />
+    );
   const content = (
     <>
       <AnimatedLegendList
@@ -1177,71 +1287,88 @@ export function SpaceFileList({
                 query={filter}
                 onChange={setFilter}
               />
-              {add}
-              {more}
+              {picker || searching ? null : add}
+              {picker || searching ? null : more}
             </View>
-            {listing?.conflicts.map((conflict) => (
-              <View
-                key={conflict.path}
-                style={[
-                  styles.card,
-                  {
-                    marginHorizontal: 0,
-                    backgroundColor: colors.quiet,
-                    borderWidth: 1,
-                    borderColor: colors.question,
-                  },
-                ]}
-              >
-                <Text
-                  style={{ color: colors.question, fontWeight: "600" }}
-                >{gt`Sync conflict`}</Text>
-                <Text style={{ color: colors.text }}>{conflict.name}</Text>
-                <Text style={{ color: colors.muted, fontSize: 13 }}>{details(conflict)}</Text>
-                <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
-                  <Action
-                    label={gt`Compare`}
-                    onPress={() => setSheet({ kind: "compare", conflict })}
-                  />
-                  {writable ? (
-                    <Action
-                      label={gt`Delete`}
-                      disabled={blocked}
-                      onPress={() => remove(conflict)}
-                    />
-                  ) : null}
-                </View>
-              </View>
-            ))}
-            {error === undefined ? (
-              status
-            ) : (
-              <View style={styles.buttons}>
-                <Text accessibilityRole="alert" style={{ color: colors.danger, flexShrink: 1 }}>
-                  {explain(error)}
-                </Text>
-                <Action label={gt`Try again`} onPress={reloadAll} />
-              </View>
+            {searchable ? (
+              <FileScopeBar
+                root={root}
+                spaceId={spaceId}
+                path={path}
+                thread={origin}
+                scope={scope}
+                change={setScope}
+                search={searching ? search : null}
+              />
+            ) : null}
+            {searching ? null : (
+              <>
+                {listing?.conflicts.map((conflict) => (
+                  <View
+                    key={conflict.path}
+                    style={[
+                      styles.card,
+                      {
+                        marginHorizontal: 0,
+                        backgroundColor: colors.quiet,
+                        borderWidth: 1,
+                        borderColor: colors.question,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{ color: colors.question, fontWeight: "600" }}
+                    >{gt`Sync conflict`}</Text>
+                    <Text style={{ color: colors.text }}>{conflict.name}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13 }}>{details(conflict)}</Text>
+                    <View
+                      style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}
+                    >
+                      <Action
+                        label={gt`Compare`}
+                        onPress={() => setSheet({ kind: "compare", conflict })}
+                      />
+                      {writable ? (
+                        <Action
+                          label={gt`Delete`}
+                          disabled={blocked}
+                          onPress={() => remove(conflict)}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+                {error === undefined ? (
+                  status
+                ) : (
+                  <View style={styles.buttons}>
+                    <Text accessibilityRole="alert" style={{ color: colors.danger, flexShrink: 1 }}>
+                      {explain(error)}
+                    </Text>
+                    <Action label={gt`Try again`} onPress={reloadAll} />
+                  </View>
+                )}
+                {partial && error === undefined ? (
+                  <View style={styles.buttons}>
+                    <Text style={{ color: colors.muted, flexShrink: 1 }}>
+                      {gt`Not all files could be loaded.`}
+                    </Text>
+                    <Action label={gt`Try again`} onPress={reloadAll} />
+                  </View>
+                ) : null}
+                {withoutSubfolders ? (
+                  <Text style={{ color: colors.muted }}>
+                    {gt`Files in subfolders are not included here. Open a folder to see them.`}
+                  </Text>
+                ) : null}
+                {query ? (
+                  places
+                ) : places ? (
+                  <Disclosure label={gt`Projects and folders`}>{places}</Disclosure>
+                ) : null}
+              </>
             )}
-            {partial && error === undefined ? (
-              <View style={styles.buttons}>
-                <Text style={{ color: colors.muted, flexShrink: 1 }}>
-                  {gt`Not all files could be loaded.`}
-                </Text>
-                <Action label={gt`Try again`} onPress={reloadAll} />
-              </View>
-            ) : null}
-            {withoutSubfolders ? (
-              <Text style={{ color: colors.muted }}>
-                {gt`Files in subfolders are not included here. Open a folder to see them.`}
-              </Text>
-            ) : null}
-            {query ? (
-              places
-            ) : places ? (
-              <Disclosure label={gt`Projects and folders`}>{places}</Disclosure>
-            ) : null}
-            {!path && (rows.length > 0 || query) ? (
+            {!path && (rows.length > 0 || (query && !searching)) ? (
               <Text
                 accessibilityRole="header"
                 accessibilityLiveRegion={query ? "polite" : "none"}
@@ -1254,10 +1381,17 @@ export function SpaceFileList({
             ) : null}
           </View>
         }
+        ListFooterComponent={
+          searching && search.more ? <Action label={gt`Load more`} onPress={search.more} /> : null
+        }
         ListEmptyComponent={
-          complete || (query && listing) ? (
+          (
+            searching
+              ? !search.busy && !search.incomplete && !search.more
+              : complete || (query && listing)
+          ) ? (
             <Text style={{ color: colors.muted, textAlign: "center", padding: 24 }}>
-              {query
+              {query || searching
                 ? gt`No matches.`
                 : path
                   ? gt`This folder is empty.`
@@ -1301,11 +1435,25 @@ export function SpaceFileList({
             <FileRow
               entry={entry}
               within={spaceId}
-              showPlace={!path}
-              picked={selection?.has(entry.key)}
-              items={itemsOf(entry)}
+              showPlace={searching || !path}
+              picked={selection?.has(selectionKey(entry))}
+              items={
+                picker ||
+                (searching && (entry.spaceId !== spaceId || entry.currentRevisionId !== undefined))
+                  ? [
+                      {
+                        id: "open",
+                        title: gt({ context: "verb, opens a file" })`Open`,
+                        icon: "eye",
+                        onPress: () => open(entry),
+                      },
+                    ]
+                  : itemsOf(entry)
+              }
               onOpen={() => open(entry)}
-              onToggle={() => setSelection((current) => toggleSelected(current, entry))}
+              onToggle={() => {
+                if (!adding) setSelection((current) => toggleSelected(current, entry));
+              }}
             />
           );
         }}
@@ -1369,12 +1517,34 @@ export function SpaceFileList({
         </View>
       ) : null}
       {selection ? (
-        <FileSelectionBar selection={selection} onChange={setSelection}>
-          <Action
-            label={gt({ context: "verb, moves a file to another folder" })`Move`}
-            disabled={!movable.length || blocked}
-            onPress={() => setSheet({ kind: "move-selected", files: movable })}
-          />
+        <FileSelectionBar
+          selection={selection}
+          onChange={(next) => {
+            if (adding) return;
+            if (picker && !next) navigation.goBack();
+            else setSelection(next);
+          }}
+        >
+          {searchable ? (
+            <Action
+              label={
+                adding
+                  ? gt`Loading files…`
+                  : picker
+                    ? gt`Add ${{ count: selection.size }}`
+                    : gt`Ask about these`
+              }
+              disabled={blocked || !draftsReady || !selection.size || grant !== "online"}
+              onPress={() => void ask()}
+            />
+          ) : null}
+          {picker ? null : (
+            <Action
+              label={gt({ context: "verb, moves a file to another folder" })`Move`}
+              disabled={!movable.length || blocked}
+              onPress={() => setSheet({ kind: "move-selected", files: movable })}
+            />
+          )}
         </FileSelectionBar>
       ) : null}
       {sheet?.kind === "links" && data?.linkActions ? (
@@ -1475,7 +1645,13 @@ export function SpaceFileList({
   );
   if (embedded) return content;
   return (
-    <TetFrame title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}>
+    <TetFrame
+      title={
+        picker
+          ? gt`From Files`
+          : (folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName)
+      }
+    >
       {content}
     </TetFrame>
   );

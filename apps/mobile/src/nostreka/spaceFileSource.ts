@@ -26,7 +26,7 @@ export async function loadCollectionFile(
   const files = await openSpaceFiles(spaceId, signal);
   const copy = await writeStreamedAttachmentFile({
     attachment: { name, mimeType: mime },
-    write: (append) => downloadSpaceFile(files, path, append, signal, progress),
+    write: (append) => downloadSpaceFile(files, path, append, signal, progress, revisionId),
   });
   return { copy, mime };
 }

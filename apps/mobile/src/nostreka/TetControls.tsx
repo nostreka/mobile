@@ -1,8 +1,18 @@
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { useLandscapeColors } from "./Landscape";
+
+export const targetSize = Platform.OS === "android" ? 48 : 44;
 
 export function Action({
   label,
@@ -96,10 +106,16 @@ export function SearchBox({
         returnKeyType="search"
         value={query}
         onChangeText={onChange}
-        style={{ flex: 1, minHeight: 44, paddingVertical: 8, fontSize: 16, color: colors.text }}
+        style={{
+          flex: 1,
+          minHeight: targetSize,
+          paddingVertical: 8,
+          fontSize: 16,
+          color: colors.text,
+        }}
       />
       {query ? (
-        <DockIcon icon="xmark.circle.fill" label={gt`Clear`} onPress={() => onChange("")} />
+        <DockIcon icon="xmark.circle.fill" label={gt`Clear search`} onPress={() => onChange("")} />
       ) : null}
     </View>
   );
@@ -142,8 +158,8 @@ export const styles = StyleSheet.create({
   actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   buttons: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   action: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: targetSize,
+    minHeight: targetSize,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,

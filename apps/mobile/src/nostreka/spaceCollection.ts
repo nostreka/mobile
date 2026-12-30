@@ -1,3 +1,4 @@
+import type { SelectedFile } from "./selectedFiles";
 import { readFileRef } from "@t3tools/contracts";
 import { filePreviewKind, hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import type { LibraryItem } from "./fileRef";
@@ -17,9 +18,21 @@ export interface RecentDocument {
   readonly updatedAt: string;
 }
 
+export interface FileMatch {
+  readonly kind: "recent" | "name" | "path" | "previousName" | "statement" | "message" | "content";
+  readonly text: string;
+  readonly ref?: { source: string; environmentId: string; threadId: string; messageId: string };
+  readonly page?: number;
+  readonly section?: string;
+}
+
 /** One file in the Files of a Space, whichever source told about it. */
 export type CollectionEntry = {
   readonly key: string;
+  readonly match?: FileMatch;
+  readonly spaceName?: string;
+  readonly currentRevisionId?: string;
+  readonly versionCount?: number;
   readonly spaceId: string;
   readonly name: string;
   /** The folder that holds it, empty at the top of its Space and for a file from a conversation. */
@@ -31,7 +44,7 @@ export type CollectionEntry = {
 } & (
   | { readonly source: "folder"; readonly file: SpaceFile }
   /** In the folder of a project, which the project's own computer reads. */
-  | { readonly source: "document"; readonly path: string }
+  | { readonly source: "document"; readonly path: string; readonly itemId?: string }
   | {
       readonly source: "library";
       readonly itemId: string;
@@ -213,12 +226,36 @@ export function collectionRows(entries: readonly CollectionEntry[]): readonly Co
   return rows;
 }
 
+export function entryPath(entry: CollectionEntry) {
+  if (entry.source === "folder") return entry.file.path;
+  if (entry.source === "document") return entry.path;
+  if (!entry.fromConversation) return entry.folder ? entry.folder + "/" + entry.name : entry.name;
+  return undefined;
+}
+
+export function entryItemId(entry: CollectionEntry) {
+  return entry.source === "folder"
+    ? (entry.file.itemId ?? entry.file.fileRef?.itemId)
+    : entry.itemId;
+}
+
+export function selectionKey(entry: CollectionEntry) {
+  const path = entryPath(entry);
+  return JSON.stringify([
+    entry.spaceId,
+    path ?? null,
+    path ? null : entryItemId(entry),
+    path ? null : entry.revisionId,
+  ]);
+}
+
 /** The picked files by key. Each stays the exact revision that the person picked. */
 export type FileSelection = ReadonlyMap<string, CollectionEntry>;
 
 export function toggleSelected(selection: FileSelection | null, entry: CollectionEntry) {
   const next = new Map(selection);
-  if (!next.delete(entry.key)) next.set(entry.key, entry);
+  const key = selectionKey(entry);
+  if (!next.delete(key)) next.set(key, entry);
   return next;
 }
 
@@ -228,4 +265,26 @@ export function movableFiles(selection: FileSelection): readonly SpaceFile[] {
     entry.source === "folder" ? [entry.file] : [],
   );
   return files.length === selection.size ? files : [];
+}
+
+export function chosenFile(entry: CollectionEntry, space: string, canReuse = true): SelectedFile {
+  const path = entryPath(entry);
+  const itemId = entryItemId(entry);
+  const delivered = entry.source === "library" && entry.delivered;
+  const version =
+    entry.source === "library" &&
+    (entry.versions.length > 1 ||
+      (entry.versionCount ?? 0) > 1 ||
+      (entry.currentRevisionId && entry.currentRevisionId !== entry.revisionId))
+      ? entry.versions.find((v) => v.id === entry.revisionId)?.version
+      : undefined;
+  return {
+    name: path ?? entry.name,
+    space: entry.spaceId,
+    collection: path ? "folder" : delivered ? "delivery" : "saved",
+    ...(itemId ? { itemId } : {}),
+    revisionId: entry.revisionId,
+    ...(version === undefined ? {} : { version }),
+    attached: delivered && entry.spaceId === space && canReuse,
+  };
 }

@@ -22,6 +22,7 @@ import { FileCard } from "./FileCard";
 import { fileState } from "./fileState";
 import { useLandscapeColors } from "./Landscape";
 import { useIsFileMissing } from "./missingFiles";
+import { ShowInFiles } from "./ShowInFiles";
 import { SaveToSpace } from "./SaveToSpace";
 import { savedFileKey } from "./sentFile";
 import type { SpaceSave } from "./spaceFiles";
@@ -64,12 +65,23 @@ const discardCopies = (copies: ReadonlyArray<DraftComposerAttachment>) => {
     if (fileUri) void removePersistedComposerAttachmentFile(fileUri);
 };
 
-async function draftCopies({ id, files }: TetContactMessage) {
+async function draftCopies({ id, files, selected }: TetContactMessage) {
   const session = tet.draftSession();
   const copies: DraftComposerAttachment[] = [];
   try {
-    for (const file of files)
-      copies.push({ ...(await draftCopy(id, file)), fileRef: file.fileRef });
+    for (const file of files) {
+      const choice = selected?.find(
+        (row) =>
+          row.attached &&
+          row.space === file.fileRef?.spaceId &&
+          row.revisionId === file.fileRef?.revisionId,
+      );
+      copies.push({
+        ...(await draftCopy(id, file)),
+        fileRef: file.fileRef,
+        ...(choice ? { selected: choice } : {}),
+      });
+    }
     // The next account's home must not be asked about this one's message.
     if (session !== tet.draftSession()) throw new Error("Signed out.");
   } catch (error) {
@@ -89,6 +101,7 @@ export async function sendAgain(message: TetContactMessage) {
       commandId: uuidv4(),
       text,
       ...(attachments.length ? { attachments } : {}),
+      selected: message.selected?.filter((row) => !row.attached),
       ...(reply ? { reply } : {}),
       ...(quote ? { quote } : {}),
       ...(quoteSource ? { source: quoteSource } : {}),
@@ -120,7 +133,15 @@ export async function withdrawQueued(
     }
     outcome = "unconfirmed";
   }
-  if (edit) await tet.restoreDraft({ text: message.text, attachments }, session);
+  if (edit)
+    await tet.restoreDraft(
+      {
+        text: message.text,
+        attachments,
+        selected: message.selected?.filter((row) => !row.attached),
+      },
+      session,
+    );
   return outcome;
 }
 
@@ -152,6 +173,13 @@ export function TetAttachment({
           }
         />
       </View>
+      {!disabled && (
+        <ShowInFiles
+          name={file.name}
+          fileRef={file.fileRef}
+          thread={contact.page?.ref ?? undefined}
+        />
+      )}
       {!disabled && state.notice === "failed" ? <RetryTetFile file={file} /> : null}
       {state.savable ? (
         <SaveToSpace source={spaceId} items={() => [contactFileSave(messageId, file)]} />

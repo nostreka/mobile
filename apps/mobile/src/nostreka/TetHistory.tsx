@@ -4,6 +4,7 @@ import { EnvironmentId, MessageId, readFileRef, ThreadId, type FileRef } from "@
 import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useOpenFromPage } from "./useOpenFromPage";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -36,9 +37,11 @@ type History = {
 const sameThread = (a: TetThreadRef, b: TetThreadRef) =>
   a.environmentId === b.environmentId && a.threadId === b.threadId;
 
-export function useOpenPassage() {
+export function useOpenPassage(push = false) {
   const navigation = useNavigation();
-  const select = useSelectWorkspaceDetail();
+  const replace = useSelectWorkspaceDetail();
+  const open = useOpenFromPage();
+  const select = push ? open : replace;
   /** `spaceId` is the passage's own Space, because Personal may not see it. */
   return (ref: PassageRef, contact = false, spaceId?: string) => {
     const { messageId, environmentId, threadId } = ref;

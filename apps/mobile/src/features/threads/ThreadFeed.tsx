@@ -254,6 +254,8 @@ import {
   readsFromLibrary,
   useOpensFromLibrary,
 } from "../../nostreka/savedFile";
+import { visibleSelection } from "../../nostreka/selectedFiles";
+import { ShowInFiles } from "../../nostreka/ShowInFiles";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { ThreadFilesContext, threadFiles, threadFilesAtom } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
@@ -1406,6 +1408,11 @@ function MessageAttachmentList(props: {
         ) : (
           <MessageAttachmentUnknown name={attachment.name} />
         )}
+        <ShowInFiles
+          fileRef={attachment.fileRef}
+          name={attachment.name}
+          thread={{ environmentId: props.environmentId, threadId: props.threadId }}
+        />
         {operationId ? (
           <RetryThreadFile
             environmentId={props.environmentId}
@@ -3001,6 +3008,14 @@ function renderFeedEntry(
               })}
             </View>
           ) : null}
+          {attachments.map((file) => (
+            <ShowInFiles
+              key={file.id}
+              name={file.name}
+              fileRef={file.fileRef}
+              thread={{ environmentId: props.environmentId, threadId: props.threadId }}
+            />
+          ))}
           {peer ? (
             <View style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}>
               <PeerMessageCard
@@ -3309,7 +3324,8 @@ function UserMessageContent(props: UserMessageContentProps) {
       ? reviewCommentChipLabel(label, record.rangeLabel, messages)
       : label;
   };
-  const body = splitUserMessageFileQuotes(liveText, props.context?.records);
+  const files = visibleSelection(liveText, props.context?.records);
+  const body = splitUserMessageFileQuotes(files.text, props.context?.records);
   const text = replaceComposerContextReferences(body.text, (ref) => {
     const available = props.context?.records.some((record) => record.contextId === ref.contextId);
     const label = available
@@ -3407,6 +3423,11 @@ function UserMessageContent(props: UserMessageContentProps) {
             ),
         }}
       />
+      {files.names.length ? (
+        <Text selectable className="mt-1 text-sm font-t3-medium text-user-bubble-foreground">
+          {files.names.join("\n")}
+        </Text>
+      ) : null}
       {body.quotes.map(({ record, start }, index) => {
         const label = displayLabel(record.label, record.contextId);
         return (
@@ -3852,8 +3873,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const publishFiles = useAtomSet(
     threadFilesAtom(scopedThreadKey(props.environmentId, props.threadId)),
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the reader opens as a route over this feed, outside its context
-  useEffect(() => publishFiles(files), [files, publishFiles]);
+  const partial = !!(props.historyControls?.hasMoreHistory || props.historyControls?.gaps.length);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The reader and the file picker open over this feed.
+  useEffect(() => publishFiles({ ...files, partial }), [files, partial, publishFiles]);
   const computer = useSavedEnvironmentLabels().get(props.environmentId) ?? null;
   const liveFileLabel = useLiveFileLabel(computer);
   const [toast, setToast] = useState<{ message: string; until: number } | null>(null);
