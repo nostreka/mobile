@@ -159,9 +159,16 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   // Kept with the text, so that a restart does not turn it into a message for Personal.
   const spaceId =
     useAtomValue(composerDraftsAtom, (drafts) => drafts[draftKey]?.spaceId) ?? "personal";
+  const rawProjectId = useAtomValue(
+    composerDraftsAtom,
+    (drafts) => drafts[draftKey]?.spaceProjectId,
+  );
   const space = findSpace(owningSpaceOf(spaceId));
   // A chosen Space that is gone never turns into Personal by itself. The person picks again.
   const selectedSpaceId = space?.id ?? spaceId;
+  const projectEntry = rawProjectId ? findSpace(rawProjectId) : undefined;
+  const selectedProjectId =
+    projectEntry && projectEntry.parentId === selectedSpaceId ? projectEntry.id : null;
   const lostSpace = !space && spaceId !== "personal";
   const spaceChoices = (of: readonly TetSpace[]) =>
     of.map((item) => ({
@@ -331,6 +338,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         draftKey,
         environmentId,
         spaceId: selectedSpaceId,
+        ...(selectedProjectId ? { projectId: selectedProjectId } : {}),
         metadata,
         model,
         mode,

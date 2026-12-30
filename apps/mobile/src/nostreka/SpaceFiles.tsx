@@ -74,6 +74,9 @@ import { Action, Disclosure, SearchBox, styles } from "./TetControls";
 import { TetFrame, useTetRead } from "./TetPage";
 import { isSpace, nostrekaTetClient as tet } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
+import { projectlessDraftKey } from "../state/new-task-draft-key";
+import { setComposerDraftText, updateComposerDraftSettings } from "../state/use-composer-drafts";
+import { useOpenFromPage } from "./useOpenFromPage";
 
 async function pickPhotos(): Promise<PickedFile[]> {
   const picker = await import("expo-image-picker");
@@ -220,8 +223,21 @@ export function SpaceFileList({
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { projectsOf, findSpace } = useThreadSpaces();
+  const { projectsOf, findSpace, projectsVersion } = useThreadSpaces();
+  const openPage = useOpenFromPage();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
+  const canStartFromFile = projectsVersion === 1 && !space?.archived;
+  const startFromFile = (label: string, revisionId?: string) => {
+    const draftId = projectlessDraftKey(`file-${spaceId}-${label}`);
+    const fileLabel = revisionId ? `${label} (${revisionId})` : label;
+    setComposerDraftText(draftId, gt`Let’s work on ${{ file: fileLabel }}.`);
+    const targetSpace = space?.parentId ?? spaceId;
+    updateComposerDraftSettings(draftId, {
+      spaceId: targetSpace === "personal" ? undefined : targetSpace,
+      spaceProjectId: space?.parentId ? space.id : undefined,
+    });
+    openPage({ name: "Thread", params: { draft: { projectless: true, draftId } } });
+  };
   const childProjects = path ? [] : projectsOf(spaceId);
   const spaceName = displaySpaceName(findSpace(spaceId), gt) ?? gt`Files`;
   const read = useCallback(
@@ -785,6 +801,17 @@ export function SpaceFileList({
           },
         ]
       : []),
+    ...(canStartFromFile && entry.kind !== "directory"
+      ? [
+          {
+            id: "start-thread",
+            title: gt`Start thread`,
+            icon: "plus.bubble",
+            disabled: blocked,
+            onPress: () => startFromFile(entry.path || entry.name, entry.revisionId),
+          },
+        ]
+      : []),
     ...(canCreateLink
       ? [
           {
@@ -841,6 +868,17 @@ export function SpaceFileList({
     entry.source === "folder"
       ? menuItems(entry.file)
       : [
+          ...(canStartFromFile
+            ? [
+                {
+                  id: "start-thread",
+                  title: gt`Start thread`,
+                  icon: "plus.bubble" as const,
+                  disabled: blocked,
+                  onPress: () => startFromFile(entry.name, entry.revisionId),
+                },
+              ]
+            : []),
           {
             id: "share",
             title: gt`Save or share`,

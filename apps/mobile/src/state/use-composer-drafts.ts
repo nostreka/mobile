@@ -531,6 +531,8 @@ export interface ComposerDraft {
   readonly project?: ComposerDraftProject;
   /** The Space other than Personal that a new thread's text is meant for. */
   readonly spaceId?: string;
+  /** Optional Nostreka project inside `spaceId` for a new thread. */
+  readonly spaceProjectId?: string;
 }
 
 export interface ComposerDraftProject {
@@ -546,6 +548,7 @@ export interface ComposerDraftContent {
   readonly sourceShareId?: string;
   /** The Space the text is meant for, saved with it so that it is never without one. */
   readonly spaceId?: string | undefined;
+  readonly spaceProjectId?: string | undefined;
 }
 
 export interface ComposerDraftWorkspaceSelection {
@@ -578,6 +581,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "workspaceSelection"
   | "project"
   | "spaceId"
+  | "spaceProjectId"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -617,6 +621,7 @@ const ComposerDraftSchema = Schema.Struct({
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
   spaceId: Schema.optional(Schema.String),
+  spaceProjectId: Schema.optional(Schema.String),
 });
 
 const PersistedComposerDraftsSchema = Schema.Struct({
@@ -811,7 +816,8 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.interactionMode === undefined &&
     draft.freshContext !== true &&
     draft.workspaceSelection === undefined &&
-    draft.spaceId === undefined
+    draft.spaceId === undefined &&
+    draft.spaceProjectId === undefined
   );
 }
 
@@ -1883,6 +1889,7 @@ export function clearComposerDraftContentState(
     workspaceSelection,
     project: _project,
     spaceId: _spaceId,
+    spaceProjectId: _spaceProjectId,
     ...retained
   } = existing;
   const draft = {
@@ -2000,6 +2007,7 @@ export function mergeComposerDraftContentState(
         context,
         ...(importedShareIds ? { importedShareIds } : {}),
         ...(content.spaceId === undefined ? {} : { spaceId: content.spaceId }),
+        ...(content.spaceProjectId === undefined ? {} : { spaceProjectId: content.spaceProjectId }),
       },
       content.sourceShareId ? attachments.slice(existing.attachments.length) : [],
     ),
@@ -2053,7 +2061,8 @@ export function sameComposerDraftState(a: ComposerDraft, b: ComposerDraft): bool
     a.freshContext === b.freshContext &&
     a.unconfirmedMessageId === b.unconfirmedMessageId &&
     a.workspaceSelection === b.workspaceSelection &&
-    a.spaceId === b.spaceId
+    a.spaceId === b.spaceId &&
+    a.spaceProjectId === b.spaceProjectId
   );
 }
 
@@ -2085,7 +2094,8 @@ export function undoComposerDraftMergeState(
       | "freshContext"
       | "unconfirmedMessageId"
       | "workspaceSelection"
-      | "spaceId",
+      | "spaceId"
+      | "spaceProjectId",
   >(
     key: K,
   ): ComposerDraft[K] => (existing[key] === merged[key] ? snapshot[key] : existing[key]);
@@ -2109,6 +2119,7 @@ export function undoComposerDraftMergeState(
     unconfirmedMessageId: undoSetting("unconfirmedMessageId"),
     workspaceSelection: undoSetting("workspaceSelection"),
     spaceId: undoSetting("spaceId"),
+    spaceProjectId: undoSetting("spaceProjectId"),
   };
   return withComposerDraft(current, draftKey, draft);
 }

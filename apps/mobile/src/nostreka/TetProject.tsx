@@ -11,6 +11,9 @@ import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelect
 import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
+import { IconMenu } from "./SpaceFileRows";
+import { StartThreadField } from "./StartThreadField";
+import { openMoveProject } from "./ThreadProject";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown, TetTime } from "./TetMessage";
 import { TetDocumentText } from "./TetDocumentText";
@@ -281,9 +284,10 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
-  const { findSpace, projectsOf } = useThreadSpaces();
+  const { findSpace, projectsOf, projectsVersion, spaces, archivedSpaces } = useThreadSpaces();
   const project = findSpace(spaceId);
   const holder = project?.parentId ? findSpace(project.parentId) : undefined;
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
   const readTasks = useCallback(
     (signal: AbortSignal) =>
       tet.call<ProjectTasks & { open?: number }>("projectTasks", spaceId, {}, signal),
@@ -293,8 +297,22 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
     (signal: AbortSignal) => tet.call<DocumentRef[]>("projectDocuments", spaceId, {}, signal),
     [spaceId],
   );
-  const tasks = useTetRead(readTasks, true);
-  const documents = useTetRead(readDocuments, true);
+  const readLinkedFiles = useCallback(
+    (signal: AbortSignal) =>
+      tet.call<{
+        items: ReadonlyArray<{
+          readonly itemId?: string;
+          readonly name: string;
+          readonly spaceId: string;
+          readonly revisionId?: string;
+          readonly collection?: string;
+        }>;
+      }>("fileSearch", spaceId, { query: "", limit: 20 }, signal),
+    [spaceId],
+  );
+  const tasks = useTetRead(readTasks, !!project?.kataProject);
+  const documents = useTetRead(readDocuments, !!project?.kataProject);
+  const linkedFiles = useTetRead(readLinkedFiles, projectsVersion === 1 && !!holder);
   const name = project?.name ?? gt`Tasks and documents`;
   const data = tasks.last;
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
@@ -379,6 +397,23 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
           },
         ]
       : []),
+    ...(linkedFiles.last?.items?.some((item) => item.collection === "delivery")
+      ? [
+          heading("linked-files", gt`Files from conversations`),
+          ...linkedFiles.last.items
+            .filter((item) => item.collection === "delivery")
+            .map((item) => ({
+              key: `linked/${item.itemId ?? item.name}/${item.revisionId ?? ""}`,
+              kind: "row" as const,
+              render: () => (
+                <PageRow
+                  title={item.name}
+                  onPress={() => navigation.navigate("SpaceFiles", { spaceId })}
+                />
+              ),
+            })),
+        ]
+      : []),
     {
       key: "files",
       kind: "more",
@@ -405,13 +440,41 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
       ),
     })),
   ];
+  const canMoveProject =
+    projectsVersion === 1 &&
+    !!holder &&
+    grant === "online" &&
+    [...spaces, ...archivedSpaces].some((s) => s.id !== holder.id);
   return (
-    <TetFrame title={name}>
+    <TetFrame
+      title={name}
+      action={
+        canMoveProject ? (
+          <IconMenu
+            icon="ellipsis"
+            label={gt`Project actions`}
+            items={[
+              {
+                id: "move-project",
+                title: gt`Move project…`,
+                icon: "folder",
+                onPress: () =>
+                  openMoveProject({
+                    projectId: spaceId,
+                    projectName: name,
+                    fromSpaceId: holder.id,
+                  }),
+              },
+            ]}
+          />
+        ) : null
+      }
+    >
       <PageList
         key={accessKey}
         items={items}
         header={
-          <View style={{ paddingHorizontal: 16 }}>
+          <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {holder ? (
               <Pressable
                 accessibilityRole="link"
@@ -430,6 +493,15 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
                   {holder.name ?? holder.id}
                 </Text>
               </Pressable>
+            ) : null}
+            {projectsVersion === 1 && holder && !project?.archived && catalog ? (
+              <StartThreadField
+                home={catalog.homeEnvironmentId}
+                spaceId={holder.id}
+                projectId={spaceId}
+                field={spaceId}
+                statusQuestion={null}
+              />
             ) : null}
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
               {project?.archived ? gt`Archived.` : null}

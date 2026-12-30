@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
 import { AppText as Text } from "../components/ui/AppText";
@@ -13,7 +13,7 @@ import { Sheet } from "../components/ui/Sheet";
 import { SheetScrollView } from "../components/ui/SheetScrollView";
 import { appAtomRegistry } from "../state/atom-registry";
 import { useLandscapeColors } from "./Landscape";
-import { nostrekaTetClient as tet } from "./tetClient";
+import { nostrekaTetClient as tet, type TetProjectMovePlan } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
 
 type ProjectRequest =
@@ -27,6 +27,12 @@ type ProjectRequest =
   | {
       readonly kind: "create";
       readonly spaceId: string;
+    }
+  | {
+      readonly kind: "move";
+      readonly projectId: string;
+      readonly projectName: string;
+      readonly fromSpaceId: string;
     };
 
 const projectRequestAtom = Atom.make<ProjectRequest | null>(null).pipe(Atom.keepAlive);
@@ -44,25 +50,120 @@ export function openNewProject(spaceId: string) {
   appAtomRegistry.set(projectRequestAtom, { kind: "create", spaceId });
 }
 
+export function openMoveProject(request: {
+  readonly projectId: string;
+  readonly projectName: string;
+  readonly fromSpaceId: string;
+}) {
+  appAtomRegistry.set(projectRequestAtom, { kind: "move", ...request });
+}
+
 export function ThreadProjectHost() {
   const request = useAtomValue(projectRequestAtom);
-  return request ? (
-    <ThreadProjectSheet
-      key={JSON.stringify(request)}
-      request={request}
-      onClose={() => {
-        if (appAtomRegistry.get(projectRequestAtom) === request)
-          appAtomRegistry.set(projectRequestAtom, null);
-      }}
-    />
-  ) : null;
+  if (!request) return null;
+  const close = () => {
+    if (appAtomRegistry.get(projectRequestAtom) === request)
+      appAtomRegistry.set(projectRequestAtom, null);
+  };
+  return request.kind === "move" ? (
+    <MoveProjectSheet key={JSON.stringify(request)} request={request} onClose={close} />
+  ) : (
+    <ThreadProjectSheet key={JSON.stringify(request)} request={request} onClose={close} />
+  );
+}
+
+function MoveProjectSheet({
+  request,
+  onClose,
+}: {
+  readonly request: Extract<ProjectRequest, { readonly kind: "move" }>;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const { spaces, archivedSpaces } = useThreadSpaces();
+  const targets = useMemo(
+    () => [...spaces, ...archivedSpaces].filter((s) => s.id !== request.fromSpaceId),
+    [spaces, archivedSpaces, request.fromSpaceId],
+  );
+  const [plans, setPlans] = useState<Readonly<Record<string, TetProjectMovePlan | "failed">>>({});
+  const [busy, setBusy] = useState(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load reach previews for each target Space while sheet is open
+  useEffect(() => {
+    let active = true;
+    for (const target of targets) {
+      void tet
+        .previewProjectMove(request.projectId, target.id)
+        .then((plan) => {
+          if (active) setPlans((prev) => ({ ...prev, [target.id]: plan }));
+        })
+        .catch(() => {
+          if (active) setPlans((prev) => ({ ...prev, [target.id]: "failed" }));
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [request.projectId, targets]);
+
+  const move = async (targetId: string) => {
+    const plan = plans[targetId];
+    if (busy || !plan || plan === "failed") return;
+    setBusy(true);
+    try {
+      await tet.moveProject(request.projectId, request.fromSpaceId, targetId, plan.preview);
+      setBusy(false);
+      onClose();
+    } catch {
+      setBusy(false);
+      Dialog.alert(gt`Could not move project`, gt`Access may have changed. Try again.`);
+    }
+  };
+
+  const summary = (plan: TetProjectMovePlan | "failed" | undefined) => {
+    if (!plan) return gt`Checking access…`;
+    if (plan === "failed") return gt`Could not check access`;
+    const parts: string[] = [];
+    if (plan.readers.length) parts.push(gt`New access: ${{ spaces: plan.readers.join(", ") }}`);
+    else parts.push(gt`No one else gains access`);
+    if (plan.detachedThreads > 0)
+      parts.push(gt`Detached conversations: ${{ count: plan.detachedThreads }}`);
+    return parts.join(" · ");
+  };
+
+  return (
+    <Sheet title={gt`Move project`} onClose={onClose}>
+      <SheetScrollView>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>
+            {gt`Move “${{ project: request.projectName }}” to another Space. Manually placed conversations stay where they are and detach from this project.`}
+          </Text>
+          <ListSection title={gt`Destination Space`}>
+            {targets.map((target) => {
+              const plan = plans[target.id];
+              return (
+                <ListActionRow
+                  key={target.id}
+                  label={target.name ?? target.id}
+                  description={summary(plan)}
+                  disabled={busy || !plan || plan === "failed"}
+                  onPress={() => void move(target.id)}
+                />
+              );
+            })}
+          </ListSection>
+        </View>
+      </SheetScrollView>
+    </Sheet>
+  );
 }
 
 function ThreadProjectSheet({
   request,
   onClose,
 }: {
-  readonly request: ProjectRequest;
+  readonly request: Exclude<ProjectRequest, { readonly kind: "move" }>;
   readonly onClose: () => void;
 }) {
   const gt = useGT();

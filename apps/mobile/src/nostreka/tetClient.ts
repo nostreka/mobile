@@ -1488,19 +1488,34 @@ export class NostrekaTetClient {
   }
 
   /**
-   * The ID for a thread that carries on another one's conversation, reserved in the same Space.
-   * Null for Personal, where the phone picks the ID itself. Throws when nobody confirms the Space.
+   * The ID for a thread that carries on another one's conversation, reserved in the same Space
+   * (and optional project). Null for Personal without a project, where the phone picks the ID itself.
+   * Throws when nobody confirms the Space.
    */
   async reserveBeside(source: TetThreadRef): Promise<string | null> {
     if (this.messageRules(source) === "refused")
       throw new TetCallError({ status: 401, message: "Access ended." });
     const spaceId = this.#lastSpace(source);
     if (spaceId === null) throw new TetCallError({ status: null, message: "Tet is offline." });
-    if (spaceId === "personal") return null;
-    const threadId = await this.reserveThread(source.environmentId, spaceId);
-    if (this.#lastSpace(source) !== spaceId)
+    const projectId = this.#lastProject(source, spaceId);
+    if (spaceId === "personal" && !projectId) return null;
+    const threadId = await this.reserveThread(source.environmentId, spaceId, projectId);
+    if (this.#lastSpace(source) !== spaceId || this.#lastProject(source, spaceId) !== projectId)
       throw new TetCallError({ status: 409, message: "The thread's Space changed." });
     return threadId;
+  }
+
+  #lastProject(thread: TetThreadRef, spaceId: string): string | null {
+    if (this.#accessEnded) return null;
+    const { catalog } = this.#snapshot;
+    if (!catalog) return null;
+    const assignment = catalog.assignments?.find(({ ref }) => isSameThread(ref, thread));
+    const projectId =
+      (assignment as { readonly projectId?: string } | undefined)?.projectId ?? null;
+    if (!projectId) return null;
+    return catalog.spaces.some((space) => space.id === projectId && space.parentId === spaceId)
+      ? projectId
+      : null;
   }
 
   /** A thread's Space by the last word of the home, or null while only the home could tell. */
@@ -2359,6 +2374,12 @@ export class NostrekaTetClient {
 
   async previewProjectMove(id: string, parentId: string): Promise<TetProjectMovePlan> {
     return await this.call<TetProjectMovePlan>("previewProjectMove", "personal", { id, parentId });
+  }
+
+  async moveProject(id: string, fromSpaceId: string, parentId: string, preview: string) {
+    const updated = await this.call<TetSpace>("editSpace", fromSpaceId, { id, parentId, preview });
+    await this.refreshCatalog().catch(() => undefined);
+    return updated;
   }
 
   /**

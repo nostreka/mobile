@@ -297,8 +297,10 @@ function HandOver({ task: { project, ref, uid, title, together } }: { task: Boar
       const task = `${findSpace(project)?.kataProject ?? project}#${ref}: ${title}`;
       setComposerDraftText(draftId, gt`Take on the task ${{ task }}`);
       const spaceId = owningSpaceOf(project);
+      const projectEntry = findSpace(project);
       updateComposerDraftSettings(draftId, {
         spaceId: spaceId === "personal" ? undefined : spaceId,
+        spaceProjectId: projectEntry?.parentId ? projectEntry.id : undefined,
       });
     }
     leaveSheet?.();
