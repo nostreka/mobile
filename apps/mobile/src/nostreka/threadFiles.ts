@@ -61,7 +61,8 @@ export const ThreadFilesContext = createContext<ConversationFiles<ThreadFile>>(N
 
 /** For the reader, which opens over the feed; `scopedThreadKey` names the thread. */
 export const threadFilesAtom = Atom.family((threadKey: string) =>
-  Atom.make<ConversationFiles<ThreadFile>>(NO_THREAD_FILES).pipe(
-    Atom.withLabel(`thread-files:${threadKey}`),
-  ),
+  Atom.make<ConversationFiles<ThreadFile> & { partial?: boolean }>({
+    ...NO_THREAD_FILES,
+    partial: true,
+  }).pipe(Atom.withLabel(`thread-files:${threadKey}`)),
 );

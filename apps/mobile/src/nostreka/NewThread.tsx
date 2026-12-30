@@ -9,16 +9,17 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import {
   KeyboardStickyView,
   useReanimatedKeyboardAnimation,
 } from "react-native-keyboard-controller";
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { ComposerEditorHandle } from "../components/ComposerEditor";
+import { ComposerEditor, type ComposerEditorHandle } from "../components/ComposerEditor";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
+import { useComposerTextRole } from "../features/settings/appearance/useScaledTextRole";
 import { connectionTone } from "../features/connection/connectionTone";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { draftScreenDefaults } from "../features/threads/draft-screen-defaults";
@@ -71,6 +72,9 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
   const { height, progress } = useReanimatedKeyboardAnimation();
   const room = use(ConversationContext)?.panorama?.room;
   const editorTop = useSharedValue(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const text = useComposerTextRole();
+  const { height: screenHeight } = useWindowDimensions();
   useAnimatedReaction(
     () => editorTop.get() + height.get() + progress.get() * bottom,
     (available) => room?.set(available),
@@ -90,15 +94,33 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
           <UnconfirmedMessageNotice threadRef={null} newThreadDraftKey={draftKey} />
         </View>
         {hostPicker}
-        <TextInput
-          autoFocus
-          multiline
-          placeholder={gt`Ask anything`}
-          placeholderTextColor={colors.muted}
-          style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
-          value={draft.text}
-          onChangeText={(value) => setComposerDraftText(draftKey, value)}
-        />
+        {draft.context ? (
+          <ComposerEditor
+            draftKey={draftKey}
+            autoFocus
+            multiline
+            value={draft.text}
+            placeholder={gt`Ask anything`}
+            onChangeText={(value) => setComposerDraftText(draftKey, value)}
+            onContentSizeChange={(size) => setContentHeight(size.height)}
+            textStyle={{ color: colors.text, ...text }}
+            style={{
+              minHeight: 44,
+              height: Math.ceil(contentHeight),
+              maxHeight: screenHeight * 0.4,
+            }}
+          />
+        ) : (
+          <TextInput
+            autoFocus
+            multiline
+            placeholder={gt`Ask anything`}
+            placeholderTextColor={colors.muted}
+            style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
+            value={draft.text}
+            onChangeText={(value) => setComposerDraftText(draftKey, value)}
+          />
+        )}
       </KeyboardStickyView>
     </View>
   );

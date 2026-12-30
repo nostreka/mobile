@@ -1492,6 +1492,51 @@ describe("NostrekaTetClient", () => {
     await learned;
   });
 
+  it("keeps references through a queued edit and sends them only to a home with file search", async () => {
+    const tet = makeTetOnlyRouter();
+    const client = new NostrekaTetClient({
+      router: tet.router,
+      session: makeSession({ tetGrant: { ...TET_GRANT, online: false } }),
+      storage: makeMemoryStorage().store,
+      draftStorage: makeMemoryStorage().store,
+    });
+    await openDrafts(client);
+    const refresh = async (fileSearchVersion?: number) => {
+      const result = client.refreshCatalog();
+      (await tet.next()).answer(200, {
+        value: { homeEnvironmentId: HOME, available: true, spaces: [], fileSearchVersion },
+      });
+      await result;
+    };
+    await refresh(1);
+    const reference = {
+      space: "personal",
+      name: "Bids/Offer.pdf",
+      collection: "folder" as const,
+      revisionId: "r2",
+      attached: false,
+    };
+    client.setText("Compare");
+    await client.addReference(reference, client.draftSession());
+    await client.queueDraft(() => "first");
+    await client.withdrawMessage("first", true);
+    expect(client.getDraft().selected).toEqual([reference]);
+    const { delivered } = await send(client, "second");
+    const call = await tet.next();
+    expect(call.method).toBe("sendTet");
+    expect(call.params).toEqual({ commandId: "second", text: "Compare", selected: [reference] });
+    call.answer(200, { value: { ref: CONTACT, messageId: "m1" } });
+    await delivered;
+    await client.addReference(reference, client.draftSession());
+    const unsupported = client.call("fileSearch", "personal");
+    (await tet.next()).answer(400, { error: "Unknown home request." });
+    await expect(unsupported).rejects.toThrow();
+    expect(client.getSnapshot().catalog?.fileSearchVersion).not.toBe(1);
+    const failed = await send(client, "third");
+    await failed.delivered;
+    expect(client.getDraft().outbox).toMatchObject([{ selected: [reference], stopped: "failed" }]);
+  });
+
   it("keeps an attached file for the retry of a message whose delivery is unknown", async () => {
     const tet = makeTetOnlyRouter();
     const removed: string[] = [];

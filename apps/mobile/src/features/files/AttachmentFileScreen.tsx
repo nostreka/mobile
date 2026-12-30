@@ -13,6 +13,7 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { loadThreadFile } from "../../lib/downloadSentFile";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { ShowInFiles } from "../../nostreka/ShowInFiles";
 import { FileDetails } from "../../nostreka/FileDetails";
 import { retryOperation, fileVersionLabel, goneFileState } from "../../nostreka/fileState";
 import { readsFromLibrary } from "../../nostreka/savedFile";
@@ -75,31 +76,38 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   const operationId = sent && retryOperation(sent);
   const details =
     sent && state ? (
-      <FileDetails
-        state={document.failure === "gone" ? goneFileState(state) : state}
-        source={sent.source}
-        retry={
-          environmentId && threadId && operationId ? (
-            <RetryThreadFile
-              environmentId={environmentId}
-              threadId={threadId}
-              operationId={operationId}
-              name={sent.name}
-            />
-          ) : null
-        }
-        onOpenNewer={
-          newer && environmentId
-            ? () =>
-                navigation.dispatch(
-                  StackActions.push(
-                    "ThreadAttachment",
-                    threadFileParams(environmentId, threadId, newer),
-                  ),
-                )
-            : undefined
-        }
-      />
+      <>
+        <ShowInFiles
+          name={sent.name}
+          fileRef={sent.fileRef}
+          thread={environmentId && threadId ? { environmentId, threadId } : undefined}
+        />
+        <FileDetails
+          state={document.failure === "gone" ? goneFileState(state) : state}
+          source={sent.source}
+          retry={
+            environmentId && threadId && operationId ? (
+              <RetryThreadFile
+                environmentId={environmentId}
+                threadId={threadId}
+                operationId={operationId}
+                name={sent.name}
+              />
+            ) : null
+          }
+          onOpenNewer={
+            newer && environmentId
+              ? () =>
+                  navigation.dispatch(
+                    StackActions.push(
+                      "ThreadAttachment",
+                      threadFileParams(environmentId, threadId, newer),
+                    ),
+                  )
+              : undefined
+          }
+        />
+      </>
     ) : null;
   const refresh = useRefreshAssetUrl(environmentId, document.resource);
   const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;

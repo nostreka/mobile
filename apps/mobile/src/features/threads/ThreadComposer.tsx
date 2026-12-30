@@ -1109,15 +1109,25 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }
                 onPickMedia={props.onPickDraftMedia}
                 library={
-                  librarySpace &&
-                  capabilities?.fileDeliveryVersion === 1 &&
-                  capabilities.fileAttachments
+                  librarySpace
                     ? {
                         spaceId: librarySpace,
+                        ...(!props.isDraft
+                          ? {
+                              thread: {
+                                environmentId: props.environmentId,
+                                threadId: props.selectedThread.id,
+                              },
+                            }
+                          : {}),
                         draftKey: composerDraftKey,
-                        maxBytes: clampFileAttachmentUploadBytes(
-                          capabilities.fileAttachments.maxUploadBytes,
-                        ),
+                        canReuse:
+                          capabilities?.fileDeliveryVersion === 1 && !!capabilities.fileAttachments,
+                        maxBytes: capabilities?.fileAttachments
+                          ? clampFileAttachmentUploadBytes(
+                              capabilities.fileAttachments.maxUploadBytes,
+                            )
+                          : 0,
                       }
                     : undefined
                 }

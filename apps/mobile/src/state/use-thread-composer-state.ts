@@ -624,20 +624,24 @@ export function useThreadComposerState(input: {
       Dialog.alert(resolve(msg("Could not save the queued message")), resolve(NO_TET_ACCESS));
       return;
     }
-    const context = withSpaceGuidance(placedThread(thread), payload.context);
+    const wire = serializeComposerMessageForServer(
+      restoreAttachmentOnlyBootstrapPrompt(text, payload.attachments.length > 0),
+      withSpaceGuidance(placedThread(thread), payload.context),
+      draft.attachments,
+    );
     const result = await editQueuedRun({
       environmentId: thread.environmentId,
       input: {
         threadId: thread.id,
         runId: edit.runId,
-        text: restoreAttachmentOnlyBootstrapPrompt(text, payload.attachments.length > 0),
+        text: wire.text,
         ...(!edit.followsThreadSelection || draft.modelSelection
           ? { modelSelection: draft.modelSelection ?? thread.modelSelection }
           : {}),
         edit: {
           messageId: edit.messageId,
           attachments: payload.attachments,
-          ...(context ? { context } : {}),
+          ...(wire.context ? { context: wire.context } : {}),
         },
       },
     });
@@ -799,6 +803,7 @@ export function useThreadComposerState(input: {
                   prepared.attachments.length > 0,
                 ),
                 uploadedComposerContext(draft.context, attachments, prepared.attachments),
+                attachments,
               ),
               attachments: prepared.attachments,
               titleSeed: deriveThreadTitleSeed(

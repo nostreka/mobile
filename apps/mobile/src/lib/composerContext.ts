@@ -3,6 +3,7 @@ import {
   type ComposerModelMentionOccurrence,
 } from "@t3tools/client-runtime/composer-model-mentions";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
+import { messageWithFiles, type SelectedFile } from "../nostreka/selectedFiles";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { videoMimeType } from "@t3tools/shared/video";
 import { type M, mSource, msg } from "gt-react-native";
@@ -246,9 +247,13 @@ export function uploadedComposerContext(
 export function serializeComposerMessageForServer(
   composerText: string,
   context: OrchestrationMessageContext | undefined,
+  attachments: readonly { readonly selected?: SelectedFile }[] = [],
 ): { text: string; context?: OrchestrationMessageContext } {
   const text = isImageReferencesOnly(composerText)
     ? ATTACHMENT_ONLY_BOOTSTRAP_PROMPT
     : composerText;
+  const selected = attachments.flatMap((a) => (a.selected ? [a.selected] : []));
+  if (selected.length || context?.records.some((r) => r.kind === "selection"))
+    return messageWithFiles(text, context ?? { version: 1, records: [] }, selected);
   return { text, ...(context ? { context } : {}) };
 }

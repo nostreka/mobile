@@ -1,3 +1,4 @@
+import { chosenName, fileKey } from "./selectedFiles";
 import { useGT } from "gt-react-native";
 import { Text, View } from "react-native";
 import { ComposerAttachmentThumbnail } from "../components/ComposerAttachmentStrip";
@@ -48,6 +49,11 @@ export function TetOutboxMessage({
         marginBottom: 14,
       }}
     >
+      {message.selected?.map((file) => (
+        <Text key={fileKey(file)} style={{ color: colors.text }}>
+          {chosenName(file)}
+        </Text>
+      ))}
       {attachments.length ? (
         <View style={[styles.buttons, { justifyContent: "flex-end" }]}>
           {attachments.map((attachment) => (

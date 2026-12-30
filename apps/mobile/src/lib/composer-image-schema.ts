@@ -1,3 +1,4 @@
+import { SelectedFile } from "../nostreka/selectedFiles";
 import * as Schema from "effect/Schema";
 import { FileRef, EnvironmentId, PastedTextAttachmentSource } from "@t3tools/contracts";
 
@@ -12,6 +13,7 @@ export const DraftComposerImageAttachmentSchema = Schema.Struct({
   dataUrl: Schema.optional(Schema.String.check(Schema.isNonEmpty())),
   contentDigest: Schema.optional(Schema.String),
   fileRef: Schema.optional(FileRef),
+  selected: Schema.optionalKey(SelectedFile),
   uploadedAttachmentId: Schema.optional(Schema.String),
   uploadEnvironmentId: Schema.optional(EnvironmentId),
 }).check(
@@ -32,6 +34,7 @@ export const DraftComposerFileAttachmentSchema = Schema.Struct({
   fileUri: Schema.String,
   source: Schema.optional(PastedTextAttachmentSource),
   fileRef: Schema.optional(FileRef),
+  selected: Schema.optionalKey(SelectedFile),
   uploadedAttachmentId: Schema.optional(Schema.String),
   uploadEnvironmentId: Schema.optional(EnvironmentId),
 });
