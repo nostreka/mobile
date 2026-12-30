@@ -410,7 +410,8 @@ export function FileTrash({
   spaceId: string;
   projectIds: readonly string[];
   writable: boolean;
-  onChanged: () => void;
+  /** Names the file that was restored or deleted for good. */
+  onChanged: (itemId: string) => void;
   onClose: () => void;
 }) {
   const gt = useGT();
@@ -440,7 +441,7 @@ export function FileTrash({
     }
     setBusy(false);
     reload();
-    onChanged();
+    onChanged(file.id);
   };
   const purge = (file: DeletedFile) =>
     void Dialog.confirm({

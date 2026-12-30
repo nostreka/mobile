@@ -9,6 +9,7 @@ import { ListSection } from "../components/ui/ListSection";
 import { ListToggleRow } from "../components/ui/ListToggleRow";
 import { Sheet } from "../components/ui/Sheet";
 import { SheetScrollView } from "../components/ui/SheetScrollView";
+import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "../state/atom-registry";
 import {
   checkThreadFiles,
@@ -16,6 +17,7 @@ import {
   deleteRequestAtom,
   deleteThreadLabel,
   deleteThreadWithFiles,
+  threadDeletionAtom,
   type DeleteRequest,
   type FileCheck,
 } from "./deleteThread";
@@ -80,12 +82,11 @@ function DeleteThread({
       { environmentId, threadId },
       withFiles ? reviewed : null,
       async (deleteFiles) => {
+        const key = scopedThreadKey(environmentId, threadId);
+        appAtomRegistry.set(threadDeletionAtom, { key, done: false });
         const deleted = await request.remove(deleteFiles);
-        // Whoever closed the sheet meanwhile may already be on another screen.
-        if (deleted && appAtomRegistry.get(deleteRequestAtom) === request) {
-          onClose();
-          request.onDeleted?.();
-        }
+        appAtomRegistry.set(threadDeletionAtom, deleted ? { key, done: true } : null);
+        if (deleted) onClose();
         return deleted;
       },
     );

@@ -308,20 +308,18 @@ function confirmThreadDeletion(
   m: M,
   executeAction: ReturnType<typeof useThreadActionExecutor>,
   thread: EnvironmentThreadShell,
-  onDeleted?: () => void,
 ) {
   if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, "delete"))) return;
   openDeleteThread({
     thread,
     remove: (deleteFiles) =>
       executeAction("delete", thread, undefined, undefined, undefined, deleteFiles),
-    onDeleted,
   });
 }
 
 export function useThreadListActions(): {
   readonly archiveThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
-  readonly confirmDeleteThread: (thread: EnvironmentThreadShell, onDeleted?: () => void) => void;
+  readonly confirmDeleteThread: (thread: EnvironmentThreadShell) => void;
   readonly settleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
   readonly snoozeThread: (thread: EnvironmentThreadShell, snoozedUntil: string) => Promise<boolean>;
   readonly unsnoozeThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -1036,8 +1034,8 @@ export function useThreadListActions(): {
     return moved;
   };
 
-  const confirmDeleteThread = (thread: EnvironmentThreadShell, onDeleted?: () => void) =>
-    confirmThreadDeletion(m, executeAction, thread, onDeleted);
+  const confirmDeleteThread = (thread: EnvironmentThreadShell) =>
+    confirmThreadDeletion(m, executeAction, thread);
 
   const settleThreads = async (inputThreads: ReadonlyArray<EnvironmentThreadShell>) => {
     const threads = deduplicateLiveThreads(inputThreads);
@@ -1875,9 +1873,8 @@ export function useThreadListActions(): {
     archiveThread: useStableCallback((thread: EnvironmentThreadShell) =>
       archiveThread(liveThread(thread)),
     ),
-    confirmDeleteThread: useStableCallback(
-      (thread: EnvironmentThreadShell, onDeleted?: () => void) =>
-        confirmDeleteThread(liveThread(thread), onDeleted),
+    confirmDeleteThread: useStableCallback((thread: EnvironmentThreadShell) =>
+      confirmDeleteThread(liveThread(thread)),
     ),
     settleThread: useStableCallback((thread: EnvironmentThreadShell) =>
       settleThread(liveThread(thread)),

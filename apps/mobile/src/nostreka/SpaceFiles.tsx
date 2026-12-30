@@ -121,6 +121,8 @@ interface Notice {
   readonly detail?: string;
   readonly problem?: boolean;
   readonly action?: { readonly label: string; readonly onPress: () => void };
+  /** The deleted file that the action brings back, while it is in the trash. */
+  readonly itemId?: string;
 }
 type OpenSheet =
   | {
@@ -406,6 +408,7 @@ export function SpaceFileList({
             : {
                 text: gt`Moved “${{ name }}” to the trash.`,
                 action: { label: gt`Undo`, onPress: () => void restoreDelivered(entry) },
+                itemId: entry.itemId,
               },
         ),
     });
@@ -1413,7 +1416,10 @@ export function SpaceFileList({
           spaceId={spaceId}
           projectIds={projects.map(({ id }) => id)}
           writable={correctable}
-          onChanged={known.reload}
+          onChanged={(itemId) => {
+            setNotice((current) => (current?.itemId === itemId ? null : current));
+            known.reload();
+          }}
           onClose={() => setSheet(null)}
         />
       ) : sheet?.kind === "versions" ? (

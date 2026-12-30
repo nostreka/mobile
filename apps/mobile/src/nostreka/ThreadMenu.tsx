@@ -36,7 +36,6 @@ interface ThreadMenuProps {
   readonly thread: EnvironmentThreadShell;
   readonly live: boolean;
   readonly actions: ReturnType<typeof useThreadListActions>;
-  /** After the thread left the lists, archived or deleted. */
   readonly onArchived?: () => void;
 }
 
@@ -228,7 +227,7 @@ function useThreadMenu({
       icon: "trash",
       destructive: true,
       disabled: !thread.archivedAt && !threadCanArchive(thread.runtime),
-      onPress: () => actions.confirmDeleteThread(thread, onArchived),
+      onPress: () => actions.confirmDeleteThread(thread),
     });
   }
   return {

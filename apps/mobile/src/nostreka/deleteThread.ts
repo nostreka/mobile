@@ -26,12 +26,20 @@ export interface DeleteRequest {
   readonly thread: EnvironmentThreadShell;
   /** Deletes the thread on its computer and reports a failure itself. */
   readonly remove: (deleteFiles: boolean) => Promise<boolean>;
-  readonly onDeleted?: (() => void) | undefined;
 }
 
 export const deleteRequestAtom = Atom.make<DeleteRequest | null>(null).pipe(Atom.keepAlive);
 export const openDeleteThread = (request: DeleteRequest) =>
   appAtomRegistry.set(deleteRequestAtom, request);
+
+/**
+ * The thread this phone deletes or has just deleted. Its host can announce the deletion before it
+ * answers, and until then the open thread must not turn into a draft or an error.
+ */
+export const threadDeletionAtom = Atom.make<{
+  readonly key: string;
+  readonly done: boolean;
+} | null>(null).pipe(Atom.keepAlive);
 
 const seszatRef = ({ environmentId, threadId }: TetThreadRef) => ({
   source: "seszat",

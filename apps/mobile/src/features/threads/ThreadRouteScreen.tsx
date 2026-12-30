@@ -8,6 +8,7 @@ import { useConnectSession } from "../../nostreka/useConnectSession";
 import { isTetAccessError, NO_TET_ACCESS, NO_TET_ANSWER } from "../../nostreka/spaceGuidance";
 import { isTetContactThreadIn } from "../../nostreka/tetClient";
 import { bySpaceRules, continuationId, placedThread } from "../../nostreka/threadPlace";
+import { threadDeletionAtom } from "../../nostreka/deleteThread";
 import { NOSTREKA_NAME } from "../../components/brandAssets";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -459,6 +460,18 @@ function UnavailableThreadDraftRedirect(props: { readonly environmentId: Environ
   return <OpeningThreadLoadingScreen />;
 }
 
+/** Leaves a thread that this phone deleted. A route under another screen waits until it is shown. */
+function DeletedThreadClose(props: { readonly onReturnToThread: (() => void) | undefined }) {
+  const goBack = useWorkspaceBackNavigation();
+  const isFocused = useIsFocused();
+  const leave = useEffectEvent(props.onReturnToThread ?? goBack);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaves the route of a deleted thread once it is focused
+  useEffect(() => {
+    if (isFocused) leave();
+  }, [isFocused]);
+  return <OpeningThreadLoadingScreen />;
+}
+
 /**
  * A chat the workspace reopened by itself and that is archived or deleted: back to the list, for
  * good. Render it only for the focused route: going back acts on the page in front.
@@ -615,6 +628,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   if (nextShownThreadKey !== shownThreadKey) {
     setShownThreadKey(nextShownThreadKey);
   }
+  const deletion = useAtomValue(threadDeletionAtom);
+  const deletedHere = nextShownThreadKey !== null && deletion?.key === nextShownThreadKey;
   const [unreachableThreadKey, setUnreachableThreadKey] = useState<string | null>(null);
   const attemptWait = routeThreadShown
     ? null
@@ -659,6 +674,10 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   if (environmentId === null || threadIdRaw === null) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
   }
+
+  if (deletedHere && deletion.done)
+    return withInspectorHeader(<DeletedThreadClose onReturnToThread={props.onReturnToThread} />);
+  if (deletedHere && !routeThreadShown) return withInspectorHeader(<OpeningThreadLoadingScreen />);
 
   const detailHasError = threadDetailErrorIsCurrent({
     connectionState: routeConnectionState,
