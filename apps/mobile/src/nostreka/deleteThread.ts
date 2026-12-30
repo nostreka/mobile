@@ -96,7 +96,8 @@ export function deleteThreadLabel(check: FileCheck, withFiles: boolean, resolve:
 /** `kept` counts the reviewed files that stayed after all. */
 export type DeleteOutcome =
   | "not-deleted"
-  | "files-failed"
+  /** The answer was lost or refused, so all, some or none of them can be in the trash. */
+  | "files-unconfirmed"
   | { readonly deleted: number; readonly kept: number };
 
 /**
@@ -115,6 +116,6 @@ export async function deleteThreadWithFiles(
   try {
     return await tet.call("deleteThreadFiles", "personal", { ref: seszatRef(ref), files, pending });
   } catch {
-    return "files-failed";
+    return "files-unconfirmed";
   }
 }

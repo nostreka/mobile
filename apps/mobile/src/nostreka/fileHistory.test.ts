@@ -2,12 +2,14 @@ import { expect, it } from "vite-plus/test";
 import {
   createDecisionSender,
   deleteDelivered,
+  mergeDecision,
   mergeTargets,
+  sameDecision,
   versionDecisions,
   type FileDecision,
   type FileHistory,
 } from "./fileHistory";
-import type { LibraryEntry } from "./spaceCollection";
+import { savedFileOf, type LibraryEntry } from "./spaceCollection";
 import { TetCallError } from "./tetClient";
 
 const entry = (itemId: string, more: Partial<LibraryEntry> = {}): LibraryEntry => ({
@@ -64,6 +66,20 @@ it("bases each decision on the current version", () => {
   expect(versionDecisions(single, single.versions[0]!)).toEqual([]);
 });
 
+it("ties a failed merge to its target and its choice of the current version", () => {
+  const history: FileHistory = {
+    itemId: "a",
+    currentRevisionId: "a-2",
+    versions: [],
+    corrections: [],
+  };
+  const failed = mergeDecision(history, entry("b"), false);
+  expect(failed).toMatchObject({ intoId: "b", intoRevisionId: "b-2", currentRevisionId: "b-2" });
+  expect(sameDecision(failed, mergeDecision(history, entry("b"), false))).toBe(true);
+  expect(sameDecision(failed, mergeDecision(history, entry("c"), false))).toBe(false);
+  expect(sameDecision(failed, mergeDecision(history, entry("b"), true))).toBe(false);
+});
+
 it("repeats an operation ID only for the same decision after a lost answer", async () => {
   const ids: unknown[] = [];
   const answers = [fail(null), fail(503), null, null, fail(409), null];
@@ -98,4 +114,19 @@ it("deletes only the version that the person saw as current", async () => {
   expect(calls).toEqual([["deleteFile", "home", { id: "a", revisionId: "a-2" }]]);
   expect(await deleteDelivered(answer(fail(409)), entry("a"))).toBe("newer");
   await expect(deleteDelivered(answer(fail(null)), entry("a"))).rejects.toThrow();
+});
+
+it("saves an older version under its own name and type after files were combined", () => {
+  const combined = entry("a", {
+    name: "Oferta.docx",
+    versions: [
+      { id: "word", name: "Oferta.docx", createdAt: "" },
+      { id: "pdf", name: "Oferta.pdf", createdAt: "" },
+    ],
+  });
+  expect(savedFileOf(combined, "pdf")).toEqual({
+    name: "Oferta.pdf",
+    mimeType: "application/pdf",
+  });
+  expect(savedFileOf(combined, "word").name).toBe("Oferta.docx");
 });

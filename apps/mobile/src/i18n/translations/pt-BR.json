@@ -17192,7 +17192,7 @@
   "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
   "a1629abf1d5337bc": ["Contexto: ", ["usage"]],
   "6e03853cce8bfc38": ["Abrir Space: ", ["space"]],
-  "05349149fee6a87a": "Thread excluída, mas os arquivos continuam em Arquivos. Exclua-os lá.",
+  "1b6be764ccaf309a": "Thread excluída. Não foi possível confirmar se os arquivos também foram excluídos. Verifique Arquivos e Lixeira.",
   "ea0c6610e0dc96b4": [
     "Thread excluída. Arquivos na lixeira: ",
     ["deleted"],

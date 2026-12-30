@@ -63,9 +63,11 @@ it("names no files when the person keeps them or the thread stays", async () => 
   expect(stays.log).toEqual([["thread.delete", true]]);
 });
 
-it("says so when the thread is gone but its files could not be deleted", async () => {
+it("does not claim to know about the files when their answer is lost", async () => {
   const tet = home(refuse(null));
-  expect(await deleteThreadWithFiles(tet, ref, reviewed, tet.remove(true))).toBe("files-failed");
+  expect(await deleteThreadWithFiles(tet, ref, reviewed, tet.remove(true))).toBe(
+    "files-unconfirmed",
+  );
 });
 
 it("checks files only where the home keeps them, and never blocks a deletion", async () => {

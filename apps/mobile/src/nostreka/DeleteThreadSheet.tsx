@@ -91,8 +91,11 @@ function DeleteThread({
       },
     );
     if (outcome === "not-deleted") setBusy(false);
-    else if (outcome === "files-failed")
-      Dialog.alert(gt`Files`, gt`Thread deleted, but its files stay in Files. Delete them there.`);
+    else if (outcome === "files-unconfirmed")
+      Dialog.alert(
+        gt`Files`,
+        gt`Thread deleted. Couldn’t confirm that its files were deleted too. Check Files and Trash.`,
+      );
     else if (outcome.kept)
       Dialog.alert(
         gt`Files`,

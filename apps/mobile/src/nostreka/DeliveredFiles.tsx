@@ -11,7 +11,9 @@ import { displaySpaceName } from "../i18n/spaceName";
 import { uuidv4 } from "../lib/uuid";
 import {
   createDecisionSender,
+  mergeDecision,
   mergeTargets,
+  sameDecision,
   undoableCorrection,
   entryOf,
   versionDecisions,
@@ -34,6 +36,8 @@ import { useThreadSpaces } from "./useReading";
 interface SheetNotice {
   readonly text: string;
   readonly problem?: boolean;
+  /** The decision that `action` sends again. */
+  readonly decision?: FileDecision;
   readonly action?: { readonly label: string; readonly onPress: () => void };
 }
 
@@ -103,7 +107,11 @@ export function FileVersions({
   const name = history?.versions.find(({ current }) => current)?.name ?? entry.name;
   const targets = history ? mergeTargets(entries, { spaceId, itemId: history.itemId }) : [];
 
-  const change = async (action: () => Promise<SheetNotice>, retry: () => void) => {
+  const change = async (
+    action: () => Promise<SheetNotice>,
+    retry: () => void,
+    decision?: FileDecision,
+  ) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
@@ -124,6 +132,7 @@ export function FileVersions({
         next = {
           text: problemText(error),
           problem: true,
+          ...(decision && { decision }),
           action: { label: gt`Try again`, onPress: retry },
         };
       }
@@ -156,6 +165,7 @@ export function FileVersions({
         };
       },
       () => decide(decision, done),
+      decision,
     );
 
   const dateOf = (at: string) =>
@@ -199,18 +209,8 @@ export function FileVersions({
         targets={targets}
         busy={busy}
         notice={notice}
-        onMerge={(target, currentRevisionId) =>
-          decide(
-            {
-              method: "mergeFiles",
-              id: history.itemId,
-              revisionId: history.currentRevisionId,
-              intoId: target.itemId,
-              intoRevisionId: target.revisionId,
-              currentRevisionId,
-            },
-            gt`Now one file with “${{ name: target.name }}”.`,
-          )
+        onMerge={(decision, target) =>
+          decide(decision, gt`Now one file with “${{ name: target.name }}”.`)
         }
         onBack={() => {
           setNotice(null);
@@ -322,7 +322,7 @@ function MergeFile({
   targets: readonly LibraryEntry[];
   busy: boolean;
   notice: SheetNotice | null;
-  onMerge: (target: LibraryEntry, currentRevisionId: string) => void;
+  onMerge: (decision: FileDecision, target: LibraryEntry) => void;
   onBack: () => void;
   onClose: () => void;
 }) {
@@ -335,6 +335,10 @@ function MergeFile({
   const dateOf = (at: number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
   const shown = targets.filter((entry) => matches(entry.name, query.trim()));
   const mine = history.versions.find(({ current }) => current);
+  const decision = target && mergeDecision(history, target, own);
+  // Trying again repeats the choice that failed, so it must not stand under another one.
+  const shownNotice =
+    notice?.decision && !(decision && sameDecision(notice.decision, decision)) ? null : notice;
   return (
     <FileSheet title={gt`This is a version of…`} onClose={onClose}>
       <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
@@ -345,7 +349,7 @@ function MergeFile({
         />
       </View>
       <Text style={{ color: colors.text, fontSize: 16, fontWeight: "600" }}>{name}</Text>
-      {target ? (
+      {target && decision ? (
         <>
           <Text accessibilityRole="header" style={{ color: colors.text }}>
             {gt`Which one is current?`}
@@ -367,12 +371,12 @@ function MergeFile({
               onPress={() => setOwn(true)}
             />
           </ListSection>
-          <NoticeLine notice={notice} busy={busy} />
+          <NoticeLine notice={shownNotice} busy={busy} />
           <View style={[styles.actions, { justifyContent: "flex-end" }]}>
             <Action
               label={gt`Combine files`}
               disabled={busy}
-              onPress={() => onMerge(target, own ? history.currentRevisionId : target.revisionId)}
+              onPress={() => onMerge(decision, target)}
             />
           </View>
         </>

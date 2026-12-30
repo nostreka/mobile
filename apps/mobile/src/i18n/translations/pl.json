@@ -18431,7 +18431,7 @@
   "0de2d4bb5d4f4472": ["Kontekst ", ["percent"]],
   "a1629abf1d5337bc": ["Kontekst: ", ["usage"]],
   "6e03853cce8bfc38": ["Otwórz Space: ", ["space"]],
-  "05349149fee6a87a": "Usunięto wątek, ale jego pliki zostały w Plikach. Usuń je tam.",
+  "1b6be764ccaf309a": "Usunięto wątek. Nie udało się potwierdzić usunięcia jego plików. Sprawdź Pliki i Kosz.",
   "ea0c6610e0dc96b4": [
     "Usunięto wątek. Pliki w koszu: ",
     ["deleted"],

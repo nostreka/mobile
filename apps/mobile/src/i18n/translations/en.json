@@ -16943,7 +16943,7 @@
   "0de2d4bb5d4f4472": ["Context ", ["percent"]],
   "a1629abf1d5337bc": ["Context: ", ["usage"]],
   "6e03853cce8bfc38": ["Open Space: ", ["space"]],
-  "05349149fee6a87a": "Thread deleted, but its files stay in Files. Delete them there.",
+  "1b6be764ccaf309a": "Thread deleted. Couldn’t confirm that its files were deleted too. Check Files and Trash.",
   "ea0c6610e0dc96b4": [
     "Thread deleted. Files in the trash: ",
     ["deleted"],

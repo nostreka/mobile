@@ -17066,7 +17066,7 @@
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
   "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
   "6e03853cce8bfc38": ["Öppna Space: ", ["space"]],
-  "05349149fee6a87a": "Tråden togs bort, men dess filer finns kvar i Filer. Ta bort dem där.",
+  "1b6be764ccaf309a": "Tråden togs bort. Det gick inte att bekräfta att dess filer också togs bort. Kontrollera Filer och Papperskorg.",
   "ea0c6610e0dc96b4": [
     "Tråden togs bort. Filer i papperskorgen: ",
     ["deleted"],

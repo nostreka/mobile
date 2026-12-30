@@ -17218,7 +17218,7 @@
   "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
   "a1629abf1d5337bc": ["Contexto: ", ["usage"]],
   "6e03853cce8bfc38": ["Abrir Space: ", ["space"]],
-  "05349149fee6a87a": "Hilo eliminado, pero sus archivos siguen en Archivos. Elimínalos allí.",
+  "1b6be764ccaf309a": "Hilo eliminado. No se pudo confirmar que también se eliminaran sus archivos. Revisa Archivos y Papelera.",
   "ea0c6610e0dc96b4": [
     "Hilo eliminado. Archivos en la papelera: ",
     ["deleted"],

@@ -100,6 +100,23 @@ export const mergeTargets = (
     .filter(isDelivered)
     .filter((entry) => entry.spaceId === spaceId && entry.itemId !== itemId);
 
+/** Combines a file into `target`. `own` keeps the current version of the file that joins. */
+export const mergeDecision = (
+  { itemId: id, currentRevisionId: revisionId }: FileHistory,
+  target: Pick<LibraryEntry, "itemId" | "revisionId">,
+  own: boolean,
+): FileDecision => ({
+  method: "mergeFiles",
+  id,
+  revisionId,
+  intoId: target.itemId,
+  intoRevisionId: target.revisionId,
+  currentRevisionId: own ? revisionId : target.revisionId,
+});
+
+export const sameDecision = (a: FileDecision, b: FileDecision) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * Sends decisions about versions. One whose answer was lost keeps its operation ID when it is sent
  * again, so the home makes it once. Any other decision gets a new ID.

@@ -17295,7 +17295,7 @@
   "0de2d4bb5d4f4472": ["Contexte ", ["percent"]],
   "a1629abf1d5337bc": ["Contexte : ", ["usage"]],
   "6e03853cce8bfc38": ["Ouvrir le Space : ", ["space"]],
-  "05349149fee6a87a": "Fil supprimé, mais ses fichiers restent dans Fichiers. Supprimez-les là-bas.",
+  "1b6be764ccaf309a": "Fil supprimé. Impossible de confirmer que ses fichiers l’ont été aussi. Vérifiez Fichiers et Corbeille.",
   "ea0c6610e0dc96b4": [
     "Fil supprimé. Fichiers dans la corbeille : ",
     ["deleted"],

@@ -10,8 +10,7 @@ import { Menu } from "../components/ui/Menu";
 import { FileReader, useLoadedDocument } from "../features/files/FileReader";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { fileVersionLabel } from "./fileState";
-import { isDelivered } from "./fileHistory";
-import type { CollectionEntry } from "./spaceCollection";
+import { nameOf, type CollectionEntry } from "./spaceCollection";
 import { loadCollectionFile } from "./spaceFileSource";
 import { usePlaceLabel } from "./SpaceFileRows";
 import { nostrekaTetClient as tet } from "./tetClient";
@@ -40,9 +39,7 @@ function Reader({
   onSelect: (revisionId: string) => void;
 }) {
   const { spaceId } = entry;
-  // Versions that became one file can have different names and types.
-  const name =
-    (isDelivered(entry) && entry.versions.find(({ id }) => id === revisionId)?.name) || entry.name;
+  const name = nameOf(entry, revisionId);
   const placeLabel = usePlaceLabel();
   const { catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   // The computer whose rules the links and images of a Markdown file follow.

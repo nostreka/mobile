@@ -17279,7 +17279,7 @@
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
   "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
   "6e03853cce8bfc38": ["Space öffnen: ", ["space"]],
-  "05349149fee6a87a": "Thread gelöscht, aber seine Dateien bleiben in Dateien. Lösche sie dort.",
+  "1b6be764ccaf309a": "Thread gelöscht. Es ließ sich nicht bestätigen, dass auch seine Dateien gelöscht wurden. Prüfe Dateien und Papierkorb.",
   "ea0c6610e0dc96b4": [
     "Thread gelöscht. Dateien im Papierkorb: ",
     ["deleted"],

@@ -1,7 +1,6 @@
 import { writeStreamedAttachmentFile } from "../lib/attachmentDownload";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { loadSavedCopy } from "./savedFile";
-import type { CollectionEntry } from "./spaceCollection";
+import { savedFileOf, type CollectionEntry } from "./spaceCollection";
 import { downloadSpaceFile, openSpaceFiles, type TransferProgress } from "./spaceFiles";
 
 /** Brings a local copy of a file from a folder, or of exactly `revisionId` from the library. */
@@ -13,10 +12,14 @@ export async function loadCollectionFile(
 ) {
   const { spaceId, name } = entry;
   if (entry.source === "library") {
-    const mimeType =
-      hostPreviewMimeTypeFromExtension(name.slice(name.lastIndexOf("."))) ??
-      "application/octet-stream";
-    return loadSavedCopy(spaceId, entry.itemId, revisionId, { name, mimeType }, signal, progress);
+    return loadSavedCopy(
+      spaceId,
+      entry.itemId,
+      revisionId,
+      savedFileOf(entry, revisionId),
+      signal,
+      progress,
+    );
   }
   const [path, mime] =
     entry.source === "folder" ? [entry.file.path, entry.file.mime] : [entry.path, ""];
