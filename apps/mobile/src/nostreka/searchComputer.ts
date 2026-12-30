@@ -4,7 +4,8 @@ import { AtomRegistry } from "effect/reactivity";
 import { appAtomRegistry } from "../state/atom-registry";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { readEnvironmentScope } from "../state/session";
-import { messageFiles, emptyPage, type SearchPage } from "./fileSearch";
+import { olderSettledThreads } from "../state/threads";
+import { emptyPage, matchingMessages, messageFiles, type SearchPage } from "./fileSearch";
 
 export interface SearchComputer {
   id: string;
@@ -12,6 +13,10 @@ export interface SearchComputer {
   live: boolean;
   answers: boolean;
   threads: readonly string[];
+  /** Whether threads that the phone has not loaded belong to the search too. */
+  unloaded: boolean;
+  /** Whether the archived threads of this computer could not be read. */
+  archiveMissing: boolean;
 }
 
 export async function searchComputer(
@@ -20,6 +25,7 @@ export async function searchComputer(
   query: string,
   confirm: (ids: string[]) => Promise<SearchPage>,
   signal: AbortSignal,
+  allows: (environmentId: EnvironmentId, threadId: ThreadId) => boolean,
 ) {
   const environmentId = EnvironmentId.make(computer.id);
   const gap = { spaceId, source: "messages" as const, computer: computer.label };
@@ -27,26 +33,34 @@ export async function searchComputer(
   const readable = () =>
     !signal.aborted && readEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   if (!computer.live || !readable() || query.length < 2) return missed;
-  if (!computer.threads.length) return emptyPage;
+  const olderThan = computer.unloaded
+    ? (appAtomRegistry.get(olderSettledThreads.olderSettledAtom(environmentId))?.before ?? null)
+    : null;
   const answers = computer.answers ? { includeQuestionAnswers: true } : {};
-  const threadIds = computer.threads.map((id) => ThreadId.make(id));
   try {
-    const found = await Effect.runPromise(
-      AtomRegistry.getResult(
-        appAtomRegistry,
-        orchestrationEnvironment.threadSearch({
-          environmentId,
-          input: { query, threadIds, limit: 50, ...answers },
-        }),
-        { suspendOnWaiting: true },
-      ),
-      { signal },
-    );
+    const { threadIds, rows, cut } = await matchingMessages({
+      threadIds: computer.threads.map((id) => ThreadId.make(id)),
+      olderThan,
+      allows: (threadId) => allows(environmentId, threadId),
+      search: (input) =>
+        Effect.runPromise(
+          AtomRegistry.getResult(
+            appAtomRegistry,
+            orchestrationEnvironment.threadSearch({
+              environmentId,
+              input: { query, ...input, ...answers },
+            }),
+            { suspendOnWaiting: true },
+          ),
+          { signal },
+        ),
+    });
     return await messageFiles({
       environmentId,
       query,
       threadIds,
-      rows: found.matches,
+      rows,
+      cut: cut || computer.archiveMissing,
       signal,
       confirm,
       readable,

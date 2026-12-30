@@ -11,6 +11,7 @@ import { expect, it } from "vite-plus/test";
 import { serializeComposerMessageForServer } from "../lib/composerContext";
 import {
   confirmedHits,
+  matchingMessages,
   messageFiles,
   emptyPage,
   localMatches,
@@ -183,6 +184,66 @@ it("reads the exact message on its computer, confirms only its deliveries and dr
     incomplete: true,
     gaps: [{ source: "messages", computer: "Laptop" }],
   });
+});
+
+it("searches settled threads that the phone has not loaded and says when something may be missing", async () => {
+  const [loaded, older, tet, child] = ["loaded", "older", "tet", "child"].map((id) =>
+    ThreadId.make(id),
+  ) as [ThreadId, ThreadId, ThreadId, ThreadId];
+  const match = (threadId: ThreadId, messageId: string) => ({
+    threadId,
+    messageId: MessageId.make(messageId),
+  });
+  const shell = (id: ThreadId, relationshipToParent: string | null = null) => ({
+    id,
+    lineage: { relationshipToParent },
+  });
+  type Search = Parameters<typeof matchingMessages>[0]["search"];
+  const asked: unknown[] = [];
+  const search = (async ({ threadIds, olderSettledBefore }: Parameters<Search>[0]) => {
+    asked.push(olderSettledBefore ?? threadIds);
+    if (olderSettledBefore)
+      // One message for each thread, and not the one with the photo.
+      return {
+        matches: [match(older, "without file")],
+        threads: [shell(loaded), shell(older), shell(tet), shell(child, "subagent")],
+      };
+    return { matches: threadIds?.includes(older) ? [match(older, "photo")] : [] };
+  }) as unknown as Search;
+  const options = { olderThan: "2026-12-01", search, allows: (id: ThreadId) => id !== tet };
+
+  const found = await matchingMessages({ ...options, threadIds: [loaded] });
+  expect(found).toEqual({
+    threadIds: [loaded, older],
+    rows: [match(older, "photo")],
+    cut: false,
+  });
+  // Also when no loaded thread belongs to the scope.
+  expect((await matchingMessages({ ...options, threadIds: [] })).rows).toHaveLength(1);
+
+  asked.length = 0;
+  await matchingMessages({ ...options, threadIds: [loaded], olderThan: null });
+  expect(asked).toEqual([[loaded]]);
+
+  const failing = (async (input: Parameters<Search>[0]) => {
+    if (input.olderSettledBefore) throw new Error("offline");
+    return { matches: [match(loaded, "own")] };
+  }) as unknown as Search;
+  expect(await matchingMessages({ ...options, threadIds: [loaded], search: failing })).toEqual({
+    threadIds: [loaded],
+    rows: [match(loaded, "own")],
+    cut: true,
+  });
+  const full = (async () => ({
+    matches: Array.from({ length: 50 }, (_, i) => match(loaded, String(i))),
+  })) as unknown as Search;
+  const limited = await matchingMessages({
+    ...options,
+    threadIds: [loaded],
+    olderThan: null,
+    search: full,
+  });
+  expect(limited.cut).toBe(true);
 });
 
 it("sends a single selection alongside the original text and attachment with only references in the quote", () => {

@@ -1,6 +1,9 @@
 import {
+  isListedThreadLineage,
   readFileRef,
   type EnvironmentId,
+  type OrchestrationV2SearchThreadsInput,
+  type OrchestrationV2SearchThreadsResult,
   type ThreadId,
   type MessageId,
   type OrchestrationV2GetMessageContextResult,
@@ -218,12 +221,58 @@ export async function confirmedHits(
   return page;
 }
 
+const SEARCH_LIMIT = 50;
+type ThreadSearch = (
+  input: Pick<OrchestrationV2SearchThreadsInput, "limit" | "threadIds" | "olderSettledBefore">,
+) => Promise<OrchestrationV2SearchThreadsResult>;
+
+/**
+ * The phone holds only the newest settled threads. The computer names the older ones that match,
+ * but with one message for each, so those threads are searched again for the message with the file.
+ */
+export async function matchingMessages({
+  threadIds: known,
+  olderThan,
+  search,
+  allows,
+}: {
+  threadIds: readonly ThreadId[];
+  olderThan: string | null;
+  search: ThreadSearch;
+  allows: (threadId: ThreadId) => boolean;
+}) {
+  let cut = false;
+  const read = async (input: Parameters<ThreadSearch>[0]) => {
+    const result = await search({ ...input, limit: SEARCH_LIMIT });
+    cut ||= result.matches.length >= SEARCH_LIMIT;
+    return result;
+  };
+  const inThreads = async (threadIds: readonly ThreadId[]) =>
+    threadIds.length ? (await read({ threadIds: [...threadIds] })).matches : [];
+  const inOlder = async () => {
+    if (olderThan === null) return { threadIds: [], rows: [] };
+    try {
+      const { threads = [] } = await read({ olderSettledBefore: olderThan });
+      const threadIds = threads.flatMap(({ id, lineage }) =>
+        isListedThreadLineage(lineage) && !known.includes(id) && allows(id) ? [id] : [],
+      );
+      return { threadIds, rows: await inThreads(threadIds) };
+    } catch {
+      cut = true;
+      return { threadIds: [], rows: [] };
+    }
+  };
+  const [rows, older] = await Promise.all([inThreads(known), inOlder()]);
+  return { threadIds: [...known, ...older.threadIds], rows: [...rows, ...older.rows], cut };
+}
+
 /** A search result is only a pointer. Its text and files come from the still-readable message. */
 export async function messageFiles({
   environmentId,
   query,
   threadIds,
   rows,
+  cut = false,
   signal,
   confirm,
   readable,
@@ -234,6 +283,8 @@ export async function messageFiles({
   query: string;
   threadIds: readonly ThreadId[];
   rows: readonly { threadId: ThreadId; messageId?: MessageId }[];
+  /** Whether more messages can match than the computer named. */
+  cut?: boolean;
   signal: AbortSignal;
   confirm: (ids: string[]) => Promise<SearchPage>;
   readable: () => boolean;
@@ -245,7 +296,7 @@ export async function messageFiles({
 }) {
   const matches = new Map<string, FileMatch>();
   const missed = { ...emptyPage, incomplete: true, gaps: [gap] };
-  let partial = rows.length >= 50;
+  let partial = cut;
   for (let start = 0; start < rows.length; start += 4) {
     if (!readable()) return missed;
     const group = rows.slice(start, start + 4);

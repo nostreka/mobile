@@ -310,7 +310,7 @@ export async function downloadSpaceFile(
   // Fetching a cloud-only file may change its revision on the first read.
   if (expectedRevision && expectedRevision !== revisionId)
     throw new StorageError({ status: 409, message: "File changed." });
-  let etag = dataless && !expectedRevision ? undefined : JSON.stringify(revisionId);
+  let etag = dataless ? undefined : JSON.stringify(revisionId);
   for (let offset = 0; offset < size;) {
     const length = Math.min(SPACE_CHUNK_BYTES, size - offset);
     const chunk = await files.downloadChunk({ path, offset, length }, signal);

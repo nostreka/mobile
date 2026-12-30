@@ -1,6 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationReadScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  EnvironmentId,
+  isListedThreadLineage,
+  ThreadId,
+} from "@t3tools/contracts";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useArchivedThreadSnapshots } from "../features/archive/useArchivedThreadSnapshots";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useServerConfigs } from "../state/entities";
 import { useEnvironmentsWithScope } from "../state/session";
@@ -41,39 +47,46 @@ function useSources(root: string, scope: FileScope, query: string) {
         : "",
     ),
   );
+  const inMessages = !!query && scope.kind !== "folder" && !fromTet;
+  const searchable = (id: EnvironmentId) =>
+    state(id) === "live" &&
+    allowed.has(id) &&
+    !!configs.get(id)?.environment.capabilities.scopedThreadSearch;
+  const archive = useArchivedThreadSnapshots(
+    inMessages && !thread ? hosts.map((host) => host.environmentId).filter(searchable) : [],
+  );
+  const archives = new Map(archive.snapshots.map((row) => [row.environmentId, row.snapshot]));
+  /** The same rule for threads that the phone holds, archived ones and those only the computer names. */
+  const allows = (id: EnvironmentId, threadId: ThreadId) => {
+    if (!hidden || hidden.some((r) => r.environmentId === id && r.threadId === threadId))
+      return false;
+    const space = spaceOf(id, threadId);
+    if (!space) return false;
+    if (scope.kind === "everywhere")
+      return !space.archived && !unseen.includes(space.parentId ?? space.id);
+    return scope.kind === "project" ? space.id === scope.id : (space.parentId ?? space.id) === root;
+  };
   const computers: SearchComputer[] = [];
-  if (query && scope.kind !== "folder" && !fromTet) {
+  if (inMessages) {
     for (const { environmentId: id, environmentLabel: label } of hosts) {
       if (thread && thread.environmentId !== id) continue;
-      const caps = configs.get(id)?.environment.capabilities;
-      const live = state(id) === "live" && allowed.has(id) && !!caps?.scopedThreadSearch;
+      const archived = archives
+        .get(id)
+        ?.threads.filter((row) => isListedThreadLineage(row.lineage));
       const ids = thread
         ? [thread.threadId]
-        : threads.flatMap((row) => {
-            if (
-              row.environmentId !== id ||
-              !hidden ||
-              hidden.some((r) => r.environmentId === id && r.threadId === row.id)
-            )
-              return [];
-            const space = spaceOf(id, row.id);
-            if (
-              !space ||
-              (scope.kind === "everywhere" &&
-                (space.archived || unseen.includes(space.parentId ?? space.id))) ||
-              (scope.kind === "project"
-                ? space.id !== scope.id
-                : scope.kind !== "everywhere" && (space.parentId ?? space.id) !== root)
-            )
-              return [];
-            return [row.id];
-          });
+        : [...threads.filter((row) => row.environmentId === id), ...(archived ?? [])].flatMap(
+            (row) => (allows(id, row.id) ? [row.id] : []),
+          );
+      const live = searchable(id);
       computers.push({
         id,
         label,
         live,
-        answers: !!caps?.questionAnswerSearch,
-        threads: ids.sort(),
+        answers: !!configs.get(id)?.environment.capabilities.questionAnswerSearch,
+        threads: [...new Set(ids)].sort(),
+        unloaded: !thread,
+        archiveMissing: !thread && live && !archived && !archive.isLoading,
       });
     }
   }
@@ -92,7 +105,12 @@ function useSources(root: string, scope: FileScope, query: string) {
   ];
   const partial =
     !!thread && (!readable || (fromTet ? contact.page?.hasOlder !== false : loaded.partial));
-  return { computers, ids, partial, earlier: !!readable && partial, fromTet, unseen };
+  return {
+    sources: { computers, ids, partial, earlier: !!readable && partial, fromTet, unseen },
+    allows,
+    archiveLoading: archive.isLoading,
+    refreshArchive: archive.refresh,
+  };
 }
 
 type SearchState = { key: string; offset: number; page: SearchPage; busy: boolean };
@@ -101,13 +119,14 @@ async function loadPage(
   offset: number,
   page: SearchPage,
   signal: AbortSignal,
+  allows: ReturnType<typeof useSources>["allows"],
   set: (value: SearchState) => void,
 ) {
   const { root, scope, query, sources } = JSON.parse(key) as {
     root: string;
     scope: FileScope;
     query: string;
-    sources: ReturnType<typeof useSources>;
+    sources: ReturnType<typeof useSources>["sources"];
   };
   const params = scopeParams(root, scope);
   const read = (args: Record<string, unknown>) =>
@@ -153,7 +172,9 @@ async function loadPage(
     set({ key, offset, page: own, busy: !!extra });
     if (!extra) return;
     const more = await Promise.all(
-      sources.computers.map((computer) => searchComputer(computer, root, query, confirm, signal)),
+      sources.computers.map((computer) =>
+        searchComputer(computer, root, query, confirm, signal, allows),
+      ),
     );
     if (sources.fromTet && scope.kind === "thread") {
       const inThread = await read({ query, limit: 100, offset });
@@ -185,7 +206,11 @@ async function loadPage(
 
 export function useFileSearch(root: string, scope: FileScope, query: string, active: boolean) {
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const sources = useSources(root, scope, active ? query : "");
+  const { sources, allows, archiveLoading, refreshArchive } = useSources(
+    root,
+    scope,
+    active ? query : "",
+  );
   const [attempt, retry] = useState(0);
   const key = JSON.stringify({
     root,
@@ -206,7 +231,7 @@ export function useFileSearch(root: string, scope: FileScope, query: string, act
     const controller = new AbortController();
     const { signal } = controller;
     const timer = setTimeout(
-      () => void loadPage(key, offset, page, signal, set),
+      () => void loadPage(key, offset, page, signal, allows, set),
       offset || !query ? 0 : 250,
     );
     return () => {
@@ -215,14 +240,20 @@ export function useFileSearch(root: string, scope: FileScope, query: string, act
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new page is the answer to this request. Only its offset starts the next request.
   }, [active, grant, key, offset]);
-  const busy = grant === "online" && (!current || current.busy);
+  // The archive joins the search when it arrives. Until then nothing says that the search is done.
+  const busy = grant === "online" && (!current || current.busy || archiveLoading);
   const retryable = grant !== "online" || page.incomplete;
   return {
     page,
     busy,
     unseen: sources.unseen,
     incomplete: retryable || sources.unseen.length > 0,
-    retry: retryable ? () => retry((n) => n + 1) : undefined,
+    retry: retryable
+      ? () => {
+          if (sources.computers.some((computer) => computer.archiveMissing)) refreshArchive();
+          retry((n) => n + 1);
+        }
+      : undefined,
     more:
       page.nextOffset === null || busy
         ? undefined
