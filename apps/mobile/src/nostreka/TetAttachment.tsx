@@ -1,3 +1,4 @@
+import { RetryTetFile } from "./RetryFileDelivery";
 import { useGT } from "gt-react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -151,6 +152,7 @@ export function TetAttachment({
           }
         />
       </View>
+      {!disabled && state.notice === "failed" ? <RetryTetFile file={file} /> : null}
       {state.savable ? (
         <SaveToSpace source={spaceId} items={() => [contactFileSave(messageId, file)]} />
       ) : null}

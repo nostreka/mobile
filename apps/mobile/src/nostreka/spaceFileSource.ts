@@ -1,9 +1,6 @@
-import {
-  writeGeneratedAttachmentFile,
-  writeStreamedAttachmentFile,
-} from "../lib/attachmentDownload";
-import { base64ToBytes } from "./remoteClient";
-import { openSaved } from "./savedFile";
+import { writeStreamedAttachmentFile } from "../lib/attachmentDownload";
+import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
+import { loadSavedCopy } from "./savedFile";
 import type { CollectionEntry } from "./spaceCollection";
 import { downloadSpaceFile, openSpaceFiles, type TransferProgress } from "./spaceFiles";
 
@@ -16,12 +13,10 @@ export async function loadCollectionFile(
 ) {
   const { spaceId, name } = entry;
   if (entry.source === "library") {
-    const { mime, base64 } = await openSaved(spaceId, entry.itemId, revisionId, signal);
-    const copy = await writeGeneratedAttachmentFile({
-      attachment: { name, mimeType: mime },
-      bytes: base64ToBytes(base64),
-    });
-    return { copy, mime };
+    const mimeType =
+      hostPreviewMimeTypeFromExtension(name.slice(name.lastIndexOf("."))) ??
+      "application/octet-stream";
+    return loadSavedCopy(spaceId, entry.itemId, revisionId, { name, mimeType }, signal, progress);
   }
   const [path, mime] =
     entry.source === "folder" ? [entry.file.path, entry.file.mime] : [entry.path, ""];
