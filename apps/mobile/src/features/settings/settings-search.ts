@@ -212,6 +212,11 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`instructions`,
     msg({ context: "settings search keyword" })`managed`,
   ],
+  TetAutonomy: [
+    msg({ context: "settings search keyword" })`caretaker`,
+    msg({ context: "settings search keyword" })`ask`,
+    msg({ context: "settings search keyword" })`report`,
+  ],
   SettingsArchive: [
     msg({ context: "settings search keyword" })`archive`,
     msg({ context: "settings search keyword" })`archived`,
@@ -279,6 +284,7 @@ const SETTINGS_SEARCH_TERMS = {
     | "TetModel"
     | "TetIntegrations"
     | "TetGuidance"
+    | "TetAutonomy"
     | "SettingsFleet",
     readonly (string | Msg)[]
   >
