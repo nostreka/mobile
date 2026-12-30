@@ -14424,7 +14424,7 @@
   "85c346ae97469732": "Kör på",
   "3bd5988534b354ff": "Bara granskningarna nedan startar av sig själva. Du lämnar över uppgifter till agenter. Pågående samtal kan fortfarande registrera observationer. Förvaltaren börjar inte arbeta med dem automatiskt.",
   "3720be461f17735c": "Inget startar av sig självt. Du lämnar över uppgifter till agenter. Pågående samtal kan fortfarande registrera observationer. Förvaltaren börjar inte arbeta med dem automatiskt.",
-  "f977b0d22a9b43a9": "Slutför det som påbörjats, kontrollerar det som ser klart ut, rensar upp gamla uppgifter och släpper ändringar. Av nya uppgifter startar den bara de som står först på tur.",
+  "14bdaf3742085267": "Slutför det som påbörjats, kontrollerar det som ser klart ut, bedömer rapporter, rensar upp gamla uppgifter och släpper ändringar. Av nya uppgifter startar den bara de som står först på tur.",
   "dda24c2494b3a726": "Gör samma sak och tar själv nästa uppgifter från listan tills du slår om den igen.",
   "3b86e0c9e34bac9d": ["Arbetar med: ", ["title"], "."],
   "6e19037efaaad08b": [

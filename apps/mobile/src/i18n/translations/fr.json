@@ -14602,7 +14602,7 @@
   "85c346ae97469732": "Enchaîne",
   "3bd5988534b354ff": "Seules les relectures ci-dessous démarrent toutes seules. Vous confiez les tâches aux agents. Les conversations en cours peuvent toujours consigner des observations. Le gardien ne les traitera pas automatiquement.",
   "3720be461f17735c": "Rien ne démarre tout seul. Vous confiez les tâches aux agents. Les conversations en cours peuvent toujours consigner des observations. Le gardien ne les traitera pas automatiquement.",
-  "f977b0d22a9b43a9": "Termine ce qui est commencé, vérifie ce qui semble prêt, fait le tri dans les anciennes tâches et publie les changements. Parmi les nouvelles tâches, il ne lance que les prioritaires.",
+  "14bdaf3742085267": "Termine ce qui est commencé, vérifie ce qui semble prêt, évalue les signalements, fait le tri dans les anciennes tâches et publie les changements. Parmi les nouvelles tâches, il ne lance que les prioritaires.",
   "dda24c2494b3a726": "Fait de même et prend de lui-même les tâches suivantes de la liste jusqu’à ce que vous le changiez.",
   "3b86e0c9e34bac9d": ["En cours : ", ["title"], "."],
   "6e19037efaaad08b": [
