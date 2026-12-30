@@ -406,6 +406,23 @@ it("resumes only the saved computers after a refresh granted routes before savin
   narrowed.lock();
 });
 
+it("asks for the passphrase while a computer offers what this phone was never granted", async () => {
+  using lab = await mobileFleet();
+  const { phone, hosts, routes, signal, phrase } = lab;
+  await phone.resumeMobile(hosts);
+  await phone.confirmMobile(phrase, signal);
+  const saved = phone.mobileProfile();
+  const resumed = await Connect.restore(saved.credentials);
+  expect(resumed.phraseNeeds(await resumed.resumeMobile(saved.hosts))).toEqual([]);
+  routes.splice(
+    routes.findIndex((route) => route.host === hosts[0]!.id && route.service === "host"),
+    1,
+  );
+  expect(resumed.phraseNeeds(await resumed.resumeMobile(saved.hosts))).toEqual(["access"]);
+  expect(resumed.phraseNeeds(await resumed.confirmMobile(phrase, signal))).toEqual([]);
+  resumed.lock();
+});
+
 it("signs a block from the saved vault without Connect, but only with the passphrase and the owner's separate key", async () => {
   using lab = await mobileFleet();
   const { phone, owner, hosts, signal, phrase, faults, connect, blocks } = lab;

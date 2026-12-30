@@ -11247,6 +11247,8 @@
   "57ab226eb61221f6": "Fleet-Passphrase",
   "7ae2d86a404c246d": "Alles einfügen",
   "201648969dd38684": ["Wort ", ["number"]],
+  "88eca7ac01b9d9c6": "Gib deine Fleet-Passphrase ein",
+  "6e5549cc9139616c": "Deine Computer bieten etwas Neues. Gib deine Fleet-Passphrase einmal ein, um es hier zu nutzen.",
   "c15172826ece153c": "Mit Face ID bestätigen",
   "c53f115c64f70c23": "Mit Fingerabdruck oder Gesicht bestätigen",
   "e324c1d199ce6e5e": "Falls du deine Passphrase verlierst",
@@ -14110,6 +14112,7 @@
   "e73066565ec617af": "Heruntergeladen, aber die App konnte nicht neu gestartet werden.",
   "33ceaf55cd028504": "Eine neue Version wurde heruntergeladen und wird automatisch installiert, wenn du die App das nächste Mal verlässt. Stattdessen jetzt installieren?",
   "e821adbeb7085e2f": "Später",
+  "a2e22dda34c28364": "Passphrase eingeben",
   "f6b7dae49b652100": "Jetzt installieren",
   "6753deea17e91bf5": "Geteilte ChatGPT-Nutzung",
   "6548d89073d94bb4": [

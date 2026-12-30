@@ -11267,6 +11267,8 @@
   "57ab226eb61221f6": "Phrase secrète de Fleet",
   "7ae2d86a404c246d": "Tout coller",
   "201648969dd38684": ["Mot ", ["number"]],
+  "88eca7ac01b9d9c6": "Saisissez la phrase secrète de Fleet",
+  "6e5549cc9139616c": "Vos ordinateurs proposent des nouveautés. Saisissez une fois la phrase secrète de Fleet pour les utiliser ici.",
   "c15172826ece153c": "Confirmez avec Face ID",
   "c53f115c64f70c23": "Confirmez avec votre empreinte ou votre visage",
   "e324c1d199ce6e5e": "Au cas où vous perdriez votre phrase secrète",
@@ -14120,6 +14122,7 @@
   "e73066565ec617af": "Téléchargée, mais impossible de redémarrer l’app.",
   "33ceaf55cd028504": "Une nouvelle version a été téléchargée et s’installera automatiquement la prochaine fois que vous quitterez l’app. L’installer maintenant ?",
   "e821adbeb7085e2f": "Plus tard",
+  "a2e22dda34c28364": "Saisir la phrase secrète",
   "f6b7dae49b652100": "Installer maintenant",
   "6753deea17e91bf5": "Utilisation partagée ChatGPT",
   "6548d89073d94bb4": [

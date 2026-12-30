@@ -169,6 +169,8 @@ export interface Preferences {
   readonly fleetPhoneKeyAskedFor?: string;
   readonly dismissedFleetEvents?: ReadonlyArray<number>;
   readonly dismissedFleetReplacement?: number;
+  /** The reasons for the Fleet passphrase that the person put off. */
+  readonly postponedPhraseNeeds?: string;
   readonly collapsedProjectGroups?: readonly string[];
   readonly dismissedDatabaseStorageNotices?: readonly string[];
   /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
@@ -305,6 +307,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     fleetPhoneKeyAskedFor?: string;
     dismissedFleetEvents?: ReadonlyArray<number>;
     dismissedFleetReplacement?: number;
+    postponedPhraseNeeds?: string;
     collapsedProjectGroups?: readonly string[];
     dismissedDatabaseStorageNotices?: readonly string[];
     connectDevicesSeenThrough?: Readonly<Record<string, number>>;
@@ -456,6 +459,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     Number.isSafeInteger(parsed.dismissedFleetReplacement)
   )
     preferences.dismissedFleetReplacement = parsed.dismissedFleetReplacement;
+  if (typeof parsed.postponedPhraseNeeds === "string")
+    preferences.postponedPhraseNeeds = parsed.postponedPhraseNeeds;
   if (Array.isArray(parsed.dismissedFleetEvents)) {
     preferences.dismissedFleetEvents = parsed.dismissedFleetEvents.filter(Number.isSafeInteger);
   }

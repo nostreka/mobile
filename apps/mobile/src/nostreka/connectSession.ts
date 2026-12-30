@@ -155,6 +155,8 @@ export interface ManagedComputer {
 
 export interface ConnectSessionSnapshot {
   readonly computers?: readonly ManagedComputer[];
+  /** Why this phone has to ask for the Fleet passphrase, see `phraseNeeds` in Connect. */
+  readonly phraseNeeds?: readonly string[];
   readonly phase: ConnectSessionPhase;
   readonly signIn: ConnectSignInInfo | null;
   readonly canStartNewFleet?: boolean;
@@ -252,6 +254,7 @@ export interface ConnectClientLike {
   readonly managementProof: Connect["managementProof"];
   readonly confirmMobile: Connect["confirmMobile"];
   readonly confirmFleet?: Connect["confirmFleet"];
+  readonly phraseNeeds?: Connect["phraseNeeds"];
   readonly refreshFleet?: Connect["refreshFleet"];
   readonly fleetView?: Connect["fleetView"];
   readonly syncSessionRoutes?: Connect["syncSessionRoutes"];
@@ -604,6 +607,7 @@ export class NostrekaConnectSession {
   #hostHints = new Map<string, PersistedHostEnvironmentHint>();
   #hostTokens = new Map<string, string>();
   #supportsManagement = false;
+  #phraseNeeds: readonly string[] = [];
   readonly #blockedComputers = new Set<string>();
   #contactOnly: ReadonlyArray<string> = [];
   readonly #management = new Map<
@@ -1879,6 +1883,9 @@ export class NostrekaConnectSession {
     const contactOnlyChanged = contactOnly.join() !== this.#contactOnly.join();
     this.#contactOnly = contactOnly;
     this.#supportsManagement = status.sessionManage === 1;
+    this.#phraseNeeds = this.#supportsManagement
+      ? (this.#activeClient?.phraseNeeds?.(status) ?? [])
+      : [];
     const management = routes.filter(
       (route) =>
         this.#supportsManagement &&
@@ -2803,6 +2810,7 @@ export class NostrekaConnectSession {
     this.#setSnapshot({
       ...this.#snapshot,
       directoryVersion: this.#lastAppliedVersion,
+      phraseNeeds: this.#phraseNeeds,
       authorizedHosts,
       computers: this.#activeProfile?.hosts
         .filter(
@@ -3073,6 +3081,11 @@ export class NostrekaConnectSession {
         this.#applyRoutes(routes, control, generation, status);
         this.#applyBrowserRoutes(status, routes, control);
       }
+    }
+    // The passphrase settles every need, even when the directory has nothing newer to apply.
+    if (this.#phraseNeeds.length > 0) {
+      this.#phraseNeeds = [];
+      this.#setSnapshot({ ...this.#snapshot, phraseNeeds: [] });
     }
     const after = this.#activeProfile?.hosts ?? [];
     const added = after.filter((host) => !before.has(host.id)).map((host) => host.name);

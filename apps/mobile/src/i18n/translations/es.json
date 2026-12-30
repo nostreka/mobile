@@ -11216,6 +11216,8 @@
   "57ab226eb61221f6": "Frase de contraseña de Fleet",
   "7ae2d86a404c246d": "Pegar todo",
   "201648969dd38684": ["Palabra ", ["number"]],
+  "88eca7ac01b9d9c6": "Introduce la frase de contraseña de Fleet",
+  "6e5549cc9139616c": "Tus ordenadores ofrecen algo nuevo. Introduce una vez la frase de contraseña de Fleet para usarlo aquí.",
   "c15172826ece153c": "Confirma con Face ID",
   "c53f115c64f70c23": "Confirma con tu huella o tu rostro",
   "e324c1d199ce6e5e": "Por si pierdes tu frase de contraseña",
@@ -14062,6 +14064,7 @@
   "e73066565ec617af": "Descargada, pero no se pudo reiniciar la app.",
   "33ceaf55cd028504": "Se ha descargado una versión nueva que se instala automáticamente la próxima vez que salgas de la app. ¿Instalarla ahora?",
   "e821adbeb7085e2f": "Más tarde",
+  "a2e22dda34c28364": "Introducir frase",
   "f6b7dae49b652100": "Instalar ahora",
   "6753deea17e91bf5": "Uso compartido de ChatGPT",
   "6548d89073d94bb4": [

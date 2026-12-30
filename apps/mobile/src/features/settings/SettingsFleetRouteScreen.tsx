@@ -20,6 +20,7 @@ import type {
   FleetPersonContact,
 } from "../../nostreka/connect/NostrekaConnect.d.mts";
 import { nostrekaConnectSession as session } from "../../nostreka/connectSession";
+import { useConnectSession } from "../../nostreka/useConnectSession";
 import { FleetConfirmation } from "./ComputerSettingsRouteScreen";
 import { PendingBlocks, useBlockDevices } from "./FleetOfflineBlock";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -69,6 +70,7 @@ function FleetMainPage() {
     if (navigation.canGoBack()) navigation.goBack();
   }, [navigation]);
 
+  const { phraseNeeds = [] } = useConnectSession();
   const fleet = useFleetData(leaveOnRevoke);
   const auth = useAuthorizedFleetAction(m, fleet.reload);
 
@@ -288,9 +290,11 @@ function FleetMainPage() {
         {!fleet.unlocked && fleet.supported && !fleet.offline ? (
           <SettingsSection
             footer={
-              unknownApprovedHost
-                ? gt`A new computer is available. Unlock Fleet to use it here.`
-                : gt`Unlock Fleet to manage computers, roles and sessions.`
+              phraseNeeds.length > 0
+                ? gt`Your computers offer something new. Enter your Fleet passphrase once to use it here.`
+                : unknownApprovedHost
+                  ? gt`A new computer is available. Unlock Fleet to use it here.`
+                  : gt`Unlock Fleet to manage computers, roles and sessions.`
             }
           >
             <ListActionRow icon="shield" label={gt`Unlock Fleet`} onPress={auth.openUnlock} />

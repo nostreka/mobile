@@ -11028,6 +11028,8 @@
   "57ab226eb61221f6": "Fleet passphrase",
   "7ae2d86a404c246d": "Paste all",
   "201648969dd38684": ["Word ", ["number"]],
+  "88eca7ac01b9d9c6": "Enter your Fleet passphrase",
+  "6e5549cc9139616c": "Your computers offer something new. Enter your Fleet passphrase once to use it here.",
   "c15172826ece153c": "Confirm with Face ID",
   "c53f115c64f70c23": "Confirm with your fingerprint or face",
   "e324c1d199ce6e5e": "In case you lose your passphrase",
@@ -13844,6 +13846,7 @@
   "e73066565ec617af": "Downloaded, but could not restart the app.",
   "33ceaf55cd028504": "A new version has been downloaded and installs automatically the next time you leave the app. Install it now instead?",
   "e821adbeb7085e2f": "Later",
+  "a2e22dda34c28364": "Enter passphrase",
   "f6b7dae49b652100": "Install Now",
   "6753deea17e91bf5": "ChatGPT shared usage",
   "6548d89073d94bb4": [
