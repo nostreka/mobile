@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Sheet } from "../components/ui/Sheet";
 import { useLandscapeColors } from "./Landscape";
 import { TetMatterCard } from "./TetMatterCard";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 import { matterNeedsReply, type TetMatter, type TetThreadRef } from "./tetClient";
 
 /** Every helper of this conversation, the ones waiting for the person first. */

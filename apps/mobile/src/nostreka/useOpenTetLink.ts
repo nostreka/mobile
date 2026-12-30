@@ -2,7 +2,7 @@ import { StackActions, useNavigation } from "@react-navigation/native";
 import { EnvironmentId, MessageId } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
-import { createContext, use, useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
 import * as Dialog from "../components/ui/Dialog";
 import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
 import { useOpenThreadLink } from "../features/threads/useOpenThreadLink";
@@ -13,13 +13,12 @@ import { resolveThreadLink } from "../state/entities";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { environmentPresentations } from "../state/presentation";
 import { documentLink } from "./documentLink";
+import { useOpenCitedSource } from "./useOpenCitedSource";
+import { LeaveSheetContext } from "./leaveSheet";
 import { messageTaskLinks, taskUid } from "./messageTaskLinks";
 import { openSpaceFiles } from "./spaceFiles";
 import { isTetContactThreadIn, nostrekaTetClient as tet } from "./tetClient";
 import { useOpenPassage } from "./TetHistory";
-
-/** Closes the sheet a link sits in, since the page it opens comes up underneath. */
-export const LeaveSheetContext = createContext<(() => void) | null>(null);
 
 const homeEnvironment = () => {
   const { catalog, contactThreads } = tet.getSnapshot();
@@ -36,6 +35,7 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
   const linked = useLinkedEnvironments(home);
   const openThread = useOpenThreadLink(home);
   const openPassage = useOpenPassage();
+  const openCitedSource = useOpenCitedSource(spaceId);
 
   const openThreadLink = (href: string) => {
     const [address = "", messageId] = href.split("#");
@@ -107,6 +107,7 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
 
   return async (href: string) => {
     if (
+      openCitedSource(href) ||
       openThreadLink(href) ||
       (await openTask(href)) ||
       (await tryOpenWebLink(href)) ||

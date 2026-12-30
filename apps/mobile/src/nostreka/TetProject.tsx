@@ -27,6 +27,8 @@ import {
   useTaskList,
   type PageItem,
 } from "./SpaceLists";
+import { CitedDocument } from "./CitedDocument";
+import type { Citation } from "./citedSource";
 import { DecisionOrFile, DocumentDecisions } from "./DocumentDecisions";
 import { DocumentLinksView, SourceLink } from "./DocumentLinks";
 import type { LinkedSource } from "./documentLinks";
@@ -438,8 +440,10 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
 
 export function TetDocumentScreen({
   route,
-}: StaticScreenProps<DocumentRef & { spaceId: string; anchor?: string; fromTopics?: boolean }>) {
-  const { spaceId, name, revisionId, itemId, anchor, fromTopics } = route.params;
+}: StaticScreenProps<
+  DocumentRef & { spaceId: string; anchor?: string; fromTopics?: boolean; cited?: Citation }
+>) {
+  const { spaceId, name, revisionId, itemId, anchor, fromTopics, cited } = route.params;
   const navigation = useNavigation();
   const colors = useLandscapeColors();
   const gt = useGT();
@@ -465,7 +469,18 @@ export function TetDocumentScreen({
           <Text style={{ color: colors.accent, fontWeight: "600" }}>{gt`Topics`}</Text>
         </Pressable>
       ) : null}
-      {!isDecisionsFile(name) ? (
+      {cited ? (
+        <CitedDocument spaceId={spaceId} cited={cited}>
+          {(source) => (
+            <DocumentFile
+              spaceId={spaceId}
+              name={source.name}
+              revisionId={source.revisionId}
+              itemId={source.itemId}
+            />
+          )}
+        </CitedDocument>
+      ) : !isDecisionsFile(name) ? (
         <>
           <DocumentDecisions spaceId={spaceId} name={name} itemId={itemId} />
           {file}

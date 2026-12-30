@@ -145,6 +145,7 @@ vi.mock("../nostreka/useMessageTaskLinks", () => ({
   useOpenTaskLink: () => vi.fn(),
   useTaskLinkStages: (markdown: string) => markdown,
 }));
+vi.mock("../nostreka/useOpenCitedSource", () => ({ useOpenCitedSource: () => () => false }));
 vi.mock("expo-video", () => ({
   useVideoPlayer: () => audio.video,
   VideoView: () => null,

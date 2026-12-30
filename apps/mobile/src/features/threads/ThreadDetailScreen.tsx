@@ -1843,6 +1843,9 @@ function ThreadDetailBody(
     windowsHost: props.serverConfig?.environment.platform.os === "windows",
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
+    placedThreadId: isListedThreadLineage(props.selectedThread.lineage)
+      ? props.selectedThread.id
+      : props.selectedThread.lineage.rootThreadId,
     detailRef: props.selectedThreadDetailRef,
     workspaceRoot: props.threadCwd,
     childThreadInputs,

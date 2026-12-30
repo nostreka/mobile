@@ -245,6 +245,7 @@ import {
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
 import { useGuidanceCards } from "../../nostreka/GuidanceCards";
+import { useOpenCitedSource } from "../../nostreka/useOpenCitedSource";
 import { useOpenTaskLink, useTaskLinkStages } from "../../nostreka/useMessageTaskLinks";
 import { taskUid } from "../../nostreka/messageTaskLinks";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
@@ -526,6 +527,8 @@ export interface ThreadFeedProps {
   readonly onEditPendingMessage: ((message: QueuedThreadMessage) => void) | null;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  /** The thread the home places in a Space: a subagent belongs where its root does. */
+  readonly placedThreadId?: ThreadId;
   /** Null while the thread's creation is queued: reading detail then caches a not-found as deleted. */
   readonly detailRef: ScopedThreadRef | null;
   readonly threadTitle: string;
@@ -3714,6 +3717,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
   const openPullRequest = useOpenPullRequest();
   const openTaskLink = useOpenTaskLink();
+  const openCitedSource = useOpenCitedSource({
+    environmentId: props.environmentId,
+    threadId: props.placedThreadId ?? props.threadId,
+  });
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const openLocalPreview = useOpenLocalPreview();
@@ -4074,7 +4081,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       );
       return;
     }
-    if (openTaskLink(href)) return;
+    if (openTaskLink(href) || openCitedSource(href)) return;
     if (parseMessageThreadLink(href)) {
       const target = resolveLinkedThread(href);
       if (target) openThreadLink(target);
