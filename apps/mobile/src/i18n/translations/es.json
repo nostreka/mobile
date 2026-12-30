@@ -16144,6 +16144,7 @@
   "0809143d6b29678f": "Seguir",
   "af4bb7abfa8ef03d": "Reanudar",
   "107a396767db440c": "Pausar",
+  "f3c199335a5ca76f": "Una tarea superior está en pausa. Reanúdala para continuar.",
   "90bf401e04454885": ["Se cambiará: ", ["tasks"]],
   "9d3731a7ec41af97": "En las tareas cerradas solo cambia el seguimiento.",
   "8c806bc8fffa3009": "Aún no hay cambios.",
@@ -16162,6 +16163,7 @@
   "1a3fd25690ac19dc": "Bloqueada",
   "142ca01cc668a5bd": "En pausa",
   "9ce56509e80a1812": "Cerrada",
+  "6488d8fdac669156": "Espera al hilo principal",
   "adbf0fb9cfceb586": "Qué probar",
   "aeb981d8559be27f": "Siguiente paso",
   "87dafa8b675cc7f5": "Revisión",
@@ -16243,8 +16245,10 @@
   "86fab501ff22670b": "Volver a los temas",
   "56ccaacd732e6c0f": "Descripción",
   "1c54db6d165a9f64": "Últimos comentarios",
+  "e1bc7b648b394c03": "Hilo principal",
   "e9d6c66984c031f2": "Parte de",
   "0f5ed0c30a8b5f1c": "Subtareas",
+  "558f88065d8e5cf5": "Este hilo no está disponible.",
   "5ff35c2b2ad332f7": "Archivo vacío",
   "5b244ccb8a5d771e": [
     [

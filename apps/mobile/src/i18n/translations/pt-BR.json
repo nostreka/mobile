@@ -16122,6 +16122,7 @@
   "0809143d6b29678f": "Acompanhar",
   "af4bb7abfa8ef03d": "Retomar",
   "107a396767db440c": "Pausar",
+  "f3c199335a5ca76f": "Uma tarefa acima desta está pausada. Retome-a para continuar.",
   "90bf401e04454885": ["Será alterado: ", ["tasks"]],
   "9d3731a7ec41af97": "Nas tarefas fechadas, só o acompanhamento muda.",
   "8c806bc8fffa3009": "Nada a alterar ainda.",
@@ -16140,6 +16141,7 @@
   "1a3fd25690ac19dc": "Bloqueada",
   "142ca01cc668a5bd": "Pausada",
   "9ce56509e80a1812": "Fechada",
+  "6488d8fdac669156": "Aguardando a conversa principal",
   "adbf0fb9cfceb586": "O que testar",
   "aeb981d8559be27f": "Próximo passo",
   "87dafa8b675cc7f5": "Revisão",
@@ -16221,8 +16223,10 @@
   "86fab501ff22670b": "Voltar aos tópicos",
   "56ccaacd732e6c0f": "Descrição",
   "1c54db6d165a9f64": "Últimos comentários",
+  "e1bc7b648b394c03": "Conversa principal",
   "e9d6c66984c031f2": "Parte de",
   "0f5ed0c30a8b5f1c": "Subtarefas",
+  "558f88065d8e5cf5": "Esta conversa não está disponível.",
   "5ff35c2b2ad332f7": "Arquivo vazio",
   "5b244ccb8a5d771e": [
     [

@@ -38,7 +38,7 @@ import {
   type TaskView,
 } from "./taskBoard";
 import { TaskBulkEditor, useInvolvement, usePriorityLabel } from "./TaskSettings";
-import { StageMark, STAGES } from "./TaskState";
+import { stageLook, StageMark, STAGES } from "./TaskState";
 import { Action, styles } from "./TetControls";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { LoadFailed, TetFrame } from "./TetPage";
@@ -553,7 +553,7 @@ function TaskRow({
     : null;
   const label = [
     task.title,
-    m(STAGES[stageOf(task)].label),
+    m(stageLook(task).label),
     result,
     time,
     project,
@@ -619,7 +619,7 @@ function TaskRow({
         <View
           style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 9 }}
         >
-          <StageMark stage={stageOf(task)} />
+          <StageMark look={stageLook(task)} />
           <Text style={small}>{time}</Text>
           {project ? (
             <Text numberOfLines={1} style={[small, { flexShrink: 1 }]}>

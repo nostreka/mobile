@@ -295,7 +295,7 @@ export function TaskSwitches({
       <Text style={{ color: on ? colors.accent : colors.text, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
-  const { watch = false, paused = false } = task;
+  const { watch = false, paused = false, inheritedPause = false } = task;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {pill(
@@ -306,7 +306,7 @@ export function TaskSwitches({
         watch,
         { watch: !watch },
       )}
-      {isClosed(task)
+      {isClosed(task) || inheritedPause
         ? null
         : pill(
             paused ? "play" : "pause",
@@ -316,6 +316,11 @@ export function TaskSwitches({
             paused,
             { paused: !paused },
           )}
+      {inheritedPause && !isClosed(task) ? (
+        <Text style={{ width: "100%", color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+          {gt`A task above this one is paused. Resume that one to go on.`}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -376,6 +381,7 @@ export function TaskBulkEditor({
               icon="pause"
               label={gt({ context: "verb, holds work on a task" })`Pause`}
               value={settings.paused}
+              disabled={open.every((task) => task.inheritedPause === true)}
               onPress={() => change({ paused: !settings.paused })}
             />
             <TaskPreferences

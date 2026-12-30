@@ -83,6 +83,12 @@ export interface BoardTask {
   readonly watch?: boolean;
   readonly deep?: boolean;
   readonly paused?: boolean;
+  /** A task above it is paused, so only that one can be resumed. An older home sends none. */
+  readonly inheritedPause?: boolean;
+  /** While `waiting`: the lead thread was asked, not the person. An older home sends none. */
+  readonly consulting?: boolean;
+  /** ID of the thread that leads the matter. It is not one of `threadIds`. An older home sends none. */
+  readonly caseOwner?: string;
   readonly involve?: Involvement;
   /** True on the task itself, or the title of the plan it inherits this from. */
   readonly together?: true | string | undefined;
@@ -148,7 +154,7 @@ export const involvementOf = (task: BoardTask): Involvement =>
 const settingsOf = (task: BoardTask): TaskSettings => ({
   watch: task.watch === true,
   deep: task.deep === true,
-  paused: task.paused === true,
+  paused: task.paused === true || task.inheritedPause === true,
   involve: involvementOf(task),
   priority: task.priority ?? null,
 });
@@ -183,6 +189,7 @@ export function changesFor(tasks: readonly BoardTask[], set: TaskSet): TaskChang
         set[name] !== before[name] &&
         set[name] !== own[name] &&
         (name !== "involve" || planOf(task) === undefined) &&
+        (name !== "paused" || task.inheritedPause !== true) &&
         (name === "watch" || !isClosed(task)),
     );
     return names.length

@@ -83,6 +83,14 @@ it("leaves mixed settings alone and undoes exactly what it changed", () => {
   ]);
   // Clearing a priority is a change, not a setting left alone.
   expect(changesFor(tasks, { priority: null }).map(({ ref }) => ref)).toEqual(["a", "b"]);
+  // What is paused above a task cannot be resumed on it, also when both are paused.
+  const under = [
+    task("d", { stage: "paused", inheritedPause: true }),
+    task("e", { stage: "paused", inheritedPause: true, paused: true }),
+    task("f", { stage: "paused", paused: true }),
+  ];
+  expect(commonSettings(under).paused).toBe(true);
+  expect(changesFor(under, { paused: false }).map(({ ref }) => ref)).toEqual(["f"]);
 });
 
 it("keeps a change over an older read, and lets a refused one or a newer read win", () => {

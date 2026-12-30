@@ -17312,6 +17312,7 @@
   "0809143d6b29678f": "Obserwuj",
   "af4bb7abfa8ef03d": "Wznów",
   "107a396767db440c": "Wstrzymaj",
+  "f3c199335a5ca76f": "Nadrzędne zadanie jest wstrzymane. Wznów je, żeby ruszyć dalej.",
   "90bf401e04454885": ["Do zmiany: ", ["tasks"]],
   "9d3731a7ec41af97": "W zamkniętych zadaniach zmieni się tylko obserwowanie.",
   "8c806bc8fffa3009": "Na razie nic się nie zmieni.",
@@ -17330,6 +17331,7 @@
   "1a3fd25690ac19dc": "Zablokowane",
   "142ca01cc668a5bd": "Wstrzymane",
   "9ce56509e80a1812": "Zamknięte",
+  "6488d8fdac669156": "Czeka na wątek prowadzący",
   "adbf0fb9cfceb586": "Co wypróbować",
   "aeb981d8559be27f": "Następny krok",
   "87dafa8b675cc7f5": "Przegląd",
@@ -17411,8 +17413,10 @@
   "86fab501ff22670b": "Wróć do tematów",
   "56ccaacd732e6c0f": "Opis",
   "1c54db6d165a9f64": "Ostatnie komentarze",
+  "e1bc7b648b394c03": "Wątek prowadzący",
   "e9d6c66984c031f2": "Część zadania",
   "0f5ed0c30a8b5f1c": "Podzadania",
+  "558f88065d8e5cf5": "Ten wątek jest niedostępny.",
   "5ff35c2b2ad332f7": "Pusty plik",
   "5b244ccb8a5d771e": [
     [
