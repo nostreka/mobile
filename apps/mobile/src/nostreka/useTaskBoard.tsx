@@ -234,6 +234,7 @@ export function writeSpace(spaceId: string, project: string) {
 export interface GivenAnswer {
   readonly accepted: boolean;
   readonly text: string;
+  readonly involve?: "trust" | undefined;
 }
 /** Why an answer was not taken, for the question that `asked` names. */
 export interface AnswerProblem {
@@ -244,7 +245,7 @@ export interface AnswerProblem {
 /** Saves the person's answer on the task. `task` is how it stands afterwards, when that is known. */
 export async function sendTaskAnswer(
   { project, ref, asked }: BoardTask,
-  { accepted, text }: GivenAnswer,
+  { accepted, text, involve }: GivenAnswer,
 ): Promise<{ readonly task?: BoardTask | undefined; readonly problem?: AnswerProblem }> {
   const draftKey = answerDraftKey(project, ref);
   const draft = tet.getDraft(draftKey).text;
@@ -255,7 +256,14 @@ export async function sendTaskAnswer(
     return { task };
   };
   const action = accepted ? "accept" : "answer";
-  const params = { project, ref, action, asked, ...(accepted ? {} : { text }) };
+  const params = {
+    project,
+    ref,
+    action,
+    asked,
+    ...(accepted ? {} : { text }),
+    ...(involve ? { involve } : {}),
+  };
   const answer = await inOrder(() => tet.call<BoardTask>("answerTask", project, params)).catch(
     (error: unknown) => (isTetConflict(error) ? "conflict" : "unconfirmed"),
   );

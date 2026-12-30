@@ -14,7 +14,7 @@ import { appAtomRegistry } from "../state/atom-registry";
 import { useLandscapeColors } from "./Landscape";
 import type { QueueAnswer } from "./queueAnswerStore";
 import { giveAnswer, undoAnswer, useQueueAnswers } from "./queueAnswers";
-import { AnswerFooter } from "./QuickAnswer";
+import { AnswerFooter, SentAnswer } from "./QuickAnswer";
 import type { TimelineRow } from "./shell";
 import { ALL_SPACES } from "./spaceActivity";
 import { Muted, noteItem, PageList, PageRow } from "./SpaceLists";
@@ -31,7 +31,7 @@ import {
 } from "./spaceQueue";
 import { stageOf, taskKey, type TaskBoard } from "./taskBoard";
 import { TaskState } from "./TaskState";
-import { Action, styles } from "./TetControls";
+import { styles } from "./TetControls";
 import { nostrekaTetClient as tet, type TetWaitingItem } from "./tetClient";
 import { TetFrame } from "./TetPage";
 import { TetWaitingRow, useWaitingTitle } from "./TetWaiting";
@@ -531,24 +531,6 @@ export function SpaceQueue({
         </>
       )}
       <View style={{ height: 1, marginTop: 8, backgroundColor: colors.line }} />
-    </View>
-  );
-}
-
-/** What was answered last, for as long as it can be taken back. */
-function SentAnswer({ text, onUndo }: { text: string; onUndo: () => void }) {
-  const gt = useGT();
-  const colors = useLandscapeColors();
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 }}
-    >
-      <SymbolView name="checkmark" size={14} tintColor={colors.success} />
-      <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.muted, fontSize: 14 }}>
-        {text.split("\n")[0]}
-      </Text>
-      <Action label={gt`Undo`} onPress={onUndo} />
     </View>
   );
 }
