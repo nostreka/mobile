@@ -19,6 +19,23 @@ interface Observation {
   location: string | null;
 }
 
+/** What an agent found out about a report. Homes before nostreka/nostreka#839 never send it. */
+export interface ReportAssessment {
+  verdict: "confirmed" | "handled" | "gone" | "expected" | "unproven";
+  conclusion: string;
+  evidence?: string;
+  missing?: string;
+  proposal?: string;
+  serious?: boolean;
+  /** The open task that repairs the problem, unlike the entry's own `task`, where it was noticed. */
+  task?: ReportTask;
+  /** Reports with the same cause. */
+  same?: string[];
+  /** The newer report whose assessment answers this one too. */
+  from?: string;
+  at: string;
+}
+
 export interface ReportEntry extends Observation {
   source:
     | {
@@ -30,6 +47,7 @@ export interface ReportEntry extends Observation {
       }
     | { kind: "tet"; spaceId: string; threadId?: string };
   task: ReportTask | null;
+  assessment?: ReportAssessment;
   seenCount: number;
   createdAt: string;
   updatedAt: string;
