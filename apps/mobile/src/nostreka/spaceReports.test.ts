@@ -1,8 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import {
   createReports,
+  groupAssessment,
+  repairProject,
   reportAccessKey,
   reportMarkers,
+  reportOutcome,
   reportRows,
   type ReportEntry,
   type ReportGroup,
@@ -327,4 +330,41 @@ it("ignores an earlier refresh that arrives after deletion and preserves expansi
   late.resolve(list);
   await pending;
   expect(reports.snapshot()).toMatchObject({ data: remaining, opened: ["g"], expanded: true });
+});
+
+const checked = {
+  verdict: "confirmed",
+  conclusion: "The folder is missing",
+  proposal: "Create it",
+  at: "2026-01-04",
+} as const;
+
+it("tells the state of a problem from its assessment and its repair, and nothing for an older or newer home", () => {
+  expect(reportOutcome(undefined)).toBeUndefined();
+  expect(reportOutcome({ ...checked, verdict: "later" as never })).toBeUndefined();
+  expect(reportOutcome(checked)).toBe("confirmed");
+  expect(reportOutcome({ ...checked, task })).toBe("handled");
+  expect(reportOutcome({ ...checked, verdict: "handled", task: { ...task, stage: "done" } })).toBe(
+    "repaired",
+  );
+});
+
+it("lifts an assessment above the entries only when it answers all of them", () => {
+  const same = [
+    { ...second, assessment: checked },
+    { ...first, assessment: { ...checked, from: "second" } },
+  ];
+  expect(groupAssessment({ ...group, entries: same }).shared).toBe(same[0]);
+  const mixed = [{ ...second, assessment: checked }, first];
+  expect(groupAssessment({ ...group, entries: mixed })).toEqual({
+    shared: undefined,
+    outcomes: ["confirmed"],
+  });
+  expect(groupAssessment(group)).toEqual({ shared: undefined, outcomes: [] });
+});
+
+it("suggests a project only when the report leaves no doubt", () => {
+  expect(repairProject({ ...group, projectId: "p" }, ["o", "p"])).toBe("p");
+  expect(repairProject(group, ["o"])).toBe("o");
+  expect(repairProject(group, ["o", "p"])).toBeUndefined();
 });

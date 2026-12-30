@@ -33,6 +33,8 @@ export interface ReportAssessment {
   same?: string[];
   /** The newer report whose assessment answers this one too. */
   from?: string;
+  /** The projects that may get a task about it. Only for a confirmed problem that nobody repairs. */
+  repairIn?: string[];
   at: string;
 }
 
@@ -69,6 +71,51 @@ export interface FrictionReportsResponse {
   totalReports: number;
   tasksUnavailable?: boolean;
   groups: ReportGroup[];
+}
+
+export type ReportOutcome = ReportAssessment["verdict"] | "repaired";
+
+const OUTCOMES: ReadonlySet<string> = new Set([
+  "confirmed",
+  "handled",
+  "gone",
+  "expected",
+  "unproven",
+]);
+
+/** What the person reads first. Undefined without an assessment or for a verdict that a newer home sends. */
+export function reportOutcome(assessment?: ReportAssessment): ReportOutcome | undefined {
+  if (!assessment || !OUTCOMES.has(assessment.verdict)) return undefined;
+  if (!assessment.task) return assessment.verdict;
+  return assessment.task.stage === "done" ? "repaired" : "handled";
+}
+
+/** One assessment for all entries stands above them, and different ones stand with their entries. */
+export function groupAssessment(group: ReportGroup) {
+  const all = group.entries.map((entry) => entry.assessment);
+  const [first] = all;
+  const shared =
+    first !== undefined &&
+    reportOutcome(first) !== undefined &&
+    all.every(
+      (other) =>
+        other?.at === first.at &&
+        other.verdict === first.verdict &&
+        other.conclusion === first.conclusion &&
+        other.task?.uid === first.task?.uid,
+    );
+  return {
+    shared: shared ? group.entries[0] : undefined,
+    outcomes: shared
+      ? []
+      : [...new Set(all.map(reportOutcome).filter((outcome) => outcome !== undefined))],
+  };
+}
+
+/** The project of the report, or the only one there is. Otherwise the person chooses. */
+export function repairProject(group: ReportGroup, repairIn: readonly string[]) {
+  if (group.projectId && repairIn.includes(group.projectId)) return group.projectId;
+  return repairIn.length === 1 ? repairIn[0] : undefined;
 }
 
 export function reportRows(group: ReportGroup, expanded: boolean) {

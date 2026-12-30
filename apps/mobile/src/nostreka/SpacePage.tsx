@@ -474,11 +474,12 @@ export function SpacePage({
   const {
     items: reportItems,
     accessKey,
-    toast: reportToast,
+    overlay: reportOverlay,
   } = useReportItems(
     spaceId,
     revision,
     canCare ? caretaker.state?.mode : null,
+    caretaker.state?.work,
     openReports,
     tab === "start",
   );
@@ -880,7 +881,7 @@ export function SpacePage({
           />
         </View>
       ) : null}
-      {reportToast}
+      {reportOverlay}
       {waiting.sheet}
       {careFor ? (
         <CaretakerSheet
