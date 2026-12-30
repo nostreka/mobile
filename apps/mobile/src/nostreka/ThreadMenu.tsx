@@ -23,6 +23,7 @@ import { useCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { nostrekaBrowserTabs } from "./browserTabs";
+import { lookupOffIn, setLookupOff } from "./conversationLookup";
 import { useLandscapeColors } from "./Landscape";
 import { openMoveThread } from "./MoveThread";
 import { ThreadSwipe } from "./ThreadSwipe";
@@ -73,6 +74,9 @@ function useThreadMenu({
   const movable = useSyncExternalStore(
     tet.subscribe,
     () => tet.getSnapshot().grant === "online" && !tet.isTetContactThread(environmentId, threadId),
+  );
+  const lookupOff = useSyncExternalStore(tet.subscribe, () =>
+    lookupOffIn(tet.getSnapshot().catalog, { environmentId, threadId }),
   );
   // A subagent's thread follows its parent.
   const own = thread.lineage.relationshipToParent !== "subagent";
@@ -140,6 +144,17 @@ function useThreadMenu({
       title: gt`Move to…`,
       icon: "folder",
       onPress: () => openMoveThread({ environmentId, threadId, from: spaceId }),
+    });
+  }
+  if (movable && lookupOff !== undefined && sideThreadKindOf(thread) === null && own) {
+    items.push({
+      id: "lookup",
+      title: lookupOff ? gt`Check decisions here again` : gt`Stop checking decisions here`,
+      icon: "doc.text",
+      onPress: () =>
+        void setLookupOff({ environmentId, threadId }, !lookupOff).catch(() =>
+          Dialog.alert(gt`Could not change this setting`, gt`Try again.`),
+        ),
     });
   }
   if (

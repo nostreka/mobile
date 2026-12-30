@@ -155,7 +155,7 @@ export function DecisionOrFile({
   );
 }
 
-function DecisionView({
+export function DecisionView({
   decision,
   scope,
 }: {

@@ -196,6 +196,8 @@ export interface TetCatalog {
   readonly taskBoard?: boolean;
   /** Whether the home answers `caretaker`. */
   readonly caretaker?: boolean;
+  /** Conversations whose agents may not look decisions up on their own. Missing from an older home. */
+  readonly lookupOff?: { readonly tet: boolean; readonly threads: ReadonlyArray<TetThreadRef> };
   /** Integrations that lost their sign-in; an older home does not name one used only in hidden Spaces. */
   readonly integrationSignIns?: ReadonlyArray<{
     readonly id: string;

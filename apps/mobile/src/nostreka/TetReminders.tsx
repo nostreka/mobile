@@ -10,6 +10,7 @@ import { SymbolView } from "../components/ui/AppSymbol";
 import * as Dialog from "../components/ui/Dialog";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { useFormattingLocale } from "../i18n/formattingLocale";
+import { lookupOffIn, setLookupOff } from "./conversationLookup";
 import { Landscape, useLandscapeColors } from "./Landscape";
 import {
   callStatus,
@@ -524,6 +525,38 @@ function BackgroundWork({
   );
 }
 
+/** Only for the conversation with Tet. Each thread has its own choice in its menu. */
+function DecisionLookup({ off, disabled }: { off: boolean; disabled: boolean }) {
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  const [failed, setFailed] = useState(false);
+  const save = async (on: boolean) => {
+    setWanted(on);
+    setFailed(false);
+    await setLookupOff("tet", !on).catch(() => setFailed(true));
+    setWanted(null);
+  };
+  return (
+    <TetCard>
+      <Toggle
+        label={gt`Check decisions`}
+        value={wanted ?? !off}
+        disabled={disabled || wanted !== null}
+        onChange={(on) => void save(on)}
+      />
+      <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+        {gt`Tet can look up decisions and documents of your Spaces on its own. While this is off, it reads only a document you name.`}
+      </Text>
+      {failed ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {gt`Could not save this setting. Try again.`}
+        </Text>
+      ) : null}
+    </TetCard>
+  );
+}
+
 export function TetRemindersScreen({
   route,
 }: StaticScreenProps<{ section?: "quiet-hours" } | undefined>) {
@@ -532,7 +565,8 @@ export function TetRemindersScreen({
   const navigation = useNavigation();
   const back = useWorkspaceBackNavigation();
   const { bottom, left, right } = useSafeAreaInsets();
-  const { grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { grant, catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const lookupOff = lookupOffIn(catalog, "tet");
   const state = useSyncExternalStore(reminders.subscribe, reminders.getSnapshot);
   const expired = useOfflineWindow().session.expired;
   const cacheLabel = useCacheLabel(state.loadedAt);
@@ -667,6 +701,9 @@ export function TetRemindersScreen({
         ) : null}
         {rows && state.background ? (
           <BackgroundWork settings={state.background} disabled={disabled} />
+        ) : null}
+        {linked && lookupOff !== undefined ? (
+          <DecisionLookup off={lookupOff} disabled={disabled} />
         ) : null}
       </Animated.ScrollView>
       {editing ? (

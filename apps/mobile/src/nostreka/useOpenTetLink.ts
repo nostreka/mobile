@@ -13,6 +13,7 @@ import { resolveThreadLink } from "../state/entities";
 import { useLinkedEnvironments } from "../state/peerLinks";
 import { environmentPresentations } from "../state/presentation";
 import { documentLink } from "./documentLink";
+import { useOpenCitedSource } from "./useOpenCitedSource";
 import { messageTaskLinks, taskUid } from "./messageTaskLinks";
 import { openSpaceFiles } from "./spaceFiles";
 import { isTetContactThreadIn, nostrekaTetClient as tet } from "./tetClient";
@@ -36,6 +37,7 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
   const linked = useLinkedEnvironments(home);
   const openThread = useOpenThreadLink(home);
   const openPassage = useOpenPassage();
+  const openCitedSource = useOpenCitedSource(spaceId);
 
   const openThreadLink = (href: string) => {
     const [address = "", messageId] = href.split("#");
@@ -107,6 +109,7 @@ export function useOpenTetLink(spaceId?: string, document?: string) {
 
   return async (href: string) => {
     if (
+      openCitedSource(href) ||
       openThreadLink(href) ||
       (await openTask(href)) ||
       (await tryOpenWebLink(href)) ||
