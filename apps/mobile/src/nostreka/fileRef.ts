@@ -113,7 +113,7 @@ export type LibraryItem = {
   spaceId: string;
   kind: string;
   fileRef?: unknown;
-  versions: readonly { id: string; name: string; createdAt: string }[];
+  versions: readonly { id: string; name: string; createdAt: string; version?: number }[];
 };
 
 export function libraryChoices(items: readonly LibraryItem[], spaceId: string) {
@@ -127,11 +127,11 @@ export function libraryChoices(items: readonly LibraryItem[], spaceId: string) {
       ref.itemId !== item.id
     )
       return [];
-    return item.versions.map(({ id, name, createdAt }, index) => ({
+    return item.versions.map(({ id, name, createdAt, version }) => ({
       spaceId,
       name,
       createdAt,
-      version: item.versions.length - index,
+      version,
       ref: { source: "library" as const, threadId: item.id, messageId: id, fileId: item.id },
     }));
   });

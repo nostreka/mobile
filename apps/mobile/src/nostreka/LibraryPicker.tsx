@@ -149,7 +149,7 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
               >
                 <Text className="text-base text-foreground">{item.name}</Text>
                 <Text className="text-muted-foreground">
-                  {gt`Version ${{ version: item.version }}`} ·{" "}
+                  {item.version != null ? <>{gt`Version ${{ version: item.version }}`} · </> : null}
                   {new Date(item.createdAt).toLocaleString()}
                 </Text>
               </Pressable>

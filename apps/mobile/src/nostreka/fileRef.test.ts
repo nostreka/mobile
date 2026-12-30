@@ -66,8 +66,8 @@ it("pins a confirmed library selection to its Space, item and historical version
     version: 1,
     spaceId: "s",
     itemId: "doc",
-    revisionId: "r2",
-    currentRevisionId: "r2",
+    revisionId: "r3",
+    currentRevisionId: "r3",
     origin: "file",
     delivery: "confirmed",
   };
@@ -76,7 +76,12 @@ it("pins a confirmed library selection to its Space, item and historical version
     id: "doc",
     spaceId: "s",
     fileRef,
-    versions: ["r2", "r1"].map((id) => ({ id, name: "same.pdf", createdAt: "" })),
+    versions: [3, 1].map((version) => ({
+      id: "r" + version,
+      version,
+      name: "same.pdf",
+      createdAt: "",
+    })),
   };
   const choices = libraryChoices(
     [
@@ -86,7 +91,11 @@ it("pins a confirmed library selection to its Space, item and historical version
     ],
     "s",
   );
-  expect(choices).toHaveLength(2);
+  expect(choices.map((choice) => choice.version)).toEqual([3, 1]);
+  const legacy = { id: "r1", name: "same.pdf", createdAt: "2026-03-01T10:00:00Z" };
+  const [unversioned] = libraryChoices([{ ...item, versions: [legacy] }], "s");
+  expect(unversioned?.version).toBeUndefined();
+  expect(unversioned?.createdAt).toBe(legacy.createdAt);
   expect(libraryChoices([item], "other")).toEqual([]);
   const old = choices[1]!;
   expect(old.ref).toEqual({ source: "library", threadId: "doc", messageId: "r1", fileId: "doc" });
