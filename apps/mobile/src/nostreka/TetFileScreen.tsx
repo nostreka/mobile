@@ -8,6 +8,7 @@ import { FileDetails } from "./FileDetails";
 import { fileVersionLabel } from "./fileState";
 import { noteReadFailure } from "./missingFiles";
 import { base64ToBytes } from "./remoteClient";
+import { loadSentFile } from "./savedFile";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { tetFileKey, tetFileParams, tetFiles, type TetFileParams } from "./tetFiles";
 
@@ -22,18 +23,19 @@ export function TetFileScreen({ route }: StaticScreenProps<TetFileParams>) {
     (file) => file.messageId === messageId && file.id === fileId,
   );
   const newer = sent && conversation.newer(sent);
-  const load = async (signal: AbortSignal) => {
-    try {
-      const { base64 } = await tet.contactFile(messageId, fileId, signal);
-      return await writeGeneratedAttachmentFile({
-        attachment: { name, mimeType: mime },
-        bytes: base64ToBytes(base64),
-      });
-    } catch (error) {
-      noteReadFailure(tetFileKey(messageId, fileId), error);
-      throw error;
-    }
-  };
+  const load = (signal: AbortSignal) =>
+    loadSentFile({ name, mimeType: mime, fileRef: sent?.fileRef }, signal, async () => {
+      try {
+        const { base64 } = await tet.contactFile(messageId, fileId, signal);
+        return await writeGeneratedAttachmentFile({
+          attachment: { name, mimeType: mime },
+          bytes: base64ToBytes(base64),
+        });
+      } catch (error) {
+        noteReadFailure(tetFileKey(messageId, fileId), error);
+        throw error;
+      }
+    });
   return (
     <LoadedFileReader
       file={{ id: fileId, name, mimeType: mime }}

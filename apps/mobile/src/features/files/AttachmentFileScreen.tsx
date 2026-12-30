@@ -9,16 +9,17 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import { useAttachmentDocument } from "../../lib/attachmentDocument";
+import { downloadSentFile } from "../../lib/downloadSentFile";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { FileDetails } from "../../nostreka/FileDetails";
 import { fileVersionLabel } from "../../nostreka/fileState";
+import { loadSentFile, readsFromLibrary } from "../../nostreka/savedFile";
 import { threadFilesAtom } from "../../nostreka/threadFiles";
 import { useRefreshAssetUrl } from "../../state/assets";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { removeComposerDraftAttachment, useComposerDraft } from "../../state/use-composer-drafts";
-import { FileReader } from "./FileReader";
+import { FileReader, useLoadedDocument } from "./FileReader";
 import { threadFileParams, type AttachmentFileRouteParams } from "./threadFileParams";
 import { isZipFile, ZipArchiveView } from "./ZipArchiveView";
 
@@ -44,18 +45,21 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     : undefined;
   const localAttachment =
     draftAttachment && isFileBackedComposerAttachment(draftAttachment) ? draftAttachment : null;
-  const document = useAttachmentDocument({
-    name: params.name,
-    mimeType: params.mimeType,
-    sizeBytes,
-    attachmentId: params.attachmentId,
-    environmentId,
-    attachment: localAttachment,
-  });
   const conversation = useAtomValue(threadFilesAtom(threadKey ?? ""));
   const sent = draftKey
     ? undefined
     : conversation.files.find((file) => file.id === params.attachmentId);
+  const load =
+    sent && environmentId && readsFromLibrary(sent)
+      ? (signal: AbortSignal) =>
+          loadSentFile(sent, signal, () => downloadSentFile(environmentId, sent, signal))
+      : null;
+  const { attachment, document } = useLoadedDocument(
+    { ...params, id: params.attachmentId, sizeBytes },
+    environmentId,
+    load,
+    localAttachment,
+  );
   const newer = sent && conversation.newer(sent);
   const removeFromDraft = () => {
     if (!draftKey) return;
@@ -95,7 +99,7 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         details={details}
         sizeBytes={sizeBytes}
         uri={document.uri}
-        isLocal={localAttachment !== null}
+        isLocal={attachment !== null}
         refresh={refresh}
         environmentId={environmentId}
         // Entries go to the thread's chat composer, also from a question-answer draft.
@@ -119,8 +123,8 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
       details={details}
       document={document}
       nativeSource={
-        localAttachment
-          ? { attachment: localAttachment }
+        attachment
+          ? { attachment }
           : environmentId && { environmentId, resource: document.resource }
       }
       environmentId={environmentId}

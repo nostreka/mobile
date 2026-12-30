@@ -207,26 +207,34 @@ export function FileReader(props: {
 
 type LoadedFile = { readonly uri: string; readonly dispose: () => void };
 
-/** A reader for a file that has no address of its own: `load` brings a local copy of its bytes. */
-export function LoadedFileReader(props: {
-  readonly file: { readonly id: string; readonly name: string; readonly mimeType: string };
-  readonly subtitle: string;
-  readonly details?: ReactNode;
-  /** The computer whose rules the links and images of a Markdown file follow. */
-  readonly environmentId: EnvironmentId | null;
-  readonly load: (signal: AbortSignal) => Promise<LoadedFile>;
-}) {
-  const { file, environmentId } = props;
+/**
+ * The document of a file read through `load`, which brings a local copy of its bytes. With null
+ * the file is read from `environmentId` instead; which of the two is settled when the page opens.
+ */
+export function useLoadedDocument(
+  file: {
+    readonly id: string;
+    readonly name: string;
+    readonly mimeType: string;
+    readonly sizeBytes?: number;
+  },
+  environmentId: EnvironmentId | null,
+  loadFile: ((signal: AbortSignal) => Promise<LoadedFile>) | null,
+  /** A draft's file, already on this phone. */
+  draft: FileBackedComposerAttachment | null = null,
+) {
+  const [loads] = useState(loadFile !== null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<
     { readonly uri: string } | { readonly failure: FileReadFailure } | null
   >(null);
-  const load = useEffectEvent(props.load);
+  const load = useEffectEvent((signal: AbortSignal) => loadFile?.(signal));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- downloads the file for this page and releases the copy with it
   useEffect(() => {
+    if (!loads) return;
     const controller = new AbortController();
     let loaded: LoadedFile | null = null;
-    void load(controller.signal).then(
+    void load(controller.signal)?.then(
       (copy) => {
         if (controller.signal.aborted) return copy.dispose();
         loaded = copy;
@@ -241,17 +249,48 @@ export function LoadedFileReader(props: {
       loaded?.dispose();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Try again starts the download over
-  }, [attempt]);
+  }, [loads, attempt]);
+  const { id, name, mimeType, sizeBytes = 0 } = file;
   const uri = result && "uri" in result ? result.uri : null;
   const attachment: FileBackedComposerAttachment | null =
-    uri === null ? null : { ...file, type: "file", sizeBytes: 0, fileUri: uri };
+    uri === null ? draft : { id, name, mimeType, type: "file", sizeBytes, fileUri: uri };
+  const waiting = loads && uri === null;
   const document = useAttachmentDocument({
-    ...file,
-    sizeBytes: 0,
-    environmentId,
+    name,
+    mimeType,
+    sizeBytes,
+    environmentId: waiting ? null : environmentId,
     attachment,
-    attachmentId: file.id,
+    attachmentId: id,
   });
+  return {
+    attachment,
+    document: waiting
+      ? {
+          ...document,
+          uri: null,
+          error: null,
+          failure: result && "failure" in result ? result.failure : null,
+          retry: () => {
+            setResult(null);
+            setAttempt((value) => value + 1);
+          },
+        }
+      : document,
+  };
+}
+
+/** A reader for a file that has no address of its own. */
+export function LoadedFileReader(props: {
+  readonly file: { readonly id: string; readonly name: string; readonly mimeType: string };
+  readonly subtitle: string;
+  readonly details?: ReactNode;
+  /** The computer whose rules the links and images of a Markdown file follow. */
+  readonly environmentId: EnvironmentId | null;
+  readonly load: (signal: AbortSignal) => Promise<LoadedFile>;
+}) {
+  const { file, environmentId } = props;
+  const { attachment, document } = useLoadedDocument(file, environmentId, props.load);
   return (
     <FileReader
       file={file}
@@ -259,20 +298,7 @@ export function LoadedFileReader(props: {
       details={props.details}
       nativeSource={attachment && { attachment }}
       environmentId={environmentId}
-      document={
-        attachment
-          ? document
-          : {
-              ...document,
-              uri: null,
-              error: null,
-              failure: result && "failure" in result ? result.failure : null,
-              retry: () => {
-                setResult(null);
-                setAttempt((value) => value + 1);
-              },
-            }
-      }
+      document={document}
     />
   );
 }

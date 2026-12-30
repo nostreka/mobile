@@ -22,6 +22,7 @@ import { fileState } from "./fileState";
 import { useLandscapeColors } from "./Landscape";
 import { useIsFileMissing } from "./missingFiles";
 import { SaveToSpace } from "./SaveToSpace";
+import { savedFileKey } from "./sentFile";
 import type { SpaceSave } from "./spaceFiles";
 import { tetFileKey, tetFileParams, tetFiles } from "./tetFiles";
 import {
@@ -148,7 +149,7 @@ export function TetAttachment({
 }) {
   const navigation = useNavigation();
   const { contact } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const missing = useIsFileMissing(tetFileKey(messageId, file.id));
+  const missing = useIsFileMissing(savedFileKey(file.fileRef) ?? tetFileKey(messageId, file.id));
   const state = missing ? fileState(null) : tetFiles(contact).state(file);
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>

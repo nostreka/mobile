@@ -27,6 +27,7 @@ import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRout
 import { isLocalUri } from "../../lib/attachmentDocument";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
 import { fileNoticeLabel, fileVersionLabel } from "../../nostreka/fileState";
+import { useOpensFromLibrary } from "../../nostreka/savedFile";
 import { ThreadFilesContext } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -313,6 +314,11 @@ export function ThreadHtmlRender(props: {
   ];
   const height = htmlRenderFrameHeight(props.render, props.frameWidth);
   const fileName = htmlRenderFileName(title);
+  const opensFromLibrary = useOpensFromLibrary({
+    name: fileName,
+    mimeType: "text/html",
+    fileRef: props.render.fileRef,
+  });
   const resource = {
     _tag: "attachment" as const,
     attachmentId,
@@ -362,7 +368,7 @@ export function ThreadHtmlRender(props: {
             {about.join(" · ")}
           </Text>
         </View>
-        {uri !== null && !failed ? (
+        {(uri !== null && !failed) || opensFromLibrary ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={[gt`Open ${{ title }}`, ...about].join(", ")}

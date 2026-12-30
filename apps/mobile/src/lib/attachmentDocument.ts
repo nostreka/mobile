@@ -204,6 +204,7 @@ export function useAttachmentDocument(input: {
   const readError = Option.getOrNull(
     AsyncResult.isFailure(remote) ? AsyncResult.error(remote) : AsyncResult.error(text),
   );
+  const readFailure = readError === null ? null : fileReadFailure(readError);
   const share = async () => {
     if (!uri || sharing) return;
     setSharing(true);
@@ -237,8 +238,9 @@ export function useAttachmentDocument(input: {
     content,
     table,
     error: error ?? contentError,
-    /** Unset for a draft's local file, whose `error` says what to do. */
-    failure: attachment || readError === null ? null : fileReadFailure(readError),
+    /** A local file only reports that it is no text; its `error` says what else to do. */
+    failure:
+      readFailure === null || (attachment && readFailure !== "not-text") ? null : readFailure,
     needsText,
     rendered,
     setRendered,

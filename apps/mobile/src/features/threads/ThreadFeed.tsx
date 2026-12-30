@@ -252,6 +252,8 @@ import { FileCard } from "../../nostreka/FileCard";
 import { useLiveFileLabel } from "../../nostreka/FileDetails";
 import { fileNoticeLabel, fileState, type FileNotice } from "../../nostreka/fileState";
 import { useIsFileMissing } from "../../nostreka/missingFiles";
+import { readsFromLibrary, useOpensFromLibrary } from "../../nostreka/savedFile";
+import { savedFileKey } from "../../nostreka/sentFile";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { ThreadFilesContext, threadFiles, threadFilesAtom } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
@@ -996,7 +998,9 @@ function MessageAttachmentFile(props: {
   const { attachment } = props;
   const videoType = videoMimeType(attachment);
   const files = useContext(ThreadFilesContext);
-  const missing = useIsFileMissing(attachment.id);
+  const savedKey = readsFromLibrary(attachment) ? savedFileKey(attachment.fileRef) : undefined;
+  const missing = useIsFileMissing(savedKey ?? attachment.id);
+  const opensFromLibrary = useOpensFromLibrary(attachment);
   const state = missing ? fileState(null) : files.state(attachment);
   const httpBaseUrl = Option.isSome(preparedConnection)
     ? preparedConnection.value.httpBaseUrl
@@ -1111,7 +1115,8 @@ function MessageAttachmentFile(props: {
     );
   }
 
-  const disabled = props.available === false || opening || httpBaseUrl === null;
+  const waiting = props.available === false || opening;
+  const disabled = waiting || httpBaseUrl === null;
   return (
     <PresentationSource
       identifier={sourceIdentifier}
@@ -1121,7 +1126,7 @@ function MessageAttachmentFile(props: {
       <FileCard
         file={attachment}
         state={state}
-        disabled={disabled}
+        disabled={opensFromLibrary ? waiting : disabled}
         busy={opening}
         onPress={openAttachment}
         onLongPress={() => shareFile(sourceIdentifier)}
