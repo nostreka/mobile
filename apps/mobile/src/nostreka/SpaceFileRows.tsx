@@ -265,6 +265,7 @@ export function PlaceRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={name}
       onPress={onPress}
       style={{
         flex: 1,
@@ -277,7 +278,7 @@ export function PlaceRow({
     >
       <SymbolView
         name={kind === "folder" ? "folder" : "cube"}
-        size={20}
+        size={22}
         tintColor={colors.accent}
       />
       <Text style={{ flex: 1, color: colors.text, fontSize: 16 }}>{name}</Text>

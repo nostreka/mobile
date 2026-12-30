@@ -937,15 +937,18 @@ export function SpaceFileList({
             {gt`Folders`}
           </Text>
         ) : null}
-        {shownFolders.map((folder) => (
-          <FolderRow
-            key={folder.path}
-            folder={folder}
-            onPress={() => openFolder(folder.path)}
-            itemsOf={menuItems}
-            selecting={selection !== null}
-          />
-        ))}
+        {/* Menus end where those of the file rows do. */}
+        <View style={{ marginRight: selection ? 0 : -8 }}>
+          {shownFolders.map((folder) => (
+            <FolderRow
+              key={folder.path}
+              folder={folder}
+              onPress={() => openFolder(folder.path)}
+              itemsOf={menuItems}
+              selecting={selection !== null}
+            />
+          ))}
+        </View>
       </View>
     ) : null;
   const add =
@@ -1054,7 +1057,9 @@ export function SpaceFileList({
                 })}
               </View>
             ) : null}
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", marginRight: more ? -8 : 0 }}
+            >
               <SearchBox
                 label={
                   path
