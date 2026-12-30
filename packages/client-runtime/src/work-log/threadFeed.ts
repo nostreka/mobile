@@ -3595,6 +3595,8 @@ export function buildThreadFeed(
           mimeType: publishedFile.mimeType,
           sizeBytes: publishedFile.sizeBytes,
           ...(publishedFile.fileRef !== undefined ? { fileRef: publishedFile.fileRef } : {}),
+          ...(publishedFile.delivery && { delivery: publishedFile.delivery }),
+          ...(publishedFile.sourcePath && { sourcePath: publishedFile.sourcePath }),
         },
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
@@ -3667,6 +3669,41 @@ export function buildThreadFeed(
       entryRows.push(index);
     }
   }
+  // Resolve links after the row cache: a publication may have changed without a new answer.
+  const paths = new Map<string, Set<string>>();
+  let scanned = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
+    if (
+      entry.type !== "message" ||
+      entry.message.role !== "assistant" ||
+      entry.message.streaming ||
+      !entry.message.runId ||
+      !entry.message.text.includes("](/") ||
+      entry.message.text.includes("`")
+    )
+      continue;
+    const { message } = entry;
+    for (; scanned < entryRows[i]!; scanned++) {
+      const row = visibleTurnItems[scanned]!;
+      const item = row.item;
+      if (item.type !== "dynamic_tool" || item.status !== "completed" || !item.runId) continue;
+      const source = publishedFileFromToolItem(item) ?? htmlRenderFromToolItem(item);
+      if (!source?.sourcePath) continue;
+      const key = JSON.stringify([row.sourceThreadId, item.runId]);
+      const set = paths.get(key) ?? new Set<string>();
+      set.add(source.sourcePath);
+      paths.set(key, set);
+    }
+    const published = paths.get(JSON.stringify([message.sourceThreadId, message.runId]));
+    if (!published) continue;
+    const text = message.text.replace(
+      /(?<!!|\\)\[([^[\]\n]+)\]\((\/[^()\n]+)\)/g,
+      (link, label: string, path: string) => (published.has(path) ? label : link),
+    );
+    if (text !== message.text) entries[i] = { ...entry, message: { ...message, text } };
+  }
+
   const appendLocalMessage = (message: LocalThreadMessage): RawThreadFeedEntry => {
     const cached = localMessageEntriesCache.get(message);
     if (cached) return cached;

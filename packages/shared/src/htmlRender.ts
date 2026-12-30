@@ -1,4 +1,4 @@
-import { fileRefsEqual, readFileRef, type FileRef } from "@t3tools/contracts";
+import { fileRefsEqual, deliveryFields, type FileDelivery, type FileRef } from "@t3tools/contracts";
 import {
   T3_CODE_DARK_THEME_COLORS,
   T3_CODE_LIGHT_THEME_COLORS,
@@ -45,6 +45,8 @@ export interface HtmlRenderReference {
   readonly version?: number;
   readonly revisionOf?: string;
   readonly fileRef?: FileRef;
+  readonly delivery?: FileDelivery;
+  readonly sourcePath?: string;
 }
 
 export const HTML_RENDER_MEASURE_WIDTHS = [320, 375, 430, 520, 640, 728, 860, 1000, 1144] as const;
@@ -75,8 +77,18 @@ function readMeasuredHeights(value: unknown) {
 
 export function readHtmlRenderReference(value: unknown): HtmlRenderReference | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { attachmentId, title, height, heights, revisionOf, fileRef, fileId, version } =
-    value as Record<string, unknown>;
+  const {
+    attachmentId,
+    title,
+    height,
+    heights,
+    revisionOf,
+    fileRef,
+    delivery,
+    sourcePath,
+    fileId,
+    version,
+  } = value as Record<string, unknown>;
   if (
     typeof attachmentId !== "string" ||
     attachmentId.length === 0 ||
@@ -95,7 +107,6 @@ export function readHtmlRenderReference(value: unknown): HtmlRenderReference | u
     trimmedRevisionOf.length <= 256
       ? trimmedRevisionOf
       : undefined;
-  const parsedFileRef = readFileRef(fileRef);
   return {
     attachmentId,
     title: title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "HTML",
@@ -109,7 +120,7 @@ export function readHtmlRenderReference(value: unknown): HtmlRenderReference | u
       ? { fileId, version }
       : {}),
     ...(parsedRevisionOf === undefined ? {} : { revisionOf: parsedRevisionOf }),
-    ...(parsedFileRef === undefined ? {} : { fileRef: parsedFileRef }),
+    ...deliveryFields({ fileRef, delivery, sourcePath }),
   };
 }
 
@@ -122,6 +133,8 @@ export function htmlRenderReferencesEqual(left: HtmlRenderReference, right: Html
     left.version === right.version &&
     left.revisionOf === right.revisionOf &&
     fileRefsEqual(left.fileRef, right.fileRef) &&
+    left.sourcePath === right.sourcePath &&
+    JSON.stringify(left.delivery) === JSON.stringify(right.delivery) &&
     (left.heights ?? []).length === (right.heights ?? []).length &&
     (left.heights ?? []).every(
       ([width, height], index) =>

@@ -229,6 +229,33 @@ describe("prepareTurnAttachments", () => {
     mocks.upload.mockResolvedValue({ status: 204, body: "", headers: {} });
   });
 
+  it.effect("reuses only the selected version in its original Space", () =>
+    Effect.gen(function* () {
+      const fileRef = {
+        version: 1,
+        spaceId: "s",
+        itemId: "doc",
+        revisionId: "r1",
+        currentRevisionId: "r2",
+        origin: "file",
+        delivery: "confirmed",
+      } as const;
+      const options = {
+        environmentId,
+        supportsImageUploads: true,
+        attachments: [{ ...fileBackedImage, fileRef }],
+      };
+      expect((yield* Effect.exit(prepare({ ...options, librarySpace: "other" })))._tag).toBe(
+        "Failure",
+      );
+      expect(mocks.upload).not.toHaveBeenCalled();
+      const result = yield* prepare({ ...options, librarySpace: "s" });
+      expect(result).toMatchObject({
+        status: "ready",
+        attachments: [{ reuse: { itemId: "doc", revisionId: "r1" } }],
+      });
+    }),
+  );
   it.effect("does not mint or transfer attachments without task operation access", () =>
     Effect.gen(function* () {
       mocks.canOperate = false;

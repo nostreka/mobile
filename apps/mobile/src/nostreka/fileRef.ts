@@ -59,3 +59,52 @@ export function documentRef(
   const id = entry.itemId ?? (current?.spaceId === spaceId ? current.itemId : undefined);
   return id ? legacyRef(spaceId, "file", id, revisionId, entry.revisionId) : undefined;
 }
+
+export function reuseRevision(value: unknown, spaceId?: string) {
+  const ref = readFileRef(value);
+  if (ref?.delivery !== "confirmed" || (spaceId !== undefined && ref.spaceId !== spaceId))
+    return {};
+  return { reuse: { itemId: ref.itemId, revisionId: ref.revisionId } };
+}
+
+export type LibraryItem = {
+  id: string;
+  spaceId: string;
+  kind: string;
+  fileRef?: unknown;
+  versions: readonly { id: string; name: string; createdAt: string }[];
+};
+
+export function libraryChoices(items: readonly LibraryItem[], spaceId: string) {
+  return items.flatMap((item) => {
+    const ref = readFileRef(item.fileRef);
+    if (
+      item.kind !== "file" ||
+      item.spaceId !== spaceId ||
+      ref?.delivery !== "confirmed" ||
+      ref.spaceId !== spaceId ||
+      ref.itemId !== item.id
+    )
+      return [];
+    return item.versions.map(({ id, name, createdAt }, index) => ({
+      spaceId,
+      name,
+      createdAt,
+      version: item.versions.length - index,
+      ref: { source: "library" as const, threadId: item.id, messageId: id, fileId: item.id },
+    }));
+  });
+}
+
+export function selectedRevision(
+  choice: ReturnType<typeof libraryChoices>[number],
+  value: unknown,
+) {
+  const ref = readFileRef(value);
+  return ref?.delivery === "confirmed" &&
+    ref.spaceId === choice.spaceId &&
+    ref.itemId === choice.ref.threadId &&
+    ref.revisionId === choice.ref.messageId
+    ? ref
+    : undefined;
+}

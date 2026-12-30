@@ -1,5 +1,11 @@
 import { expect, it } from "vite-plus/test";
-import { documentRef, messageFile } from "./fileRef";
+import {
+  documentRef,
+  messageFile,
+  libraryChoices,
+  selectedRevision,
+  reuseRevision,
+} from "./fileRef";
 
 it("keeps the original byte locator and uses explicit HTML chains and Tet cache IDs", () => {
   const old = messageFile(
@@ -36,4 +42,47 @@ it("never labels an earlier read with the version or delivery state of the curre
     delivery: "unknown",
   });
   expect(documentRef("s2", { fileRef, revisionId: "r2" }, "r1")).toBeUndefined();
+});
+
+it("pins a confirmed library selection to its Space, item and historical version", () => {
+  const fileRef = {
+    version: 1,
+    spaceId: "s",
+    itemId: "doc",
+    revisionId: "r2",
+    currentRevisionId: "r2",
+    origin: "file",
+    delivery: "confirmed",
+  };
+  const item = {
+    kind: "file",
+    id: "doc",
+    spaceId: "s",
+    fileRef,
+    versions: ["r2", "r1"].map((id) => ({ id, name: "same.pdf", createdAt: "" })),
+  };
+  const choices = libraryChoices(
+    [
+      item,
+      { ...item, fileRef: undefined },
+      { ...item, fileRef: { ...fileRef, delivery: "pending" } },
+    ],
+    "s",
+  );
+  expect(choices).toHaveLength(2);
+  expect(libraryChoices([item], "other")).toEqual([]);
+  const old = choices[1]!;
+  expect(old.ref).toEqual({ source: "library", threadId: "doc", messageId: "r1", fileId: "doc" });
+  const exact = { ...fileRef, revisionId: "r1" };
+  for (const wrong of [
+    fileRef,
+    { ...exact, delivery: "failed" },
+    { ...exact, itemId: "other" },
+    { ...exact, spaceId: "other" },
+  ])
+    expect(selectedRevision(old, wrong)).toBeUndefined();
+  expect(reuseRevision(selectedRevision(old, exact), "s")).toEqual({
+    reuse: { itemId: "doc", revisionId: "r1" },
+  });
+  expect(reuseRevision(exact, "other")).toEqual({});
 });

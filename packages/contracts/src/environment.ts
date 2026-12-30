@@ -287,6 +287,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   /** Version of additive `fileRef` records the server understands. */
   fileRefVersion: ForwardCompatibleOptional(PositiveInt),
+  fileDeliveryVersion: ForwardCompatibleOptional(PositiveInt),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

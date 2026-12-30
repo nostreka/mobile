@@ -166,6 +166,7 @@ export function TetComposer({
           <ComposerAttachmentButton
             size={chrome.controlSize}
             supportsFiles
+            library={{ spaceId: "personal" }}
             onPickMedia={onPickMedia}
             onPickFiles={onPickFiles}
           />

@@ -1,6 +1,8 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, useGT, useMessages } from "gt-react-native";
-import type { ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { LibraryPicker, type LibraryTarget } from "../../nostreka/LibraryPicker";
+import { nostrekaTetClient as tet } from "../../nostreka/tetClient";
 import { Pressable } from "react-native";
 
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -18,6 +20,7 @@ const FILES_MENU_ACTION: MenuAction = { id: "files", title: msg("Choose Files"),
 export function ComposerAttachmentButton(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
+  readonly library?: LibraryTarget | undefined;
   readonly supportsFiles?: boolean;
   readonly children?: ReactNode;
   readonly onPickMedia: (source: ComposerMediaSource) => Promise<void>;
@@ -46,14 +49,38 @@ export function ComposerAttachmentButton(props: {
     </Pressable>
   );
 
+  const [picking, setPicking] = useState(false);
+  const enabled = useSyncExternalStore(tet.subscribe, () => {
+    const { catalog, grant } = tet.getSnapshot();
+    return (
+      props.library &&
+      grant === "online" &&
+      catalog?.fileDeliveryVersion === 1 &&
+      catalog.files?.some(
+        (file) => file.spaceId === props.library?.spaceId && file.fileRef?.delivery === "confirmed",
+      )
+    );
+  });
+  const library = enabled && !props.disabled ? props.library : undefined;
   const actions =
     props.supportsFiles && props.onPickFiles
-      ? [...MEDIA_MENU_ACTIONS, FILES_MENU_ACTION]
+      ? [
+          ...MEDIA_MENU_ACTIONS,
+          FILES_MENU_ACTION,
+          ...(library ? [{ id: "library", title: msg("From Files"), image: "doc" }] : []),
+        ]
       : MEDIA_MENU_ACTIONS;
 
   return (
     <>
       {camera}
+      {picking && library ? (
+        <LibraryPicker
+          key={JSON.stringify(library)}
+          target={library}
+          close={() => setPicking(false)}
+        />
+      ) : null}
       {props.disabled ? (
         button
       ) : (
@@ -74,6 +101,8 @@ export function ComposerAttachmentButton(props: {
               void props.onPickMedia({ captureMedia });
             } else if (nativeEvent.event === "photos") {
               void props.onPickMedia("library");
+            } else if (nativeEvent.event === "library") {
+              setPicking(true);
             } else if (nativeEvent.event === "files") {
               void props.onPickFiles?.();
             }

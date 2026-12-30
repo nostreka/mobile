@@ -43,7 +43,7 @@ const contactFileSave = (
 
 async function draftCopy(
   messageId: string,
-  { id, name, mime }: TetContactFile,
+  { id, name, mime, fileRef }: TetContactFile,
 ): Promise<DraftComposerAttachment> {
   const { base64 } = await tet.contactFile(messageId, id, new AbortController().signal);
   const bytes = base64ToBytes(base64);
@@ -60,8 +60,8 @@ async function draftCopy(
   }).finally(cached.dispose);
   const { source: _source, ...image } = copy;
   return imageMimeType({ name, mimeType: mime }) === null
-    ? copy
-    : { ...image, type: "image", previewUri: copy.fileUri };
+    ? { ...copy, fileRef }
+    : { ...image, fileRef, type: "image", previewUri: copy.fileUri };
 }
 
 const discardCopies = (copies: ReadonlyArray<DraftComposerAttachment>) => {

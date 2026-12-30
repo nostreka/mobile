@@ -1,4 +1,4 @@
-import { messageFile } from "./fileRef";
+import { messageFile, reuseRevision } from "./fileRef";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { nostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
 import * as Option from "effect/Option";
@@ -164,6 +164,7 @@ export interface TetCatalog {
   }[];
   readonly files?: readonly { id: string; spaceId: string; fileRef?: FileRef }[];
   readonly fileRefVersion?: number;
+  readonly fileDeliveryVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;
   readonly tetOnly?: boolean;
@@ -419,6 +420,9 @@ const MessageReply = Schema.Struct({ messageId: Schema.String, text: Schema.Stri
 export interface TetContactFile {
   readonly id: string;
   readonly fileId?: string;
+  readonly delivery?: import("@t3tools/contracts").FileDelivery;
+  readonly sourcePath?: string;
+  readonly fullSizeBytes?: number;
   readonly latestAttachmentId?: string;
   readonly publishedHeight?: number;
   readonly name: string;
@@ -1752,7 +1756,12 @@ export class NostrekaTetClient {
     const { commandId } = params;
     let files: ReadonlyArray<TetFileInput>;
     try {
-      files = await Promise.all(attachments.map((item) => this.#files.read(item)));
+      files = await Promise.all(
+        attachments.map(async (item) => {
+          const file = await this.#files.read(item);
+          return { ...file, ...reuseRevision(item.fileRef, spaceId) };
+        }),
+      );
     } catch {
       await this.#updateMessage(commandId, { ...message, stopped: "failed" }, spaceId);
       return false;

@@ -21,6 +21,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { reuseRevision } from "../nostreka/fileRef";
 import { isNostrekaRemoteUrl, uploadAttachmentFile } from "../nostreka/hostRouter";
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";
@@ -152,6 +153,7 @@ function uploadedReference(
 ): ChatImageAttachment | ChatFileAttachment {
   const fields = {
     id,
+    ...reuseRevision(attachment.fileRef),
     name: attachment.name,
     mimeType: composerAttachmentWireMimeType(attachment),
     sizeBytes: attachment.sizeBytes,
@@ -405,6 +407,7 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
 export const prepareTurnAttachments = Effect.fn("prepareTurnAttachments")(function* (input: {
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+  readonly librarySpace?: string | null | undefined;
   readonly supportsImageUploads?: boolean;
   readonly uploadAttachment: (
     attachment: DraftComposerAttachment,
@@ -414,6 +417,13 @@ export const prepareTurnAttachments = Effect.fn("prepareTurnAttachments")(functi
   ) => Effect.Effect<"persisted" | "abandon">;
 }) {
   const { environmentId } = input;
+  if (
+    input.attachments.some(
+      ({ fileRef }) =>
+        fileRef && (fileRef.delivery !== "confirmed" || fileRef.spaceId !== input.librarySpace),
+    )
+  )
+    return yield* attachmentUploadError(translatableError(msg("File unavailable")));
   const inlineImages = (attachments: ReadonlyArray<DraftComposerAttachment>) =>
     Effect.tryPromise({
       try: () =>

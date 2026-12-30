@@ -8,6 +8,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  type FileRef,
   type EnvironmentId,
   type PastedTextAttachmentSource,
   type UploadChatImageAttachment,
@@ -43,6 +44,7 @@ export interface DraftComposerImageAttachment extends Omit<UploadChatImageAttach
   readonly dataUrl?: string;
   /** Every paste is stored under a new file name, so only this tells a repeated paste apart. */
   readonly contentDigest?: string;
+  readonly fileRef?: FileRef;
   readonly uploadedAttachmentId?: string;
   readonly uploadEnvironmentId?: EnvironmentId;
 }
@@ -55,6 +57,7 @@ export interface DraftComposerFileAttachment {
   readonly sizeBytes: number;
   readonly fileUri: string;
   readonly source?: PastedTextAttachmentSource;
+  readonly fileRef?: FileRef;
   readonly uploadedAttachmentId?: string;
   readonly uploadEnvironmentId?: EnvironmentId;
 }
