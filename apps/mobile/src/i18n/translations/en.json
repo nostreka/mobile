@@ -12359,12 +12359,15 @@
   "f352ba332db7aa87": "Delete permanently anyway",
   "e75ebc3070b50d91": "Nothing was deleted.",
   "ac586a4170daac04": ["Delete “", ["name"], "” permanently?"],
+  "c47f9da3942640f1": "All versions will be gone. This can’t be undone. Backups made earlier can still have them.",
   "ae51229185d4513f": "Delete permanently",
   "ed91089453980c1d": "Checking contents…",
   "68279425ff858e7d": ["Update Nostreka on ", ["computer"], " to delete files to the Trash."],
   "832aacefde3cecf9": ["“", ["name"], "” changed in the meantime. Nothing was deleted."],
   "81c26ff32e7087c9": ["Update Nostreka on ", ["computer"], " to share by link."],
+  "93556d100e722efc": "Versions…",
   "5fd8869f9a81c154": "Delete permanently…",
+  "fa0d80ec3d969bd9": ["Delete ", ["name"], " permanently"],
   "04d01774687ef70c": "Kept",
   "f34be8ca929d5d3e": "Idle worktree budget (GiB)",
   "9eca16c245a213cf": "Reserve per setup (GiB)",
@@ -15180,6 +15183,8 @@
   "f4b974ddc116ad9b": "Compare copies",
   "0ab822a25597e429": "Compare with",
   "38cff4f1fa314e4a": "Restore",
+  "df03e26adefc14f2": ["Restore ", ["name"]],
+  "b6da47826a701ed6": "Restored to Files. Messages still don’t show it.",
   "e00da6df76666e9c": "No preview available.",
   "ca87c03a992de2c8": "Deleted texts",
   "3643af17f9c5cb95": [
@@ -15220,6 +15225,18 @@
   "0ae74a391893d242": "Hi, I’m Tet. What can I help you with?",
   "c33c68a0657ac0f2": "Puts this text in your message",
   "658c1f27d6120ed9": "Could not confirm the action. Try again.",
+  "ee2f9789484160ad": "This file changed in the meantime. Nothing was changed.",
+  "03cbddea9aa4babd": "Undone.",
+  "5e0a90ffbbdc31e9": "This is already the current content.",
+  "de08de10cea7b7a3": "Make current",
+  "6f9d0b588ab7dbc3": [["version"], " is now current."],
+  "e6919ec3082f1bd6": "Restore as a new version",
+  "7fa0979f04f7ce28": ["Restored ", ["version"], " as a new version."],
+  "074e27bd12c4b15d": "This is a separate file",
+  "858222becea5c54a": [["version"], " is now a separate file."],
+  "061c644981cf2dfc": ["Now one file with “", ["name"], "”."],
+  "43fcfd1dcb02d09d": "Versions",
+  "d1d36e1ca3278d40": "Messages keep opening the version they were sent with.",
   "9edb89e76934de4c": "Rules & Skills",
   "c9b52596d9e065c0": "Skip",
   "185fddc08fd0eba7": "Invite agent",
@@ -15243,6 +15260,16 @@
   "eaf5500cfdc90b11": ["Cancelled, not uploaded: ", ["count"]],
   "47b400443c0972b9": ["Failed: ", ["names"]],
   "2e1493cb210529a8": ["Not confirmed, check the folder: ", ["names"]],
+  "ad312e97c0b7a734": ["Delete “", ["name"], "”?"],
+  "281cc5d27dc297e7": [
+    "The file goes to the trash with all its versions (",
+    ["count"],
+    "). Messages it was sent in will no longer show it."
+  ],
+  "da9f29f623ad958f": "The file goes to the trash. Messages it was sent in will no longer show it.",
+  "bc2ba2b581df00e1": "Copies in folders and versions saved separately stay.",
+  "5c9d0781d8c66db1": ["“", ["name"], "” has a newer version. Nothing was deleted."],
+  "1aaacd6ad5586a07": ["Moved “", ["name"], "” to the trash."],
   "95395e2ffb31804d": ["Not moved: ", ["count"]],
   "f6fbf197c901c38c": ["Moved: ", ["count"]],
   "dfe34bdfb965a6aa": "Rename",
@@ -15280,6 +15307,9 @@
   "4c21beb4012a06b7": ["Moved “", ["name"], "” to the Trash on ", ["computer"], ": ", ["location"]],
   "e630911e6807f99b": "Undo restores the text from Nostreka’s history, not from the Trash.",
   "cc6776f0921b9ece": ["Permanently deleted “", ["name"], "”."],
+  "4fb7ff89f6c5f46c": "Trash",
+  "fb4fd67886090f7d": "Files from conversations. They stay here until you delete them for good.",
+  "9318c42b9e7cc34d": "The trash is empty.",
   "835be36a505b3240": ["Checking whether “", ["name"], "” was deleted…"],
   "d6a610383c86fbb6": ["Only part of “", ["name"], "” was deleted. Files left: ", ["count"], "."],
   "0d770b3ac5f5421d": ["“", ["name"], "” is still here. Nothing was deleted."],
@@ -15316,6 +15346,10 @@
   "ac34e07e6c55d2f2": "There’s nothing here yet, but you can upload files with the plus button.",
   "cc4af04dc4d7b04d": "There’s nothing here yet.",
   "263a68303cccdf1c": ["Actions for ", ["name"]],
+  "6471e82d82af3e29": "This is a version of…",
+  "b7b49b2a1b1d57d3": "Undo the last correction",
+  "93a53a4d11a5554f": "Which one is current?",
+  "d3285e09dd159b31": "Combine files",
   "b18457c20d3de19a": "Close",
   "a6d0258de07f842a": "Question from the integration",
   "19664df1b3a6ccd9": ["Expires ", ["time"]],
@@ -15402,6 +15436,16 @@
   "449d7c48b8113f6a": "Today",
   "481c4287ed5320ed": "Yesterday",
   "4ad878e8511ebf78": "Private thread",
+  "8f79e285efae61de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Also delete ", ["count"], " file used only here"],
+        "other": ["Also delete ", ["count"], " files used only here"]
+      }
+    ]
+  ],
   "4aade0e144617518": "Browser",
   "58ed033cca5d7eb0": "From",
   "31391221849533b5": "To",
@@ -16105,6 +16149,27 @@
   "323a1513e37d3556": "This device was blocked.",
   "2a7e5f2f2050bbbc": "Access from this device was revoked.",
   "5688d682ae2de882": "This phone was signed out after 30 days without use. Pair it again to continue.",
+  "a2e24890531d8d8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete thread and ", ["count"], " file"],
+        "other": ["Delete thread and ", ["count"], " files"]
+      }
+    ]
+  ],
+  "dcba4fb7bb5df499": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete thread and keep ", ["count"], " file"],
+        "other": ["Delete thread and keep ", ["count"], " files"]
+      }
+    ]
+  ],
+  "73ca23997d268ba5": "Delete thread",
   "6dd1b66b1d69ab1a": "Dictation isn’t set up on this computer.",
   "4ad11a3851ff3e08": "Dictation has no API key. Add one in the computer’s settings.",
   "39fe4787a05e09d2": "The saved API key can’t be read. Enter it again in the computer’s settings.",
@@ -16874,6 +16939,20 @@
   "0de2d4bb5d4f4472": ["Context ", ["percent"]],
   "a1629abf1d5337bc": ["Context: ", ["usage"]],
   "6e03853cce8bfc38": ["Open Space: ", ["space"]],
+  "05349149fee6a87a": "Thread deleted, but its files stay in Files. Delete them there.",
+  "ea0c6610e0dc96b4": [
+    "Thread deleted. Files in the trash: ",
+    ["deleted"],
+    ". Files that stay, because they changed or are used elsewhere: ",
+    ["kept"],
+    "."
+  ],
+  "567d035ad1712666": "Checking files…",
+  "206a80689b6e91e1": "Couldn’t check the files of this thread. They all stay.",
+  "c4c0ded2aa74eab0": "They go to the trash. You can restore them there, but not in the messages of other threads.",
+  "ae32a274e47e6f07": ["Files used elsewhere stay: ", ["count"], "."],
+  "7b46f3d455f96753": ["Its files stay in Files: ", ["count"], "."],
+  "031bb3234bd16346": ["The history of “", ["title"], "” will be deleted for good."],
   "94b3da05bdb465b1": "Merge reviewed changes",
   "8a1f1e3001288050": "After a good review and passing checks.",
   "3f04b355d72ac24f": "Update the branch",

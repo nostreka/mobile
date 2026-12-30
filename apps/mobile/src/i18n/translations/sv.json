@@ -12445,13 +12445,16 @@
   "819237e2e80183fe": "Nothing was deleted. Since you confirmed:",
   "f352ba332db7aa87": "Delete permanently anyway",
   "e75ebc3070b50d91": "Nothing was deleted.",
-  "ac586a4170daac04": ["Delete “", ["name"], "” permanently?"],
-  "ae51229185d4513f": "Delete permanently",
+  "ac586a4170daac04": ["Ta bort ”", ["name"], "” permanent?"],
+  "c47f9da3942640f1": "Alla versioner försvinner. Det går inte att ångra. Tidigare säkerhetskopior kan fortfarande innehålla dem.",
+  "ae51229185d4513f": "Ta bort permanent",
   "ed91089453980c1d": "Checking contents…",
   "68279425ff858e7d": ["Update Nostreka on ", ["computer"], " to delete files to the Trash."],
   "832aacefde3cecf9": ["“", ["name"], "” changed in the meantime. Nothing was deleted."],
   "81c26ff32e7087c9": ["Uppdatera Nostreka på ", ["computer"], " för att dela via länk."],
-  "5fd8869f9a81c154": "Delete permanently…",
+  "93556d100e722efc": "Versioner…",
+  "5fd8869f9a81c154": "Ta bort permanent…",
+  "fa0d80ec3d969bd9": ["Ta bort ", ["name"], " permanent"],
   "04d01774687ef70c": "Sparade",
   "f34be8ca929d5d3e": "Gräns för inaktiva arbetsträd (GiB)",
   "9eca16c245a213cf": "Reserv per förberedelse (GiB)",
@@ -15281,7 +15284,9 @@
   "64b84fa6c6b19e46": "Öppna aktuell",
   "f4b974ddc116ad9b": "Jämför kopior",
   "0ab822a25597e429": "Jämför med",
-  "38cff4f1fa314e4a": "Restore",
+  "38cff4f1fa314e4a": "Återställ",
+  "df03e26adefc14f2": ["Återställ ", ["name"]],
+  "b6da47826a701ed6": "Återställd till Filer. Meddelanden visar den fortfarande inte.",
   "e00da6df76666e9c": "No preview available.",
   "ca87c03a992de2c8": "Deleted texts",
   "3643af17f9c5cb95": [
@@ -15322,6 +15327,18 @@
   "0ae74a391893d242": "Hej, jag är Tet. Vad kan jag hjälpa dig med?",
   "c33c68a0657ac0f2": "Lägger in texten i ditt meddelande",
   "658c1f27d6120ed9": "Det gick inte att bekräfta åtgärden. Försök igen.",
+  "ee2f9789484160ad": "Filen ändrades under tiden. Ingenting ändrades.",
+  "03cbddea9aa4babd": "Ångrat.",
+  "5e0a90ffbbdc31e9": "Det här är redan det aktuella innehållet.",
+  "de08de10cea7b7a3": "Gör till aktuell",
+  "6f9d0b588ab7dbc3": [["version"], " är nu aktuell."],
+  "e6919ec3082f1bd6": "Återställ som ny version",
+  "7fa0979f04f7ce28": [["version"], " återställdes som ny version."],
+  "074e27bd12c4b15d": "Det här är en egen fil",
+  "858222becea5c54a": [["version"], " är nu en egen fil."],
+  "061c644981cf2dfc": ["Nu en fil tillsammans med ”", ["name"], "”."],
+  "43fcfd1dcb02d09d": "Versioner",
+  "d1d36e1ca3278d40": "Meddelanden öppnar fortfarande den version de skickades med.",
   "9edb89e76934de4c": "Rules & Skills",
   "c9b52596d9e065c0": "Hoppa över",
   "185fddc08fd0eba7": "Bjud in agent",
@@ -15345,6 +15362,16 @@
   "eaf5500cfdc90b11": ["Avbrutet, inte uppladdade: ", ["count"]],
   "47b400443c0972b9": ["Misslyckades: ", ["names"]],
   "2e1493cb210529a8": ["Inte bekräftat, kontrollera mappen: ", ["names"]],
+  "ad312e97c0b7a734": ["Ta bort ”", ["name"], "”?"],
+  "281cc5d27dc297e7": [
+    "Filen hamnar i papperskorgen med alla sina versioner (",
+    ["count"],
+    "). Meddelanden som den skickades i visar den inte längre."
+  ],
+  "da9f29f623ad958f": "Filen hamnar i papperskorgen. Meddelanden som den skickades i visar den inte längre.",
+  "bc2ba2b581df00e1": "Kopior i mappar och separat sparade versioner finns kvar.",
+  "5c9d0781d8c66db1": ["”", ["name"], "” har en nyare version. Inget togs bort."],
+  "1aaacd6ad5586a07": ["Flyttade ”", ["name"], "” till papperskorgen."],
   "95395e2ffb31804d": ["Inte flyttade: ", ["count"]],
   "f6fbf197c901c38c": ["Flyttade: ", ["count"]],
   "dfe34bdfb965a6aa": "Byt namn",
@@ -15381,7 +15408,10 @@
   "94242d02c96a1eeb": ["Restored “", ["path"], "”."],
   "4c21beb4012a06b7": ["Moved “", ["name"], "” to the Trash on ", ["computer"], ": ", ["location"]],
   "e630911e6807f99b": "Undo restores the text from Nostreka’s history, not from the Trash.",
-  "cc6776f0921b9ece": ["Permanently deleted “", ["name"], "”."],
+  "cc6776f0921b9ece": ["Tog bort ”", ["name"], "” permanent."],
+  "4fb7ff89f6c5f46c": "Papperskorg",
+  "fb4fd67886090f7d": "Filer från konversationer. De finns kvar här tills du tar bort dem för gott.",
+  "9318c42b9e7cc34d": "Papperskorgen är tom.",
   "835be36a505b3240": ["Checking whether “", ["name"], "” was deleted…"],
   "d6a610383c86fbb6": ["Only part of “", ["name"], "” was deleted. Files left: ", ["count"], "."],
   "0d770b3ac5f5421d": ["“", ["name"], "” is still here. Nothing was deleted."],
@@ -15418,6 +15448,10 @@
   "ac34e07e6c55d2f2": "Här finns inget än, men du kan ladda upp filer med plusknappen.",
   "cc4af04dc4d7b04d": "Här finns inget än.",
   "263a68303cccdf1c": ["Åtgärder för ", ["name"]],
+  "6471e82d82af3e29": "Det här är en version av…",
+  "b7b49b2a1b1d57d3": "Ångra den senaste rättelsen",
+  "93a53a4d11a5554f": "Vilken är aktuell?",
+  "d3285e09dd159b31": "Slå ihop filer",
   "b18457c20d3de19a": "Stäng",
   "a6d0258de07f842a": "Fråga från integrationen",
   "19664df1b3a6ccd9": ["Går ut ", ["time"]],
@@ -15512,6 +15546,16 @@
   "449d7c48b8113f6a": "Idag",
   "481c4287ed5320ed": "Igår",
   "4ad878e8511ebf78": "Privat tråd",
+  "8f79e285efae61de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta även bort ", ["count"], " fil som bara används här"],
+        "other": ["Ta även bort ", ["count"], " filer som bara används här"]
+      }
+    ]
+  ],
   "4aade0e144617518": "Webbläsare",
   "58ed033cca5d7eb0": "Från",
   "31391221849533b5": "Till",
@@ -16219,6 +16263,27 @@
   "323a1513e37d3556": "Den här enheten har blockerats.",
   "2a7e5f2f2050bbbc": "Åtkomsten från den här enheten har återkallats.",
   "5688d682ae2de882": "Telefonen loggades ut efter 30 dagar utan användning. Parkoppla den igen för att fortsätta.",
+  "a2e24890531d8d8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort tråden och ", ["count"], " fil"],
+        "other": ["Ta bort tråden och ", ["count"], " filer"]
+      }
+    ]
+  ],
+  "dcba4fb7bb5df499": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort tråden och behåll ", ["count"], " fil"],
+        "other": ["Ta bort tråden och behåll ", ["count"], " filer"]
+      }
+    ]
+  ],
+  "73ca23997d268ba5": "Ta bort tråden",
   "6dd1b66b1d69ab1a": "Diktering är inte konfigurerad på den här datorn.",
   "4ad11a3851ff3e08": "Dikteringen saknar API-nyckel. Lägg till en i datorns inställningar.",
   "39fe4787a05e09d2": "Den sparade API-nyckeln kan inte läsas. Ange den igen i datorns inställningar.",
@@ -16997,6 +17062,20 @@
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
   "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
   "6e03853cce8bfc38": ["Öppna Space: ", ["space"]],
+  "05349149fee6a87a": "Tråden togs bort, men dess filer finns kvar i Filer. Ta bort dem där.",
+  "ea0c6610e0dc96b4": [
+    "Tråden togs bort. Filer i papperskorgen: ",
+    ["deleted"],
+    ". Filer som finns kvar eftersom de ändrades eller används på annat håll: ",
+    ["kept"],
+    "."
+  ],
+  "567d035ad1712666": "Kontrollerar filer…",
+  "206a80689b6e91e1": "Det gick inte att kontrollera trådens filer. Alla finns kvar.",
+  "c4c0ded2aa74eab0": "De hamnar i papperskorgen. Du kan återställa dem där, men inte i andra trådars meddelanden.",
+  "ae32a274e47e6f07": ["Filer som används på annat håll finns kvar: ", ["count"], "."],
+  "7b46f3d455f96753": ["Trådens filer finns kvar i Filer: ", ["count"], "."],
+  "031bb3234bd16346": ["Historiken för ”", ["title"], "” tas bort för gott."],
   "94b3da05bdb465b1": "Slå ihop granskade ändringar",
   "8a1f1e3001288050": "Efter en bra granskning och godkända kontroller.",
   "3f04b355d72ac24f": "Uppdatera grenen",

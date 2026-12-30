@@ -12604,13 +12604,16 @@
   "819237e2e80183fe": "Nothing was deleted. Since you confirmed:",
   "f352ba332db7aa87": "Delete permanently anyway",
   "e75ebc3070b50d91": "Nothing was deleted.",
-  "ac586a4170daac04": ["Delete “", ["name"], "” permanently?"],
-  "ae51229185d4513f": "Delete permanently",
+  "ac586a4170daac04": ["Supprimer définitivement « ", ["name"], " » ?"],
+  "c47f9da3942640f1": "Toutes les versions disparaîtront. Cette action est irréversible. Des sauvegardes antérieures peuvent encore les contenir.",
+  "ae51229185d4513f": "Supprimer définitivement",
   "ed91089453980c1d": "Checking contents…",
   "68279425ff858e7d": ["Update Nostreka on ", ["computer"], " to delete files to the Trash."],
   "832aacefde3cecf9": ["“", ["name"], "” changed in the meantime. Nothing was deleted."],
   "81c26ff32e7087c9": ["Mettez à jour Nostreka sur ", ["computer"], " pour partager par lien."],
-  "5fd8869f9a81c154": "Delete permanently…",
+  "93556d100e722efc": "Versions…",
+  "5fd8869f9a81c154": "Supprimer définitivement…",
+  "fa0d80ec3d969bd9": ["Supprimer définitivement ", ["name"]],
   "04d01774687ef70c": "Conservés",
   "f34be8ca929d5d3e": "Limite des worktrees inactifs (Gio)",
   "9eca16c245a213cf": "Réserve par préparation (Gio)",
@@ -15480,7 +15483,9 @@
   "64b84fa6c6b19e46": "Ouvrir l’actuelle",
   "f4b974ddc116ad9b": "Comparer les copies",
   "0ab822a25597e429": "Comparer avec",
-  "38cff4f1fa314e4a": "Restore",
+  "38cff4f1fa314e4a": "Restaurer",
+  "df03e26adefc14f2": ["Restaurer ", ["name"]],
+  "b6da47826a701ed6": "Restauré dans Fichiers. Les messages ne l’affichent toujours pas.",
   "e00da6df76666e9c": "No preview available.",
   "ca87c03a992de2c8": "Deleted texts",
   "3643af17f9c5cb95": [
@@ -15521,6 +15526,18 @@
   "0ae74a391893d242": "Bonjour, je suis Tet. En quoi puis-je vous aider ?",
   "c33c68a0657ac0f2": "Insère ce texte dans votre message",
   "658c1f27d6120ed9": "Impossible de confirmer l’action. Réessayez.",
+  "ee2f9789484160ad": "Ce fichier a changé entre-temps. Rien n’a été modifié.",
+  "03cbddea9aa4babd": "Annulé.",
+  "5e0a90ffbbdc31e9": "C’est déjà le contenu actuel.",
+  "de08de10cea7b7a3": "Définir comme actuelle",
+  "6f9d0b588ab7dbc3": [["version"], " est maintenant la version actuelle."],
+  "e6919ec3082f1bd6": "Restaurer comme nouvelle version",
+  "7fa0979f04f7ce28": [["version"], " restaurée comme nouvelle version."],
+  "074e27bd12c4b15d": "C’est un fichier distinct",
+  "858222becea5c54a": [["version"], " est maintenant un fichier distinct."],
+  "061c644981cf2dfc": ["Ne forme plus qu’un fichier avec « ", ["name"], " »."],
+  "43fcfd1dcb02d09d": "Versions",
+  "d1d36e1ca3278d40": "Les messages ouvrent toujours la version avec laquelle ils ont été envoyés.",
   "9edb89e76934de4c": "Rules & Skills",
   "c9b52596d9e065c0": "Ignorer",
   "185fddc08fd0eba7": "Inviter un agent",
@@ -15544,6 +15561,16 @@
   "eaf5500cfdc90b11": ["Annulé, non envoyés : ", ["count"]],
   "47b400443c0972b9": ["Échec : ", ["names"]],
   "2e1493cb210529a8": ["Non confirmé, vérifiez le dossier : ", ["names"]],
+  "ad312e97c0b7a734": ["Supprimer « ", ["name"], " » ?"],
+  "281cc5d27dc297e7": [
+    "Le fichier ira dans la corbeille avec toutes ses versions (",
+    ["count"],
+    "). Les messages dans lesquels il a été envoyé ne l’afficheront plus."
+  ],
+  "da9f29f623ad958f": "Le fichier ira dans la corbeille. Les messages dans lesquels il a été envoyé ne l’afficheront plus.",
+  "bc2ba2b581df00e1": "Les copies dans des dossiers et les versions enregistrées séparément sont conservées.",
+  "5c9d0781d8c66db1": ["« ", ["name"], " » a une version plus récente. Rien n’a été supprimé."],
+  "1aaacd6ad5586a07": ["« ", ["name"], " » a été déplacé dans la corbeille."],
   "95395e2ffb31804d": ["Non déplacés : ", ["count"]],
   "f6fbf197c901c38c": ["Déplacés : ", ["count"]],
   "dfe34bdfb965a6aa": "Renommer",
@@ -15580,7 +15607,10 @@
   "94242d02c96a1eeb": ["Restored “", ["path"], "”."],
   "4c21beb4012a06b7": ["Moved “", ["name"], "” to the Trash on ", ["computer"], ": ", ["location"]],
   "e630911e6807f99b": "Undo restores the text from Nostreka’s history, not from the Trash.",
-  "cc6776f0921b9ece": ["Permanently deleted “", ["name"], "”."],
+  "cc6776f0921b9ece": ["« ", ["name"], " » a été supprimé définitivement."],
+  "4fb7ff89f6c5f46c": "Corbeille",
+  "fb4fd67886090f7d": "Fichiers des conversations. Ils restent ici jusqu’à ce que vous les supprimiez définitivement.",
+  "9318c42b9e7cc34d": "La corbeille est vide.",
   "835be36a505b3240": ["Checking whether “", ["name"], "” was deleted…"],
   "d6a610383c86fbb6": ["Only part of “", ["name"], "” was deleted. Files left: ", ["count"], "."],
   "0d770b3ac5f5421d": ["“", ["name"], "” is still here. Nothing was deleted."],
@@ -15617,6 +15647,10 @@
   "ac34e07e6c55d2f2": "Il n’y a encore rien ici, mais vous pouvez importer des fichiers avec le bouton plus.",
   "cc4af04dc4d7b04d": "Il n’y a encore rien ici.",
   "263a68303cccdf1c": ["Actions pour ", ["name"]],
+  "6471e82d82af3e29": "C’est une version de…",
+  "b7b49b2a1b1d57d3": "Annuler la dernière correction",
+  "93a53a4d11a5554f": "Lequel est actuel ?",
+  "d3285e09dd159b31": "Combiner les fichiers",
   "b18457c20d3de19a": "Fermer",
   "a6d0258de07f842a": "Question de l’intégration",
   "19664df1b3a6ccd9": ["Expire : ", ["time"]],
@@ -15709,6 +15743,17 @@
   "449d7c48b8113f6a": "Aujourd’hui",
   "481c4287ed5320ed": "Hier",
   "4ad878e8511ebf78": "Fil privé",
+  "8f79e285efae61de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer aussi ", ["count"], " fichier utilisé uniquement ici"],
+        "many": ["Supprimer aussi ", ["count"], " fichiers utilisés uniquement ici"],
+        "other": ["Supprimer aussi ", ["count"], " fichiers utilisés uniquement ici"]
+      }
+    ]
+  ],
   "4aade0e144617518": "Navigateur",
   "58ed033cca5d7eb0": "De",
   "31391221849533b5": "À",
@@ -16427,6 +16472,29 @@
   "323a1513e37d3556": "Cet appareil a été bloqué.",
   "2a7e5f2f2050bbbc": "L’accès depuis cet appareil a été révoqué.",
   "5688d682ae2de882": "Ce téléphone a été déconnecté après 30 jours d’inactivité. Jumelez-le à nouveau pour continuer.",
+  "a2e24890531d8d8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer le fil et ", ["count"], " fichier"],
+        "many": ["Supprimer le fil et ", ["count"], " fichiers"],
+        "other": ["Supprimer le fil et ", ["count"], " fichiers"]
+      }
+    ]
+  ],
+  "dcba4fb7bb5df499": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer le fil et garder ", ["count"], " fichier"],
+        "many": ["Supprimer le fil et garder ", ["count"], " fichiers"],
+        "other": ["Supprimer le fil et garder ", ["count"], " fichiers"]
+      }
+    ]
+  ],
+  "73ca23997d268ba5": "Supprimer le fil",
   "6dd1b66b1d69ab1a": "La dictée n’est pas configurée sur cet ordinateur.",
   "4ad11a3851ff3e08": "La dictée n’a pas de clé API. Ajoutez-en une dans les réglages de l’ordinateur.",
   "39fe4787a05e09d2": "Impossible de lire la clé API enregistrée. Saisissez-la de nouveau dans les réglages de l’ordinateur.",
@@ -17223,6 +17291,20 @@
   "0de2d4bb5d4f4472": ["Contexte ", ["percent"]],
   "a1629abf1d5337bc": ["Contexte : ", ["usage"]],
   "6e03853cce8bfc38": ["Ouvrir le Space : ", ["space"]],
+  "05349149fee6a87a": "Fil supprimé, mais ses fichiers restent dans Fichiers. Supprimez-les là-bas.",
+  "ea0c6610e0dc96b4": [
+    "Fil supprimé. Fichiers dans la corbeille : ",
+    ["deleted"],
+    ". Fichiers conservés, car modifiés ou utilisés ailleurs : ",
+    ["kept"],
+    "."
+  ],
+  "567d035ad1712666": "Vérification des fichiers…",
+  "206a80689b6e91e1": "Impossible de vérifier les fichiers de ce fil. Ils sont tous conservés.",
+  "c4c0ded2aa74eab0": "Ils iront dans la corbeille. Vous pourrez les y restaurer, mais pas dans les messages d’autres fils.",
+  "ae32a274e47e6f07": ["Fichiers utilisés ailleurs et conservés : ", ["count"], "."],
+  "7b46f3d455f96753": ["Ses fichiers restent dans Fichiers : ", ["count"], "."],
+  "031bb3234bd16346": ["L’historique de « ", ["title"], " » sera définitivement supprimé."],
   "94b3da05bdb465b1": "Fusionner les changements relus",
   "8a1f1e3001288050": "Après une bonne relecture et des vérifications réussies.",
   "3f04b355d72ac24f": "Mettre à jour la branche",

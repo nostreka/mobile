@@ -36,9 +36,13 @@ export type CollectionEntry = {
       readonly source: "library";
       readonly itemId: string;
       readonly fromConversation: boolean;
+      /** The home keeps this file itself, so its versions can be corrected and it has a trash. */
+      readonly delivered: boolean;
       readonly versions: SavedItem["versions"];
     }
 );
+
+export type LibraryEntry = Extract<CollectionEntry, { source: "library" }>;
 
 /** Folds like the home's own search, so "zolty" finds "Żółty". */
 const fold = (text: string) =>
@@ -148,6 +152,7 @@ export function collectEntries({
       ),
       itemId: item.id,
       fromConversation: !inFolder,
+      delivered: readFileRef(item.fileRef)?.delivery === "confirmed",
       versions: item.versions,
     });
   }

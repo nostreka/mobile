@@ -12553,13 +12553,16 @@
   "819237e2e80183fe": "Nothing was deleted. Since you confirmed:",
   "f352ba332db7aa87": "Delete permanently anyway",
   "e75ebc3070b50d91": "Nothing was deleted.",
-  "ac586a4170daac04": ["Delete “", ["name"], "” permanently?"],
-  "ae51229185d4513f": "Delete permanently",
+  "ac586a4170daac04": ["¿Eliminar “", ["name"], "” permanentemente?"],
+  "c47f9da3942640f1": "Se perderán todas las versiones. Esto no se puede deshacer. Las copias de seguridad anteriores aún pueden contenerlas.",
+  "ae51229185d4513f": "Eliminar permanentemente",
   "ed91089453980c1d": "Checking contents…",
   "68279425ff858e7d": ["Update Nostreka on ", ["computer"], " to delete files to the Trash."],
   "832aacefde3cecf9": ["“", ["name"], "” changed in the meantime. Nothing was deleted."],
   "81c26ff32e7087c9": ["Actualiza Nostreka en ", ["computer"], " para compartir por enlace."],
-  "5fd8869f9a81c154": "Delete permanently…",
+  "93556d100e722efc": "Versiones…",
+  "5fd8869f9a81c154": "Eliminar permanentemente…",
+  "fa0d80ec3d969bd9": ["Eliminar ", ["name"], " permanentemente"],
   "04d01774687ef70c": "Conservados",
   "f34be8ca929d5d3e": "Límite para worktrees inactivos (GiB)",
   "9eca16c245a213cf": "Reserva por preparación (GiB)",
@@ -15411,7 +15414,9 @@
   "64b84fa6c6b19e46": "Abrir la actual",
   "f4b974ddc116ad9b": "Comparar copias",
   "0ab822a25597e429": "Comparar con",
-  "38cff4f1fa314e4a": "Restore",
+  "38cff4f1fa314e4a": "Restaurar",
+  "df03e26adefc14f2": ["Restaurar ", ["name"]],
+  "b6da47826a701ed6": "Restaurado en Archivos. Los mensajes siguen sin mostrarlo.",
   "e00da6df76666e9c": "No preview available.",
   "ca87c03a992de2c8": "Deleted texts",
   "3643af17f9c5cb95": [
@@ -15452,6 +15457,18 @@
   "0ae74a391893d242": "Hola, soy Tet. ¿En qué puedo ayudarte?",
   "c33c68a0657ac0f2": "Pone este texto en tu mensaje",
   "658c1f27d6120ed9": "No se pudo confirmar la acción. Inténtalo de nuevo.",
+  "ee2f9789484160ad": "El archivo cambió mientras tanto. No se modificó nada.",
+  "03cbddea9aa4babd": "Deshecho.",
+  "5e0a90ffbbdc31e9": "Este ya es el contenido actual.",
+  "de08de10cea7b7a3": "Establecer como actual",
+  "6f9d0b588ab7dbc3": [["version"], " es ahora la versión actual."],
+  "e6919ec3082f1bd6": "Restaurar como versión nueva",
+  "7fa0979f04f7ce28": ["Se restauró ", ["version"], " como versión nueva."],
+  "074e27bd12c4b15d": "Este es un archivo aparte",
+  "858222becea5c54a": [["version"], " es ahora un archivo aparte."],
+  "061c644981cf2dfc": ["Ahora es un solo archivo con “", ["name"], "”."],
+  "43fcfd1dcb02d09d": "Versiones",
+  "d1d36e1ca3278d40": "Los mensajes siguen abriendo la versión con la que se enviaron.",
   "9edb89e76934de4c": "Rules & Skills",
   "c9b52596d9e065c0": "Omitir",
   "185fddc08fd0eba7": "Invitar a un agente",
@@ -15475,6 +15492,16 @@
   "eaf5500cfdc90b11": ["Cancelado, sin subir: ", ["count"]],
   "47b400443c0972b9": ["Con error: ", ["names"]],
   "2e1493cb210529a8": ["Sin confirmar, revisa la carpeta: ", ["names"]],
+  "ad312e97c0b7a734": ["¿Eliminar “", ["name"], "”?"],
+  "281cc5d27dc297e7": [
+    "El archivo irá a la papelera con todas sus versiones (",
+    ["count"],
+    "). Los mensajes en los que se envió dejarán de mostrarlo."
+  ],
+  "da9f29f623ad958f": "El archivo irá a la papelera. Los mensajes en los que se envió dejarán de mostrarlo.",
+  "bc2ba2b581df00e1": "Las copias en carpetas y las versiones guardadas por separado se conservan.",
+  "5c9d0781d8c66db1": ["“", ["name"], "” tiene una versión más reciente. No se eliminó nada."],
+  "1aaacd6ad5586a07": ["“", ["name"], "” se movió a la papelera."],
   "95395e2ffb31804d": ["No se movieron: ", ["count"]],
   "f6fbf197c901c38c": ["Movidos: ", ["count"]],
   "dfe34bdfb965a6aa": "Cambiar nombre",
@@ -15511,7 +15538,10 @@
   "94242d02c96a1eeb": ["Restored “", ["path"], "”."],
   "4c21beb4012a06b7": ["Moved “", ["name"], "” to the Trash on ", ["computer"], ": ", ["location"]],
   "e630911e6807f99b": "Undo restores the text from Nostreka’s history, not from the Trash.",
-  "cc6776f0921b9ece": ["Permanently deleted “", ["name"], "”."],
+  "cc6776f0921b9ece": ["“", ["name"], "” se eliminó permanentemente."],
+  "4fb7ff89f6c5f46c": "Papelera",
+  "fb4fd67886090f7d": "Archivos de conversaciones. Permanecen aquí hasta que los elimines definitivamente.",
+  "9318c42b9e7cc34d": "La papelera está vacía.",
   "835be36a505b3240": ["Checking whether “", ["name"], "” was deleted…"],
   "d6a610383c86fbb6": ["Only part of “", ["name"], "” was deleted. Files left: ", ["count"], "."],
   "0d770b3ac5f5421d": ["“", ["name"], "” is still here. Nothing was deleted."],
@@ -15548,6 +15578,10 @@
   "ac34e07e6c55d2f2": "Aquí todavía no hay nada, pero puedes subir archivos con el botón más.",
   "cc4af04dc4d7b04d": "Aquí todavía no hay nada.",
   "263a68303cccdf1c": ["Acciones para ", ["name"]],
+  "6471e82d82af3e29": "Es una versión de…",
+  "b7b49b2a1b1d57d3": "Deshacer la última corrección",
+  "93a53a4d11a5554f": "¿Cuál es el actual?",
+  "d3285e09dd159b31": "Combinar archivos",
   "b18457c20d3de19a": "Cerrar",
   "a6d0258de07f842a": "Pregunta de la integración",
   "19664df1b3a6ccd9": ["Caduca: ", ["time"]],
@@ -15640,6 +15674,17 @@
   "449d7c48b8113f6a": "Hoy",
   "481c4287ed5320ed": "Ayer",
   "4ad878e8511ebf78": "Hilo privado",
+  "8f79e285efae61de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminar también ", ["count"], " archivo usado solo aquí"],
+        "many": ["Eliminar también ", ["count"], " archivos usados solo aquí"],
+        "other": ["Eliminar también ", ["count"], " archivos usados solo aquí"]
+      }
+    ]
+  ],
   "4aade0e144617518": "Navegador",
   "58ed033cca5d7eb0": "De",
   "31391221849533b5": "Para",
@@ -16361,6 +16406,29 @@
   "323a1513e37d3556": "Este dispositivo ha sido bloqueado.",
   "2a7e5f2f2050bbbc": "Se ha revocado el acceso desde este dispositivo.",
   "5688d682ae2de882": "Se cerró la sesión de este teléfono tras 30 días sin uso. Vuelve a enlazarlo para continuar.",
+  "a2e24890531d8d8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminar el hilo y ", ["count"], " archivo"],
+        "many": ["Eliminar el hilo y ", ["count"], " archivos"],
+        "other": ["Eliminar el hilo y ", ["count"], " archivos"]
+      }
+    ]
+  ],
+  "dcba4fb7bb5df499": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminar el hilo y conservar ", ["count"], " archivo"],
+        "many": ["Eliminar el hilo y conservar ", ["count"], " archivos"],
+        "other": ["Eliminar el hilo y conservar ", ["count"], " archivos"]
+      }
+    ]
+  ],
+  "73ca23997d268ba5": "Eliminar hilo",
   "6dd1b66b1d69ab1a": "El dictado no está configurado en este ordenador.",
   "4ad11a3851ff3e08": "El dictado no tiene clave de API. Añade una en los ajustes del ordenador.",
   "39fe4787a05e09d2": "No se puede leer la clave de API guardada. Introdúcela de nuevo en los ajustes del ordenador.",
@@ -17146,6 +17214,20 @@
   "0de2d4bb5d4f4472": ["Contexto ", ["percent"]],
   "a1629abf1d5337bc": ["Contexto: ", ["usage"]],
   "6e03853cce8bfc38": ["Abrir Space: ", ["space"]],
+  "05349149fee6a87a": "Hilo eliminado, pero sus archivos siguen en Archivos. Elimínalos allí.",
+  "ea0c6610e0dc96b4": [
+    "Hilo eliminado. Archivos en la papelera: ",
+    ["deleted"],
+    ". Archivos que se conservan porque cambiaron o se usan en otro lugar: ",
+    ["kept"],
+    "."
+  ],
+  "567d035ad1712666": "Comprobando archivos…",
+  "206a80689b6e91e1": "No se pudieron comprobar los archivos de este hilo. Se conservan todos.",
+  "c4c0ded2aa74eab0": "Irán a la papelera. Puedes restaurarlos allí, pero no en los mensajes de otros hilos.",
+  "ae32a274e47e6f07": ["Se conservan los archivos usados en otro lugar: ", ["count"], "."],
+  "7b46f3d455f96753": ["Sus archivos permanecen en Archivos: ", ["count"], "."],
+  "031bb3234bd16346": ["El historial de “", ["title"], "” se eliminará definitivamente."],
   "94b3da05bdb465b1": "Fusionar cambios revisados",
   "8a1f1e3001288050": "Tras una buena revisión y con las comprobaciones superadas.",
   "3f04b355d72ac24f": "Actualizar la rama",

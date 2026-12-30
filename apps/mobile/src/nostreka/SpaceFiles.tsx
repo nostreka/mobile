@@ -12,6 +12,8 @@ import { useFormattingLocale } from "../i18n/formattingLocale";
 import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
+import { FileTrash, FileVersions, useDeliveredProblem } from "./DeliveredFiles";
+import { deleteDelivered, isDelivered } from "./fileHistory";
 import { useLandscapeColors } from "./Landscape";
 import {
   collectEntries,
@@ -24,6 +26,7 @@ import {
   type CollectionEntry,
   type CollectionRow,
   type FileSelection,
+  type LibraryEntry,
   type RecentDocument,
   type SavedItem,
 } from "./spaceCollection";
@@ -129,6 +132,8 @@ type OpenSheet =
   | { readonly kind: "create-link"; readonly target: LinkTarget }
   | { readonly kind: "new-text" }
   | { readonly kind: "deleted-texts" }
+  | { readonly kind: "trash" }
+  | { readonly kind: "versions"; readonly entry: LibraryEntry }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
   | { readonly kind: "move-selected"; readonly files: readonly SpaceFile[] }
   | { readonly kind: "compare"; readonly conflict: SpaceConflict };
@@ -254,6 +259,10 @@ export function SpaceFileList({
     known.reload();
   };
   const writable = grant === "online" && !!data && !!space;
+  /** Only a home that keeps the files of conversations has versions and a trash for them. */
+  const keepsFiles = catalog?.fileDeliveryVersion === 1;
+  const correctable = keepsFiles && grant === "online" && !!space;
+  const deliveredProblem = useDeliveredProblem();
   const blocked = busy || transfer !== null;
   const explain = (cause: unknown) => {
     const code = fileErrorStatus(cause);
@@ -350,9 +359,56 @@ export function SpaceFileList({
     reload();
   };
 
-  const open = (entry: CollectionEntry) => {
+  const open = (entry: CollectionEntry, revisionId?: string) => {
     Keyboard.dismiss();
-    navigation.dispatch(StackActions.push("SpaceFile", { entry }));
+    navigation.dispatch(StackActions.push("SpaceFile", { entry, revisionId }));
+  };
+
+  /** Changes a file that the home itself keeps, which needs no computer with a folder. */
+  const runDelivered = async (operation: () => Promise<Notice>) => {
+    setBusy(true);
+    setNotice(null);
+    let next: Notice;
+    try {
+      next = await operation();
+    } catch (cause) {
+      next = { text: deliveredProblem(cause), problem: true };
+    }
+    setNotice(next);
+    setBusy(false);
+    known.reload();
+  };
+  const restoreDelivered = ({ spaceId: home, itemId }: LibraryEntry) =>
+    runDelivered(async () => {
+      await tet.call("restoreFile", home, { id: itemId });
+      return { text: gt`Restored to Files. Messages still don’t show it.` };
+    });
+  const removeDelivered = (entry: LibraryEntry) => {
+    const { name } = entry;
+    const count = entry.versions.length;
+    void Dialog.confirm({
+      title: gt`Delete “${{ name }}”?`,
+      message: [
+        count > 1
+          ? gt`The file goes to the trash with all its versions (${{ count }}). Messages it was sent in will no longer show it.`
+          : gt`The file goes to the trash. Messages it was sent in will no longer show it.`,
+        gt`Copies in folders and versions saved separately stay.`,
+      ].join("\n\n"),
+      confirmText: gt`Delete`,
+      destructive: true,
+      onConfirm: () =>
+        void runDelivered(async () =>
+          (await deleteDelivered(tet, entry)) === "newer"
+            ? {
+                text: gt`“${{ name }}” has a newer version. Nothing was deleted.`,
+                problem: true,
+              }
+            : {
+                text: gt`Moved “${{ name }}” to the trash.`,
+                action: { label: gt`Undo`, onPress: () => void restoreDelivered(entry) },
+              },
+        ),
+    });
   };
 
   const share = (entry: CollectionEntry) =>
@@ -848,6 +904,29 @@ export function SpaceFileList({
             disabled: blocked,
             onPress: () => share(entry),
           },
+          ...(keepsFiles && isDelivered(entry)
+            ? [
+                {
+                  id: "versions",
+                  title: gt`Versions…`,
+                  icon: "clock",
+                  disabled: blocked,
+                  onPress: () => setSheet({ kind: "versions", entry }),
+                },
+              ]
+            : []),
+          ...(correctable && isDelivered(entry)
+            ? [
+                {
+                  id: "delete",
+                  title: gt`Delete`,
+                  icon: "trash",
+                  destructive: true,
+                  disabled: blocked,
+                  onPress: () => removeDelivered(entry),
+                },
+              ]
+            : []),
         ];
 
   const folders = path.split("/").filter(Boolean);
@@ -995,37 +1074,63 @@ export function SpaceFileList({
         ]}
       />
     ) : null;
-  const more = data ? (
-    <IconMenu
-      icon="ellipsis"
-      label={gt`More file actions`}
-      items={[
-        {
-          id: "links",
-          title: gt`Public links`,
-          icon: "link",
-          disabled: blocked,
-          onPress: () => openLinks(),
-        },
-        ...(path
-          ? []
-          : [
-              {
-                id: "deleted-texts",
-                title: gt`Deleted texts`,
-                icon: "trash",
-                onPress: () => setSheet({ kind: "deleted-texts" }),
-              },
-            ]),
-      ]}
-    />
-  ) : null;
+  const hasTrash = keepsFiles && !path;
+  const more =
+    data || hasTrash ? (
+      <IconMenu
+        icon="ellipsis"
+        label={gt`More file actions`}
+        items={[
+          ...(hasTrash
+            ? [
+                {
+                  id: "trash",
+                  title: gt`Trash`,
+                  icon: "trash",
+                  onPress: () => setSheet({ kind: "trash" }),
+                },
+              ]
+            : []),
+          ...(data
+            ? [
+                {
+                  id: "links",
+                  title: gt`Public links`,
+                  icon: "link",
+                  disabled: blocked,
+                  onPress: () => openLinks(),
+                },
+              ]
+            : []),
+          ...(path || !data
+            ? []
+            : [
+                {
+                  id: "deleted-texts",
+                  title: gt`Deleted texts`,
+                  icon: hasTrash ? "doc.text" : "trash",
+                  onPress: () => setSheet({ kind: "deleted-texts" }),
+                },
+              ]),
+        ]}
+      />
+    ) : null;
   const content = (
     <>
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
         data={rows}
-        extraData={{ colors, blocked, writable, canCreateLink, listing, selection, expanded }}
+        extraData={{
+          colors,
+          blocked,
+          writable,
+          canCreateLink,
+          keepsFiles,
+          correctable,
+          listing,
+          selection,
+          expanded,
+        }}
         keyExtractor={(row) => row.key}
         getItemType={(row) => row.kind}
         keyboardShouldPersistTaps="handled"
@@ -1301,6 +1406,26 @@ export function SpaceFileList({
             setSheet(null);
             void restoreFromUndo(row.path, row.revisionId, row.path, false);
           }}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "trash" ? (
+        <FileTrash
+          spaceId={spaceId}
+          projectIds={projects.map(({ id }) => id)}
+          writable={correctable}
+          onChanged={known.reload}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "versions" ? (
+        <FileVersions
+          entry={sheet.entry}
+          entries={collection}
+          writable={correctable}
+          onOpen={(entry, revisionId) => {
+            setSheet(null);
+            open(entry, revisionId);
+          }}
+          onChanged={known.reload}
           onClose={() => setSheet(null)}
         />
       ) : sheet?.kind === "move" ? (

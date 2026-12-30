@@ -12576,13 +12576,16 @@
   "819237e2e80183fe": "Nothing was deleted. Since you confirmed:",
   "f352ba332db7aa87": "Delete permanently anyway",
   "e75ebc3070b50d91": "Nothing was deleted.",
-  "ac586a4170daac04": ["Delete “", ["name"], "” permanently?"],
-  "ae51229185d4513f": "Delete permanently",
+  "ac586a4170daac04": ["„", ["name"], "“ endgültig löschen?"],
+  "c47f9da3942640f1": "Alle Versionen gehen verloren. Das lässt sich nicht rückgängig machen. Frühere Backups können sie noch enthalten.",
+  "ae51229185d4513f": "Endgültig löschen",
   "ed91089453980c1d": "Checking contents…",
   "68279425ff858e7d": ["Update Nostreka on ", ["computer"], " to delete files to the Trash."],
   "832aacefde3cecf9": ["“", ["name"], "” changed in the meantime. Nothing was deleted."],
   "81c26ff32e7087c9": ["Aktualisiere Nostreka auf ", ["computer"], ", um per Link zu teilen."],
-  "5fd8869f9a81c154": "Delete permanently…",
+  "93556d100e722efc": "Versionen…",
+  "5fd8869f9a81c154": "Endgültig löschen…",
+  "fa0d80ec3d969bd9": [["name"], " endgültig löschen"],
   "04d01774687ef70c": "Behalten",
   "f34be8ca929d5d3e": "Budget für inaktive Worktrees (GiB)",
   "9eca16c245a213cf": "Reserve je Einrichtung (GiB)",
@@ -15468,7 +15471,9 @@
   "64b84fa6c6b19e46": "Aktuelle öffnen",
   "f4b974ddc116ad9b": "Kopien vergleichen",
   "0ab822a25597e429": "Vergleichen mit",
-  "38cff4f1fa314e4a": "Restore",
+  "38cff4f1fa314e4a": "Wiederherstellen",
+  "df03e26adefc14f2": [["name"], " wiederherstellen"],
+  "b6da47826a701ed6": "In Dateien wiederhergestellt. In Nachrichten wird die Datei weiterhin nicht angezeigt.",
   "e00da6df76666e9c": "No preview available.",
   "ca87c03a992de2c8": "Deleted texts",
   "3643af17f9c5cb95": [
@@ -15509,6 +15514,18 @@
   "0ae74a391893d242": "Hallo, ich bin Tet. Wobei kann ich dir helfen?",
   "c33c68a0657ac0f2": "Fügt diesen Text in deine Nachricht ein",
   "658c1f27d6120ed9": "Die Aktion konnte nicht bestätigt werden. Versuche es erneut.",
+  "ee2f9789484160ad": "Die Datei hat sich inzwischen geändert. Es wurde nichts geändert.",
+  "03cbddea9aa4babd": "Rückgängig gemacht.",
+  "5e0a90ffbbdc31e9": "Das ist bereits der aktuelle Inhalt.",
+  "de08de10cea7b7a3": "Als aktuell festlegen",
+  "6f9d0b588ab7dbc3": [["version"], " ist jetzt aktuell."],
+  "e6919ec3082f1bd6": "Als neue Version wiederherstellen",
+  "7fa0979f04f7ce28": [["version"], " als neue Version wiederhergestellt."],
+  "074e27bd12c4b15d": "Das ist eine eigene Datei",
+  "858222becea5c54a": [["version"], " ist jetzt eine eigene Datei."],
+  "061c644981cf2dfc": ["Jetzt eine Datei mit „", ["name"], "“."],
+  "43fcfd1dcb02d09d": "Versionen",
+  "d1d36e1ca3278d40": "Nachrichten öffnen weiterhin die Version, mit der sie gesendet wurden.",
   "9edb89e76934de4c": "Rules & Skills",
   "c9b52596d9e065c0": "Überspringen",
   "185fddc08fd0eba7": "Agent einladen",
@@ -15532,6 +15549,16 @@
   "eaf5500cfdc90b11": ["Abgebrochen, nicht hochgeladen: ", ["count"]],
   "47b400443c0972b9": ["Fehlgeschlagen: ", ["names"]],
   "2e1493cb210529a8": ["Nicht bestätigt, prüfe den Ordner: ", ["names"]],
+  "ad312e97c0b7a734": ["„", ["name"], "“ löschen?"],
+  "281cc5d27dc297e7": [
+    "Die Datei kommt mit allen Versionen (",
+    ["count"],
+    ") in den Papierkorb. Nachrichten, in denen sie gesendet wurde, zeigen sie nicht mehr an."
+  ],
+  "da9f29f623ad958f": "Die Datei kommt in den Papierkorb. Nachrichten, in denen sie gesendet wurde, zeigen sie nicht mehr an.",
+  "bc2ba2b581df00e1": "Kopien in Ordnern und separat gespeicherte Versionen bleiben.",
+  "5c9d0781d8c66db1": ["„", ["name"], "“ hat eine neuere Version. Es wurde nichts gelöscht."],
+  "1aaacd6ad5586a07": ["„", ["name"], "“ in den Papierkorb verschoben."],
   "95395e2ffb31804d": ["Nicht verschoben: ", ["count"]],
   "f6fbf197c901c38c": ["Verschoben: ", ["count"]],
   "dfe34bdfb965a6aa": "Umbenennen",
@@ -15568,7 +15595,10 @@
   "94242d02c96a1eeb": ["Restored “", ["path"], "”."],
   "4c21beb4012a06b7": ["Moved “", ["name"], "” to the Trash on ", ["computer"], ": ", ["location"]],
   "e630911e6807f99b": "Undo restores the text from Nostreka’s history, not from the Trash.",
-  "cc6776f0921b9ece": ["Permanently deleted “", ["name"], "”."],
+  "cc6776f0921b9ece": ["„", ["name"], "“ endgültig gelöscht."],
+  "4fb7ff89f6c5f46c": "Papierkorb",
+  "fb4fd67886090f7d": "Dateien aus Unterhaltungen. Sie bleiben hier, bis du sie endgültig löschst.",
+  "9318c42b9e7cc34d": "Der Papierkorb ist leer.",
   "835be36a505b3240": ["Checking whether “", ["name"], "” was deleted…"],
   "d6a610383c86fbb6": ["Only part of “", ["name"], "” was deleted. Files left: ", ["count"], "."],
   "0d770b3ac5f5421d": ["“", ["name"], "” is still here. Nothing was deleted."],
@@ -15605,6 +15635,10 @@
   "ac34e07e6c55d2f2": "Hier ist noch nichts, aber du kannst mit der Plus-Taste Dateien hochladen.",
   "cc4af04dc4d7b04d": "Hier ist noch nichts.",
   "263a68303cccdf1c": ["Aktionen für ", ["name"]],
+  "6471e82d82af3e29": "Das ist eine Version von…",
+  "b7b49b2a1b1d57d3": "Letzte Korrektur rückgängig machen",
+  "93a53a4d11a5554f": "Welche Datei ist aktuell?",
+  "d3285e09dd159b31": "Dateien zusammenführen",
   "b18457c20d3de19a": "Schließen",
   "a6d0258de07f842a": "Frage der Integration",
   "19664df1b3a6ccd9": ["Läuft ab: ", ["time"]],
@@ -15699,6 +15733,16 @@
   "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
   "4ad878e8511ebf78": "Privater Thread",
+  "8f79e285efae61de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Auch ", ["count"], " nur hier verwendete Datei löschen"],
+        "other": ["Auch ", ["count"], " nur hier verwendete Dateien löschen"]
+      }
+    ]
+  ],
   "4aade0e144617518": "Browser",
   "58ed033cca5d7eb0": "Von",
   "31391221849533b5": "An",
@@ -16418,6 +16462,27 @@
   "323a1513e37d3556": "Dieses Gerät wurde gesperrt.",
   "2a7e5f2f2050bbbc": "Der Zugriff von diesem Gerät wurde widerrufen.",
   "5688d682ae2de882": "Dieses Telefon wurde nach 30 Tagen ohne Nutzung abgemeldet. Kopple es erneut, um fortzufahren.",
+  "a2e24890531d8d8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Thread und ", ["count"], " Datei löschen"],
+        "other": ["Thread und ", ["count"], " Dateien löschen"]
+      }
+    ]
+  ],
+  "dcba4fb7bb5df499": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Thread löschen und ", ["count"], " Datei behalten"],
+        "other": ["Thread löschen und ", ["count"], " Dateien behalten"]
+      }
+    ]
+  ],
+  "73ca23997d268ba5": "Thread löschen",
   "6dd1b66b1d69ab1a": "Diktieren ist auf diesem Computer nicht eingerichtet.",
   "4ad11a3851ff3e08": "Für das Diktieren fehlt ein API-Schlüssel. Füge ihn in den Einstellungen des Computers hinzu.",
   "39fe4787a05e09d2": "Der gespeicherte API-Schlüssel kann nicht gelesen werden. Gib ihn in den Einstellungen des Computers erneut ein.",
@@ -17210,6 +17275,20 @@
   "0de2d4bb5d4f4472": ["Kontext ", ["percent"]],
   "a1629abf1d5337bc": ["Kontext: ", ["usage"]],
   "6e03853cce8bfc38": ["Space öffnen: ", ["space"]],
+  "05349149fee6a87a": "Thread gelöscht, aber seine Dateien bleiben in Dateien. Lösche sie dort.",
+  "ea0c6610e0dc96b4": [
+    "Thread gelöscht. Dateien im Papierkorb: ",
+    ["deleted"],
+    ". Dateien, die bleiben, weil sie sich geändert haben oder anderswo verwendet werden: ",
+    ["kept"],
+    "."
+  ],
+  "567d035ad1712666": "Dateien werden geprüft…",
+  "206a80689b6e91e1": "Die Dateien dieses Threads konnten nicht geprüft werden. Sie bleiben alle erhalten.",
+  "c4c0ded2aa74eab0": "Sie kommen in den Papierkorb. Du kannst sie dort wiederherstellen, aber nicht in den Nachrichten anderer Threads.",
+  "ae32a274e47e6f07": ["Anderswo verwendete Dateien bleiben: ", ["count"], "."],
+  "7b46f3d455f96753": ["Dateien dieses Threads bleiben in Dateien: ", ["count"], "."],
+  "031bb3234bd16346": ["Der Verlauf von „", ["title"], "“ wird endgültig gelöscht."],
   "94b3da05bdb465b1": "Geprüfte Änderungen mergen",
   "8a1f1e3001288050": "Nach einem guten Review und bestandenen Checks.",
   "3f04b355d72ac24f": "Branch aktualisieren",

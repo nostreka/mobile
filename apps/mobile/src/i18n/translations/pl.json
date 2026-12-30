@@ -13589,6 +13589,7 @@
   "f352ba332db7aa87": "Usuń trwale mimo zmian",
   "e75ebc3070b50d91": "Nic nie usunięto.",
   "ac586a4170daac04": ["Usunąć trwale „", ["name"], "”?"],
+  "c47f9da3942640f1": "Znikną wszystkie wersje i nie da się tego cofnąć. Mogą zostać we wcześniejszych kopiach zapasowych.",
   "ae51229185d4513f": "Usuń trwale",
   "ed91089453980c1d": "Sprawdzam zawartość…",
   "68279425ff858e7d": [
@@ -13602,7 +13603,9 @@
     ["computer"],
     ", żeby udostępniać przez link."
   ],
+  "93556d100e722efc": "Wersje…",
   "5fd8869f9a81c154": "Usuń trwale…",
+  "fa0d80ec3d969bd9": ["Usuń trwale ", ["name"]],
   "04d01774687ef70c": "Zachowano",
   "f34be8ca929d5d3e": "Limit dla nieaktywnych worktree (GiB)",
   "9eca16c245a213cf": "Rezerwa na przygotowanie worktree (GiB)",
@@ -16551,12 +16554,14 @@
   "2860c7592a7665a2": "Nie ma tu folderów.",
   "6d55f7af5d5b5d2c": "Otwórz",
   "5174752abab1aeb2": ["Zdjęcia · ", ["count"]],
-  "4d181a19a47fc826": "Aktualna",
+  "4d181a19a47fc826": "Bieżąca",
   "fe0396febe1bea77": ["Wybierz wersję. Teraz widać: ", ["version"]],
-  "64b84fa6c6b19e46": "Otwórz aktualną",
+  "64b84fa6c6b19e46": "Otwórz bieżącą",
   "f4b974ddc116ad9b": "Porównaj kopie",
   "0ab822a25597e429": "Porównaj z",
   "38cff4f1fa314e4a": "Przywróć",
+  "df03e26adefc14f2": ["Przywróć ", ["name"]],
+  "b6da47826a701ed6": "Przywrócono do Plików. W wiadomościach nadal go nie widać.",
   "e00da6df76666e9c": "Podgląd niedostępny.",
   "ca87c03a992de2c8": "Usunięte teksty",
   "3643af17f9c5cb95": [
@@ -16597,6 +16602,18 @@
   "0ae74a391893d242": "Cześć, jestem Tet. W czym mogę pomóc?",
   "c33c68a0657ac0f2": "Wstawia ten tekst do Twojej wiadomości",
   "658c1f27d6120ed9": "Nie udało się potwierdzić operacji. Spróbuj ponownie.",
+  "ee2f9789484160ad": "Plik zmienił się w międzyczasie. Nic nie zmieniono.",
+  "03cbddea9aa4babd": "Cofnięto.",
+  "5e0a90ffbbdc31e9": "To już jest bieżąca treść.",
+  "de08de10cea7b7a3": "Ustaw jako bieżącą",
+  "6f9d0b588ab7dbc3": ["Bieżąca wersja to teraz ", ["version"], "."],
+  "e6919ec3082f1bd6": "Przywróć jako nową wersję",
+  "7fa0979f04f7ce28": ["Przywrócono ", ["version"], " jako nową wersję."],
+  "074e27bd12c4b15d": "To osobny plik",
+  "858222becea5c54a": [["version"], " to teraz osobny plik."],
+  "061c644981cf2dfc": ["To teraz jeden plik z „", ["name"], "”."],
+  "43fcfd1dcb02d09d": "Wersje",
+  "d1d36e1ca3278d40": "Wiadomości nadal otwierają wersję, z którą je wysłano.",
   "9edb89e76934de4c": "Zasady i umiejętności",
   "c9b52596d9e065c0": "Pomiń",
   "185fddc08fd0eba7": "Zaproś agenta",
@@ -16620,6 +16637,16 @@
   "eaf5500cfdc90b11": ["Anulowano, nie przesłano: ", ["count"]],
   "47b400443c0972b9": ["Nieudane: ", ["names"]],
   "2e1493cb210529a8": ["Brak potwierdzenia, sprawdź folder: ", ["names"]],
+  "ad312e97c0b7a734": ["Usunąć „", ["name"], "”?"],
+  "281cc5d27dc297e7": [
+    "Plik trafi do kosza ze wszystkimi wersjami (",
+    ["count"],
+    "). Zniknie też z wiadomości, w których go wysłano."
+  ],
+  "da9f29f623ad958f": "Plik trafi do kosza. Zniknie też z wiadomości, w których go wysłano.",
+  "bc2ba2b581df00e1": "Kopie w folderach i osobno zapisane wersje zostaną.",
+  "5c9d0781d8c66db1": ["„", ["name"], "” ma nowszą wersję. Nic nie usunięto."],
+  "1aaacd6ad5586a07": ["Przeniesiono „", ["name"], "” do kosza."],
   "95395e2ffb31804d": ["Nie przeniesiono: ", ["count"]],
   "f6fbf197c901c38c": ["Przeniesiono: ", ["count"]],
   "dfe34bdfb965a6aa": "Zmień nazwę",
@@ -16665,6 +16692,9 @@
   ],
   "e630911e6807f99b": "„Cofnij” przywraca tekst z historii Nostreki, nie z Kosza.",
   "cc6776f0921b9ece": ["Usunięto trwale „", ["name"], "”."],
+  "4fb7ff89f6c5f46c": "Kosz",
+  "fb4fd67886090f7d": "Pliki z rozmów. Zostają tu, dopóki nie usuniesz ich na zawsze.",
+  "9318c42b9e7cc34d": "Kosz jest pusty.",
   "835be36a505b3240": ["Sprawdzam, czy „", ["name"], "” usunięto…"],
   "d6a610383c86fbb6": [
     "Usunięto tylko część folderu „",
@@ -16701,6 +16731,10 @@
   "ac34e07e6c55d2f2": "Nic tu jeszcze nie ma, ale możesz wgrać pliki przyciskiem plus.",
   "cc4af04dc4d7b04d": "Nic tu jeszcze nie ma.",
   "263a68303cccdf1c": ["Opcje · ", ["name"]],
+  "6471e82d82af3e29": "To wersja innego pliku…",
+  "b7b49b2a1b1d57d3": "Cofnij ostatnią poprawkę",
+  "93a53a4d11a5554f": "Który plik jest bieżący?",
+  "d3285e09dd159b31": "Połącz pliki",
   "b18457c20d3de19a": "Zamknij",
   "a6d0258de07f842a": "Pytanie od integracji",
   "19664df1b3a6ccd9": ["Wygasa ", ["time"]],
@@ -16799,6 +16833,18 @@
   "449d7c48b8113f6a": "Dzisiaj",
   "481c4287ed5320ed": "Wczoraj",
   "4ad878e8511ebf78": "Prywatny wątek",
+  "8f79e285efae61de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usuń też ", ["count"], " plik używany tylko tutaj"],
+        "few": ["Usuń też ", ["count"], " pliki używane tylko tutaj"],
+        "many": ["Usuń też ", ["count"], " plików używanych tylko tutaj"],
+        "other": ["Usuń też ", ["count"], " pliku używanego tylko tutaj"]
+      }
+    ]
+  ],
   "4aade0e144617518": "Przeglądarka",
   "58ed033cca5d7eb0": "Od",
   "31391221849533b5": "Do",
@@ -17530,6 +17576,31 @@
   "323a1513e37d3556": "To urządzenie zostało zablokowane.",
   "2a7e5f2f2050bbbc": "Cofnięto dostęp z tego urządzenia.",
   "5688d682ae2de882": "Ten telefon został wylogowany po 30 dniach nieużywania. Sparuj go ponownie, aby kontynuować.",
+  "a2e24890531d8d8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usuń wątek i ", ["count"], " plik"],
+        "few": ["Usuń wątek i ", ["count"], " pliki"],
+        "many": ["Usuń wątek i ", ["count"], " plików"],
+        "other": ["Usuń wątek i ", ["count"], " pliku"]
+      }
+    ]
+  ],
+  "dcba4fb7bb5df499": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usuń wątek i zachowaj ", ["count"], " plik"],
+        "few": ["Usuń wątek i zachowaj ", ["count"], " pliki"],
+        "many": ["Usuń wątek i zachowaj ", ["count"], " plików"],
+        "other": ["Usuń wątek i zachowaj ", ["count"], " pliku"]
+      }
+    ]
+  ],
+  "73ca23997d268ba5": "Usuń wątek",
   "6dd1b66b1d69ab1a": "Dyktowanie nie jest skonfigurowane na tym komputerze.",
   "4ad11a3851ff3e08": "Dyktowanie nie ma klucza API. Dodaj go w ustawieniach komputera.",
   "39fe4787a05e09d2": "Nie da się odczytać zapisanego klucza API. Wpisz go ponownie w ustawieniach komputera.",
@@ -18356,6 +18427,20 @@
   "0de2d4bb5d4f4472": ["Kontekst ", ["percent"]],
   "a1629abf1d5337bc": ["Kontekst: ", ["usage"]],
   "6e03853cce8bfc38": ["Otwórz Space: ", ["space"]],
+  "05349149fee6a87a": "Usunięto wątek, ale jego pliki zostały w Plikach. Usuń je tam.",
+  "ea0c6610e0dc96b4": [
+    "Usunięto wątek. Pliki w koszu: ",
+    ["deleted"],
+    ". Pliki, które zostały, bo zmieniły się albo są używane gdzie indziej: ",
+    ["kept"],
+    "."
+  ],
+  "567d035ad1712666": "Sprawdzanie plików…",
+  "206a80689b6e91e1": "Nie udało się sprawdzić plików tego wątku. Wszystkie zostaną.",
+  "c4c0ded2aa74eab0": "Trafią do kosza. Możesz je stamtąd przywrócić, ale nie wrócą do wiadomości w innych wątkach.",
+  "ae32a274e47e6f07": ["Zostaną pliki używane gdzie indziej: ", ["count"], "."],
+  "7b46f3d455f96753": ["Pliki z tego wątku zostaną w Plikach: ", ["count"], "."],
+  "031bb3234bd16346": ["Historia wątku „", ["title"], "” zniknie na zawsze."],
   "94b3da05bdb465b1": "Scalaj przejrzane zmiany",
   "8a1f1e3001288050": "Po dobrym przeglądzie i zaliczonych testach.",
   "3f04b355d72ac24f": "Odświeżaj gałąź PR-a",
