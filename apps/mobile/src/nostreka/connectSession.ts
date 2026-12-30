@@ -1883,9 +1883,12 @@ export class NostrekaConnectSession {
     const contactOnlyChanged = contactOnly.join() !== this.#contactOnly.join();
     this.#contactOnly = contactOnly;
     this.#supportsManagement = status.sessionManage === 1;
-    this.#phraseNeeds = this.#supportsManagement
-      ? (this.#activeClient?.phraseNeeds?.(status) ?? [])
-      : [];
+    // While the owner's access is open this phone grants itself what it lacks, for example right after it
+    // adds a computer. Asking in between would be for nothing.
+    this.#phraseNeeds =
+      this.#supportsManagement && !this.isFleetAuthorized()
+        ? (this.#activeClient?.phraseNeeds?.(status) ?? [])
+        : [];
     const management = routes.filter(
       (route) =>
         this.#supportsManagement &&

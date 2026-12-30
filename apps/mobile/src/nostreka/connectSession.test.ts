@@ -2313,6 +2313,86 @@ describe("NostrekaConnectSession Keychain reinstall guard and revocation policy"
     expect(second.active).toBe(false);
   });
 
+  it("asks a saved session for the passphrase, but not while this phone adds a computer", async () => {
+    const profile = sampleMobileProfile();
+    const control = {
+      active: true,
+      open: vi.fn(),
+      close: vi.fn(),
+      hint: vi.fn(),
+      probe: vi.fn(),
+      subscribe: vi.fn(),
+    } as unknown as ConnectControlLike;
+    let callbacks: AttachControlOptions | undefined;
+    let version = 1;
+    let missing = true;
+    const access = { canManageFleet: false, authorized: false };
+    const status = vi.fn(async () => ({ status: "connected", sessionManage: 1, version }));
+    const changeDirectory = async () => {
+      version++;
+      const reads = status.mock.calls.length;
+      callbacks?.onchange?.(control);
+      await vi.waitFor(() => {
+        expect(status.mock.calls.length).toBeGreaterThan(reads);
+        expect(session.getSnapshot().directoryVersion).toBe(version);
+      });
+    };
+    const client = Object.assign(access, {
+      origin: "https://connect.nos.re",
+      id: "mobile-1",
+      attach: async () => ({ wire: 2, ticket: "t", relay: "wss://connect.nos.re/v2/relay" }),
+      resumeMobile: status,
+      status,
+      routes: async () => [],
+      lock: vi.fn(),
+      credentials: () => profile.credentials,
+      mobileProfile: () => profile,
+      phraseNeeds: () => (missing ? ["access"] : []),
+      addFleetHost: async () => {
+        missing = true;
+        return [];
+      },
+      // Each grant for another computer changes the directory before this phone has its own.
+      grantComputers: changeDirectory,
+      syncSessionRoutes: async () => {
+        missing = false;
+        version++;
+        return [];
+      },
+    });
+    const session = createNostrekaConnectSession({
+      router: createNostrekaHostRouter(),
+      profileStore: makeMemoryProfileStore({ profile }).store,
+      sentinelStore: makeMemorySentinelStore(true).store,
+      autoReconnect: false,
+      connectFactory: {
+        begin: vi.fn(),
+        restore: async () => client as unknown as ConnectClientLike,
+      },
+      attachControlFn: async (_origin, _info, options) => {
+        callbacks = options;
+        return control;
+      },
+    });
+    await session.initialize();
+    expect(session.getSnapshot().phraseNeeds).toEqual(["access"]);
+
+    missing = false;
+    await changeDirectory();
+    Object.assign(access, { canManageFleet: true, authorized: true });
+    const asked: Array<readonly string[] | undefined> = [];
+    session.subscribe(() => asked.push(session.getSnapshot().phraseNeeds));
+    await session.addFleetHost({ id: "new", name: "New", services: ["host"] });
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.flat()).toEqual([]);
+
+    // A need that is still real shows up once the owner's access has ended.
+    missing = true;
+    access.authorized = false;
+    await changeDirectory();
+    expect(session.getSnapshot().phraseNeeds).toEqual(["access"]);
+  });
+
   it("keeps the vault verified during a control outage when the live client refreshes", async () => {
     const base = sampleMobileProfile();
     const credentials = {
