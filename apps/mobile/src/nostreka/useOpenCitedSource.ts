@@ -4,7 +4,7 @@ import { use } from "react";
 import * as Dialog from "../components/ui/Dialog";
 import { citationOf, type CitedSource } from "./citedSource";
 import { isTetCallError, nostrekaTetClient as tet, type TetThreadRef } from "./tetClient";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 
 const spaceOf = ({ environmentId, threadId }: TetThreadRef) =>
   tet

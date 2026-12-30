@@ -17,7 +17,7 @@ import { stageOf, type BoardTask, type TaskStage } from "./taskBoard";
 import { Action } from "./TetControls";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { useOpenFromPage } from "./useOpenFromPage";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 import { useThreadSpaces } from "./useReading";
 import {
   answerDraftKey,

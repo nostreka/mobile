@@ -23,7 +23,7 @@ import {
 import { Action, styles } from "./TetControls";
 import { Row, useTetRead } from "./TetPage";
 import { Field, Toggle } from "./TetReminderEditor";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 
 /** Larger text opens in the device's viewer instead. */
 export const INLINE_TEXT_BYTES = 1024 * 1024;

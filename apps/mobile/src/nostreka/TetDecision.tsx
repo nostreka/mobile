@@ -9,7 +9,7 @@ import { boardTaskOf, isClosed, stageOf } from "./taskBoard";
 import { StageMark, TaskState } from "./TaskState";
 import { Action, styles } from "./TetControls";
 import { TetCard, TetMarkdown } from "./TetMessage";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 import { readTask, useEditedTask } from "./useTaskBoard";
 import { isTetConflict, nostrekaTetClient as tet, type TetTask } from "./tetClient";
 

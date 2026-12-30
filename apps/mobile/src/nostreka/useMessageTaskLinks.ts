@@ -13,7 +13,7 @@ import {
 } from "./messageTaskLinks";
 import { STAGES } from "./TaskState";
 import { nostrekaTetClient as tet } from "./tetClient";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 
 const noopSubscribe = () => () => {};
 

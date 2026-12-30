@@ -26,7 +26,7 @@ import {
   type TetThreadRef,
 } from "./tetClient";
 import { useMatterActions } from "./useMatterActions";
-import { LeaveSheetContext } from "./useOpenTetLink";
+import { LeaveSheetContext } from "./leaveSheet";
 
 const answerText = (
   questions: ReturnType<typeof useQuestionDraft>["questions"],
