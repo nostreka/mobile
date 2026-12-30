@@ -1,7 +1,7 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES, type FileRef } from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { imageMimeType } from "@t3tools/shared/image";
 import { FilePreviewModal } from "../components/ui/FilePreviewModal";
@@ -134,7 +134,7 @@ export function TetAttachment({
   spaceId = "personal",
   disabled,
 }: {
-  file: Pick<TetContactFile, "id" | "name" | "mime">;
+  file: Pick<TetContactFile, "id" | "name" | "mime" | "fileRef">;
   messageId: string;
   /** The Space it comes from. Tet's own conversation is Personal. */
   spaceId?: string;
@@ -158,7 +158,7 @@ export function TetFile({
   disabled,
   load,
 }: {
-  file: { name: string; mime: string };
+  file: { name: string; mime: string; fileRef?: FileRef };
   disabled: boolean;
   load: (signal: AbortSignal) => Promise<{ base64: string }>;
 }) {

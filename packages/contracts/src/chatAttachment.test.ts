@@ -2,8 +2,13 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ChatAttachment, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "./chatAttachment.ts";
+import {
+  ChatAttachment,
+  ChatAttachmentInput,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+} from "./chatAttachment.ts";
 
+const decodeInput = Schema.decodeEffect(ChatAttachmentInput);
 const decodeAttachment = Schema.decodeUnknownEffect(ChatAttachment);
 const encodeAttachment = Schema.encodeEffect(ChatAttachment);
 
@@ -38,5 +43,49 @@ it.effect("writes a file past the usual cap in a form older readers accept", () 
       fullSizeBytes: sizeBytes,
     });
     assert.deepStrictEqual(yield* decodeAttachment(wire), file);
+  }),
+);
+
+it.effect("decodes optional fileRef on attachments and drops unsupported or malformed ones", () =>
+  Effect.gen(function* () {
+    const fileRef = {
+      version: 1 as const,
+      spaceId: "s1",
+      itemId: "doc1",
+      revisionId: "r1",
+      currentRevisionId: "r2",
+      origin: "attachment" as const,
+      delivery: "confirmed" as const,
+    };
+    const file = yield* decodeAttachment({
+      type: "file",
+      id: "thread-1-00000000-0000-4000-8000-000000000005-pdf",
+      name: "report.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 128,
+      fileRef,
+    });
+    assert.deepStrictEqual(file.fileRef, fileRef);
+    assert.isFalse("fileRef" in (yield* decodeInput(file)));
+
+    const image = yield* decodeAttachment({
+      type: "image",
+      id: "thread-1-00000000-0000-4000-8000-000000000006-png",
+      name: "shot.png",
+      mimeType: "image/png",
+      sizeBytes: 64,
+      fileRef: { ...fileRef, version: 2 },
+    });
+    assert.isUndefined(image.fileRef);
+
+    const unknown = yield* decodeAttachment({
+      type: "somethingnew",
+      id: "thread-1-00000000-0000-4000-8000-000000000007-bin",
+      name: "blob.bin",
+      mimeType: "application/octet-stream",
+      sizeBytes: 16,
+      fileRef: { ...fileRef, spaceId: "" },
+    });
+    assert.isUndefined(unknown.fileRef);
   }),
 );

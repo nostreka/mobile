@@ -6,6 +6,7 @@ import {
   compactT3McpToolOutput,
   homeWidgetIdFromToolItem,
   mcpToolResultOutput,
+  publishedFileFromToolItem,
   SEND_TO_USER_MAX_LENGTH,
   sentMessageFromToolItem,
   toolOutputImages,
@@ -179,5 +180,36 @@ describe("toolOutputImages", () => {
         { type: "image", source: { type: "url", url: "https://example.com/a.png" } },
       ]),
     ).toEqual([]);
+  });
+
+  it("reads optional fileRef on publishedFile and falls back to legacy when malformed", () => {
+    const base = {
+      id: "att-1",
+      name: "summary.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 42,
+    };
+    const fileRef = {
+      version: 1 as const,
+      spaceId: "s1",
+      itemId: "doc1",
+      revisionId: "r1",
+      currentRevisionId: "r2",
+      origin: "attachment" as const,
+      delivery: "confirmed" as const,
+    };
+    expect(
+      publishedFileFromToolItem({
+        toolName: "t3_attachment_publish",
+        output: { publishedFile: { ...base, fileRef } },
+      }),
+    ).toEqual({ ...base, fileRef });
+
+    expect(
+      publishedFileFromToolItem({
+        toolName: "t3_attachment_publish",
+        output: { publishedFile: { ...base, fileRef: { ...fileRef, version: 2 } } },
+      }),
+    ).toEqual(base);
   });
 });

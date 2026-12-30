@@ -1,3 +1,5 @@
+import { documentRef } from "./fileRef";
+import { readFileRef, type FileRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import {
   isStorageError,
@@ -26,6 +28,8 @@ export interface SpaceFile {
   readonly mtimeMs: number;
   readonly mime: string;
   readonly revisionId: string;
+  readonly itemId?: string;
+  readonly fileRef?: FileRef;
   /** The bytes are only in the cloud; reading the file downloads it to its computer first. */
   readonly dataless?: boolean;
   readonly canUndoDelete?: boolean;
@@ -152,6 +156,7 @@ export interface SpaceListing {
   readonly conflicts: ReadonlyArray<SpaceConflict>;
   readonly trash?: boolean;
   readonly links?: boolean;
+  readonly fileRefVersion?: number;
   readonly computer?: StorageComputer;
 }
 
@@ -244,7 +249,20 @@ export interface SpaceFileLink {
 }
 
 export async function listSpaceFolder(files: SpaceFiles, path: string, signal: AbortSignal) {
-  const listing = await files.call<SpaceListing>("list", { path }, signal);
+  const rawListing = await files.call<SpaceListing>("list", { path }, signal);
+  const listing: SpaceListing = Array.isArray(rawListing.entries)
+    ? {
+        ...rawListing,
+        entries: rawListing.entries.map((entry) => {
+          if (entry.kind !== "file" || !("fileRef" in entry) || entry.fileRef === undefined) {
+            return entry;
+          }
+          const parsed = readFileRef(entry.fileRef);
+          const { fileRef: _raw, ...rest } = entry;
+          return parsed !== undefined ? { ...rest, fileRef: parsed } : rest;
+        }),
+      }
+    : rawListing;
   // Keep the capability and the route together if the storage computer changes.
   const linkActions =
     listing.links === true
@@ -274,6 +292,7 @@ export async function downloadSpaceFile(
   write: (bytes: Uint8Array) => Promise<void>,
   signal: AbortSignal,
   progress: TransferProgress,
+  expectedRevision?: string,
 ) {
   const file = await files.call<SpaceEntry>("stat", { path }, signal);
   // A folder can take the file's place after it was listed.
@@ -281,7 +300,9 @@ export async function downloadSpaceFile(
     throw new StorageError({ status: 409, message: "File changed." });
   const { size, revisionId, dataless } = file;
   // Fetching a cloud-only file may change its revision on the first read.
-  let etag = dataless ? undefined : JSON.stringify(revisionId);
+  if (expectedRevision && expectedRevision !== revisionId)
+    throw new StorageError({ status: 409, message: "File changed." });
+  let etag = dataless && !expectedRevision ? undefined : JSON.stringify(revisionId);
   for (let offset = 0; offset < size;) {
     const length = Math.min(SPACE_CHUNK_BYTES, size - offset);
     const chunk = await files.downloadChunk({ path, offset, length }, signal);
@@ -304,15 +325,40 @@ export async function readSpaceDocument(
   const files = await openSpaceFiles(spaceId, signal);
   const entry = await files.call<SpaceEntry>("stat", { path: name }, signal);
   if (entry.kind !== "file") throw new StorageError({ status: 404, message: "File not found." });
+  const entryFileRef = documentRef(spaceId, entry, revisionId || entry.revisionId);
   if (name.toLowerCase().endsWith(".md")) {
     const params = { path: name, allowHydrate: true, ...(revisionId ? { revisionId } : {}) };
-    const { text } = await files.call<{ text?: string }>("read", params, signal);
-    if (text !== undefined) return { text };
+    const reply = await files.call<{ text?: string; revisionId?: string; fileRef?: unknown }>(
+      "read",
+      params,
+      signal,
+    );
+    const returned = readFileRef(reply.fileRef);
+    if (
+      (revisionId && reply.revisionId !== revisionId) ||
+      (returned &&
+        (returned.spaceId !== spaceId || (revisionId && returned.revisionId !== revisionId)))
+    )
+      throw new StorageError({ status: 409, message: "File changed." });
+    const fileRef = returned ?? entryFileRef;
+    if (reply.text !== undefined) {
+      return { text: reply.text, ...(fileRef !== undefined ? { fileRef } : {}) };
+    }
   }
   const load = async (abort: AbortSignal) => {
+    if (revisionId && revisionId !== entry.revisionId) {
+      const result = await files.call<{ base64?: string; revisionId?: string }>(
+        "read",
+        { path: name, allowHydrate: true, asBase64: true, revisionId },
+        abort,
+      );
+      if (result.revisionId !== revisionId || typeof result.base64 !== "string")
+        throw new StorageError({ status: 409, message: "File changed." });
+      return { base64: result.base64 };
+    }
     const chunks: Uint8Array[] = [];
     const write = async (bytes: Uint8Array) => void chunks.push(bytes);
-    await downloadSpaceFile(files, name, write, abort, () => {});
+    await downloadSpaceFile(files, name, write, abort, () => {}, revisionId);
     const whole = new Uint8Array(chunks.reduce((size, bytes) => size + bytes.length, 0));
     let offset = 0;
     for (const bytes of chunks) {
@@ -321,7 +367,11 @@ export async function readSpaceDocument(
     }
     return { base64: bytesToBase64(whole) };
   };
-  return { mime: entry.mime, load };
+  return {
+    mime: entry.mime,
+    load,
+    ...(entryFileRef !== undefined ? { fileRef: entryFileRef } : {}),
+  };
 }
 
 export interface UploadSource {
@@ -598,6 +648,8 @@ export interface SavedSpaceFile {
   readonly spaceId: string;
   readonly path: string;
   readonly revisionId: string;
+  readonly itemId?: string;
+  readonly fileRef?: FileRef;
 }
 
 /** Adds a new file at the top of the Space, next to any with the same name. */

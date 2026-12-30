@@ -3594,6 +3594,7 @@ export function buildThreadFeed(
           name: publishedFile.name,
           mimeType: publishedFile.mimeType,
           sizeBytes: publishedFile.sizeBytes,
+          ...(publishedFile.fileRef !== undefined ? { fileRef: publishedFile.fileRef } : {}),
         },
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });

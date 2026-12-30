@@ -9,6 +9,7 @@ import {
   resolveThreadListRowStatus,
   resolveThreadRequest,
 } from "@t3tools/client-runtime/state/thread-status";
+import { readFileRef } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
@@ -243,19 +244,25 @@ export type TimelineRow = ReturnType<typeof timelineRow>;
 /** The Space a found passage belongs to, or undefined when nobody can name it. */
 export function passageSpace(
   catalog: Pick<TetCatalog, "spaces" | "files" | "history"> | null,
-  ref: TetThreadRef & { readonly source: string },
+  ref: TetThreadRef & { readonly source: string; readonly fileRef?: unknown },
   spaceOf: (environmentId: string, threadId: string) => TetSpace | undefined,
 ) {
   const { source, environmentId, threadId } = ref;
   if (source === "seszat") return spaceOf(environmentId, threadId);
   if (source === "tet") return catalog?.spaces.find(({ id }) => id === "personal");
-  const row =
-    source === "library"
-      ? catalog?.files?.find(({ id }) => id === threadId)
-      : catalog?.history?.find(
-          ({ ref: at }) =>
-            at.source === source && at.environmentId === environmentId && at.threadId === threadId,
-        );
+  if (source === "library") {
+    const parsedRef = readFileRef(ref.fileRef);
+    const row = catalog?.files?.find((entry) => {
+      const entryRef = readFileRef(entry.fileRef);
+      return entry.id === threadId || (entryRef !== undefined && entryRef.itemId === threadId);
+    });
+    if (!row || (parsedRef && parsedRef.spaceId !== row.spaceId)) return undefined;
+    return catalog?.spaces.find(({ id }) => id === row.spaceId);
+  }
+  const row = catalog?.history?.find(
+    ({ ref: at }) =>
+      at.source === source && at.environmentId === environmentId && at.threadId === threadId,
+  );
   return row && catalog?.spaces.find(({ id }) => id === row.spaceId);
 }
 

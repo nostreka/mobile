@@ -1,3 +1,4 @@
+import { fileRefsEqual, readFileRef, type FileRef } from "@t3tools/contracts";
 import {
   T3_CODE_DARK_THEME_COLORS,
   T3_CODE_LIGHT_THEME_COLORS,
@@ -40,6 +41,10 @@ export interface HtmlRenderReference {
   readonly title: string;
   readonly height: number;
   readonly heights?: ReadonlyArray<readonly [width: number, height: number]>;
+  readonly fileId?: string;
+  readonly version?: number;
+  readonly revisionOf?: string;
+  readonly fileRef?: FileRef;
 }
 
 export const HTML_RENDER_MEASURE_WIDTHS = [320, 375, 430, 520, 640, 728, 860, 1000, 1144] as const;
@@ -70,7 +75,8 @@ function readMeasuredHeights(value: unknown) {
 
 export function readHtmlRenderReference(value: unknown): HtmlRenderReference | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { attachmentId, title, height, heights } = value as Record<string, unknown>;
+  const { attachmentId, title, height, heights, revisionOf, fileRef, fileId, version } =
+    value as Record<string, unknown>;
   if (
     typeof attachmentId !== "string" ||
     attachmentId.length === 0 ||
@@ -82,11 +88,28 @@ export function readHtmlRenderReference(value: unknown): HtmlRenderReference | u
     return undefined;
   }
   const measured = readMeasuredHeights(heights);
+  const trimmedRevisionOf = typeof revisionOf === "string" ? revisionOf.trim() : undefined;
+  const parsedRevisionOf =
+    trimmedRevisionOf !== undefined &&
+    trimmedRevisionOf.length > 0 &&
+    trimmedRevisionOf.length <= 256
+      ? trimmedRevisionOf
+      : undefined;
+  const parsedFileRef = readFileRef(fileRef);
   return {
     attachmentId,
     title: title.trim().slice(0, HTML_RENDER_MAX_TITLE_LENGTH) || "HTML",
     height: clampHtmlRenderHeight(height),
     ...(measured === undefined ? {} : { heights: measured }),
+    ...(typeof fileId === "string" &&
+    fileId.length > 0 &&
+    typeof version === "number" &&
+    Number.isSafeInteger(version) &&
+    version > 0
+      ? { fileId, version }
+      : {}),
+    ...(parsedRevisionOf === undefined ? {} : { revisionOf: parsedRevisionOf }),
+    ...(parsedFileRef === undefined ? {} : { fileRef: parsedFileRef }),
   };
 }
 
@@ -95,6 +118,10 @@ export function htmlRenderReferencesEqual(left: HtmlRenderReference, right: Html
     left.attachmentId === right.attachmentId &&
     left.title === right.title &&
     left.height === right.height &&
+    left.fileId === right.fileId &&
+    left.version === right.version &&
+    left.revisionOf === right.revisionOf &&
+    fileRefsEqual(left.fileRef, right.fileRef) &&
     (left.heights ?? []).length === (right.heights ?? []).length &&
     (left.heights ?? []).every(
       ([width, height], index) =>

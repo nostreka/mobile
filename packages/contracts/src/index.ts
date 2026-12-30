@@ -26,6 +26,7 @@ export * from "./modelSelection.ts";
 export * from "./modelRouting.ts";
 export * from "./people.ts";
 export * from "./chatAttachment.ts";
+export * from "./fileRef.ts";
 export * from "./checkpointDiff.ts";
 export * from "./sourceLocations.ts";
 export * from "./model.ts";
