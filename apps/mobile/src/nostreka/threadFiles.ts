@@ -1,6 +1,6 @@
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
-import type { FileRef } from "@t3tools/contracts";
+import type { FileDelivery, FileRef } from "@t3tools/contracts";
 import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
 import { Atom } from "effect/reactivity";
 import { createContext } from "react";
@@ -16,6 +16,7 @@ export interface ThreadFile {
   readonly htmlRender?: true;
   readonly fileRef?: FileRef | undefined;
   readonly source: FileSource;
+  readonly delivery?: FileDelivery | undefined;
 }
 
 /** The files a thread's loaded messages sent, oldest first. */
@@ -36,6 +37,7 @@ export function threadFiles(feed: ReadonlyArray<ThreadFeedEntry>) {
             ...(version === undefined ? {} : { version }),
             htmlRender: true,
             fileRef,
+            delivery: entry.render.delivery,
             source: { sender: { kind: "agent" }, at },
           },
         ];

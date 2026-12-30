@@ -1,3 +1,4 @@
+import { RetryThreadFile } from "../../nostreka/RetryFileDelivery";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
@@ -32,7 +33,7 @@ import { isLocalUri } from "../../lib/attachmentDocument";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
 import type { AttachmentPreviewFile } from "../../lib/attachmentDownload";
 import { loadThreadFile } from "../../lib/downloadSentFile";
-import { fileNoticeLabel, fileVersionLabel } from "../../nostreka/fileState";
+import { retryOperation, fileNoticeLabel, fileVersionLabel } from "../../nostreka/fileState";
 import { isFileGone, useIsFileRefused, useMissingFiles } from "../../nostreka/missingFiles";
 import { isThreadFileMissing, useOpensFromLibrary } from "../../nostreka/savedFile";
 import { savedFileKey } from "../../nostreka/sentFile";
@@ -383,6 +384,7 @@ export function ThreadHtmlRender(props: {
   const refused = useIsFileRefused(savedFileKey(file.fileRef));
   const gone = knownMissing || refused || (savedError !== null && isFileGone(savedError));
   const state = useContext(ThreadFilesContext).state(props.render);
+  const operationId = !gone && retryOperation(props.render);
   const notice = gone ? "missing" : state.notice;
   const about = [
     "HTML",
@@ -442,6 +444,15 @@ export function ThreadHtmlRender(props: {
             {about.join(" · ")}
           </Text>
         </View>
+        {operationId ? (
+          <RetryThreadFile
+            iconOnly
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            operationId={operationId}
+            name={fileName}
+          />
+        ) : null}
         {!gone && ((uri !== null && !failed) || opensFromLibrary) ? (
           <Pressable
             accessibilityRole="button"

@@ -1,6 +1,6 @@
 import type { FileRef } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { conversationFiles, fileState } from "./fileState";
+import { conversationFiles, fileState, retryOperation } from "./fileState";
 
 const file = (id: string, revisionId: string, currentRevisionId: string, more = {}) => ({
   id,
@@ -37,6 +37,26 @@ it.each([
   ],
 ])("describes %s", (_, value, expected) => {
   expect(fileState(value)).toMatchObject(expected);
+});
+
+it("retries only the failed operation after restoring a group from the conversation", () => {
+  const failed = { state: "failed" as const, operationId: "op2", reason: "access" };
+  const conflict = { delivery: { ...failed, operationId: "op3", reason: "conflict" } };
+  const attachments = [
+    { ...file("a", "r1", "r1", { delivery: "confirmed" }), delivery: failed },
+    { delivery: failed },
+    conflict,
+    { delivery: { ...failed, state: "pending" as const } },
+    { delivery: { ...failed, reason: "deleted" } },
+  ];
+  expect(attachments.map(retryOperation)).toEqual([
+    undefined,
+    "op2",
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(fileState(conflict)).toMatchObject({ notice: "conflict", savable: false });
 });
 
 it("takes the current version from the last message that has the file", () => {

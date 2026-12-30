@@ -69,11 +69,11 @@ export const tetFileKey = (messageId: string, fileId: string) => `tet:${messageI
 /** Brings a local copy of a file from Tet's conversation: a saved one from the library, the rest from its message. */
 export function loadTetFile(
   messageId: string,
-  { id, name, mime, fileRef }: Pick<TetWorkFile, "id" | "name" | "mime" | "fileRef">,
+  { id, name, mime, fileRef, fullSizeBytes }: TetWorkFile,
   signal: AbortSignal,
 ) {
   const attachment = { name, mimeType: mime };
-  return loadSentFile({ ...attachment, fileRef }, signal, async () => {
+  return loadSentFile({ ...attachment, fileRef, sizeBytes: fullSizeBytes }, signal, async () => {
     try {
       const { base64 } = await tet.contactFile(messageId, id, signal);
       return await writeGeneratedAttachmentFile({ attachment, bytes: base64ToBytes(base64) });

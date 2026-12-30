@@ -1,9 +1,9 @@
 import { isPdfFile } from "../lib/filePreview";
-import type { FileRef } from "@t3tools/contracts";
+import { canRetryDelivery, type FileDelivery, type FileRef } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 
-export type FileNotice = "missing" | "pending" | "failed" | "newer";
+export type FileNotice = "missing" | "pending" | "failed" | "conflict" | "newer";
 
 export interface FileState {
   /** The one thing its card says. Null while there is nothing a person must know. */
@@ -15,17 +15,37 @@ export interface FileState {
   readonly savable: boolean;
 }
 
+type DeliveredFile = {
+  readonly fileRef?: FileRef | undefined;
+  readonly delivery?: FileDelivery | undefined;
+};
+
+export function retryOperation(file: DeliveredFile) {
+  const { delivery } = file;
+  return delivery && canRetryDelivery(delivery) && fileState(file).notice === "failed"
+    ? delivery.operationId
+    : undefined;
+}
+
 export function fileState(
-  file: { readonly fileRef?: FileRef | undefined } | null | undefined,
+  file: DeliveredFile | null | undefined,
   currentRevisionId = file?.fileRef?.currentRevisionId,
 ): FileState {
   if (!file) return { notice: "missing", newer: false, saved: false, savable: false };
   const ref = file.fileRef;
-  const delivery = ref?.delivery;
+  const delivery =
+    ref?.delivery ?? (file.delivery?.state !== "confirmed" ? file.delivery?.state : undefined);
   const newer = ref !== undefined && ref.revisionId !== currentRevisionId;
   const unsaved = delivery === "pending" || delivery === "failed";
   return {
-    notice: unsaved ? delivery : newer ? "newer" : null,
+    notice:
+      delivery === "failed" && file.delivery?.reason === "conflict"
+        ? "conflict"
+        : unsaved
+          ? delivery
+          : newer
+            ? "newer"
+            : null,
     newer,
     saved: delivery === "confirmed",
     savable: !unsaved,
@@ -46,6 +66,8 @@ export function fileNoticeLabel(notice: FileNotice, resolve: MessageResolver): s
       return resolve(msg({ context: "a file that cannot be opened any more" })`Unavailable`);
     case "pending":
       return resolve(msg({ context: "a file being saved" })`Saving…`);
+    case "conflict":
+      return resolve(msg("Not saved · Version conflict"));
     case "failed":
       return resolve(msg({ context: "a file whose save failed" })`Not saved`);
     case "newer":

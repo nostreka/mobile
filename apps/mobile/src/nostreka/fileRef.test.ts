@@ -99,6 +99,7 @@ it("pins a confirmed library selection to its Space, item and historical version
   expect(libraryChoices([item], "other")).toEqual([]);
   const old = choices[1]!;
   expect(old.ref).toEqual({ source: "library", threadId: "doc", messageId: "r1", fileId: "doc" });
+  const chosen = { spaceId: old.spaceId, itemId: old.ref.threadId, revisionId: old.ref.messageId };
   const exact = { ...fileRef, revisionId: "r1" };
   for (const wrong of [
     fileRef,
@@ -106,8 +107,8 @@ it("pins a confirmed library selection to its Space, item and historical version
     { ...exact, itemId: "other" },
     { ...exact, spaceId: "other" },
   ])
-    expect(selectedRevision(old, wrong)).toBeUndefined();
-  expect(reuseRevision(selectedRevision(old, exact), "s")).toEqual({
+    expect(selectedRevision(chosen, wrong)).toBeUndefined();
+  expect(reuseRevision(selectedRevision(chosen, exact), "s")).toEqual({
     reuse: { itemId: "doc", revisionId: "r1" },
   });
   expect(reuseRevision(exact, "other")).toEqual({});

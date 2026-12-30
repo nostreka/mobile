@@ -20,16 +20,20 @@ import {
   appendComposerDraftAttachments,
   captureComposerDraftInsertion,
 } from "../state/use-composer-drafts";
-import { libraryChoices, selectedRevision, type LibraryItem } from "./fileRef";
+import {
+  libraryChoices,
+  selectedRevision,
+  type LibraryItem,
+  type LibraryRevision,
+} from "./fileRef";
 import { base64ToBytes } from "./remoteClient";
 import { nostrekaTetClient as tet } from "./tetClient";
 
 export type LibraryTarget =
   | { spaceId: string; draftKey: string; maxBytes: number }
   | { spaceId: "personal"; draftKey?: never };
-type Choice = ReturnType<typeof libraryChoices>[number];
 
-export function LibraryPicker({ target, close }: { target: LibraryTarget; close: () => void }) {
+export function useAttachLibraryRevision(target: LibraryTarget, onAttached: () => void) {
   const gt = useGT();
   const m = useMessages();
   const [error, setError] = useState<string>();
@@ -37,16 +41,9 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
   const [session] = useState(tet.draftSession);
   const request = useRef<AbortController | null>(null);
   const { spaceId, draftKey } = target;
-  const { data: choices, status } = useTetRead(
-    useCallback(
-      async (signal: AbortSignal) =>
-        libraryChoices(await tet.call<LibraryItem[]>("library", spaceId, {}, signal), spaceId),
-      [spaceId],
-    ),
-  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel the openSaved transfer when the picker closes.
   useEffect(() => () => request.current?.abort(), []);
-  const pick = async (choice: Choice) => {
+  const attachRevision = async (choice: LibraryRevision) => {
     if (request.current || session !== tet.draftSession()) return;
     request.current = new AbortController();
     const operation = draftKey ? startComposerDraftOperation(draftKey) : undefined;
@@ -57,17 +54,13 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
     setBusy(true);
     setError(undefined);
     const attach = async () => {
+      if (choice.spaceId !== spaceId) throw new Error(gt`Could not attach file`);
       const saved = await tet.call<{
         name: string;
         mime: string;
         base64: string;
         fileRef?: unknown;
-      }>(
-        "openSaved",
-        spaceId,
-        { id: choice.ref.threadId, versionId: choice.ref.messageId },
-        signal,
-      );
+      }>("openSaved", spaceId, { id: choice.itemId, versionId: choice.revisionId }, signal);
       if (cancelled()) return;
       const fileRef = selectedRevision(choice, saved.fileRef);
       if (!fileRef) throw new Error(gt`Could not attach file`);
@@ -100,7 +93,7 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
         }
         await tet.addAttachments([file], session);
       }
-      close();
+      onAttached();
     };
     await attach()
       .catch((e: unknown) => {
@@ -112,6 +105,20 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
         setBusy(false);
       });
   };
+  return { attachRevision, busy, error };
+}
+
+export function LibraryPicker({ target, close }: { target: LibraryTarget; close: () => void }) {
+  const gt = useGT();
+  const { spaceId } = target;
+  const { attachRevision, busy, error } = useAttachLibraryRevision(target, close);
+  const { data: choices, status } = useTetRead(
+    useCallback(
+      async (signal: AbortSignal) =>
+        libraryChoices(await tet.call<LibraryItem[]>("library", spaceId, {}, signal), spaceId),
+      [spaceId],
+    ),
+  );
   return (
     <Modal onRequestClose={close} animationType="slide">
       <SafeAreaView style={{ flex: 1 }} className="bg-background">
@@ -145,7 +152,13 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
                 disabled={busy}
                 accessibilityRole="button"
                 className="px-4 py-3 active:opacity-60"
-                onPress={() => void pick(item)}
+                onPress={() =>
+                  void attachRevision({
+                    spaceId: item.spaceId,
+                    itemId: item.ref.threadId,
+                    revisionId: item.ref.messageId,
+                  })
+                }
               >
                 <Text className="text-base text-foreground">{item.name}</Text>
                 <Text className="text-muted-foreground">
