@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { StackActions, useNavigation } from "@react-navigation/native";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES, type FileRef } from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
@@ -16,46 +17,39 @@ import {
 } from "../lib/composerImages";
 import { uuidv4 } from "../lib/uuid";
 import { base64ToBytes } from "./remoteClient";
+import { FileCard } from "./FileCard";
+import { fileState } from "./fileState";
 import { useLandscapeColors } from "./Landscape";
+import { useIsFileMissing } from "./missingFiles";
 import { SaveToSpace } from "./SaveToSpace";
+import { savedFileKey } from "./sentFile";
 import type { SpaceSave } from "./spaceFiles";
+import { loadTetFile, tetFileKey, tetFileParams, tetFiles } from "./tetFiles";
 import {
   isTetConflict,
   isTetOutage,
   nostrekaTetClient as tet,
   type TetContactFile,
   type TetContactMessage,
+  type TetWorkFile,
 } from "./tetClient";
 
-const contactFileSave = (
-  messageId: string,
-  { id, name, mime }: Pick<TetContactFile, "id" | "name" | "mime">,
-): SpaceSave => ({
-  name,
-  async load(signal) {
-    const { base64 } = await tet.contactFile(messageId, id, signal);
-    return writeGeneratedAttachmentFile({
-      attachment: { name, mimeType: mime },
-      bytes: base64ToBytes(base64),
-    });
-  },
+const contactFileSave = (messageId: string, file: TetWorkFile): SpaceSave => ({
+  name: file.name,
+  load: (signal) => loadTetFile(messageId, file, signal),
 });
 
 async function draftCopy(
   messageId: string,
-  { id, name, mime }: TetContactFile,
+  file: TetContactFile,
 ): Promise<DraftComposerAttachment> {
-  const { base64 } = await tet.contactFile(messageId, id, new AbortController().signal);
-  const bytes = base64ToBytes(base64);
-  const cached = await writeGeneratedAttachmentFile({
-    attachment: { name, mimeType: mime },
-    bytes,
-  });
+  const { name, mime } = file;
+  const cached = await loadTetFile(messageId, file, new AbortController().signal);
   const copy = await createComposerFileAttachment({
     uri: cached.uri,
     name,
     mimeType: mime,
-    sizeBytes: bytes.length,
+    sizeBytes: null,
     maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   }).finally(cached.dispose);
   const { source: _source, ...image } = copy;
@@ -134,25 +128,35 @@ export function TetAttachment({
   spaceId = "personal",
   disabled,
 }: {
-  file: Pick<TetContactFile, "id" | "name" | "mime" | "fileRef">;
+  file: TetWorkFile;
   messageId: string;
   /** The Space it comes from. Tet's own conversation is Personal. */
   spaceId?: string;
   disabled: boolean;
 }) {
+  const navigation = useNavigation();
+  const { contact } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const missing = useIsFileMissing(savedFileKey(file.fileRef) ?? tetFileKey(messageId, file.id));
+  const state = missing ? fileState(null) : tetFiles(contact).state(file);
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
-      <View style={{ flexShrink: 1 }}>
-        <TetFile
-          file={file}
+      <View style={{ width: 280, maxWidth: "100%", flexShrink: 1, marginVertical: 4 }}>
+        <FileCard
+          file={{ name: file.name, mimeType: file.mime, version: file.version }}
+          state={state}
           disabled={disabled}
-          load={(signal) => tet.contactFile(messageId, file.id, signal)}
+          onPress={() =>
+            navigation.dispatch(StackActions.push("TetFile", tetFileParams(messageId, file)))
+          }
         />
       </View>
-      <SaveToSpace source={spaceId} items={() => [contactFileSave(messageId, file)]} />
+      {state.savable ? (
+        <SaveToSpace source={spaceId} items={() => [contactFileSave(messageId, file)]} />
+      ) : null}
     </View>
   );
 }
+
 export function TetFile({
   file,
   disabled,

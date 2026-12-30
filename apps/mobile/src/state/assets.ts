@@ -1,5 +1,5 @@
 import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
-import { MarkedText, messageFromError, translatableMessage } from "@t3tools/client-runtime/errors";
+import { MarkedText, translatableMessage } from "@t3tools/client-runtime/errors";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import {
   assetUrlStateFromResult,
@@ -26,6 +26,7 @@ import { useNativeImageUri } from "../lib/assetImageSource";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
 import { appAtomRegistry } from "./atom-registry";
+import { noteReadFailure } from "../nostreka/missingFiles";
 import { environmentProjectCloneListAtom } from "./projectClones";
 import { environmentSession, usePreparedConnection } from "./session";
 import { useEnvironmentPresentation } from "./presentation";
@@ -213,14 +214,14 @@ const freshAssetUrlFamily = Atom.family((key: FreshAssetUrlKey) =>
       try: async (signal) =>
         key.environmentId === null
           ? null
-          : await refreshAssetUrl(key.environmentId, key.resource, signal).catch(() => null),
-      catch: (cause) =>
-        new AssetUrlUnavailableError({
-          ...(cause instanceof Error
-            ? messageFromError(cause)
-            : translatableMessage(msg("The attachment is unavailable."))),
+          : await refreshAssetUrl(key.environmentId, key.resource, signal),
+      catch: (cause) => {
+        if (key.resource._tag === "attachment") noteReadFailure(key.resource.attachmentId, cause);
+        return new AssetUrlUnavailableError({
+          ...translatableMessage(msg("Reconnect to this computer and try again.")),
           cause,
-        }),
+        });
+      },
     }).pipe(
       Effect.flatMap((url) =>
         url

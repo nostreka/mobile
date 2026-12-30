@@ -43,6 +43,7 @@ const lucideIcons = [
   "image",
   "message-circle",
   "messages-square",
+  "monitor",
   "mouse-pointer-click",
   "server",
   "terminal",
