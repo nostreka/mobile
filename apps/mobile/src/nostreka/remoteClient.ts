@@ -308,6 +308,7 @@ export interface RemoteHostClient extends NotificationSource {
 }
 
 export interface TetFileInput {
+  readonly reuse?: { itemId: string; revisionId: string };
   readonly name: string;
   readonly mime: string;
   readonly base64: string;
@@ -722,7 +723,8 @@ export async function createRemoteClient(
           const reply = await exchange({ call }, signal);
           return { status: reply.status ?? 500, data: reply.data as T };
         }
-        const metadata = files.map(({ name, mime, base64 }) => ({
+        const metadata = files.map(({ name, mime, base64, reuse }) => ({
+          ...(reuse && { reuse }),
           name,
           mime,
           size: estimateBase64Bytes(base64),

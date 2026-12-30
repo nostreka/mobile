@@ -40,3 +40,32 @@ export function fileRefsEqual(left: FileRef | undefined, right: FileRef | undefi
     left.projectId === right.projectId
   );
 }
+
+export const FileDelivery = Schema.Struct({
+  operationId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+  state: Schema.Literals(["pending", "confirmed", "failed"]),
+  reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  message: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1024))),
+  sent: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+});
+export type FileDelivery = typeof FileDelivery.Type;
+const decodeDelivery = Schema.decodeUnknownOption(FileDelivery);
+const readFileDelivery = (value: unknown) => Option.getOrUndefined(decodeDelivery(value));
+
+export function deliveryFields(value: {
+  fileRef?: unknown;
+  delivery?: unknown;
+  sourcePath?: unknown;
+}) {
+  const fileRef = readFileRef(value.fileRef);
+  const delivery = readFileDelivery(value.delivery);
+  const confirmed = delivery?.state === "confirmed" && fileRef?.delivery === "confirmed";
+  return {
+    ...(fileRef && { fileRef }),
+    ...(delivery && (delivery.state !== "confirmed" || confirmed) && { delivery }),
+    ...(confirmed &&
+      typeof value.sourcePath === "string" &&
+      value.sourcePath.length <= 4096 &&
+      value.sourcePath.startsWith("/") && { sourcePath: value.sourcePath }),
+  };
+}

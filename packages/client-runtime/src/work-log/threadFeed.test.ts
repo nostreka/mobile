@@ -3849,3 +3849,53 @@ it.each(["hideAll", "hideSuccessful"] as const)(
     expect(legacyCollapsed.some((row) => row.type === "run-fold")).toBe(false);
   },
 );
+
+it("hides only an exact local link after confirmed publication in this turn", () => {
+  const text = "[Report](/tmp/report.pdf) [Other](/else/report.pdf)";
+  const answer = projected({ ...assistantMessage(), text }, 1);
+  const fileRef = {
+    version: 1,
+    spaceId: "s",
+    itemId: "doc",
+    revisionId: "r1",
+    currentRevisionId: "r2",
+    origin: "file",
+    delivery: "confirmed",
+  };
+  const publish = (state: string, run = runId) =>
+    projected(
+      {
+        ...base("publish", "2026-06-20T00:00:02.000Z", 1),
+        runId: run,
+        type: "dynamic_tool",
+        toolName: "t3_attachment_publish",
+        input: {},
+        output: {
+          publishedFile: {
+            id: "file-1",
+            name: "report.pdf",
+            mimeType: "application/pdf",
+            sizeBytes: 2,
+            fullSizeBytes: 8,
+            fileRef,
+            sourcePath: "/tmp/report.pdf",
+            delivery: { operationId: "operation-1", state },
+          },
+        },
+      },
+      0,
+    );
+  for (const row of [
+    publish("pending"),
+    publish("failed"),
+    publish("confirmed", RunId.make("other")),
+  ])
+    expect(buildThreadFeed([row, answer]).at(-1)).toMatchObject({ message: { text } });
+  expect(buildThreadFeed([publish("confirmed"), answer])).toMatchObject([
+    {
+      type: "published-file",
+      attachment: { sizeBytes: 8, fileRef, delivery: { state: "confirmed" } },
+    },
+    { message: { text: "Report [Other](/else/report.pdf)" } },
+  ]);
+});

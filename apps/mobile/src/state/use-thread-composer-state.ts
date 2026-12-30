@@ -1,4 +1,5 @@
 import { NO_TET_ACCESS, withSpaceGuidance } from "../nostreka/spaceGuidance";
+import { nostrekaTetClient } from "../nostreka/tetClient";
 import { placedThread, refusesThread } from "../nostreka/threadPlace";
 import { NOSTREKA_NAME } from "../components/brandAssets";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
@@ -581,6 +582,11 @@ export function useThreadComposerState(input: {
         prepareTurnAttachments({
           environmentId: thread.environmentId,
           attachments: draft.attachments,
+          librarySpace:
+            capabilities?.fileDeliveryVersion === 1 &&
+            draft.attachments.some((file) => file.fileRef)
+              ? nostrekaTetClient.spaceToMoveWith(placedThread(thread))
+              : null,
           supportsImageUploads: capabilities !== undefined,
           uploadAttachment: (attachment) =>
             uploadComposerAttachmentShared(thread.environmentId, attachment),
@@ -771,6 +777,11 @@ export function useThreadComposerState(input: {
             prepareTurnAttachments({
               environmentId: thread.environmentId,
               attachments,
+              librarySpace:
+                serverConfig?.environment.capabilities.fileDeliveryVersion === 1 &&
+                attachments.some((file) => file.fileRef)
+                  ? nostrekaTetClient.spaceToMoveWith(placedThread(thread))
+                  : null,
               supportsImageUploads: true,
               uploadAttachment: (attachment) =>
                 uploadComposerAttachmentShared(thread.environmentId, attachment),

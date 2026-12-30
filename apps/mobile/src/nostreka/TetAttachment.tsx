@@ -67,7 +67,8 @@ async function draftCopies({ id, files }: TetContactMessage) {
   const session = tet.draftSession();
   const copies: DraftComposerAttachment[] = [];
   try {
-    for (const file of files) copies.push(await draftCopy(id, file));
+    for (const file of files)
+      copies.push({ ...(await draftCopy(id, file)), fileRef: file.fileRef });
     // The next account's home must not be asked about this one's message.
     if (session !== tet.draftSession()) throw new Error("Signed out.");
   } catch (error) {

@@ -89,6 +89,8 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { useThreadSpaces } from "../../nostreka/useReading";
+import { useThreadPlace } from "../../nostreka/threadPlace";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import {
   ComposerAttachmentStrip,
@@ -355,9 +357,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const readResetGeneration = useComposerDraftResetGeneration(composerDraftKey);
   const {
     text: draftMessage,
+    spaceId: draftSpace,
     attachments: draftAttachments,
     context: draftContext,
   } = useComposerDraft(composerDraftKey);
+  const { spaceOf, isPlaced } = useThreadSpaces();
+  const { place, known } = useThreadPlace(props.selectedThread);
+  const librarySpace = props.isDraft
+    ? (draftSpace ?? "personal")
+    : known || isPlaced(place.environmentId, place.threadId)
+      ? spaceOf(place.environmentId, place.threadId)?.id
+      : undefined;
+  const capabilities = props.serverConfig?.environment.capabilities;
   const queuedEdit = props.queuedEdit ?? null;
   const ownsActiveDraft = () =>
     props.isDraft || getQueuedRunEdit(composerOwnerKey)?.runId === queuedEdit?.edit.runId;
@@ -1097,6 +1108,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   props.serverConfig?.environment.capabilities.fileAttachments !== undefined
                 }
                 onPickMedia={props.onPickDraftMedia}
+                library={
+                  librarySpace &&
+                  capabilities?.fileDeliveryVersion === 1 &&
+                  capabilities.fileAttachments
+                    ? {
+                        spaceId: librarySpace,
+                        draftKey: composerDraftKey,
+                        maxBytes: clampFileAttachmentUploadBytes(
+                          capabilities.fileAttachments.maxUploadBytes,
+                        ),
+                      }
+                    : undefined
+                }
                 onPickFiles={props.onPickDraftFiles}
               />
               {props.onScrollToEnd ? (

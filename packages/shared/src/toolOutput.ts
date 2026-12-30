@@ -1,5 +1,6 @@
 import {
-  readFileRef,
+  deliveryFields,
+  type FileDelivery,
   type FileRef,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -54,6 +55,11 @@ export interface PublishedFileReference {
   readonly name: string;
   readonly mimeType: string;
   readonly sizeBytes: number;
+  readonly fileId?: string;
+  readonly version?: number;
+  readonly revisionOf?: string;
+  readonly delivery?: FileDelivery;
+  readonly sourcePath?: string;
   readonly fileRef?: FileRef;
 }
 
@@ -224,13 +230,25 @@ export function compactDynamicToolOutput(
         Number.isSafeInteger(sizeBytes) &&
         sizeBytes > 0
       ) {
-        const fileRef = readFileRef(file.fileRef);
+        const fileId = boundedId(file.fileId);
+        const revisionOf = boundedId(file.revisionOf);
         output.publishedFile = {
+          ...(fileId &&
+          typeof file.version === "number" &&
+          Number.isSafeInteger(file.version) &&
+          file.version > 0
+            ? { fileId, version: file.version, ...(revisionOf ? { revisionOf } : {}) }
+            : {}),
           id,
           name,
           mimeType,
-          sizeBytes,
-          ...(fileRef !== undefined ? { fileRef } : {}),
+          sizeBytes:
+            typeof file.fullSizeBytes === "number" &&
+            Number.isSafeInteger(file.fullSizeBytes) &&
+            file.fullSizeBytes > sizeBytes
+              ? file.fullSizeBytes
+              : sizeBytes,
+          ...deliveryFields(file),
         };
       }
     }

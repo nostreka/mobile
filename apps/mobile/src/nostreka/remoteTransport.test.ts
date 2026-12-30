@@ -337,6 +337,7 @@ function attachMockServeRemoteHost(
 
 function attachMockServeRemoteTet(channel: ConnectChannelLike) {
   const receivedUploads: Array<Uint8Array> = [];
+  const sentFiles: unknown[] = [];
   const inFlight = new Map<number, Array<Uint8Array>>();
   const spaceUploads = new Map<number, { readonly offset: number; readonly files: unknown }>();
 
@@ -432,11 +433,12 @@ function attachMockServeRemoteTet(channel: ConnectChannelLike) {
     }
 
     if (call.method === "sendTet" && Array.isArray(call.params?.files)) {
+      sentFiles.push(...call.params.files);
       inFlight.set(id, []);
     }
   };
 
-  return { receivedUploads, spaceUploads };
+  return { receivedUploads, spaceUploads, sentFiles };
 }
 
 describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (relay-only)", () => {
@@ -653,12 +655,21 @@ describe("RN remoteClient <-> serveRemote wire interop over encryptedChannel (re
             name: "a.bin",
             mime: "application/octet-stream",
             base64: bytesToBase64(sendBytesPayload),
+            reuse: { itemId: "doc", revisionId: "r1" },
           },
         ],
       },
     });
     expect(sendReply).toEqual({ status: 200, data: { uploadedBytes: 6 } });
     expect(tetServer.receivedUploads[0]).toEqual(sendBytesPayload);
+    expect(tetServer.sentFiles).toEqual([
+      {
+        name: "a.bin",
+        mime: "application/octet-stream",
+        size: 6,
+        reuse: { itemId: "doc", revisionId: "r1" },
+      },
+    ]);
 
     // 8. Space files on the home travel as bytes both ways, never as base64 in the call
     const chunk = await tet.request<{ value: { bytes: Uint8Array; etag: string } }>({

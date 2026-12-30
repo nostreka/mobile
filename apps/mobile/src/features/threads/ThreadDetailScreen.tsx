@@ -4,6 +4,9 @@ import { ChildPageRequests } from "../../nostreka/PageRequests";
 import { SettledRequestNotice } from "../../nostreka/SettledRequestNotice";
 import { LinkedTasks } from "../../nostreka/TetProject";
 import { nostrekaHostRouter } from "../../nostreka/hostRouter";
+import { feedDelivery } from "../../nostreka/fileRef";
+import { placeOf } from "../../nostreka/threadPlace";
+import { useThreadSpaces } from "../../nostreka/useReading";
 import { feedVisibility } from "../../nostreka/shell";
 import { use } from "react";
 import { ConversationContext, TRAVEL } from "../../nostreka/conversationContext";
@@ -547,7 +550,10 @@ function ThreadTimelineFeed(
     pendingAcknowledgments.filter(({ messageId }) => !waitingMessageIds.has(messageId)),
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} isStarting={pendingCreationMessage !== null} />;
+  const { spaceOf } = useThreadSpaces();
+  const place = placeOf(feedProps);
+  const files = feedDelivery(feed, spaceOf(place.environmentId, place.threadId)?.id);
+  return <ThreadFeed {...feedProps} feed={files} isStarting={pendingCreationMessage !== null} />;
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to

@@ -270,7 +270,7 @@ const confirmQueued = (message: QueuedThreadMessage) =>
 const abandoned = { status: "abandoned" } as const;
 
 export const prepareQueuedMessageAttachments = Effect.fn("ThreadOutbox.prepareAttachments")(
-  function* (queuedMessage: QueuedThreadMessage) {
+  function* (queuedMessage: QueuedThreadMessage, librarySpace?: string | null) {
     if (!(yield* confirmQueued(queuedMessage))) return abandoned;
     if (!readEnvironmentScope(queuedMessage.environmentId, AuthOrchestrationOperateScope)) {
       return abandoned;
@@ -282,6 +282,7 @@ export const prepareQueuedMessageAttachments = Effect.fn("ThreadOutbox.prepareAt
     const result = yield* prepareTurnAttachments({
       environmentId: queuedMessage.environmentId,
       attachments: queuedMessage.attachments,
+      librarySpace,
       supportsImageUploads: true,
       uploadAttachment: (attachment) =>
         uploadComposerAttachmentShared(queuedMessage.environmentId, attachment),
@@ -1045,7 +1046,15 @@ export function createThreadOutboxDelivery(): {
     if (!hasAccess()) return;
     // Waiting on the shared upload is the one part of a send that may be cut short.
     const preparedExit = yield* Effect.exit(
-      Effect.interruptible(prepareQueuedMessageAttachments(queuedMessage)),
+      Effect.interruptible(
+        prepareQueuedMessageAttachments(
+          queuedMessage,
+          serverConfig.environment.capabilities.fileDeliveryVersion === 1 &&
+            queuedMessage.attachments.some((file) => file.fileRef)
+            ? nostrekaTetClient.spaceToMoveWith(placedThread(thread))
+            : null,
+        ),
+      ),
     );
     if (Exit.isFailure(preparedExit) && Cause.hasInterruptsOnly(preparedExit.cause))
       return yield* Effect.interrupt;
@@ -1255,7 +1264,14 @@ export function createThreadOutboxDelivery(): {
     }
     // Waiting on the shared upload is the one part of a send that may be cut short.
     const preparedExit = yield* Effect.exit(
-      Effect.interruptible(prepareQueuedMessageAttachments(queuedMessage)),
+      Effect.interruptible(
+        prepareQueuedMessageAttachments(
+          queuedMessage,
+          serverConfig.environment.capabilities.fileDeliveryVersion === 1
+            ? (creation.spaceId ?? "personal")
+            : null,
+        ),
+      ),
     );
     if (Exit.isFailure(preparedExit) && Cause.hasInterruptsOnly(preparedExit.cause))
       return yield* Effect.interrupt;

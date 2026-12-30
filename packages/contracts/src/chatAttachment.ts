@@ -11,7 +11,7 @@ import {
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
-import { FileRef } from "./fileRef.ts";
+import { FileDelivery, FileRef } from "./fileRef.ts";
 
 export const PROVIDER_SEND_TURN_MAX_INPUT_CHARS = 120_000;
 export const PROVIDER_SEND_TURN_MAX_ATTACHMENTS = 100;
@@ -151,9 +151,20 @@ export const SnapShotSource = Schema.Struct({
 export type SnapShotSource = typeof SnapShotSource.Type;
 
 /** Stored and sent by the server only. An unreadable reference is dropped, never the attachment. */
-const fileRefField = { fileRef: ForwardCompatibleOptional(FileRef) };
+const fileRefField = {
+  fileRef: ForwardCompatibleOptional(FileRef),
+  delivery: ForwardCompatibleOptional(FileDelivery),
+  sourcePath: ForwardCompatibleOptional(Schema.NonEmptyString),
+};
+const reuse = Schema.optionalKey(
+  Schema.Struct({
+    itemId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+    revisionId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+  }),
+);
 
 const ChatImageAttachmentInput = Schema.Struct({
+  reuse,
   type: Schema.Literal("image"),
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
@@ -211,10 +222,11 @@ const writeFullSize = <File extends { readonly sizeBytes: number }>(file: File) 
 
 const ChatFileAttachmentInput = Schema.Struct({
   ...directFileAttachmentFields,
+  reuse,
   fullSizeBytes,
 }).pipe(
   Schema.decodeTo(
-    Schema.Struct(directFileAttachmentFields),
+    Schema.Struct({ ...directFileAttachmentFields, reuse }),
     SchemaTransformation.transform({ decode: readFullSize, encode: writeFullSize }),
   ),
 );
@@ -224,7 +236,12 @@ export const ChatFileAttachment = Schema.Struct({
   fullSizeBytes,
 }).pipe(
   Schema.decodeTo(
-    Schema.Struct({ ...directFileAttachmentFields, fileRef: Schema.optional(FileRef) }),
+    Schema.Struct({
+      ...directFileAttachmentFields,
+      fileRef: Schema.optional(FileRef),
+      delivery: Schema.optional(FileDelivery),
+      sourcePath: Schema.optional(Schema.NonEmptyString),
+    }),
     SchemaTransformation.transform({ decode: readFullSize, encode: writeFullSize }),
   ),
 );

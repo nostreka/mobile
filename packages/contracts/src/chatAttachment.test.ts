@@ -8,7 +8,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "./chatAttachment.ts";
 
-const decodeInput = Schema.decodeEffect(ChatAttachmentInput);
+const decodeInput = Schema.decodeUnknownEffect(ChatAttachmentInput);
 const decodeAttachment = Schema.decodeUnknownEffect(ChatAttachment);
 const encodeAttachment = Schema.encodeEffect(ChatAttachment);
 
@@ -66,7 +66,12 @@ it.effect("decodes optional fileRef on attachments and drops unsupported or malf
       fileRef,
     });
     assert.deepStrictEqual(file.fileRef, fileRef);
-    assert.isFalse("fileRef" in (yield* decodeInput(file)));
+    const reuse = { itemId: fileRef.itemId, revisionId: fileRef.revisionId };
+    const sent = yield* decodeInput({ ...file, reuse });
+    assert.isFalse("fileRef" in sent);
+    assert.deepStrictEqual("reuse" in sent && sent.reuse, reuse);
+    const delivery = { operationId: "operation-1", state: "pending" as const, sent: 12 };
+    assert.deepStrictEqual((yield* decodeAttachment({ ...file, delivery })).delivery, delivery);
 
     const image = yield* decodeAttachment({
       type: "image",
