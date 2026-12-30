@@ -133,7 +133,17 @@ function applied(settings: AutonomySettings, change: AutonomyChange): AutonomySe
   };
 }
 
-const read = (signal: AbortSignal) =>
+/** Whether the home holds what a change asked for. A level also needs its single choices gone. */
+function holds(settings: AutonomySettings, change: AutonomyChange) {
+  if ("level" in change) return settings.level === change.level && !settings.changed.length;
+  if ("items" in change)
+    return Object.entries(change.items).every(([id, value]) => settings.items[id] === value);
+  return Object.entries(change.spaces).every(
+    ([id, level]) => (settings.spaces[id] ?? null) === level,
+  );
+}
+
+const read = (signal?: AbortSignal) =>
   tet.call<AutonomySettings>("autonomySettings", "personal", {}, signal);
 
 function NotSaved() {
@@ -281,26 +291,31 @@ export function TetAutonomyScreen() {
     settings: AutonomySettings;
   }>();
   const [pending, setPending] = useState<AutonomyChange>();
-  /** The item or Space whose change was not saved, or "level". */
-  const [failed, setFailed] = useState<string>();
+  /** A change nobody confirmed, at an item, a Space or "level". */
+  const [unsaved, setUnsaved] = useState<{ at: string; change: AutonomyChange }>();
   const known = last && saved?.from === last ? saved.settings : last;
+  // The home can answer again only later, and then it may have kept the change after all.
+  if (unsaved && known && holds(known, unsaved.change)) setUnsaved(undefined);
+  const failed = unsaved?.at;
   const settings = known && pending ? applied(known, pending) : known;
   const refused = callStatus(lastError);
   const outdated = !last && !!refused && refused >= 400 && refused < 500;
   const disabled = pending !== undefined || status !== null;
   const save = async (at: string, change: AutonomyChange) => {
     setPending(change);
-    setFailed(undefined);
+    setUnsaved(undefined);
     try {
       const answer = await tet.call<AutonomySettings>("autonomySettings", "personal", {
         ...change,
       });
       setSaved({ from: last, settings: answer });
     } catch {
-      setFailed(at);
+      // An answer can get lost after the home saved the change, so ask before calling it failed.
+      const kept = await read().catch(() => undefined);
+      if (kept) setSaved({ from: last, settings: kept });
+      setUnsaved({ at, change });
     }
     setPending(undefined);
-    // An answer can get lost after the home saved the change, so its word is read again.
     reload();
   };
   const custom = settings ? settings.changed.length > 0 : false;
