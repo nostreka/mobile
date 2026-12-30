@@ -16201,6 +16201,7 @@
   "0809143d6b29678f": "Beobachten",
   "af4bb7abfa8ef03d": "Fortsetzen",
   "107a396767db440c": "Pausieren",
+  "f3c199335a5ca76f": "Eine übergeordnete Aufgabe ist pausiert. Setze sie fort, damit es hier weitergeht.",
   "90bf401e04454885": ["Wird geändert: ", ["tasks"]],
   "9d3731a7ec41af97": "Bei geschlossenen Aufgaben ändert sich nur das Beobachten.",
   "8c806bc8fffa3009": "Noch nichts zu ändern.",
@@ -16219,6 +16220,7 @@
   "1a3fd25690ac19dc": "Blockiert",
   "142ca01cc668a5bd": "Pausiert",
   "9ce56509e80a1812": "Geschlossen",
+  "6488d8fdac669156": "Wartet auf den leitenden Thread",
   "adbf0fb9cfceb586": "Das kannst du ausprobieren",
   "aeb981d8559be27f": "Nächster Schritt",
   "87dafa8b675cc7f5": "Prüfung",
@@ -16300,8 +16302,10 @@
   "86fab501ff22670b": "Zurück zu den Themen",
   "56ccaacd732e6c0f": "Beschreibung",
   "1c54db6d165a9f64": "Neueste Kommentare",
+  "e1bc7b648b394c03": "Leitender Thread",
   "e9d6c66984c031f2": "Teil von",
   "0f5ed0c30a8b5f1c": "Teilaufgaben",
+  "558f88065d8e5cf5": "Dieser Thread ist nicht verfügbar.",
   "5ff35c2b2ad332f7": "Leere Datei",
   "5b244ccb8a5d771e": [
     [

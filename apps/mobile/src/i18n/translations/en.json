@@ -15888,6 +15888,7 @@
   "0809143d6b29678f": "Watch",
   "af4bb7abfa8ef03d": "Resume",
   "107a396767db440c": "Pause",
+  "f3c199335a5ca76f": "A task above this one is paused. Resume that one to go on.",
   "90bf401e04454885": ["Will change: ", ["tasks"]],
   "9d3731a7ec41af97": "Closed tasks change only whether you watch them.",
   "8c806bc8fffa3009": "Nothing to change yet.",
@@ -15906,6 +15907,7 @@
   "1a3fd25690ac19dc": "Blocked",
   "142ca01cc668a5bd": "Paused",
   "9ce56509e80a1812": "Closed",
+  "6488d8fdac669156": "Waiting for the lead thread",
   "adbf0fb9cfceb586": "Try this",
   "aeb981d8559be27f": "Next step",
   "87dafa8b675cc7f5": "Review",
@@ -15987,8 +15989,10 @@
   "86fab501ff22670b": "Back to topics",
   "56ccaacd732e6c0f": "Description",
   "1c54db6d165a9f64": "Latest comments",
+  "e1bc7b648b394c03": "Lead thread",
   "e9d6c66984c031f2": "Part of",
   "0f5ed0c30a8b5f1c": "Subtasks",
+  "558f88065d8e5cf5": "This thread is unavailable.",
   "5ff35c2b2ad332f7": "Empty file",
   "5b244ccb8a5d771e": [
     [

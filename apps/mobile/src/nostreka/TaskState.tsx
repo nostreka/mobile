@@ -43,7 +43,13 @@ export type Tone = {
     : never;
 }[keyof ReturnType<typeof landscapePalette>];
 
-export const STAGES: Record<TaskStage, { label: string | Msg; icon: AppSymbolName; tone: Tone }> = {
+interface StageLook {
+  readonly label: string | Msg;
+  readonly icon: AppSymbolName;
+  readonly tone: Tone;
+}
+
+export const STAGES: Record<TaskStage, StageLook> = {
   ready: { label: msg({ context: "task stage" })`Ready`, icon: "circle.dashed", tone: "muted" },
   assigned: {
     label: msg({ context: "task stage" })`Assigned`,
@@ -96,10 +102,19 @@ export const STAGES: Record<TaskStage, { label: string | Msg; icon: AppSymbolNam
   },
 };
 
-export function StageMark({ stage, size = 13 }: { stage: TaskStage; size?: number }) {
+const CONSULTING: StageLook = {
+  label: msg({ context: "task stage" })`Waiting for the lead thread`,
+  icon: "bubble.left.and.bubble.right",
+  tone: "question",
+};
+
+export const stageLook = (task: BoardTask): StageLook =>
+  stageOf(task) === "waiting" && task.consulting === true ? CONSULTING : STAGES[stageOf(task)];
+
+export function StageMark({ look, size = 13 }: { look: StageLook; size?: number }) {
   const m = useMessages();
   const colors = useLandscapeColors();
-  const { label, icon, tone } = STAGES[stage];
+  const { label, icon, tone } = look;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
       <SymbolView name={icon} size={size} tintColor={colors[tone]} />

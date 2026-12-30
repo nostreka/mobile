@@ -1346,7 +1346,7 @@ function StageCounts({
               paddingHorizontal: 8,
             }}
           >
-            <StageMark stage={stage} size={14} />
+            <StageMark look={STAGES[stage]} size={14} />
             <Text
               style={{
                 color: colors.text,

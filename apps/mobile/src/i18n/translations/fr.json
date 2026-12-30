@@ -16210,6 +16210,7 @@
   "0809143d6b29678f": "Suivre",
   "af4bb7abfa8ef03d": "Reprendre",
   "107a396767db440c": "Mettre en pause",
+  "f3c199335a5ca76f": "Une tâche parente est en pause. Reprenez-la pour continuer.",
   "90bf401e04454885": ["À modifier : ", ["tasks"]],
   "9d3731a7ec41af97": "Pour les tâches fermées, seul le suivi change.",
   "8c806bc8fffa3009": "Rien à modifier pour l’instant.",
@@ -16228,6 +16229,7 @@
   "1a3fd25690ac19dc": "Bloquée",
   "142ca01cc668a5bd": "En pause",
   "9ce56509e80a1812": "Fermée",
+  "6488d8fdac669156": "En attente du fil principal",
   "adbf0fb9cfceb586": "À essayer",
   "aeb981d8559be27f": "Prochaine étape",
   "87dafa8b675cc7f5": "Revue",
@@ -16309,8 +16311,10 @@
   "86fab501ff22670b": "Retour aux sujets",
   "56ccaacd732e6c0f": "Description",
   "1c54db6d165a9f64": "Derniers commentaires",
+  "e1bc7b648b394c03": "Fil principal",
   "e9d6c66984c031f2": "Fait partie de",
   "0f5ed0c30a8b5f1c": "Sous-tâches",
+  "558f88065d8e5cf5": "Ce fil n’est pas disponible.",
   "5ff35c2b2ad332f7": "Fichier vide",
   "5b244ccb8a5d771e": [
     [

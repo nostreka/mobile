@@ -35,9 +35,9 @@ import type { LinkedSource } from "./documentLinks";
 import { TaskPulls } from "./SpaceDelivery";
 import { useReportItems } from "./ReportSection";
 import { SpacePage } from "./SpacePage";
-import { boardTaskOf, commonSettings, isClosed, stageOf, type BoardTask } from "./taskBoard";
+import { boardTaskOf, commonSettings, isClosed, type BoardTask } from "./taskBoard";
 import { TaskPreferences, TaskSwitches } from "./TaskSettings";
-import { STAGES, StageMark, TaskState } from "./TaskState";
+import { stageLook, StageMark, TaskState } from "./TaskState";
 import { ALL_SPACES, type ProjectTask, type ProjectTasks } from "./spaceActivity";
 import { Heading, LoadFailed, Row, TetFrame, TetPage, useTetRead } from "./TetPage";
 import { nostrekaTetClient as tet, isSpace, isTetCallError, type TetSpace } from "./tetClient";
@@ -579,7 +579,7 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
               <View
                 style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}
               >
-                <StageMark stage={stageOf(task)} size={15} />
+                <StageMark look={stageLook(task)} size={15} />
                 {task.at ? <TetTime at={task.at} /> : null}
               </View>
             ) : null}
@@ -634,7 +634,18 @@ export function TetTaskScreen({ route }: StaticScreenProps<{ spaceId: string; is
               </View>
             ) : null}
             {task ? <TaskPulls task={task} /> : null}
-            <RelatedThreads spaceId={spaceId} ids={data.threadIds ?? link?.threadIds ?? []} />
+            {data.caseOwner ? (
+              <RelatedThreads
+                title={gt({ context: "the thread that leads a task" })`Lead thread`}
+                spaceId={spaceId}
+                ids={[data.caseOwner]}
+              />
+            ) : null}
+            <RelatedThreads
+              title={gt`Related threads`}
+              spaceId={spaceId}
+              ids={data.threadIds ?? link?.threadIds ?? []}
+            />
             {task && (task.parent || task.children?.total) ? (
               <RelatedTasks spaceId={spaceId} task={task} />
             ) : null}
@@ -659,7 +670,7 @@ function RelatedTasks({ spaceId, task }: { spaceId: string; task: BoardTask }) {
     <Row
       key={related.uid}
       title={related.title}
-      subtitle={m(STAGES[stageOf(related)].label)}
+      subtitle={m(stageLook(related).label)}
       onPress={() =>
         navigation.dispatch(
           StackActions.push("TetTask", { spaceId: related.project, issue: related.ref }),
@@ -689,7 +700,15 @@ function RelatedTasks({ spaceId, task }: { spaceId: string; task: BoardTask }) {
   );
 }
 
-function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly string[] }) {
+function RelatedThreads({
+  title: heading,
+  spaceId,
+  ids,
+}: {
+  title: string;
+  spaceId: string;
+  ids: readonly string[];
+}) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const select = useSelectWorkspaceDetail();
@@ -705,7 +724,7 @@ function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly strin
   if (!ids.length) return null;
   return (
     <View>
-      <Heading>{gt`Related threads`}</Heading>
+      <Heading>{heading}</Heading>
       {threads.map(({ environmentId, id, title }) => (
         <Row
           key={JSON.stringify([environmentId, id])}
@@ -714,7 +733,9 @@ function RelatedThreads({ spaceId, ids }: { spaceId: string; ids: readonly strin
         />
       ))}
       {ids.some((id) => !threads.some((thread) => thread.id === id)) && (
-        <Text style={{ color: colors.muted }}>{gt`Some threads are unavailable.`}</Text>
+        <Text style={{ color: colors.muted }}>
+          {ids.length === 1 ? gt`This thread is unavailable.` : gt`Some threads are unavailable.`}
+        </Text>
       )}
     </View>
   );

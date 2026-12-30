@@ -16002,6 +16002,7 @@
   "0809143d6b29678f": "Bevaka",
   "af4bb7abfa8ef03d": "Återuppta",
   "107a396767db440c": "Pausa",
+  "f3c199335a5ca76f": "En överordnad uppgift är pausad. Återuppta den för att fortsätta.",
   "90bf401e04454885": ["Ändras: ", ["tasks"]],
   "9d3731a7ec41af97": "För stängda uppgifter ändras bara bevakningen.",
   "8c806bc8fffa3009": "Inget att ändra än.",
@@ -16020,6 +16021,7 @@
   "1a3fd25690ac19dc": "Blockerad",
   "142ca01cc668a5bd": "Pausad",
   "9ce56509e80a1812": "Stängd",
+  "6488d8fdac669156": "Väntar på den ledande tråden",
   "adbf0fb9cfceb586": "Prova detta",
   "aeb981d8559be27f": "Nästa steg",
   "87dafa8b675cc7f5": "Granskning",
@@ -16101,8 +16103,10 @@
   "86fab501ff22670b": "Tillbaka till ämnen",
   "56ccaacd732e6c0f": "Beskrivning",
   "1c54db6d165a9f64": "Senaste kommentarerna",
+  "e1bc7b648b394c03": "Ledande tråd",
   "e9d6c66984c031f2": "Del av",
   "0f5ed0c30a8b5f1c": "Deluppgifter",
+  "558f88065d8e5cf5": "Den här tråden är inte tillgänglig.",
   "5ff35c2b2ad332f7": "Tom fil",
   "5b244ccb8a5d771e": [
     [
