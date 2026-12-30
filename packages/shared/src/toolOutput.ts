@@ -55,6 +55,9 @@ export interface PublishedFileReference {
   readonly name: string;
   readonly mimeType: string;
   readonly sizeBytes: number;
+  readonly fileId?: string;
+  readonly version?: number;
+  readonly revisionOf?: string;
   readonly delivery?: FileDelivery;
   readonly sourcePath?: string;
   readonly fileRef?: FileRef;
@@ -227,7 +230,15 @@ export function compactDynamicToolOutput(
         Number.isSafeInteger(sizeBytes) &&
         sizeBytes > 0
       ) {
+        const fileId = boundedId(file.fileId);
+        const revisionOf = boundedId(file.revisionOf);
         output.publishedFile = {
+          ...(fileId &&
+          typeof file.version === "number" &&
+          Number.isSafeInteger(file.version) &&
+          file.version > 0
+            ? { fileId, version: file.version, ...(revisionOf ? { revisionOf } : {}) }
+            : {}),
           id,
           name,
           mimeType,

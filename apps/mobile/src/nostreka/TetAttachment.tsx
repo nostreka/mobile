@@ -43,7 +43,7 @@ const contactFileSave = (
 
 async function draftCopy(
   messageId: string,
-  { id, name, mime, fileRef }: TetContactFile,
+  { id, name, mime }: TetContactFile,
 ): Promise<DraftComposerAttachment> {
   const { base64 } = await tet.contactFile(messageId, id, new AbortController().signal);
   const bytes = base64ToBytes(base64);
@@ -60,8 +60,8 @@ async function draftCopy(
   }).finally(cached.dispose);
   const { source: _source, ...image } = copy;
   return imageMimeType({ name, mimeType: mime }) === null
-    ? { ...copy, fileRef }
-    : { ...image, fileRef, type: "image", previewUri: copy.fileUri };
+    ? copy
+    : { ...image, type: "image", previewUri: copy.fileUri };
 }
 
 const discardCopies = (copies: ReadonlyArray<DraftComposerAttachment>) => {
@@ -73,7 +73,8 @@ async function draftCopies({ id, files }: TetContactMessage) {
   const session = tet.draftSession();
   const copies: DraftComposerAttachment[] = [];
   try {
-    for (const file of files) copies.push(await draftCopy(id, file));
+    for (const file of files)
+      copies.push({ ...(await draftCopy(id, file)), fileRef: file.fileRef });
     // The next account's home must not be asked about this one's message.
     if (session !== tet.draftSession()) throw new Error("Signed out.");
   } catch (error) {

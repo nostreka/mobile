@@ -42,10 +42,10 @@ export function fileRefsEqual(left: FileRef | undefined, right: FileRef | undefi
 }
 
 export const FileDelivery = Schema.Struct({
-  operationId: Schema.String.check(Schema.isPattern(/^[\w-]{8,128}$/)),
+  operationId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
   state: Schema.Literals(["pending", "confirmed", "failed"]),
-  reason: Schema.optionalKey(Schema.String),
-  message: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  message: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1024))),
   sent: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 export type FileDelivery = typeof FileDelivery.Type;
@@ -65,6 +65,7 @@ export function deliveryFields(value: {
     ...(delivery && (delivery.state !== "confirmed" || confirmed) && { delivery }),
     ...(confirmed &&
       typeof value.sourcePath === "string" &&
+      value.sourcePath.length <= 4096 &&
       value.sourcePath.startsWith("/") && { sourcePath: value.sourcePath }),
   };
 }

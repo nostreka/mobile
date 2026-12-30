@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import {
+  feedDelivery,
   documentRef,
   messageFile,
   libraryChoices,
@@ -9,7 +10,7 @@ import {
 
 it("keeps the original byte locator and uses explicit HTML chains and Tet cache IDs", () => {
   const old = messageFile(
-    { id: "page2", version: 2, fileId: "page1", latestAttachmentId: "page3" },
+    { id: "page2", publishedHeight: 120, version: 2, fileId: "page1", latestAttachmentId: "page3" },
     "s1",
   );
   expect(old.id).toBe("page2");
@@ -19,6 +20,22 @@ it("keeps the original byte locator and uses explicit HTML chains and Tet cache 
     currentRevisionId: "page3",
     delivery: "unknown",
   });
+  const pending = { state: "pending" as const };
+  const version = messageFile({ id: "pdf2", version: 2, fileId: "pdf1", delivery: pending }, "s1");
+  expect(version.fileRef).toMatchObject({
+    origin: "attachment",
+    revisionId: "pdf2",
+    delivery: "pending",
+  });
+  const failed = messageFile(
+    { id: "job-pdf2", documentId: "pdf1", delivery: { state: "failed" } },
+    "s1",
+    "matter/1",
+  );
+  expect(failed.fileRef).toEqual({ ...version.fileRef, delivery: "failed" });
+  expect(messageFile({ id: "a", delivery: { state: "confirmed" } }, "s1").fileRef.delivery).toBe(
+    "unknown",
+  );
   const worker = messageFile({ id: "a" }, "s1");
   expect(messageFile({ id: "job-a" }, "s1", "matter/1").fileRef).toEqual(worker.fileRef);
   expect(messageFile({ id: "job-a" }, "s1", "integration/1").fileRef.itemId).not.toBe(
@@ -85,4 +102,23 @@ it("pins a confirmed library selection to its Space, item and historical version
     reuse: { itemId: "doc", revisionId: "r1" },
   });
   expect(reuseRevision(exact, "other")).toEqual({});
+});
+
+it("gives a direct host publication a provisional locator without changing the cached feed", () => {
+  const delivery = { operationId: "op", state: "failed" as const };
+  const attachment = {
+    type: "file" as const,
+    id: "pdf",
+    name: "file.pdf",
+    mimeType: "application/pdf",
+    sizeBytes: 12,
+    delivery,
+  };
+  const feed = [
+    { type: "published-file" as const, id: "row", createdAt: "", runId: null, attachment },
+  ];
+  expect(feedDelivery(feed, "s")).toMatchObject([
+    { attachment: { id: "pdf", fileRef: { spaceId: "s", revisionId: "pdf", delivery: "failed" } } },
+  ]);
+  expect(feed[0]?.attachment).not.toHaveProperty("fileRef");
 });

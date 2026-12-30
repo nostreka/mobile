@@ -1,4 +1,5 @@
-import { readFileRef, type FileRef } from "@t3tools/contracts";
+import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import { readFileRef, type FileRef, type FileDelivery } from "@t3tools/contracts";
 
 export function legacyRef(
   spaceId: string,
@@ -25,7 +26,9 @@ export function legacyRef(
 export function messageFile<
   T extends {
     id: string;
-    fileRef?: FileRef;
+    fileRef?: FileRef | undefined;
+    delivery?: Pick<FileDelivery, "state"> | undefined;
+    documentId?: string;
     fileId?: string;
     version?: string | number;
     latestAttachmentId?: string;
@@ -34,19 +37,57 @@ export function messageFile<
 >(file: T, spaceId: string, eventId?: string) {
   const ref = readFileRef(file.fileRef);
   if (ref?.spaceId === spaceId) return { ...file, fileRef: ref };
+  const origin = file.publishedHeight ? "html" : "attachment";
+  let locator: FileRef;
   if (eventId && file.id.startsWith("job-")) {
     const source = file.id.slice(4);
     const key = eventId.startsWith("integration/") ? JSON.stringify([eventId, source]) : source;
-    return {
-      ...file,
-      fileRef: legacyRef(spaceId, file.publishedHeight ? "html" : "attachment", key, source),
-    };
+    locator = legacyRef(spaceId, origin, file.documentId ?? key, source);
+  } else {
+    locator =
+      file.version && file.fileId
+        ? legacyRef(spaceId, origin, file.fileId, file.id, file.latestAttachmentId)
+        : legacyRef(spaceId, "attachment", file.id, file.id);
   }
-  const fileRef =
-    file.version && file.fileId
-      ? legacyRef(spaceId, "html", file.fileId, file.id, file.latestAttachmentId)
-      : legacyRef(spaceId, "attachment", file.id, file.id);
-  return { ...file, fileRef };
+  const state = file.delivery?.state;
+  if (state === "pending" || state === "failed") locator = { ...locator, delivery: state };
+  return { ...file, fileRef: locator };
+}
+
+// Direct hosts report progress before the library can assign a version.
+export function feedDelivery(feed: readonly ThreadFeedEntry[], spaceId: string | undefined) {
+  if (!spaceId) return feed;
+  const provisional = (file: {
+    fileRef?: FileRef | undefined;
+    delivery?: FileDelivery | undefined;
+  }) => !file.fileRef && (file.delivery?.state === "pending" || file.delivery?.state === "failed");
+  let updated: ThreadFeedEntry[] | undefined;
+  for (const [index, entry] of feed.entries()) {
+    let next: ThreadFeedEntry;
+    if (entry.type === "published-file" && provisional(entry.attachment)) {
+      next = { ...entry, attachment: messageFile(entry.attachment, spaceId) };
+    } else if (entry.type === "html-render" && provisional(entry.render)) {
+      const render = entry.render;
+      const { fileRef } = messageFile(
+        {
+          ...render,
+          id: render.attachmentId,
+          publishedHeight: render.height,
+          fileId: render.fileId ?? render.attachmentId,
+          version: render.version ?? 1,
+        },
+        spaceId,
+      );
+      next = { ...entry, render: { ...render, fileRef } };
+    } else if (entry.type === "message" && entry.message.attachments.some(provisional)) {
+      const attachments = entry.message.attachments.map((file) =>
+        provisional(file) ? messageFile(file, spaceId) : file,
+      );
+      next = { ...entry, message: { ...entry.message, attachments } };
+    } else continue;
+    (updated ??= [...feed])[index] = next;
+  }
+  return updated ?? feed;
 }
 
 export function documentRef(

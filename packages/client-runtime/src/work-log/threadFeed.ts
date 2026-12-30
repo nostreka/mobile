@@ -225,7 +225,11 @@ type RawThreadFeedEntry = (
       readonly id: string;
       readonly createdAt: string;
       readonly runId: RunId | null;
-      readonly attachment: ChatFileAttachment;
+      readonly attachment: ChatFileAttachment & {
+        readonly fileId?: string;
+        readonly version?: number;
+        readonly revisionOf?: string;
+      };
     }
   | {
       readonly type: "mcp-app";
@@ -3590,13 +3594,7 @@ export function buildThreadFeed(
         runId: item.runId,
         attachment: {
           type: "file",
-          id: publishedFile.id,
-          name: publishedFile.name,
-          mimeType: publishedFile.mimeType,
-          sizeBytes: publishedFile.sizeBytes,
-          ...(publishedFile.fileRef !== undefined ? { fileRef: publishedFile.fileRef } : {}),
-          ...(publishedFile.delivery && { delivery: publishedFile.delivery }),
-          ...(publishedFile.sourcePath && { sourcePath: publishedFile.sourcePath }),
+          ...publishedFile,
         },
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });

@@ -157,7 +157,10 @@ const fileRefField = {
   sourcePath: ForwardCompatibleOptional(Schema.NonEmptyString),
 };
 const reuse = Schema.optionalKey(
-  Schema.Struct({ itemId: Schema.NonEmptyString, revisionId: Schema.NonEmptyString }),
+  Schema.Struct({
+    itemId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+    revisionId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+  }),
 );
 
 const ChatImageAttachmentInput = Schema.Struct({
