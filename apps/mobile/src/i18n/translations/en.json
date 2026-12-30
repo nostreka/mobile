@@ -14313,7 +14313,7 @@
   "85c346ae97469732": "Gets on with it",
   "3bd5988534b354ff": "Only the reviews below run by themselves. You hand tasks to agents. Ongoing conversations can still record observations. The caretaker won’t start work on them automatically.",
   "3720be461f17735c": "Nothing starts by itself. You hand tasks to agents. Ongoing conversations can still record observations. The caretaker won’t start work on them automatically.",
-  "f977b0d22a9b43a9": "Finishes what was started, checks what looks done, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.",
+  "14bdaf3742085267": "Finishes what was started, checks what looks done, assesses reports, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.",
   "dda24c2494b3a726": "Does the same and picks the next tasks from the list by itself, until you switch it back.",
   "3b86e0c9e34bac9d": ["Working on: ", ["title"], "."],
   "6e19037efaaad08b": [
