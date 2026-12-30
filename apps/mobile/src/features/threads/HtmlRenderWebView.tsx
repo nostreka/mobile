@@ -1,6 +1,7 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, FileRef, ThreadId } from "@t3tools/contracts";
 import {
   HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT,
   htmlRenderFileName,
@@ -11,6 +12,9 @@ import {
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { Atom, AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, View, type ColorValue } from "react-native";
@@ -26,8 +30,11 @@ import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
 import { isLocalUri } from "../../lib/attachmentDocument";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
+import type { AttachmentPreviewFile } from "../../lib/attachmentDownload";
+import { loadThreadFile } from "../../lib/downloadSentFile";
 import { fileNoticeLabel, fileVersionLabel } from "../../nostreka/fileState";
-import { useOpensFromLibrary } from "../../nostreka/savedFile";
+import { isFileGone, useMissingFiles } from "../../nostreka/missingFiles";
+import { isThreadFileMissing, useOpensFromLibrary } from "../../nostreka/savedFile";
 import { ThreadFilesContext } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -295,6 +302,45 @@ export function HtmlRenderWebView(props: {
   );
 }
 
+type SavedPageError = { readonly _tag: "SavedPageUnavailable"; readonly cause: unknown };
+
+interface SavedPageKey {
+  readonly environmentId: EnvironmentId;
+  readonly file: {
+    readonly id: string;
+    readonly name: string;
+    readonly mimeType: string;
+    readonly fileRef: FileRef | undefined;
+  };
+}
+
+/** The local copy of a saved page. It outlives its row for a while, so scrolling back reads nothing. */
+const savedPageAtom = Atom.family(({ environmentId, file }: SavedPageKey) =>
+  Atom.make(
+    Effect.acquireRelease(
+      Effect.tryPromise({
+        try: (signal) => {
+          const loading = loadThreadFile(environmentId, file, signal);
+          // An interrupt can land after the copy exists but before acquireRelease owns it.
+          signal.addEventListener("abort", () => {
+            void loading.then(
+              (copy) => copy.dispose(),
+              () => undefined,
+            );
+          });
+          return loading;
+        },
+        catch: (cause): SavedPageError => ({ _tag: "SavedPageUnavailable", cause }),
+      }).pipe(Effect.interruptible),
+      (copy) => Effect.sync(copy.dispose),
+    ),
+  ).pipe(Atom.setIdleTTL(5 * 60_000), Atom.withLabel("saved-page")),
+);
+
+const noSavedPage = Atom.make(AsyncResult.initial<AttachmentPreviewFile, SavedPageError>()).pipe(
+  Atom.withLabel("saved-page:none"),
+);
+
 export function ThreadHtmlRender(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -306,19 +352,40 @@ export function ThreadHtmlRender(props: {
   const navigation = useNavigation();
   const messages = useMessages();
   const { attachmentId, title, version } = props.render;
-  const { notice } = useContext(ThreadFilesContext).state(props.render);
+  const height = htmlRenderFrameHeight(props.render, props.frameWidth);
+  const fileName = htmlRenderFileName(title);
+  const file = {
+    id: attachmentId,
+    name: fileName,
+    mimeType: "text/html",
+    fileRef: props.render.fileRef,
+  };
+  const opensFromLibrary = useOpensFromLibrary(file);
+  const [failed, setFailed] = useState(false);
+  // Once the library was there to ask, its copy stays through a dropped connection.
+  const [fromLibrary, setFromLibrary] = useState(opensFromLibrary);
+  if (opensFromLibrary && !fromLibrary) {
+    setFromLibrary(true);
+    setFailed(false);
+  }
+  const savedAtom = fromLibrary
+    ? savedPageAtom({ environmentId: props.environmentId, file })
+    : noSavedPage;
+  const saved = useAtomValue(savedAtom);
+  const reloadSaved = useAtomRefresh(savedAtom);
+  const savedError =
+    AsyncResult.isFailure(saved) && !saved.waiting
+      ? Option.getOrNull(AsyncResult.error(saved))
+      : null;
+  const knownMissing = isThreadFileMissing(useMissingFiles(), file);
+  const gone = knownMissing || (savedError !== null && isFileGone(savedError));
+  const state = useContext(ThreadFilesContext).state(props.render);
+  const notice = gone ? "missing" : state.notice;
   const about = [
     "HTML",
     ...(version === undefined ? [] : [fileVersionLabel(version)]),
     ...(notice ? [fileNoticeLabel(notice, messages)] : []),
   ];
-  const height = htmlRenderFrameHeight(props.render, props.frameWidth);
-  const fileName = htmlRenderFileName(title);
-  const opensFromLibrary = useOpensFromLibrary({
-    name: fileName,
-    mimeType: "text/html",
-    fileRef: props.render.fileRef,
-  });
   const resource = {
     _tag: "attachment" as const,
     attachmentId,
@@ -326,23 +393,25 @@ export function ThreadHtmlRender(props: {
     mimeType: "text/html",
     disposition: "inline" as const,
   };
-  const asset = useAssetUrlState(props.environmentId, resource);
+  const asset = useAssetUrlState(fromLibrary || gone ? null : props.environmentId, resource);
   const refresh = useRefreshAssetUrl(props.environmentId, resource);
   // Signed URLs are re-minted periodically; following them would reload the page.
-  const [uri, setUri] = useState<string | null>(null);
-  if (uri === null && asset._tag === "Success") setUri(asset.url);
-  const [failed, setFailed] = useState(false);
+  const [hostUri, setHostUri] = useState<string | null>(null);
+  if (hostUri === null && asset._tag === "Success") setHostUri(asset.url);
+  const savedUri = AsyncResult.isSuccess(saved) && !saved.waiting ? saved.value.uri : null;
+  const uri = gone ? null : fromLibrary ? savedUri : hostUri;
+  const unavailable = failed || (fromLibrary ? savedError !== null : asset._tag === "Failure");
   const [attempt, setAttempt] = useState(0);
   const retried = useRef(false);
   const handleLoadError = () => {
-    if (retried.current) {
+    if (fromLibrary || retried.current) {
       setFailed(true);
       return;
     }
     retried.current = true;
     void refresh().then((next) => {
       if (next === null) setFailed(true);
-      else if (next !== uri) setUri(next);
+      else if (next !== hostUri) setHostUri(next);
       else setAttempt((value) => value + 1);
     });
   };
@@ -368,7 +437,7 @@ export function ThreadHtmlRender(props: {
             {about.join(" · ")}
           </Text>
         </View>
-        {(uri !== null && !failed) || opensFromLibrary ? (
+        {!gone && ((uri !== null && !failed) || opensFromLibrary) ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={[gt`Open ${{ title }}`, ...about].join(", ")}
@@ -397,7 +466,13 @@ export function ThreadHtmlRender(props: {
         ) : null}
       </View>
       <View style={{ height }}>
-        {uri !== null && !failed ? (
+        {gone ? (
+          <View className="flex-1 items-center justify-center">
+            <Text className="text-sm text-foreground-muted">
+              <T>Page unavailable</T>
+            </Text>
+          </View>
+        ) : uri !== null && !failed ? (
           <HtmlRenderWebView
             key={`${uri}:${attempt}`}
             uri={uri}
@@ -405,7 +480,7 @@ export function ThreadHtmlRender(props: {
             nested
             onLoadError={handleLoadError}
           />
-        ) : failed || asset._tag === "Failure" ? (
+        ) : unavailable ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={gt`Reload ${{ title }}`}
@@ -413,7 +488,9 @@ export function ThreadHtmlRender(props: {
             onPress={() => {
               retried.current = false;
               setFailed(false);
-              if (uri === null) void refresh().then((next) => next !== null && setUri(next));
+              if (fromLibrary) reloadSaved();
+              else if (hostUri === null)
+                void refresh().then((next) => next !== null && setHostUri(next));
             }}
           >
             <Text className="text-sm text-foreground-muted">

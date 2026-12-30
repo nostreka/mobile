@@ -1,8 +1,9 @@
+import { RegistryContext } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";
-import type { ServerConfig } from "@t3tools/contracts";
+import type { FileRef, ServerConfig } from "@t3tools/contracts";
 
 import type { ZipTreeRow } from "./zipTree";
 
@@ -18,6 +19,7 @@ vi.mock("../../state/entities", () => ({
 }));
 vi.mock("../../state/assets", () => ({
   useRefreshAssetUrl: () => server.refresh,
+  refreshAssetUrl: server.refresh,
   useFreshAssetUrl: () => AsyncResult.success({ url: "file:///first.zip", authorizedAt: 0 }),
 }));
 
@@ -128,10 +130,15 @@ vi.mock("../../components/ui/AppBar", () => {
   };
 });
 vi.mock("../../components/ui/BarStrip", () => ({
-  BarStrip: (props: { children: ReactNode }) => props.children,
+  BarStrip: (props: { strip?: ReactNode; children: ReactNode }) => (
+    <>
+      {props.strip}
+      {props.children}
+    </>
+  ),
 }));
 vi.mock("../../components/PdfPreview", () => ({ PdfPreview: () => null }));
-vi.mock("../../nostreka/FileDetails", () => ({ FileDetails: () => null }));
+vi.mock("../../nostreka/useTimeLabel", () => ({ useTimeLabel: () => "12:00" }));
 vi.mock("../../components/ui/useBarInset", () => ({
   useContentTopInset: () => 0,
   useContentBottomInset: () => 0,
@@ -161,6 +168,9 @@ import { ZipArchiveView } from "./ZipArchiveView";
 import { AttachmentFileScreen } from "./AttachmentFileScreen";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { composerDraftsAtom } from "../../state/use-composer-drafts";
+import { conversationFiles } from "../../nostreka/fileState";
+import { nostrekaTetClient, TetCallError } from "../../nostreka/tetClient";
+import { threadFilesAtom, type ThreadFile } from "../../nostreka/threadFiles";
 
 function setup() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -268,4 +278,59 @@ it("opens an oversized ZIP chat attachment after the user confirms", async () =>
     (button) => button.textContent === "Add to thread",
   );
   expect(add?.disabled).toBe(false);
+});
+
+it.each([
+  { status: 404, shown: "This version is unavailable", hidden: ["Saved in Files", "Try again"] },
+  { status: null, shown: "Try again", hidden: ["This version is unavailable"] },
+])("reports a saved ZIP the library answers $status for", async ({ status, shown, hidden }) => {
+  const screen = setup();
+  const saved = (revisionId: string): ThreadFile => {
+    const fileRef: FileRef = {
+      version: 1,
+      spaceId: "s1",
+      itemId: `zip-${status}`,
+      revisionId,
+      currentRevisionId: "r2",
+      origin: "attachment",
+      delivery: "confirmed",
+    };
+    const source = { sender: { kind: "agent" }, at: 0 } as const;
+    const file = { name: "archive.zip", mimeType: "application/zip", sizeBytes: 10 };
+    return { id: revisionId, ...file, fileRef, source };
+  };
+  appAtomRegistry.set(
+    threadFilesAtom("environment-1:thread-1"),
+    conversationFiles([saved("r1"), saved("r2")]),
+  );
+  const snapshot = nostrekaTetClient.getSnapshot();
+  vi.spyOn(nostrekaTetClient, "getSnapshot").mockReturnValue({ ...snapshot, grant: "online" });
+  vi.spyOn(nostrekaTetClient, "call").mockRejectedValue(new TetCallError({ status, message: "" }));
+  server.refresh.mockRejectedValue(new Error("offline"));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    server.refresh.mockImplementation(async () => "file:///first.zip");
+  });
+  await act(async () =>
+    screen.root.render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <AttachmentFileScreen
+          route={{
+            params: {
+              environmentId: "environment-1",
+              threadId: "thread-1",
+              attachmentId: "r1",
+              name: "archive.zip",
+              mimeType: "application/zip",
+              sizeBytes: "10",
+            },
+          }}
+        />
+      </RegistryContext.Provider>,
+    ),
+  );
+  await screen.settle(() => expect(screen.container.textContent).toContain(shown));
+  expect(screen.container.textContent).toContain("Open newer version");
+  for (const text of hidden) expect(screen.container.textContent).not.toContain(text);
+  expect(server.refresh).toHaveBeenCalledTimes(status === null ? 1 : 0);
 });

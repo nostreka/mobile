@@ -1,12 +1,15 @@
 import { readFileRef, type FileRef } from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useSyncExternalStore } from "react";
-import { writeGeneratedAttachmentFile } from "../lib/attachmentDownload";
+import {
+  writeGeneratedAttachmentFile,
+  type AttachmentPreviewFile,
+} from "../lib/attachmentDownload";
 import { legacyRef } from "./fileRef";
-import { noteReadFailure } from "./missingFiles";
+import { isFileMissing, noteReadFailure } from "./missingFiles";
 import { base64ToBytes } from "./remoteClient";
 import { isSaved, readSentFile, savedFileKey } from "./sentFile";
-import { nostrekaTetClient as tet } from "./tetClient";
+import { nostrekaTetClient as tet, TetCallError } from "./tetClient";
 
 /** Reads one version from Tet's library. Without `versionId` the home picks it. */
 export async function openSaved(
@@ -35,20 +38,26 @@ export async function openSaved(
 }
 
 /** Brings a local copy of a sent file; `fromMessage` reads the message's own copy. */
-export async function loadSentFile<T extends { uri: string; dispose: () => void }>(
+export async function loadSentFile(
   file: {
     readonly name: string;
     readonly mimeType: string;
     readonly fileRef?: FileRef | undefined;
   },
   signal: AbortSignal,
-  fromMessage: () => Promise<T>,
+  fromMessage: () => Promise<AttachmentPreviewFile>,
 ) {
-  return readSentFile<{ uri: string; dispose: () => void }>({
+  const savedKey = savedFileKey(file.fileRef);
+  return readSentFile({
     fileRef: file.fileRef,
     libraryOnline: tet.getSnapshot().grant === "online",
     signal,
-    fromMessage,
+    fromMessage: async () => {
+      // The library said so before it went out of reach.
+      if (savedKey && isFileMissing(savedKey))
+        throw new TetCallError({ status: 404, message: "Missing file" });
+      return fromMessage();
+    },
     fromLibrary: async (fileRef) => {
       try {
         const { spaceId, itemId, revisionId } = fileRef;
@@ -71,6 +80,21 @@ export const readsFromLibrary = (file: {
   readonly mimeType: string;
   readonly fileRef?: FileRef | undefined;
 }) => isSaved(file.fileRef) && !["image", "audio", "video"].includes(filePreviewKind(file));
+
+/**
+ * Whether a thread's file is among the `missing` ones. A document counts by its saved version alone;
+ * media also by the message it plays from.
+ */
+export function isThreadFileMissing(
+  missing: ReadonlySet<string>,
+  file: Parameters<typeof readsFromLibrary>[0] & { readonly id: string },
+) {
+  const savedKey = savedFileKey(file.fileRef);
+  return (
+    (savedKey !== undefined && missing.has(savedKey)) ||
+    (!readsFromLibrary(file) && missing.has(file.id))
+  );
+}
 
 const isLibraryOnline = () => tet.getSnapshot().grant === "online";
 

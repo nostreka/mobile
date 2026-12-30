@@ -24,7 +24,7 @@ import { useIsFileMissing } from "./missingFiles";
 import { SaveToSpace } from "./SaveToSpace";
 import { savedFileKey } from "./sentFile";
 import type { SpaceSave } from "./spaceFiles";
-import { tetFileKey, tetFileParams, tetFiles } from "./tetFiles";
+import { loadTetFile, tetFileKey, tetFileParams, tetFiles } from "./tetFiles";
 import {
   isTetConflict,
   isTetOutage,
@@ -34,35 +34,22 @@ import {
   type TetWorkFile,
 } from "./tetClient";
 
-const contactFileSave = (
-  messageId: string,
-  { id, name, mime }: Pick<TetContactFile, "id" | "name" | "mime">,
-): SpaceSave => ({
-  name,
-  async load(signal) {
-    const { base64 } = await tet.contactFile(messageId, id, signal);
-    return writeGeneratedAttachmentFile({
-      attachment: { name, mimeType: mime },
-      bytes: base64ToBytes(base64),
-    });
-  },
+const contactFileSave = (messageId: string, file: TetWorkFile): SpaceSave => ({
+  name: file.name,
+  load: (signal) => loadTetFile(messageId, file, signal),
 });
 
 async function draftCopy(
   messageId: string,
-  { id, name, mime }: TetContactFile,
+  file: TetContactFile,
 ): Promise<DraftComposerAttachment> {
-  const { base64 } = await tet.contactFile(messageId, id, new AbortController().signal);
-  const bytes = base64ToBytes(base64);
-  const cached = await writeGeneratedAttachmentFile({
-    attachment: { name, mimeType: mime },
-    bytes,
-  });
+  const { name, mime } = file;
+  const cached = await loadTetFile(messageId, file, new AbortController().signal);
   const copy = await createComposerFileAttachment({
     uri: cached.uri,
     name,
     mimeType: mime,
-    sizeBytes: bytes.length,
+    sizeBytes: null,
     maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   }).finally(cached.dispose);
   const { source: _source, ...image } = copy;

@@ -60,6 +60,9 @@ export function FileDetails({
     <View className="gap-1.5 border-b border-border bg-sheet px-4 py-2.5">
       {source ? <SentBy source={source} /> : null}
       {saved ? <StateLine icon="checkmark.circle" label={gt`Saved in Files`} /> : null}
+      {notice === "missing" ? (
+        <StateLine icon="exclamationmark.triangle" label={gt`This version is unavailable`} />
+      ) : null}
       {notice === "pending" || notice === "failed" ? (
         <StateLine
           icon={notice === "pending" ? "clock" : "exclamationmark.triangle"}

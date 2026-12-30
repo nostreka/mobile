@@ -2,15 +2,11 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
-import { LoadedFileReader } from "../features/files/FileReader";
-import { writeGeneratedAttachmentFile } from "../lib/attachmentDownload";
+import { FileReader, useLoadedDocument } from "../features/files/FileReader";
 import { FileDetails } from "./FileDetails";
-import { fileVersionLabel } from "./fileState";
-import { noteReadFailure } from "./missingFiles";
-import { base64ToBytes } from "./remoteClient";
-import { loadSentFile } from "./savedFile";
+import { fileVersionLabel, goneFileState } from "./fileState";
 import { nostrekaTetClient as tet } from "./tetClient";
-import { tetFileKey, tetFileParams, tetFiles, type TetFileParams } from "./tetFiles";
+import { loadTetFile, tetFileParams, tetFiles, type TetFileParams } from "./tetFiles";
 
 /** A file from Tet's conversation, in exactly the version its message sent. */
 export function TetFileScreen({ route }: StaticScreenProps<TetFileParams>) {
@@ -18,35 +14,30 @@ export function TetFileScreen({ route }: StaticScreenProps<TetFileParams>) {
   const gt = useGT();
   const navigation = useNavigation();
   const { contact, catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  // The computer whose rules the links and images of a Markdown file follow.
+  const environmentId = catalog ? EnvironmentId.make(catalog.homeEnvironmentId) : null;
   const conversation = tetFiles(contact);
   const sent = conversation.files.find(
     (file) => file.messageId === messageId && file.id === fileId,
   );
   const newer = sent && conversation.newer(sent);
-  const load = (signal: AbortSignal) =>
-    loadSentFile({ name, mimeType: mime, fileRef: sent?.fileRef }, signal, async () => {
-      try {
-        const { base64 } = await tet.contactFile(messageId, fileId, signal);
-        return await writeGeneratedAttachmentFile({
-          attachment: { name, mimeType: mime },
-          bytes: base64ToBytes(base64),
-        });
-      } catch (error) {
-        noteReadFailure(tetFileKey(messageId, fileId), error);
-        throw error;
-      }
-    });
+  const { attachment, document } = useLoadedDocument(
+    { id: fileId, name, mimeType: mime },
+    environmentId,
+    (signal) => loadTetFile(messageId, { id: fileId, name, mime, fileRef: sent?.fileRef }, signal),
+  );
+  const state = sent && conversation.state(sent);
   return (
-    <LoadedFileReader
-      file={{ id: fileId, name, mimeType: mime }}
+    <FileReader
+      file={{ name, mimeType: mime }}
       subtitle={[
         gt`Attachment`,
         ...(sent?.version === undefined ? [] : [fileVersionLabel(sent.version)]),
       ].join(" · ")}
       details={
-        sent ? (
+        sent && state ? (
           <FileDetails
-            state={conversation.state(sent)}
+            state={document.failure === "gone" ? goneFileState(state) : state}
             source={sent.source}
             onOpenNewer={
               newer
@@ -59,8 +50,9 @@ export function TetFileScreen({ route }: StaticScreenProps<TetFileParams>) {
           />
         ) : null
       }
-      environmentId={catalog ? EnvironmentId.make(catalog.homeEnvironmentId) : null}
-      load={load}
+      document={document}
+      nativeSource={attachment && { attachment }}
+      environmentId={environmentId}
     />
   );
 }

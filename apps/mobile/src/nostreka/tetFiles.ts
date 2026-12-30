@@ -1,6 +1,10 @@
 import type { FileSource } from "./FileDetails";
 import { conversationFiles, type ConversationFiles } from "./fileState";
-import type { TetContactState, TetWorkFile } from "./tetClient";
+import { writeGeneratedAttachmentFile } from "../lib/attachmentDownload";
+import { noteReadFailure } from "./missingFiles";
+import { base64ToBytes } from "./remoteClient";
+import { loadSentFile } from "./savedFile";
+import { nostrekaTetClient as tet, type TetContactState, type TetWorkFile } from "./tetClient";
 
 export interface TetSentFile extends TetWorkFile {
   /** The message `contactFile` takes for it. */
@@ -61,6 +65,24 @@ export function tetFiles(contact: TetContactState): ConversationFiles<TetSentFil
 }
 
 export const tetFileKey = (messageId: string, fileId: string) => `tet:${messageId}:${fileId}`;
+
+/** Brings a local copy of a file from Tet's conversation: a saved one from the library, the rest from its message. */
+export function loadTetFile(
+  messageId: string,
+  { id, name, mime, fileRef }: Pick<TetWorkFile, "id" | "name" | "mime" | "fileRef">,
+  signal: AbortSignal,
+) {
+  const attachment = { name, mimeType: mime };
+  return loadSentFile({ ...attachment, fileRef }, signal, async () => {
+    try {
+      const { base64 } = await tet.contactFile(messageId, id, signal);
+      return await writeGeneratedAttachmentFile({ attachment, bytes: base64ToBytes(base64) });
+    } catch (error) {
+      noteReadFailure(tetFileKey(messageId, id), error);
+      throw error;
+    }
+  });
+}
 
 export type TetFileParams = {
   readonly messageId: string;

@@ -9,12 +9,12 @@ import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import { downloadSentFile } from "../../lib/downloadSentFile";
+import { loadThreadFile } from "../../lib/downloadSentFile";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { FileDetails } from "../../nostreka/FileDetails";
-import { fileVersionLabel } from "../../nostreka/fileState";
-import { loadSentFile, readsFromLibrary } from "../../nostreka/savedFile";
+import { fileVersionLabel, goneFileState } from "../../nostreka/fileState";
+import { readsFromLibrary } from "../../nostreka/savedFile";
 import { threadFilesAtom } from "../../nostreka/threadFiles";
 import { useRefreshAssetUrl } from "../../state/assets";
 import { useEnvironmentServerConfig } from "../../state/entities";
@@ -51,8 +51,7 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     : conversation.files.find((file) => file.id === params.attachmentId);
   const load =
     sent && environmentId && readsFromLibrary(sent)
-      ? (signal: AbortSignal) =>
-          loadSentFile(sent, signal, () => downloadSentFile(environmentId, sent, signal))
+      ? (signal: AbortSignal) => loadThreadFile(environmentId, sent, signal)
       : null;
   const { attachment, document } = useLoadedDocument(
     { ...params, id: params.attachmentId, sizeBytes },
@@ -71,27 +70,29 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     ...(sent?.version === undefined ? [] : [fileVersionLabel(sent.version)]),
     ...(sizeBytes > 0 ? [formatAttachmentSize(sizeBytes, messages, locale)] : []),
   ].join(" · ");
-  const details = sent ? (
-    <FileDetails
-      state={conversation.state(sent)}
-      source={sent.source}
-      onOpenNewer={
-        newer && environmentId
-          ? () =>
-              navigation.dispatch(
-                StackActions.push(
-                  "ThreadAttachment",
-                  threadFileParams(environmentId, threadId, newer),
-                ),
-              )
-          : undefined
-      }
-    />
-  ) : null;
+  const state = sent && conversation.state(sent);
+  const details =
+    sent && state ? (
+      <FileDetails
+        state={document.failure === "gone" ? goneFileState(state) : state}
+        source={sent.source}
+        onOpenNewer={
+          newer && environmentId
+            ? () =>
+                navigation.dispatch(
+                  StackActions.push(
+                    "ThreadAttachment",
+                    threadFileParams(environmentId, threadId, newer),
+                  ),
+                )
+            : undefined
+        }
+      />
+    ) : null;
   const refresh = useRefreshAssetUrl(environmentId, document.resource);
   const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;
 
-  if (document.kind === "archive" && isZipFile(params) && !document.error) {
+  if (document.kind === "archive" && isZipFile(params) && !document.error && !document.failure) {
     return (
       <ZipArchiveView
         name={params.name}

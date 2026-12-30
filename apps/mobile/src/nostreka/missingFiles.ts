@@ -26,5 +26,9 @@ export function noteReadFailure(fileId: string, error: unknown) {
   appAtomRegistry.update(missingFilesAtom, (ids) => new Set([...ids, fileId]));
 }
 
+export const isFileMissing = (fileId: string) => appAtomRegistry.get(missingFilesAtom).has(fileId);
+
+export const useMissingFiles = () => useAtomValue(missingFilesAtom);
+
 export const useIsFileMissing = (fileId: string) =>
   useAtomValue(missingFilesAtom, (ids) => ids.has(fileId));

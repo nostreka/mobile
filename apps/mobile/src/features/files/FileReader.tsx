@@ -55,7 +55,11 @@ export function FileReader(props: {
   const handleBack = () => {
     if (navigation.canGoBack()) navigation.goBack();
   };
-  const { uri, content, renderedMode, activeMode, setRendered, share, sharing } = document;
+  const { content, activeMode, setRendered, share, sharing } = document;
+  // A file that is gone offers no action that would need it, even while its address still stands.
+  const gone = document.failure === "gone";
+  const uri = gone ? null : document.uri;
+  const renderedMode = gone ? null : document.renderedMode;
   // A file only the native viewer can show opens it as soon as the file resolves.
   if (nativeViewer === "pending" && uri) {
     setNativeViewer("open");
@@ -278,27 +282,4 @@ export function useLoadedDocument(
         }
       : document,
   };
-}
-
-/** A reader for a file that has no address of its own. */
-export function LoadedFileReader(props: {
-  readonly file: { readonly id: string; readonly name: string; readonly mimeType: string };
-  readonly subtitle: string;
-  readonly details?: ReactNode;
-  /** The computer whose rules the links and images of a Markdown file follow. */
-  readonly environmentId: EnvironmentId | null;
-  readonly load: (signal: AbortSignal) => Promise<LoadedFile>;
-}) {
-  const { file, environmentId } = props;
-  const { attachment, document } = useLoadedDocument(file, environmentId, props.load);
-  return (
-    <FileReader
-      file={file}
-      subtitle={props.subtitle}
-      details={props.details}
-      nativeSource={attachment && { attachment }}
-      environmentId={environmentId}
-      document={document}
-    />
-  );
 }

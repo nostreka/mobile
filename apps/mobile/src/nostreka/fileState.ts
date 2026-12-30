@@ -32,6 +32,14 @@ export function fileState(
   };
 }
 
+/** What is left to say once a read showed that the file is gone, whatever its message promised. */
+export const goneFileState = (state: FileState): FileState => ({
+  ...state,
+  notice: "missing",
+  saved: false,
+  savable: false,
+});
+
 export function fileNoticeLabel(notice: FileNotice, resolve: MessageResolver): string {
   switch (notice) {
     case "missing":

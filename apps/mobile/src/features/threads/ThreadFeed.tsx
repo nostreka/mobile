@@ -140,14 +140,8 @@ import { ComposerContextSheet } from "../../components/ComposerContextSheet";
 import { writeComposerContextClipboard } from "../../lib/composerContextClipboard";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import { codexArtifactTemplatePresentationLabel } from "@t3tools/shared/codexArtifactTemplatesCopy";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import {
-  executeAtomQuery,
-  isAtomCommandInterrupted,
-  settlePromise,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+import { executeAtomQuery, isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import { markdownImageSizeKey } from "@t3tools/shared/markdownLinks";
 import {
@@ -240,10 +234,7 @@ import {
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import {
-  downloadAndShareAttachment,
-  downloadAttachmentForPreview,
-} from "../../lib/attachmentDownload";
+import { loadThreadFile, shareThreadFile } from "../../lib/downloadSentFile";
 import { useGuidanceCards } from "../../nostreka/GuidanceCards";
 import { useOpenCitedSource } from "../../nostreka/useOpenCitedSource";
 import { useOpenTaskLink, useTaskLinkStages } from "../../nostreka/useMessageTaskLinks";
@@ -251,9 +242,12 @@ import { taskUid } from "../../nostreka/messageTaskLinks";
 import { FileCard } from "../../nostreka/FileCard";
 import { useLiveFileLabel } from "../../nostreka/FileDetails";
 import { fileNoticeLabel, fileState, type FileNotice } from "../../nostreka/fileState";
-import { useIsFileMissing } from "../../nostreka/missingFiles";
-import { readsFromLibrary, useOpensFromLibrary } from "../../nostreka/savedFile";
-import { savedFileKey } from "../../nostreka/sentFile";
+import { isFileGone, useMissingFiles } from "../../nostreka/missingFiles";
+import {
+  isThreadFileMissing,
+  readsFromLibrary,
+  useOpensFromLibrary,
+} from "../../nostreka/savedFile";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { ThreadFilesContext, threadFiles, threadFilesAtom } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
@@ -383,13 +377,7 @@ import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
-import {
-  assetEnvironment,
-  refreshAssetUrl,
-  useAssetUrl,
-  useRefreshAssetUrl,
-} from "../../state/assets";
-import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
 import {
   environmentSession,
   readEnvironmentScope,
@@ -840,6 +828,7 @@ function MessageAttachmentImage(props: {
   readonly attachmentId: string;
   readonly name: string;
   readonly mimeType: string;
+  readonly fileRef?: ChatImageAttachment["fileRef"];
   readonly className: string;
   readonly maxWidth?: number;
   readonly height?: number;
@@ -856,8 +845,10 @@ function MessageAttachmentImage(props: {
   const refreshImageUrl = useRefreshAssetUrl(props.environmentId, resource);
   const retriedImage = useRef(false);
   const { handoff } = props;
-  const source =
-    uri !== null
+  const missing = isThreadFileMissing(useMissingFiles(), { ...props, id: props.attachmentId });
+  const source = missing
+    ? null
+    : uri !== null
       ? assetImageSource(props.environmentId, resource, uri)
       : handoff !== undefined
         ? { uri: handoff.uri }
@@ -875,7 +866,9 @@ function MessageAttachmentImage(props: {
               : undefined
         }
       >
-        {failed ? (
+        {missing ? (
+          <Text className="text-sm text-foreground-muted">{gt`Image unavailable`}</Text>
+        ) : failed ? (
           <Pressable
             accessibilityRole="button"
             className="items-center gap-1 p-2"
@@ -933,12 +926,7 @@ const attachmentSave = (
   attachment: ChatImageAttachment | ChatFileAttachment,
 ): SpaceSave => ({
   name: attachment.name,
-  async load(signal) {
-    const { id: attachmentId, name: fileName, mimeType } = attachment;
-    const resource = { _tag: "attachment", attachmentId, fileName, mimeType } as const;
-    const url = await refreshAssetUrl(environmentId, resource, signal);
-    return url === null ? null : downloadAttachmentForPreview({ url, attachment, signal });
-  },
+  load: (signal) => loadThreadFile(environmentId, attachment, signal),
 });
 
 /** Every message offers its text and each attachment, whoever sent it. */
@@ -954,9 +942,12 @@ function MessageSave({
   readonly attachments?: ReadonlyArray<ChatAttachment>;
 }) {
   const m = useMessages();
+  const missing = useMissingFiles();
   const files = attachments.filter(
     (file): file is ChatImageAttachment | ChatFileAttachment =>
-      (isImageAttachment(file) || isFileAttachment(file)) && fileState(file).savable,
+      (isImageAttachment(file) || isFileAttachment(file)) &&
+      fileState(file).savable &&
+      !isThreadFileMissing(missing, file),
   );
   if (!text.trim() && !files.length) return null;
   return (
@@ -990,23 +981,22 @@ function MessageAttachmentFile(props: {
   const sourceIdentifier = useId();
   const navigation = useNavigation();
   const { selectedThread } = useThreadSelection();
-  const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
-    refresh: true,
-    reportFailure: false,
-  });
   const preparedConnection = usePreparedConnection(props.environmentId);
   const { attachment } = props;
   const videoType = videoMimeType(attachment);
   const files = useContext(ThreadFilesContext);
-  const savedKey = readsFromLibrary(attachment) ? savedFileKey(attachment.fileRef) : undefined;
-  const missing = useIsFileMissing(savedKey ?? attachment.id);
+  const missing = isThreadFileMissing(useMissingFiles(), attachment);
   const opensFromLibrary = useOpensFromLibrary(attachment);
   const state = missing ? fileState(null) : files.state(attachment);
   const httpBaseUrl = Option.isSome(preparedConnection)
     ? preparedConnection.value.httpBaseUrl
     : null;
+  // A document from the library does not depend on the connection to its computer.
+  const connectionKey = readsFromLibrary(attachment) ? null : httpBaseUrl;
   const openingRef = useRef<AbortController | null>(null);
   const [opening, setOpening] = useState(false);
+  const disabled =
+    props.available === false || opening || (httpBaseUrl === null && !opensFromLibrary);
 
   useFocusEffect(
     useCallback(() => {
@@ -1016,56 +1006,30 @@ function MessageAttachmentFile(props: {
         openingRef.current = null;
       };
       // oxlint-disable-next-line react/memo-dependencies -- Changing the attachment or connection cancels the previous file open even while this screen stays focused.
-    }, [props.environmentId, attachment.id, httpBaseUrl]),
+    }, [props.environmentId, attachment.id, connectionKey]),
   );
 
-  const shareFile = (sourceIdentifier?: string) => {
-    if (props.available === false || httpBaseUrl === null || openingRef.current) return;
+  const shareFile = () => {
+    if (disabled || missing || openingRef.current) return;
     const controller = new AbortController();
+    const { signal } = controller;
     openingRef.current = controller;
     setOpening(true);
-    const finish = (message: string | null) => {
-      if (message !== null && !controller.signal.aborted) {
-        Dialog.alert(gt`Could not open attachment`, message);
-      }
-      if (openingRef.current === controller) {
+    void shareThreadFile(props.environmentId, attachment, signal, sourceIdentifier)
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        Dialog.alert(
+          gt`Could not open attachment`,
+          isFileGone(error)
+            ? gt`This file is no longer available.`
+            : (errorDisplayMessage(error, messages) ?? gt`The attachment is unavailable.`),
+        );
+      })
+      .finally(() => {
+        if (openingRef.current !== controller) return;
         openingRef.current = null;
         setOpening(false);
-      }
-    };
-    void (async () => {
-      const result = await createAssetUrl({
-        environmentId: props.environmentId,
-        input: {
-          resource: {
-            _tag: "attachment",
-            attachmentId: attachment.id,
-            fileName: attachment.name,
-            mimeType: attachment.mimeType,
-          },
-        },
       });
-      if (controller.signal.aborted) return finish(null);
-      if (result._tag === "Failure") {
-        const error = squashAtomCommandFailure(result);
-        return finish(errorDisplayMessage(error, messages) ?? gt`The attachment is unavailable.`);
-      }
-      const url = resolveAssetUrl(httpBaseUrl, result.value.relativeUrl);
-      if (url === null) return finish(gt`The attachment could not be opened.`);
-      const shared = await settlePromise(() =>
-        downloadAndShareAttachment({
-          url,
-          attachment,
-          signal: controller.signal,
-          sourceIdentifier,
-        }),
-      );
-      if (shared._tag === "Failure") {
-        const error = squashAtomCommandFailure(shared);
-        return finish(errorDisplayMessage(error, messages) ?? gt`The attachment is unavailable.`);
-      }
-      finish(null);
-    })();
   };
 
   const openAttachment = () =>
@@ -1074,7 +1038,7 @@ function MessageAttachmentFile(props: {
       threadFileParams(props.environmentId, selectedThread?.id ?? null, attachment),
     );
   const inlineKind = inlineFilePreviewKind(attachment);
-  if (inlineKind) {
+  if (inlineKind && !missing) {
     return (
       <PresentationSource identifier={sourceIdentifier}>
         <ThreadInlineFilePreview
@@ -1097,13 +1061,13 @@ function MessageAttachmentFile(props: {
           notice={state.notice}
           onOpen={openAttachment}
           onPlaybackStart={props.onPlaybackStart}
-          onLongPress={() => shareFile(sourceIdentifier)}
+          onLongPress={shareFile}
         />
       </PresentationSource>
     );
   }
 
-  if (videoType !== null) {
+  if (videoType !== null && !missing) {
     return (
       <View className="my-1" style={{ width: 224, maxWidth: "100%" }}>
         <ThreadMarkdownVideo
@@ -1115,8 +1079,6 @@ function MessageAttachmentFile(props: {
     );
   }
 
-  const waiting = props.available === false || opening;
-  const disabled = waiting || httpBaseUrl === null;
   return (
     <PresentationSource
       identifier={sourceIdentifier}
@@ -1126,10 +1088,10 @@ function MessageAttachmentFile(props: {
       <FileCard
         file={attachment}
         state={state}
-        disabled={opensFromLibrary ? waiting : disabled}
+        disabled={disabled}
         busy={opening}
         onPress={openAttachment}
-        onLongPress={() => shareFile(sourceIdentifier)}
+        onLongPress={shareFile}
       >
         {props.standaloneFile ? (
           <Pressable
@@ -1138,7 +1100,7 @@ function MessageAttachmentFile(props: {
             accessibilityState={{ disabled, busy: opening }}
             disabled={disabled}
             className="mr-1 min-h-11 w-11 items-center justify-center rounded-lg active:bg-subtle disabled:opacity-40"
-            onPress={() => shareFile(sourceIdentifier)}
+            onPress={shareFile}
           >
             <SymbolView name="arrow.down" size={16} tintColorClassName="accent-foreground-muted" />
           </Pressable>
@@ -1159,6 +1121,7 @@ function UserMessageMedia(props: {
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly onPlaybackStart: () => void;
 }) {
+  const missing = useMissingFiles();
   const attachments = [...props.pendingAttachments, ...props.attachments];
   const collage = attachments.length > 1 && attachments.every(isImageAttachment);
   const imageProps = (index: number) => ({
@@ -1227,9 +1190,17 @@ function UserMessageMedia(props: {
           attachmentId={attachment.id}
           name={attachment.name}
           mimeType={attachment.mimeType}
+          fileRef={attachment.fileRef}
           {...imageProps(props.pendingAttachments.length + index)}
           {...handoffProps(sentImageHandoff(props.messageId, index))}
           onPressPreview={props.onPressPreview}
+        />
+      ) : isFileAttachment(attachment) && isThreadFileMissing(missing, attachment) ? (
+        <MessageAttachmentFile
+          environmentId={props.environmentId}
+          attachment={attachment}
+          onPressPreview={props.onPressPreview}
+          onPlaybackStart={props.onPlaybackStart}
         />
       ) : isFileAttachment(attachment) ? (
         <UserMessageVideo
@@ -1409,6 +1380,7 @@ function MessageAttachmentList(props: {
           attachmentId={attachment.id}
           name={attachment.name}
           mimeType={attachment.mimeType}
+          fileRef={attachment.fileRef}
           className="mt-1.5 aspect-[1.3] w-full rounded-[18px] bg-subtle-strong"
           onPressPreview={props.onPressPreview}
         />
@@ -2903,6 +2875,7 @@ function renderFeedEntry(
                     attachmentId={attachment.id}
                     name={attachment.name}
                     mimeType={attachment.mimeType}
+                    fileRef={attachment.fileRef}
                     className={
                       inlineAttachmentIds.size
                         ? "h-24 w-24 rounded-[14px] bg-user-bubble-foreground/15"
@@ -5946,10 +5919,19 @@ function MessageImageGalleryScope(props: {
   children: ReactNode;
 }) {
   const { entry, environmentId, threadId, workspaceRoot } = props;
+  const missing = useMissingFiles();
   const images =
     entry.type === "message"
       ? [
-          ...messageImageGallery(entry.message, { environmentId, threadId, workspaceRoot }),
+          ...messageImageGallery(
+            {
+              ...entry.message,
+              attachments: entry.message.attachments?.filter(
+                (file) => !isThreadFileMissing(missing, file),
+              ),
+            },
+            { environmentId, threadId, workspaceRoot },
+          ),
           ...composerImageGallery(entry.pendingMessage?.attachments ?? [], environmentId),
         ]
       : [];
