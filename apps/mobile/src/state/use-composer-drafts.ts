@@ -1,3 +1,4 @@
+import { chosenName } from "../nostreka/selectedFiles";
 import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
 import { useAtomValue } from "@effect/atom-react";
 import { getMessages, msg } from "gt-react-native";
@@ -716,7 +717,10 @@ function attachmentContextRecord(
   const common = {
     version: 1 as const,
     contextId,
-    label: sanitizeComposerContextLabel(attachment.name, attachment.type),
+    label: sanitizeComposerContextLabel(
+      attachment.selected ? chosenName(attachment.selected) : attachment.name,
+      attachment.type,
+    ),
     attachmentId: attachment.id,
     name: attachment.name,
     mimeType: attachment.mimeType,

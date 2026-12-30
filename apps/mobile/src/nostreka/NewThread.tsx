@@ -16,7 +16,7 @@ import {
 } from "react-native-keyboard-controller";
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { ComposerEditorHandle } from "../components/ComposerEditor";
+import { ComposerEditor, type ComposerEditorHandle } from "../components/ComposerEditor";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { connectionTone } from "../features/connection/connectionTone";
@@ -90,15 +90,28 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
           <UnconfirmedMessageNotice threadRef={null} newThreadDraftKey={draftKey} />
         </View>
         {hostPicker}
-        <TextInput
-          autoFocus
-          multiline
-          placeholder={gt`Ask anything`}
-          placeholderTextColor={colors.muted}
-          style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
-          value={draft.text}
-          onChangeText={(value) => setComposerDraftText(draftKey, value)}
-        />
+        {draft.context ? (
+          <ComposerEditor
+            draftKey={draftKey}
+            autoFocus
+            multiline
+            value={draft.text}
+            placeholder={gt`Ask anything`}
+            onChangeText={(value) => setComposerDraftText(draftKey, value)}
+            textStyle={{ color: colors.text, fontSize: 17 }}
+            style={{ minHeight: 44, maxHeight: 120 }}
+          />
+        ) : (
+          <TextInput
+            autoFocus
+            multiline
+            placeholder={gt`Ask anything`}
+            placeholderTextColor={colors.muted}
+            style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
+            value={draft.text}
+            onChangeText={(value) => setComposerDraftText(draftKey, value)}
+          />
+        )}
       </KeyboardStickyView>
     </View>
   );

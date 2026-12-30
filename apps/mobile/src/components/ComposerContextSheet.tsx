@@ -1,3 +1,4 @@
+import { chipFiles, chosenName } from "../nostreka/selectedFiles";
 import { T, useGT, useMessages, Var, select } from "gt-react-native";
 
 import { Button } from "./ui/Button";
@@ -240,6 +241,10 @@ export function ComposerContextSheet(props: {
               Context unavailable. The reference was copied without its payload. Copy it again from
               the original message or remove it.
             </T>
+          </Text>
+        ) : chipFiles([record]).length ? (
+          <Text selectable className="text-foreground">
+            {chipFiles([record]).map(chosenName).join("\n")}
           </Text>
         ) : "payload" in record ? (
           <Text className="text-foreground">

@@ -13,6 +13,7 @@ import {
   type PastedTextAttachmentSource,
   type UploadChatImageAttachment,
 } from "@t3tools/contracts";
+import type { SelectedFile } from "../nostreka/selectedFiles";
 import type { AttachmentUploadStatus } from "@t3tools/client-runtime/state/attachment-uploads";
 import type { ImagePickerResult } from "expo-image-picker";
 import type { DocumentPickerResult } from "expo-document-picker";
@@ -45,6 +46,7 @@ export interface DraftComposerImageAttachment extends Omit<UploadChatImageAttach
   /** Every paste is stored under a new file name, so only this tells a repeated paste apart. */
   readonly contentDigest?: string;
   readonly fileRef?: FileRef;
+  readonly selected?: SelectedFile;
   readonly uploadedAttachmentId?: string;
   readonly uploadEnvironmentId?: EnvironmentId;
 }
@@ -58,6 +60,7 @@ export interface DraftComposerFileAttachment {
   readonly fileUri: string;
   readonly source?: PastedTextAttachmentSource;
   readonly fileRef?: FileRef;
+  readonly selected?: SelectedFile;
   readonly uploadedAttachmentId?: string;
   readonly uploadEnvironmentId?: EnvironmentId;
 }
