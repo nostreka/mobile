@@ -2,6 +2,8 @@ import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
+  OrchestrationV2GetMessageContextInput,
+  OrchestrationV2GetMessageContextResult,
   OrchestrationV2SearchThreadsInput,
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
@@ -2451,6 +2453,15 @@ const WsOrchestrationV2SearchThreadStreamRpc = Rpc.make(
   },
 );
 
+const WsOrchestrationV2GetMessageContextRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.getMessageContext,
+  {
+    payload: OrchestrationV2GetMessageContextInput,
+    success: OrchestrationV2GetMessageContextResult,
+    error: Schema.Union([OrchestrationSearchThreadsError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2SearchThreadsRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.searchThreads, {
   payload: OrchestrationV2SearchThreadsInput,
   success: OrchestrationV2SearchThreadsResult,
@@ -2881,6 +2892,7 @@ const WsConversationLocationsRetryRpc = Rpc.make(WS_METHODS.conversationLocation
  * does not serve them and answers `Unknown request tag`.
  */
 export const WsSeszatRpcGroup = RpcGroup.make(
+  WsOrchestrationV2GetMessageContextRpc,
   WsServerGetModelRoutingStateRpc,
   WsConversationLocationsReadRpc,
   WsConversationLocationsChangeRpc,

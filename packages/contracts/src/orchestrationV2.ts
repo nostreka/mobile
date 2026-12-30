@@ -1,3 +1,4 @@
+import { FileRef } from "./fileRef.ts";
 import { OrchestrationMessageContext } from "./composerContext.ts";
 import { PageRequest } from "./preview.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
@@ -29,6 +30,7 @@ import {
   MessageId,
   EnvironmentId,
   NodeId,
+  ForwardCompatibleOptional,
   ForwardCompatibleUnion,
   ForwardCompatibleUnionArray,
   hasUnknownUnionTag,
@@ -4483,6 +4485,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getTurnDiff: "orchestration.getTurnDiff",
   getFullThreadDiff: "orchestration.getFullThreadDiff",
   searchThreads: "orchestration.searchThreads",
+  getMessageContext: "orchestration.getMessageContext",
   searchThread: "orchestration.searchThread",
   searchThreadStream: "orchestration.searchThreadStream",
   getArchivedShellSnapshot: "orchestration.getArchivedShellSnapshot",
@@ -4740,6 +4743,8 @@ export type OrchestrationV2GetWorktreeThreadIdsInput =
  */
 export const OrchestrationV2SearchThreadsInput = Schema.Struct({
   ...OrchestrationSearchThreadsInput.fields,
+  threadIds: Schema.optionalKey(Schema.Array(ThreadId)),
+  includeQuestionAnswers: Schema.optionalKey(Schema.Boolean),
   olderSettledBefore: Schema.optionalKey(IsoDateTime),
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
   /** The client's name for this environment, which its own ranking also matches. */
@@ -4748,6 +4753,36 @@ export const OrchestrationV2SearchThreadsInput = Schema.Struct({
   titlesOnly: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestrationV2SearchThreadsInput = typeof OrchestrationV2SearchThreadsInput.Type;
+
+/** The fields a phone reads to verify a search hit and its attachments. */
+export const OrchestrationV2GetMessageContextInput = Schema.Struct({
+  threadId: ThreadId,
+  messageId: MessageId,
+  before: NonNegativeInt,
+  after: NonNegativeInt,
+  includeQuestionAnswers: Schema.optionalKey(Schema.Boolean),
+});
+export const OrchestrationV2GetMessageContextResult = Schema.NullOr(
+  Schema.Struct({
+    thread: Schema.Struct({ id: ThreadId, deletedAt: Schema.NullOr(Schema.DateTimeUtc) }),
+    messageId: MessageId,
+    messages: Schema.Array(
+      Schema.Struct({
+        messageId: MessageId,
+        text: Schema.String,
+        streaming: Schema.Boolean,
+        attachments: Schema.optionalKey(
+          Schema.Array(
+            Schema.Struct({
+              fileRef: ForwardCompatibleOptional(FileRef),
+            }),
+          ),
+        ),
+      }),
+    ),
+    targetIndex: NonNegativeInt,
+  }),
+);
 
 export const OrchestrationV2SearchThreadsResult = Schema.Struct({
   ...OrchestrationSearchThreadsResult.fields,

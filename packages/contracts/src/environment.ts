@@ -289,6 +289,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   fileRefVersion: ForwardCompatibleOptional(PositiveInt),
   fileDeliveryRetryVersion: ForwardCompatibleOptional(PositiveInt),
   fileDeliveryVersion: ForwardCompatibleOptional(PositiveInt),
+  scopedThreadSearch: Schema.optionalKey(Schema.Boolean),
+  questionAnswerSearch: Schema.optionalKey(Schema.Boolean),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 
