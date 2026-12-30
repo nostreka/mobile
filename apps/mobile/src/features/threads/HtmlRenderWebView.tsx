@@ -11,18 +11,24 @@ import {
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
-import { T, useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { T, useGT, useMessages } from "gt-react-native";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, View, type ColorValue } from "react-native";
+import { File } from "expo-file-system";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
+import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { AppText as Text } from "../../components/ui/AppText";
 import { mobileHtmlRenderTheme } from "../../lib/htmlRenderTheme";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { isNostrekaRemoteUrl, nostrekaHostRouter } from "../../nostreka/hostRouter";
+import { isLocalUri } from "../../lib/attachmentDocument";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
+import { fileNoticeLabel, fileVersionLabel } from "../../nostreka/fileState";
+import { ThreadFilesContext } from "../../nostreka/threadFiles";
+import { threadFileParams } from "../files/threadFileParams";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
 
@@ -96,9 +102,11 @@ function imagePreviewSource(message: unknown): FilePreviewSource | null {
 // Inline HTML loses the server's CSP sandbox header. Keep the untrusted document in an opaque frame.
 // WebKit can report the outer page as loaded before the frame's document exists, so the frame gets
 // the latest theme again once it loads.
-async function connectHtmlPage(uri: string, signal: AbortSignal) {
-  const response = await nostrekaHostRouter.fetch(uri, { signal });
-  if (!response.ok) throw new Error("HTML preview unavailable");
+async function framedHtmlPage(uri: string, signal: AbortSignal) {
+  const response = isLocalUri(uri)
+    ? new File(uri)
+    : await nostrekaHostRouter.fetch(uri, { signal });
+  if ("ok" in response && !response.ok) throw new Error("HTML preview unavailable");
   const html = await response.text();
   const srcdoc = JSON.stringify(html).replaceAll("<", "\\u003c");
   return `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -146,7 +154,7 @@ export function HtmlRenderWebView(props: {
   const webView = useRef<WebView<object>>(null);
   const crashes = useRef(0);
   const shownTheme = useRef<HtmlRenderTheme | null>(null);
-  const remote = isNostrekaRemoteUrl(props.uri);
+  const remote = isNostrekaRemoteUrl(props.uri) || isLocalUri(props.uri);
   const [page, setPage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const onLoadError = useEffectEvent(() => {
@@ -157,7 +165,7 @@ export function HtmlRenderWebView(props: {
   useEffect(() => {
     if (!remote || failed || page !== null) return;
     const controller = new AbortController();
-    void connectHtmlPage(props.uri, controller.signal).then(
+    void framedHtmlPage(props.uri, controller.signal).then(
       (html) => {
         if (!controller.signal.aborted) setPage(html);
       },
@@ -295,7 +303,14 @@ export function ThreadHtmlRender(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const { attachmentId, title } = props.render;
+  const messages = useMessages();
+  const { attachmentId, title, version } = props.render;
+  const { notice } = useContext(ThreadFilesContext).state(props.render);
+  const about = [
+    "HTML",
+    ...(version === undefined ? [] : [fileVersionLabel(version)]),
+    ...(notice ? [fileNoticeLabel(notice, messages)] : []),
+  ];
   const height = htmlRenderFrameHeight(props.render, props.frameWidth);
   const fileName = htmlRenderFileName(title);
   const resource = {
@@ -328,23 +343,42 @@ export function ThreadHtmlRender(props: {
 
   return (
     <View style={{ marginBottom: ROW_BOTTOM_MARGIN }}>
-      <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-start justify-end">
+      <View style={{ height: ACTION_ROW_HEIGHT }} className="flex-row items-start gap-2">
+        <PierreEntryIcon path={fileName} kind="file" size={16} style={{ marginTop: 6 }} />
+        {/* The list knows this row's height in advance, so its text cannot grow past one line. */}
+        <View className="min-w-0 flex-1 flex-row gap-1.5 pt-1.5">
+          <Text
+            className="min-w-0 shrink font-t3-medium text-xs text-foreground"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
+            {title}
+          </Text>
+          <Text
+            className="shrink-0 text-xs text-foreground-muted"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
+            {about.join(" · ")}
+          </Text>
+        </View>
         {uri !== null && !failed ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt`Open ${{ title }}`}
+            accessibilityLabel={[gt`Open ${{ title }}`, ...about].join(", ")}
             hitSlop={8}
             className="h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
             onPress={() =>
-              navigation.navigate("ThreadAttachment", {
-                environmentId: String(props.environmentId),
-                threadId: String(props.threadId),
-                attachmentId,
-                name: fileName,
-                mimeType: "text/html",
-                sizeBytes: "0",
-                htmlRender: "1",
-              })
+              navigation.navigate(
+                "ThreadAttachment",
+                threadFileParams(props.environmentId, props.threadId, {
+                  id: attachmentId,
+                  name: fileName,
+                  mimeType: "text/html",
+                  sizeBytes: 0,
+                  htmlRender: true,
+                }),
+              )
             }
           >
             <SymbolView

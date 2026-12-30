@@ -40,11 +40,12 @@ import {
   plural,
   part,
 } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { AppBar } from "../../components/ui/AppBar";
+import { BarStrip } from "../../components/ui/BarStrip";
 import { useContentBottomInset, useContentTopInset } from "../../components/ui/useBarInset";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -621,6 +622,8 @@ function ZipArchiveList(props: {
 export function ZipArchiveView(props: {
   readonly name: string;
   readonly subtitle: string;
+  /** What the reader says about the file, under the bar. */
+  readonly details?: ReactNode;
   readonly sizeBytes: number;
   readonly uri: string | null;
   readonly isLocal: boolean;
@@ -643,7 +646,8 @@ export function ZipArchiveView(props: {
   const selected = selection && selection.archive === archive ? selection.entry : null;
   const entryOpen = selected !== null;
   usePreventRemove(entryOpen, () => setSelection(null));
-  const headerInset = useContentTopInset();
+  const barInset = useContentTopInset();
+  const headerInset = props.details ? 0 : barInset;
   return (
     <View className="flex-1 bg-sheet">
       {entryOpen ? null : (
@@ -672,40 +676,42 @@ export function ZipArchiveView(props: {
           onRemove={props.onRemove}
         />
       )}
-      {state.status === "ready" ? (
-        <ZipArchiveList
-          archive={state.archive}
-          headerInset={headerInset}
-          onOpen={(entry) => {
-            Keyboard.dismiss();
-            setSelection({ archive: state.archive, entry });
-          }}
-        />
-      ) : (
-        <View className="flex-1" style={{ paddingTop: headerInset }}>
-          {state.status === "loading" ? (
-            props.isLocal || state.receivedBytes === 0 ? (
-              <FilePreviewLoading message={gt`Opening ZIP...`} />
+      <BarStrip strip={props.details}>
+        {state.status === "ready" ? (
+          <ZipArchiveList
+            archive={state.archive}
+            headerInset={headerInset}
+            onOpen={(entry) => {
+              Keyboard.dismiss();
+              setSelection({ archive: state.archive, entry });
+            }}
+          />
+        ) : (
+          <View className="flex-1" style={{ paddingTop: headerInset }}>
+            {state.status === "loading" ? (
+              props.isLocal || state.receivedBytes === 0 ? (
+                <FilePreviewLoading message={gt`Opening ZIP...`} />
+              ) : (
+                <ZipArchiveProgress
+                  receivedBytes={state.receivedBytes}
+                  totalBytes={props.sizeBytes}
+                  timeLeft={state.timeLeft}
+                  onCancel={cancel}
+                />
+              )
+            ) : state.status === "locked" ? (
+              <FilePasswordPrompt incorrect={state.incorrect} onSubmit={unlock} />
             ) : (
-              <ZipArchiveProgress
-                receivedBytes={state.receivedBytes}
-                totalBytes={props.sizeBytes}
-                timeLeft={state.timeLeft}
-                onCancel={cancel}
+              <ZipArchiveFailure
+                failure={state.failure}
+                onLoadAnyway={loadAnyway}
+                onRetry={retry}
+                onSave={props.onSave}
               />
-            )
-          ) : state.status === "locked" ? (
-            <FilePasswordPrompt incorrect={state.incorrect} onSubmit={unlock} />
-          ) : (
-            <ZipArchiveFailure
-              failure={state.failure}
-              onLoadAnyway={loadAnyway}
-              onRetry={retry}
-              onSave={props.onSave}
-            />
-          )}
-        </View>
-      )}
+            )}
+          </View>
+        )}
+      </BarStrip>
       {selected ? (
         <View className="absolute inset-0">
           <ZipEntryView

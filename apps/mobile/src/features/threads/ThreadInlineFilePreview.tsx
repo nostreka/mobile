@@ -24,6 +24,7 @@ import {
   pauseAudioPlayer,
   releaseAudioSession,
 } from "../../lib/audioSession";
+import { fileNoticeLabel, type FileNotice } from "../../nostreka/fileState";
 import { usePlaybackAudioPlayer } from "../voice-input/usePlaybackAudioPlayer";
 
 type PreviewProps = {
@@ -31,6 +32,7 @@ type PreviewProps = {
   readonly sizeBytes?: number;
   readonly voiceDuration?: number | null;
   readonly draft?: boolean;
+  readonly notice?: FileNotice | null;
   readonly onOpen?: () => void;
   readonly onPlaybackStart?: () => void;
   readonly onLongPress?: () => void;
@@ -40,10 +42,13 @@ function FileCardHeader(props: PreviewProps) {
   const gt = useGT();
   const messages = useMessages();
   const locale = useFormattingLocale();
+  const notice = props.notice ? fileNoticeLabel(props.notice, messages) : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt`Open ${{ name: props.source.name }}`}
+      accessibilityLabel={[gt`Open ${{ name: props.source.name }}`, notice]
+        .filter(Boolean)
+        .join(", ")}
       onPress={props.onOpen}
       onLongPress={props.onLongPress}
       className="h-[72px] flex-row items-center gap-3 p-3 active:bg-subtle"
@@ -59,6 +64,7 @@ function FileCardHeader(props: PreviewProps) {
           {props.sizeBytes !== undefined
             ? gt`Audio · ${{ size: formatAttachmentSize(props.sizeBytes, messages, locale) }}`
             : gt`Audio`}
+          {notice ? ` · ${notice}` : null}
         </Text>
       </View>
       <SymbolView name="chevron.right" size={12} tintColorClassName="accent-foreground-muted" />

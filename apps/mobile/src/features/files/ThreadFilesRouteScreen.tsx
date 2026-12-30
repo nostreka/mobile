@@ -77,6 +77,9 @@ import { useReviewCommentSelectionController } from "../review/useReviewCommentS
 import { ThreadFileNavigatorPane } from "./thread-file-navigator-pane";
 import { AppBar } from "../../components/ui/AppBar";
 import { Toast } from "../../components/ui/Toast";
+import { BarStrip } from "../../components/ui/BarStrip";
+import { LiveFileNote } from "../../nostreka/FileDetails";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import { useContentTopInset, useUnadjustedBottomInset } from "../../components/ui/useBarInset";
 import { WorkspaceFileImagePreview } from "./WorkspaceFileImagePreview";
 import { WorkspaceFilePreviewError } from "./WorkspaceFilePreviewError";
@@ -404,6 +407,8 @@ type ThreadFileRouteScreenProps = StaticScreenProps<{
   readonly line?: string;
   readonly cwd?: string;
   readonly projectName?: string;
+  /** Opened by a link in a message, beside files that people sent. */
+  readonly fromMessage?: "1";
 }>;
 
 function useThreadFilesWorkspace(params: {
@@ -686,6 +691,8 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const targetLine = normalizeRouteLine(firstRouteParam(params.line));
   const { cwd, environmentId, projectName, relativePath, selectedThread, threadId } =
     useThreadFilesWorkspace(props.route.params);
+  const environmentLabels = useSavedEnvironmentLabels();
+  const computer = environmentId === null ? null : (environmentLabels.get(environmentId) ?? null);
   const messages = useMessages();
   const fileAccessSession = useEnvironmentQuery(
     environmentId !== null ? environmentSession.sessionStateAtom(environmentId) : null,
@@ -1302,44 +1309,50 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         actions={fileMenuActions}
       />
       <ScreenContent>
-        <FileContent
-          key={previewKey}
-          activeMode={resolvedActiveMode}
-          cwd={cwd ?? ""}
-          environmentId={environmentId}
-          previewUri={previewUri}
-          previewFailure={
-            useThreadResources
-              ? threadPreviewFailureReason
-              : assetPreview._tag === "Failure"
-                ? assetPreview.reason
-                : null
-          }
-          previewErrorDetail={useThreadResources ? activeThreadPreviewQuery.error : null}
-          onRetryPreview={handleRetryPreview}
-          videoSource={videoSource}
-          mediaSource={mediaSource}
-          resolveVideoUri={useThreadResources ? resolveThreadVideoUri : assetPreview.refresh}
-          fileContents={fileContents}
-          fileError={
-            useThreadResources ? threadFileQuery.error : decodedTextPending ? null : fileQuery.error
-          }
-          initialLine={targetLine}
-          relativePath={relativePath}
-          threadId={threadId}
-          truncated={fileTruncated}
-          selectable={selectingText}
-          selectedRowIds={canQuoteLines ? commentSelection.selectedRowIds : undefined}
-          onPressLine={
-            canQuoteLines
-              ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
-              : undefined
-          }
-          onRefresh={() => {
-            setFileRefreshCount((count) => count + 1);
-            return useThreadResources ? threadFileQuery.refresh() : fileQuery.refresh();
-          }}
-        />
+        <BarStrip strip={params.fromMessage ? <LiveFileNote computer={computer} /> : null}>
+          <FileContent
+            key={previewKey}
+            activeMode={resolvedActiveMode}
+            cwd={cwd ?? ""}
+            environmentId={environmentId}
+            previewUri={previewUri}
+            previewFailure={
+              useThreadResources
+                ? threadPreviewFailureReason
+                : assetPreview._tag === "Failure"
+                  ? assetPreview.reason
+                  : null
+            }
+            previewErrorDetail={useThreadResources ? activeThreadPreviewQuery.error : null}
+            onRetryPreview={handleRetryPreview}
+            videoSource={videoSource}
+            mediaSource={mediaSource}
+            resolveVideoUri={useThreadResources ? resolveThreadVideoUri : assetPreview.refresh}
+            fileContents={fileContents}
+            fileError={
+              useThreadResources
+                ? threadFileQuery.error
+                : decodedTextPending
+                  ? null
+                  : fileQuery.error
+            }
+            initialLine={targetLine}
+            relativePath={relativePath}
+            threadId={threadId}
+            truncated={fileTruncated}
+            selectable={selectingText}
+            selectedRowIds={canQuoteLines ? commentSelection.selectedRowIds : undefined}
+            onPressLine={
+              canQuoteLines
+                ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
+                : undefined
+            }
+            onRefresh={() => {
+              setFileRefreshCount((count) => count + 1);
+              return useThreadResources ? threadFileQuery.refresh() : fileQuery.refresh();
+            }}
+          />
+        </BarStrip>
         {canQuoteLines ? (
           <ReviewSelectionActionBar
             bottomInset={insets.bottom}

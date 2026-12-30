@@ -787,7 +787,10 @@ export class NostrekaHostRouter {
       options.signal !== undefined ? { signal: options.signal } : undefined,
     );
     if (response.status < 200 || response.status >= 300) {
-      throw new Error(`Asset download failed with status ${String(response.status)}.`);
+      throw Object.assign(
+        new Error(`Asset download failed with status ${String(response.status)}.`),
+        { status: response.status },
+      );
     }
     const filename = sanitizeCacheFilename(url, options.filename);
     const written = await this.#fileSystem.writeCacheFile(filename, response.bytes);

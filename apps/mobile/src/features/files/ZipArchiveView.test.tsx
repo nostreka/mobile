@@ -127,6 +127,11 @@ vi.mock("../../components/ui/AppBar", () => {
     }) => <div>{props.menus?.map((menu) => renderItems(menu.items))}</div>,
   };
 });
+vi.mock("../../components/ui/BarStrip", () => ({
+  BarStrip: (props: { children: ReactNode }) => props.children,
+}));
+vi.mock("../../components/PdfPreview", () => ({ PdfPreview: () => null }));
+vi.mock("../../nostreka/FileDetails", () => ({ FileDetails: () => null }));
 vi.mock("../../components/ui/useBarInset", () => ({
   useContentTopInset: () => 0,
   useContentBottomInset: () => 0,

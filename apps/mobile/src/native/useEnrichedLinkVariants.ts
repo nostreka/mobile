@@ -14,6 +14,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
+import { useScreenReaderEnabled } from "../lib/useScreenReaderEnabled";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
@@ -66,9 +67,21 @@ export function withChipIcon(
     : customization;
 }
 
+function liveFileLink(label: string, spoken: string | null): MarkdownLinkCustomization {
+  return {
+    label: spoken === null ? label : `${label}, ${spoken}`,
+    icon: CONTEXT_CHIP_ICON_SOURCES.monitor,
+    chip: { accent: contextChipPresentation("mention").accent, tintsIcon: true },
+  };
+}
+
 function presentation(
   url: string,
-  props: Pick<SelectableMarkdownTextProps, "linkCustomization" | "skills" | "models" | "textStyle">,
+  props: Pick<
+    SelectableMarkdownTextProps,
+    "linkCustomization" | "skills" | "models" | "textStyle" | "liveFileLabel"
+  >,
+  screenReader: boolean,
 ): MarkdownLinkCustomization | undefined {
   const custom = props.linkCustomization?.(url);
   if (custom) return custom;
@@ -101,6 +114,8 @@ function presentation(
     };
   }
   const link = resolveMarkdownLinkPresentation(url);
+  if (link.kind === "file" && props.liveFileLabel !== undefined)
+    return liveFileLink(link.label, screenReader ? props.liveFileLabel : null);
   if (link.kind === "file")
     return {
       label: link.label,
@@ -122,7 +137,8 @@ export function useEnrichedLinkVariants(
   props: SelectableMarkdownTextProps,
   fileHrefs: ReadonlySet<string>,
 ) {
-  const { linkCustomization, skills, models, textStyle, fileEmbedLabel } = props;
+  const { linkCustomization, skills, models, textStyle, fileEmbedLabel, liveFileLabel } = props;
+  const screenReader = useScreenReaderEnabled();
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
   const links = useMemo(() => {
@@ -131,16 +147,32 @@ export function useEnrichedLinkVariants(
       if (byUrl.has(url)) continue;
       const label = fileHrefs.has(url) ? fileEmbedLabel?.(url, false) : null;
       const value = label
-        ? {
-            label,
-            color: textStyle.fileTextColor,
-            icon: markdownFileIconSource(resolveMarkdownFileIcon(label)),
-          }
-        : presentation(url, { linkCustomization, skills, models, textStyle });
+        ? liveFileLabel !== undefined
+          ? liveFileLink(label, screenReader ? liveFileLabel : null)
+          : {
+              label,
+              color: textStyle.fileTextColor,
+              icon: markdownFileIconSource(resolveMarkdownFileIcon(label)),
+            }
+        : presentation(
+            url,
+            { linkCustomization, skills, models, textStyle, liveFileLabel },
+            screenReader,
+          );
       if (value) byUrl.set(url, value);
     }
     return byUrl;
-  }, [urls, linkCustomization, skills, models, textStyle, fileHrefs, fileEmbedLabel]);
+  }, [
+    urls,
+    linkCustomization,
+    skills,
+    models,
+    textStyle,
+    fileHrefs,
+    fileEmbedLabel,
+    liveFileLabel,
+    screenReader,
+  ]);
   const chipForegrounds = useMemo(
     () =>
       new Map(

@@ -94,6 +94,11 @@ export interface SelectableMarkdownTextProps {
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
   /** The host's `windowsDrivePaths` capability; `false` leaves inline `C:\x` as code. */
   readonly windowsDrivePaths?: boolean;
+  /**
+   * Marks links to paths as files on a computer rather than files somebody sent. The text says so
+   * to a screen reader, in place of a hint, which the native text has none of.
+   */
+  readonly liveFileLabel?: string;
   readonly resolveImageSource?: MarkdownImageSourceResolver;
   readonly onImagePress?: (href: string) => void;
   /**
