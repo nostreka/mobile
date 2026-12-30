@@ -9,7 +9,7 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import {
   KeyboardStickyView,
   useReanimatedKeyboardAnimation,
@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ComposerEditor, type ComposerEditorHandle } from "../components/ComposerEditor";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
+import { useComposerTextRole } from "../features/settings/appearance/useScaledTextRole";
 import { connectionTone } from "../features/connection/connectionTone";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { draftScreenDefaults } from "../features/threads/draft-screen-defaults";
@@ -71,6 +72,9 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
   const { height, progress } = useReanimatedKeyboardAnimation();
   const room = use(ConversationContext)?.panorama?.room;
   const editorTop = useSharedValue(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const text = useComposerTextRole();
+  const { height: screenHeight } = useWindowDimensions();
   useAnimatedReaction(
     () => editorTop.get() + height.get() + progress.get() * bottom,
     (available) => room?.set(available),
@@ -98,8 +102,13 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
             value={draft.text}
             placeholder={gt`Ask anything`}
             onChangeText={(value) => setComposerDraftText(draftKey, value)}
-            textStyle={{ color: colors.text, fontSize: 17 }}
-            style={{ minHeight: 44, maxHeight: 120 }}
+            onContentSizeChange={(size) => setContentHeight(size.height)}
+            textStyle={{ color: colors.text, ...text }}
+            style={{
+              minHeight: 44,
+              height: Math.ceil(contentHeight),
+              maxHeight: screenHeight * 0.4,
+            }}
           />
         ) : (
           <TextInput

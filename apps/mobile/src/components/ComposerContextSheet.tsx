@@ -129,6 +129,7 @@ export function ComposerContextSheet(props: {
     record && "attachmentId" in record
       ? props.attachments?.find((entry) => entry.id === record.attachmentId)
       : undefined;
+  const chosen = localAttachment?.selected ?? (record ? chipFiles([record])[0] : undefined);
   const localFile =
     localAttachment && isFileBackedComposerAttachment(localAttachment)
       ? localAttachment
@@ -242,9 +243,9 @@ export function ComposerContextSheet(props: {
               the original message or remove it.
             </T>
           </Text>
-        ) : chipFiles([record]).length ? (
+        ) : chosen ? (
           <Text selectable className="text-foreground">
-            {chipFiles([record]).map(chosenName).join("\n")}
+            {chosenName(chosen)}
           </Text>
         ) : "payload" in record ? (
           <Text className="text-foreground">

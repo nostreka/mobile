@@ -209,9 +209,7 @@ export function FileRow({
             tintColor={picked ? colors.accent : colors.muted}
           />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text numberOfLines={2} style={{ color: colors.text, fontSize: 16 }}>
-              {entry.name}
-            </Text>
+            <Text style={{ color: colors.text, fontSize: 16 }}>{entry.name}</Text>
             <Text style={{ color: colors.muted, fontSize: 13 }}>{details}</Text>
             {reason ? <Text style={{ color: colors.text, fontSize: 14 }}>{reason}</Text> : null}
           </View>

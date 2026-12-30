@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
@@ -82,6 +83,7 @@ export function SearchBox({
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
+  const { fontScale } = useWindowDimensions();
   return (
     <View
       style={{
@@ -99,7 +101,7 @@ export function SearchBox({
       <SymbolView name="magnifyingglass" size={16} tintColor={colors.muted} />
       <TextInput
         accessibilityLabel={label}
-        placeholder={label}
+        placeholder={fontScale > 1.5 ? gt({ context: "search field placeholder" })`Search` : label}
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}

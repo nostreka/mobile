@@ -65,6 +65,7 @@ export function FileScopeBar({
     <View>
       <View style={[styles.buttons, { justifyContent: "space-between" }]}>
         <Menu
+          style={{ maxWidth: "100%" }}
           accessible
           accessibilityRole="button"
           accessibilityLabel={gt`Search in ${{ place: label }}`}
