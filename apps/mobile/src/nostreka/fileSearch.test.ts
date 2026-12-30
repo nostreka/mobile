@@ -17,6 +17,8 @@ import {
   localMatches,
   mergeHits,
   scopeParams,
+  threadPlace,
+  unloadedThreads,
   unseenSpaces,
   type FileHit,
 } from "./fileSearch";
@@ -184,6 +186,20 @@ it("reads the exact message on its computer, confirms only its deliveries and dr
     incomplete: true,
     gaps: [{ source: "messages", computer: "Laptop" }],
   });
+});
+
+it("starts a search again for an older thread that moved, not for loaded threads or one that changes nothing", () => {
+  const ref = (threadId: string) => ({ environmentId: "work", threadId });
+  const version = (places: Record<string, string>, loaded: readonly string[] = []) =>
+    unloadedThreads(
+      Object.keys(places).map(ref),
+      new Set(loaded.map((id) => threadPlace("work", id))),
+      (_, id) => (places[id] ?? "personal") === "a",
+    );
+  const before = version({ older: "a" });
+  expect(version({ older: "b" })).not.toBe(before);
+  expect(version({ older: "a", another: "b" })).toBe(before);
+  expect(version({ older: "a", loaded: "a" }, ["loaded"])).toBe(before);
 });
 
 it("searches settled threads that the phone has not loaded and says when something may be missing", async () => {

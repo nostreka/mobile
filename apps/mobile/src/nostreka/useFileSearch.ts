@@ -16,6 +16,8 @@ import {
   emptyPage,
   joinPages,
   scopeParams,
+  threadPlace,
+  unloadedThreads,
   unseenSpaces,
   type FileScope,
   type SearchPage,
@@ -27,7 +29,8 @@ import { threadFilesAtom } from "./threadFiles";
 import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 
 function useSources(root: string, scope: FileScope, query: string) {
-  const { contact, catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const snapshot = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
+  const { contact, catalog } = snapshot;
   const { hosts, state } = useReading();
   const allowed = useEnvironmentsWithScope(hosts, AuthOrchestrationReadScope);
   const configs = useServerConfigs();
@@ -67,6 +70,7 @@ function useSources(root: string, scope: FileScope, query: string) {
     return scope.kind === "project" ? space.id === scope.id : (space.parentId ?? space.id) === root;
   };
   const computers: SearchComputer[] = [];
+  const held = new Set<string>();
   if (inMessages) {
     for (const { environmentId: id, environmentLabel: label } of hosts) {
       if (thread && thread.environmentId !== id) continue;
@@ -78,6 +82,8 @@ function useSources(root: string, scope: FileScope, query: string) {
         : [...threads.filter((row) => row.environmentId === id), ...(archived ?? [])].flatMap(
             (row) => (allows(id, row.id) ? [row.id] : []),
           );
+      for (const row of [...threads.filter((row) => row.environmentId === id), ...(archived ?? [])])
+        held.add(threadPlace(id, row.id));
       const live = searchable(id);
       computers.push({
         id,
@@ -90,6 +96,20 @@ function useSources(root: string, scope: FileScope, query: string) {
       });
     }
   }
+  const searched = new Set(computers.map((computer) => computer.id));
+  const unloaded =
+    inMessages && !thread
+      ? unloadedThreads(
+          [
+            ...(snapshot.threadSpaces?.assignments.map(({ ref }) => ref) ?? []),
+            ...snapshot.privateThreads,
+            ...snapshot.isolatedThreads,
+            ...(hidden ?? []),
+          ].filter((ref) => searched.has(ref.environmentId)),
+          held,
+          allows,
+        )
+      : 0;
   const readable =
     thread &&
     (fromTet ||
@@ -106,7 +126,7 @@ function useSources(root: string, scope: FileScope, query: string) {
   const partial =
     !!thread && (!readable || (fromTet ? contact.page?.hasOlder !== false : loaded.partial));
   return {
-    sources: { computers, ids, partial, earlier: !!readable && partial, fromTet, unseen },
+    sources: { computers, unloaded, ids, partial, earlier: !!readable && partial, fromTet, unseen },
     allows,
     archiveLoading: archive.isLoading,
     refreshArchive: archive.refresh,

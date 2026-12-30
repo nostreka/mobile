@@ -8,6 +8,7 @@ import {
   type MessageId,
   type OrchestrationV2GetMessageContextResult,
 } from "@t3tools/contracts";
+import * as Hash from "effect/Hash";
 import {
   entryItemId,
   entryPath,
@@ -113,6 +114,7 @@ export function localMatches(entries: readonly CollectionEntry[], query: string,
 }
 
 const place = (space: string, id: string) => JSON.stringify([space, id]);
+export const threadPlace = place;
 export function mergeHits(
   local: readonly CollectionEntry[],
   hits: readonly FileHit[],
@@ -219,6 +221,29 @@ export async function confirmedHits(
     });
   }
   return page;
+}
+
+/**
+ * Changes when a thread that the phone has not loaded enters or leaves the search. Loaded threads
+ * are listed in the request itself, so a new one elsewhere does not start the search again.
+ */
+export function unloadedThreads(
+  placed: readonly { environmentId: string; threadId: string }[],
+  loaded: ReadonlySet<string>,
+  allows: (environmentId: EnvironmentId, threadId: ThreadId) => boolean,
+) {
+  const exceptions = new Set<string>();
+  const usual = new Map<string, boolean>();
+  for (const { environmentId, threadId } of placed) {
+    const key = place(environmentId, threadId);
+    if (loaded.has(key)) continue;
+    const id = environmentId as EnvironmentId;
+    // What applies to a thread that nobody has placed or hidden.
+    let unplaced = usual.get(id);
+    if (unplaced === undefined) usual.set(id, (unplaced = allows(id, "" as ThreadId)));
+    if (allows(id, threadId as ThreadId) !== unplaced) exceptions.add(key);
+  }
+  return Hash.string(JSON.stringify([[...usual].sort(), [...exceptions].sort()]));
 }
 
 const SEARCH_LIMIT = 50;
