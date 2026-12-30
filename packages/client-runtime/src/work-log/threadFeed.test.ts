@@ -3898,4 +3898,25 @@ it("hides only an exact local link after confirmed publication in this turn", ()
     },
     { message: { text: "Report [Other](/else/report.pdf)" } },
   ]);
+
+  const link = "[Report](/tmp/report.pdf)";
+  for (const [source, expected] of [
+    [`Ran \`build\`. ${link}`, "Ran `build`. Report"],
+    [`A stray \` tick. ${link}`, "A stray ` tick. Report"],
+    ["[`report.pdf`](/tmp/report.pdf)", "`report.pdf`"],
+    [`\`${link}\` ${link}`, `\`${link}\` Report`],
+    [`\`\`a \` ${link}\`\` ${link}`, `\`\`a \` ${link}\`\` Report`],
+    [`\`\`\`md\n${link}\n\`\`\`\n\n${link}`, `\`\`\`md\n${link}\n\`\`\`\n\nReport`],
+    [`~~~\n${link}\n~~~\n\n${link}`, `~~~\n${link}\n~~~\n\nReport`],
+    [`\`\`\`\n${link}`, `\`\`\`\n${link}`],
+    [`\`x\` [Other](/else/report.pdf) ${link}`, "`x` [Other](/else/report.pdf) Report"],
+  ] as const) {
+    const mixed = projected({ ...assistantMessage(), text: source }, 1);
+    expect(buildThreadFeed([publish("confirmed"), mixed]).at(-1)).toMatchObject({
+      message: { text: expected },
+    });
+    expect(buildThreadFeed([publish("pending"), mixed]).at(-1)).toMatchObject({
+      message: { text: source },
+    });
+  }
 });
