@@ -1367,6 +1367,7 @@ export function ExistingThreadSettingsRouteScreen({
           rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
           updateModelSelection(selection);
         }}
+        onConfirmModel={() => updateModelSelection(modelSelection)}
         restoreSelection={withRememberedModelOptions}
         onUpdateOptionSelections={(options) => {
           rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
