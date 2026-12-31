@@ -338,15 +338,15 @@ export async function messageFiles({
     );
     for (const [indexInGroup, { threadId, messageId }] of group.entries()) {
       const result = messages[indexInGroup];
-      const message = result?.messages[result.targetIndex];
+      // `targetIndex` counts from the start of the thread, not of the part that came back.
+      const message = result?.messages.find((row) => row.messageId === messageId);
       if (
         !messageId ||
         !message ||
         result?.thread.deletedAt ||
         message.streaming ||
         result?.thread.id !== threadId ||
-        result.messageId !== messageId ||
-        message.messageId !== messageId
+        result.messageId !== messageId
       ) {
         partial = true;
         continue;
