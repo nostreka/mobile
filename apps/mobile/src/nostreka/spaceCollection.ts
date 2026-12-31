@@ -204,6 +204,34 @@ function seriesPlace(entry: CollectionEntry) {
   return JSON.stringify([entry.spaceId, from, entry.folder, new Date(entry.at).toDateString()]);
 }
 
+export interface FileSort {
+  readonly by: "date" | "name" | "size";
+  readonly descending: boolean;
+}
+
+/** The current order turns around. Another one starts the way it is usually read. */
+export const nextSort = (current: FileSort | null, by: FileSort["by"]): FileSort =>
+  current?.by === by ? { by, descending: !current.descending } : { by, descending: by !== "name" };
+
+/** Only the listing of a folder tells sizes. Files without one come last in either direction. */
+export function sortEntries(
+  entries: readonly CollectionEntry[],
+  { by, descending }: FileSort,
+  byName: (a: CollectionEntry, b: CollectionEntry) => number,
+): readonly CollectionEntry[] {
+  const turn = descending ? -1 : 1;
+  if (by === "name") return [...entries].sort((a, b) => turn * byName(a, b));
+  const value = (entry: CollectionEntry) =>
+    by === "date" ? entry.at : entry.source === "folder" ? entry.file.size : undefined;
+  return [...entries].sort((a, b) => {
+    const [first, second] = [value(a), value(b)];
+    if (first === second) return byName(a, b);
+    if (first === undefined) return 1;
+    if (second === undefined) return -1;
+    return turn * (first - second);
+  });
+}
+
 /** Folds each run of images from one place and day into a single row. */
 export function collectionRows(entries: readonly CollectionEntry[]): readonly CollectionRow[] {
   const rows: CollectionRow[] = [];
@@ -217,7 +245,7 @@ export function collectionRows(entries: readonly CollectionEntry[]): readonly Co
       // The oldest image names the series, so that a new one does not close it.
       rows.push({
         kind: "series",
-        key: `series:${run.at(-1)!.key}`,
+        key: `series:${(run.at(-1)!.at > first.at ? first : run.at(-1)!).key}`,
         entries: [first, ...run.slice(1)],
       });
     else rows.push(...run.map((entry) => ({ kind: "file" as const, key: entry.key, entry })));
@@ -259,13 +287,25 @@ export function toggleSelected(selection: FileSelection | null, entry: Collectio
   return next;
 }
 
-/** The selected files when all of them lie in this Space's own folder, otherwise none. */
-export function movableFiles(selection: FileSelection): readonly SpaceFile[] {
-  const files = [...selection.values()].flatMap((entry) =>
-    entry.source === "folder" ? [entry.file] : [],
-  );
-  return files.length === selection.size ? files : [];
+/** Adds all of the files, or takes all of them out. */
+export function setSelected(
+  selection: FileSelection | null,
+  entries: readonly CollectionEntry[],
+  picked: boolean,
+) {
+  const next = new Map(selection);
+  for (const entry of entries) {
+    const key = selectionKey(entry);
+    if (!picked) next.delete(key);
+    // A file that is picked already stays the revision that the person picked.
+    else if (!next.has(key)) next.set(key, entry);
+  }
+  return next;
 }
+
+/** Those of the selected files that lie in this Space's own folder. No others can move. */
+export const movableFiles = (selection: FileSelection): readonly SpaceFile[] =>
+  [...selection.values()].flatMap((entry) => (entry.source === "folder" ? [entry.file] : []));
 
 export function chosenFile(entry: CollectionEntry, space: string, canReuse = true): SelectedFile {
   const path = entryPath(entry);

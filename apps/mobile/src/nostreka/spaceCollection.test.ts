@@ -135,7 +135,7 @@ it("keeps the picked revision and moves only files of the Space's own folder", (
   const selection = toggleSelected(null, picked);
   expect(movableFiles(selection).map(({ revisionId }) => revisionId)).toEqual(["old"]);
   const [sent] = collect({ library: [item("sent", "b.pdf", "saved")] });
-  expect(movableFiles(toggleSelected(selection, sent!))).toEqual([]);
+  expect(movableFiles(toggleSelected(selection, sent!)).map(({ name }) => name)).toEqual(["a.pdf"]);
   // The same file read again still counts as picked.
   expect(toggleSelected(selection, folderEntry("home", file("a.pdf"))).size).toBe(0);
 });
