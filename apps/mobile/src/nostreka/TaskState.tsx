@@ -300,7 +300,8 @@ function HandOver({ task: { project, ref, uid, title, together } }: { task: Boar
       const projectEntry = findSpace(project);
       updateComposerDraftSettings(draftId, {
         spaceId: spaceId === "personal" ? undefined : spaceId,
-        spaceProjectId: projectEntry?.parentId ? projectEntry.id : undefined,
+        spaceProjectId:
+          catalog?.projectsVersion === 1 && projectEntry?.parentId ? projectEntry.id : undefined,
       });
     }
     leaveSheet?.();

@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useEffect, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import { Keyboard, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import {
   KeyboardStickyView,
@@ -59,7 +59,7 @@ import { draftDestination } from "./shell";
 import { Action } from "./TetControls";
 import { startingDraftsAtom } from "./startingDrafts";
 import { startDraftThread } from "./startThread";
-import type { TetSpace } from "./tetClient";
+import { nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -189,7 +189,12 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
   const space = findSpace(owningSpaceOf(spaceId));
   // A chosen Space that is gone never turns into Personal by itself. The person picks again.
   const selectedSpaceId = space?.id ?? spaceId;
-  const projectEntry = rawProjectId ? findSpace(rawProjectId) : undefined;
+  // A draft can outlive the home's switch for projects. Offline nobody knows, so the choice stays.
+  const withoutProjects = useSyncExternalStore(tet.subscribe, () => {
+    const { catalog } = tet.getSnapshot();
+    return !!catalog && catalog.projectsVersion !== 1;
+  });
+  const projectEntry = rawProjectId && !withoutProjects ? findSpace(rawProjectId) : undefined;
   const selectedProjectId =
     projectEntry && projectEntry.parentId === selectedSpaceId ? projectEntry.id : null;
   const lostSpace = !space && spaceId !== "personal";

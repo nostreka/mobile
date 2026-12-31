@@ -14,7 +14,7 @@ import { Action, styles } from "./TetControls";
 import { IconMenu } from "./SpaceFileRows";
 import { StartThreadField } from "./StartThreadField";
 import { openMoveProject } from "./ThreadProject";
-import { mergeHits, type SearchPage } from "./fileSearch";
+import { emptyPage, mergeHits, type SearchPage } from "./fileSearch";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown, TetTime } from "./TetMessage";
 import { TetDocumentText } from "./TetDocumentText";
@@ -280,6 +280,8 @@ export function TetProjectScreen({
   return <ProjectPage spaceId={spaceId} />;
 }
 
+const NO_TASKS: ProjectTasks = { inProgress: [], ready: [], closed: [], truncated: false };
+
 /** A project keeps only its own tasks and documents, and leads back to its Space. */
 function ProjectPage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
@@ -289,23 +291,27 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   const project = findSpace(spaceId);
   const holder = project?.parentId ? findSpace(project.parentId) : undefined;
   const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  // A home without Tasks gives its projects IDs of their own. One that only lost Tasks for now still answers with an error.
+  const hasTasks = !project || !!project.kataProject || spaceId.startsWith("kata-");
   const readTasks = useCallback(
-    (signal: AbortSignal) =>
-      tet.call<ProjectTasks & { open?: number }>("projectTasks", spaceId, {}, signal),
-    [spaceId],
+    async (signal: AbortSignal): Promise<ProjectTasks & { open?: number }> =>
+      hasTasks ? tet.call("projectTasks", spaceId, {}, signal) : NO_TASKS,
+    [spaceId, hasTasks],
   );
   const readDocuments = useCallback(
-    (signal: AbortSignal) => tet.call<DocumentRef[]>("projectDocuments", spaceId, {}, signal),
-    [spaceId],
+    async (signal: AbortSignal): Promise<DocumentRef[]> =>
+      hasTasks ? tet.call("projectDocuments", spaceId, {}, signal) : [],
+    [spaceId, hasTasks],
   );
+  const linksFiles = projectsVersion === 1 && !!holder;
   const readLinkedFiles = useCallback(
-    (signal: AbortSignal) =>
-      tet.call<SearchPage>("fileSearch", spaceId, { query: "", limit: 20 }, signal),
-    [spaceId],
+    async (signal: AbortSignal): Promise<SearchPage> =>
+      linksFiles ? tet.call("fileSearch", spaceId, { query: "", limit: 20 }, signal) : emptyPage,
+    [spaceId, linksFiles],
   );
-  const tasks = useTetRead(readTasks, !!project?.kataProject);
-  const documents = useTetRead(readDocuments, !!project?.kataProject);
-  const linkedFiles = useTetRead(readLinkedFiles, projectsVersion === 1 && !!holder);
+  const tasks = useTetRead(readTasks, true);
+  const documents = useTetRead(readDocuments, true);
+  const linkedFiles = useTetRead(readLinkedFiles, true);
   const delivered = mergeHits(
     [],
     linkedFiles.last?.items.filter((item) => item.collection === "delivery") ?? [],

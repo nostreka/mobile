@@ -836,7 +836,9 @@ export function SpacePage({
                       <StartThreadField
                         home={catalog.homeEnvironmentId}
                         spaceId={space?.parentId ?? spaceId}
-                        projectId={space?.parentId ? space.id : null}
+                        projectId={
+                          catalog.projectsVersion === 1 && space?.parentId ? space.id : null
+                        }
                         statusQuestion={
                           projects.length > 0 && name?.trim()
                             ? gt`How do things stand in the Space ${{ name: name.trim() }}?`
