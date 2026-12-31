@@ -149,7 +149,7 @@ it("reads the exact message on its computer, confirms only its deliveries and dr
         messages: [
           {
             messageId,
-            text: "A new house",
+            text: "A new house ![plan.jpg](t3-context://v1/image/e40285db-be62-4a7d-8fa9-29e452857c3d)",
             streaming: false,
             attachments: [
               { fileRef: delivery.fileRef },
@@ -169,7 +169,7 @@ it("reads the exact message on its computer, confirms only its deliveries and dr
       revisionId: "old",
       match: {
         kind: "message",
-        text: "A new house",
+        text: "A new house plan.jpg",
         ref: { threadId: "thread", messageId: "message", environmentId: "work" },
       },
     },

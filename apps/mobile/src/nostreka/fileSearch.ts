@@ -291,6 +291,10 @@ export async function matchingMessages({
   return { threadIds: [...known, ...older.threadIds], rows: [...rows, ...older.rows], cut };
 }
 
+// Adapted from nostreka/nostreka@shared/file-ref.mjs: an image keeps its label and loses its internal composer address.
+const imageLabels = (text: string) =>
+  text.replace(/!\[([^\]\n]*)\]\(t3-context:\/\/v1\/image\/[\w-]+\)/g, "$1");
+
 /** A search result is only a pointer. Its text and files come from the still-readable message. */
 export async function messageFiles({
   environmentId,
@@ -345,9 +349,10 @@ export async function messageFiles({
         partial = true;
         continue;
       }
-      const index = message.text.toLowerCase().indexOf(query.toLowerCase());
+      const body = imageLabels(message.text);
+      const index = body.toLowerCase().indexOf(query.toLowerCase());
       const start = Math.max(0, index - 60);
-      const text = message.text.slice(start, start + query.length + 140);
+      const text = body.slice(start, start + query.length + 140);
       for (const { fileRef } of message.attachments ?? []) {
         if (fileRef?.delivery === "confirmed")
           matches.set(fileRef.revisionId, {
