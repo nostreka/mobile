@@ -66,6 +66,7 @@ const ThreadSpaces = Schema.Struct({
     Schema.Struct({
       ref: Schema.Struct({ environmentId: Schema.String, threadId: Schema.String }),
       spaceId: Schema.String,
+      projectId: Schema.optionalKey(Schema.String),
     }),
   ),
 });
@@ -161,6 +162,7 @@ export interface TetCatalog {
   readonly history?: readonly {
     ref: TetThreadRef & { source: string };
     spaceId: string;
+    projectId?: string;
     /** The thread that continues this chat. */
     live?: TetThreadRef | null;
   }[];
@@ -172,6 +174,7 @@ export interface TetCatalog {
   /** Whether an imported chat outlives the thread that continued it. */
   readonly continuationsFollow?: boolean;
   readonly savedChunkVersion?: number;
+  readonly projectsVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;
   readonly tetOnly?: boolean;
@@ -221,6 +224,7 @@ export interface TetCatalog {
   readonly assignments?: ReadonlyArray<{
     readonly ref: TetThreadRef;
     readonly spaceId: string;
+    readonly projectId?: string;
     readonly hiddenHelper?: boolean | "caretaker";
     readonly helper?: { readonly added: boolean };
   }>;
@@ -953,8 +957,20 @@ export interface TetMovePlan {
   readonly unavailable: readonly string[];
   readonly preview: string;
   readonly busy?: boolean;
+  /** The project that will be detached when moving this thread to another Space. */
+  readonly clearsProject?: string;
   /** Tet's matter about this thread, which does not move with it. */
   readonly matter?: { readonly space: string; readonly continues: boolean };
+}
+
+export interface TetProjectMovePlan {
+  readonly from: string;
+  readonly to: string;
+  readonly readers: readonly string[];
+  readonly hiddenReaders?: number;
+  readonly movingThreads: number;
+  readonly detachedThreads: number;
+  readonly preview: string;
 }
 
 /** `undo` is the `preview` that moves the thread back. Older homes confirm a move without details. */
@@ -1479,27 +1495,44 @@ export class NostrekaTetClient {
     return answer;
   }
 
-  /** Gives a thread that is about to start its Space, and the ID it must use. */
-  async reserveThread(environmentId: string, spaceId: string) {
-    const { threadId } = await this.#reserve(spaceId, { environmentId });
+  /** Gives a thread that is about to start its Space (and optional project), and the ID it must use. */
+  async reserveThread(environmentId: string, spaceId: string, projectId?: string | null) {
+    const { threadId } = await this.#reserve(spaceId, {
+      environmentId,
+      ...(projectId ? { projectId } : {}),
+    });
     this.#place({ environmentId, threadId }, spaceId);
     return threadId;
   }
 
   /**
-   * The ID for a thread that carries on another one's conversation, reserved in the same Space.
-   * Null for Personal, where the phone picks the ID itself. Throws when nobody confirms the Space.
+   * The ID for a thread that carries on another one's conversation, reserved in the same Space
+   * (and optional project). Null for Personal without a project, where the phone picks the ID itself.
+   * Throws when nobody confirms the Space.
    */
   async reserveBeside(source: TetThreadRef): Promise<string | null> {
     if (this.messageRules(source) === "refused")
       throw new TetCallError({ status: 401, message: "Access ended." });
     const spaceId = this.#lastSpace(source);
     if (spaceId === null) throw new TetCallError({ status: null, message: "Tet is offline." });
-    if (spaceId === "personal") return null;
-    const threadId = await this.reserveThread(source.environmentId, spaceId);
-    if (this.#lastSpace(source) !== spaceId)
+    const projectId = this.#lastProject(source, spaceId);
+    if (spaceId === "personal" && !projectId) return null;
+    const threadId = await this.reserveThread(source.environmentId, spaceId, projectId);
+    if (this.#lastSpace(source) !== spaceId || this.#lastProject(source, spaceId) !== projectId)
       throw new TetCallError({ status: 409, message: "The thread's Space changed." });
     return threadId;
+  }
+
+  #lastProject(thread: TetThreadRef, spaceId: string): string | null {
+    if (this.#accessEnded) return null;
+    const { catalog } = this.#snapshot;
+    if (!catalog) return null;
+    const assignment = catalog.assignments?.find(({ ref }) => isSameThread(ref, thread));
+    const projectId = assignment?.projectId ?? null;
+    if (!projectId) return null;
+    return catalog.spaces.some((space) => space.id === projectId && space.parentId === spaceId)
+      ? projectId
+      : null;
   }
 
   /** A thread's Space by the last word of the home, or null while only the home could tell. */
@@ -1523,6 +1556,12 @@ export class NostrekaTetClient {
     return !!this.#snapshot.catalog?.history?.some(
       ({ ref, live }) => ref.source !== "tet" && !!live && isSameThread(live, thread),
     );
+  }
+
+  /** Whether this thread is in a project, which the home keeps when it moves to another computer. */
+  hasProject(thread: TetThreadRef) {
+    const spaceId = this.#lastSpace(thread);
+    return spaceId !== null && this.#lastProject(thread, spaceId) !== null;
   }
 
   /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */
@@ -2381,6 +2420,41 @@ export class NostrekaTetClient {
     // Lists name a thread's Space by the catalog, so it must follow at once.
     await this.refreshCatalog().catch(lost);
     return result === true ? {} : result;
+  }
+
+  async createProject(spaceId: string, name: string, description?: string): Promise<TetSpace> {
+    const created = await this.call<TetSpace>("createProject", spaceId, {
+      name,
+      parentId: spaceId,
+      ...(description ? { description } : {}),
+    });
+    await this.refreshCatalog().catch(() => undefined);
+    return created;
+  }
+
+  async setThreadProject(
+    { environmentId, threadId }: TetThreadRef,
+    spaceId: string,
+    projectId: string | null,
+  ): Promise<{ readonly spaceId: string; readonly projectId: string | null }> {
+    const ref = { source: "seszat", environmentId, threadId };
+    const result = await this.call<{ readonly spaceId: string; readonly projectId: string | null }>(
+      "setThreadProject",
+      spaceId,
+      { ref, projectId },
+    );
+    await this.refreshCatalog().catch(() => undefined);
+    return result;
+  }
+
+  async previewProjectMove(id: string, parentId: string): Promise<TetProjectMovePlan> {
+    return await this.call<TetProjectMovePlan>("previewProjectMove", "personal", { id, parentId });
+  }
+
+  async moveProject(id: string, fromSpaceId: string, parentId: string, preview: string) {
+    const updated = await this.call<TetSpace>("editSpace", fromSpaceId, { id, parentId, preview });
+    await this.refreshCatalog().catch(() => undefined);
+    return updated;
   }
 
   /**

@@ -9,6 +9,8 @@ export interface SavedItem extends LibraryItem {
   readonly title: string;
   readonly revisionId: string;
   readonly createdAt: string;
+  /** The projects of the conversations that delivered it. The file itself stays in its Space. */
+  readonly projectIds?: readonly string[];
 }
 
 export interface RecentDocument {
@@ -52,10 +54,29 @@ export type CollectionEntry = {
       /** The home keeps this file itself, so its versions can be corrected and it has a trash. */
       readonly delivered: boolean;
       readonly versions: SavedItem["versions"];
+      readonly projectIds?: readonly string[] | undefined;
     }
 );
 
 export type LibraryEntry = Extract<CollectionEntry, { source: "library" }>;
+
+/**
+ * The project a thread about these files belongs to: one that all of them share. `home` is their Space
+ * and `preferred` the project on screen, which wins when a file is in several.
+ */
+export function sharedProject(
+  entries: readonly CollectionEntry[],
+  home: string,
+  preferred: string,
+): string | undefined {
+  const [first = [], ...rest] = entries.map((entry) => [
+    ...(entry.spaceId === home ? [] : [entry.spaceId]),
+    ...((entry.source === "library" && entry.projectIds) || []),
+  ]);
+  const shared = first.filter((id) => rest.every((ids) => ids.includes(id)));
+  if (shared.includes(preferred)) return preferred;
+  return shared.length === 1 ? shared[0] : undefined;
+}
 
 /** The name of one version. Files that were combined can differ in name and type. */
 export const nameOf = (entry: CollectionEntry, revisionId: string) =>
@@ -156,7 +177,7 @@ export function collectEntries({
   }
   for (const item of library) {
     const inFolder = isFolderItem(item);
-    const own = item.spaceId === spaceId;
+    const own = item.spaceId === spaceId || item.projectIds?.includes(spaceId) === true;
     const projectName = projects.get(item.spaceId);
     if (
       (!own && projectName === undefined) ||
@@ -181,6 +202,7 @@ export function collectEntries({
       fromConversation: !inFolder,
       delivered: readFileRef(item.fileRef)?.delivery === "confirmed",
       versions: item.versions,
+      projectIds: item.projectIds,
     });
   }
   return entries.sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));

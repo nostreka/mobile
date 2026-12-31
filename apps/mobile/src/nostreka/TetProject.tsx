@@ -11,6 +11,10 @@ import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelect
 import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
+import { IconMenu } from "./SpaceFileRows";
+import { StartThreadField } from "./StartThreadField";
+import { openMoveProject } from "./ThreadProject";
+import { emptyPage, mergeHits, type SearchPage } from "./fileSearch";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown, TetTime } from "./TetMessage";
 import { TetDocumentText } from "./TetDocumentText";
@@ -276,25 +280,42 @@ export function TetProjectScreen({
   return <ProjectPage spaceId={spaceId} />;
 }
 
+const NO_TASKS: ProjectTasks = { inProgress: [], ready: [], closed: [], truncated: false };
+
 /** A project keeps only its own tasks and documents, and leads back to its Space. */
 function ProjectPage({ spaceId }: { spaceId: string }) {
   const gt = useGT();
   const colors = useLandscapeColors();
   const navigation = useNavigation();
-  const { findSpace, projectsOf } = useThreadSpaces();
+  const { findSpace, projectsOf, projectsVersion, spaces, archivedSpaces } = useThreadSpaces();
   const project = findSpace(spaceId);
   const holder = project?.parentId ? findSpace(project.parentId) : undefined;
+  const catalog = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().catalog);
+  // A home without Tasks gives its projects IDs of their own. One that only lost Tasks for now still answers with an error.
+  const hasTasks = !project || !!project.kataProject || spaceId.startsWith("kata-");
   const readTasks = useCallback(
-    (signal: AbortSignal) =>
-      tet.call<ProjectTasks & { open?: number }>("projectTasks", spaceId, {}, signal),
-    [spaceId],
+    async (signal: AbortSignal): Promise<ProjectTasks & { open?: number }> =>
+      hasTasks ? tet.call("projectTasks", spaceId, {}, signal) : NO_TASKS,
+    [spaceId, hasTasks],
   );
   const readDocuments = useCallback(
-    (signal: AbortSignal) => tet.call<DocumentRef[]>("projectDocuments", spaceId, {}, signal),
-    [spaceId],
+    async (signal: AbortSignal): Promise<DocumentRef[]> =>
+      hasTasks ? tet.call("projectDocuments", spaceId, {}, signal) : [],
+    [spaceId, hasTasks],
+  );
+  const linksFiles = projectsVersion === 1 && !!holder;
+  const readLinkedFiles = useCallback(
+    async (signal: AbortSignal): Promise<SearchPage> =>
+      linksFiles ? tet.call("fileSearch", spaceId, { query: "", limit: 20 }, signal) : emptyPage,
+    [spaceId, linksFiles],
   );
   const tasks = useTetRead(readTasks, true);
   const documents = useTetRead(readDocuments, true);
+  const linkedFiles = useTetRead(readLinkedFiles, true);
+  const delivered = mergeHits(
+    [],
+    linkedFiles.last?.items.filter((item) => item.collection === "delivery") ?? [],
+  );
   const name = project?.name ?? gt`Tasks and documents`;
   const data = tasks.last;
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
@@ -379,6 +400,21 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
           },
         ]
       : []),
+    ...(delivered.length
+      ? [
+          heading("linked-files", gt`Files from conversations`),
+          ...delivered.map((entry) => ({
+            key: `linked/${entry.key}`,
+            kind: "row" as const,
+            render: () => (
+              <PageRow
+                title={entry.name}
+                onPress={() => navigation.navigate("SpaceFiles", { spaceId, show: entry })}
+              />
+            ),
+          })),
+        ]
+      : []),
     {
       key: "files",
       kind: "more",
@@ -405,13 +441,41 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
       ),
     })),
   ];
+  const canMoveProject =
+    projectsVersion === 1 &&
+    !!holder &&
+    grant === "online" &&
+    [...spaces, ...archivedSpaces].some((s) => s.id !== holder.id);
   return (
-    <TetFrame title={name}>
+    <TetFrame
+      title={name}
+      action={
+        canMoveProject ? (
+          <IconMenu
+            icon="ellipsis"
+            label={gt`Project actions`}
+            items={[
+              {
+                id: "move-project",
+                title: gt`Move project…`,
+                icon: "folder",
+                onPress: () =>
+                  openMoveProject({
+                    projectId: spaceId,
+                    projectName: name,
+                    fromSpaceId: holder.id,
+                  }),
+              },
+            ]}
+          />
+        ) : null
+      }
+    >
       <PageList
         key={accessKey}
         items={items}
         header={
-          <View style={{ paddingHorizontal: 16 }}>
+          <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {holder ? (
               <Pressable
                 accessibilityRole="link"
@@ -431,10 +495,21 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
                 </Text>
               </Pressable>
             ) : null}
+            {projectsVersion === 1 && holder && !project?.archived && catalog ? (
+              <StartThreadField
+                home={catalog.homeEnvironmentId}
+                spaceId={holder.id}
+                projectId={spaceId}
+                field={spaceId}
+                statusQuestion={null}
+              />
+            ) : null}
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
               {project?.archived ? gt`Archived.` : null}
               {project?.archived ? " " : null}
-              {gt`The project where agents keep the tasks and documents of its repositories.`}
+              {projectsVersion === 1
+                ? null
+                : gt`The project where agents keep the tasks and documents of its repositories.`}
             </Text>
           </View>
         }

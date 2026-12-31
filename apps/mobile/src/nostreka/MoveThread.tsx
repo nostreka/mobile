@@ -101,7 +101,12 @@ function offerUndo(
 /** What a move opens up and closes off, one fact per line. `full` names every Space and item. */
 function reachLines(
   gt: Gt,
-  { readers, unavailable, matter }: Pick<TetMovePlan, "readers" | "unavailable" | "matter">,
+  {
+    readers,
+    unavailable,
+    matter,
+    clearsProject,
+  }: Pick<TetMovePlan, "readers" | "unavailable" | "matter" | "clearsProject">,
   matterSpace: string,
   full: boolean,
 ) {
@@ -121,6 +126,7 @@ function reachLines(
     lines.push(gt`The thread loses access to saved items: ${{ count: unavailable.length }}`);
   else if (unavailable.length)
     lines.push(gt`The thread loses access to: ${{ items: unavailable.join(", ") }}`);
+  if (clearsProject) lines.push(gt`Detaches project: ${{ project: clearsProject }}`);
   if (!lines.length) lines.push(gt`No one else gains access`);
   if (matter) {
     lines.push(gt`Tet's matter stays in ${{ space: matterSpace }}.`);

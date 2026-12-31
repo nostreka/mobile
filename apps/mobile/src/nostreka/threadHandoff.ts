@@ -125,7 +125,9 @@ export function useStartHandoff() {
     const { spaceId, block } = handoffOf(ref, reserves);
     const blocked = text(block);
     if (blocked !== null || spaceId === null) return refuse(blocked ?? "");
-    if (spaceId === "personal" && !(reserves && tet.continuesImport(ref))) return start(target);
+    const carriesProject = tet.hasProject(ref);
+    if (spaceId === "personal" && !(reserves && (tet.continuesImport(ref) || carriesProject)))
+      return start(target);
     let reservation: Awaited<ReturnType<typeof tet.reserveHandoff>>;
     try {
       reservation = await tet.reserveHandoff(spaceId, input.environmentId, {

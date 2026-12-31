@@ -58,6 +58,7 @@ import {
   nextSort,
   searchEntries,
   selectionKey,
+  sharedProject,
   setSelected,
   sortEntries,
   toggleSelected,
@@ -398,7 +399,7 @@ export function SpaceFileList({
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { projectsOf, findSpace, owningSpaceOf } = useThreadSpaces();
+  const { projectsOf, findSpace, owningSpaceOf, projectsVersion } = useThreadSpaces();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
   const childProjects = path ? [] : projectsOf(spaceId);
   const spaceName = displaySpaceName(findSpace(spaceId), gt) ?? gt`Files`;
@@ -1544,7 +1545,18 @@ export function SpaceFileList({
       "files-" + JSON.stringify([catalog.homeEnvironmentId, owner]),
     );
     setNotice(null);
-    if (!picker) updateComposerDraftSettings(draftId, { spaceId: owner });
+    if (!picker)
+      updateComposerDraftSettings(draftId, {
+        spaceId: owner,
+        spaceProjectId:
+          projectsVersion === 1
+            ? sharedProject(
+                [...selection.values()],
+                owner,
+                scope.kind === "project" ? scope.id : spaceId,
+              )
+            : undefined,
+      });
     const failed = await addFiles(
       picker ?? { spaceId: owner, draftKey: draftId, maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
       selection,

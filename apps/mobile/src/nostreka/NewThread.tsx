@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useEffect, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import { Keyboard, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import {
   KeyboardStickyView,
@@ -59,7 +59,7 @@ import { draftDestination } from "./shell";
 import { Action } from "./TetControls";
 import { startingDraftsAtom } from "./startingDrafts";
 import { startDraftThread } from "./startThread";
-import type { TetSpace } from "./tetClient";
+import { nostrekaTetClient as tet, type TetSpace } from "./tetClient";
 import { useReading, useThreadSpaces } from "./useReading";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -177,13 +177,26 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
-  const { spaces, archivedSpaces, findSpace, owningSpaceOf } = useThreadSpaces();
+  const { spaces, archivedSpaces, findSpace, owningSpaceOf, projectsOf, projectsVersion } =
+    useThreadSpaces();
   // Kept with the text, so that a restart does not turn it into a message for Personal.
   const spaceId =
     useAtomValue(composerDraftsAtom, (drafts) => drafts[draftKey]?.spaceId) ?? "personal";
+  const rawProjectId = useAtomValue(
+    composerDraftsAtom,
+    (drafts) => drafts[draftKey]?.spaceProjectId,
+  );
   const space = findSpace(owningSpaceOf(spaceId));
   // A chosen Space that is gone never turns into Personal by itself. The person picks again.
   const selectedSpaceId = space?.id ?? spaceId;
+  // A draft can outlive the home's switch for projects. Offline nobody knows, so the choice stays.
+  const withoutProjects = useSyncExternalStore(tet.subscribe, () => {
+    const { catalog } = tet.getSnapshot();
+    return !!catalog && catalog.projectsVersion !== 1;
+  });
+  const projectEntry = rawProjectId && !withoutProjects ? findSpace(rawProjectId) : undefined;
+  const selectedProjectId =
+    projectEntry && projectEntry.parentId === selectedSpaceId ? projectEntry.id : null;
   const lostSpace = !space && spaceId !== "personal";
   const spaceChoices = (of: readonly TetSpace[]) =>
     of.map((item) => ({
@@ -215,6 +228,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
           const { event } = nativeEvent;
           updateComposerDraftSettings(draftKey, {
             spaceId: event === "personal" ? undefined : event,
+            ...(event === selectedSpaceId ? {} : { spaceProjectId: undefined }),
           });
         }}
       >
@@ -225,6 +239,47 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
             style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
           >
             {labeledSpaceName(space, gt) ?? (lostSpace ? gt`Choose a Space` : gt`Personal`)}
+          </Text>
+          <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
+        </View>
+      </Menu>
+    ) : null;
+  const projects =
+    projectsVersion === 1 ? projectsOf(selectedSpaceId).filter((item) => !item.archived) : [];
+  const projectPicker =
+    projects.length || selectedProjectId ? (
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={gt`Project for this thread`}
+        actions={[
+          {
+            id: "none",
+            title: gt({ context: "projects inside a Space" })`No project`,
+            state: selectedProjectId ? ("off" as const) : ("on" as const),
+          },
+          ...projects.map((item) => ({
+            id: `project:${item.id}`,
+            title: item.name ?? item.id,
+            state: item.id === selectedProjectId ? ("on" as const) : ("off" as const),
+          })),
+        ]}
+        onPressAction={({ nativeEvent: { event } }) => {
+          if (sending || !loaded) return;
+          updateComposerDraftSettings(draftKey, {
+            spaceProjectId: event === "none" ? undefined : event.slice("project:".length),
+          });
+        }}
+      >
+        <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
+          <SymbolView name="folder" size={17} tintColor={colors.muted} />
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
+          >
+            {selectedProjectId
+              ? (projectEntry?.name ?? selectedProjectId)
+              : gt({ context: "projects inside a Space" })`No project`}
           </Text>
           <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
         </View>
@@ -279,6 +334,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         {computerPicker}
         {spacePicker}
+        {projectPicker}
         {mode ? (
           <DraftPermissions
             mode={mode}
@@ -353,6 +409,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
         draftKey,
         environmentId,
         spaceId: selectedSpaceId,
+        ...(selectedProjectId ? { projectId: selectedProjectId } : {}),
         metadata,
         model,
         mode,

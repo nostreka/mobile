@@ -32,6 +32,7 @@ import { useReading } from "./useReading";
 export function StartThreadField({
   home,
   spaceId,
+  projectId = null,
   field = spaceId,
   lostSpace = false,
   statusQuestion,
@@ -39,6 +40,7 @@ export function StartThreadField({
 }: {
   home: string;
   spaceId: string;
+  projectId?: string | null;
   /** Names the draft, when the field stays while the Space changes. */
   field?: string;
   /** The chosen Space is gone, so the person picks again before this can go out. */
@@ -88,6 +90,7 @@ export function StartThreadField({
         draftKey,
         environmentId,
         spaceId,
+        ...(projectId ? { projectId } : {}),
         metadata,
         model,
         mode,

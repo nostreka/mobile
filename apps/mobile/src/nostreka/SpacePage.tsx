@@ -38,6 +38,7 @@ import { useLandscapeColors } from "./Landscape";
 import { sendOutgoing } from "./queueAnswers";
 import type { TimelineRow } from "./shell";
 import { StartThreadField } from "./StartThreadField";
+import { openNewProject } from "./ThreadProject";
 import {
   MoreRow,
   Muted,
@@ -668,6 +669,21 @@ export function SpacePage({
   };
 
   const menu: AppBarMenuItem[] = [
+    ...(catalog?.projectsVersion === 1 &&
+    !all &&
+    !space?.parentId &&
+    !space?.archived &&
+    grant === "online"
+      ? [
+          {
+            id: "new-project",
+            title: gt({ context: "projects inside a Space" })`New project`,
+            icon: "folder.badge.plus" as const,
+            onPress: () =>
+              openNewProject(spaceId, (id) => navigation.navigate("TetProject", { spaceId: id })),
+          },
+        ]
+      : []),
     ...(hasBoard
       ? [
           {
@@ -819,7 +835,10 @@ export function SpacePage({
                     ) : (
                       <StartThreadField
                         home={catalog.homeEnvironmentId}
-                        spaceId={spaceId}
+                        spaceId={space?.parentId ?? spaceId}
+                        projectId={
+                          catalog.projectsVersion === 1 && space?.parentId ? space.id : null
+                        }
                         statusQuestion={
                           projects.length > 0 && name?.trim()
                             ? gt`How do things stand in the Space ${{ name: name.trim() }}?`
