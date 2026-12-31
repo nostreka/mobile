@@ -32,6 +32,7 @@ export interface FileHit {
   readonly versionCount?: number;
   readonly updatedAt: string;
   readonly fileRef?: unknown;
+  readonly projectIds?: readonly string[];
   readonly match: FileMatch;
 }
 
@@ -173,6 +174,7 @@ export function mergeHits(
           fileRef.itemId === itemId &&
           fileRef.revisionId === revisionId,
         currentRevisionId: fileRef?.currentRevisionId ?? prior?.revisionId ?? revisionId,
+        projectIds: hit.projectIds ?? (prior?.source === "library" ? prior.projectIds : undefined),
         versionCount: hit.versionCount ?? versions.length,
         versions: versions.some((v) => v.id === revisionId)
           ? versions

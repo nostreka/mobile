@@ -58,6 +58,7 @@ import {
   nextSort,
   searchEntries,
   selectionKey,
+  sharedProject,
   setSelected,
   sortEntries,
   toggleSelected,
@@ -1544,16 +1545,17 @@ export function SpaceFileList({
       "files-" + JSON.stringify([catalog.homeEnvironmentId, owner]),
     );
     setNotice(null);
-    // On the page of a project the thread belongs to it. Elsewhere all the files come from the same one.
-    const from =
-      spaceId !== root && root === owner
-        ? [spaceId]
-        : [...new Set([...selection.values()].map((entry) => entry.spaceId))];
     if (!picker)
       updateComposerDraftSettings(draftId, {
         spaceId: owner,
         spaceProjectId:
-          projectsVersion === 1 && from.length === 1 && from[0] !== owner ? from[0] : undefined,
+          projectsVersion === 1
+            ? sharedProject(
+                [...selection.values()],
+                owner,
+                scope.kind === "project" ? scope.id : spaceId,
+              )
+            : undefined,
       });
     const failed = await addFiles(
       picker ?? { spaceId: owner, draftKey: draftId, maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
