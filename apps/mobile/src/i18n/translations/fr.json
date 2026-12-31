@@ -12216,6 +12216,11 @@
   "7e1351b99dc87a64": "Tour",
   "5278f972c1aa05e9": "Dépôt",
   "b2931ecee431ecb1": "Vers la branche",
+  "fe4465841eb34f06": [
+    "L’outil de publication de cet ordinateur agira en tant que @",
+    ["account"],
+    "."
+  ],
   "3fc505a1e69b6572": ["Nostreka agira en tant que @", ["account"], " sur GitHub."],
   "b2ce3db4ec4c8fdf": "Vous pourrez ensuite configurer le suivi des publications, même si tout est désactivé.",
   "41038103253a2104": "Autoriser",
@@ -17420,6 +17425,9 @@
   "842eab7384d39520": "Quand la branche cible a modifié les mêmes fichiers.",
   "cd693ca2c25add0f": "Relancer les vérifications échouées",
   "4dea18e35ea9c288": "Une fois pour chaque version d’un changement.",
+  "6d89a3db16e5c7f8": "Lancer les publications selon l’horaire prévu",
+  "0c66dd171c59ce22": "Aux heures définies sur cet ordinateur. Désactivez cette option pour suspendre les nouvelles publications.",
+  "de2288eb8daa3973": [["name"], " (tous)"],
   "fd38bcf0bdea404d": "Choisir",
   "aa33d1d580a629a1": "Il n’y a aucun dépôt GitHub sur cet ordinateur.",
   "9cdef6d684681d39": "Mois",

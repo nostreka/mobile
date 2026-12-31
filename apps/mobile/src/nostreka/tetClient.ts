@@ -266,7 +266,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
 /** The actions with a switch of their own. A release is set up per grant instead. */
-export const DELIVERY_ACTIONS = ["merge", "update", "retry"] as const;
+export const DELIVERY_ACTIONS = ["merge", "update", "retry", "timetable"] as const;
 export type DeliveryAction = (typeof DELIVERY_ACTIONS)[number];
 
 /** What an earlier run showed a finished release looks like. */
@@ -303,6 +303,7 @@ export interface DeliveryExamples {
 
 export interface DeliveryGrant {
   readonly id: string;
+  /** A repository by name, or everything below a path with `/*` at the end. */
   readonly repository: string;
   readonly base: string;
   readonly host: string;
@@ -318,6 +319,7 @@ export interface DeliveryGrant {
 export interface DeliveryHost {
   readonly environmentId: string;
   readonly name: string;
+  /** What it can do through GitHub. Empty when only its own delivery tool can act. */
   readonly actions: readonly DeliveryAction[];
   /** Whether a repository may be added only to follow its releases. Older homes leave it out. */
   readonly canPublish?: boolean;
@@ -332,6 +334,9 @@ export interface DeliveryTarget {
   readonly account: string;
   readonly base?: string;
   readonly branches: readonly string[];
+  /** The computer's own delivery tool answers for this repository, with its own `actions`. Older homes leave both out. */
+  readonly tool?: boolean;
+  readonly actions?: readonly DeliveryAction[];
 }
 export interface DeliveryChange {
   readonly add?: {
@@ -349,19 +354,24 @@ export interface DeliveryChange {
 }
 
 /** Leaves out actions this version has no words for, so nobody agrees to something unnamed. */
+const knownDeliveryActions = (actions: readonly string[]) =>
+  DELIVERY_ACTIONS.filter((action) => actions.includes(action));
+
 export function decodeDelivery(raw: unknown): DeliveryState {
   const { grants, hosts } = raw as DeliveryState;
-  const known = (actions: readonly string[]) =>
-    DELIVERY_ACTIONS.filter((action) => actions.includes(action));
   return {
     grants: grants.map((grant) => ({
       ...grant,
-      actions: known(grant.actions),
-      supported: known(grant.supported),
+      actions: knownDeliveryActions(grant.actions),
+      supported: knownDeliveryActions(grant.supported),
     })),
-    hosts: hosts
-      .map((host) => ({ ...host, actions: known(host.actions) }))
-      .filter((host) => host.actions.length > 0 || host.canPublish === true),
+    // A host listed without any action has a delivery tool. One with only unknown actions has nothing to offer here.
+    hosts: hosts.flatMap((host) => {
+      const actions = knownDeliveryActions(host.actions);
+      return actions.length > 0 || host.actions.length === 0 || host.canPublish === true
+        ? [{ ...host, actions }]
+        : [];
+    }),
   };
 }
 
@@ -2499,13 +2509,19 @@ export class NostrekaTetClient {
       signal,
     );
   }
-  deliveryTarget(spaceId: string, environmentId: string, repository: string, signal?: AbortSignal) {
-    return this.call<DeliveryTarget>(
+  async deliveryTarget(
+    spaceId: string,
+    environmentId: string,
+    repository: string,
+    signal?: AbortSignal,
+  ): Promise<DeliveryTarget> {
+    const target = await this.call<DeliveryTarget>(
       "delivery",
       spaceId,
       { look: { environmentId, repository } },
       signal,
     );
+    return target.actions ? { ...target, actions: knownDeliveryActions(target.actions) } : target;
   }
 
   /** Earlier runs of a grant's repository, to pick what a finished release looks like. */
