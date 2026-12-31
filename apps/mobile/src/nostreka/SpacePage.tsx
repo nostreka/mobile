@@ -679,7 +679,8 @@ export function SpacePage({
             id: "new-project",
             title: gt({ context: "projects inside a Space" })`New project`,
             icon: "folder.badge.plus" as const,
-            onPress: () => openNewProject(spaceId),
+            onPress: () =>
+              openNewProject(spaceId, (id) => navigation.navigate("TetProject", { spaceId: id })),
           },
         ]
       : []),

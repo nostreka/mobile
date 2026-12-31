@@ -501,7 +501,9 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
             <Text style={{ color: colors.muted, lineHeight: 20 }}>
               {project?.archived ? gt`Archived.` : null}
               {project?.archived ? " " : null}
-              {gt`The project where agents keep the tasks and documents of its repositories.`}
+              {projectsVersion === 1
+                ? null
+                : gt`The project where agents keep the tasks and documents of its repositories.`}
             </Text>
           </View>
         }

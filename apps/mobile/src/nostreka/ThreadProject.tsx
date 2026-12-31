@@ -27,6 +27,7 @@ type ProjectRequest =
   | {
       readonly kind: "create";
       readonly spaceId: string;
+      readonly onCreated: (projectId: string) => void;
     }
   | {
       readonly kind: "move";
@@ -46,8 +47,8 @@ export function openThreadProject(request: {
   appAtomRegistry.set(projectRequestAtom, { kind: "assign", ...request });
 }
 
-export function openNewProject(spaceId: string) {
-  appAtomRegistry.set(projectRequestAtom, { kind: "create", spaceId });
+export function openNewProject(spaceId: string, onCreated: (projectId: string) => void) {
+  appAtomRegistry.set(projectRequestAtom, { kind: "create", spaceId, onCreated });
 }
 
 export function openMoveProject(request: {
@@ -212,6 +213,7 @@ function ThreadProjectSheet({
       }
       setBusy(false);
       onClose();
+      if (request.kind === "create") request.onCreated(created.id);
     } catch {
       setBusy(false);
       Dialog.alert(gt`Could not create project`, gt`Try again.`);
