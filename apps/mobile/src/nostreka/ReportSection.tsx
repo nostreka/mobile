@@ -383,8 +383,10 @@ export function useReportItems(
     setRepairIn(projects);
     setHanding({ scope: reports.accessKey, entry: entry.id, assessment });
   };
-  const undoOf = ({ id }: ReportEntry) => ({
-    onUndo: () => void reports.undo(id).then(onTaskAdded),
+  const undoOf = ({ id, assessment }: ReportEntry) => ({
+    onUndo: () => {
+      if (assessment?.task) void reports.undo(id, assessment.task.uid).then(onTaskAdded);
+    },
     undoing: state.undoing !== undefined,
     undoFailed: state.undoFailed === id,
   });

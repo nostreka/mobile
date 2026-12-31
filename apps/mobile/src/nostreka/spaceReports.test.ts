@@ -404,11 +404,13 @@ it("shows the task that undoes a repair, and says so when that failed", async ()
     status,
   );
   await reports.refresh();
-  await reports.undo("first");
+  await reports.undo("first", "repair-a");
   expect(reports.snapshot()).toMatchObject({ data: list, undoFailed: "first" });
+  // A refusal reads the reports again and asks for nothing else.
+  expect(asked).toEqual([undefined, { undo: "first", task: "repair-a" }, undefined]);
   fail = false;
-  await reports.undo("first");
-  expect(asked.at(-2)).toEqual({ undo: "first" });
+  await reports.undo("first", "repair-a");
+  expect(asked.at(-2)).toEqual({ undo: "first", task: "repair-a" });
   expect(reports.snapshot().data).toEqual(remaining);
   expect(reports.snapshot().undoFailed).toBeUndefined();
 });

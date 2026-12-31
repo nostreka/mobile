@@ -236,7 +236,7 @@ interface ReportState {
 
 type Request = (
   signal: AbortSignal,
-  change?: { readonly remove: string } | { readonly undo: string },
+  change?: { readonly remove: string } | { readonly undo: string; readonly task: string },
 ) => Promise<FrictionReportsResponse>;
 
 // Each access scope owns its requests and snapshot. A late reply cannot update another scope.
@@ -346,15 +346,18 @@ export function createReports(
       });
       return drain();
     },
-    /** An agent does it in a task of its own, which the answer shows with the report. */
-    async undo(id: string) {
+    /**
+     * An agent does it in a task of its own, which the next read shows with the report. `task` is the
+     * repair the person saw, so that the home refuses when another one has followed since.
+     */
+    async undo(id: string, task: string) {
       if (state.undoing) return;
       update({ ...state, undoing: id, undoFailed: undefined });
       const controller = new AbortController();
       undoing = controller;
       let failed = false;
       try {
-        await request(controller.signal, { undo: id });
+        await request(controller.signal, { undo: id, task });
       } catch {
         failed = true;
       }
