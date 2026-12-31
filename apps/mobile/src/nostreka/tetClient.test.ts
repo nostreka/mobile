@@ -225,8 +225,8 @@ it("keeps a release apart from the actions with a switch", () => {
     host: "Desk",
     account: "ada",
     ready: true,
-    actions: ["merge", "release"],
-    supported: ["merge", "release", "later"],
+    actions: ["merge", "timetable", "release"],
+    supported: ["merge", "timetable", "release", "later"],
     canPublish: true,
     publication,
   };
@@ -235,18 +235,20 @@ it("keeps a release apart from the actions with a switch", () => {
     hosts: [
       { environmentId: "desk", name: "Desk", actions: ["merge", "release"] },
       { environmentId: "watch", name: "Watch", actions: [], canPublish: true },
+      { environmentId: "tool", name: "Tool", actions: [] },
       { environmentId: "old", name: "Old", actions: ["release"] },
     ],
   });
   expect(grants[0]).toMatchObject({
-    actions: ["merge"],
-    supported: ["merge"],
+    actions: ["merge", "timetable"],
+    supported: ["merge", "timetable"],
     canPublish: true,
     publication,
   });
   expect(hosts.map((host) => [host.environmentId, host.actions])).toEqual([
     ["desk", ["merge"]],
     ["watch", []],
+    ["tool", []],
   ]);
 });
 

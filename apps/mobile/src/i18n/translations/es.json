@@ -12162,6 +12162,11 @@
   "7e1351b99dc87a64": "Turno",
   "5278f972c1aa05e9": "Repositorio",
   "b2931ecee431ecb1": "En la rama",
+  "fe4465841eb34f06": [
+    "La herramienta de publicación de este ordenador actuará como @",
+    ["account"],
+    "."
+  ],
   "3fc505a1e69b6572": ["Nostreka actuará como @", ["account"], " en GitHub."],
   "b2ce3db4ec4c8fdf": "Después puedes configurar el seguimiento de publicaciones, incluso con todo desactivado.",
   "41038103253a2104": "Permitir",
@@ -17343,6 +17348,9 @@
   "842eab7384d39520": "Cuando la rama de destino ha cambiado los mismos archivos.",
   "cd693ca2c25add0f": "Reintentar comprobaciones fallidas",
   "4dea18e35ea9c288": "Una vez por cada versión de un cambio.",
+  "6d89a3db16e5c7f8": "Iniciar publicaciones según el horario",
+  "0c66dd171c59ce22": "A las horas definidas en ese ordenador. Desactívalo para pausar las publicaciones nuevas.",
+  "de2288eb8daa3973": [["name"], " (todos)"],
   "fd38bcf0bdea404d": "Elegir",
   "aa33d1d580a629a1": "No hay ningún repositorio de GitHub en este ordenador.",
   "9cdef6d684681d39": "Mes",

@@ -5,6 +5,7 @@ import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
 import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui/menuActionItems";
+import type { MessageResolver } from "../i18n/messages";
 import { useLandscapeColors } from "./Landscape";
 import {
   DELIVERY_ACTIONS,
@@ -24,9 +25,16 @@ const ACTIONS = {
   merge: [msg("Merge reviewed changes"), msg("After a good review and passing checks.")],
   update: [msg("Update the branch"), msg("When the base branch has changed the same files.")],
   retry: [msg("Retry failed checks"), msg("Once for each version of a change.")],
+  timetable: [
+    msg("Start releases on schedule"),
+    msg("At the hours set on that computer. Turn it off to pause new releases."),
+  ],
 } as const;
 
-const nameOf = (repository: string) => repository.replace(/^github\.com\//, "");
+function nameOf(repository: string, resolve: MessageResolver) {
+  const name = repository.replace(/\/\*$/, "").replace(/^github\.com\//, "");
+  return repository.endsWith("/*") ? resolve(msg`${{ name }} (all)`) : name;
+}
 
 function ActionToggle({
   action,
@@ -105,6 +113,7 @@ function NewGrant({
   onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const [environmentId, setEnvironmentId] = useState(hosts[0]?.environmentId ?? "");
   const [picked, setPicked] = useState<string>();
@@ -129,8 +138,10 @@ function NewGrant({
   const target = found.data;
   const base = branch ?? target?.base;
   const host = hosts.find((row) => row.environmentId === environmentId);
-  const supported = host?.actions ?? [];
-  const canPublish = host?.canPublish === true;
+  // The computer's own tool can do more than its GitHub account, and follows releases by itself.
+  const tool = target?.tool === true;
+  const supported = (tool ? target.actions : host?.actions) ?? [];
+  const canPublish = !tool && host?.canPublish === true;
   const actions = wanted.filter((action) => supported.includes(action));
   const add = async () => {
     if (!target || !base) return;
@@ -173,7 +184,7 @@ function NewGrant({
           <Pick
             label={gt`Repository`}
             value={repository}
-            options={repositories.map((name) => [name, nameOf(name)] as const)}
+            options={repositories.map((name) => [name, nameOf(name, m)] as const)}
             onPick={(name) => {
               setPicked(name);
               setBranch(undefined);
@@ -191,7 +202,9 @@ function NewGrant({
             onPick={setBranch}
           />
           <Text style={{ color: colors.muted, lineHeight: 20 }}>
-            {gt`Nostreka will act as @${{ account: target.account }} on GitHub.`}
+            {tool
+              ? gt`The delivery tool on this computer will act as @${{ account: target.account }}.`
+              : gt`Nostreka will act as @${{ account: target.account }} on GitHub.`}
           </Text>
           {supported.map((action) => (
             <ActionToggle
@@ -423,12 +436,13 @@ function Publication({
   send: (change: DeliveryChange) => Promise<boolean>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const [editing, setEditing] = useState(false);
   const { publication } = grant;
   const supported = grant.canPublish === true;
   if (!supported && !publication && !editing) return null;
-  const name = nameOf(grant.repository);
+  const name = nameOf(grant.repository, m);
   const inputs = Object.entries(publication?.inputs ?? {});
   return (
     <View style={{ gap: 6 }}>
@@ -498,6 +512,7 @@ function Publication({
 /** The repositories where Nostreka may act on pull requests, and what exactly it may do in each. */
 export function DeliveryGrants({ spaceId }: { spaceId: string }) {
   const gt = useGT();
+  const m = useMessages();
   const colors = useLandscapeColors();
   const { data, reload } = useTetRead(
     useCallback((signal: AbortSignal) => tet.delivery(spaceId, {}, signal), [spaceId]),
@@ -549,7 +564,7 @@ export function DeliveryGrants({ spaceId }: { spaceId: string }) {
       {state.grants.map((grant) => (
         <View key={grant.id} style={{ gap: 6 }}>
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: "600" }}>
-            {nameOf(grant.repository)}
+            {nameOf(grant.repository, m)}
           </Text>
           <Text style={{ color: colors.muted }}>
             {`${grant.base} · ${grant.host} · @${grant.account}`}
@@ -584,7 +599,7 @@ export function DeliveryGrants({ spaceId }: { spaceId: string }) {
           <View style={{ alignItems: "flex-start", marginLeft: -8 }}>
             <Action
               label={gt`Remove`}
-              accessibilityLabel={gt`Remove ${{ name: nameOf(grant.repository) }}`}
+              accessibilityLabel={gt`Remove ${{ name: nameOf(grant.repository, m) }}`}
               disabled={pending !== undefined}
               onPress={() => void send({ remove: grant.id })}
             />

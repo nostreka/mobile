@@ -12147,6 +12147,11 @@
   "7e1351b99dc87a64": "Turno",
   "5278f972c1aa05e9": "Repositório",
   "b2931ecee431ecb1": "Para a branch",
+  "fe4465841eb34f06": [
+    "A ferramenta de lançamento deste computador vai agir como @",
+    ["account"],
+    "."
+  ],
   "3fc505a1e69b6572": ["A Nostreka vai agir como @", ["account"], " no GitHub."],
   "b2ce3db4ec4c8fdf": "Depois você pode configurar o acompanhamento de lançamentos, mesmo com tudo desativado.",
   "41038103253a2104": "Permitir",
@@ -17317,6 +17322,9 @@
   "842eab7384d39520": "Quando a branch de destino mudou os mesmos arquivos.",
   "cd693ca2c25add0f": "Repetir verificações que falharam",
   "4dea18e35ea9c288": "Uma vez para cada versão de uma mudança.",
+  "6d89a3db16e5c7f8": "Iniciar lançamentos conforme a programação",
+  "0c66dd171c59ce22": "Nos horários definidos nesse computador. Desative para pausar novos lançamentos.",
+  "de2288eb8daa3973": [["name"], " (todos)"],
   "fd38bcf0bdea404d": "Escolher",
   "aa33d1d580a629a1": "Não há repositório do GitHub neste computador.",
   "9cdef6d684681d39": "Mês",
