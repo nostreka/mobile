@@ -426,7 +426,11 @@ export function FileOutcomes<Left extends LeftFile>({
           />
         ) : null}
         {onUndo ? (
-          <Action label={gt`Undo the rest`} disabled={leaving} onPress={() => leaveFor(onUndo)} />
+          <Action
+            label={gt`Undo the moved ones`}
+            disabled={leaving}
+            onPress={() => leaveFor(onUndo)}
+          />
         ) : null}
       </View>
       <View>

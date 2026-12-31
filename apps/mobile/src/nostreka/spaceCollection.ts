@@ -304,8 +304,10 @@ export function setSelected(
 }
 
 /** Those of the selected files that lie in this Space's own folder. No others can move. */
-export const movableFiles = (selection: FileSelection): readonly SpaceFile[] =>
-  [...selection.values()].flatMap((entry) => (entry.source === "folder" ? [entry.file] : []));
+export const movableFiles = (selection: FileSelection, spaceId: string): readonly SpaceFile[] =>
+  [...selection.values()].flatMap((entry) =>
+    entry.source === "folder" && entry.spaceId === spaceId ? [entry.file] : [],
+  );
 
 export function chosenFile(entry: CollectionEntry, space: string, canReuse = true): SelectedFile {
   const path = entryPath(entry);

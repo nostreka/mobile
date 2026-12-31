@@ -52,7 +52,6 @@ import { pickSaveFolder, saveIntoFolder } from "./saveToFolder";
 import {
   collectEntries,
   collectionRows,
-  entryPath,
   folderEntry,
   matches,
   movableFiles,
@@ -1351,7 +1350,7 @@ export function SpaceFileList({
     !path && data !== undefined && data.nested === undefined && shownFolders.length > 0;
   const complete =
     data !== undefined && (path !== "" || (known.loaded && !partial && !withoutSubfolders));
-  const movable = selection && writable ? movableFiles(selection) : [];
+  const movable = selection && writable ? movableFiles(selection, spaceId) : [];
   const unselected = selection
     ? shownFiles.filter((entry) => !selection.has(selectionKey(entry)))
     : [];
@@ -2087,9 +2086,11 @@ export function SpaceFileList({
             const { done, left } = sheet.outcome;
             void saveAll(
               again.map((row) =>
-                refreshed(row, entryPath(row.entry) ?? "", (file) =>
-                  row.entry.source === "folder" ? { entry: folderEntry(spaceId, file) } : {},
-                ),
+                row.entry.source === "folder" && row.entry.spaceId === spaceId
+                  ? refreshed(row, row.entry.file.path, (file) => ({
+                      entry: folderEntry(spaceId, file),
+                    }))
+                  : row,
               ),
               sheet.folder,
               { done, left: left.filter((row) => !again.includes(row)) },
