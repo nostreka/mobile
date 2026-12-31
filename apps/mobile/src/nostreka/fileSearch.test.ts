@@ -145,7 +145,7 @@ it("reads the exact message on its computer, confirms only its deliveries and dr
       decodeMessage({
         thread: { id: threadId, deletedAt: null },
         messageId,
-        targetIndex: 0,
+        targetIndex: 4,
         messages: [
           {
             messageId,
