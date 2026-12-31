@@ -1,3 +1,4 @@
+import { RetryThreadFile } from "../../nostreka/RetryFileDelivery";
 import { useReconnect } from "../../nostreka/useReconnect";
 import { use } from "react";
 import { ConversationContext, TRAVEL } from "../../nostreka/conversationContext";
@@ -241,13 +242,20 @@ import { useOpenTaskLink, useTaskLinkStages } from "../../nostreka/useMessageTas
 import { taskUid } from "../../nostreka/messageTaskLinks";
 import { FileCard } from "../../nostreka/FileCard";
 import { useLiveFileLabel } from "../../nostreka/FileDetails";
-import { fileNoticeLabel, fileState, type FileNotice } from "../../nostreka/fileState";
+import {
+  retryOperation,
+  fileNoticeLabel,
+  fileState,
+  type FileNotice,
+} from "../../nostreka/fileState";
 import { isFileGone, useMissingFiles } from "../../nostreka/missingFiles";
 import {
   isThreadFileMissing,
   readsFromLibrary,
   useOpensFromLibrary,
 } from "../../nostreka/savedFile";
+import { visibleSelection } from "../../nostreka/selectedFiles";
+import { ShowInFiles } from "../../nostreka/ShowInFiles";
 import { SaveToSpace } from "../../nostreka/SaveToSpace";
 import { ThreadFilesContext, threadFiles, threadFilesAtom } from "../../nostreka/threadFiles";
 import { threadFileParams } from "../files/threadFileParams";
@@ -1366,38 +1374,56 @@ function UserMessageVideo(props: {
 
 /** A message's files as its bubble shows them; a guest's waiting message uses it too. */
 function MessageAttachmentList(props: {
+  readonly threadId: ThreadId;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly environmentId: EnvironmentId;
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly onPlaybackStart: () => void;
 }) {
   const files = useContext(ThreadFilesContext);
-  return props.attachments.map((attachment) =>
-    isImageAttachment(attachment) ? (
+  return props.attachments.map((attachment) => {
+    const operationId = retryOperation(attachment);
+    return (
       <Fragment key={attachment.id}>
-        <MessageAttachmentImage
-          environmentId={props.environmentId}
-          attachmentId={attachment.id}
-          name={attachment.name}
-          mimeType={attachment.mimeType}
+        {isImageAttachment(attachment) ? (
+          <>
+            <MessageAttachmentImage
+              environmentId={props.environmentId}
+              attachmentId={attachment.id}
+              name={attachment.name}
+              mimeType={attachment.mimeType}
+              fileRef={attachment.fileRef}
+              className="mt-1.5 aspect-[1.3] w-full rounded-[18px] bg-subtle-strong"
+              onPressPreview={props.onPressPreview}
+            />
+            <FileNoticeText notice={files.state(attachment).notice} />
+          </>
+        ) : isFileAttachment(attachment) ? (
+          <MessageAttachmentFile
+            environmentId={props.environmentId}
+            attachment={attachment}
+            onPressPreview={props.onPressPreview}
+            onPlaybackStart={props.onPlaybackStart}
+          />
+        ) : (
+          <MessageAttachmentUnknown name={attachment.name} />
+        )}
+        <ShowInFiles
           fileRef={attachment.fileRef}
-          className="mt-1.5 aspect-[1.3] w-full rounded-[18px] bg-subtle-strong"
-          onPressPreview={props.onPressPreview}
+          name={attachment.name}
+          thread={{ environmentId: props.environmentId, threadId: props.threadId }}
         />
-        <FileNoticeText notice={files.state(attachment).notice} />
+        {operationId ? (
+          <RetryThreadFile
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            operationId={operationId}
+            name={attachment.name}
+          />
+        ) : null}
       </Fragment>
-    ) : isFileAttachment(attachment) ? (
-      <MessageAttachmentFile
-        key={attachment.id}
-        environmentId={props.environmentId}
-        attachment={attachment}
-        onPressPreview={props.onPressPreview}
-        onPlaybackStart={props.onPlaybackStart}
-      />
-    ) : (
-      <MessageAttachmentUnknown key={attachment.id} name={attachment.name} />
-    ),
-  );
+    );
+  });
 }
 
 /** What a thumbnail or a player cannot say about its file. */
@@ -2234,6 +2260,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         </MarkdownImageAvailableWidthContext>
       ) : null}
       <MessageAttachmentList
+        threadId={props.threadId}
         attachments={attachments}
         environmentId={props.environmentId}
         onPressPreview={props.onPressPreview}
@@ -2386,6 +2413,7 @@ function renderFeedEntry(
         bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
         renderAttachments={(attachments) => (
           <MessageAttachmentList
+            threadId={props.threadId}
             attachments={attachments}
             environmentId={props.environmentId}
             onPressPreview={props.onPressPreview}
@@ -2536,6 +2564,7 @@ function renderFeedEntry(
     return (
       <View className="mb-1 px-1">
         <MessageAttachmentList
+          threadId={props.threadId}
           attachments={[entry.attachment]}
           environmentId={props.environmentId}
           onPressPreview={props.onPressPreview}
@@ -2979,6 +3008,14 @@ function renderFeedEntry(
               })}
             </View>
           ) : null}
+          {attachments.map((file) => (
+            <ShowInFiles
+              key={file.id}
+              name={file.name}
+              fileRef={file.fileRef}
+              thread={{ environmentId: props.environmentId, threadId: props.threadId }}
+            />
+          ))}
           {peer ? (
             <View style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}>
               <PeerMessageCard
@@ -3038,6 +3075,31 @@ function renderFeedEntry(
               </View>
             </View>
           ) : null}
+          {attachments.map((file) => {
+            const operationId = retryOperation(file);
+            const notice =
+              isMediaAttachment(file) || inlineAttachmentIds.has(file.id)
+                ? fileState(file).notice
+                : null;
+            if (!operationId && !notice) return null;
+            return (
+              <View key={file.id}>
+                {notice ? (
+                  <Text className="text-xs text-foreground-muted">
+                    {file.name} · {fileNoticeLabel(notice, m)}
+                  </Text>
+                ) : null}
+                {operationId ? (
+                  <RetryThreadFile
+                    environmentId={props.environmentId}
+                    threadId={props.threadId}
+                    operationId={operationId}
+                    name={file.name}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
           <View className="mt-1 flex-row items-center gap-1 pr-0.5">
             {intentBadge ? (
               <View
@@ -3262,7 +3324,8 @@ function UserMessageContent(props: UserMessageContentProps) {
       ? reviewCommentChipLabel(label, record.rangeLabel, messages)
       : label;
   };
-  const body = splitUserMessageFileQuotes(liveText, props.context?.records);
+  const files = visibleSelection(liveText, props.context?.records);
+  const body = splitUserMessageFileQuotes(files.text, props.context?.records);
   const text = replaceComposerContextReferences(body.text, (ref) => {
     const available = props.context?.records.some((record) => record.contextId === ref.contextId);
     const label = available
@@ -3360,6 +3423,11 @@ function UserMessageContent(props: UserMessageContentProps) {
             ),
         }}
       />
+      {files.names.length ? (
+        <Text selectable className="mt-1 text-sm font-t3-medium text-user-bubble-foreground">
+          {files.names.join("\n")}
+        </Text>
+      ) : null}
       {body.quotes.map(({ record, start }, index) => {
         const label = displayLabel(record.label, record.contextId);
         return (
@@ -3805,8 +3873,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const publishFiles = useAtomSet(
     threadFilesAtom(scopedThreadKey(props.environmentId, props.threadId)),
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the reader opens as a route over this feed, outside its context
-  useEffect(() => publishFiles(files), [files, publishFiles]);
+  const partial = !!(props.historyControls?.hasMoreHistory || props.historyControls?.gaps.length);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The reader and the file picker open over this feed.
+  useEffect(() => publishFiles({ ...files, partial }), [files, partial, publishFiles]);
   const computer = useSavedEnvironmentLabels().get(props.environmentId) ?? null;
   const liveFileLabel = useLiveFileLabel(computer);
   const [toast, setToast] = useState<{ message: string; until: number } | null>(null);

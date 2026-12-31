@@ -83,6 +83,20 @@ it("refuses to download a folder that took a file's place instead of sharing an 
   expect(newer.downloadChunk).not.toHaveBeenCalled();
 });
 
+it("opens a cloud-only file whose first read changes its revision, but no file that changes later", async () => {
+  const write = vi.fn();
+  const files: SpaceFiles = {
+    ...makeFiles(() => ({ kind: "file", size: 1, revisionId: "cloud", dataless: true })),
+    downloadChunk: async () => ({ bytes: new Uint8Array(1), etag: '"fetched"' }),
+  };
+  const open = (expected: string) =>
+    downloadSpaceFile(files, "a", write, new AbortController().signal, () => {}, expected);
+  await open("cloud");
+  expect(write).toHaveBeenCalledTimes(1);
+  await expect(open("older")).rejects.toMatchObject({ status: 409 });
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
 it("reports a file as saved when the cancel or a lost answer came during its commit", async () => {
   const controller = new AbortController();
   const actions: string[] = [];

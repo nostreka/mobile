@@ -219,6 +219,7 @@ vi.mock("../../state/threads", () => ({
   },
 }));
 
+import { deleteRequestAtom } from "../../nostreka/deleteThread";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { composerDraftsAtom } from "../../state/use-composer-drafts";
 import { dismissThreadUndoNotice, readThreadUndoNotice } from "./thread-undo-notice";
@@ -293,21 +294,20 @@ describe("thread list operation permissions", () => {
     const draft = { text: "unsent", attachments: [] };
     appAtomRegistry.set(composerDraftsAtom, { "primary:thread": draft, "primary:other": draft });
     useThreadListActions().confirmDeleteThread(makeThread());
-    const confirm = state.dialogs[0]?.onConfirm;
-    expect(confirm).toBeTypeOf("function");
+    const { remove } = appAtomRegistry.get(deleteRequestAtom)!;
     state.scopes.get(primaryEnvironmentId)!.clear();
 
-    await confirm!();
+    expect(await remove(false)).toBe(false);
 
     expect(state.requests).toEqual([]);
     expect(Object.keys(appAtomRegistry.get(composerDraftsAtom))).toContain("primary:thread");
 
     state.scopes.get(primaryEnvironmentId)!.add(AuthOrchestrationOperateScope);
-    const deleted = new Promise<void>((resolve) => (state.onArchivedRefresh = resolve));
-    confirm!();
-    await deleted;
+    expect(await remove(false)).toBe(true);
 
-    expect(state.requests).toEqual([expect.objectContaining({ action: "delete" })]);
+    expect(state.requests).toEqual([
+      expect.objectContaining({ action: "delete", input: { threadId: "thread" } }),
+    ]);
     expect(Object.keys(appAtomRegistry.get(composerDraftsAtom))).toEqual(["primary:other"]);
   });
 });

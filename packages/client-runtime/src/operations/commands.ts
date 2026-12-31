@@ -120,6 +120,8 @@ export interface ThreadCommandInput extends CommandMetadata {
 export interface DeleteThreadInput extends ThreadCommandInput {
   /** The server deletes only a thread with no runs and no messages. */
   readonly onlyIfUnused?: boolean;
+  /** Only when the person chose it. Otherwise the thread's files stay in the home's library. */
+  readonly deleteFiles?: boolean;
 }
 export type ArchiveThreadInput = ThreadCommandInput;
 export type UnarchiveThreadInput = ThreadCommandInput;
@@ -623,6 +625,7 @@ export const deleteThread = Effect.fn("EnvironmentCommands.deleteThread")(functi
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     ...(input.onlyIfUnused === undefined ? {} : { onlyIfUnused: input.onlyIfUnused }),
+    ...(input.deleteFiles === undefined ? {} : { deleteFiles: input.deleteFiles }),
   });
 });
 

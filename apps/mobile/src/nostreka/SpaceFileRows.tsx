@@ -1,6 +1,8 @@
+import { Atom } from "effect/reactivity";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { Image } from "expo-image";
 import { part, plural, useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
@@ -11,12 +13,18 @@ import { displaySpaceName } from "../i18n/spaceName";
 import { useHardwareBack } from "../lib/backHandler";
 import { Dock } from "./Dock";
 import { fileVersionLabel } from "./fileState";
+import { useFileThumbnail } from "./fileThumbnails";
 import { useLandscapeColors } from "./Landscape";
+import { useOpenPassage } from "./TetHistory";
 import type { CollectionEntry, FileSelection } from "./spaceCollection";
 import type { SpaceFolder } from "./spaceFiles";
 import { useFileDetails } from "./SpaceFileSheets";
-import { Action, DockIcon } from "./TetControls";
+import { Action, DockIcon, targetSize } from "./TetControls";
 import { useThreadSpaces } from "./useReading";
+
+export const fileSelectionAtom = Atom.family((id: string) =>
+  Atom.make<FileSelection | null>(null).pipe(Atom.withLabel(`file-selection:${id}`)),
+);
 
 export function IconMenu({
   label,
@@ -24,7 +32,7 @@ export function IconMenu({
   items,
 }: {
   label: string;
-  icon: "plus" | "ellipsis";
+  icon: "plus" | "ellipsis" | "slider.horizontal.3";
   items: ReadonlyArray<AppBarMenuItem>;
 }) {
   const colors = useLandscapeColors();
@@ -36,7 +44,14 @@ export function IconMenu({
       actions={menuActionsFromAppBarItems(items)}
       onPressAction={({ nativeEvent }) => findAppBarMenuItem(items, nativeEvent.event)?.onPress()}
     >
-      <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+      <View
+        style={{
+          width: targetSize,
+          height: targetSize,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <SymbolView name={icon} size={18} tintColor={colors.text} />
       </View>
     </Menu>
@@ -49,9 +64,10 @@ export function usePlaceLabel() {
   const { findSpace } = useThreadSpaces();
   /** The folders of `within` need no name of their Space. */
   return (entry: CollectionEntry, within?: string) => {
-    if (entry.source === "library" && entry.fromConversation) return gt`From a conversation`;
+    if (entry.source === "library" && entry.fromConversation && within === entry.spaceId)
+      return gt`From a conversation`;
     if (entry.folder && entry.spaceId === within) return entry.folder;
-    const name = displaySpaceName(findSpace(entry.spaceId), gt) ?? gt`Files`;
+    const name = displaySpaceName(findSpace(entry.spaceId), gt) ?? entry.spaceName ?? gt`Files`;
     return entry.folder ? `${name} / ${entry.folder}` : name;
   };
 }
@@ -100,31 +116,46 @@ export function FileRowFrame({
   );
 }
 
-/** One file. `place` is off where every row has the same one, and the size takes its room. */
-export function FileRow({
-  entry,
-  within,
-  showPlace,
-  picked,
-  items,
-  onOpen,
-  onToggle,
-}: {
+interface FileItemProps {
   entry: CollectionEntry;
   within: string;
+  /** Off where every file has the same place, and the size takes its room. */
   showPlace: boolean;
   /** Undefined while no files are being selected. */
   picked: boolean | undefined;
-  items: readonly AppBarMenuItem[];
   onOpen: () => void;
   onToggle: () => void;
-}) {
+}
+
+/** What a file says beside its name. */
+function useFileText({ entry, within, showPlace }: FileItemProps) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const colors = useLandscapeColors();
   const fileDetails = useFileDetails();
   const placeLabel = usePlaceLabel();
-  const versions = entry.source === "library" && entry.versions.length > 1 ? entry.versions : [];
+  const match = entry.match;
+  const reason =
+    match?.kind === "previousName"
+      ? gt`Earlier name · ${{ name: match.text }}`
+      : match?.kind === "message"
+        ? gt`Message · ${{ excerpt: match.text }}`
+        : match?.kind === "statement"
+          ? gt`Description · ${{ excerpt: match.text }}`
+          : match?.kind === "content"
+            ? match.page
+              ? gt`Page ${{ page: match.page }} · ${{ excerpt: match.text }}`
+              : match.section
+                ? gt`Section ${{ section: match.section }} · ${{ excerpt: match.text }}`
+                : match.text
+            : match?.kind === "path"
+              ? match.text
+              : null;
+  const previous = !!entry.currentRevisionId && entry.currentRevisionId !== entry.revisionId;
+  const versions =
+    entry.source === "library" &&
+    (previous || entry.versions.length > 1 || (entry.versionCount ?? 0) > 1)
+      ? entry.versions
+      : [];
   const number = versions.find(({ id }) => id === entry.revisionId)?.version;
   const details = [
     ...(showPlace || entry.source !== "folder"
@@ -133,83 +164,236 @@ export function FileRow({
           new Date(entry.at).toLocaleDateString(locale, { dateStyle: "medium" }),
         ]
       : [fileDetails(entry.file)]),
+    ...(previous && number === undefined ? [gt`Earlier version`] : []),
     ...(number !== undefined
       ? [fileVersionLabel(number)]
-      : versions.length
+      : versions.length > 1
         ? [gt`Versions: ${{ count: versions.length }}`]
         : []),
   ].join(" · ");
+  return { details, reason, label: [entry.name, details, reason].filter(Boolean).join(", ") };
+}
+
+/** Offers what a touch and hold does to people who cannot do it. */
+function useFilePress({ picked, onOpen, onToggle }: FileItemProps, holdOpens = false) {
+  const gt = useGT();
   const selecting = picked !== undefined;
+  const actions = [
+    ...(selecting
+      ? []
+      : [{ name: "select", label: gt({ context: "verb, selects a file" })`Select` }]),
+    ...(selecting && holdOpens
+      ? [{ name: "open", label: gt({ context: "verb, opens a file" })`Open` }]
+      : []),
+  ];
+  return {
+    accessibilityRole: selecting ? ("checkbox" as const) : ("button" as const),
+    accessibilityState: selecting ? { checked: picked } : undefined,
+    accessibilityActions: actions,
+    onAccessibilityAction: ({ nativeEvent }: { nativeEvent: { actionName: string } }) =>
+      nativeEvent.actionName === "open" ? onOpen() : onToggle(),
+    onPress: selecting ? onToggle : onOpen,
+    onLongPress: selecting && holdOpens ? onOpen : onToggle,
+  };
+}
+
+function ShortDate({ at }: { at: number }) {
+  const locale = useFormattingLocale();
+  const colors = useLandscapeColors();
   return (
-    <FileRowFrame picked={picked}>
-      <Pressable
-        accessibilityRole={selecting ? "checkbox" : "button"}
-        accessibilityState={selecting ? { checked: picked } : undefined}
-        accessibilityLabel={`${entry.name}, ${details}`}
-        accessibilityActions={
-          selecting
-            ? undefined
-            : [{ name: "select", label: gt({ context: "verb, selects a file" })`Select` }]
-        }
-        onAccessibilityAction={onToggle}
-        onPress={selecting ? onToggle : onOpen}
-        onLongPress={onToggle}
-        style={{
-          flex: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
-          minHeight: 56,
-          paddingVertical: 8,
-        }}
-      >
-        <SymbolView
-          name={picked ? "checkmark.circle.fill" : selecting ? "circle" : fileIcon(entry)}
-          size={22}
-          tintColor={picked ? colors.accent : colors.muted}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={2} style={{ color: colors.text, fontSize: 16 }}>
-            {entry.name}
-          </Text>
-          <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>
-            {details}
-          </Text>
-        </View>
-      </Pressable>
-      {items.length ? (
-        <IconMenu
-          icon="ellipsis"
-          label={gt`Actions for ${{ name: entry.name }}`}
-          items={
-            selecting
-              ? [
-                  {
-                    id: "open",
-                    title: gt({ context: "verb, opens a file" })`Open`,
-                    icon: "eye",
-                    onPress: onOpen,
-                  },
-                ]
-              : items
-          }
-        />
-      ) : null}
-    </FileRowFrame>
+    <Text style={{ color: colors.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>
+      {new Date(at).toLocaleDateString(locale, { dateStyle: "short" })}
+    </Text>
   );
 }
 
-/** A run of images from one place and day, which opens where it stands. */
+/** One file. A compact row has one line, with the date at its end. */
+export function FileRow({
+  items,
+  compact = false,
+  ...props
+}: FileItemProps & { items: readonly AppBarMenuItem[]; compact?: boolean }) {
+  const { entry, picked, onOpen, onToggle } = props;
+  const gt = useGT();
+  const colors = useLandscapeColors();
+  const openPassage = useOpenPassage(true);
+  const { details, reason, label } = useFileText(props);
+  const press = useFilePress(props);
+  const ref = entry.match?.kind === "message" && !compact ? entry.match.ref : undefined;
+  const selecting = picked !== undefined;
+  return (
+    <View>
+      <FileRowFrame picked={picked}>
+        <Pressable
+          {...press}
+          accessibilityLabel={label}
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            minHeight: compact ? targetSize : 56,
+            paddingVertical: compact ? 4 : 8,
+          }}
+        >
+          <SymbolView
+            name={picked ? "checkmark.circle.fill" : selecting ? "circle" : fileIcon(entry)}
+            size={22}
+            tintColor={picked ? colors.accent : colors.muted}
+          />
+          {compact ? (
+            <>
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="middle"
+                style={{ flex: 1, color: colors.text, fontSize: 15 }}
+              >
+                {entry.name}
+              </Text>
+              <ShortDate at={entry.at} />
+            </>
+          ) : (
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: colors.text, fontSize: 16 }}>{entry.name}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>{details}</Text>
+              {reason ? <Text style={{ color: colors.text, fontSize: 14 }}>{reason}</Text> : null}
+            </View>
+          )}
+        </Pressable>
+        {items.length ? (
+          <IconMenu
+            icon="ellipsis"
+            label={gt`Actions for ${{ name: entry.name }}`}
+            items={
+              selecting
+                ? [
+                    {
+                      id: "open",
+                      title: gt({ context: "verb, opens a file" })`Open`,
+                      icon: "eye",
+                      onPress: onOpen,
+                    },
+                  ]
+                : [
+                    {
+                      id: "select",
+                      title: gt({ context: "verb, selects a file" })`Select`,
+                      icon: "checkmark.circle",
+                      onPress: onToggle,
+                    },
+                    ...items,
+                  ]
+            }
+          />
+        ) : null}
+      </FileRowFrame>
+      {ref ? (
+        <View style={{ alignItems: "flex-start", paddingLeft: 42 }}>
+          <Action
+            label={gt`Go to message`}
+            onPress={() => openPassage(ref, false, entry.spaceId)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A file as its picture, with the name under it. While selecting, a touch and hold opens it. */
+export function FileTile({ size, ...props }: FileItemProps & { size: number }) {
+  const { entry, picked } = props;
+  const colors = useLandscapeColors();
+  const { label } = useFileText(props);
+  const press = useFilePress(props, true);
+  const picture = useFileThumbnail(entry);
+  const [broken, setBroken] = useState<string | null>(null);
+  const shown = picture !== null && picture !== broken ? picture : null;
+  return (
+    <Pressable {...press} accessibilityLabel={label} style={{ width: size, gap: 4 }}>
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: 12,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.surface,
+        }}
+      >
+        {shown === null ? (
+          <SymbolView name={fileIcon(entry)} size={30} tintColor={colors.muted} />
+        ) : (
+          <Image
+            source={shown}
+            contentFit="cover"
+            cachePolicy="memory"
+            onError={() => setBroken(shown)}
+            style={{ width: size, height: size }}
+          />
+        )}
+        {picked ? (
+          <View
+            style={{
+              position: "absolute",
+              inset: 0,
+              borderRadius: 12,
+              borderWidth: 3,
+              borderColor: colors.accent,
+            }}
+          />
+        ) : null}
+        {picked === undefined ? null : (
+          <View
+            style={{
+              position: "absolute",
+              top: 6,
+              right: 6,
+              borderRadius: 13,
+              padding: 1,
+              backgroundColor: colors.paper,
+            }}
+          >
+            <SymbolView
+              name={picked ? "checkmark.circle.fill" : "circle"}
+              size={22}
+              tintColor={picked ? colors.accent : colors.muted}
+            />
+          </View>
+        )}
+      </View>
+      <Text
+        numberOfLines={2}
+        ellipsizeMode="middle"
+        style={{ color: colors.text, fontSize: 13, textAlign: "center" }}
+      >
+        {entry.name}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A run of images from one place and day, which opens where it stands. While selecting, the row
+ * picks all of them and its arrow opens it.
+ */
 export function SeriesRow({
   entries: [first, ...rest],
   within,
   expanded,
-  onPress,
+  picked,
+  compact,
+  onExpand,
+  onToggle,
 }: {
   entries: readonly [CollectionEntry, ...CollectionEntry[]];
   within: string;
   expanded: boolean;
-  onPress: () => void;
+  /** Undefined while no files are being selected. */
+  picked: boolean | "mixed" | undefined;
+  compact: boolean;
+  onExpand: () => void;
+  onToggle: () => void;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -217,36 +401,80 @@ export function SeriesRow({
   const placeLabel = usePlaceLabel();
   const title = gt`Photos · ${{ count: rest.length + 1 }}`;
   const details = `${placeLabel(first, within)} · ${new Date(first.at).toLocaleDateString(locale, { dateStyle: "medium" })}`;
+  const selecting = picked !== undefined;
+  const arrow = (
+    <SymbolView
+      name={expanded ? "chevron.up" : "chevron.down"}
+      size={14}
+      tintColor={colors.muted}
+    />
+  );
   return (
-    <FileRowFrame>
+    <FileRowFrame picked={picked === true}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        accessibilityRole={selecting ? "checkbox" : "button"}
+        accessibilityState={selecting ? { checked: picked } : { expanded }}
         accessibilityLabel={`${title}, ${details}`}
-        onPress={onPress}
+        accessibilityActions={
+          selecting
+            ? []
+            : [{ name: "select", label: gt({ context: "verb, selects a file" })`Select` }]
+        }
+        onAccessibilityAction={onToggle}
+        onPress={selecting ? onToggle : onExpand}
+        onLongPress={onToggle}
         style={{
           flex: 1,
           flexDirection: "row",
           alignItems: "center",
           gap: 12,
-          minHeight: 56,
-          paddingVertical: 8,
-          paddingRight: 14,
+          minHeight: compact ? targetSize : 56,
+          paddingVertical: compact ? 4 : 8,
+          paddingRight: selecting ? 0 : 14,
         }}
       >
-        <SymbolView name="square.on.square" size={22} tintColor={colors.accent} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: colors.text, fontSize: 16, fontWeight: "600" }}>{title}</Text>
-          <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>
-            {details}
-          </Text>
-        </View>
         <SymbolView
-          name={expanded ? "chevron.up" : "chevron.down"}
-          size={14}
-          tintColor={colors.muted}
+          name={
+            !selecting
+              ? "square.on.square"
+              : picked === true
+                ? "checkmark.circle.fill"
+                : picked === "mixed"
+                  ? "minus"
+                  : "circle"
+          }
+          size={22}
+          tintColor={selecting && !picked ? colors.muted : colors.accent}
         />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: colors.text, fontSize: compact ? 15 : 16, fontWeight: "600" }}>
+            {title}
+          </Text>
+          {compact ? null : (
+            <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>
+              {details}
+            </Text>
+          )}
+        </View>
+        {compact ? <ShortDate at={first.at} /> : null}
+        {selecting ? null : arrow}
       </Pressable>
+      {selecting ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={gt`Show photos`}
+          onPress={onExpand}
+          style={{
+            width: targetSize,
+            height: targetSize,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {arrow}
+        </Pressable>
+      ) : null}
     </FileRowFrame>
   );
 }
@@ -323,9 +551,12 @@ export function FolderRow({
 export function FileSelectionBar({
   selection,
   onChange,
+  onSelectAll,
   children,
 }: {
   selection: FileSelection;
+  /** Missing once everything listed is selected. */
+  onSelectAll?: (() => void) | undefined;
   /** Null leaves the selection. */
   onChange: (selection: FileSelection | null) => void;
   children?: ReactNode;
@@ -349,7 +580,8 @@ export function FileSelectionBar({
           justifyContent: "space-between",
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+        {/* Beside the count, so that the actions keep to one line in longer languages too. */}
+        <View style={{ flexDirection: "row", alignItems: "center", flexGrow: onSelectAll ? 1 : 0 }}>
           <DockIcon icon="xmark" label={gt`Cancel selection`} onPress={() => onChange(null)} />
           <Text
             accessibilityLiveRegion="polite"
@@ -363,6 +595,14 @@ export function FileSelectionBar({
               },
             )}`}
           </Text>
+          {onSelectAll ? (
+            <View style={{ flexGrow: 1, flexShrink: 1, alignItems: "flex-end" }}>
+              <Action
+                label={gt({ context: "verb, selects every listed file" })`Select all`}
+                onPress={onSelectAll}
+              />
+            </View>
+          ) : null}
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
           <Action label={gt`Clear`} disabled={!count} onPress={() => onChange(new Map())} />

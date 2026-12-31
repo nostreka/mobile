@@ -1,3 +1,6 @@
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import { chipFiles, fileChip, fileKey, selectionFits, type SelectedFile } from "./selectedFiles";
+import { chosenFile, type FileSelection } from "./spaceCollection";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LegendList } from "@legendapp/list/react-native";
@@ -19,88 +22,105 @@ import { startComposerDraftOperation } from "../state/composerDraftOperations";
 import {
   appendComposerDraftAttachments,
   captureComposerDraftInsertion,
+  insertComposerDraftContext,
+  getComposerDraftSnapshot,
 } from "../state/use-composer-drafts";
-import { libraryChoices, selectedRevision, type LibraryItem } from "./fileRef";
+import {
+  libraryChoices,
+  selectedRevision,
+  type LibraryItem,
+  type LibraryRevision,
+} from "./fileRef";
 import { base64ToBytes } from "./remoteClient";
 import { nostrekaTetClient as tet } from "./tetClient";
 
 export type LibraryTarget =
-  | { spaceId: string; draftKey: string; maxBytes: number }
+  | {
+      spaceId: string;
+      draftKey: string;
+      maxBytes: number;
+      canReuse?: boolean;
+      thread?: { environmentId: string; threadId: string };
+    }
   | { spaceId: "personal"; draftKey?: never };
-type Choice = ReturnType<typeof libraryChoices>[number];
 
-export function LibraryPicker({ target, close }: { target: LibraryTarget; close: () => void }) {
+async function attachFile(
+  choice: LibraryRevision,
+  target: LibraryTarget,
+  signal: AbortSignal,
+  cancelled: () => boolean,
+  session: number,
+  gt: ReturnType<typeof useGT>,
+  selected?: SelectedFile,
+) {
+  const { spaceId, draftKey } = target;
+  if (choice.spaceId !== spaceId) throw new Error(gt`Could not attach file`);
+  const saved = await tet.call<{
+    name: string;
+    mime: string;
+    base64: string;
+    fileRef?: unknown;
+  }>("openSaved", spaceId, { id: choice.itemId, versionId: choice.revisionId }, signal);
+  if (cancelled()) return false;
+  const fileRef = selectedRevision(choice, saved.fileRef);
+  if (!fileRef) throw new Error(gt`Could not attach file`);
+  const bytes = base64ToBytes(saved.base64);
+  const cached = await writeGeneratedAttachmentFile({
+    attachment: { name: saved.name, mimeType: saved.mime },
+    bytes,
+  });
+  const copy = await createComposerFileAttachment({
+    uri: cached.uri,
+    name: saved.name,
+    mimeType: saved.mime,
+    sizeBytes: bytes.length,
+    maxBytes: target.draftKey !== undefined ? target.maxBytes : PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  }).finally(cached.dispose);
+  if (cancelled()) {
+    await removePersistedComposerAttachmentFile(copy.fileUri);
+    return false;
+  }
+  const file = { ...copy, fileRef, ...(selected ? { selected } : {}) };
+  const limit = gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`;
+  if (draftKey) {
+    const { text } = getComposerDraftSnapshot(draftKey);
+    const insertion = selected
+      ? { text, start: text.length, end: text.length }
+      : captureComposerDraftInsertion(draftKey);
+    if (appendComposerDraftAttachments(draftKey, [file], { appendReference: true, insertion }))
+      throw new Error(limit);
+  } else {
+    if ((tet.getDraft().attachments?.length ?? 0) >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
+      await removePersistedComposerAttachmentFile(copy.fileUri);
+      throw new Error(limit);
+    }
+    await tet.addAttachments([file], session);
+  }
+  return true;
+}
+
+export function useAttachLibraryRevision(target: LibraryTarget, onAttached: () => void) {
   const gt = useGT();
   const m = useMessages();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [session] = useState(tet.draftSession);
   const request = useRef<AbortController | null>(null);
-  const { spaceId, draftKey } = target;
-  const { data: choices, status } = useTetRead(
-    useCallback(
-      async (signal: AbortSignal) =>
-        libraryChoices(await tet.call<LibraryItem[]>("library", spaceId, {}, signal), spaceId),
-      [spaceId],
-    ),
-  );
+  const { draftKey } = target;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel the openSaved transfer when the picker closes.
   useEffect(() => () => request.current?.abort(), []);
-  const pick = async (choice: Choice) => {
+  const attachRevision = async (choice: LibraryRevision) => {
     if (request.current || session !== tet.draftSession()) return;
     request.current = new AbortController();
     const operation = draftKey ? startComposerDraftOperation(draftKey) : undefined;
-    const insertion = draftKey ? captureComposerDraftInsertion(draftKey) : undefined;
     const { signal } = request.current;
     const cancelled = () =>
       signal.aborted || operation?.signal.aborted || session !== tet.draftSession();
     setBusy(true);
     setError(undefined);
     const attach = async () => {
-      const saved = await tet.call<{
-        name: string;
-        mime: string;
-        base64: string;
-        fileRef?: unknown;
-      }>(
-        "openSaved",
-        spaceId,
-        { id: choice.ref.threadId, versionId: choice.ref.messageId },
-        signal,
-      );
-      if (cancelled()) return;
-      const fileRef = selectedRevision(choice, saved.fileRef);
-      if (!fileRef) throw new Error(gt`Could not attach file`);
-      const bytes = base64ToBytes(saved.base64);
-      const cached = await writeGeneratedAttachmentFile({
-        attachment: { name: saved.name, mimeType: saved.mime },
-        bytes,
-      });
-      const copy = await createComposerFileAttachment({
-        uri: cached.uri,
-        name: saved.name,
-        mimeType: saved.mime,
-        sizeBytes: bytes.length,
-        maxBytes:
-          target.draftKey !== undefined ? target.maxBytes : PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-      }).finally(cached.dispose);
-      if (cancelled()) {
-        await removePersistedComposerAttachmentFile(copy.fileUri);
-        return;
-      }
-      const file = { ...copy, fileRef };
-      const limit = gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} attachments per message.`;
-      if (draftKey && insertion) {
-        if (appendComposerDraftAttachments(draftKey, [file], { appendReference: true, insertion }))
-          throw new Error(limit);
-      } else {
-        if ((tet.getDraft().attachments?.length ?? 0) >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-          await removePersistedComposerAttachmentFile(copy.fileUri);
-          throw new Error(limit);
-        }
-        await tet.addAttachments([file], session);
-      }
-      close();
+      if (!(await attachFile(choice, target, signal, cancelled, session, gt))) return;
+      onAttached();
     };
     await attach()
       .catch((e: unknown) => {
@@ -112,6 +132,115 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
         setBusy(false);
       });
   };
+  return { attachRevision, busy, error };
+}
+
+export function draftFiles(target: LibraryTarget) {
+  const draft = target.draftKey ? getComposerDraftSnapshot(target.draftKey) : undefined;
+  const references = draft
+    ? chipFiles(draft.context?.records ?? [])
+    : (tet.getDraft().selected ?? []);
+  const attachments = draft ? draft.attachments : (tet.getDraft().attachments ?? []);
+  return [...references, ...attachments.flatMap((a) => (a.selected ? [a.selected] : []))];
+}
+
+async function addChosen(
+  target: LibraryTarget,
+  picked: FileSelection,
+  signal: AbortSignal,
+  cancelled: () => boolean,
+  session: number,
+  gt: ReturnType<typeof useGT>,
+) {
+  const { spaceId, draftKey } = target;
+  const failed = new Map(picked);
+  for (const [key, entry] of picked) {
+    if (cancelled() || tet.getSnapshot().catalog?.fileSearchVersion !== 1) break;
+    const file = chosenFile(
+      entry,
+      spaceId,
+      target.draftKey === undefined || target.canReuse !== false,
+    );
+    const draft = draftKey ? getComposerDraftSnapshot(draftKey) : undefined;
+    const files = draftFiles(target);
+    if (files.some((f) => fileKey(f) === fileKey(file))) {
+      failed.delete(key);
+      continue;
+    }
+    if (!selectionFits([...files, file])) continue;
+    try {
+      if (file.attached && file.itemId) {
+        if (
+          !(await attachFile(
+            { spaceId, itemId: file.itemId, revisionId: file.revisionId },
+            target,
+            signal,
+            cancelled,
+            session,
+            gt,
+            file,
+          ))
+        )
+          break;
+      } else if (draftKey && draft) {
+        const chip = fileChip(file);
+        const { text } = draft;
+        if (
+          !insertComposerDraftContext(
+            draftKey,
+            {
+              text: formatComposerContextReference(chip),
+              context: { version: 1, records: [chip] },
+            },
+            { text, start: text.length, end: text.length },
+          )
+        )
+          continue;
+      } else await tet.addReference(file, session);
+      failed.delete(key);
+    } catch {
+      continue;
+    }
+  }
+  return cancelled() ? undefined : failed;
+}
+
+export function useAddFiles() {
+  const gt = useGT();
+  const [session] = useState(tet.draftSession);
+  const request = useRef<AbortController | null>(null);
+  const [adding, setAdding] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop adding when this screen leaves the stack.
+  useEffect(() => () => request.current?.abort(), []);
+  const add = async (target: LibraryTarget, picked: FileSelection) => {
+    if (request.current || tet.draftSession() !== session) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const { draftKey } = target;
+    const operation = draftKey ? startComposerDraftOperation(draftKey) : undefined;
+    const cancelled = () =>
+      controller.signal.aborted || operation?.signal.aborted || tet.draftSession() !== session;
+    setAdding(true);
+    return addChosen(target, picked, controller.signal, cancelled, session, gt).finally(() => {
+      request.current = null;
+      operation?.finish();
+      setAdding(false);
+    });
+  };
+  return { adding, add };
+}
+
+export function LibraryPicker({ target, close }: { target: LibraryTarget; close: () => void }) {
+  const gt = useGT();
+  const { spaceId } = target;
+  const { attachRevision, busy, error } = useAttachLibraryRevision(target, close);
+  const { data: choices, status } = useTetRead(
+    useCallback(
+      async (signal: AbortSignal) =>
+        libraryChoices(await tet.call<LibraryItem[]>("library", spaceId, {}, signal), spaceId),
+      [spaceId],
+    ),
+  );
   return (
     <Modal onRequestClose={close} animationType="slide">
       <SafeAreaView style={{ flex: 1 }} className="bg-background">
@@ -145,7 +274,13 @@ export function LibraryPicker({ target, close }: { target: LibraryTarget; close:
                 disabled={busy}
                 accessibilityRole="button"
                 className="px-4 py-3 active:opacity-60"
-                onPress={() => void pick(item)}
+                onPress={() =>
+                  void attachRevision({
+                    spaceId: item.spaceId,
+                    itemId: item.ref.threadId,
+                    revisionId: item.ref.messageId,
+                  })
+                }
               >
                 <Text className="text-base text-foreground">{item.name}</Text>
                 <Text className="text-muted-foreground">

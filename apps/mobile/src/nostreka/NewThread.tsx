@@ -9,16 +9,17 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import {
   KeyboardStickyView,
   useReanimatedKeyboardAnimation,
 } from "react-native-keyboard-controller";
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { ComposerEditorHandle } from "../components/ComposerEditor";
+import { ComposerEditor, type ComposerEditorHandle } from "../components/ComposerEditor";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Menu } from "../components/ui/Menu";
+import { useComposerTextRole } from "../features/settings/appearance/useScaledTextRole";
 import { connectionTone } from "../features/connection/connectionTone";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { draftScreenDefaults } from "../features/threads/draft-screen-defaults";
@@ -71,6 +72,9 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
   const { height, progress } = useReanimatedKeyboardAnimation();
   const room = use(ConversationContext)?.panorama?.room;
   const editorTop = useSharedValue(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const text = useComposerTextRole();
+  const { height: screenHeight } = useWindowDimensions();
   useAnimatedReaction(
     () => editorTop.get() + height.get() + progress.get() * bottom,
     (available) => room?.set(available),
@@ -90,15 +94,33 @@ function OfflineEditor({ draftKey, hostPicker }: { draftKey: string; hostPicker:
           <UnconfirmedMessageNotice threadRef={null} newThreadDraftKey={draftKey} />
         </View>
         {hostPicker}
-        <TextInput
-          autoFocus
-          multiline
-          placeholder={gt`Ask anything`}
-          placeholderTextColor={colors.muted}
-          style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
-          value={draft.text}
-          onChangeText={(value) => setComposerDraftText(draftKey, value)}
-        />
+        {draft.context ? (
+          <ComposerEditor
+            draftKey={draftKey}
+            autoFocus
+            multiline
+            value={draft.text}
+            placeholder={gt`Ask anything`}
+            onChangeText={(value) => setComposerDraftText(draftKey, value)}
+            onContentSizeChange={(size) => setContentHeight(size.height)}
+            textStyle={{ color: colors.text, ...text }}
+            style={{
+              minHeight: 44,
+              height: Math.ceil(contentHeight),
+              maxHeight: screenHeight * 0.4,
+            }}
+          />
+        ) : (
+          <TextInput
+            autoFocus
+            multiline
+            placeholder={gt`Ask anything`}
+            placeholderTextColor={colors.muted}
+            style={{ color: colors.text, fontSize: 17, minHeight: 44, maxHeight: 120 }}
+            value={draft.text}
+            onChangeText={(value) => setComposerDraftText(draftKey, value)}
+          />
+        )}
       </KeyboardStickyView>
     </View>
   );
@@ -155,7 +177,8 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [navigation, ready]);
-  const { spaces, archivedSpaces, findSpace, owningSpaceOf } = useThreadSpaces();
+  const { spaces, archivedSpaces, findSpace, owningSpaceOf, projectsOf, projectsVersion } =
+    useThreadSpaces();
   // Kept with the text, so that a restart does not turn it into a message for Personal.
   const spaceId =
     useAtomValue(composerDraftsAtom, (drafts) => drafts[draftKey]?.spaceId) ?? "personal";
@@ -200,6 +223,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
           const { event } = nativeEvent;
           updateComposerDraftSettings(draftKey, {
             spaceId: event === "personal" ? undefined : event,
+            ...(event === selectedSpaceId ? {} : { spaceProjectId: undefined }),
           });
         }}
       >
@@ -210,6 +234,47 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
             style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
           >
             {labeledSpaceName(space, gt) ?? (lostSpace ? gt`Choose a Space` : gt`Personal`)}
+          </Text>
+          <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
+        </View>
+      </Menu>
+    ) : null;
+  const projects =
+    projectsVersion === 1 ? projectsOf(selectedSpaceId).filter((item) => !item.archived) : [];
+  const projectPicker =
+    projects.length || selectedProjectId ? (
+      <Menu
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={gt`Project for this thread`}
+        actions={[
+          {
+            id: "none",
+            title: gt({ context: "projects inside a Space" })`No project`,
+            state: selectedProjectId ? ("off" as const) : ("on" as const),
+          },
+          ...projects.map((item) => ({
+            id: `project:${item.id}`,
+            title: item.name ?? item.id,
+            state: item.id === selectedProjectId ? ("on" as const) : ("off" as const),
+          })),
+        ]}
+        onPressAction={({ nativeEvent: { event } }) => {
+          if (sending || !loaded) return;
+          updateComposerDraftSettings(draftKey, {
+            spaceProjectId: event === "none" ? undefined : event.slice("project:".length),
+          });
+        }}
+      >
+        <View style={[pickerStyle, { backgroundColor: colors.quiet, borderColor: colors.rim }]}>
+          <SymbolView name="folder" size={17} tintColor={colors.muted} />
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.text, fontSize: 13.5, fontWeight: "500", flexShrink: 1 }}
+          >
+            {selectedProjectId
+              ? (projectEntry?.name ?? selectedProjectId)
+              : gt({ context: "projects inside a Space" })`No project`}
           </Text>
           <SymbolView name="chevron.down" size={13} tintColor={colors.muted} />
         </View>
@@ -264,6 +329,7 @@ export function NewThread({ draft }: { draft: NewTaskDraftRouteParams }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         {computerPicker}
         {spacePicker}
+        {projectPicker}
         {mode ? (
           <DraftPermissions
             mode={mode}

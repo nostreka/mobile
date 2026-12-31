@@ -2,7 +2,9 @@ import { useAtomSet } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts";
 import { useMessages, useGT } from "gt-react-native";
 import { useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { Platform, View } from "react-native";
+import { chosenName, fileKey } from "./selectedFiles";
+import { Action } from "./TetControls";
+import { Platform, View, ScrollView } from "react-native";
 import Animated from "react-native-reanimated";
 import { ComposerAttachmentStrip } from "../components/ComposerAttachmentStrip";
 import {
@@ -61,7 +63,11 @@ export function TetComposer({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { text, attachments = [] } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
+  const {
+    text,
+    attachments = [],
+    selected = [],
+  } = useSyncExternalStore(tet.subscribeDrafts, tet.getDraft);
   const [focused, setFocused] = useState(false);
   // The draft also changes from outside, as when a message is taken back; the caret then goes last.
   const [caret, setCaret] = useState({ text: "", selection: { start: 0, end: 0 } });
@@ -109,7 +115,9 @@ export function TetComposer({
   };
   const canSend = recording
     ? !closed && !voice.sendPending
-    : !closed && !voice.blocksSubmission && (text.trim().length > 0 || attachments.length > 0);
+    : !closed &&
+      !voice.blocksSubmission &&
+      (text.trim().length > 0 || attachments.length > 0 || selected.length > 0);
   const submit = () => {
     if (!canSend) return;
     if (recording) voice.queueSend(send);
@@ -154,6 +162,18 @@ export function TetComposer({
           onDismiss={voice.cancel}
         />
         <ComposerDictationNotice notice={voice.notice} />
+        {selected.length ? (
+          <ScrollView horizontal className="px-3">
+            {selected.map((file) => (
+              <Action
+                key={fileKey(file)}
+                label={chosenName(file) + " ×"}
+                accessibilityLabel={gt`Remove ${{ name: file.name }}`}
+                onPress={() => tet.removeReference(fileKey(file))}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
         {attachments.length ? (
           <View className="px-[14px] pb-2.5 pt-2">
             <ComposerAttachmentStrip

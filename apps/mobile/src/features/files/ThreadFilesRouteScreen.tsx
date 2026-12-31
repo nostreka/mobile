@@ -2,7 +2,9 @@ import { displayProjectTitle } from "../../i18n/projectTitle";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { environmentSession } from "../../state/session";
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { appendComposerDraftText, getComposerDraftSnapshot } from "../../state/use-composer-drafts";
+import { environmentSession, useEnvironmentScope } from "../../state/session";
 import {
   StackActions,
   useNavigation,
@@ -16,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
 import {
+  AuthOrchestrationOperateScope,
   type AssetResource,
   EnvironmentId,
   ProjectReadFileError,
@@ -692,6 +695,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const { cwd, environmentId, projectName, relativePath, selectedThread, threadId } =
     useThreadFilesWorkspace(props.route.params);
   const environmentLabels = useSavedEnvironmentLabels();
+  const canAsk = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const computer = environmentId === null ? null : (environmentLabels.get(environmentId) ?? null);
   const messages = useMessages();
   const fileAccessSession = useEnvironmentQuery(
@@ -1309,7 +1313,29 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         actions={fileMenuActions}
       />
       <ScreenContent>
-        <BarStrip strip={params.fromMessage ? <LiveFileNote computer={computer} /> : null}>
+        <BarStrip
+          strip={
+            params.fromMessage ? (
+              <LiveFileNote
+                computer={computer}
+                onAsk={
+                  canAsk && threadId
+                    ? () => {
+                        const key = scopedThreadKey(environmentId, threadId);
+                        const path = JSON.stringify(targetPath ?? relativePath);
+                        const request = gt`Please attach the file ${{ path }} to this conversation.`;
+                        appendComposerDraftText(
+                          key,
+                          (getComposerDraftSnapshot(key).text ? "\n\n" : "") + request,
+                        );
+                        handleReturnToThread();
+                      }
+                    : undefined
+                }
+              />
+            ) : null
+          }
+        >
           <FileContent
             key={previewKey}
             activeMode={resolvedActiveMode}

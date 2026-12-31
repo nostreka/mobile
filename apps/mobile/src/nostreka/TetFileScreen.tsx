@@ -1,5 +1,6 @@
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts";
+import { RetryTetFile } from "./RetryFileDelivery";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { FileReader, useLoadedDocument } from "../features/files/FileReader";
@@ -24,7 +25,7 @@ export function TetFileScreen({ route }: StaticScreenProps<TetFileParams>) {
   const { attachment, document } = useLoadedDocument(
     { id: fileId, name, mimeType: mime },
     environmentId,
-    (signal) => loadTetFile(messageId, { id: fileId, name, mime, fileRef: sent?.fileRef }, signal),
+    (signal) => loadTetFile(messageId, sent ?? { id: fileId, name, mime }, signal),
   );
   const state = sent && conversation.state(sent);
   return (
@@ -39,6 +40,7 @@ export function TetFileScreen({ route }: StaticScreenProps<TetFileParams>) {
           <FileDetails
             state={document.failure === "gone" ? goneFileState(state) : state}
             source={sent.source}
+            retry={<RetryTetFile file={sent} />}
             onOpenNewer={
               newer
                 ? () =>

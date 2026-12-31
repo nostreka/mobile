@@ -49,6 +49,18 @@ export const FileDelivery = Schema.Struct({
   sent: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 export type FileDelivery = typeof FileDelivery.Type;
+/** Sending the same file again cannot change these answers. */
+const FINAL_DELIVERY_REASONS: ReadonlySet<string> = new Set([
+  "conflict",
+  "deleted",
+  "cancelled",
+  "reused",
+  "damaged",
+  "unsupported",
+  "missing",
+]);
+export const canRetryDelivery = ({ state, reason }: FileDelivery) =>
+  state === "failed" && !FINAL_DELIVERY_REASONS.has(reason ?? "");
 const decodeDelivery = Schema.decodeUnknownOption(FileDelivery);
 const readFileDelivery = (value: unknown) => Option.getOrUndefined(decodeDelivery(value));
 

@@ -248,6 +248,12 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       completeWhen: (result) => result.complete !== false,
       idleTtlMs: 0,
     }),
+    messageContext: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:message-context",
+      tag: ORCHESTRATION_V2_WS_METHODS.getMessageContext,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
     threadSearch: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:orchestration:thread-search",
       tag: ORCHESTRATION_V2_WS_METHODS.searchThreads,

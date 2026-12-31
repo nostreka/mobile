@@ -14,6 +14,7 @@ import { Action, styles } from "./TetControls";
 import { IconMenu } from "./SpaceFileRows";
 import { StartThreadField } from "./StartThreadField";
 import { openMoveProject } from "./ThreadProject";
+import { mergeHits, type SearchPage } from "./fileSearch";
 import { TetFile } from "./TetAttachment";
 import { TetMarkdown, TetTime } from "./TetMessage";
 import { TetDocumentText } from "./TetDocumentText";
@@ -299,20 +300,16 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   );
   const readLinkedFiles = useCallback(
     (signal: AbortSignal) =>
-      tet.call<{
-        items: ReadonlyArray<{
-          readonly itemId?: string;
-          readonly name: string;
-          readonly spaceId: string;
-          readonly revisionId?: string;
-          readonly collection?: string;
-        }>;
-      }>("fileSearch", spaceId, { query: "", limit: 20 }, signal),
+      tet.call<SearchPage>("fileSearch", spaceId, { query: "", limit: 20 }, signal),
     [spaceId],
   );
   const tasks = useTetRead(readTasks, !!project?.kataProject);
   const documents = useTetRead(readDocuments, !!project?.kataProject);
   const linkedFiles = useTetRead(readLinkedFiles, projectsVersion === 1 && !!holder);
+  const delivered = mergeHits(
+    [],
+    linkedFiles.last?.items.filter((item) => item.collection === "delivery") ?? [],
+  );
   const name = project?.name ?? gt`Tasks and documents`;
   const data = tasks.last;
   const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
@@ -397,21 +394,19 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
           },
         ]
       : []),
-    ...(linkedFiles.last?.items?.some((item) => item.collection === "delivery")
+    ...(delivered.length
       ? [
           heading("linked-files", gt`Files from conversations`),
-          ...linkedFiles.last.items
-            .filter((item) => item.collection === "delivery")
-            .map((item) => ({
-              key: `linked/${item.itemId ?? item.name}/${item.revisionId ?? ""}`,
-              kind: "row" as const,
-              render: () => (
-                <PageRow
-                  title={item.name}
-                  onPress={() => navigation.navigate("SpaceFiles", { spaceId })}
-                />
-              ),
-            })),
+          ...delivered.map((entry) => ({
+            key: `linked/${entry.key}`,
+            kind: "row" as const,
+            render: () => (
+              <PageRow
+                title={entry.name}
+                onPress={() => navigation.navigate("SpaceFiles", { spaceId, show: entry })}
+              />
+            ),
+          })),
         ]
       : []),
     {

@@ -173,6 +173,7 @@ vi.mock("./videoAudioSession", () => ({
   useMediaAudioSessionHold() {},
   useFullscreenVideoOpen: () => false,
 }));
+vi.mock("../state/attachments", () => ({ attachmentEnvironment: {} }));
 vi.mock("../state/assets", () => ({
   useRefreshAssetUrl: () => audio.refresh,
   useRefreshAssetUrlSuccess: () => async () => {

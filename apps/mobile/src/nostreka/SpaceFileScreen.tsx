@@ -1,7 +1,8 @@
+import { useAtom } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { AppText as Text } from "../components/ui/AppText";
@@ -10,29 +11,75 @@ import { Menu } from "../components/ui/Menu";
 import { FileReader, useLoadedDocument } from "../features/files/FileReader";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { fileVersionLabel } from "./fileState";
-import type { CollectionEntry } from "./spaceCollection";
+import { useTetRead } from "./TetPage";
+import { entryOf, isDelivered, type FileHistory } from "./fileHistory";
+import { nameOf, selectionKey, toggleSelected, type CollectionEntry } from "./spaceCollection";
 import { loadCollectionFile } from "./spaceFileSource";
-import { usePlaceLabel } from "./SpaceFileRows";
+import { fileSelectionAtom, usePlaceLabel } from "./SpaceFileRows";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { useOpenTetLink } from "./useOpenTetLink";
 
 /** A file from the Files of a Space. Back returns to the list as it was. */
-export function SpaceFileScreen({ route }: StaticScreenProps<{ entry: CollectionEntry }>) {
+export function SpaceFileScreen({
+  route,
+}: StaticScreenProps<{
+  entry: CollectionEntry;
+  selectionId?: string;
+  /** Opens this version instead of the current one. */
+  revisionId?: string | undefined;
+}>) {
   const { entry } = route.params;
-  const [revisionId, setRevisionId] = useState(entry.revisionId);
-  return <Reader key={revisionId} entry={entry} revisionId={revisionId} onSelect={setRevisionId} />;
+  const [revisionId, setRevisionId] = useState(route.params.revisionId ?? entry.revisionId);
+  const history = useTetRead(
+    useCallback(
+      async (signal: AbortSignal) =>
+        isDelivered(entry) && entry.currentRevisionId && entry.versions.length < 2
+          ? tet.call<FileHistory>(
+              "fileHistory",
+              entry.spaceId,
+              { id: entry.itemId, revisionId: entry.revisionId },
+              signal,
+            )
+          : null,
+      [entry],
+    ),
+  );
+  const known =
+    history.data && isDelivered(entry)
+      ? { ...entryOf(entry, history.data), currentRevisionId: history.data.currentRevisionId }
+      : entry;
+  return (
+    <Reader
+      key={revisionId}
+      entry={known}
+      revisionId={revisionId}
+      onSelect={setRevisionId}
+      selectionId={route.params.selectionId}
+    />
+  );
 }
 
 function Reader({
   entry,
   revisionId,
   onSelect,
+  selectionId,
 }: {
+  selectionId: string | undefined;
   entry: CollectionEntry;
   revisionId: string;
   onSelect: (revisionId: string) => void;
 }) {
-  const { spaceId, name } = entry;
+  const { spaceId } = entry;
+  const name = nameOf(entry, revisionId);
+  const gt = useGT();
+  const [picked, setPicked] = useAtom(fileSelectionAtom(selectionId ?? ""));
+  const shown = {
+    ...entry,
+    name,
+    revisionId,
+    currentRevisionId: entry.currentRevisionId ?? entry.revisionId,
+  };
   const placeLabel = usePlaceLabel();
   const { catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   // The computer whose rules the links and images of a Markdown file follow.
@@ -63,14 +110,38 @@ function Reader({
       file={{ name, mimeType }}
       subtitle={placeLabel(entry)}
       details={
-        entry.source === "library" && entry.versions.length > 1 ? (
-          <Versions
-            versions={entry.versions}
-            shown={revisionId}
-            current={entry.revisionId}
-            onSelect={onSelect}
-          />
-        ) : null
+        <>
+          {entry.source === "library" && entry.versions.length > 1 ? (
+            <Versions
+              versions={entry.versions}
+              shown={revisionId}
+              current={entry.currentRevisionId ?? entry.revisionId}
+              onSelect={onSelect}
+            />
+          ) : null}
+          {entry.source === "library" &&
+          entry.versions.length === 1 &&
+          (((entry.versionCount ?? 0) > 1 && entry.versions[0]?.version !== undefined) ||
+            shown.currentRevisionId !== revisionId) ? (
+            <Text className="bg-sheet px-4 py-2 text-sm text-foreground">
+              {entry.versions[0]?.version !== undefined
+                ? fileVersionLabel(entry.versions[0].version)
+                : gt`Earlier version`}
+            </Text>
+          ) : null}
+          {selectionId && catalog?.fileSearchVersion === 1 ? (
+            <View className="min-h-11 flex-row items-center bg-sheet px-4">
+              <Button
+                label={
+                  picked?.has(selectionKey(shown))
+                    ? gt`Deselect this version`
+                    : gt`Select this version`
+                }
+                onPress={() => setPicked((before) => toggleSelected(before, shown))}
+              />
+            </View>
+          ) : null}
+        </>
       }
       document={document}
       nativeSource={attachment && { attachment }}

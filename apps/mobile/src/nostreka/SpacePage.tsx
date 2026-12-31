@@ -677,7 +677,7 @@ export function SpacePage({
       ? [
           {
             id: "new-project",
-            title: gt`New project`,
+            title: gt({ context: "projects inside a Space" })`New project`,
             icon: "folder.badge.plus" as const,
             onPress: () => openNewProject(spaceId),
           },
@@ -1416,7 +1416,7 @@ function CaretakerSection({
       ? gt`Only the reviews below run by themselves. You hand tasks to agents. Ongoing conversations can still record observations. The caretaker won’t start work on them automatically.`
       : gt`Nothing starts by itself. You hand tasks to agents. Ongoing conversations can still record observations. The caretaker won’t start work on them automatically.`,
     care: gt`Finishes what was started, checks what looks done, assesses reports, tidies up old tasks and releases changes. Of new tasks it starts only the ones first in line.`,
-    act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back.`,
+    act: gt`Does the same and picks the next tasks from the list by itself, until you switch it back. It also repairs small confirmed problems from reports.`,
   };
   const tasks = state.work.flatMap((row) => row.tasks);
   const [firstTask] = tasks;

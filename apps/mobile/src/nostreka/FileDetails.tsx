@@ -45,9 +45,11 @@ function StateLine({ icon, label }: { icon: AppSymbolName; label: string }) {
 export function FileDetails({
   state,
   source,
+  retry,
   onOpenNewer,
 }: {
   state: FileState;
+  retry?: React.ReactNode;
   source?: FileSource | undefined;
   /** Set when the newer version is among the files at hand. */
   onOpenNewer?: (() => void) | undefined;
@@ -63,12 +65,13 @@ export function FileDetails({
       {notice === "missing" ? (
         <StateLine icon="exclamationmark.triangle" label={gt`This version is unavailable`} />
       ) : null}
-      {notice === "pending" || notice === "failed" ? (
+      {notice === "pending" || notice === "failed" || notice === "conflict" ? (
         <StateLine
           icon={notice === "pending" ? "clock" : "exclamationmark.triangle"}
           label={fileNoticeLabel(notice, messages)}
         />
       ) : null}
+      {notice === "failed" ? retry : null}
       {newer ? (
         <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <View className="min-w-44 flex-1">
@@ -91,11 +94,26 @@ export function useLiveFileLabel(computer: string | null) {
     : gt`File on ${{ computer }}, not a copy in this conversation`;
 }
 
-export function LiveFileNote({ computer }: { computer: string | null }) {
+export function LiveFileNote({
+  computer,
+  onAsk,
+}: {
+  computer: string | null;
+  onAsk?: (() => void) | undefined;
+}) {
+  const gt = useGT();
   const label = useLiveFileLabel(computer);
   return (
     <View className="border-b border-border bg-sheet px-4 py-2.5">
       <StateLine icon="desktopcomputer" label={label} />
+      {onAsk ? (
+        <Button
+          size="compact"
+          tone="text"
+          label={gt`Ask the agent to attach this file`}
+          onPress={onAsk}
+        />
+      ) : null}
     </View>
   );
 }

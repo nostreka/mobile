@@ -2,6 +2,8 @@ import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
+  OrchestrationV2GetMessageContextInput,
+  OrchestrationV2GetMessageContextResult,
   OrchestrationV2SearchThreadsInput,
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
@@ -153,6 +155,9 @@ import {
   AssetCreateUrlResult,
   AttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
+  AttachmentRetryDeliveryInput,
+  AttachmentRetryDeliveryResult,
+  AttachmentRetryDeliveryError,
   AttachmentDeleteInput,
   AttachmentUploadSigningKeyError,
 } from "./assets.ts";
@@ -586,6 +591,7 @@ export const WS_METHODS = {
   assetsCreateUrl: "assets.createUrl",
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
+  attachmentsRetryDelivery: "attachments.retryDelivery",
   attachmentsDelete: "attachments.delete",
 
   mcpAppsCallTool: "mcpApps.callTool",
@@ -2029,6 +2035,12 @@ const WsAttachmentsCreateUploadUrlRpc = Rpc.make(WS_METHODS.attachmentsCreateUpl
   error: Schema.Union([AttachmentUploadSigningKeyError, EnvironmentAuthorizationError]),
 });
 
+const WsAttachmentsRetryDeliveryRpc = Rpc.make(WS_METHODS.attachmentsRetryDelivery, {
+  payload: AttachmentRetryDeliveryInput,
+  success: AttachmentRetryDeliveryResult,
+  error: Schema.Union([AttachmentRetryDeliveryError, EnvironmentAuthorizationError]),
+});
+
 const WsAttachmentsDeleteRpc = Rpc.make(WS_METHODS.attachmentsDelete, {
   payload: AttachmentDeleteInput,
   error: EnvironmentAuthorizationError,
@@ -2438,6 +2450,15 @@ const WsOrchestrationV2SearchThreadStreamRpc = Rpc.make(
     success: OrchestrationV2SearchThreadResult,
     error: Schema.Union([OrchestrationV2SearchThreadError, EnvironmentAuthorizationError]),
     stream: true,
+  },
+);
+
+const WsOrchestrationV2GetMessageContextRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.getMessageContext,
+  {
+    payload: OrchestrationV2GetMessageContextInput,
+    success: OrchestrationV2GetMessageContextResult,
+    error: Schema.Union([OrchestrationSearchThreadsError, EnvironmentAuthorizationError]),
   },
 );
 
@@ -2871,6 +2892,7 @@ const WsConversationLocationsRetryRpc = Rpc.make(WS_METHODS.conversationLocation
  * does not serve them and answers `Unknown request tag`.
  */
 export const WsSeszatRpcGroup = RpcGroup.make(
+  WsOrchestrationV2GetMessageContextRpc,
   WsServerGetModelRoutingStateRpc,
   WsConversationLocationsReadRpc,
   WsConversationLocationsChangeRpc,
@@ -3074,6 +3096,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssetsCreateUrlRpc,
   WsAssetsPersistChatAttachmentsRpc,
   WsAttachmentsCreateUploadUrlRpc,
+  WsAttachmentsRetryDeliveryRpc,
   WsAttachmentsDeleteRpc,
   WsMcpAppsCallToolRpc,
   WsMcpAppsToolInfoRpc,

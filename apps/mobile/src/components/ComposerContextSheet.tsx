@@ -1,3 +1,4 @@
+import { chipFiles, chosenName } from "../nostreka/selectedFiles";
 import { T, useGT, useMessages, Var, select } from "gt-react-native";
 
 import { Button } from "./ui/Button";
@@ -128,6 +129,7 @@ export function ComposerContextSheet(props: {
     record && "attachmentId" in record
       ? props.attachments?.find((entry) => entry.id === record.attachmentId)
       : undefined;
+  const chosen = localAttachment?.selected ?? (record ? chipFiles([record])[0] : undefined);
   const localFile =
     localAttachment && isFileBackedComposerAttachment(localAttachment)
       ? localAttachment
@@ -240,6 +242,10 @@ export function ComposerContextSheet(props: {
               Context unavailable. The reference was copied without its payload. Copy it again from
               the original message or remove it.
             </T>
+          </Text>
+        ) : chosen ? (
+          <Text selectable className="text-foreground">
+            {chosenName(chosen)}
           </Text>
         ) : "payload" in record ? (
           <Text className="text-foreground">

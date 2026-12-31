@@ -31,6 +31,10 @@ export function createAttachmentEnvironmentAtoms<R, E>(
       label: "environment-command:attachments:create-upload-url",
       tag: WS_METHODS.attachmentsCreateUploadUrl,
     }),
+    retryDelivery: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:attachments:retry-delivery",
+      tag: WS_METHODS.attachmentsRetryDelivery,
+    }),
     remove: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:attachments:delete",
       tag: WS_METHODS.attachmentsDelete,

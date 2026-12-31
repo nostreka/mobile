@@ -1,3 +1,4 @@
+import { StackActions, useNavigation } from "@react-navigation/native";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
@@ -49,27 +50,32 @@ export function ComposerAttachmentButton(props: {
     </Pressable>
   );
 
+  const navigation = useNavigation();
+  const searchable = useSyncExternalStore(
+    tet.subscribe,
+    () => tet.getSnapshot().catalog?.fileSearchVersion === 1,
+  );
   const [picking, setPicking] = useState(false);
   const enabled = useSyncExternalStore(tet.subscribe, () => {
     const { catalog, grant } = tet.getSnapshot();
     return (
       props.library &&
       grant === "online" &&
-      catalog?.fileDeliveryVersion === 1 &&
-      catalog.files?.some(
-        (file) => file.spaceId === props.library?.spaceId && file.fileRef?.delivery === "confirmed",
-      )
+      (catalog?.fileSearchVersion === 1 ||
+        ((props.library.draftKey === undefined || props.library.canReuse !== false) &&
+          catalog?.fileDeliveryVersion === 1 &&
+          catalog.files?.some(
+            (file) =>
+              file.spaceId === props.library?.spaceId && file.fileRef?.delivery === "confirmed",
+          )))
     );
   });
   const library = enabled && !props.disabled ? props.library : undefined;
-  const actions =
-    props.supportsFiles && props.onPickFiles
-      ? [
-          ...MEDIA_MENU_ACTIONS,
-          FILES_MENU_ACTION,
-          ...(library ? [{ id: "library", title: msg("From Files"), image: "doc" }] : []),
-        ]
-      : MEDIA_MENU_ACTIONS;
+  const actions = [
+    ...MEDIA_MENU_ACTIONS,
+    ...(props.supportsFiles && props.onPickFiles ? [FILES_MENU_ACTION] : []),
+    ...(library ? [{ id: "library", title: msg("From Files"), image: "doc" }] : []),
+  ];
 
   return (
     <>
@@ -102,7 +108,11 @@ export function ComposerAttachmentButton(props: {
             } else if (nativeEvent.event === "photos") {
               void props.onPickMedia("library");
             } else if (nativeEvent.event === "library") {
-              setPicking(true);
+              if (searchable && library)
+                navigation.dispatch(
+                  StackActions.push("SpaceFiles", { spaceId: library.spaceId, picker: library }),
+                );
+              else setPicking(true);
             } else if (nativeEvent.event === "files") {
               void props.onPickFiles?.();
             }

@@ -1,10 +1,32 @@
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { projectlessDraftKey } from "../state/new-task-draft-key";
+import {
+  composerDraftsLoadedAtom,
+  updateComposerDraftSettings,
+} from "../state/use-composer-drafts";
+import { uuidv4 } from "../lib/uuid";
+import { FileScopeBar } from "./FileScopeBar";
+import { draftFiles, LibraryPicker, useAddFiles, type LibraryTarget } from "./LibraryPicker";
+import { localMatches, mergeHits, type FileScope } from "./fileSearch";
+import { useFileSearch } from "./useFileSearch";
+import { useOpenFromPage } from "./useOpenFromPage";
 import { displaySpaceName, pageSpaceName } from "../i18n/spaceName";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useGT, useMessages } from "gt-react-native";
+import type { Directory } from "expo-file-system";
+import { AsyncResult } from "effect/reactivity";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Keyboard, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import * as Dialog from "../components/ui/Dialog";
@@ -12,26 +34,48 @@ import { useFormattingLocale } from "../i18n/formattingLocale";
 import { removePickerCacheFiles } from "../lib/composerImages";
 import { beginForegroundHandoff } from "../lib/foreground-handoff";
 import { NativeScrollView } from "../native/NativeScrollViewMarker";
+import type { FileView } from "../persistence/mobile-preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../state/preferences";
+import { useAtomCommand } from "../state/use-atom-command";
+import { FileTrash, FileVersions, useDeliveredProblem } from "./DeliveredFiles";
+import {
+  eachFile,
+  moveFiles,
+  reversed,
+  type BatchOptions,
+  type FileOutcome,
+  type MoveRow,
+} from "./fileBatch";
+import { deleteDelivered, isDelivered } from "./fileHistory";
 import { useLandscapeColors } from "./Landscape";
+import { pickSaveFolder, saveIntoFolder } from "./saveToFolder";
 import {
   collectEntries,
   collectionRows,
   folderEntry,
   matches,
   movableFiles,
+  nextSort,
   searchEntries,
+  selectionKey,
+  setSelected,
+  sortEntries,
   toggleSelected,
   type CollectionEntry,
   type CollectionRow,
+  type FileSort,
   type FileSelection,
+  type LibraryEntry,
   type RecentDocument,
   type SavedItem,
 } from "./spaceCollection";
 import { CreateFileLink, FileLinks } from "./SpaceFileLinks";
 import {
+  fileSelectionAtom,
   FileRow,
   FileRowFrame,
   FileSelectionBar,
+  FileTile,
   IconMenu,
   FolderRow,
   PlaceRow,
@@ -41,6 +85,7 @@ import { loadCollectionFile } from "./spaceFileSource";
 import {
   CompareCopies,
   DeletedTexts,
+  FileOutcomes,
   MoveFile,
   NewTextFile,
   ReplaceFiles,
@@ -72,11 +117,8 @@ import {
 } from "./spaceFiles";
 import { Action, Disclosure, SearchBox, styles } from "./TetControls";
 import { TetFrame, useTetRead } from "./TetPage";
-import { isSpace, nostrekaTetClient as tet } from "./tetClient";
+import { isSpace, nostrekaTetClient as tet, type TetThreadRef } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
-import { projectlessDraftKey } from "../state/new-task-draft-key";
-import { setComposerDraftText, updateComposerDraftSettings } from "../state/use-composer-drafts";
-import { useOpenFromPage } from "./useOpenFromPage";
 
 async function pickPhotos(): Promise<PickedFile[]> {
   const picker = await import("expo-image-picker");
@@ -121,6 +163,8 @@ interface Notice {
   readonly detail?: string;
   readonly problem?: boolean;
   readonly action?: { readonly label: string; readonly onPress: () => void };
+  /** The deleted file that the action brings back, while it is in the trash. */
+  readonly itemId?: string;
 }
 type OpenSheet =
   | {
@@ -132,13 +176,50 @@ type OpenSheet =
   | { readonly kind: "create-link"; readonly target: LinkTarget }
   | { readonly kind: "new-text" }
   | { readonly kind: "deleted-texts" }
+  | { readonly kind: "trash" }
+  | { readonly kind: "versions"; readonly entry: LibraryEntry }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
   | { readonly kind: "move-selected"; readonly files: readonly SpaceFile[] }
+  | { readonly kind: "move-outcome"; readonly outcome: BatchOutcome<MovingFile> & Moving }
+  | {
+      readonly kind: "save-outcome";
+      readonly outcome: BatchOutcome<SavingFile>;
+      readonly folder: Directory;
+    }
   | { readonly kind: "compare"; readonly conflict: SpaceConflict };
+
+interface MovingFile extends MoveRow {
+  readonly key: string;
+  readonly name: string;
+}
+interface SavingFile {
+  readonly key: string;
+  readonly name: string;
+  readonly entry: CollectionEntry;
+}
+interface Moving {
+  /** Brings files back to where they were. */
+  readonly undoing: boolean;
+}
+/** What all attempts at one batch did together. */
+interface BatchOutcome<Row> {
+  readonly done: readonly Row[];
+  readonly left: readonly (Row & FileOutcome)[];
+}
+const NOTHING_YET = { done: [], left: [] };
 
 type ListRow =
   | { readonly kind: "folder"; readonly key: string; readonly folder: SpaceFolder }
+  | { readonly kind: "tiles"; readonly key: string; readonly entries: readonly CollectionEntry[] }
   | CollectionRow;
+
+const TILE_GAP = 8;
+const TILE_WIDTH = 104;
+
+const announce = (text: string) =>
+  AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+
+const NO_FILE = { kind: "file", size: 0, mtimeMs: 0, mime: "", revisionId: "" } as const;
 
 const makeOperationId = () =>
   `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -147,6 +228,86 @@ const isUncertainDeleteError = (cause: unknown) => {
   const code = fileErrorStatus(cause);
   return code === undefined || code === null || code === 502 || code === 503 || code === 504;
 };
+
+/** Tells a screen reader about the start and each quarter, not about every file. */
+function announceSteps(total: number) {
+  let told = -1;
+  return (done: number, step: string) => {
+    const quarter = total < 8 ? 0 : Math.floor((done * 4) / total);
+    if (quarter === told || done >= total) return;
+    told = quarter;
+    announce(step);
+  };
+}
+
+async function moveBatch(
+  spaceId: string,
+  rows: readonly (MovingFile & Partial<FileOutcome>)[],
+  options: BatchOptions & { readonly rename: boolean },
+): Promise<(MovingFile & FileOutcome)[]> {
+  let files: SpaceFiles;
+  try {
+    files = await openSpaceFiles(spaceId, options.signal);
+  } catch (error) {
+    // No file was touched, and what earlier attempts did must stay known.
+    const refused = [401, 403].includes(fileErrorStatus(error) ?? 0);
+    return rows.map((row) => ({
+      ...row,
+      state: row.state === "unsure" ? "unsure" : refused ? "refused" : "waiting",
+    }));
+  }
+  return moveFiles<MovingFile & Partial<FileOutcome>>(rows, {
+    ...options,
+    move: (from, to, baseRevisionId) =>
+      files.call<{ readonly revisionId?: string }>("move", {
+        from,
+        to,
+        baseRevisionId,
+        expectedKind: "file",
+      }),
+    stat: (path) => files.call<SpaceEntry>("stat", { path }),
+  });
+}
+
+/** Stop also ends the file that is on its way. */
+function saveBatch(
+  rows: readonly SavingFile[],
+  folder: Directory,
+  {
+    signal,
+    stop,
+    begin,
+    progress,
+  }: {
+    readonly signal: AbortSignal;
+    readonly stop: () => void;
+    readonly begin: (index: number) => void;
+    readonly progress: (index: number, done: number, total: number) => void;
+  },
+) {
+  return eachFile<SavingFile>(
+    rows,
+    async (row) => {
+      const { entry } = row;
+      const index = rows.indexOf(row);
+      begin(index);
+      progress(index, 0, 0);
+      try {
+        const { copy } = await loadCollectionFile(entry, entry.revisionId, signal, (done, total) =>
+          progress(index, done, total),
+        );
+        await saveIntoFolder(folder, copy.uri).finally(copy.dispose);
+      } catch (error) {
+        if (signal.aborted) return { state: "waiting" };
+        const status = fileErrorStatus(error);
+        // Without a connection every other file would only wait for its own timeout.
+        if (status === null || status === 503) stop();
+        throw error;
+      }
+    },
+    { signal },
+  );
+}
 
 /** An older home does not know the method, and that is no failure. */
 async function readIfKnown<T>(read: Promise<T>, none: T): Promise<T> {
@@ -201,15 +362,29 @@ function useKnownFiles(spaceId: string, atTop: boolean, hasProjects: boolean) {
   };
 }
 
-export function SpaceFilesScreen({ route }: StaticScreenProps<{ spaceId: string; path?: string }>) {
-  return <SpaceFileList spaceId={route.params.spaceId} path={route.params.path} />;
+export function SpaceFilesScreen({
+  route,
+}: StaticScreenProps<{
+  spaceId: string;
+  path?: string;
+  picker?: LibraryTarget;
+  thread?: TetThreadRef;
+  show?: CollectionEntry;
+}>) {
+  return <SpaceFileList {...route.params} />;
 }
 
 export function SpaceFileList({
   spaceId,
   path = "",
   embedded = false,
+  picker,
+  thread,
+  show,
 }: {
+  picker?: LibraryTarget;
+  thread?: TetThreadRef;
+  show?: CollectionEntry;
   spaceId: string;
   path?: string | undefined;
   /** Stands inside the Space's own page, which has the frame. */
@@ -223,21 +398,8 @@ export function SpaceFileList({
   const { bottom } = useSafeAreaInsets();
   const details = useFileDetails();
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { projectsOf, findSpace, projectsVersion } = useThreadSpaces();
-  const openPage = useOpenFromPage();
+  const { projectsOf, findSpace, owningSpaceOf, projectsVersion } = useThreadSpaces();
   const space = catalog?.spaces.find((row) => row.id === spaceId);
-  const canStartFromFile = projectsVersion === 1 && !space?.archived;
-  const startFromFile = (label: string, revisionId?: string) => {
-    const draftId = projectlessDraftKey(`file-${spaceId}-${label}`);
-    const fileLabel = revisionId ? `${label} (${revisionId})` : label;
-    setComposerDraftText(draftId, gt`Let’s work on ${{ file: fileLabel }}.`);
-    const targetSpace = space?.parentId ?? spaceId;
-    updateComposerDraftSettings(draftId, {
-      spaceId: targetSpace === "personal" ? undefined : targetSpace,
-      spaceProjectId: space?.parentId ? space.id : undefined,
-    });
-    openPage({ name: "Thread", params: { draft: { projectless: true, draftId } } });
-  };
   const childProjects = path ? [] : projectsOf(spaceId);
   const spaceName = displaySpaceName(findSpace(spaceId), gt) ?? gt`Files`;
   const read = useCallback(
@@ -253,24 +415,87 @@ export function SpaceFileList({
   );
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [selection, setSelection] = useState<FileSelection | null>(null);
+  const [selectionId] = useState(uuidv4);
+  const [picked, setSelection] = useAtom(fileSelectionAtom(selectionId));
+  const selection = picked ?? (picker ? new Map<string, CollectionEntry>() : null);
+  const { add: addFiles, adding } = useAddFiles();
+  const openDraft = useOpenFromPage();
+  const draftsReady = useAtomValue(composerDraftsLoadedAtom);
+  const root = owningSpaceOf(spaceId);
+  const origin = picker
+    ? picker.draftKey === undefined
+      ? (catalog?.contact ?? undefined)
+      : picker.thread
+    : thread;
+  const [scope, setScope] = useState<FileScope>(() =>
+    path
+      ? { kind: "folder", id: spaceId, path }
+      : spaceId === root
+        ? { kind: "space" }
+        : { kind: "project", id: spaceId },
+  );
+  const searchable = catalog?.fileSearchVersion === 1;
+  const browsing =
+    scope.kind === "folder"
+      ? scope.path === path
+      : scope.kind === "space"
+        ? root === spaceId && !path
+        : scope.kind === "project" && scope.id === spaceId && !path;
+  const searching = searchable && (!!filter.trim() || !!picker || !browsing);
+  const search = useFileSearch(root, scope, filter.trim(), searching);
+  const initial = useRef(show);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Open the delivered version over Files once, so Back returns to its Space.
+  useEffect(() => {
+    if (!initial.current) return;
+    navigation.dispatch(StackActions.push("SpaceFile", { entry: initial.current, selectionId }));
+    initial.current = undefined;
+  }, [navigation, selectionId]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [transfer, setTransfer] = useState<{ name: string; done: number; total: number } | null>(
-    null,
-  );
+  const [transfer, setTransfer] = useState<{
+    name: string;
+    done: number;
+    total: number;
+    /** How far a batch of files is. */
+    step?: string | undefined;
+  } | null>(null);
   const [stopping, setStopping] = useState(false);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const running = useRef<AbortController | null>(null);
+  const moving = useRef(false);
+  const closed = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels a transfer when its folder closes
-  useEffect(() => () => running.current?.abort(), []);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      // A move that is halfway goes on to its end.
+      if (!moving.current) running.current?.abort();
+    };
+  }, []);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences, { reportFailure: false });
+  const view: FileView =
+    (AsyncResult.isSuccess(preferences) ? preferences.value.fileView : undefined) ?? "list";
+  const [sort, setSort] = useState<FileSort | null>(null);
+  const window = useWindowDimensions();
+  const [measured, setMeasured] = useState<number | null>(null);
+  // Larger text gets wider tiles, so that the names under them stay readable.
+  const tileWidth = TILE_WIDTH * Math.min(Math.max(window.fontScale, 1), 1.6);
+  const roomForTiles = (measured ?? window.width) - 32;
+  const columns = Math.max(1, Math.floor((roomForTiles + TILE_GAP) / (tileWidth + TILE_GAP)));
+  const tileSize = Math.floor((roomForTiles - TILE_GAP * (columns - 1)) / columns);
 
   const reloadAll = () => {
     reload();
     known.reload();
   };
   const writable = grant === "online" && !!data && !!space;
-  const blocked = busy || transfer !== null;
+  /** Only a home that keeps the files of conversations has versions and a trash for them. */
+  const keepsFiles = catalog?.fileDeliveryVersion === 1;
+  const correctable = keepsFiles && grant === "online" && !!space;
+  const deliveredProblem = useDeliveredProblem();
+  const blocked = busy || transfer !== null || adding;
   const explain = (cause: unknown) => {
     const code = fileErrorStatus(cause);
     if (code === 401) return gt`Access to the computer with these files has ended.`;
@@ -301,7 +526,8 @@ export function SpaceFileList({
     name: string,
     task: (
       signal: AbortSignal,
-      progress: (name: string, done: number, total: number) => void,
+      progress: (name: string, done: number, total: number, step?: string) => void,
+      stop: () => void,
     ) => Promise<void>,
   ) => {
     if (running.current) return;
@@ -311,8 +537,10 @@ export function SpaceFileList({
     setNotice(null);
     setTransfer({ name, done: 0, total: 0 });
     try {
-      await task(controller.signal, (current, done, total) =>
-        setTransfer({ name: current, done, total }),
+      await task(
+        controller.signal,
+        (current, done, total, step) => setTransfer({ name: current, done, total, step }),
+        () => controller.abort(),
       );
     } catch (cause) {
       if (!controller.signal.aborted) setNotice({ text: explain(cause), problem: true });
@@ -366,9 +594,57 @@ export function SpaceFileList({
     reload();
   };
 
-  const open = (entry: CollectionEntry) => {
+  const open = (entry: CollectionEntry, revisionId?: string) => {
     Keyboard.dismiss();
-    navigation.dispatch(StackActions.push("SpaceFile", { entry }));
+    navigation.dispatch(StackActions.push("SpaceFile", { entry, revisionId, selectionId }));
+  };
+
+  /** Changes a file that the home itself keeps, which needs no computer with a folder. */
+  const runDelivered = async (operation: () => Promise<Notice>) => {
+    setBusy(true);
+    setNotice(null);
+    let next: Notice;
+    try {
+      next = await operation();
+    } catch (cause) {
+      next = { text: deliveredProblem(cause), problem: true };
+    }
+    setNotice(next);
+    setBusy(false);
+    known.reload();
+  };
+  const restoreDelivered = ({ spaceId: home, itemId }: LibraryEntry) =>
+    runDelivered(async () => {
+      await tet.call("restoreFile", home, { id: itemId });
+      return { text: gt`Restored to Files. Messages still don’t show it.` };
+    });
+  const removeDelivered = (entry: LibraryEntry) => {
+    const { name } = entry;
+    const count = entry.versions.length;
+    void Dialog.confirm({
+      title: gt`Delete “${{ name }}”?`,
+      message: [
+        count > 1
+          ? gt`The file goes to the trash with all its versions (${{ count }}). Messages it was sent in will no longer show it.`
+          : gt`The file goes to the trash. Messages it was sent in will no longer show it.`,
+        gt`Copies in folders and versions saved separately stay.`,
+      ].join("\n\n"),
+      confirmText: gt`Delete`,
+      destructive: true,
+      onConfirm: () =>
+        void runDelivered(async () =>
+          (await deleteDelivered(tet, entry)) === "newer"
+            ? {
+                text: gt`“${{ name }}” has a newer version. Nothing was deleted.`,
+                problem: true,
+              }
+            : {
+                text: gt`Moved “${{ name }}” to the trash.`,
+                action: { label: gt`Undo`, onPress: () => void restoreDelivered(entry) },
+                itemId: entry.itemId,
+              },
+        ),
+    });
   };
 
   const share = (entry: CollectionEntry) =>
@@ -379,31 +655,150 @@ export function SpaceFileList({
       await copy.share(signal).finally(copy.dispose);
     });
 
-  /** Moves one by one, so a file that cannot move stops none of the others and stays selected. */
-  const moveSelected = (picked: readonly SpaceFile[], folder: string) =>
-    run(async (files) => {
-      const settled = new Set<string>();
-      let moved = 0;
-      const failures: string[] = [];
-      for (const file of picked) {
-        try {
-          if (parentPath(file.path) !== folder) {
-            await moveEntry(files, file, childPath(folder, file.name));
-            moved++;
-          }
-          settled.add(folderEntry(spaceId, file).key);
-        } catch (cause) {
-          failures.push(`${file.name}: ${explain(cause)}`);
-        }
-      }
-      setSelection((current) => {
-        const left = [...(current ?? [])].filter(([key]) => !settled.has(key));
-        return left.length ? new Map(left) : null;
-      });
-      if (failures.length)
-        Dialog.alert(gt`Not moved: ${{ count: failures.length }}`, failures.join("\n"));
-      return moved ? { text: gt`Moved: ${{ count: moved }}` } : null;
+  const deselect = (keys: ReadonlySet<string>) =>
+    setSelection((current) => {
+      const left = [...(current ?? [])].filter(([key]) => !keys.has(key));
+      return left.length ? new Map(left) : null;
     });
+
+  /** The live region of the message speaks on Android only. */
+  const finish = (next: Notice) => {
+    setNotice(next);
+    if (Platform.OS === "ios") announce(next.text);
+  };
+
+  const move = async (
+    rows: readonly (MovingFile & Partial<FileOutcome>)[],
+    {
+      undoing,
+      rename = false,
+      before = NOTHING_YET,
+    }: Moving & { rename?: boolean; before?: BatchOutcome<MovingFile> },
+  ) => {
+    moving.current = true;
+    await start(rows[0]!.name, async (signal, progress) => {
+      const count = rows.length;
+      const tell = announceSteps(count);
+      const step = (done: number) => {
+        const current = Math.min(done + 1, count);
+        const text = undoing
+          ? gt`Moving back ${{ current }} of ${{ count }}`
+          : gt`Moving ${{ current }} of ${{ count }}`;
+        progress(rows[current - 1]!.name, 0, 0, text);
+        tell(done, text);
+      };
+      step(0);
+      const outcomes = await moveBatch(spaceId, rows, { signal, rename, progress: step });
+      const results = undoing
+        ? outcomes.map((row) =>
+            row.state === "changed" ? { ...row, state: "newer" as const } : row,
+          )
+        : outcomes;
+      const isDone = ({ state }: FileOutcome) => state === "done";
+      const done = [...before.done, ...results.filter(isDone)];
+      const left = [...before.left, ...results.filter((row) => !isDone(row))];
+      deselect(
+        new Set(
+          results.flatMap(({ key, state }) =>
+            ["done", "gone", "other"].includes(state) ? [key] : [],
+          ),
+        ),
+      );
+      const outcome = { done, left, undoing };
+      if (left.length && closed.current)
+        Dialog.alert(
+          gt`Not moved: ${{ count: left.length }}`,
+          left.map(({ name }) => name).join("\n"),
+        );
+      else if (left.length) setSheet({ kind: "move-outcome", outcome });
+      else
+        finish({
+          text: undoing
+            ? gt`Moved back: ${{ count: done.length }}`
+            : gt`Moved: ${{ count: done.length }}`,
+          ...(undoing
+            ? {}
+            : { action: { label: gt`Undo`, onPress: () => void moveBack(outcome) } }),
+        });
+    });
+    moving.current = false;
+    reload();
+  };
+  const moveBack = ({ done }: BatchOutcome<MovingFile>) =>
+    move(
+      reversed(done).map((row) => ({
+        ...row,
+        key: selectionKey(folderEntry(spaceId, { ...NO_FILE, name: row.name, path: row.from })),
+      })),
+      { undoing: true },
+    );
+  const moveSelected = (picked: readonly SpaceFile[], folder: string) => {
+    const keyOf = (file: SpaceFile) => selectionKey(folderEntry(spaceId, file));
+    const there = picked.filter(({ path: from }) => parentPath(from) === folder);
+    const rows = picked
+      .filter((file) => !there.includes(file))
+      .map((file) => ({
+        key: keyOf(file),
+        name: file.name,
+        from: file.path,
+        to: childPath(folder, file.name),
+        revisionId: file.revisionId,
+      }));
+    deselect(new Set(there.map(keyOf)));
+    if (rows.length) void move(rows, { undoing: false });
+  };
+  /** Trying again takes the version that the folder has now. */
+  const refreshed = <Row extends { readonly name: string } & FileOutcome>(
+    row: Row,
+    from: string,
+    update: (file: SpaceFile) => Partial<Row>,
+  ): Row => {
+    const file = [...(listing?.entries ?? []), ...(listing?.nested ?? [])].find(
+      (entry) => entry.path === from,
+    );
+    return row.state === "changed" && file?.kind === "file" ? { ...row, ...update(file) } : row;
+  };
+
+  /** The person picks a folder of the phone once, and every file goes there. */
+  const saveAll = async (
+    rows: readonly SavingFile[],
+    into?: Directory,
+    before: BatchOutcome<SavingFile> = NOTHING_YET,
+  ) => {
+    const folder = into ?? (await pickSaveFolder().catch(() => undefined));
+    if (folder === null) return;
+    if (!folder) {
+      finish({ text: gt`Could not open the folder picker.`, problem: true });
+      return;
+    }
+    await start(rows[0]!.name, async (signal, progress, stop) => {
+      const count = rows.length;
+      const tell = announceSteps(count);
+      const results = await saveBatch(rows, folder, {
+        signal,
+        stop,
+        begin: (index) => tell(index, gt`Saving ${{ current: index + 1 }} of ${{ count }}`),
+        progress: (index, done, total) =>
+          progress(
+            rows[index]!.name,
+            done,
+            total,
+            gt`Saving ${{ current: index + 1 }} of ${{ count }}`,
+          ),
+      });
+      const done = [...before.done, ...results.filter(({ state }) => state === "done")];
+      const left = [...before.left, ...results.filter(({ state }) => state !== "done")];
+      if (!left.length) return finish({ text: gt`Saved: ${{ count: done.length }}` });
+      setSheet({ kind: "save-outcome", outcome: { done, left }, folder });
+      // Trying again needs the versions that are there now.
+      reload();
+    });
+  };
+  const saveSelected = (picked: FileSelection) => {
+    const [first, ...rest] = picked.values();
+    if (first && !rest.length) return share(first);
+    return void saveAll([...picked].map(([key, entry]) => ({ key, name: entry.name, entry })));
+  };
 
   const create = async (
     name: string,
@@ -801,17 +1196,6 @@ export function SpaceFileList({
           },
         ]
       : []),
-    ...(canStartFromFile && entry.kind !== "directory"
-      ? [
-          {
-            id: "start-thread",
-            title: gt`Start thread`,
-            icon: "plus.bubble",
-            disabled: blocked,
-            onPress: () => startFromFile(entry.path || entry.name, entry.revisionId),
-          },
-        ]
-      : []),
     ...(canCreateLink
       ? [
           {
@@ -868,17 +1252,6 @@ export function SpaceFileList({
     entry.source === "folder"
       ? menuItems(entry.file)
       : [
-          ...(canStartFromFile
-            ? [
-                {
-                  id: "start-thread",
-                  title: gt`Start thread`,
-                  icon: "plus.bubble" as const,
-                  disabled: blocked,
-                  onPress: () => startFromFile(entry.name, entry.revisionId),
-                },
-              ]
-            : []),
           {
             id: "share",
             title: gt`Save or share`,
@@ -886,6 +1259,29 @@ export function SpaceFileList({
             disabled: blocked,
             onPress: () => share(entry),
           },
+          ...(keepsFiles && isDelivered(entry)
+            ? [
+                {
+                  id: "versions",
+                  title: gt`Versions…`,
+                  icon: "clock",
+                  disabled: blocked,
+                  onPress: () => setSheet({ kind: "versions", entry }),
+                },
+              ]
+            : []),
+          ...(correctable && isDelivered(entry)
+            ? [
+                {
+                  id: "delete",
+                  title: gt`Delete`,
+                  icon: "trash",
+                  destructive: true,
+                  disabled: blocked,
+                  onPress: () => removeDelivered(entry),
+                },
+              ]
+            : []),
         ];
 
   const folders = path.split("/").filter(Boolean);
@@ -896,7 +1292,7 @@ export function SpaceFileList({
   const shownFolders = listed
     .filter((entry) => entry.kind === "directory")
     .filter((entry) => matches(entry.name, query))
-    .sort(byName);
+    .sort((a, b) => (sort?.by === "name" && sort.descending ? byName(b, a) : byName(a, b)));
   const files = listed.filter((entry) => entry.kind === "file");
   const projects = childProjects.map((project) => ({
     id: project.id,
@@ -913,34 +1309,61 @@ export function SpaceFileList({
         library: known.library,
         documents: known.documents,
       });
-  const found = query ? searchEntries(collection, query) : collection;
-  const rows: readonly ListRow[] = path
-    ? [
-        ...shownFolders.map((folder) => ({ kind: "folder" as const, key: folder.path, folder })),
-        ...files
-          .filter((file) => matches(file.name, query))
-          .sort(byName)
-          .map((file) => {
-            const entry = folderEntry(spaceId, file);
-            return { kind: "file" as const, key: entry.key, entry };
-          }),
-      ]
+  const local = path ? files.map((file) => folderEntry(spaceId, file)) : collection;
+  const found = searching
+    ? mergeHits(localMatches(local, query, scope), search.page.items, local)
     : query
-      ? found.map((entry) => ({ kind: "file" as const, key: entry.key, entry }))
-      : collectionRows(found).flatMap((row): readonly CollectionRow[] =>
-          row.kind === "series" && expanded.has(row.key)
-            ? [
-                row,
-                ...row.entries.map((entry) => ({ kind: "file" as const, key: entry.key, entry })),
-              ]
-            : [row],
-        );
+      ? searchEntries(collection, query)
+      : collection;
+  const inFolder = !searching && !!path;
+  const listedFiles = inFolder
+    ? local.filter((entry) => matches(entry.name, query)).sort(byName)
+    : found;
+  // A search of the home comes in its own order, the best matches first.
+  const usualSort: FileSort | null = searching
+    ? null
+    : path
+      ? { by: "name", descending: false }
+      : { by: "date", descending: true };
+  const shownFiles = sort ? sortEntries(listedFiles, sort, byName) : listedFiles;
+  const fileRow = (entry: CollectionEntry) => ({ kind: "file" as const, key: entry.key, entry });
+  const fileRows = (): readonly ListRow[] => {
+    if (view === "grid")
+      return Array.from({ length: Math.ceil(shownFiles.length / columns) }, (_, line) => {
+        const entries = shownFiles.slice(line * columns, (line + 1) * columns);
+        return { kind: "tiles", key: `tiles:${entries[0]!.key}`, entries };
+      });
+    // Photos of one day stand together only in the order of time.
+    if (searching || path || query || (sort && sort.by !== "date")) return shownFiles.map(fileRow);
+    return collectionRows(shownFiles).flatMap((row): readonly CollectionRow[] =>
+      row.kind === "series" && expanded.has(row.key) ? [row, ...row.entries.map(fileRow)] : [row],
+    );
+  };
+  const rows: readonly ListRow[] = [
+    ...(inFolder
+      ? shownFolders.map((folder) => ({ kind: "folder" as const, key: folder.path, folder }))
+      : []),
+    ...fileRows(),
+  ];
   const partial = known.partial || listing?.nestedTruncated === true;
   const withoutSubfolders =
     !path && data !== undefined && data.nested === undefined && shownFolders.length > 0;
   const complete =
     data !== undefined && (path !== "" || (known.loaded && !partial && !withoutSubfolders));
-  const movable = selection && writable ? movableFiles(selection) : [];
+  const movable = selection && writable ? movableFiles(selection, spaceId) : [];
+  const unselected = selection
+    ? shownFiles.filter((entry) => !selection.has(selectionKey(entry)))
+    : [];
+  const pickSeries = (entries: readonly CollectionEntry[]) => {
+    if (adding) return;
+    setSelection((current) =>
+      setSelected(
+        current,
+        entries,
+        !entries.every((entry) => current?.has(selectionKey(entry)) === true),
+      ),
+    );
+  };
   const progress = transfer?.total
     ? `${formatAttachmentSize(transfer.done, m, locale)} / ${formatAttachmentSize(transfer.total, m, locale)}`
     : null;
@@ -953,7 +1376,7 @@ export function SpaceFileList({
     paddingTop: 8,
   };
   const places =
-    !path && (shownProjects.length || shownFolders.length) ? (
+    !searching && !path && (shownProjects.length || shownFolders.length) ? (
       <View>
         {shownProjects.length ? (
           <Text accessibilityRole="header" style={groupLabel}>
@@ -1033,37 +1456,151 @@ export function SpaceFileList({
         ]}
       />
     ) : null;
-  const more = data ? (
+  const currentSort = sort ?? usualSort;
+  const sortItem = (
+    by: FileSort["by"],
+    title: string,
+    [ascending, descending]: readonly [string, string],
+  ): AppBarMenuItem => ({
+    id: `sort-${by}`,
+    title,
+    selected: currentSort?.by === by,
+    ...(currentSort?.by === by
+      ? { subtitle: currentSort.descending ? descending : ascending }
+      : {}),
+    onPress: () => setSort(nextSort(currentSort, by)),
+  });
+  const viewItem = (value: FileView, title: string): AppBarMenuItem => ({
+    id: `view-${value}`,
+    title,
+    selected: view === value,
+    onPress: () => void savePreferences({ fileView: value }),
+  });
+  const viewMenu = (
     <IconMenu
-      icon="ellipsis"
-      label={gt`More file actions`}
+      icon="slider.horizontal.3"
+      label={gt`View and sort`}
       items={[
-        {
-          id: "links",
-          title: gt`Public links`,
-          icon: "link",
-          disabled: blocked,
-          onPress: () => openLinks(),
-        },
-        ...(path
-          ? []
-          : [
-              {
-                id: "deleted-texts",
-                title: gt`Deleted texts`,
-                icon: "trash",
-                onPress: () => setSheet({ kind: "deleted-texts" }),
-              },
-            ]),
+        viewItem("list", gt({ context: "how files are shown" })`List`),
+        viewItem("compact", gt({ context: "how files are shown" })`Compact list`),
+        viewItem("grid", gt({ context: "how files are shown" })`Thumbnails`),
+        sortItem("date", gt`Sort by date`, [gt`Oldest first`, gt`Newest first`]),
+        sortItem("name", gt`Sort by name`, [gt`A to Z`, gt`Z to A`]),
+        sortItem("size", gt`Sort by size`, [gt`Smallest first`, gt`Largest first`]),
       ]}
     />
-  ) : null;
+  );
+  const hasTrash = keepsFiles && !path;
+  const more =
+    data || hasTrash ? (
+      <IconMenu
+        icon="ellipsis"
+        label={gt`More file actions`}
+        items={[
+          ...(hasTrash
+            ? [
+                {
+                  id: "trash",
+                  title: gt`Trash`,
+                  icon: "trash",
+                  onPress: () => setSheet({ kind: "trash" }),
+                },
+              ]
+            : []),
+          ...(data
+            ? [
+                {
+                  id: "links",
+                  title: gt`Public links`,
+                  icon: "link",
+                  disabled: blocked,
+                  onPress: () => openLinks(),
+                },
+              ]
+            : []),
+          ...(path || !data
+            ? []
+            : [
+                {
+                  id: "deleted-texts",
+                  title: gt`Deleted texts`,
+                  icon: hasTrash ? "doc.text" : "trash",
+                  onPress: () => setSheet({ kind: "deleted-texts" }),
+                },
+              ]),
+        ]}
+      />
+    ) : null;
+  const ask = async () => {
+    if (!selection?.size || !catalog) return;
+    const owners = new Set([...selection.values()].map((entry) => owningSpaceOf(entry.spaceId)));
+    if (picker) for (const file of draftFiles(picker)) owners.add(owningSpaceOf(file.space));
+    if (owners.size !== 1) {
+      setNotice({ problem: true, text: gt`Choose files from one Space and its projects.` });
+      return;
+    }
+    const owner = [...owners][0]!;
+    const draftId = projectlessDraftKey(
+      "files-" + JSON.stringify([catalog.homeEnvironmentId, owner]),
+    );
+    setNotice(null);
+    // On the page of a project the thread belongs to it. Elsewhere all the files come from the same one.
+    const from =
+      spaceId !== root && root === owner
+        ? [spaceId]
+        : [...new Set([...selection.values()].map((entry) => entry.spaceId))];
+    if (!picker)
+      updateComposerDraftSettings(draftId, {
+        spaceId: owner,
+        spaceProjectId:
+          projectsVersion === 1 && from.length === 1 && from[0] !== owner ? from[0] : undefined,
+      });
+    const failed = await addFiles(
+      picker ?? { spaceId: owner, draftKey: draftId, maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
+      selection,
+    );
+    if (!failed) return;
+    if (failed.size) {
+      setSelection(failed);
+      setNotice({
+        problem: true,
+        text: gt`Couldn’t add: ${{ names: [...failed.values()].map((e) => e.name).join(", ") }}`,
+      });
+      if (!picker && failed.size < selection.size)
+        Dialog.alert(gt`Could not attach file`, [...failed.values()].map((e) => e.name).join("\n"));
+    }
+    if (!navigation.isFocused() || failed.size === selection.size) return;
+    if (picker) {
+      if (!failed.size) navigation.goBack();
+    } else openDraft({ name: "Thread", params: { draft: { projectless: true, draftId } } });
+  };
+  if (picker && !searchable)
+    return picker.draftKey !== undefined && picker.canReuse === false ? (
+      <TetFrame title={gt`From Files`}>
+        <Text style={{ padding: 16, color: colors.muted }}>{gt`Could not load data.`}</Text>
+      </TetFrame>
+    ) : (
+      <LibraryPicker target={picker} close={() => navigation.goBack()} />
+    );
   const content = (
     <>
       <AnimatedLegendList
         renderScrollComponent={NativeScrollView}
         data={rows}
-        extraData={{ colors, blocked, writable, canCreateLink, listing, selection, expanded }}
+        extraData={{
+          colors,
+          blocked,
+          writable,
+          canCreateLink,
+          keepsFiles,
+          correctable,
+          listing,
+          selection,
+          expanded,
+          view,
+          tileSize,
+        }}
+        onLayout={({ nativeEvent }) => setMeasured(nativeEvent.layout.width)}
         keyExtractor={(row) => row.key}
         getItemType={(row) => row.kind}
         keyboardShouldPersistTaps="handled"
@@ -1075,24 +1612,29 @@ export function SpaceFileList({
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {space?.archived ? <Text style={{ color: colors.muted }}>{gt`Archived.`}</Text> : null}
             {folders.length ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
-                {[spaceName, ...folders].map((name, index) => {
-                  const levels = folders.length - index;
-                  const key = folders.slice(0, index).join("/");
-                  return (
-                    <View key={key} style={{ flexDirection: "row", alignItems: "center" }}>
-                      {index ? <Text style={{ color: colors.muted }}>/</Text> : null}
-                      {levels ? (
-                        <Action
-                          label={name}
-                          onPress={() => navigation.dispatch(StackActions.pop(levels))}
-                        />
-                      ) : (
-                        <Text style={{ color: colors.muted, padding: 8 }}>{name}</Text>
-                      )}
-                    </View>
-                  );
-                })}
+              <View style={{ flexDirection: "row", alignItems: "center", marginRight: -8 }}>
+                <View
+                  style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}
+                >
+                  {[spaceName, ...folders].map((name, index) => {
+                    const levels = folders.length - index;
+                    const key = folders.slice(0, index).join("/");
+                    return (
+                      <View key={key} style={{ flexDirection: "row", alignItems: "center" }}>
+                        {index ? <Text style={{ color: colors.muted }}>/</Text> : null}
+                        {levels ? (
+                          <Action
+                            label={name}
+                            onPress={() => navigation.dispatch(StackActions.pop(levels))}
+                          />
+                        ) : (
+                          <Text style={{ color: colors.muted, padding: 8 }}>{name}</Text>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+                {viewMenu}
               </View>
             ) : null}
             <View
@@ -1107,87 +1649,114 @@ export function SpaceFileList({
                 query={filter}
                 onChange={setFilter}
               />
-              {add}
-              {more}
+              {picker || searching ? null : add}
+              {picker || searching ? null : more}
             </View>
-            {listing?.conflicts.map((conflict) => (
-              <View
-                key={conflict.path}
-                style={[
-                  styles.card,
-                  {
-                    marginHorizontal: 0,
-                    backgroundColor: colors.quiet,
-                    borderWidth: 1,
-                    borderColor: colors.question,
-                  },
-                ]}
-              >
-                <Text
-                  style={{ color: colors.question, fontWeight: "600" }}
-                >{gt`Sync conflict`}</Text>
-                <Text style={{ color: colors.text }}>{conflict.name}</Text>
-                <Text style={{ color: colors.muted, fontSize: 13 }}>{details(conflict)}</Text>
-                <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
-                  <Action
-                    label={gt`Compare`}
-                    onPress={() => setSheet({ kind: "compare", conflict })}
-                  />
-                  {writable ? (
-                    <Action
-                      label={gt`Delete`}
-                      disabled={blocked}
-                      onPress={() => remove(conflict)}
-                    />
-                  ) : null}
-                </View>
-              </View>
-            ))}
-            {error === undefined ? (
-              status
-            ) : (
-              <View style={styles.buttons}>
-                <Text accessibilityRole="alert" style={{ color: colors.danger, flexShrink: 1 }}>
-                  {explain(error)}
-                </Text>
-                <Action label={gt`Try again`} onPress={reloadAll} />
-              </View>
+            {searchable ? (
+              <FileScopeBar
+                root={root}
+                spaceId={spaceId}
+                path={path}
+                thread={origin}
+                scope={scope}
+                change={setScope}
+                search={searching ? search : null}
+              />
+            ) : null}
+            {searching ? null : (
+              <>
+                {listing?.conflicts.map((conflict) => (
+                  <View
+                    key={conflict.path}
+                    style={[
+                      styles.card,
+                      {
+                        marginHorizontal: 0,
+                        backgroundColor: colors.quiet,
+                        borderWidth: 1,
+                        borderColor: colors.question,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{ color: colors.question, fontWeight: "600" }}
+                    >{gt`Sync conflict`}</Text>
+                    <Text style={{ color: colors.text }}>{conflict.name}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13 }}>{details(conflict)}</Text>
+                    <View
+                      style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}
+                    >
+                      <Action
+                        label={gt`Compare`}
+                        onPress={() => setSheet({ kind: "compare", conflict })}
+                      />
+                      {writable ? (
+                        <Action
+                          label={gt`Delete`}
+                          disabled={blocked}
+                          onPress={() => remove(conflict)}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+                {error === undefined ? (
+                  status
+                ) : (
+                  <View style={styles.buttons}>
+                    <Text accessibilityRole="alert" style={{ color: colors.danger, flexShrink: 1 }}>
+                      {explain(error)}
+                    </Text>
+                    <Action label={gt`Try again`} onPress={reloadAll} />
+                  </View>
+                )}
+                {partial && error === undefined ? (
+                  <View style={styles.buttons}>
+                    <Text style={{ color: colors.muted, flexShrink: 1 }}>
+                      {gt`Not all files could be loaded.`}
+                    </Text>
+                    <Action label={gt`Try again`} onPress={reloadAll} />
+                  </View>
+                ) : null}
+                {withoutSubfolders ? (
+                  <Text style={{ color: colors.muted }}>
+                    {gt`Files in subfolders are not included here. Open a folder to see them.`}
+                  </Text>
+                ) : null}
+                {query ? (
+                  places
+                ) : places ? (
+                  <Disclosure label={gt`Projects and folders`}>{places}</Disclosure>
+                ) : null}
+              </>
             )}
-            {partial && error === undefined ? (
-              <View style={styles.buttons}>
-                <Text style={{ color: colors.muted, flexShrink: 1 }}>
-                  {gt`Not all files could be loaded.`}
+            {!path && (rows.length > 0 || (query && !searching)) ? (
+              <View style={{ flexDirection: "row", alignItems: "center", marginRight: -8 }}>
+                <Text
+                  accessibilityRole="header"
+                  accessibilityLiveRegion={query ? "polite" : "none"}
+                  style={{ flex: 1, color: colors.text, fontSize: 18, fontWeight: "600" }}
+                >
+                  {query
+                    ? gt`Results · ${{ count: found.length }}`
+                    : gt({ context: "files, the newest first" })`Recent`}
                 </Text>
-                <Action label={gt`Try again`} onPress={reloadAll} />
+                {viewMenu}
               </View>
-            ) : null}
-            {withoutSubfolders ? (
-              <Text style={{ color: colors.muted }}>
-                {gt`Files in subfolders are not included here. Open a folder to see them.`}
-              </Text>
-            ) : null}
-            {query ? (
-              places
-            ) : places ? (
-              <Disclosure label={gt`Projects and folders`}>{places}</Disclosure>
-            ) : null}
-            {!path && (rows.length > 0 || query) ? (
-              <Text
-                accessibilityRole="header"
-                accessibilityLiveRegion={query ? "polite" : "none"}
-                style={{ color: colors.text, fontSize: 18, fontWeight: "600", paddingTop: 6 }}
-              >
-                {query
-                  ? gt`Results · ${{ count: found.length }}`
-                  : gt({ context: "files, the newest first" })`Recent`}
-              </Text>
             ) : null}
           </View>
         }
+        ListFooterComponent={
+          searching && search.more ? <Action label={gt`Load more`} onPress={search.more} /> : null
+        }
         ListEmptyComponent={
-          complete || (query && listing) ? (
+          (
+            searching
+              ? !search.busy && !search.incomplete && !search.more
+              : complete || (query && listing)
+          ) ? (
             <Text style={{ color: colors.muted, textAlign: "center", padding: 24 }}>
-              {query
+              {query || searching
                 ? gt`No matches.`
                 : path
                   ? gt`This folder is empty.`
@@ -1204,7 +1773,17 @@ export function SpaceFileList({
                 entries={row.entries}
                 within={spaceId}
                 expanded={expanded.has(row.key)}
-                onPress={() =>
+                compact={view === "compact"}
+                picked={
+                  selection
+                    ? row.entries.every((entry) => selection.has(selectionKey(entry))) ||
+                      (row.entries.some((entry) => selection.has(selectionKey(entry)))
+                        ? "mixed"
+                        : false)
+                    : undefined
+                }
+                onToggle={() => pickSeries(row.entries)}
+                onExpand={() =>
                   setExpanded((current) => {
                     const next = new Set(current);
                     if (!next.delete(row.key)) next.add(row.key);
@@ -1226,16 +1805,49 @@ export function SpaceFileList({
               </FileRowFrame>
             );
           }
+          const fileProps = (entry: CollectionEntry) => ({
+            entry,
+            within: spaceId,
+            showPlace: searching || !path,
+            picked: selection?.has(selectionKey(entry)),
+            onOpen: () => open(entry),
+            onToggle: () => {
+              if (!adding) setSelection((current) => toggleSelected(current, entry));
+            },
+          });
+          if (row.kind === "tiles")
+            return (
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: TILE_GAP,
+                  paddingHorizontal: 16,
+                  paddingTop: TILE_GAP,
+                }}
+              >
+                {row.entries.map((entry) => (
+                  <FileTile key={entry.key} {...fileProps(entry)} size={tileSize} />
+                ))}
+              </View>
+            );
           const { entry } = row;
           return (
             <FileRow
-              entry={entry}
-              within={spaceId}
-              showPlace={!path}
-              picked={selection?.has(entry.key)}
-              items={itemsOf(entry)}
-              onOpen={() => open(entry)}
-              onToggle={() => setSelection((current) => toggleSelected(current, entry))}
+              {...fileProps(entry)}
+              compact={view === "compact"}
+              items={
+                picker ||
+                (searching && (entry.spaceId !== spaceId || entry.currentRevisionId !== undefined))
+                  ? [
+                      {
+                        id: "open",
+                        title: gt({ context: "verb, opens a file" })`Open`,
+                        icon: "eye",
+                        onPress: () => open(entry),
+                      },
+                    ]
+                  : itemsOf(entry)
+              }
             />
           );
         }}
@@ -1262,11 +1874,16 @@ export function SpaceFileList({
               numberOfLines={transfer ? 1 : 4}
               style={{ color: notice?.problem ? colors.danger : colors.text }}
             >
-              {transfer?.name ?? notice?.text}
+              {transfer ? (transfer.step ?? transfer.name) : notice?.text}
             </Text>
             {transfer ? (
-              <Text style={{ color: colors.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-                {progress ?? gt`Loading…`}
+              <Text
+                numberOfLines={1}
+                style={{ color: colors.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}
+              >
+                {transfer.step
+                  ? [transfer.name, progress].filter(Boolean).join(" · ")
+                  : (progress ?? gt`Loading…`)}
               </Text>
             ) : notice?.detail ? (
               <Text style={{ color: colors.muted, fontSize: 12 }}>{notice.detail}</Text>
@@ -1274,7 +1891,13 @@ export function SpaceFileList({
           </View>
           {transfer ? (
             <Action
-              label={stopping ? gt`Stopping…` : gt`Cancel`}
+              label={
+                stopping
+                  ? gt`Stopping…`
+                  : transfer.step
+                    ? gt({ context: "verb, stops work on many files" })`Stop`
+                    : gt`Cancel`
+              }
               disabled={stopping}
               onPress={() => {
                 setStopping(true);
@@ -1299,12 +1922,52 @@ export function SpaceFileList({
         </View>
       ) : null}
       {selection ? (
-        <FileSelectionBar selection={selection} onChange={setSelection}>
-          <Action
-            label={gt({ context: "verb, moves a file to another folder" })`Move`}
-            disabled={!movable.length || blocked}
-            onPress={() => setSheet({ kind: "move-selected", files: movable })}
-          />
+        <FileSelectionBar
+          selection={selection}
+          onChange={(next) => {
+            if (adding) return;
+            if (picker && !next) navigation.goBack();
+            else setSelection(next);
+          }}
+          onSelectAll={
+            !picker && unselected.length
+              ? () => setSelection((current) => setSelected(current, shownFiles, true))
+              : undefined
+          }
+        >
+          {searchable ? (
+            <Action
+              label={
+                adding
+                  ? gt`Loading files…`
+                  : picker
+                    ? gt`Add ${{ count: selection.size }}`
+                    : gt`Ask about these`
+              }
+              disabled={blocked || !draftsReady || !selection.size || grant !== "online"}
+              onPress={() => void ask()}
+            />
+          ) : null}
+          {picker ? null : (
+            <>
+              <Action
+                label={
+                  movable.length && movable.length < selection.size
+                    ? gt({
+                        context: "verb, moves some of the selected files",
+                      })`Move ${{ count: movable.length }}`
+                    : gt({ context: "verb, moves a file to another folder" })`Move`
+                }
+                disabled={!movable.length || blocked}
+                onPress={() => setSheet({ kind: "move-selected", files: movable })}
+              />
+              <Action
+                label={gt({ context: "verb, saves files on this phone" })`Save`}
+                disabled={!selection.size || blocked}
+                onPress={() => saveSelected(selection)}
+              />
+            </>
+          )}
         </FileSelectionBar>
       ) : null}
       {sheet?.kind === "links" && data?.linkActions ? (
@@ -1341,18 +2004,41 @@ export function SpaceFileList({
           }}
           onClose={() => setSheet(null)}
         />
+      ) : sheet?.kind === "trash" ? (
+        <FileTrash
+          spaceId={spaceId}
+          projectIds={projects.map(({ id }) => id)}
+          writable={correctable}
+          onChanged={(itemId) => {
+            setNotice((current) => (current?.itemId === itemId ? null : current));
+            known.reload();
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "versions" ? (
+        <FileVersions
+          entry={sheet.entry}
+          entries={collection}
+          writable={correctable}
+          onOpen={(entry, revisionId) => {
+            setSheet(null);
+            open(entry, revisionId);
+          }}
+          onChanged={known.reload}
+          onClose={() => setSheet(null)}
+        />
       ) : sheet?.kind === "move" ? (
         <MoveFile
           spaceId={spaceId}
           spaceName={spaceName}
           entries={[sheet.entry]}
           onMove={(folder) => {
-            setSheet(null);
             void run(async (files) => {
               await moveEntry(files, sheet.entry, childPath(folder, sheet.entry.name));
               return null;
             });
           }}
+          onCreated={reload}
           onClose={() => setSheet(null)}
         />
       ) : sheet?.kind === "move-selected" ? (
@@ -1360,9 +2046,65 @@ export function SpaceFileList({
           spaceId={spaceId}
           spaceName={spaceName}
           entries={sheet.files}
-          onMove={(folder) => {
-            setSheet(null);
-            void moveSelected(sheet.files, folder);
+          onMove={(folder) => moveSelected(sheet.files, folder)}
+          onCreated={reload}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "move-outcome" ? (
+        <FileOutcomes
+          title={gt`Not moved: ${{ count: sheet.outcome.left.length }}`}
+          done={
+            sheet.outcome.undoing
+              ? gt`Moved back: ${{ count: sheet.outcome.done.length }}`
+              : gt`Moved: ${{ count: sheet.outcome.done.length }}`
+          }
+          left={sheet.outcome.left}
+          onAgain={(again) => {
+            const { done, left, undoing } = sheet.outcome;
+            void move(
+              // Undoing never takes another version, which somebody else can have put there.
+              undoing
+                ? again
+                : again.map((row) =>
+                    refreshed(row, row.from, ({ revisionId }) => ({ revisionId })),
+                  ),
+              { undoing, before: { done, left: left.filter((row) => !again.includes(row)) } },
+            );
+          }}
+          onKeepBoth={(taken) => {
+            const { done, left, undoing } = sheet.outcome;
+            void move(taken, {
+              undoing,
+              rename: true,
+              before: { done, left: left.filter((row) => !taken.includes(row)) },
+            });
+          }}
+          onUndo={
+            !sheet.outcome.undoing && sheet.outcome.done.length
+              ? () => void moveBack(sheet.outcome)
+              : undefined
+          }
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "save-outcome" ? (
+        <FileOutcomes
+          title={gt`Not saved: ${{ count: sheet.outcome.left.length }}`}
+          done={gt`Saved: ${{ count: sheet.outcome.done.length }}`}
+          left={sheet.outcome.left}
+          saving
+          onAgain={(again) => {
+            const { done, left } = sheet.outcome;
+            void saveAll(
+              again.map((row) =>
+                row.entry.source === "folder" && row.entry.spaceId === spaceId
+                  ? refreshed(row, row.entry.file.path, (file) => ({
+                      entry: folderEntry(spaceId, file),
+                    }))
+                  : row,
+              ),
+              sheet.folder,
+              { done, left: left.filter((row) => !again.includes(row)) },
+            );
           }}
           onClose={() => setSheet(null)}
         />
@@ -1382,7 +2124,13 @@ export function SpaceFileList({
   );
   if (embedded) return content;
   return (
-    <TetFrame title={folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName}>
+    <TetFrame
+      title={
+        picker
+          ? gt`From Files`
+          : (folders.at(-1) ?? pageSpaceName(space, catalog?.spaces, gt) ?? spaceName)
+      }
+    >
       {content}
     </TetFrame>
   );

@@ -1,3 +1,4 @@
+import { chosenName } from "./selectedFiles";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
@@ -560,6 +561,10 @@ export function TetMessage({
     );
   }
   if (message.role === "user") {
+    const names = message.selected
+      ?.filter((file) => !file.attached)
+      .map(chosenName)
+      .join("\n");
     return (
       <View
         style={{
@@ -571,7 +576,7 @@ export function TetMessage({
         }}
       >
         {attachments}
-        {text ? (
+        {text || names ? (
           <View
             style={{
               paddingVertical: 11,
@@ -581,7 +586,15 @@ export function TetMessage({
               backgroundColor: colors.bubble,
             }}
           >
-            <TetMarkdown text={text} user bubble />
+            {text ? <TetMarkdown text={text} user bubble /> : null}
+            {names ? (
+              <Text
+                selectable
+                style={{ color: colors.bubbleText, fontWeight: "600", marginTop: text ? 5 : 0 }}
+              >
+                {names}
+              </Text>
+            ) : null}
           </View>
         ) : null}
         <View style={{ flexDirection: "row", alignItems: "center" }}>

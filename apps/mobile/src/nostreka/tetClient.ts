@@ -1,3 +1,4 @@
+import { SelectedFile, uniqueFiles, fileKey } from "./selectedFiles";
 import { messageFile, reuseRevision } from "./fileRef";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import { nostrekaOfflineWindow, TET_CONTACT_KEY } from "./offlineWindow";
@@ -40,6 +41,7 @@ export interface TetThreadRef {
 
 export interface TetSeszatRef extends TetThreadRef {
   readonly source: "seszat";
+  readonly spaceId?: string;
   readonly messageId?: string;
   readonly fileId?: string;
 }
@@ -166,7 +168,12 @@ export interface TetCatalog {
   }[];
   readonly files?: readonly { id: string; spaceId: string; fileRef?: FileRef }[];
   readonly fileRefVersion?: number;
+  /** 1 when the home keeps the files of conversations, so they can be deleted and corrected. */
   readonly fileDeliveryVersion?: number;
+  readonly fileSearchVersion?: number;
+  /** Whether an imported chat outlives the thread that continued it. */
+  readonly continuationsFollow?: boolean;
+  readonly savedChunkVersion?: number;
   readonly projectsVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;
@@ -217,6 +224,7 @@ export interface TetCatalog {
   readonly assignments?: ReadonlyArray<{
     readonly ref: TetThreadRef;
     readonly spaceId: string;
+    readonly projectId?: string;
     readonly hiddenHelper?: boolean | "caretaker";
     readonly helper?: { readonly added: boolean };
   }>;
@@ -423,6 +431,7 @@ const MessageReply = Schema.Struct({ messageId: Schema.String, text: Schema.Stri
 export interface TetContactFile {
   readonly id: string;
   readonly fileId?: string;
+  readonly canRetryDelivery?: boolean;
   readonly delivery?: import("@t3tools/contracts").FileDelivery;
   readonly sourcePath?: string;
   readonly fullSizeBytes?: number;
@@ -475,6 +484,7 @@ export interface TetContactMessage {
   readonly reply?: typeof MessageReply.Type;
   readonly quote?: string;
   readonly quoteSource?: string;
+  readonly selected?: readonly SelectedFile[];
   /** Set on a failed turn, whose `text` is the engine's own. Older homes send only the text. */
   readonly error?: TetTurnError;
   /** Set on the person's answer to a question, which `text` repeats. Older homes send only that. */
@@ -582,6 +592,7 @@ export interface TetSendParams {
   readonly commandId: string;
   readonly text: string;
   readonly files?: ReadonlyArray<TetFileInput>;
+  readonly selected?: readonly SelectedFile[];
   readonly reply?: typeof MessageReply.Type;
   readonly quote?: string;
   readonly source?: string;
@@ -596,7 +607,10 @@ export interface TetRespondParams {
   readonly dismiss?: boolean;
 }
 
-export type TetWorkFile = Pick<TetContactFile, "id" | "name" | "mime" | "fileRef" | "version">;
+export type TetWorkFile = Pick<
+  TetContactFile,
+  "id" | "name" | "mime" | "fileRef" | "version" | "delivery" | "canRetryDelivery" | "fullSizeBytes"
+> & { readonly ref?: TetSeszatRef };
 
 /** A published answer of a helper, or the person's own follow-up to it. */
 export interface TetMatterReply {
@@ -1224,6 +1238,7 @@ const Outgoing = Schema.Struct({
   commandId: Schema.String,
   text: Schema.String,
   attachments: Attachments,
+  selected: Schema.optional(Schema.Array(SelectedFile)),
   /** What a message sent again pointed at. The phone's composer cannot hold these. */
   reply: Schema.optionalKey(MessageReply),
   quote: Schema.optionalKey(Schema.String),
@@ -1240,6 +1255,7 @@ const StoredDraft = Schema.Struct({
   /** The task's question that `text` was begun for. A newer question must not get it unseen. */
   asked: Schema.optionalKey(Schema.String),
   attachments: Attachments,
+  selected: Schema.optional(Schema.Array(SelectedFile)),
   outbox: Schema.optionalKey(Schema.Array(Outgoing)),
   /** Written by versions that kept one message, together with `revision`. */
   pending: Schema.optional(
@@ -1270,7 +1286,7 @@ const StoredDraft = Schema.Struct({
 const isDrafts = Schema.is(Schema.Record(Schema.String, StoredDraft));
 type TetDraft = Pick<
   typeof StoredDraft.Type,
-  "text" | "asked" | "attachments" | "pendingMatter"
+  "text" | "asked" | "attachments" | "selected" | "pendingMatter"
 > & {
   readonly outbox: ReadonlyArray<TetOutgoing>;
   readonly answers: ReadonlyMap<string, AnswerFields>;
@@ -1283,6 +1299,7 @@ function storedDraft(saved: typeof StoredDraft.Type): TetDraft {
     text,
     ...(saved.asked === undefined ? {} : { asked: saved.asked }),
     attachments,
+    selected: saved.selected,
     pendingMatter,
     outbox: saved.outbox ?? [],
     answers: new Map(Object.entries(saved.answers)),
@@ -1304,10 +1321,11 @@ function joinAttachments(...lists: ReadonlyArray<ReadonlyArray<TetDraftAttachmen
   return [...new Map(files.map((file) => [file.id, file])).values()];
 }
 
-type TetDraftContent = Pick<TetOutgoing, "text" | "attachments">;
+type TetDraftContent = Pick<TetOutgoing, "text" | "attachments" | "selected">;
 const joinContent = (first: TetDraftContent, second: TetDraftContent) => ({
   text: [first.text, second.text].filter((text) => text.trim()).join("\n\n"),
   attachments: joinAttachments(first.attachments, second.attachments),
+  selected: uniqueFiles([...(first.selected ?? []), ...(second.selected ?? [])]),
 });
 
 export function canOpenWorkThread(
@@ -1510,8 +1528,7 @@ export class NostrekaTetClient {
     const { catalog } = this.#snapshot;
     if (!catalog) return null;
     const assignment = catalog.assignments?.find(({ ref }) => isSameThread(ref, thread));
-    const projectId =
-      (assignment as { readonly projectId?: string } | undefined)?.projectId ?? null;
+    const projectId = assignment?.projectId ?? null;
     if (!projectId) return null;
     return catalog.spaces.some((space) => space.id === projectId && space.parentId === spaceId)
       ? projectId
@@ -1539,6 +1556,12 @@ export class NostrekaTetClient {
     return !!this.#snapshot.catalog?.history?.some(
       ({ ref, live }) => ref.source !== "tet" && !!live && isSameThread(live, thread),
     );
+  }
+
+  /** Whether this thread is in a project, which the home keeps when it moves to another computer. */
+  hasProject(thread: TetThreadRef) {
+    const spaceId = this.#lastSpace(thread);
+    return spaceId !== null && this.#lastProject(thread, spaceId) !== null;
   }
 
   /** Keeps a moving thread's place in its Space. Null when the home is too old to do it. */
@@ -1659,6 +1682,23 @@ export class NostrekaTetClient {
     }).catch(() => undefined);
   }
 
+  async addReference(file: SelectedFile, session: number) {
+    if (!this.#accepts(session, undefined)) return;
+    const draft = this.getDraft();
+    await this.#saveDraft("personal", {
+      ...draft,
+      selected: uniqueFiles([...(draft.selected ?? []), file]),
+    });
+  }
+
+  removeReference(key: string) {
+    const draft = this.getDraft();
+    void this.#saveDraft("personal", {
+      ...draft,
+      selected: draft.selected?.filter((file) => fileKey(file) !== key),
+    }).catch(() => undefined);
+  }
+
   async addAttachments(
     added: ReadonlyArray<TetDraftAttachment>,
     session: number,
@@ -1733,11 +1773,12 @@ export class NostrekaTetClient {
   async queueDraft(newId: () => string, spaceId = "personal") {
     const draft = this.getDraft(spaceId);
     const text = draft.text.trim();
-    const { attachments } = draft;
-    if (!text && !attachments?.length) return;
+    const { attachments, selected } = draft;
+    if (!text && !attachments?.length && !selected?.length) return;
     const message = {
       commandId: newId(),
       text,
+      ...(selected?.length ? { selected } : {}),
       ...(attachments?.length ? { attachments } : {}),
     };
     this.#draftResets++;
@@ -1745,6 +1786,7 @@ export class NostrekaTetClient {
       ...draft,
       text: "",
       attachments: [],
+      selected: [],
       outbox: [...draft.outbox, message],
     });
     this.#deliverIfLive(spaceId);
@@ -1785,8 +1827,23 @@ export class NostrekaTetClient {
   }
 
   async #deliverMessage(message: TetOutgoing, spaceId: string) {
-    const { attachments = [], tried: _tried, stopped: _stopped, ...params } = message;
+    const {
+      attachments = [],
+      selected: references = [],
+      tried: _tried,
+      stopped: _stopped,
+      ...params
+    } = message;
     const { commandId } = params;
+    const selected = uniqueFiles([
+      ...references,
+      ...attachments.flatMap((a) => (a.selected ? [a.selected] : [])),
+    ]);
+    if (selected.length && this.#snapshot.catalog?.fileSearchVersion !== 1) {
+      if (this.#snapshot.catalog)
+        await this.#updateMessage(commandId, { ...message, stopped: "failed" }, spaceId);
+      return false;
+    }
     let files: ReadonlyArray<TetFileInput>;
     try {
       files = await Promise.all(
@@ -1803,7 +1860,10 @@ export class NostrekaTetClient {
     await this.#updateMessage(commandId, { ...message, tried: true }, spaceId);
     if (!this.#message(commandId, spaceId)) return false;
     try {
-      await this.sendTet({ ...params, ...(files.length ? { files } : {}) }, spaceId);
+      await this.sendTet(
+        { ...params, ...(files.length ? { files } : {}), ...(selected.length ? { selected } : {}) },
+        spaceId,
+      );
     } catch (error) {
       // Only an earlier attempt can still have reached Tet, so `tried` goes back to what it was.
       if (isTetRejection(error))
@@ -1926,6 +1986,15 @@ export class NostrekaTetClient {
         readonly error?: unknown;
       };
       if (result.status !== 200) {
+        if (
+          method === "fileSearch" &&
+          !signal?.aborted &&
+          typeof data.error === "string" &&
+          /unknown (?:home request|request|method)|unavailable through the tet home/i.test(
+            data.error,
+          )
+        )
+          this.#fileSearchUnavailable();
         throw new TetCallError({
           status: result.status,
           message: typeof data.error === "string" ? data.error : "Tet is unavailable.",
@@ -1936,6 +2005,12 @@ export class NostrekaTetClient {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
     }
+  }
+
+  #fileSearchUnavailable() {
+    const { catalog } = this.#snapshot;
+    if (catalog?.fileSearchVersion === 1)
+      this.#update({ catalog: { ...catalog, fileSearchVersion: 0 } });
   }
 
   async refreshCatalog(signal?: AbortSignal): Promise<TetCatalog> {

@@ -175,7 +175,7 @@ function ThreadProjectSheet({
   const projects = projectsOf(request.spaceId).filter((p) => !p.archived);
   const title =
     request.kind === "create"
-      ? gt`New project`
+      ? gt({ context: "projects inside a Space" })`New project`
       : request.currentProjectId
         ? gt`Change project`
         : gt`Continue as a project`;
