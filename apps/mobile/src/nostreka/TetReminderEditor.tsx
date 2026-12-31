@@ -113,6 +113,8 @@ export function Field({
   | "autoCapitalize"
   | "autoCorrect"
   | "keyboardType"
+  | "returnKeyType"
+  | "onSubmitEditing"
   | "style"
 >) {
   const colors = useLandscapeColors();

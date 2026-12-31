@@ -15,7 +15,7 @@ export function Sheet(props: SheetProps) {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <FormSheet
-      isOpen={isOpen}
+      isOpen={isOpen && !props.leaving}
       detents={props.tall ? [0.9] : [0.5, 0.9]}
       prefersGrabberVisible={false}
       preventNativeDismiss={props.dismissDisabled}
@@ -34,7 +34,7 @@ export function Sheet(props: SheetProps) {
               hideBottomBorder
             />
             <ScreenContent>
-              <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+              <SheetOpenContext value={isOpen && !props.leaving}>{props.children}</SheetOpenContext>
             </ScreenContent>
             <View
               pointerEvents="none"

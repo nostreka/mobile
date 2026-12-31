@@ -26,7 +26,7 @@ export function Sheet(props: SheetProps) {
 
   return (
     <FormSheet
-      isOpen={isOpen}
+      isOpen={isOpen && !props.leaving}
       detents={props.tall ? [0.9] : formSheetDetents(0.5, 0.9)}
       prefersGrabberVisible
       preventNativeDismiss={props.dismissDisabled}
@@ -47,7 +47,7 @@ export function Sheet(props: SheetProps) {
             scrollEdgeEffects={HEADER_SCROLL_EDGE_EFFECTS}
             className="flex-1 bg-sheet"
           >
-            <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>
+            <SheetOpenContext value={isOpen && !props.leaving}>{props.children}</SheetOpenContext>
             <NativeHeader
               backgroundColor="rgba(0,0,0,0)"
               tintColorClassName="accent-foreground"
