@@ -158,7 +158,7 @@ it("clears data and hides on 401/403 after a read, withdraws stale data on 404 d
 
   // 401 and 403 on delete clear data, drop queued deletes and hide immediately.
   for (const denied of [401, 403] as const) {
-    const calls: (string | undefined)[] = [];
+    const calls: unknown[] = [];
     const reports = createReports(
       `denied-${denied}`,
       true,
@@ -173,7 +173,7 @@ it("clears data and hides on 401/403 after a read, withdraws stale data on 404 d
     const firstDelete = reports.remove("second");
     reports.remove("first");
     await firstDelete;
-    expect(calls).toEqual([undefined, "second"]);
+    expect(calls).toEqual([undefined, { remove: "second" }]);
     expect(reports.snapshot()).toMatchObject({
       hidden: true,
       deleting: [],
@@ -385,4 +385,30 @@ it("keeps the form only while the result it repeats still holds", () => {
   expect(showing({ ...checked, id: "other" })).toBeUndefined();
   expect(showing()).toBeUndefined();
   expect(handedReport(undefined, handing)).toBeUndefined();
+});
+
+it("shows the task that undoes a repair, and says so when that failed", async () => {
+  let fail = true;
+  let answer = list;
+  const asked: unknown[] = [];
+  const reports = createReports(
+    "undo",
+    true,
+    async (_, change) => {
+      asked.push(change);
+      if (!change) return answer;
+      if (fail) throw new Error("offline");
+      answer = remaining;
+      return answer;
+    },
+    status,
+  );
+  await reports.refresh();
+  await reports.undo("first");
+  expect(reports.snapshot()).toMatchObject({ data: list, undoFailed: "first" });
+  fail = false;
+  await reports.undo("first");
+  expect(asked.at(-2)).toEqual({ undo: "first" });
+  expect(reports.snapshot().data).toEqual(remaining);
+  expect(reports.snapshot().undoFailed).toBeUndefined();
 });

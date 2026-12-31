@@ -31,6 +31,10 @@ export interface ReportAssessment {
   serious?: boolean;
   /** The open task that repairs the problem, unlike the entry's own `task`, where it was noticed. */
   task?: ReportTask;
+  /** Agents made this repair by themselves, and the person can have it undone. */
+  undo?: boolean;
+  /** The task that undoes the repair, once the person asked for it. */
+  undone?: ReportTask;
   /** Reports with the same cause. */
   same?: string[];
   /** The newer report whose assessment answers this one too. */
@@ -104,7 +108,8 @@ export function groupAssessment(group: ReportGroup) {
         other?.at === first.at &&
         other.verdict === first.verdict &&
         other.conclusion === first.conclusion &&
-        other.task?.uid === first.task?.uid,
+        other.task?.uid === first.task?.uid &&
+        other.undone?.uid === first.undone?.uid,
     );
   return {
     shared: shared ? group.entries[0] : undefined,
@@ -225,9 +230,14 @@ interface ReportState {
   deleting: string[];
   errors: string[];
   deleted?: string | undefined;
+  undoing?: string | undefined;
+  undoFailed?: string | undefined;
 }
 
-type Request = (signal: AbortSignal, remove?: string) => Promise<FrictionReportsResponse>;
+type Request = (
+  signal: AbortSignal,
+  change?: { readonly remove: string } | { readonly undo: string },
+) => Promise<FrictionReportsResponse>;
 
 // Each access scope owns its requests and snapshot. A late reply cannot update another scope.
 export function createReports(
@@ -241,6 +251,7 @@ export function createReports(
   let state = empty;
   let read: AbortController | undefined;
   let write: AbortController | undefined;
+  let undoing: AbortController | undefined;
   const update = (next: ReportState) => {
     state = next;
     for (const listener of listeners) listener();
@@ -273,7 +284,7 @@ export function createReports(
     while (state.deleting.length) {
       const id = state.deleting[0]!;
       try {
-        const data = await request(controller.signal, id);
+        const data = await request(controller.signal, { remove: id });
         if (controller.signal.aborted) return;
         update({ ...state, data, failed: false, deleted: id, deleting: state.deleting.slice(1) });
       } catch (error) {
@@ -335,7 +346,24 @@ export function createReports(
       });
       return drain();
     },
+    /** An agent does it in a task of its own, which the answer shows with the report. */
+    async undo(id: string) {
+      if (state.undoing) return;
+      update({ ...state, undoing: id, undoFailed: undefined });
+      const controller = new AbortController();
+      undoing = controller;
+      let failed = false;
+      try {
+        await request(controller.signal, { undo: id });
+      } catch {
+        failed = true;
+      }
+      if (controller.signal.aborted) return;
+      update({ ...state, undoing: undefined, undoFailed: failed ? id : undefined });
+      await refresh();
+    },
     dispose() {
+      undoing?.abort();
       read?.abort();
       write?.abort();
       write = undefined;
