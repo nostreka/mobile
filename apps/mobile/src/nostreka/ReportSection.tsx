@@ -47,12 +47,15 @@ function ReportTaskLink({
   task,
   parent,
   repair = false,
+  undone = false,
   unavailable = false,
 }: {
   task: ReportTask | null;
   parent: boolean;
   /** The task repairs the problem. Otherwise the problem was only noticed there. */
   repair?: boolean;
+  /** The task undoes the repair. */
+  undone?: boolean;
   unavailable?: boolean;
 }) {
   const gt = useGT();
@@ -81,9 +84,11 @@ function ReportTaskLink({
       onPress={() => navigation.navigate("TetTask", { spaceId: task.projectId, issue: task.ref })}
     >
       <Text style={{ color: colors.muted, fontSize: 13 }}>
-        {repair
-          ? gt({ context: "label before the task that repairs a problem" })`Repair`
-          : gt({ context: "label before the task where a problem was noticed" })`Noticed in`}
+        {undone
+          ? gt({ context: "label before the task that undoes a repair" })`Undone`
+          : repair
+            ? gt({ context: "label before the task that repairs a problem" })`Repair`
+            : gt({ context: "label before the task where a problem was noticed" })`Noticed in`}
       </Text>
       <Text
         style={{ color: colors.accent, flexShrink: 1 }}
@@ -112,10 +117,16 @@ function Result({
   entry,
   parent,
   onHandOver,
+  onUndo,
+  undoing,
+  undoFailed,
 }: {
   entry: ReportEntry;
   parent: boolean;
   onHandOver: () => void;
+  onUndo: () => void;
+  undoing: boolean;
+  undoFailed: boolean;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -190,6 +201,18 @@ function Result({
         </>
       ) : null}
       {result.task ? <ReportTaskLink task={result.task} parent={parent} repair /> : null}
+      {result.undone ? <ReportTaskLink task={result.undone} parent={parent} undone /> : null}
+      {result.undo ? (
+        <>
+          <Button label={gt`Undo the repair`} onPress={onUndo} disabled={undoing} />
+          <Text style={small}>{gt`An agent removes only this change. Later edits stay.`}</Text>
+        </>
+      ) : null}
+      {undoFailed ? (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {gt`Couldn’t undo the repair.`}
+        </Text>
+      ) : null}
       {result.repairIn?.length ? (
         <Button label={gt`Create a repair task`} onPress={onHandOver} />
       ) : null}
@@ -314,15 +337,10 @@ export function useReportItems(
       createReports(
         accessKey,
         initiallyOpen,
-        (signal, id) =>
-          id === undefined
+        (signal, change) =>
+          change === undefined
             ? tet.call<FrictionReportsResponse>("frictionReports", spaceId, {}, signal)
-            : tet.call<FrictionReportsResponse & { removed: string }>(
-                "frictionReports",
-                spaceId,
-                { remove: id },
-                signal,
-              ),
+            : tet.call<FrictionReportsResponse>("frictionReports", spaceId, change, signal),
         (error) => (isTetCallError(error) ? error.status : null),
       ),
     [accessKey, spaceId, initiallyOpen],
@@ -365,6 +383,13 @@ export function useReportItems(
     setRepairIn(projects);
     setHanding({ scope: reports.accessKey, entry: entry.id, assessment });
   };
+  const undoOf = ({ id, assessment }: ReportEntry) => ({
+    onUndo: () => {
+      if (assessment?.task) void reports.undo(id, assessment.task.uid).then(onTaskAdded);
+    },
+    undoing: state.undoing !== undefined,
+    undoFailed: state.undoFailed === id,
+  });
   const items: PageItem[] = [];
   const result = {
     items,
@@ -530,7 +555,12 @@ export function useReportItems(
           {project ? <Text style={meta}>{project}</Text> : null}
           {details(group.symptom, group.impact, group.location)}
           {shared ? (
-            <Result entry={shared} parent={parent} onHandOver={() => handOver(shared)} />
+            <Result
+              entry={shared}
+              parent={parent}
+              onHandOver={() => handOver(shared)}
+              {...undoOf(shared)}
+            />
           ) : null}
           {multiple && outcomes.length ? (
             <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600" }}>
@@ -579,7 +609,12 @@ export function useReportItems(
               {multiple && <Text style={meta}>{date(entry.updatedAt)}</Text>}
               {details(symptom, impact, location)}
               {shared ? null : (
-                <Result entry={entry} parent={parent} onHandOver={() => handOver(entry)} />
+                <Result
+                  entry={entry}
+                  parent={parent}
+                  onHandOver={() => handOver(entry)}
+                  {...undoOf(entry)}
+                />
               )}
               <ReportTaskLink
                 task={entry.task}
