@@ -55,6 +55,12 @@ public final class T3NativeControlsModule: Module {
       Events("onMetricsChange")
     }
 
+    View(T3PdfPageView.self) {
+      ViewName("PdfPage")
+      Prop("url") { (view: T3PdfPageView, value: URL) in view.url = value }
+      Prop("page") { (view: T3PdfPageView, value: Int) in view.page = value }
+    }
+
     View(T3ScrollEdgeBleedView.self) {
       ViewName("ScrollEdgeBleed")
     }

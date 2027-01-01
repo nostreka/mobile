@@ -27,6 +27,8 @@ export function FileReader(props: {
   readonly title?: string;
   readonly subtitle: string;
   readonly details?: ReactNode;
+  /** The page a PDF opens on. */
+  readonly page?: number | undefined;
   readonly document: ReaderDocument;
   /** What the system's viewer opens. It mints its own URL: a cached one can expire first. */
   readonly nativeSource:
@@ -191,6 +193,7 @@ export function FileReader(props: {
         <AttachmentDocumentBody
           document={document}
           name={file.name}
+          page={props.page}
           environmentId={props.environmentId}
           htmlRender={props.htmlRender ?? false}
           nativeViewer={nativeViewer}

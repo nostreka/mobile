@@ -13,9 +13,15 @@ import { useFormattingLocale } from "../i18n/formattingLocale";
 import { fileVersionLabel } from "./fileState";
 import { useTetRead } from "./TetPage";
 import { entryOf, isDelivered, type FileHistory } from "./fileHistory";
-import { nameOf, selectionKey, toggleSelected, type CollectionEntry } from "./spaceCollection";
+import {
+  nameOf,
+  selectionKey,
+  toggleSelected,
+  type CollectionEntry,
+  type FileMatch,
+} from "./spaceCollection";
 import { loadCollectionFile } from "./spaceFileSource";
-import { fileSelectionAtom, usePlaceLabel } from "./SpaceFileRows";
+import { fileSelectionAtom, useMatchReason, usePlaceLabel } from "./SpaceFileRows";
 import { nostrekaTetClient as tet } from "./tetClient";
 import { useOpenTetLink } from "./useOpenTetLink";
 
@@ -53,6 +59,10 @@ export function SpaceFileScreen({
       key={revisionId}
       entry={known}
       revisionId={revisionId}
+      // Only the version that the search read holds the passage.
+      passage={
+        entry.match?.kind === "content" && revisionId === entry.revisionId ? entry.match : undefined
+      }
       onSelect={setRevisionId}
       selectionId={route.params.selectionId}
     />
@@ -62,12 +72,14 @@ export function SpaceFileScreen({
 function Reader({
   entry,
   revisionId,
+  passage,
   onSelect,
   selectionId,
 }: {
   selectionId: string | undefined;
   entry: CollectionEntry;
   revisionId: string;
+  passage: FileMatch | undefined;
   onSelect: (revisionId: string) => void;
 }) {
   const { spaceId } = entry;
@@ -81,6 +93,7 @@ function Reader({
     currentRevisionId: entry.currentRevisionId ?? entry.revisionId,
   };
   const placeLabel = usePlaceLabel();
+  const quote = useMatchReason(passage);
   const { catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   // The computer whose rules the links and images of a Markdown file follow.
   const environmentId = catalog ? EnvironmentId.make(catalog.homeEnvironmentId) : null;
@@ -109,6 +122,7 @@ function Reader({
       key={mimeType}
       file={{ name, mimeType }}
       subtitle={placeLabel(entry)}
+      page={passage?.page}
       details={
         <>
           {entry.source === "library" && entry.versions.length > 1 ? (
@@ -127,6 +141,11 @@ function Reader({
               {entry.versions[0]?.version !== undefined
                 ? fileVersionLabel(entry.versions[0].version)
                 : gt`Earlier version`}
+            </Text>
+          ) : null}
+          {quote ? (
+            <Text numberOfLines={2} className="bg-sheet px-4 py-2 text-sm text-foreground-muted">
+              {quote}
             </Text>
           ) : null}
           {selectionId && catalog?.fileSearchVersion === 1 ? (
