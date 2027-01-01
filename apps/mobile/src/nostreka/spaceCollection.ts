@@ -26,6 +26,8 @@ export interface FileMatch {
   readonly ref?: { source: string; environmentId: string; threadId: string; messageId: string };
   readonly page?: number;
   readonly section?: string;
+  /** Set when the words were read from a scan or photo. An older home never sends it. */
+  readonly ocr?: "recognized" | "uncertain";
 }
 
 /** One file in the Files of a Space, whichever source told about it. */

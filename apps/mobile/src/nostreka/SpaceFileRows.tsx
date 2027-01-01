@@ -130,8 +130,10 @@ interface FileItemProps {
 }
 
 /** Why a search found a file: where the words stand and what is written there. */
-export function useMatchReason(match: FileMatch | undefined) {
+export function useMatchReason(match: FileMatch | undefined, name: string) {
   const gt = useGT();
+  // The home counts a photo as page 1.
+  const page = filePreviewKind({ name }) === "image" ? undefined : match?.page;
   return match?.kind === "previousName"
     ? gt`Earlier name · ${{ name: match.text }}`
     : match?.kind === "message"
@@ -139,8 +141,8 @@ export function useMatchReason(match: FileMatch | undefined) {
       : match?.kind === "statement"
         ? gt`Description · ${{ excerpt: match.text }}`
         : match?.kind === "content"
-          ? match.page
-            ? gt`Page ${{ page: match.page }} · ${{ excerpt: match.text }}`
+          ? page
+            ? gt`Page ${{ page }} · ${{ excerpt: match.text }}`
             : match.section
               ? gt`Section ${{ section: match.section }} · ${{ excerpt: match.text }}`
               : match.text
@@ -149,13 +151,23 @@ export function useMatchReason(match: FileMatch | undefined) {
             : null;
 }
 
+/** Says that the words of a match were read from a picture, and so can be wrong. */
+function useOcrLabel(match: FileMatch | undefined) {
+  const gt = useGT();
+  if (!match?.ocr) return null;
+  return match.ocr === "uncertain"
+    ? gt`Recognized from an image (OCR), uncertain. Check the original.`
+    : gt`Recognized from an image (OCR)`;
+}
+
 /** What a file says beside its name. */
 function useFileText({ entry, within, showPlace, copy }: FileItemProps) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const fileDetails = useFileDetails();
   const placeLabel = usePlaceLabel();
-  const reason = useMatchReason(entry.match);
+  const reason = useMatchReason(entry.match, entry.name);
+  const ocr = useOcrLabel(entry.match);
   const previous = !!entry.currentRevisionId && entry.currentRevisionId !== entry.revisionId;
   const versions =
     entry.source === "library" &&
@@ -178,7 +190,12 @@ function useFileText({ entry, within, showPlace, copy }: FileItemProps) {
         ? [gt`Versions: ${{ count: versions.length }}`]
         : []),
   ].join(" · ");
-  return { details, reason, label: [entry.name, details, reason].filter(Boolean).join(", ") };
+  return {
+    details,
+    reason,
+    ocr,
+    label: [entry.name, details, reason, ocr].filter(Boolean).join(", "),
+  };
 }
 
 /** Offers what a touch and hold does to people who cannot do it. */
@@ -224,7 +241,7 @@ export function FileRow({
   const gt = useGT();
   const colors = useLandscapeColors();
   const openPassage = useOpenPassage(true);
-  const { details, reason, label } = useFileText(props);
+  const { details, reason, ocr, label } = useFileText(props);
   const press = useFilePress(props);
   const ref = entry.match?.kind === "message" && !compact ? entry.match.ref : undefined;
   const selecting = picked !== undefined;
@@ -264,6 +281,7 @@ export function FileRow({
               <Text style={{ color: colors.text, fontSize: 16 }}>{entry.name}</Text>
               <Text style={{ color: colors.muted, fontSize: 13 }}>{details}</Text>
               {reason ? <Text style={{ color: colors.text, fontSize: 14 }}>{reason}</Text> : null}
+              {ocr ? <Text style={{ color: colors.muted, fontSize: 13 }}>{ocr}</Text> : null}
             </View>
           )}
         </Pressable>

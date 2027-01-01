@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { Image } from "expo-image";
 import { useGT } from "gt-react-native";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { PdfPreview } from "../../components/PdfPreview";
 import { Button } from "../../components/ui/Button";
@@ -169,6 +170,18 @@ export function AttachmentDocumentBody(props: {
           {...(document.refresh ? { refreshUri: document.refresh } : {})}
         />
       </View>
+    );
+  if (document.kind === "image" && props.nativeViewer === null)
+    return (
+      <Pressable
+        className="flex-1"
+        style={{ paddingTop: headerInset }}
+        accessibilityRole="imagebutton"
+        accessibilityLabel={props.name}
+        onPress={props.onOpenNative}
+      >
+        <Image source={document.uri} contentFit="contain" style={{ flex: 1 }} />
+      </Pressable>
     );
   return props.nativeError
     ? noPreview(props.nativeError, "secondary")
