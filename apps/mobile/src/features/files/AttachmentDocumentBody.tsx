@@ -41,6 +41,8 @@ export function AttachmentDocumentBody(props: {
       Pick<ReturnType<typeof useAttachmentDocument>, "failure" | "share" | "sharing" | "refresh">
     >;
   readonly name: string;
+  /** The page a PDF opens on. */
+  readonly page?: number | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly htmlRender: boolean;
   readonly nativeViewer: "pending" | "open" | "closed" | "unavailable" | null;
@@ -163,7 +165,7 @@ export function AttachmentDocumentBody(props: {
       <View className="flex-1" style={{ paddingTop: headerInset }}>
         <PdfPreview
           key={document.uri}
-          uri={document.uri}
+          uri={props.page ? `${document.uri}#page=${props.page}` : document.uri}
           {...(document.refresh ? { refreshUri: document.refresh } : {})}
         />
       </View>

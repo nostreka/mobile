@@ -16,7 +16,7 @@ import { fileVersionLabel } from "./fileState";
 import { useFileThumbnail } from "./fileThumbnails";
 import { useLandscapeColors } from "./Landscape";
 import { useOpenPassage } from "./TetHistory";
-import type { CollectionEntry, FileSelection } from "./spaceCollection";
+import type { CollectionEntry, FileMatch, FileSelection } from "./spaceCollection";
 import type { SpaceFolder } from "./spaceFiles";
 import { useFileDetails } from "./SpaceFileSheets";
 import { Action, DockIcon, targetSize } from "./TetControls";
@@ -125,31 +125,37 @@ interface FileItemProps {
   picked: boolean | undefined;
   onOpen: () => void;
   onToggle: () => void;
+  /** Says that it is a copy living on its own. */
+  copy?: string | undefined;
+}
+
+/** Why a search found a file: where the words stand and what is written there. */
+export function useMatchReason(match: FileMatch | undefined) {
+  const gt = useGT();
+  return match?.kind === "previousName"
+    ? gt`Earlier name · ${{ name: match.text }}`
+    : match?.kind === "message"
+      ? gt`Message · ${{ excerpt: match.text }}`
+      : match?.kind === "statement"
+        ? gt`Description · ${{ excerpt: match.text }}`
+        : match?.kind === "content"
+          ? match.page
+            ? gt`Page ${{ page: match.page }} · ${{ excerpt: match.text }}`
+            : match.section
+              ? gt`Section ${{ section: match.section }} · ${{ excerpt: match.text }}`
+              : match.text
+          : match?.kind === "path"
+            ? match.text
+            : null;
 }
 
 /** What a file says beside its name. */
-function useFileText({ entry, within, showPlace }: FileItemProps) {
+function useFileText({ entry, within, showPlace, copy }: FileItemProps) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const fileDetails = useFileDetails();
   const placeLabel = usePlaceLabel();
-  const match = entry.match;
-  const reason =
-    match?.kind === "previousName"
-      ? gt`Earlier name · ${{ name: match.text }}`
-      : match?.kind === "message"
-        ? gt`Message · ${{ excerpt: match.text }}`
-        : match?.kind === "statement"
-          ? gt`Description · ${{ excerpt: match.text }}`
-          : match?.kind === "content"
-            ? match.page
-              ? gt`Page ${{ page: match.page }} · ${{ excerpt: match.text }}`
-              : match.section
-                ? gt`Section ${{ section: match.section }} · ${{ excerpt: match.text }}`
-                : match.text
-            : match?.kind === "path"
-              ? match.text
-              : null;
+  const reason = useMatchReason(entry.match);
   const previous = !!entry.currentRevisionId && entry.currentRevisionId !== entry.revisionId;
   const versions =
     entry.source === "library" &&
@@ -158,6 +164,7 @@ function useFileText({ entry, within, showPlace }: FileItemProps) {
       : [];
   const number = versions.find(({ id }) => id === entry.revisionId)?.version;
   const details = [
+    ...(copy ? [copy] : []),
     ...(showPlace || entry.source !== "folder"
       ? [
           placeLabel(entry, within),

@@ -46,7 +46,13 @@ import {
   type FileOutcome,
   type MoveRow,
 } from "./fileBatch";
-import { deleteDelivered, isDelivered } from "./fileHistory";
+import {
+  createDecisionSender,
+  deleteDelivered,
+  isDelivered,
+  type FileHistory,
+} from "./fileHistory";
+import { fileVersionLabel } from "./fileState";
 import { useLandscapeColors } from "./Landscape";
 import { pickSaveFolder, saveIntoFolder } from "./saveToFolder";
 import {
@@ -70,6 +76,7 @@ import {
   type RecentDocument,
   type SavedItem,
 } from "./spaceCollection";
+import { copyOf, originalEntry, type FileCopy, type SavedCopy } from "./fileCopies";
 import { CreateFileLink, FileLinks } from "./SpaceFileLinks";
 import {
   fileSelectionAtom,
@@ -84,6 +91,7 @@ import {
 } from "./SpaceFileRows";
 import { loadCollectionFile } from "./spaceFileSource";
 import {
+  ChooseFolder,
   CompareCopies,
   DeletedTexts,
   FileOutcomes,
@@ -118,7 +126,7 @@ import {
 } from "./spaceFiles";
 import { Action, Disclosure, SearchBox, styles } from "./TetControls";
 import { TetFrame, useTetRead } from "./TetPage";
-import { isSpace, nostrekaTetClient as tet, type TetThreadRef } from "./tetClient";
+import { isSpace, isTetConflict, nostrekaTetClient as tet, type TetThreadRef } from "./tetClient";
 import { useThreadSpaces } from "./useReading";
 
 async function pickPhotos(): Promise<PickedFile[]> {
@@ -179,6 +187,7 @@ type OpenSheet =
   | { readonly kind: "deleted-texts" }
   | { readonly kind: "trash" }
   | { readonly kind: "versions"; readonly entry: LibraryEntry }
+  | { readonly kind: "copy"; readonly entry: LibraryEntry }
   | { readonly kind: "move"; readonly entry: SpaceEntry }
   | { readonly kind: "move-selected"; readonly files: readonly SpaceFile[] }
   | { readonly kind: "move-outcome"; readonly outcome: BatchOutcome<MovingFile> & Moving }
@@ -324,7 +333,7 @@ async function readIfKnown<T>(read: Promise<T>, none: T): Promise<T> {
 const NO_DOCUMENTS = { documents: [] as readonly RecentDocument[], partial: false };
 
 /** What the home knows beside the folder. Each source loads and fails on its own. */
-function useKnownFiles(spaceId: string, atTop: boolean, hasProjects: boolean) {
+function useKnownFiles(spaceId: string, atTop: boolean, hasProjects: boolean, hasCopies: boolean) {
   const library = useTetRead(
     useCallback(
       async (signal: AbortSignal): Promise<readonly SavedItem[]> =>
@@ -348,17 +357,30 @@ function useKnownFiles(spaceId: string, atTop: boolean, hasProjects: boolean) {
     ),
     true,
   );
+  const copies = useTetRead(
+    useCallback(
+      async (signal: AbortSignal): Promise<readonly FileCopy[]> =>
+        hasCopies
+          ? readIfKnown(tet.call<readonly FileCopy[]>("fileCopies", spaceId, {}, signal), [])
+          : [],
+      [spaceId, hasCopies],
+    ),
+    true,
+  );
   return {
+    copies: copies.last ?? [],
     library: library.last ?? [],
     documents: documents.last?.documents ?? [],
     loaded: library.data !== undefined && documents.data !== undefined,
     partial:
       library.error !== undefined ||
+      copies.error !== undefined ||
       documents.error !== undefined ||
       documents.last?.partial === true,
     reload: () => {
       library.reload();
       documents.reload();
+      copies.reload();
     },
   };
 }
@@ -413,6 +435,7 @@ export function SpaceFileList({
     spaceId,
     !path,
     !path && space !== undefined && isSpace(space) && childProjects.length > 0,
+    catalog?.fileCopiesVersion === 1,
   );
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -495,7 +518,9 @@ export function SpaceFileList({
   /** Only a home that keeps the files of conversations has versions and a trash for them. */
   const keepsFiles = catalog?.fileDeliveryVersion === 1;
   const correctable = keepsFiles && grant === "online" && !!space;
+  const copiesFiles = correctable && writable && catalog?.fileCopiesVersion === 1;
   const deliveredProblem = useDeliveredProblem();
+  const [sendOnce] = useState(() => createDecisionSender(tet, uuidv4));
   const blocked = busy || transfer !== null || adding;
   const explain = (cause: unknown) => {
     const code = fileErrorStatus(cause);
@@ -595,9 +620,20 @@ export function SpaceFileList({
     reload();
   };
 
+  const copyLabel = (entry: CollectionEntry) => {
+    const copy = copyOf(known.copies, entry);
+    if (!copy) return undefined;
+    if (!copy.source) return copy.changed ? gt`Changed copy` : gt`Independent copy`;
+    const version = fileVersionLabel(copy.source.version);
+    return copy.changed
+      ? gt`Changed copy of ${{ version }}`
+      : gt`Independent copy of ${{ version }}`;
+  };
   const open = (entry: CollectionEntry, revisionId?: string) => {
     Keyboard.dismiss();
-    navigation.dispatch(StackActions.push("SpaceFile", { entry, revisionId, selectionId }));
+    navigation.dispatch(
+      StackActions.push("SpaceFile", { entry, revisionId, selectionId, copy: copyLabel(entry) }),
+    );
   };
 
   /** Changes a file that the home itself keeps, which needs no computer with a folder. */
@@ -645,6 +681,75 @@ export function SpaceFileList({
                 itemId: entry.itemId,
               },
         ),
+    });
+  };
+
+  const saveCopy = (entry: LibraryEntry, folder: string) =>
+    runDelivered(async () => {
+      const { path: saved } = await sendOnce<SavedCopy>(spaceId, {
+        method: "copyFile",
+        id: entry.itemId,
+        revisionId: entry.revisionId,
+        folder,
+      });
+      reload();
+      return {
+        text: gt`Saved a separate copy: ${{ path: saved }}`,
+        ...(folder === path
+          ? {}
+          : { action: { label: gt`Open folder`, onPress: () => openFolder(folder) } }),
+      };
+    });
+  const openOriginal = ({ id, revisionId }: NonNullable<FileCopy["source"]>) =>
+    void tet
+      .call<FileHistory>("fileHistory", spaceId, { id, revisionId })
+      .then((history) => open(originalEntry(spaceId, history), revisionId))
+      .catch((cause) => setNotice({ text: deliveredProblem(cause), problem: true }));
+  const addAsVersion = (file: SpaceFile, { itemId, source }: FileCopy) => {
+    if (!source) return;
+    const { name } = source;
+    void Dialog.confirm({
+      title: gt`Add this copy as a new version?`,
+      message: [
+        gt`What the copy holds now becomes the current version of “${{ name }}”. You can undo it.`,
+        ...(source.revisionId === source.currentRevisionId
+          ? []
+          : [
+              gt`The original has a newer version than the one this copy was made from. It stays in the history.`,
+            ]),
+        gt`Messages keep opening the version they were sent with. The copy stays in its folder.`,
+      ].join("\n\n"),
+      confirmText: gt`Add version`,
+      onConfirm: () =>
+        void runDelivered(async () => {
+          try {
+            const { correction } = await sendOnce(spaceId, {
+              method: "useFileCopy",
+              itemId,
+              revisionId: file.revisionId,
+              baseRevisionId: source.currentRevisionId,
+            });
+            if (!correction) return { text: gt`This is already the current content.` };
+            return {
+              text: gt`Added a new version of “${{ name }}”.`,
+              action: {
+                label: gt`Undo`,
+                onPress: () =>
+                  void runDelivered(async () => {
+                    await tet.call("undoFileCorrection", spaceId, { id: correction.id });
+                    return { text: gt`Undone.` };
+                  }),
+              },
+            };
+          } catch (cause) {
+            if (!isTetConflict(cause)) throw cause;
+            reload();
+            return {
+              text: gt`The copy or the original changed in the meantime. Nothing was added.`,
+              problem: true,
+            };
+          }
+        }),
     });
   };
 
@@ -1185,6 +1290,31 @@ export function SpaceFileList({
     setSheet(target ? { kind: "create-link", target } : { kind: "links" });
   };
   const canCreateLink = writable && !space.archived;
+  const copyItems = (file: SpaceFile): AppBarMenuItem[] => {
+    const copy = copyOf(known.copies, folderEntry(spaceId, file));
+    const source = copy?.source;
+    if (!source) return [];
+    return [
+      {
+        id: "original",
+        title: gt`Show the original`,
+        icon: "clock",
+        disabled: blocked,
+        onPress: () => openOriginal(source),
+      },
+      ...(copy.changed && copiesFiles
+        ? [
+            {
+              id: "use-copy",
+              title: gt`Add as a new version of the original…`,
+              icon: "arrow.uturn.backward",
+              disabled: blocked,
+              onPress: () => addAsVersion(file, copy),
+            },
+          ]
+        : []),
+    ];
+  };
   const menuItems = (entry: SpaceEntry): AppBarMenuItem[] => [
     ...(entry.kind === "file"
       ? [
@@ -1195,6 +1325,7 @@ export function SpaceFileList({
             disabled: blocked,
             onPress: () => share(folderEntry(spaceId, entry)),
           },
+          ...copyItems(entry),
         ]
       : []),
     ...(canCreateLink
@@ -1202,6 +1333,10 @@ export function SpaceFileList({
           {
             id: "create-link",
             title: entry.kind === "directory" ? gt`Receive files by link` : gt`Share by link`,
+            subtitle:
+              entry.kind === "directory"
+                ? gt`Anyone with the link can send files here, without an account.`
+                : gt`Anyone with the link can open it, without an account.`,
             icon: "link",
             disabled: blocked,
             onPress: () =>
@@ -1260,6 +1395,18 @@ export function SpaceFileList({
             disabled: blocked,
             onPress: () => share(entry),
           },
+          ...(copiesFiles && isDelivered(entry)
+            ? [
+                {
+                  id: "copy",
+                  title: gt`Save a copy in folder…`,
+                  subtitle: gt`A separate file. Changes to it won’t update the original.`,
+                  icon: "folder.badge.plus",
+                  disabled: blocked,
+                  onPress: () => setSheet({ kind: "copy", entry }),
+                },
+              ]
+            : []),
           ...(keepsFiles && isDelivered(entry)
             ? [
                 {
@@ -1596,6 +1743,7 @@ export function SpaceFileList({
           canCreateLink,
           keepsFiles,
           correctable,
+          copies: known.copies,
           listing,
           selection,
           expanded,
@@ -1812,6 +1960,7 @@ export function SpaceFileList({
             within: spaceId,
             showPlace: searching || !path,
             picked: selection?.has(selectionKey(entry)),
+            copy: copyLabel(entry),
             onOpen: () => open(entry),
             onToggle: () => {
               if (!adding) setSelection((current) => toggleSelected(current, entry));
@@ -2027,6 +2176,19 @@ export function SpaceFileList({
             open(entry, revisionId);
           }}
           onChanged={known.reload}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet?.kind === "copy" ? (
+        <ChooseFolder
+          spaceId={spaceId}
+          spaceName={spaceName}
+          title={gt`Save a copy in folder`}
+          subject={sheet.entry.name}
+          note={gt`The copy is a separate file. Changes to the copy won’t update the original.`}
+          label={gt`Save here`}
+          start={path}
+          onChoose={(folder) => void saveCopy(sheet.entry, folder)}
+          onCreated={reload}
           onClose={() => setSheet(null)}
         />
       ) : sheet?.kind === "move" ? (
