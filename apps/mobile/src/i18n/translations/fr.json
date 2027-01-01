@@ -15618,10 +15618,8 @@
   "32083104ba09d999": ["Copie distincte enregistrée : ", ["path"]],
   "4a2bad8c7cc9ecbd": "Ouvrir le dossier",
   "d71dd32507402d18": "Ajouter cette copie comme nouvelle version ?",
-  "8cd4f919656466a1": [
-    "Le contenu actuel de « ",
-    ["copy"],
-    " » deviendra la version actuelle de « ",
+  "3d74d0cc189de0af": [
+    "Le contenu actuel de la copie deviendra la version actuelle de « ",
     ["name"],
     " ». Vous pouvez annuler."
   ],

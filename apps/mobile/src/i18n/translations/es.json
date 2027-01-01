@@ -15549,10 +15549,8 @@
   "32083104ba09d999": ["Copia aparte guardada: ", ["path"]],
   "4a2bad8c7cc9ecbd": "Abrir carpeta",
   "d71dd32507402d18": "¿Añadir esta copia como nueva versión?",
-  "8cd4f919656466a1": [
-    "El contenido actual de «",
-    ["copy"],
-    "» pasará a ser la versión actual de «",
+  "3d74d0cc189de0af": [
+    "El contenido actual de la copia pasará a ser la versión actual de «",
     ["name"],
     "». Puedes deshacerlo."
   ],

@@ -15602,10 +15602,8 @@
   "32083104ba09d999": ["Eigene Kopie gespeichert: ", ["path"]],
   "4a2bad8c7cc9ecbd": "Ordner öffnen",
   "d71dd32507402d18": "Diese Kopie als neue Version hinzufügen?",
-  "8cd4f919656466a1": [
-    "Der jetzige Inhalt von „",
-    ["copy"],
-    "“ wird zur aktuellen Version von „",
+  "3d74d0cc189de0af": [
+    "Der jetzige Inhalt der Kopie wird zur aktuellen Version von „",
     ["name"],
     "“. Du kannst das rückgängig machen."
   ],

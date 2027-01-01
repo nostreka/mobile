@@ -711,7 +711,7 @@ export function SpaceFileList({
     void Dialog.confirm({
       title: gt`Add this copy as a new version?`,
       message: [
-        gt`What “${{ copy: file.name }}” holds now becomes the current version of “${{ name }}”. You can undo it.`,
+        gt`What the copy holds now becomes the current version of “${{ name }}”. You can undo it.`,
         ...(source.revisionId === source.currentRevisionId
           ? []
           : [

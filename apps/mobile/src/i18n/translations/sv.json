@@ -15415,10 +15415,8 @@
   "32083104ba09d999": ["Sparade en separat kopia: ", ["path"]],
   "4a2bad8c7cc9ecbd": "Öppna mappen",
   "d71dd32507402d18": "Lägga till kopian som en ny version?",
-  "8cd4f919656466a1": [
-    "Det som finns i ”",
-    ["copy"],
-    "” nu blir den aktuella versionen av ”",
+  "3d74d0cc189de0af": [
+    "Det som finns i kopian nu blir den aktuella versionen av ”",
     ["name"],
     "”. Du kan ångra det."
   ],

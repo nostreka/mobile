@@ -16690,10 +16690,8 @@
   "32083104ba09d999": ["Zapisano osobną kopię: ", ["path"]],
   "4a2bad8c7cc9ecbd": "Otwórz folder",
   "d71dd32507402d18": "Dodać tę kopię jako nową wersję?",
-  "8cd4f919656466a1": [
-    "Obecna treść „",
-    ["copy"],
-    "” stanie się bieżącą wersją pliku „",
+  "3d74d0cc189de0af": [
+    "Obecna treść kopii stanie się bieżącą wersją pliku „",
     ["name"],
     "”. Możesz to cofnąć."
   ],
