@@ -284,16 +284,29 @@ export function TetScreen({
   const closed = contact.page?.readOnly === true || contact.page?.archived === true;
   const disabled = !live || busy || !page || closed;
   const appActive = useAppActive();
-  const unreadEvents = live && appActive ? catalog?.unreadEvents : undefined;
-  const messages = page?.messages;
+  // The home also reads what came before this message.
+  const readThrough =
+    live && appActive
+      ? catalog?.unreadEvents?.findLast(
+          ({ eventId, message }) =>
+            message && page?.messages.some((row) => row.eventId === eventId),
+        )?.id
+      : undefined;
   useFocusEffect(
     useCallback(() => {
-      for (const { id, spaceId, eventId, message } of unreadEvents ?? []) {
-        // A failed call is made again with the next catalog, page or connection.
-        if (message && messages?.some((row) => row.eventId === eventId))
-          void tet.readNotification(id, spaceId).catch(() => undefined);
-      }
-    }, [unreadEvents, messages]),
+      if (!readThrough) return;
+      let left = false;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      const read = () =>
+        void tet.readNotification(readThrough).catch(() => {
+          if (!left) retry = setTimeout(read, 5_000);
+        });
+      read();
+      return () => {
+        left = true;
+        clearTimeout(retry);
+      };
+    }, [readThrough]),
   );
   const run = async (operation: () => Promise<unknown>) => {
     if (disabled) return;

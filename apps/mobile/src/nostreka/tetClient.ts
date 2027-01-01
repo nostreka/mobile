@@ -2295,8 +2295,8 @@ export class NostrekaTetClient {
     return this.call<{ readonly answered: true }>("respondTet", spaceId, { ...params }, signal);
   }
 
-  readNotification(id: string, spaceId: string, signal?: AbortSignal) {
-    return this.call<boolean>("readNotification", spaceId, { id }, signal, false);
+  readNotification(id: string) {
+    return this.call<boolean>("readNotification", "personal", { id }, undefined, false);
   }
 
   stopTet(targetRunId: string, spaceId = "personal", signal?: AbortSignal) {
