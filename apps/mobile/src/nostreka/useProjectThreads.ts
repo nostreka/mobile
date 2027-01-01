@@ -1,10 +1,14 @@
+import { useEffect } from "react";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
-import { assignedConversations } from "./projectHome";
+import { assignedConversations, lacksConversations } from "./projectHome";
 import { timelineRow, type TimelineRow } from "./shell";
 import { useArchivedThreads } from "./ThreadHistory";
 import type { ThreadRowContext } from "./ThreadRow";
 import type { TetCatalog } from "./tetClient";
 import type { useThreadSpaces } from "./useReading";
+
+/** Deleted threads, so that only the first visit reads a computer's whole history for them. */
+const gone = new Set<string>();
 
 /** An assignment can be older than the live shell. Stop paging as soon as every thread is here. */
 export function useProjectThreads(
@@ -52,9 +56,10 @@ export function useProjectThreads(
   const found = new Set(
     scoped.map(({ thread }) => JSON.stringify([thread.environmentId, thread.id])),
   );
-  const missing = assignments.filter(
-    (item) => !item.caretaker && !found.has(JSON.stringify([item.environmentId, item.threadId])),
-  );
+  const missing = assignments.filter((item) => {
+    const key = JSON.stringify([item.environmentId, item.threadId]);
+    return !item.caretaker && !found.has(key) && !gone.has(key);
+  });
   // Missing assignments on an offline host should not page through another computer's history.
   const canLoad = missing.some((item) => context.live(item.environmentId));
   const older = useOlderSettledShelf({
@@ -66,12 +71,30 @@ export function useProjectThreads(
     older,
     scoped.map((row) => row.thread),
   );
-  const loading = canLoad && (archive.loading || older.frontier !== null);
+  const loading = canLoad && (archive.loading || older.loading || older.frontier !== null);
+  const failed = archive.failed || older.failed;
+  const deleted = JSON.stringify(
+    visible && canLoad && !loading && !failed
+      ? missing
+          .filter((item) => context.live(item.environmentId))
+          .map((item) => JSON.stringify([item.environmentId, item.threadId]))
+      : [],
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remembers beyond this screen what a full read of a computer did not find
+  useEffect(() => {
+    for (const key of JSON.parse(deleted) as string[]) gone.add(key);
+  }, [deleted]);
   return {
     rows: scoped,
     imported,
     loading,
-    incomplete: missing.length > 0 && !loading,
+    incomplete:
+      !loading &&
+      lacksConversations(missing, {
+        known: (id) => context.hosts.some((host) => host.environmentId === id),
+        live: context.live,
+        failed,
+      }),
     retry: () => {
       older.retry();
       archive.retry();

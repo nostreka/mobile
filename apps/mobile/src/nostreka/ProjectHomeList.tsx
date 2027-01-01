@@ -271,16 +271,17 @@ export function ProjectHome({
   if (decisions.last?.partial)
     items.push(noteItem("decisions/partial", <LoadFailed onRetry={decisions.reload} />));
   if (files.last?.items.length) heading("documents", gt`Important documents`);
+  const kept = pins.filter((id) => !files.last?.gone.includes(id));
   for (const entry of files.last?.items ?? []) {
     const id = entryItemId(entry);
     const pinned = !!id && pins.includes(id);
     const toggle = () => {
       if (!id) return;
-      if (!pinned && pins.length >= 20) {
+      if (!pinned && kept.length >= 20) {
         Dialog.alert(gt`Important documents`, gt`You can pin up to 20 files. Unpin one first.`);
         return;
       }
-      void edit(project, { pinnedFiles: pinned ? pins.filter((x) => x !== id) : [...pins, id] });
+      void edit(project, { pinnedFiles: pinned ? kept.filter((x) => x !== id) : [...kept, id] });
     };
     items.push({
       key: "document/" + entry.key,

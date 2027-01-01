@@ -62,6 +62,20 @@ export function firstParagraph(text: string) {
     ?.trim();
 }
 
+/** The home keeps the assignment of a deleted thread, so one missing from a fully read computer is gone. */
+export function lacksConversations(
+  missing: readonly { environmentId: string }[],
+  computers: {
+    known: (environmentId: string) => boolean;
+    live: (environmentId: string) => boolean;
+    failed: boolean;
+  },
+) {
+  return missing.some(({ environmentId }) =>
+    computers.live(environmentId) ? computers.failed : computers.known(environmentId),
+  );
+}
+
 export function assignedConversations(
   assignments: TetCatalog["assignments"],
   projects: ReadonlySet<string>,

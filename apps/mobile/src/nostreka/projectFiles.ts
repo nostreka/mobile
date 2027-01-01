@@ -47,6 +47,8 @@ export async function readProjectFiles(
     items: [...first, ...recent],
     status: files.find((file) => entryPath(file) === "status.md"),
     latest: files.find((file) => entryPath(file) !== "status.md"),
-    incomplete: incomplete || first.length < pins.length,
+    incomplete,
+    /** Deleted since they were pinned. An incomplete search cannot tell. */
+    gone: incomplete ? [] : pins.filter((id) => !byId.has(id)),
   };
 }

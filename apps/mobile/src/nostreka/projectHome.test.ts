@@ -5,6 +5,7 @@ import { readProjectFiles } from "./projectFiles";
 import { nostrekaTetClient as tet } from "./tetClient";
 import {
   assignedConversations,
+  lacksConversations,
   firstParagraph,
   projectGroups,
   projectConversations,
@@ -120,6 +121,19 @@ it("finds old pinned files in pin order, including a delivery from the parent Sp
     expect(result.status?.name).toBe("status.md");
     expect(result.latest?.name).toBe("budget.md");
     expect(result.incomplete).toBe(true);
+
+    const page = { items: [hit("plan.md", 6)], nextOffset: null };
+    const pins = ["plan.md", "deleted.pdf"];
+    read.mockResolvedValueOnce({ ...page, incomplete: false });
+    expect(await readProjectFiles("shed", pins, new AbortController().signal)).toMatchObject({
+      incomplete: false,
+      gone: ["deleted.pdf"],
+    });
+    read.mockResolvedValueOnce({ ...page, incomplete: true });
+    expect(await readProjectFiles("shed", pins, new AbortController().signal)).toMatchObject({
+      incomplete: true,
+      gone: [],
+    });
   } finally {
     read.mockRestore();
   }
@@ -144,4 +158,14 @@ it("counts the conversations Tet started for this project, apart from the careta
     (_, id) => (id === "moved" ? undefined : { id: "shed", parentId: "garden" }),
   );
   expect(selected.filter((item) => !item.caretaker).map((item) => item.threadId)).toEqual(["tet"]);
+});
+
+it("takes a thread missing from a fully read computer for deleted, and warns only when it could not look", () => {
+  const missing = [{ environmentId: "pc" }];
+  const look = (live: boolean, failed: boolean, known = true) =>
+    lacksConversations(missing, { known: () => known, live: () => live, failed });
+  expect(look(true, false)).toBe(false);
+  expect(look(true, true)).toBe(true);
+  expect(look(false, false)).toBe(true);
+  expect(look(false, false, false)).toBe(false);
 });
