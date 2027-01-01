@@ -486,7 +486,7 @@ function PlannedRow({
   );
 }
 
-function ReleaseRow({
+export function ReleaseRow({
   spaceId,
   release: { id, at, repository, version, places, pulls },
 }: {
