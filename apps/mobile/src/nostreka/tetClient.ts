@@ -52,6 +52,10 @@ const TetSpace = Schema.Struct({
   id: Schema.String,
   name: Schema.optionalKey(Schema.String),
   archived: Schema.optionalKey(Schema.Boolean),
+  description: Schema.optionalKey(Schema.String),
+  pinned: Schema.optionalKey(Schema.Boolean),
+  pinnedFiles: Schema.optionalKey(Schema.Array(Schema.String)),
+  activityAt: Schema.optionalKey(Schema.String),
   /** False for a Space that Tet and agents elsewhere cannot read. The person's own lists name it. */
   visibleToOthers: Schema.optionalKey(Schema.Boolean),
   /** False for a Space where agents cannot read the others. The person's own rules still apply. */
@@ -175,6 +179,7 @@ export interface TetCatalog {
   readonly continuationsFollow?: boolean;
   readonly savedChunkVersion?: number;
   readonly projectsVersion?: number;
+  readonly projectHomeVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;
   readonly tetOnly?: boolean;
