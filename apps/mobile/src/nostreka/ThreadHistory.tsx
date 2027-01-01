@@ -16,16 +16,19 @@ import { Action } from "./TetControls";
 import type { ThreadRowContext } from "./ThreadRow";
 import { ThreadSelectionBar } from "./ThreadSelectionBar";
 import { ThreadSwipeList } from "./ThreadSwipe";
-import { useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
+import { useContactThreads, useHiddenTetThreads, useReading, useThreadSpaces } from "./useReading";
 
 const PAGE = 40;
 
-/** Archived threads of the connected computers, which only search shows. */
-export function useArchivedThreads() {
+/** Project lists include archived conversations started by Tet. Search still hides them. */
+export function useArchivedThreads(projectHosts?: ReadonlySet<string>) {
   const { hosts, state } = useReading();
   const hidden = useHiddenTetThreads();
+  const contacts = useContactThreads();
   const archive = useArchivedThreadSnapshots(
-    hosts.map((host) => host.environmentId).filter((id) => state(id) === "live"),
+    hosts
+      .map((host) => host.environmentId)
+      .filter((id) => (!projectHosts || projectHosts.has(id)) && state(id) === "live"),
   );
   const { unarchiveThread } = useArchivedThreadListActions(archive.refresh);
   const threads = visibleHostThreads(
@@ -34,7 +37,7 @@ export function useArchivedThreads() {
         thread.archivedAt === null ? [] : [scopeThreadShell(environmentId, thread)],
       ),
     ),
-    hidden,
+    projectHosts && hidden ? contacts : hidden,
     state,
   );
   return {

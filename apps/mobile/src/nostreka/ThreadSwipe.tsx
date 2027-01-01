@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Keyboard, useWindowDimensions, View } from "react-native";
+import { Keyboard, Platform, useWindowDimensions, View } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import type { AppBarMenuItem } from "../components/ui/AppBar.types";
@@ -59,7 +59,13 @@ export function ThreadSwipeList({
     <View style={{ flex: 1 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <SwipeableScrollGateProvider enabled={swipeEnabled}>
         <SwipeListContext value={{ width, gesture, onWillOpen, onClose }}>
-          <GestureDetector gesture={gesture}>{children(scrollGateHandlers)}</GestureDetector>
+          {/* Only iOS uses simultaneous swipes. On Android this would capture drags on the
+              keyboard controller's wrapper before they reach the scroll view inside. */}
+          {Platform.OS === "ios" ? (
+            <GestureDetector gesture={gesture}>{children(scrollGateHandlers)}</GestureDetector>
+          ) : (
+            children(scrollGateHandlers)
+          )}
         </SwipeListContext>
       </SwipeableScrollGateProvider>
       {/* Without an undo the notice shows T3's machine load, which Nostreka leaves to Fleet. */}

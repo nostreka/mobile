@@ -38,6 +38,7 @@ import { DocumentLinksView, SourceLink } from "./DocumentLinks";
 import type { LinkedSource } from "./documentLinks";
 import { TaskPulls } from "./SpaceDelivery";
 import { useReportItems } from "./ReportSection";
+import { ProjectHome } from "./ProjectHomeList";
 import { SpacePage } from "./SpacePage";
 import { boardTaskOf, commonSettings, isClosed, type BoardTask } from "./taskBoard";
 import { TaskPreferences, TaskSwitches } from "./TaskSettings";
@@ -143,7 +144,9 @@ function ProjectRow({
   project,
   onOpenTasks,
   onOpenFiles,
+  home,
 }: {
+  home: boolean;
   project: TetSpace;
   onOpenTasks: () => void;
   onOpenFiles: () => void;
@@ -163,7 +166,7 @@ function ProjectRow({
     >
       <Pressable
         accessibilityRole="button"
-        onPress={project.kataProject ? onOpenTasks : onOpenFiles}
+        onPress={home || project.kataProject ? onOpenTasks : onOpenFiles}
         style={{ flex: 1, minHeight: 44, paddingVertical: 10, justifyContent: "center" }}
       >
         <Text style={{ fontWeight: "600", color: colors.accent, fontSize: 16 }}>{name}</Text>
@@ -183,6 +186,10 @@ export function SpaceProjectsSheet({ onClose }: { onClose: () => void }) {
   const colors = useLandscapeColors();
   const navigation = useNavigation();
   const { spaces, projectsOf } = useThreadSpaces();
+  const home = useSyncExternalStore(
+    tet.subscribe,
+    () => tet.getSnapshot().catalog?.projectHomeVersion === 1,
+  );
   const sections = spaces
     .map((space) => {
       const children = projectsOf(space.id);
@@ -226,6 +233,7 @@ export function SpaceProjectsSheet({ onClose }: { onClose: () => void }) {
               <ProjectRow
                 key={project.id}
                 project={project}
+                home={home}
                 onOpenTasks={() => openTasks(project.id)}
                 onOpenFiles={() => openFiles(project.id)}
               />
@@ -298,12 +306,14 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
       hasTasks ? tet.call("projectTasks", spaceId, {}, signal) : NO_TASKS,
     [spaceId, hasTasks],
   );
+  const home = catalog?.projectHomeVersion === 1 && holder && project;
+  const legacyDocuments = !home && hasTasks;
   const readDocuments = useCallback(
     async (signal: AbortSignal): Promise<DocumentRef[]> =>
-      hasTasks ? tet.call("projectDocuments", spaceId, {}, signal) : [],
-    [spaceId, hasTasks],
+      legacyDocuments ? tet.call("projectDocuments", spaceId, {}, signal) : [],
+    [spaceId, legacyDocuments],
   );
-  const linksFiles = projectsVersion === 1 && !!holder;
+  const linksFiles = !home && projectsVersion === 1 && !!holder;
   const readLinkedFiles = useCallback(
     async (signal: AbortSignal): Promise<SearchPage> =>
       linksFiles ? tet.call("fileSearch", spaceId, { query: "", limit: 20 }, signal) : emptyPage,
@@ -337,7 +347,7 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
   );
   const taskList = useTaskList({
     projects: data ? [{ ...data, id: spaceId, name }] : null,
-    loading: !settled,
+    loading: !home && !settled,
     // The board has what is cut here.
     incomplete: data?.truncated === true && !hasBoard,
     onAll: hasBoard ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
@@ -446,6 +456,47 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
     !!holder &&
     grant === "online" &&
     [...spaces, ...archivedSpaces].some((s) => s.id !== holder.id);
+  const header = (
+    <View style={{ paddingHorizontal: 16, gap: 8 }}>
+      {holder ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => navigation.navigate("Space", { spaceId: holder.id }, { pop: true })}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            alignSelf: "flex-start",
+            gap: 5,
+            minHeight: 44,
+            marginTop: -8,
+          }}
+        >
+          <SymbolView name="chevron.left" size={13} tintColor={colors.accent} />
+          <Text style={{ color: colors.accent, fontWeight: "600", flexShrink: 1 }}>
+            {holder.name ?? holder.id}
+          </Text>
+        </Pressable>
+      ) : null}
+      {projectsVersion === 1 && holder && !project?.archived && catalog ? (
+        <StartThreadField
+          home={catalog.homeEnvironmentId}
+          spaceId={holder.id}
+          projectId={spaceId}
+          field={spaceId}
+          statusQuestion={null}
+        />
+      ) : null}
+      {!home || project?.archived ? (
+        <Text style={{ color: colors.muted, lineHeight: 20 }}>
+          {project?.archived ? gt`Archived.` : null}
+          {project?.archived ? " " : null}
+          {projectsVersion === 1
+            ? null
+            : gt`The project where agents keep the tasks and documents of its repositories.`}
+        </Text>
+      ) : null}
+    </View>
+  );
   return (
     <TetFrame
       title={name}
@@ -471,49 +522,19 @@ function ProjectPage({ spaceId }: { spaceId: string }) {
         ) : null
       }
     >
-      <PageList
-        key={accessKey}
-        items={items}
-        header={
-          <View style={{ paddingHorizontal: 16, gap: 8 }}>
-            {holder ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => navigation.navigate("Space", { spaceId: holder.id }, { pop: true })}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  alignSelf: "flex-start",
-                  gap: 5,
-                  minHeight: 44,
-                  marginTop: -8,
-                }}
-              >
-                <SymbolView name="chevron.left" size={13} tintColor={colors.accent} />
-                <Text style={{ color: colors.accent, fontWeight: "600", flexShrink: 1 }}>
-                  {holder.name ?? holder.id}
-                </Text>
-              </Pressable>
-            ) : null}
-            {projectsVersion === 1 && holder && !project?.archived && catalog ? (
-              <StartThreadField
-                home={catalog.homeEnvironmentId}
-                spaceId={holder.id}
-                projectId={spaceId}
-                field={spaceId}
-                statusQuestion={null}
-              />
-            ) : null}
-            <Text style={{ color: colors.muted, lineHeight: 20 }}>
-              {project?.archived ? gt`Archived.` : null}
-              {project?.archived ? " " : null}
-              {projectsVersion === 1
-                ? null
-                : gt`The project where agents keep the tasks and documents of its repositories.`}
-            </Text>
-          </View>
-        }
-      />
+      {home && catalog ? (
+        <ProjectHome
+          key={accessKey}
+          project={home}
+          catalog={catalog}
+          header={header}
+          tasks={taskList}
+          reports={reportItems}
+          taskStatus={tasks.status}
+        />
+      ) : (
+        <PageList key={accessKey} items={items} header={header} />
+      )}
       {overlay}
     </TetFrame>
   );

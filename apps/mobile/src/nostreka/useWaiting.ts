@@ -54,6 +54,8 @@ export function useWaiting(visible: boolean) {
   );
   return {
     rows,
+    // A project also lists the conversations Tet started there. Its Space keeps them hidden.
+    projectRows: list.rows,
     asking,
     others,
     isCaretaker,

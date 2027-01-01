@@ -4,8 +4,6 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useCallback, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { Keyboard, Pressable, ScrollView, Text, View, type LayoutRectangle } from "react-native";
@@ -18,20 +16,23 @@ import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { Sheet } from "../components/ui/Sheet";
 import { Toast } from "../components/ui/Toast";
-import { useThreadListActions } from "../features/home/useThreadListActions";
 import * as Dialog from "../components/ui/Dialog";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { useHardwareBack } from "../lib/backHandler";
 import { PullList, ReleaseList, useReleaseSummary } from "./SpaceDelivery";
 import { IconMenu } from "./SpaceFileRows";
 import { SpaceFileList } from "./SpaceFiles";
+import { ProjectItem, useEditProject, usePinAction } from "./ProjectActions";
+import { projectGroups } from "./projectHome";
+import { useProjectThreads } from "./useProjectThreads";
+import { ThreadsMissing } from "./ThreadHistory";
+import { DockIcon, SearchBox } from "./TetControls";
+import { foldTopicText } from "./spaceTopics";
 import { SpaceTopics } from "./SpaceTopics";
 import type { DeleteSpaceResult, SpaceDeletePreviewResult } from "./spaceFiles";
 import { displaySpaceName, labeledSpaceName } from "../i18n/spaceName";
 import { useAppForeground } from "../lib/appState";
-import { useNowMinuteMs } from "../lib/clock";
 import { spaceFieldDraftKey } from "../state/new-task-draft-key";
-import { useThreadListOnScreen } from "../state/threads";
 import { updateComposerDraftSettings, useComposerDraft } from "../state/use-composer-drafts";
 import { DeliveryGrants } from "./DeliveryGrants";
 import { useLandscapeColors } from "./Landscape";
@@ -62,7 +63,7 @@ import {
 } from "./spaceActivity";
 import { SpaceQueue, type QueueNotice } from "./SpaceQueue";
 import { decisionsOutsideBoard } from "./spaceQueue";
-import { SpaceThread } from "./SpaceThread";
+import { useSpaceThreads, SpaceThread } from "./SpaceThread";
 import { START_VIEW, TaskBoardView } from "./TaskBoard";
 import {
   isClosed,
@@ -84,15 +85,11 @@ import {
   type TetSpace,
   type TetWaitingItem,
 } from "./tetClient";
-import { useDraftedThreads } from "./threadDrafts";
-import { useRowTime, type ThreadRowContext } from "./ThreadRow";
 import { ThreadSwipeList } from "./ThreadSwipe";
-import { useConnectSession } from "./useConnectSession";
 import { useOpenFromPage } from "./useOpenFromPage";
 import { useReportItems } from "./ReportSection";
-import { useReading, useThreadSpaces } from "./useReading";
+import { useThreadSpaces } from "./useReading";
 import { useCaretaker, useCaretakerState, useTaskBoard, useTaskCount } from "./useTaskBoard";
-import { useWaiting } from "./useWaiting";
 
 /** A home from before these two reads refuses the methods themselves. */
 const isUnknownMethod = (error: unknown) => isTetCallError(error) && error.status === 403;
@@ -134,8 +131,8 @@ export function SpacePage({
   const open = useOpenFromPage();
   const waiting = useOpenWaiting(open);
   const { catalog, grant } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
-  const { spaces, archivedSpaces, projectsOf, findSpace, owningSpaceOf, spaceOf, isPrivate } =
-    useThreadSpaces();
+  const places = useThreadSpaces();
+  const { spaces, archivedSpaces, projectsOf, findSpace, owningSpaceOf, isPrivate } = places;
   const all = spaceId === ALL_SPACES;
   const space = findSpace(spaceId);
   const name = displaySpaceName(space, gt);
@@ -143,27 +140,13 @@ export function SpacePage({
     ? boardSpaces(catalog, spaceId).flatMap((id) => projectsOf(id))
     : projectsOf(spaceId);
 
-  useThreadListOnScreen(focused);
-  const now = useNowMinuteMs(visible);
-  const { hosts, state, shownState } = useReading();
-  const session = useConnectSession();
-  const rowTime = useRowTime(now);
-  const context: ThreadRowContext = {
-    hosts,
-    live: (id) => state(id) === "live",
-    shownState,
-    connected:
-      session.phase === "connected" || hosts.some((host) => state(host.environmentId) === "live"),
-    spaces,
-    archivedSpaces,
-    spaceOf,
-    actions: useThreadListActions(),
-    drafted: useDraftedThreads(),
-    selectedKey: null,
-    now,
-    selection: IDLE_THREAD_SELECTION,
-  };
-  const waitingFor = useWaiting(visible);
+  const { context, waitingFor, rowTime, openThread } = useSpaceThreads(
+    visible,
+    focused,
+    open,
+    places,
+  );
+  const { now } = context;
   const isHere = (id: string) => all || owningSpaceOf(id) === spaceId;
   const rows = waitingFor.rows.filter((row) => isHere(waitingFor.spaceOfRow(row)));
   const { working, finished } = spaceThreads(rows, waitingFor.isCaretaker);
@@ -239,11 +222,6 @@ export function SpacePage({
     onAll: catalog?.taskBoard ? () => navigation.navigate("TetTasks", { spaceId }) : undefined,
   });
 
-  const openThread = (thread: EnvironmentThreadShell) => {
-    Keyboard.dismiss();
-    const { environmentId, id: threadId } = thread;
-    open({ name: "Thread", params: { environmentId, threadId } });
-  };
   const threadItem = (row: TimelineRow, render: PageItem["render"]): PageItem => ({
     key: `thread/${row.thread.environmentId}/${row.thread.id}`,
     kind: "thread",
@@ -279,33 +257,73 @@ export function SpacePage({
     ...decisions.map((item) => item.spaceId),
   ]);
   const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-  const held = splitProjects(
-    // In an archived Space only the page itself says so.
-    (catalog?.spaces.filter((entry) => entry.parentId === spaceId) ?? []).map((project) =>
-      space?.archived ? { ...project, archived: false } : project,
-    ),
-    board || tasks.last ? counts : null,
-    touched,
+  const projectHome = catalog?.projectHomeVersion === 1;
+  const children = (catalog?.spaces.filter((entry) => entry.parentId === spaceId) ?? []).map(
+    (project) => (space?.archived ? { ...project, archived: false } : project),
+  );
+  const held = splitProjects(children, board || tasks.last ? counts : null, touched, names.compare);
+  const activity = useProjectThreads(
+    catalog,
+    new Set(projectHome ? children.map((p) => p.id) : []),
+    waitingFor.projectRows,
+    places,
+    context,
+    visible && projectHome,
+  );
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
+  const { edit, busy } = useEditProject();
+  const pin = usePinAction();
+  const groups = projectGroups(
+    children,
+    query,
+    [...activity.rows.filter((row) => !row.caretaker), ...activity.imported],
     names.compare,
   );
-  const projectItem = (project: TetSpace): PageItem => {
+  const projectItem = (project: TetSpace, group = ""): PageItem => {
     const count = counts.get(project.id);
+    const props = {
+      title: project.name ?? project.id,
+      trailing: project.archived
+        ? gt({ context: "an archived project" })`Archived`
+        : count
+          ? formatOpen(count)
+          : undefined,
+      onPress: () => navigation.navigate("TetProject", { spaceId: project.id }),
+    };
     return {
-      key: `project/${project.id}`,
+      key: `project/${group}/${project.id}`,
       kind: "row",
-      render: () => (
-        <PageRow
-          title={project.name ?? project.id}
-          trailing={
-            project.archived
-              ? gt({ context: "an archived project" })`Archived`
-              : count
-                ? formatOpen(count)
-                : undefined
-          }
-          onPress={() => navigation.navigate("TetProject", { spaceId: project.id })}
-        />
-      ),
+      render: () =>
+        !projectHome ? (
+          <PageRow {...props} />
+        ) : (
+          <ProjectItem
+            {...props}
+            subtitle={groups.matches ? project.description : undefined}
+            actions={
+              grant !== "online" || space?.archived
+                ? []
+                : [
+                    pin(
+                      !!project.pinned,
+                      busy,
+                      () => void edit(project, { pinned: !project.pinned }),
+                    ),
+                    {
+                      id: "archive",
+                      title: project.archived
+                        ? gt`Restore`
+                        : gt({ context: "verb, thread action" })`Archive`,
+                      icon: project.archived ? "arrow.uturn.backward" : "archivebox",
+                      disabled: busy,
+                      onPress: () => void edit(project, { archived: !project.archived }),
+                    },
+                  ]
+            }
+          />
+        ),
     };
   };
 
@@ -320,6 +338,9 @@ export function SpacePage({
     // The other Space has other projects.
     setTaskView((view) => ({ ...view, filters: { ...view.filters, project: undefined } }));
     setShowQuiet(false);
+    setQuery("");
+    setShowAll(false);
+    setShowArchive(false);
     navigation.setParams({
       spaceId: id,
       initialProjectFilter: undefined,
@@ -519,32 +540,98 @@ export function SpacePage({
       ? [noteItem("documents/incomplete", <Muted>{gt`Some documents may be missing.`}</Muted>)]
       : []),
   ];
-  const projectItems: PageItem[] = [
-    ...(held.busy.length || held.quiet.length
-      ? [heading("projects", gt({ context: "projects inside a Space" })`Projects`)]
-      : []),
-    ...held.busy.map(projectItem),
-    ...(held.quiet.length
-      ? [
-          {
-            key: "projects/quiet",
-            kind: "more",
-            render: () => (
-              <MoreRow
-                label={
-                  held.quiet.some((project) => project.archived)
-                    ? gt`Quiet and archived projects (${{ count: held.quiet.length }})`
-                    : gt`Quiet projects (${{ count: held.quiet.length }})`
-                }
-                expanded={showQuiet}
-                onPress={() => setShowQuiet(!showQuiet)}
-              />
-            ),
-          },
-        ]
-      : []),
-    ...(showQuiet ? held.quiet.map(projectItem) : []),
-  ];
+  const projectItems: PageItem[] = projectHome
+    ? []
+    : [
+        ...(held.busy.length || held.quiet.length
+          ? [heading("projects", gt({ context: "projects inside a Space" })`Projects`)]
+          : []),
+        ...held.busy.map((project) => projectItem(project)),
+        ...(held.quiet.length
+          ? [
+              {
+                key: "projects/quiet",
+                kind: "more",
+                render: () => (
+                  <MoreRow
+                    label={
+                      held.quiet.some((project) => project.archived)
+                        ? gt`Quiet and archived projects (${{ count: held.quiet.length }})`
+                        : gt`Quiet projects (${{ count: held.quiet.length }})`
+                    }
+                    expanded={showQuiet}
+                    onPress={() => setShowQuiet(!showQuiet)}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...(showQuiet ? held.quiet.map((project) => projectItem(project)) : []),
+      ];
+  if (projectHome && children.length) {
+    projectItems.push(heading("projects", gt({ context: "projects inside a Space" })`Projects`));
+    if (children.length > 6 || query)
+      projectItems.push({
+        key: "projects/search",
+        kind: "search",
+        render: () => (
+          <View style={{ flexDirection: "row", marginHorizontal: 16 }}>
+            <SearchBox
+              label={gt({ context: "projects inside a Space" })`Search projects`}
+              query={query}
+              onChange={setQuery}
+            />
+          </View>
+        ),
+      });
+    if (groups.matches) {
+      projectItems.push(...groups.matches.map((p) => projectItem(p, "matches")));
+      if (!groups.matches.length)
+        projectItems.push(noteItem("projects/none", <Muted>{gt`No matches.`}</Muted>));
+    } else {
+      const section = (
+        key: string,
+        title: string,
+        list: readonly TetSpace[],
+        expanded?: boolean,
+        toggle?: () => void,
+      ) => {
+        if (!list.length) return;
+        projectItems.push(
+          toggle
+            ? {
+                key,
+                kind: "more",
+                render: () => (
+                  <MoreRow
+                    label={`${title} (${list.length})`}
+                    expanded={expanded!}
+                    onPress={toggle}
+                  />
+                ),
+              }
+            : heading(key, title),
+        );
+        if (expanded !== false) projectItems.push(...list.map((p) => projectItem(p, key)));
+      };
+      section("pinned", gt({ context: "group of projects" })`Pinned`, groups.pinned);
+      section("recent", gt`Recently used`, groups.recent);
+      if (activity.incomplete)
+        projectItems.push(
+          noteItem("projects/missing", <ThreadsMissing onRetry={activity.retry} />),
+        );
+      section(
+        "all",
+        gt({ context: "projects inside a Space" })`All projects`,
+        groups.all,
+        showAll,
+        () => setShowAll(!showAll),
+      );
+      section("archive", gt`Archive`, groups.archive, showArchive, () =>
+        setShowArchive(!showArchive),
+      );
+    }
+  }
   const taskItems: PageItem[] = !hasBoard
     ? taskList
     : board && !all
@@ -740,6 +827,7 @@ export function SpacePage({
       heading={
         spaces.length > 1 || all ? (
           <SpaceSwitch
+            searchable={projectHome}
             spaces={[
               ...spaces,
               ...archivedSpaces.filter(({ id }) => id === spaceId || waitingFor.counts.has(id)),
@@ -944,6 +1032,7 @@ async function readSpaceDocuments(
 
 /** Every Space at once, then each, with the number that waits there. */
 function SpaceSwitch({
+  searchable,
   spaces,
   counts,
   selected,
@@ -951,6 +1040,7 @@ function SpaceSwitch({
 }: {
   spaces: readonly TetSpace[];
   counts: ReadonlyMap<string, number>;
+  searchable: boolean;
   selected: string;
   onSelect: (id: string) => void;
 }) {
@@ -969,74 +1059,143 @@ function SpaceSwitch({
     scroll.current?.scrollTo({ x: place.x < from ? place.x : end - width });
   };
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  const [search, setSearch] = useState<string | null>(null);
+  const compact = searchable && spaces.length > 4;
+  const { edit, busy } = useEditProject();
+  const pin = usePinAction();
+  const canEdit = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant === "online");
+  const ordered = compact
+    ? [...spaces].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+    : spaces;
+  const matches = ordered.filter((space) =>
+    foldTopicText(labeledSpaceName(space, gt) ?? space.id).includes(
+      foldTopicText(search?.trim() ?? ""),
+    ),
+  );
   const choices = [
     { id: ALL_SPACES, name: gt({ context: "every Space at once" })`All`, count: total },
-    ...spaces.map((space) => ({
+    ...ordered.map((space) => ({
       id: space.id,
       name: labeledSpaceName(space, gt) ?? space.id,
       count: counts.get(space.id) ?? 0,
     })),
   ];
+  const near = choices
+    .filter((choice, index) => index > 0 && (index <= 6 || choice.id === selected))
+    .sort((a, b) => Number(b.id === selected) - Number(a.id === selected));
+  const tab = ({ id, name, count }: (typeof choices)[number]) => {
+    const on = id === selected;
+    return (
+      <Pressable
+        key={id}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={count ? gt`${{ name }}, waiting for you: ${{ count }}` : name}
+        onPress={() => {
+          if (!compact) reveal(id);
+          onSelect(id);
+        }}
+        onLayout={({ nativeEvent }) => {
+          places.current.set(id, nativeEvent.layout);
+          if (on && !compact) reveal(id);
+        }}
+        style={{
+          minHeight: 44,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          paddingHorizontal: 8,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={[
+            brandHeading,
+            {
+              maxWidth: 220,
+              color: on ? colors.accent : colors.text,
+              fontSize: 16.25,
+              letterSpacing: -0.52,
+            },
+          ]}
+        >
+          {name}
+        </Text>
+        {count ? <WaitingBadge count={count} /> : null}
+      </Pressable>
+    );
+  };
   return (
-    <ScrollView
-      ref={scroll}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      scrollEventThrottle={32}
-      onScroll={({ nativeEvent }) => {
-        seen.current.from = nativeEvent.contentOffset.x;
-      }}
-      onLayout={({ nativeEvent }) => {
-        seen.current.width = nativeEvent.layout.width;
-        reveal(selected);
-      }}
-      style={{ flex: 1 }}
-      contentContainerStyle={{ paddingRight: 12 }}
-    >
-      {choices.map(({ id, name, count }) => {
-        const on = id === selected;
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={count ? gt`${{ name }}, waiting for you: ${{ count }}` : name}
-            onPress={() => {
-              reveal(id);
-              onSelect(id);
-            }}
-            onLayout={({ nativeEvent }) => {
-              places.current.set(id, nativeEvent.layout);
-              if (on) reveal(id);
-            }}
-            style={{
-              minHeight: 44,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 5,
-              paddingHorizontal: 8,
-            }}
+    <>
+      {compact && choices[0] ? tab(choices[0]) : null}
+      <ScrollView
+        key={compact ? selected : undefined}
+        ref={scroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={32}
+        onScroll={({ nativeEvent }) => {
+          seen.current.from = nativeEvent.contentOffset.x;
+        }}
+        onLayout={({ nativeEvent }) => {
+          seen.current.width = nativeEvent.layout.width;
+          if (!compact) reveal(selected);
+        }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingRight: 12 }}
+      >
+        {(compact ? near : choices).map(tab)}
+      </ScrollView>
+      {compact ? (
+        <DockIcon icon="magnifyingglass" label={gt`Search Spaces`} onPress={() => setSearch("")} />
+      ) : null}
+      {compact && search !== null ? (
+        <Sheet title={gt`Spaces`} onClose={() => setSearch(null)}>
+          <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardShouldPersistTaps="handled"
+            style={{ backgroundColor: colors.paper }}
+            contentContainerStyle={{ paddingVertical: 16 }}
           >
-            <Text
-              numberOfLines={1}
-              style={[
-                brandHeading,
-                {
-                  maxWidth: 220,
-                  color: on ? colors.accent : colors.text,
-                  fontSize: 16.25,
-                  letterSpacing: -0.52,
-                },
-              ]}
-            >
-              {name}
-            </Text>
-            {count ? <WaitingBadge count={count} /> : null}
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+            <View style={{ flexDirection: "row", marginHorizontal: 16 }}>
+              <SearchBox label={gt`Search Spaces`} query={search} onChange={setSearch} />
+            </View>
+            {matches.map((space) => {
+              const count = counts.get(space.id);
+              return (
+                <ProjectItem
+                  key={space.id}
+                  title={labeledSpaceName(space, gt) ?? space.id}
+                  subtitle={space.pinned ? gt({ context: "thread state" })`Pinned` : undefined}
+                  trailing={count ? String(count) : undefined}
+                  onPress={() => {
+                    setSearch(null);
+                    onSelect(space.id);
+                  }}
+                  actions={
+                    canEdit
+                      ? [
+                          pin(
+                            !!space.pinned,
+                            busy,
+                            () => void edit(space, { pinned: !space.pinned }),
+                          ),
+                        ]
+                      : []
+                  }
+                />
+              );
+            })}
+            {!matches.length ? (
+              <View style={{ padding: 16 }}>
+                <Muted>{gt`No matches.`}</Muted>
+              </View>
+            ) : null}
+          </ScrollView>
+        </Sheet>
+      ) : null}
+    </>
   );
 }
 

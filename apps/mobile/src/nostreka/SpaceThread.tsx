@@ -1,3 +1,13 @@
+import { IDLE_THREAD_SELECTION } from "@t3tools/client-runtime/state/thread-selection";
+import { useThreadListActions } from "../features/home/useThreadListActions";
+import { useNowMinuteMs } from "../lib/clock";
+import { useThreadListOnScreen } from "../state/threads";
+import { useDraftedThreads } from "./threadDrafts";
+import { useConnectSession } from "./useConnectSession";
+import { useWaiting } from "./useWaiting";
+import { Keyboard } from "react-native";
+import { useReading, type useThreadSpaces } from "./useReading";
+import type { useOpenFromPage } from "./useOpenFromPage";
 import * as Option from "effect/Option";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -6,7 +16,42 @@ import { useAtomValueWhileVisible } from "../features/home/home-route-visibility
 import type { TimelineRow } from "./shell";
 import { inBackground, plainLine, type ThreadPeek } from "./spaceActivity";
 import { threadPeekAtom } from "./threadPeek";
-import { computerName, ThreadRow, type ThreadRowContext } from "./ThreadRow";
+import { computerName, ThreadRow, useRowTime, type ThreadRowContext } from "./ThreadRow";
+
+export function useSpaceThreads(
+  visible: boolean,
+  focused: boolean,
+  open: ReturnType<typeof useOpenFromPage>,
+  { spaces, archivedSpaces, spaceOf }: ReturnType<typeof useThreadSpaces>,
+) {
+  useThreadListOnScreen(focused);
+  const now = useNowMinuteMs(visible);
+  const { hosts, state, shownState } = useReading();
+  const session = useConnectSession();
+  const rowTime = useRowTime(now);
+  const context: ThreadRowContext = {
+    hosts,
+    live: (id) => state(id) === "live",
+    shownState,
+    connected:
+      session.phase === "connected" || hosts.some((host) => state(host.environmentId) === "live"),
+    spaces,
+    archivedSpaces,
+    spaceOf,
+    actions: useThreadListActions(),
+    drafted: useDraftedThreads(),
+    selectedKey: null,
+    now,
+    selection: IDLE_THREAD_SELECTION,
+  };
+  const waitingFor = useWaiting(visible);
+  const openThread = (thread: EnvironmentThreadShell) => {
+    Keyboard.dismiss();
+    const { environmentId, id: threadId } = thread;
+    open({ name: "Thread", params: { environmentId, threadId } });
+  };
+  return { context, waitingFor, rowTime, openThread };
+}
 
 interface SpaceThreadProps {
   readonly row: TimelineRow;
