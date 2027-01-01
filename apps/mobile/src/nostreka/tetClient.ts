@@ -167,6 +167,9 @@ export interface TetCatalog {
     ref: TetThreadRef & { source: string };
     spaceId: string;
     projectId?: string;
+    title?: string;
+    createdAt?: string;
+    isDocument?: boolean;
     /** The thread that continues this chat. */
     live?: TetThreadRef | null;
   }[];

@@ -1,5 +1,5 @@
 import { labeledSpaceName } from "../i18n/spaceName";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, MessageId, readFileRef, ThreadId, type FileRef } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -32,6 +32,7 @@ export type PassageRef = TetThreadRef & {
 type Hit = { ref: PassageRef; fileRef?: unknown; title?: string; text: string; createdAt?: string };
 type Results = { hits: Hit[]; partial?: boolean; gaps?: string[] };
 type History = {
+  cursor?: { ref: PassageRef; before?: string } | null;
   messages: readonly { id: string; author: string; createdAt: string; text: string }[];
 };
 const sameThread = (a: TetThreadRef, b: TetThreadRef) =>
@@ -66,19 +67,26 @@ export function useOpenPassage(push = false) {
 
 export function TetHistoryScreen({
   route,
-}: StaticScreenProps<{ ref: PassageRef; spaceId?: string | undefined }>) {
-  const { ref, spaceId = "personal" } = route.params;
+}: StaticScreenProps<{
+  ref: PassageRef;
+  spaceId?: string | undefined;
+  before?: string | undefined;
+}>) {
+  const navigation = useNavigation();
+  const { ref, spaceId = "personal", before } = route.params;
   const gt = useGT();
   const colors = useLandscapeColors();
   const read = useCallback(
     async (signal: AbortSignal) => {
       if (ref.source === "library") return openSaved(spaceId, ref.threadId, ref.messageId, signal);
-      const { messages } = await tet.call<History>("history", spaceId, { ref }, signal);
+      const page = await tet.call<History>("history", spaceId, { ref, before }, signal);
+      if (!ref.messageId) return page;
+      const { messages } = page;
       const index = messages.findIndex((m) => m.id === ref.messageId);
       if (index < 0) throw new Error("Missing message");
       return { messages: messages.slice(index, index + 6) };
     },
-    [ref, spaceId],
+    [ref, spaceId, before],
   );
   const { data, status } = useTetRead(read);
   return (
@@ -86,24 +94,34 @@ export function TetHistoryScreen({
       {status}
       {data &&
         ("messages" in data ? (
-          data.messages.map((m, i) => (
-            <View
-              key={m.id}
-              style={{
-                padding: 12,
-                borderRadius: 12,
-                gap: 6,
-                backgroundColor: i === 0 ? colors.surface : colors.quiet,
-              }}
-            >
-              <Text style={{ color: colors.muted }}>
-                {[m.author, new Date(m.createdAt).toLocaleString()].join(" · ")}
-              </Text>
-              <Text selectable style={{ color: colors.text, fontSize: 16 }}>
-                {m.text}
-              </Text>
-            </View>
-          ))
+          <>
+            {"cursor" in data && data.cursor?.before ? (
+              <Action
+                label={gt`Load older messages`}
+                onPress={() =>
+                  navigation.dispatch(StackActions.push("TetHistory", { ...data.cursor, spaceId }))
+                }
+              />
+            ) : null}
+            {data.messages.map((m, i) => (
+              <View
+                key={m.id}
+                style={{
+                  padding: 12,
+                  borderRadius: 12,
+                  gap: 6,
+                  backgroundColor: ref.messageId && i === 0 ? colors.surface : colors.quiet,
+                }}
+              >
+                <Text style={{ color: colors.muted }}>
+                  {[m.author, new Date(m.createdAt).toLocaleString()].join(" · ")}
+                </Text>
+                <Text selectable style={{ color: colors.text, fontSize: 16 }}>
+                  {m.text}
+                </Text>
+              </View>
+            ))}
+          </>
         ) : (
           <TetFile file={data} disabled={false} load={async () => data} />
         ))}

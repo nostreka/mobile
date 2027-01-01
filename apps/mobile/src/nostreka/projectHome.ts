@@ -1,6 +1,6 @@
 import type { TimelineRow } from "./shell";
 import { foldTopicText } from "./spaceTopics";
-import type { TetSpace } from "./tetClient";
+import type { TetCatalog, TetSpace } from "./tetClient";
 
 export function projectGroups(
   projects: readonly TetSpace[],
@@ -10,7 +10,7 @@ export function projectGroups(
 ) {
   const name = (project: TetSpace) => project.name ?? project.id;
   const alphabetical = [...projects].sort((a, b) => compare(name(a), name(b)));
-  const needle = foldTopicText(query.trim());
+  const words = foldTopicText(query.trim()).split(/\s+/).filter(Boolean);
   const activity = new Map(projects.map((p) => [p.id, Date.parse(p.activityAt ?? "") || 0]));
   for (const { projectId, time } of rows) {
     if (time > (activity.get(projectId) ?? 0)) activity.set(projectId, time);
@@ -24,10 +24,13 @@ export function projectGroups(
       .slice(0, 5),
     all,
     archive: alphabetical.filter((p) => p.archived),
-    matches: needle
-      ? alphabetical.filter((p) =>
-          [name(p), p.description ?? ""].some((text) => foldTopicText(text).includes(needle)),
-        )
+    matches: words.length
+      ? alphabetical
+          .filter((p) => {
+            const text = foldTopicText(name(p) + " " + (p.description ?? ""));
+            return words.every((word) => text.includes(word));
+          })
+          .sort((a, b) => Number(!!a.archived) - Number(!!b.archived))
       : null,
   };
 }
@@ -51,8 +54,26 @@ export function projectConversations(rows: readonly TimelineRow[]) {
 export function firstParagraph(text: string) {
   return text
     .replace(/\r\n/g, "\n")
-    .replace(/^#{1,6}\s+.*$/gm, "")
+    .replace(/^---\n[\s\S]*?\n---\n/, "")
+    .replace(/<!--[^]*?-->/g, "")
+    .replace(/^[ \t]*#{1,6}[ \t]+.*$/gm, "")
     .trim()
     .split(/\n[ \t]*\n/)[0]
     ?.trim();
+}
+
+export function assignedConversations(
+  assignments: TetCatalog["assignments"],
+  projects: ReadonlySet<string>,
+  projectOf: (environmentId: string, threadId: string) => TetSpace | undefined,
+) {
+  return (assignments ?? []).flatMap(({ ref, projectId, hiddenHelper }) => {
+    if (
+      !projectId ||
+      !projects.has(projectId) ||
+      projectOf(ref.environmentId, ref.threadId)?.id !== projectId
+    )
+      return [];
+    return [{ ...ref, projectId, caretaker: hiddenHelper === "caretaker" }];
+  });
 }
