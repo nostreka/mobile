@@ -55,6 +55,9 @@ const STAYS = new Set([
   "6df768015a79947c",
   "cab32a588a4f0602",
   "3b1f4e9b6e8f79bd",
+  // Saving a mail attachment to a project of a Space.
+  "008a95c60c31885a",
+  "78270e440f37141c",
   // What Tet gathers for a project of a Space.
   "65a5b1c5ea223f1d",
   "b1206c5998515882",
