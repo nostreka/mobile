@@ -21,11 +21,10 @@ export async function readProjectFiles(
     );
     incomplete ||= page.incomplete;
     for (const hit of page.items) {
-      if (hit.kind !== "file" || (hit.collection !== "folder" && hit.collection !== "delivery"))
-        continue;
+      if (hit.itemId) wanted.delete(hit.itemId);
+      if (hit.kind !== "file") continue;
       if (query && hit.path !== "status.md") continue;
       hits.push(hit);
-      if (hit.itemId) wanted.delete(hit.itemId);
     }
     offset = page.nextOffset;
     if (offset !== null && !wanted.size && hits.length >= 6) {
@@ -49,6 +48,6 @@ export async function readProjectFiles(
     latest: files.find((file) => entryPath(file) !== "status.md"),
     incomplete,
     /** Deleted since they were pinned. An incomplete search cannot tell. */
-    gone: incomplete ? [] : pins.filter((id) => !byId.has(id)),
+    gone: incomplete ? [] : [...wanted],
   };
 }

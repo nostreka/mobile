@@ -123,12 +123,13 @@ it("finds old pinned files in pin order, including a delivery from the parent Sp
     expect(result.incomplete).toBe(true);
 
     const page = { items: [hit("plan.md", 6)], nextOffset: null };
-    const pins = ["plan.md", "deleted.pdf"];
-    read.mockResolvedValueOnce({ ...page, incomplete: false });
-    expect(await readProjectFiles("shed", pins, new AbortController().signal)).toMatchObject({
-      incomplete: false,
-      gone: ["deleted.pdf"],
-    });
+    const pins = ["plan.md", "deleted.pdf", "proof.pdf"];
+    // A file kept with a statement is in neither a folder nor a delivery.
+    const saved = { ...hit("proof.pdf", 2), spaceId: "garden", collection: "saved" };
+    read.mockResolvedValueOnce({ ...page, items: [...page.items, saved], incomplete: false });
+    const whole = await readProjectFiles("shed", pins, new AbortController().signal);
+    expect(whole).toMatchObject({ incomplete: false, gone: ["deleted.pdf"] });
+    expect(whole.items.map((file) => file.name)).toEqual(["plan.md", "proof.pdf"]);
     read.mockResolvedValueOnce({ ...page, incomplete: true });
     expect(await readProjectFiles("shed", pins, new AbortController().signal)).toMatchObject({
       incomplete: true,
