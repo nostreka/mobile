@@ -1,15 +1,23 @@
+import { requireNativeView } from "expo";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { View, type ViewProps } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { FilePreviewLoading, FilePreviewNotice } from "../features/files/FilePreviewFeedback";
 import { nativeAsset } from "../lib/nativeAsset";
+import { pdfInitialPage } from "../lib/pdfPreview";
 import { webViewDecelerationRate } from "../lib/webViewDecelerationRate";
 import { isNostrekaRemoteUrl } from "../nostreka/hostRouter";
 import { ControlPill } from "./ui/ControlPill";
 
+const PdfPage = requireNativeView<ViewProps & { readonly url: string; readonly page: number }>(
+  "T3NativeControls",
+  "PdfPage",
+);
+
 export interface PdfPreviewProps {
+  /** Opens on the page that its `#page=` names. On iOS only a local file does. */
   readonly uri: string;
   /** Mints a fresh URL for Retry, since a reconnect can move the environment to a new address. */
   readonly refreshUri?: () => Promise<string | null>;
@@ -58,6 +66,13 @@ export function PdfPreview(props: PdfPreviewProps) {
     );
   if (remote && local === null)
     return <FilePreviewLoading message={gt`Loading PDF...`} background="card" />;
+  const page = pdfInitialPage(uri);
+  if (page > 1 && uri.startsWith("file:"))
+    return (
+      <View className="flex-1 bg-card">
+        <PdfPage url={uri.split("#", 1)[0]!} page={page} style={{ flex: 1 }} />
+      </View>
+    );
   return (
     <View className="flex-1 bg-card">
       <WebView
