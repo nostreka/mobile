@@ -184,8 +184,16 @@ export interface TetCatalog {
   readonly contact?: TetSeszatRef | null;
   readonly contactLastMessageAt?: string;
   readonly contactWaiting?: boolean;
-  /** Messages the home sent into Tet's conversation that nobody has opened yet. Missing from an older home. */
-  readonly contactUnread?: number;
+  /**
+   * What the person has not read. `message` marks what Tet's conversation got on its own, such as a
+   * report, which opening the conversation reads. The rest is read by hand on a computer.
+   */
+  readonly unreadEvents?: ReadonlyArray<{
+    readonly id: string;
+    readonly spaceId: string;
+    readonly eventId: string;
+    readonly message?: boolean;
+  }>;
   /** Tet's own turn, the emoji of its current tool, and the emoji of work a helper is doing. */
   readonly contactPresence?: {
     readonly running?: boolean;
@@ -2287,15 +2295,8 @@ export class NostrekaTetClient {
     return this.call<{ readonly answered: true }>("respondTet", spaceId, { ...params }, signal);
   }
 
-  /** Messages that came after `messageId` stay unread. */
-  readContact(targetThreadId: string, messageId: string, signal?: AbortSignal) {
-    return this.call<unknown>(
-      "readContact",
-      "personal",
-      { targetThreadId, messageId },
-      signal,
-      false,
-    );
+  readNotification(id: string, spaceId: string, signal?: AbortSignal) {
+    return this.call<boolean>("readNotification", spaceId, { id }, signal, false);
   }
 
   stopTet(targetRunId: string, spaceId = "personal", signal?: AbortSignal) {

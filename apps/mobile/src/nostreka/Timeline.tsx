@@ -103,7 +103,8 @@ function TetButton({ onPress }: { onPress: () => void }) {
       !(item.kind === "action" && item.masked),
   ).length;
   const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
-  const unread = snapshot.grant === "online" && !!snapshot.catalog?.contactUnread;
+  const unread =
+    snapshot.grant === "online" && snapshot.catalog?.unreadEvents?.some((event) => event.message);
   const down = snapshot.grant === "offline";
   const offline = useDelayedStatus("tet", down || null, OFFLINE_SHOW_DELAY_MS) === true && down;
   return (
