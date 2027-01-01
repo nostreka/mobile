@@ -35,10 +35,12 @@ vp run mobile:install <ios|android> <device-id>
 ```
 
 This installs the dev client for the checkout's native fingerprint: from the
-device, the local cache, or the shared cache in seconds, building once only
-when no machine has that fingerprint yet: in the `Mobile Dev Client` workflow
-on Blacksmith when HEAD is pushed and `gh` may dispatch it (the command waits),
-otherwise here (5-15 minutes, logged to the file it names). The device id may be omitted when exactly one device is booted. It
+device, the local cache, or the shared cache (needs its login) in seconds. When
+none has it and this machine cannot build (no Xcode or Android SDK), it copies
+the client over SSH from the cache of the host in `T3_NATIVE_CLIENT_BUILD_HOST`
+(about a minute), and builds it there from this checkout, local edits included,
+only when that cache misses too. Otherwise it builds here (5-15 minutes, logged
+to the file it names). The device id may be omitted when exactly one device is booted. It
 prints one JSON line; on failure it names the next command. Mobile verification
 includes that step unless the user prohibits it.
 
@@ -60,8 +62,9 @@ and `--config`: `vp run mobile:install <ios|android> <device-id> --session <s>
 agent-device is too old. It installs the cached build into that target
 (`--abi arm64-v8a` for an ARM Android device; pool Android emulators are x86_64,
 the default; `--metro <url>` also opens it against Metro). Without a cached
-build for this checkout it builds first (or fails fast if this machine lacks the
-platform SDK), which can outlast a lease, so run
+build for this checkout it copies or builds one first, as above (or fails fast
+if this machine lacks the platform SDK and has no build host), which can outlast
+a lease, so run
 `vp run mobile:install <ios|android> --prepare` (with the same `--abi`) before
 you open the device.
 
