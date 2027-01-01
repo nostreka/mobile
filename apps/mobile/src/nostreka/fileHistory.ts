@@ -1,4 +1,3 @@
-import type { CopyRequest } from "./fileCopies";
 import type { CollectionEntry, LibraryEntry } from "./spaceCollection";
 import { isTetConflict, isTetRejection, type NostrekaTetClient } from "./tetClient";
 
@@ -44,6 +43,21 @@ export type FileDecision =
       readonly intoId: string;
       readonly intoRevisionId: string;
       readonly currentRevisionId: string;
+    };
+
+/** Saves a version as a separate file, or adds such a file as a version. */
+export type CopyRequest =
+  | {
+      readonly method: "copyFile";
+      readonly id: string;
+      readonly revisionId: string;
+      readonly folder: string;
+    }
+  | {
+      readonly method: "useFileCopy";
+      readonly itemId: string;
+      readonly revisionId: string;
+      readonly baseRevisionId: string;
     };
 
 /** Without a `correction` there was nothing to change. */

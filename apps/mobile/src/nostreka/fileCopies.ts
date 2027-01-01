@@ -16,20 +16,6 @@ export interface FileCopy {
   };
 }
 
-export type CopyRequest =
-  | {
-      readonly method: "copyFile";
-      readonly id: string;
-      readonly revisionId: string;
-      readonly folder: string;
-    }
-  | {
-      readonly method: "useFileCopy";
-      readonly itemId: string;
-      readonly revisionId: string;
-      readonly baseRevisionId: string;
-    };
-
 export interface SavedCopy {
   readonly path: string;
 }
