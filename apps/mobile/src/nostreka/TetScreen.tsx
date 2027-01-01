@@ -28,6 +28,7 @@ import {
 } from "../lib/composerImages";
 import { loadResizeImageAttachments } from "../state/preferences";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
+import { useAppActive } from "../lib/appState";
 import { useDelayedStatus } from "../lib/useDelayedStatus";
 import { uuidv4 } from "../lib/uuid";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -282,6 +283,17 @@ export function TetScreen({
   const lost = useDelayedStatus("tet", live ? null : true, OFFLINE_SHOW_DELAY_MS) === true && !live;
   const closed = contact.page?.readOnly === true || contact.page?.archived === true;
   const disabled = !live || busy || !page || closed;
+  const appActive = useAppActive();
+  const readThreadId =
+    live && appActive && catalog?.contactUnread ? page?.ref?.threadId : undefined;
+  const readMessageId = readThreadId ? page?.messages.at(-1)?.id : undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (!readThreadId || !readMessageId) return;
+      // Another message or a new connection tries again.
+      void tet.readContact(readThreadId, readMessageId).catch(() => undefined);
+    }, [readThreadId, readMessageId]),
+  );
   const run = async (operation: () => Promise<unknown>) => {
     if (disabled) return;
     setBusy(true);
