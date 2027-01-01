@@ -15501,6 +15501,8 @@
   "5174752abab1aeb2": ["Fotos · ", ["count"]],
   "bd28923d0f5277e0": "Fotos anzeigen",
   "2f971f99a9a6be6a": "Alle auswählen",
+  "ea7676df2ab9ec0f": "Dieser Text wurde aus einem Bild erkannt (OCR) und ist teilweise unsicher. Prüfe Daten und Zahlen unten im Original.",
+  "59e21673bb2ef126": "Dieser Text wurde aus einem Bild erkannt (OCR). Prüfe Daten und Zahlen unten im Original.",
   "73bf44facecc9a5c": "Diese Version abwählen",
   "684455242050cb2a": "Diese Version auswählen",
   "4d181a19a47fc826": "Aktuell",
@@ -16468,6 +16470,8 @@
   "44d8f052b537556f": ["Beschreibung · ", ["excerpt"]],
   "ce8d2c828eda5bba": ["Seite ", ["page"], " · ", ["excerpt"]],
   "996ce73313e67d87": ["Abschnitt ", ["section"], " · ", ["excerpt"]],
+  "f401131b26f7a14e": "Aus einem Bild erkannt (OCR), unsicher. Prüfe das Original.",
+  "46eee5da2621ef12": "Aus einem Bild erkannt (OCR)",
   "1f58275fcec4ebb1": "Frühere Version",
   "ee5d229dfafe0671": ["Versionen: ", ["count"]],
   "fff5d385ad26b9bf": "Auswählen",
@@ -16830,6 +16834,32 @@
   "380e51464fa1ef66": ["In ", ["space"], " suchen"],
   "827c122075400c43": "Alle Spaces durchsuchen",
   "66845f057fb2321c": "Diesen Bereich durchsuchen",
+  "cbbdb9e220f9588f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Seite aus einem Scan oder Foto wurde mit OCR gelesen. Dabei können Wörter fehlen."
+        ],
+        "other": [
+          ["count"],
+          " Seiten aus Scans und Fotos wurden mit OCR gelesen. Dabei können Wörter fehlen."
+        ]
+      }
+    ]
+  ],
+  "5fcf53243178b58d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Seite hat keinen lesbaren Text."],
+        "other": [["count"], " Seiten haben keinen lesbaren Text."]
+      }
+    ]
+  ],
   "dbf492e675820ebd": [
     "Diese Bereiche sind von hier aus nicht sichtbar (",
     ["spaces"],

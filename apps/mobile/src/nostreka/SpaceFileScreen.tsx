@@ -98,7 +98,7 @@ function Reader({
     currentRevisionId: entry.currentRevisionId ?? entry.revisionId,
   };
   const placeLabel = usePlaceLabel();
-  const quote = useMatchReason(passage);
+  const quote = useMatchReason(passage, name);
   const { catalog } = useSyncExternalStore(tet.subscribe, tet.getSnapshot);
   // The computer whose rules the links and images of a Markdown file follow.
   const environmentId = catalog ? EnvironmentId.make(catalog.homeEnvironmentId) : null;
@@ -128,6 +128,7 @@ function Reader({
       file={{ name, mimeType }}
       subtitle={placeLabel(entry)}
       page={passage?.page}
+      imageOnPage={!!passage?.ocr}
       details={
         <>
           {copy ? <Text className="bg-sheet px-4 py-2 text-sm text-foreground">{copy}</Text> : null}
@@ -152,6 +153,13 @@ function Reader({
           {quote ? (
             <Text numberOfLines={2} className="bg-sheet px-4 py-2 text-sm text-foreground-muted">
               {quote}
+            </Text>
+          ) : null}
+          {passage?.ocr ? (
+            <Text className="bg-sheet px-4 pb-2 text-sm text-foreground">
+              {passage.ocr === "uncertain"
+                ? gt`This text was recognized from an image (OCR) and parts of it are uncertain. Check dates and numbers in the original below.`
+                : gt`This text was recognized from an image (OCR). Check dates and numbers in the original below.`}
             </Text>
           ) : null}
           {selectionId && catalog?.fileSearchVersion === 1 ? (

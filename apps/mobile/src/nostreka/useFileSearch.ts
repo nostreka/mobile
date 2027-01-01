@@ -200,6 +200,8 @@ async function loadPage(
       const inThread = await read({ query, limit: 100, offset });
       more.push({
         ...inThread,
+        // It counts the documents of the whole Space.
+        content: undefined,
         items: inThread.items.filter(
           ({ match: { ref } }) =>
             ref?.source === "seszat" &&

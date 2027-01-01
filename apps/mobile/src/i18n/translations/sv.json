@@ -15314,6 +15314,8 @@
   "5174752abab1aeb2": ["Foton · ", ["count"]],
   "bd28923d0f5277e0": "Visa foton",
   "2f971f99a9a6be6a": "Markera alla",
+  "ea7676df2ab9ec0f": "Texten lästes från en bild (OCR) och delar av den är osäkra. Kontrollera datum och siffror i originalet nedan.",
+  "59e21673bb2ef126": "Texten lästes från en bild (OCR). Kontrollera datum och siffror i originalet nedan.",
   "73bf44facecc9a5c": "Avmarkera den här versionen",
   "684455242050cb2a": "Välj den här versionen",
   "4d181a19a47fc826": "Aktuell",
@@ -16269,6 +16271,8 @@
   "44d8f052b537556f": ["Beskrivning · ", ["excerpt"]],
   "ce8d2c828eda5bba": ["Sida ", ["page"], " · ", ["excerpt"]],
   "996ce73313e67d87": ["Avsnitt ", ["section"], " · ", ["excerpt"]],
+  "f401131b26f7a14e": "Läst från en bild (OCR), osäkert. Kontrollera originalet.",
+  "46eee5da2621ef12": "Läst från en bild (OCR)",
   "1f58275fcec4ebb1": "Tidigare version",
   "ee5d229dfafe0671": ["Versioner: ", ["count"]],
   "fff5d385ad26b9bf": "Markera",
@@ -16631,6 +16635,29 @@
   "380e51464fa1ef66": ["Sök i ", ["space"]],
   "827c122075400c43": "Sök i alla Spaces",
   "66845f057fb2321c": "Sök i det här utrymmet",
+  "cbbdb9e220f9588f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " sida från en skanning eller ett foto lästes med OCR, som kan missa ord."
+        ],
+        "other": [["count"], " sidor från skanningar och foton lästes med OCR, som kan missa ord."]
+      }
+    ]
+  ],
+  "5fcf53243178b58d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sida saknar läsbar text."],
+        "other": [["count"], " sidor saknar läsbar text."]
+      }
+    ]
+  ],
   "dbf492e675820ebd": [
     "De här utrymmena syns inte härifrån (",
     ["spaces"],

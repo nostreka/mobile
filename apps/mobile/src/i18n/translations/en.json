@@ -15212,6 +15212,8 @@
   "5174752abab1aeb2": ["Photos · ", ["count"]],
   "bd28923d0f5277e0": "Show photos",
   "2f971f99a9a6be6a": "Select all",
+  "ea7676df2ab9ec0f": "This text was recognized from an image (OCR) and parts of it are uncertain. Check dates and numbers in the original below.",
+  "59e21673bb2ef126": "This text was recognized from an image (OCR). Check dates and numbers in the original below.",
   "73bf44facecc9a5c": "Deselect this version",
   "684455242050cb2a": "Select this version",
   "4d181a19a47fc826": "Current",
@@ -16155,6 +16157,8 @@
   "44d8f052b537556f": ["Description · ", ["excerpt"]],
   "ce8d2c828eda5bba": ["Page ", ["page"], " · ", ["excerpt"]],
   "996ce73313e67d87": ["Section ", ["section"], " · ", ["excerpt"]],
+  "f401131b26f7a14e": "Recognized from an image (OCR), uncertain. Check the original.",
+  "46eee5da2621ef12": "Recognized from an image (OCR)",
   "1f58275fcec4ebb1": "Earlier version",
   "ee5d229dfafe0671": ["Versions: ", ["count"]],
   "fff5d385ad26b9bf": "Select",
@@ -16517,6 +16521,29 @@
   "380e51464fa1ef66": ["Search in ", ["space"]],
   "827c122075400c43": "Search all Spaces",
   "66845f057fb2321c": "Search this Space",
+  "cbbdb9e220f9588f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " page from a scan or photo was read with OCR, which can miss words."],
+        "other": [
+          ["count"],
+          " pages from scans and photos were read with OCR, which can miss words."
+        ]
+      }
+    ]
+  ],
+  "5fcf53243178b58d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " page has no readable text."],
+        "other": [["count"], " pages have no readable text."]
+      }
+    ]
+  ],
   "dbf492e675820ebd": [
     "These Spaces aren’t visible from here (",
     ["spaces"],

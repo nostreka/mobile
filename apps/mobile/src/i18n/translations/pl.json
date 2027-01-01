@@ -16589,6 +16589,8 @@
   "5174752abab1aeb2": ["Zdjęcia · ", ["count"]],
   "bd28923d0f5277e0": "Pokaż zdjęcia",
   "2f971f99a9a6be6a": "Zaznacz wszystkie",
+  "ea7676df2ab9ec0f": "Ten tekst rozpoznano z obrazu (OCR), a część jest niepewna. Sprawdź daty i liczby w oryginale poniżej.",
+  "59e21673bb2ef126": "Ten tekst rozpoznano z obrazu (OCR). Sprawdź daty i liczby w oryginale poniżej.",
   "73bf44facecc9a5c": "Odznacz tę wersję",
   "684455242050cb2a": "Wybierz tę wersję",
   "4d181a19a47fc826": "Bieżąca",
@@ -17576,6 +17578,8 @@
   "44d8f052b537556f": ["Opis · ", ["excerpt"]],
   "ce8d2c828eda5bba": ["Strona ", ["page"], " · ", ["excerpt"]],
   "996ce73313e67d87": ["Sekcja ", ["section"], " · ", ["excerpt"]],
+  "f401131b26f7a14e": "Rozpoznano z obrazu (OCR), niepewne. Sprawdź w oryginale.",
+  "46eee5da2621ef12": "Rozpoznano z obrazu (OCR)",
   "1f58275fcec4ebb1": "Wcześniejsza wersja",
   "ee5d229dfafe0671": ["Wersje: ", ["count"]],
   "fff5d385ad26b9bf": "Zaznacz",
@@ -17935,6 +17939,42 @@
   "380e51464fa1ef66": ["Szukaj w: ", ["space"]],
   "827c122075400c43": "Szukaj we wszystkich Spaces",
   "66845f057fb2321c": "Szukaj w tym Space",
+  "cbbdb9e220f9588f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["count"],
+          " strony ze skanów i zdjęć odczytano przez OCR, który może pominąć słowa."
+        ],
+        "many": [
+          ["count"],
+          " stron ze skanów i zdjęć odczytano przez OCR, który może pominąć słowa."
+        ],
+        "one": [
+          ["count"],
+          " stronę ze skanu lub zdjęcia odczytano przez OCR, który może pominąć słowa."
+        ],
+        "other": [
+          ["count"],
+          " strony ze skanów i zdjęć odczytano przez OCR, który może pominąć słowa."
+        ]
+      }
+    ]
+  ],
+  "5fcf53243178b58d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " strony nie mają czytelnego tekstu."],
+        "many": [["count"], " stron nie ma czytelnego tekstu."],
+        "one": [["count"], " strona nie ma czytelnego tekstu."],
+        "other": [["count"], " strony nie ma czytelnego tekstu."]
+      }
+    ]
+  ],
   "dbf492e675820ebd": [
     "Stąd nie widać tych Spaces (",
     ["spaces"],

@@ -29,6 +29,8 @@ export function FileReader(props: {
   readonly details?: ReactNode;
   /** The page a PDF opens on. */
   readonly page?: number | undefined;
+  /** Shows an image under `details`, which the system's viewer would cover. */
+  readonly imageOnPage?: boolean;
   readonly document: ReaderDocument;
   /** What the system's viewer opens. It mints its own URL: a cached one can expire first. */
   readonly nativeSource:
@@ -50,7 +52,10 @@ export function FileReader(props: {
   const { document, file, onRemove } = props;
   const [nativeOpen, setNativeOpen] = useState(false);
   // A PDF shows on the page. The other formats only the system can show open over it.
-  const nativeKind = document.kind === "pdf" ? null : nativeViewerKind(document.kind);
+  const nativeKind =
+    document.kind === "pdf" || (document.kind === "image" && props.imageOnPage)
+      ? null
+      : nativeViewerKind(document.kind);
   const [nativeViewer, setNativeViewer] = useState<
     "pending" | "open" | "closed" | "unavailable" | null
   >(nativeKind ? "pending" : null);

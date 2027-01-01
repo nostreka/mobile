@@ -1,4 +1,4 @@
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { Text, View } from "react-native";
 import { Menu } from "../components/ui/Menu";
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -49,6 +49,7 @@ export function FileScopeBar({
       (value.kind !== "project" || (scope.kind === "project" && value.id === scope.id)),
   );
   const label = options[selected]?.label ?? name(root);
+  const { ocrPages = 0, blankPages = 0 } = search?.page.content ?? {};
   const gaps = new Set(
     search?.page.gaps.map((gap) => {
       if (gap.earlier) return gt`Earlier messages in this conversation`;
@@ -97,6 +98,28 @@ export function FileScopeBar({
           accessibilityLiveRegion="polite"
           style={{ color: colors.muted }}
         >{gt`Searching…`}</Text>
+      ) : null}
+      {ocrPages ? (
+        <Text style={{ color: colors.muted }}>
+          {gt`${plural(
+            { count: ocrPages },
+            {
+              one: part`${{ count: ocrPages }} page from a scan or photo was read with OCR, which can miss words.`,
+              other: part`${{ count: ocrPages }} pages from scans and photos were read with OCR, which can miss words.`,
+            },
+          )}`}
+        </Text>
+      ) : null}
+      {blankPages ? (
+        <Text style={{ color: colors.muted }}>
+          {gt`${plural(
+            { count: blankPages },
+            {
+              one: part`${{ count: blankPages }} page has no readable text.`,
+              other: part`${{ count: blankPages }} pages have no readable text.`,
+            },
+          )}`}
+        </Text>
       ) : null}
       {search?.incomplete ? (
         <View style={{ alignItems: "flex-start" }}>

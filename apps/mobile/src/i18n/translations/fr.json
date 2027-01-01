@@ -15517,6 +15517,8 @@
   "5174752abab1aeb2": ["Photos · ", ["count"]],
   "bd28923d0f5277e0": "Afficher les photos",
   "2f971f99a9a6be6a": "Tout sélectionner",
+  "ea7676df2ab9ec0f": "Ce texte a été reconnu dans une image (OCR) et certaines parties sont incertaines. Vérifiez les dates et les nombres dans l’original ci-dessous.",
+  "59e21673bb2ef126": "Ce texte a été reconnu dans une image (OCR). Vérifiez les dates et les nombres dans l’original ci-dessous.",
   "73bf44facecc9a5c": "Désélectionner cette version",
   "684455242050cb2a": "Sélectionner cette version",
   "4d181a19a47fc826": "Actuelle",
@@ -16482,6 +16484,8 @@
   "44d8f052b537556f": ["Description · ", ["excerpt"]],
   "ce8d2c828eda5bba": ["Page ", ["page"], " · ", ["excerpt"]],
   "996ce73313e67d87": ["Section ", ["section"], " · ", ["excerpt"]],
+  "f401131b26f7a14e": "Reconnu dans une image (OCR), incertain. Vérifiez l’original.",
+  "46eee5da2621ef12": "Reconnu dans une image (OCR)",
   "1f58275fcec4ebb1": "Version antérieure",
   "ee5d229dfafe0671": ["Versions : ", ["count"]],
   "fff5d385ad26b9bf": "Sélectionner",
@@ -16846,6 +16850,32 @@
   "380e51464fa1ef66": ["Rechercher dans ", ["space"]],
   "827c122075400c43": "Rechercher dans tous les Spaces",
   "66845f057fb2321c": "Rechercher dans cet Espace",
+  "cbbdb9e220f9588f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " page d’un scan ou d’une photo a été lue par OCR, qui peut omettre des mots."
+        ],
+        "other": [
+          ["count"],
+          " pages de scans et de photos ont été lues par OCR, qui peut omettre des mots."
+        ]
+      }
+    ]
+  ],
+  "5fcf53243178b58d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " page n’a pas de texte lisible."],
+        "other": [["count"], " pages n’ont pas de texte lisible."]
+      }
+    ]
+  ],
   "dbf492e675820ebd": [
     "Ces Espaces ne sont pas visibles d’ici (",
     ["spaces"],

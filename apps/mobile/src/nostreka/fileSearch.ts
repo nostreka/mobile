@@ -42,11 +42,19 @@ export type FileGap = {
   computer?: string;
   earlier?: boolean;
 };
+/** How far a search reached into documents. Every page of results repeats it for the whole search. */
+export interface SearchedText {
+  /** Pages read from scans and photos. An older home never sends it. */
+  readonly ocrPages?: number;
+  /** Pages without any text that could be read. */
+  readonly blankPages?: number;
+}
 export interface SearchPage {
   items: readonly FileHit[];
   nextOffset: number | null;
   gaps: readonly FileGap[];
   incomplete: boolean;
+  content?: SearchedText | undefined;
 }
 export type FileScope =
   | { kind: "space" | "everywhere" }
@@ -201,8 +209,17 @@ export function joinPages(first: SearchPage, next: SearchPage): SearchPage {
     nextOffset: next.nextOffset,
     gaps: [...first.gaps, ...next.gaps],
     incomplete: first.incomplete || next.incomplete,
+    content: first.content ?? next.content,
   };
 }
+
+const addText = (a: SearchedText | undefined, b: SearchedText | undefined) =>
+  a && b
+    ? {
+        ocrPages: (a.ocrPages ?? 0) + (b.ocrPages ?? 0),
+        blankPages: (a.blankPages ?? 0) + (b.blankPages ?? 0),
+      }
+    : (a ?? b);
 
 export async function confirmedHits(
   ids: readonly string[],
@@ -215,12 +232,16 @@ export async function confirmedHits(
     const batch = ids.slice(i, i + 100);
     const answer = await read(batch);
     if (signal.aborted) return emptyPage;
-    page = joinPages(page, {
-      ...answer,
-      items: answer.items.filter(
-        (item) => item.collection === "delivery" && batch.includes(item.revisionId),
-      ),
-    });
+    page = {
+      ...joinPages(page, {
+        ...answer,
+        items: answer.items.filter(
+          (item) => item.collection === "delivery" && batch.includes(item.revisionId),
+        ),
+      }),
+      // Each batch asks about other files.
+      content: addText(page.content, answer.content),
+    };
   }
   return page;
 }
