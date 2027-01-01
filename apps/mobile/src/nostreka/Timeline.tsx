@@ -34,7 +34,11 @@ import { findAppBarMenuItem, menuActionsFromAppBarItems } from "../components/ui
 import * as Dialog from "../components/ui/Dialog";
 import { useActiveNewTask } from "../state/active-new-task";
 import { useSidebarRowThreadKey } from "../features/threads/useSidebarRowThreadKey";
-import { steadyNavigationThreadShellsAtom, useThreadListOnScreen } from "../state/threads";
+import {
+  searchThreadShellsAtom,
+  steadyNavigationThreadShellsAtom,
+  useThreadListOnScreen,
+} from "../state/threads";
 import { projectlessDraftKey } from "../state/new-task-draft-key";
 import {
   clearComposerDraft,
@@ -343,7 +347,11 @@ export function Timeline({
   };
   useThreadListOnScreen(visible && !query);
   const threads = useLaunchingThreads(
-    useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
+    useAtomValueWhileVisible(
+      // The history that search opens with also has the background threads the list leaves out.
+      search === null ? steadyNavigationThreadShellsAtom : searchThreadShellsAtom,
+      visible,
+    ),
   );
   const { hosts, state, shownState, verifiedAt } = useReading();
   const session = useConnectSession();

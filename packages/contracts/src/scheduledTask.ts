@@ -282,6 +282,10 @@ export const ScheduledTask = Schema.Struct({
   sendMode: ScheduledTaskSendMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("queue" as const)),
   ),
+  /** Runs stay off the thread list until the thread needs the person. Absent from older servers. */
+  background: Schema.optional(Schema.Boolean),
+  /** Opens the last background run of a new-thread schedule, which is not bound to it. */
+  lastRunThreadId: Schema.optional(ThreadId),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ScheduledTaskModel,
   runtimeMode: RuntimeMode,
@@ -350,6 +354,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   /** Omitted: keep the stored mode, or derive it from `threadId` for a new or rebound task. */
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   sendMode: Schema.optional(ScheduledTaskSendMode),
+  /** Omitted: keep the stored setting, or false for a new task. */
+  background: Schema.optional(Schema.Boolean),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ScheduledTaskModel,
   runtimeMode: RuntimeMode,

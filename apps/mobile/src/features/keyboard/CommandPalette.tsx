@@ -566,6 +566,7 @@ export function CommandPalette(props: {
           .map((label) => `\u2068${label}\u2069`)
           .join(" · "),
         searchTerms: [],
+        background: thread.source.background === true,
         threadSearch: threadSearchSubject(
           thread,
           project?.isScratch ? null : project?.title,
@@ -642,7 +643,7 @@ export function CommandPalette(props: {
   );
   const results = useMemo(() => {
     const ranked = filterCommandPaletteItems(
-      items,
+      query.trim() ? items : items.filter((item) => item.background !== true),
       query,
       messageMatchKeys,
       now,

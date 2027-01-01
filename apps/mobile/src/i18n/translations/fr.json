@@ -12928,6 +12928,8 @@
   "350a8c37a8518226": "Répétition",
   "cc181225a24c3e9a": ["Date, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Tâche activée",
+  "8429ef0f8b6fe3ae": "En arrière-plan",
+  "edb6f5f5c476faf7": "Exécuter en arrière-plan",
   "38f008afa171d43f": [["computer"], " est hors ligne."],
   "e569bd28a25067a5": [["computer"], " : impossible de charger les tâches."],
   "fa8f5a979cbf5831": "Connectez un ordinateur pour voir ses tâches planifiées.",
@@ -15247,6 +15249,7 @@
   "c582e63ceef6b938": "Script de contrôle (facultatif)",
   "88ce790ab2ad728f": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
+  "f39f7f26bd5211a4": "Son fil n’apparaît pas dans votre liste tant qu’il n’a pas besoin de vous.",
   "41c31c6ea26aba37": "Organiser",
   "cdba86ce40c29852": "Transférer",
   "1957ad8996a70911": [

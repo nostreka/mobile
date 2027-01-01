@@ -12874,6 +12874,8 @@
   "350a8c37a8518226": "Repetición",
   "cc181225a24c3e9a": ["Fecha, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Tarea activada",
+  "8429ef0f8b6fe3ae": "En segundo plano",
+  "edb6f5f5c476faf7": "Ejecutar en segundo plano",
   "38f008afa171d43f": [["computer"], " está sin conexión."],
   "e569bd28a25067a5": [["computer"], ": no se pudieron cargar las tareas."],
   "fa8f5a979cbf5831": "Conecta un ordenador para ver sus tareas programadas.",
@@ -15182,6 +15184,7 @@
   "c582e63ceef6b938": "Script de control (opcional)",
   "88ce790ab2ad728f": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
   "b751a2090c6d9411": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
+  "f39f7f26bd5211a4": "Su hilo no aparece en tu lista hasta que te necesite.",
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
   "1957ad8996a70911": [

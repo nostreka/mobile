@@ -12884,6 +12884,8 @@
   "350a8c37a8518226": "Wiederholung",
   "cc181225a24c3e9a": ["Datum, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Aufgabe aktiviert",
+  "8429ef0f8b6fe3ae": "Im Hintergrund",
+  "edb6f5f5c476faf7": "Im Hintergrund ausführen",
   "38f008afa171d43f": [["computer"], " ist offline."],
   "e569bd28a25067a5": [["computer"], ": Aufgaben konnten nicht geladen werden."],
   "fa8f5a979cbf5831": "Verbinde einen Computer, um seine geplanten Aufgaben zu sehen.",
@@ -15227,6 +15229,7 @@
   "c582e63ceef6b938": "Gate-Skript (optional)",
   "88ce790ab2ad728f": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
   "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
+  "f39f7f26bd5211a4": "Der Thread erscheint erst in deiner Liste, wenn du gebraucht wirst.",
   "41c31c6ea26aba37": "Organisieren",
   "cdba86ce40c29852": "Übergeben",
   "1957ad8996a70911": [

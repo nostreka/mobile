@@ -12750,6 +12750,8 @@
   "350a8c37a8518226": "Upprepa",
   "cc181225a24c3e9a": ["Datum, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Uppgiften är aktiverad",
+  "8429ef0f8b6fe3ae": "I bakgrunden",
+  "edb6f5f5c476faf7": "Kör i bakgrunden",
   "38f008afa171d43f": [["computer"], " är offline."],
   "e569bd28a25067a5": [["computer"], ": det gick inte att läsa in uppgifterna."],
   "fa8f5a979cbf5831": "Anslut en dator för att se dess schemalagda uppgifter.",
@@ -15044,6 +15046,7 @@
   "c582e63ceef6b938": "Kontrollskript (valfritt)",
   "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
+  "f39f7f26bd5211a4": "Tråden visas inte i listan förrän den behöver dig.",
   "41c31c6ea26aba37": "Organisera",
   "cdba86ce40c29852": "Lämna över",
   "1957ad8996a70911": [

@@ -214,6 +214,7 @@ export type ScheduledTaskDraft = {
   /** null follows the default of the project or computer until the person picks a mode. */
   readonly runtimeMode: RuntimeMode | null;
   readonly sendMode: ScheduledTaskSendMode;
+  readonly background: boolean;
   readonly gateScript: string;
 };
 
@@ -272,6 +273,7 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.startFromOrigin,
     draft.runtimeMode,
     draft.sendMode,
+    draft.background,
     draft.gateScript,
   ]);
 }
@@ -344,6 +346,7 @@ export function createDraft(
     startFromOrigin: true,
     runtimeMode: null,
     sendMode: "queue",
+    background: false,
     gateScript: "",
   };
 }
@@ -363,6 +366,7 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     enabled: task.enabled,
     runtimeMode: task.runtimeMode,
     sendMode: task.sendMode,
+    background: task.background === true,
     gateScript: task.gateScript ?? "",
   };
 }
