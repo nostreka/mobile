@@ -1205,6 +1205,8 @@ const fetchFromBuildHost = Effect.fn("nativeClient.fetchFromBuildHost")(function
     yield* ssh(
       [
         "set -e",
+        // The host prints its own JSON result; stdout here carries only this command's.
+        "exec 1>&2",
         // SSH commands skip the login profile, where the build tools are put on PATH.
         `PATH="$("$SHELL" -lc "printenv PATH")"`,
         "export PATH",
