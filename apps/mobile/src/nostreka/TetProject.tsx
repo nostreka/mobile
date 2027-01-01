@@ -8,7 +8,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { Sheet } from "../components/ui/Sheet";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
-import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../state/threads";
+import { environmentThreadShells, searchThreadShellsAtom } from "../state/threads";
 import { useLandscapeColors } from "./Landscape";
 import { Action, styles } from "./TetControls";
 import { IconMenu } from "./SpaceFileRows";
@@ -812,7 +812,7 @@ function RelatedThreads({
   const { findSpace, spaceOf } = useThreadSpaces();
   const project = findSpace(spaceId);
   // A task names threads from any Space; show only those its own Space may see.
-  const threads = filter(useAtomValue(steadyNavigationThreadShellsAtom)).filter(
+  const threads = filter(useAtomValue(searchThreadShellsAtom)).filter(
     (thread) =>
       ids.includes(thread.id) &&
       taskCanShowThread(project, spaceOf(thread.environmentId, thread.id)),

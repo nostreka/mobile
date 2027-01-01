@@ -1,5 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useEffect } from "react";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
+import { searchThreadShellsAtom } from "../state/threads";
 import { assignedConversations, lacksConversations } from "./projectHome";
 import { timelineRow, type TimelineRow } from "./shell";
 import { useArchivedThreads } from "./ThreadHistory";
@@ -9,6 +12,14 @@ import type { useThreadSpaces } from "./useReading";
 
 /** Deleted threads, so that only the first visit reads a computer's whole history for them. */
 const gone = new Set<string>();
+
+/** One string, so that a thread at work does not render the page again with every line it writes. */
+const backgroundKeys = (threads: readonly EnvironmentThreadShell[]) =>
+  JSON.stringify(
+    threads
+      .filter((thread) => thread.source.background === true)
+      .map((thread) => JSON.stringify([thread.environmentId, thread.id])),
+  );
 
 /** An assignment can be older than the live shell. Stop paging as soon as every thread is here. */
 export function useProjectThreads(
@@ -53,9 +64,12 @@ export function useProjectThreads(
     if (!assignment || (assignment.caretaker && !row.questions && !row.running)) return [];
     return [{ ...row, projectId: assignment.projectId, caretaker: assignment.caretaker }];
   });
-  const found = new Set(
-    scoped.map(({ thread }) => JSON.stringify([thread.environmentId, thread.id])),
-  );
+  // A background thread is not listed, but it is here, so no history is read to find it.
+  const background = useAtomValue(searchThreadShellsAtom, backgroundKeys);
+  const found = new Set([
+    ...scoped.map(({ thread }) => JSON.stringify([thread.environmentId, thread.id])),
+    ...(JSON.parse(background) as string[]),
+  ]);
   const missing = assignments.filter((item) => {
     const key = JSON.stringify([item.environmentId, item.threadId]);
     return !item.caretaker && !found.has(key) && !gone.has(key);

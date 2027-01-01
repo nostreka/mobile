@@ -12841,6 +12841,8 @@
   "350a8c37a8518226": "Repetição",
   "cc181225a24c3e9a": ["Data, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Tarefa ativada",
+  "8429ef0f8b6fe3ae": "Em segundo plano",
+  "edb6f5f5c476faf7": "Executar em segundo plano",
   "38f008afa171d43f": [["computer"], " está offline."],
   "e569bd28a25067a5": [["computer"], ": não foi possível carregar as tarefas."],
   "fa8f5a979cbf5831": "Conecte um computador para ver as tarefas agendadas dele.",
@@ -15151,6 +15153,7 @@
   "c582e63ceef6b938": "Script de verificação (opcional)",
   "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
+  "f39f7f26bd5211a4": "A conversa fica fora da sua lista até precisar de você.",
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
   "1957ad8996a70911": [

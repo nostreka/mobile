@@ -1313,7 +1313,8 @@ export function createEnvironmentThreadShellAtoms(input: {
   }).pipe(Atom.withLabel("environment-delegated-under-parent"));
 
   // Lists that arrange threads read navigationThreadShellsAtom; search paths read
-  // liveNavigationThreadShellsAtom so open recency stays current while searching.
+  // liveNavigationThreadShellsAtom so open recency stays current while searching,
+  // and so background threads, which lists leave out, can still be found.
   const liveNavigationThreadShellsAtom = Atom.make((get): ReadonlyArray<EnvironmentThreadShell> => {
     const next: EnvironmentThreadShell[] = [];
     const underParent = get(delegatedUnderParentAtom);
@@ -1352,7 +1353,9 @@ export function createEnvironmentThreadShellAtoms(input: {
   );
 
   const navigationThreadShellsAtom = quietRows(
-    liveNavigationThreadShellsAtom,
+    Atom.make((get) =>
+      get(liveNavigationThreadShellsAtom).filter((thread) => thread.source.background !== true),
+    ).pipe(Atom.withEquality(arrayElementsEqual<EnvironmentThreadShell>)),
     shellKey,
     sameQuietThreadShell,
   ).pipe(Atom.withLabel("environment-navigation-thread-shells"));

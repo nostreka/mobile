@@ -13900,6 +13900,8 @@
   "350a8c37a8518226": "Powtarzaj",
   "cc181225a24c3e9a": ["Data, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Zadanie włączone",
+  "8429ef0f8b6fe3ae": "W tle",
+  "edb6f5f5c476faf7": "Uruchamiaj w tle",
   "38f008afa171d43f": [["computer"], " jest offline."],
   "e569bd28a25067a5": [["computer"], ": nie udało się wczytać zadań."],
   "fa8f5a979cbf5831": "Połącz komputer, żeby zobaczyć jego zaplanowane zadania.",
@@ -16303,6 +16305,7 @@
   "c582e63ceef6b938": "Skrypt warunku (opcjonalnie)",
   "88ce790ab2ad728f": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
+  "f39f7f26bd5211a4": "Jego wątek nie pokazuje się na liście, dopóki nie będzie Cię potrzebować.",
   "41c31c6ea26aba37": "Organizuj",
   "cdba86ce40c29852": "Przekaż",
   "1957ad8996a70911": [

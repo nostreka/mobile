@@ -12656,6 +12656,8 @@
   "350a8c37a8518226": "Repeat",
   "cc181225a24c3e9a": ["Date, ", ["date"]],
   "6fd2a4b4beb6fdc4": "Task enabled",
+  "8429ef0f8b6fe3ae": "In the background",
+  "edb6f5f5c476faf7": "Run in the background",
   "38f008afa171d43f": [["computer"], " is offline."],
   "e569bd28a25067a5": [["computer"], ": couldn’t load tasks."],
   "fa8f5a979cbf5831": "Connect a computer to see its scheduled tasks.",
@@ -14938,6 +14940,7 @@
   "c582e63ceef6b938": "Gate script (optional)",
   "88ce790ab2ad728f": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
+  "f39f7f26bd5211a4": "Its thread stays off your list until it needs you.",
   "41c31c6ea26aba37": "Organize",
   "cdba86ce40c29852": "Hand off",
   "1957ad8996a70911": [

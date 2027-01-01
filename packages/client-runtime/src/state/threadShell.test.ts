@@ -325,6 +325,42 @@ describe("v2 thread shell lists", () => {
     registry.dispose();
   });
 
+  it("keeps a background thread and its subagents out of lists but not out of search, until it returns", () => {
+    const { registry, threads, snapshotAtom } = makeHarness();
+    const root = { ...v2ThreadShell, background: true, status: "running" as const };
+    const child = {
+      ...v2ThreadShell,
+      id: ThreadId.make("child"),
+      lineage: {
+        ...root.lineage,
+        parentThreadId: root.id,
+        relationshipToParent: "subagent" as const,
+      },
+    };
+    const ids = (atom: Atom.Atom<ReadonlyArray<{ readonly id: string }>>) =>
+      registry.get(atom).map((thread) => thread.id);
+    const dispose = registry.mount(threads.navigationThreadShellsAtom);
+    const snapshot = { ...v2ShellSnapshot, threads: [root, child] };
+    registry.set(snapshotAtom(environmentId), snapshot);
+    expect(ids(threads.navigationThreadShellsAtom)).toEqual([]);
+    expect(ids(threads.liveNavigationThreadShellsAtom)).toEqual([root.id]);
+    expect(ids(threads.visibleThreadShellsAtom)).toEqual([root.id, child.id]);
+
+    registry.set(
+      snapshotAtom(environmentId),
+      applyShellStreamEvent(snapshot, {
+        kind: "thread.patched",
+        sequence: snapshot.snapshotSequence + 1,
+        location: "active",
+        threadId: root.id,
+        patch: { background: false },
+      }),
+    );
+    expect(ids(threads.navigationThreadShellsAtom)).toEqual([root.id]);
+    dispose();
+    registry.dispose();
+  });
+
   it("flags a live subagent question once its coordinator stops without answering", () => {
     const { registry, threads, snapshotAtom } = makeHarness();
     const root = {

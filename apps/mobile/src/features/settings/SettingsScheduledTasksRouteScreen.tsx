@@ -825,6 +825,7 @@ function TaskForm({
     draft.task?.schedule.type === "once";
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
   const offersGateScripts = config?.environment.capabilities.scheduledTaskGateScripts === true;
+  const offersBackground = config?.environment.capabilities.scheduledTaskBackground === true;
   const save = async () => {
     const current = readEditor();
     if (!current || current.environmentId !== environmentId) return;
@@ -904,6 +905,9 @@ function TaskForm({
         ...(draft.sendMode === (draft.task?.sendMode ?? "queue")
           ? {}
           : { sendMode: draft.sendMode }),
+        ...(draft.background === (draft.task?.background === true)
+          ? {}
+          : { background: draft.background }),
         workspaceStrategy:
           draft.workspace === "root"
             ? { type: "root" }
@@ -1542,6 +1546,25 @@ function TaskForm({
               onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
             />
           </View>
+          {offersBackground ? (
+            <View className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
+              <View className="min-w-0 flex-1 gap-1">
+                <Text textRole="body" className="text-foreground">
+                  {gt({
+                    context: "switch label, scheduled task runs stay off the thread list",
+                  })`In the background`}
+                </Text>
+                <Text className="text-sm text-foreground-muted">
+                  <T>Its thread stays off your list until it needs you.</T>
+                </Text>
+              </View>
+              <ThemedSwitch
+                accessibilityLabel={gt`Run in the background`}
+                value={draft.background}
+                onValueChange={(background) => setDraft((current) => ({ ...current, background }))}
+              />
+            </View>
+          ) : null}
         </SettingsSection>
         {draft.schedule.mode === "fixed_time" ? (
           <Text className="px-2 text-sm text-foreground-muted">
@@ -1676,6 +1699,8 @@ function TaskRow({
   const locale = useLocale();
   const { environmentId } = environment;
   const failed = reportedScheduledRunStatus(task) === "failed";
+  const openableThreadId =
+    (scheduledTaskThreadMode(task) === "new_thread" ? null : task.threadId) ?? task.lastRunThreadId;
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -1770,9 +1795,7 @@ function TaskRow({
       <Menu
         actions={[
           { id: "edit", title: gt`Edit` },
-          ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-            ? [{ id: "thread", title: gt`Open thread` }]
-            : []),
+          ...(openableThreadId !== undefined ? [{ id: "thread", title: gt`Open thread` }] : []),
           {
             id: "toggle",
             title: task.enabled ? gt`Turn off` : gt`Turn on`,
@@ -1791,12 +1814,12 @@ function TaskRow({
           const action = nativeEvent.event;
           if (action === "edit") {
             onEdit();
-          } else if (action === "thread" && task.threadId !== null) {
+          } else if (action === "thread" && openableThreadId !== undefined) {
             selectDetail({
               name: "Thread",
               params: {
                 environmentId: String(environmentId),
-                threadId: String(task.threadId),
+                threadId: String(openableThreadId),
               },
             });
           } else if (action === "delete") {
