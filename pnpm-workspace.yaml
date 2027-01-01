@@ -97,7 +97,7 @@ catalog:
   undici: 8.12.4
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
-  ws: 8.23.0
+  ws: 8.23.4
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -240,7 +240,7 @@ overrides:
   # settle on two patch releases of each major. Keep both ws majors patched.
   "@types/ws@^8": "catalog:"
   "undici@^8": "catalog:"
-  "ws@^7": 7.5.14
+  "ws@^7": 7.5.16
   "ws@^8": "catalog:"
   vite: "catalog:"
   vite-plus: "catalog:"
