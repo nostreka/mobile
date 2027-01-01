@@ -124,23 +124,22 @@ export function TetIntegrationCard({
     continued: gt({ context: "a request that went on without an answer" })`Continued`,
     unknown: gt`Outcome unknown`,
   };
-  const result =
-    status === "unknown"
-      ? gt`Check what happened before asking again.`
-      : outcome?.error || outcome?.text;
-  const draft =
-    action.tool === "send_mail" &&
-    typeof action.args.body === "string" &&
-    Array.isArray(action.args.from);
   const { name: file, projectName: project } = action.args;
   const saveCopy =
     action.tool === "save_mail_attachment" &&
-    status === "pending" &&
     typeof file === "string" &&
     typeof project === "string" &&
     typeof action.args.projectId === "string" &&
     typeof action.args.blobId === "string" &&
     typeof action.args.id === "string";
+  const result =
+    status === "unknown"
+      ? gt`Check what happened before asking again.`
+      : outcome?.error || (saveCopy ? undefined : outcome?.text);
+  const draft =
+    action.tool === "send_mail" &&
+    typeof action.args.body === "string" &&
+    Array.isArray(action.args.from);
   const yes = saveCopy ? gt`Save copy` : draft ? gt`Send` : gt`Yes`;
   const no = gt`No`;
   const choices = input
