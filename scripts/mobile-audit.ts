@@ -24,6 +24,7 @@ import {
   AuditPlatformSchema,
   RawSnapshotDataSchema,
   buildOverlayBoxes,
+  describeFinding,
   diffAuditCaptures,
   findingTag,
   isPlatformNoise,
@@ -190,6 +191,10 @@ const runCapture = Effect.fn("mobileAudit.capture")(function* (input: {
     `[${input.platform}] ${input.screen}: ${capture.findings.length} finding(s) -> ${pngPath}`,
   );
   for (const finding of capture.findings) {
+    if ("auditType" in finding) {
+      yield* Console.log(`  [native] ${describeFinding(finding)}`);
+      continue;
+    }
     yield* Console.log(
       `  [${finding.kind}] ${finding.role} ${findingTag(finding, capture.pixelDensity, unit)} ${finding.label ? `"${finding.label}"` : "(unnamed)"}`,
     );
@@ -360,6 +365,7 @@ const runReport = Effect.fn("mobileAudit.report")(function* (input: {
   yield* fs.makeDirectory(outDir, { recursive: true });
 
   const screens = yield* listCapturedScreens(dir);
+  const nativeDetails: string[] = [];
   const lines: string[] = [
     "### Mobile accessibility audit report (`agent-device audit`)",
     "",
@@ -375,6 +381,15 @@ const runReport = Effect.fn("mobileAudit.report")(function* (input: {
     );
     lines.push(`| ${entry.platform} | \`${entry.screen}\` | ${findings.length} |`);
 
+    const native = findings.filter((f) => "auditType" in f);
+    if (native.length > 0) {
+      nativeDetails.push(
+        "",
+        `#### ${entry.platform} · \`${entry.screen}\``,
+        "",
+        ...native.map((f) => `- ${describeFinding(f)}`),
+      );
+    }
     if (findings.length > 0 && (yield* fs.exists(pngPath))) {
       const unit = unitForPlatform(entry.platform);
       const boxes = findings
@@ -396,6 +411,7 @@ const runReport = Effect.fn("mobileAudit.report")(function* (input: {
     }
   }
 
+  lines.push(...nativeDetails);
   const markdown = `${lines.join("\n")}\n`;
   yield* fs.writeFileString(path.join(outDir, "report.md"), markdown);
   yield* Console.log(markdown.trimEnd());
