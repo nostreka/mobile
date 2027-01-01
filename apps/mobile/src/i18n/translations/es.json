@@ -13629,6 +13629,7 @@
   "8bf074b5c49c299d": "Continuada",
   "10098bbc890b69d6": "Resultado desconocido",
   "31c14c9b37265f53": "Comprueba qué pasó antes de volver a pedirlo.",
+  "f67f77307f7b1c45": "Guardar copia",
   "1576ca9943828f5c": "Sí",
   "8d237c21512045de": "No",
   "fdcc6e6fa10a70a3": "Ayudante de Tet",
@@ -15904,6 +15905,14 @@
   "19b44cbd276c6761": ["Añadir ", ["items"]],
   "bf4b7b4140ce4a28": ["Enviado → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Enviando… → ", ["recipients"]],
+  "008a95c60c31885a": [
+    "¿Guardar una copia de «",
+    ["file"],
+    "» en el proyecto «",
+    ["project"],
+    "»?"
+  ],
+  "78270e440f37141c": "El proyecto conservará su propia copia aunque desconectes tu cuenta de correo.",
   "2548a980fdaae9bb": "No se pudo guardar el borrador.",
   "a057e18e402372c6": "¿Dejar de enviar este mensaje?",
   "ba6c7c7d2167c34a": "Puede que Tet ya lo tenga. Si lo envías otra vez, podría llegarle dos veces.",

@@ -132,7 +132,16 @@ export function TetIntegrationCard({
     action.tool === "send_mail" &&
     typeof action.args.body === "string" &&
     Array.isArray(action.args.from);
-  const yes = draft ? gt`Send` : gt`Yes`;
+  const { name: file, projectName: project } = action.args;
+  const saveCopy =
+    action.tool === "save_mail_attachment" &&
+    status === "pending" &&
+    typeof file === "string" &&
+    typeof project === "string" &&
+    typeof action.args.projectId === "string" &&
+    typeof action.args.blobId === "string" &&
+    typeof action.args.id === "string";
+  const yes = saveCopy ? gt`Save copy` : draft ? gt`Send` : gt`Yes`;
   const no = gt`No`;
   const choices = input
     ? input.choices.map(({ label, value }) => ({
@@ -219,8 +228,13 @@ export function TetIntegrationCard({
       ) : (
         <>
           <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 21 }}>
-            {title}
+            {saveCopy ? gt`Save a copy of ${{ file }} in the project “${{ project }}”?` : title}
           </Text>
+          {saveCopy ? (
+            <Text style={{ color: colors.text, lineHeight: 20 }}>
+              {gt`The project keeps its own copy even if you disconnect your email account.`}
+            </Text>
+          ) : null}
           <View style={{ borderStartWidth: 2, borderColor: colors.rim, paddingStart: 10 }}>
             <Text selectable style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
               {(receipt
