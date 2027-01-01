@@ -174,6 +174,8 @@ export interface TetCatalog {
   /** Whether an imported chat outlives the thread that continued it. */
   readonly continuationsFollow?: boolean;
   readonly savedChunkVersion?: number;
+  /** 1 when the home can save independent copies of its files in folders. */
+  readonly fileCopiesVersion?: number;
   readonly projectsVersion?: number;
   readonly homeEnvironmentId: string;
   readonly available: boolean;

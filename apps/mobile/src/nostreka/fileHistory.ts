@@ -1,3 +1,4 @@
+import type { CopyRequest } from "./fileCopies";
 import type { CollectionEntry, LibraryEntry } from "./spaceCollection";
 import { isTetConflict, isTetRejection, type NostrekaTetClient } from "./tetClient";
 
@@ -123,12 +124,15 @@ export const sameDecision = (a: FileDecision, b: FileDecision) =>
  */
 export function createDecisionSender(tet: Tet, makeId: () => string) {
   let open: { readonly key: string; readonly operationId: string } | null = null;
-  return async (spaceId: string, { method, ...params }: FileDecision): Promise<FileCorrection> => {
+  return async <Answer = FileCorrection>(
+    spaceId: string,
+    { method, ...params }: FileDecision | CopyRequest,
+  ): Promise<Answer> => {
     const key = JSON.stringify([spaceId, method, params]);
     if (open?.key !== key) open = { key, operationId: makeId() };
     const { operationId } = open;
     try {
-      const answer = await tet.call<FileCorrection>(method, spaceId, { ...params, operationId });
+      const answer = await tet.call<Answer>(method, spaceId, { ...params, operationId });
       open = null;
       return answer;
     } catch (error) {

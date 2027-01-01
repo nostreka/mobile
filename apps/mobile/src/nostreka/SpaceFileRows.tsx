@@ -125,10 +125,12 @@ interface FileItemProps {
   picked: boolean | undefined;
   onOpen: () => void;
   onToggle: () => void;
+  /** Says that it is a copy living on its own. */
+  copy?: string | undefined;
 }
 
 /** What a file says beside its name. */
-function useFileText({ entry, within, showPlace }: FileItemProps) {
+function useFileText({ entry, within, showPlace, copy }: FileItemProps) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const fileDetails = useFileDetails();
@@ -158,6 +160,7 @@ function useFileText({ entry, within, showPlace }: FileItemProps) {
       : [];
   const number = versions.find(({ id }) => id === entry.revisionId)?.version;
   const details = [
+    ...(copy ? [copy] : []),
     ...(showPlace || entry.source !== "folder"
       ? [
           placeLabel(entry, within),

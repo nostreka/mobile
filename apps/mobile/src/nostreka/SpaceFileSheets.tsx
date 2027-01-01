@@ -279,48 +279,56 @@ function NewFolder({
   );
 }
 
-export function MoveFile({
+export function ChooseFolder({
   spaceId,
   spaceName,
-  entries,
-  onMove,
+  title,
+  subject,
+  note,
+  label,
+  start = "",
+  isUseless = () => false,
+  isHidden = () => false,
+  onChoose,
   onCreated,
   onClose,
 }: {
   spaceId: string;
   spaceName: string;
-  entries: readonly SpaceEntry[];
-  onMove: (folder: string) => void;
-  /** A new folder stays, also when nothing moves into it. */
+  title: string;
+  subject: string;
+  note?: string;
+  label: string;
+  start?: string;
+  /** Where nothing would change. */
+  isUseless?: (folder: string) => boolean;
+  /** Folders that are no choice. */
+  isHidden?: (folder: string) => boolean;
+  onChoose: (folder: string) => void;
+  /** A new folder stays, also when nothing goes into it. */
   onCreated: () => void;
   onClose: () => void;
 }) {
   const gt = useGT();
   const colors = useLandscapeColors();
-  const parents = new Set(entries.map((entry) => parentPath(entry.path)));
-  const [folder, setFolder] = useState(parents.size === 1 ? [...parents][0]! : "");
+  const [folder, setFolder] = useState(start);
   const { data, status } = useFolder(spaceId, folder);
   const { leaving, leaveFor, onClosed } = useLeaveFor(onClose);
   const folders = data?.entries.filter(
-    (child) => child.kind === "directory" && !entries.some((entry) => entry.path === child.path),
+    (child) => child.kind === "directory" && !isHidden(child.path),
   );
   return (
-    <FileSheet
-      title={gt({ context: "verb, moves a file to another folder" })`Move`}
-      leaving={leaving}
-      onClose={onClosed}
-    >
-      <Text style={{ color: colors.muted }}>
-        {entries.length === 1 ? entries[0]!.name : gt`Files: ${{ count: entries.length }}`}
-      </Text>
+    <FileSheet title={title} leaving={leaving} onClose={onClosed}>
+      <Text style={{ color: colors.muted }}>{subject}</Text>
+      {note ? <Text style={{ color: colors.text }}>{note}</Text> : null}
       <Text accessibilityRole="header" style={{ color: colors.text, fontWeight: "600" }}>
         {[spaceName, ...folder.split("/").filter(Boolean)].join(" / ")}
       </Text>
       <View style={[styles.actions, { justifyContent: "flex-start", marginLeft: -8 }]}>
         <Action
-          label={gt`Move here`}
-          disabled={(parents.size === 1 && parents.has(folder)) || !data || leaving}
-          onPress={() => leaveFor(() => onMove(folder))}
+          label={label}
+          disabled={isUseless(folder) || !data || leaving}
+          onPress={() => leaveFor(() => onChoose(folder))}
         />
         {folder ? (
           <Action label={gt`Up one folder`} onPress={() => setFolder(parentPath(folder))} />
@@ -347,6 +355,34 @@ export function MoveFile({
         ))}
       </View>
     </FileSheet>
+  );
+}
+
+export function MoveFile({
+  entries,
+  onMove,
+  ...place
+}: {
+  spaceId: string;
+  spaceName: string;
+  entries: readonly SpaceEntry[];
+  onMove: (folder: string) => void;
+  onCreated: () => void;
+  onClose: () => void;
+}) {
+  const gt = useGT();
+  const parents = new Set(entries.map((entry) => parentPath(entry.path)));
+  return (
+    <ChooseFolder
+      {...place}
+      title={gt({ context: "verb, moves a file to another folder" })`Move`}
+      subject={entries.length === 1 ? entries[0]!.name : gt`Files: ${{ count: entries.length }}`}
+      label={gt`Move here`}
+      start={parents.size === 1 ? [...parents][0]! : ""}
+      isUseless={(folder) => parents.size === 1 && parents.has(folder)}
+      isHidden={(folder) => entries.some((entry) => entry.path === folder)}
+      onChoose={onMove}
+    />
   );
 }
 
