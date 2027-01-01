@@ -13680,6 +13680,7 @@
   "8bf074b5c49c299d": "Poursuivie",
   "10098bbc890b69d6": "Résultat inconnu",
   "31c14c9b37265f53": "Vérifiez ce qui s’est passé avant de redemander.",
+  "f67f77307f7b1c45": "Enregistrer une copie",
   "1576ca9943828f5c": "Oui",
   "8d237c21512045de": "Non",
   "fdcc6e6fa10a70a3": "Assistant de Tet",
@@ -15973,6 +15974,14 @@
   "19b44cbd276c6761": ["Ajouter ", ["items"]],
   "bf4b7b4140ce4a28": ["Envoyé → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Envoi… → ", ["recipients"]],
+  "008a95c60c31885a": [
+    "Enregistrer une copie de « ",
+    ["file"],
+    " » dans le projet « ",
+    ["project"],
+    " » ?"
+  ],
+  "78270e440f37141c": "Le projet conserve sa propre copie même si vous déconnectez votre compte de messagerie.",
   "2548a980fdaae9bb": "Impossible d’enregistrer le brouillon.",
   "a057e18e402372c6": "Arrêter l’envoi de ce message ?",
   "ba6c7c7d2167c34a": "Tet l’a peut-être déjà reçu. Si vous le renvoyez, il pourrait le recevoir deux fois.",
