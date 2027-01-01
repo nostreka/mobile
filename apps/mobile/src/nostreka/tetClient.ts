@@ -119,6 +119,8 @@ export interface TetIntegrationAction {
   readonly always?: string;
   /** Mail the home sent without a card, by a rule or the person's own clear request. */
   readonly receipt?: { readonly recipients: ReadonlyArray<string>; readonly subject?: string };
+  /** The project the home itself saves a mail attachment to. Older homes leave it out. */
+  readonly copiesTo?: string;
   /** The conversation that asked, when one did. */
   readonly origin?: {
     readonly environmentId?: string | null;
