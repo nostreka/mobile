@@ -1003,6 +1003,8 @@ export interface TetProjectMovePlan {
   readonly hiddenReaders?: number;
   readonly movingThreads: number;
   readonly detachedThreads: number;
+  /** Single files that stay in the current Space and leave the project. Missing from an older home. */
+  readonly detachedFiles?: number;
   readonly preview: string;
 }
 
