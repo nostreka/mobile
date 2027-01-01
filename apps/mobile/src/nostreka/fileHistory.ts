@@ -45,6 +45,21 @@ export type FileDecision =
       readonly currentRevisionId: string;
     };
 
+/** Saves a version as a separate file, or adds such a file as a version. */
+export type CopyRequest =
+  | {
+      readonly method: "copyFile";
+      readonly id: string;
+      readonly revisionId: string;
+      readonly folder: string;
+    }
+  | {
+      readonly method: "useFileCopy";
+      readonly itemId: string;
+      readonly revisionId: string;
+      readonly baseRevisionId: string;
+    };
+
 /** Without a `correction` there was nothing to change. */
 export interface FileCorrection {
   readonly correction?: { readonly id: string };
@@ -123,12 +138,15 @@ export const sameDecision = (a: FileDecision, b: FileDecision) =>
  */
 export function createDecisionSender(tet: Tet, makeId: () => string) {
   let open: { readonly key: string; readonly operationId: string } | null = null;
-  return async (spaceId: string, { method, ...params }: FileDecision): Promise<FileCorrection> => {
+  return async <Answer = FileCorrection>(
+    spaceId: string,
+    { method, ...params }: FileDecision | CopyRequest,
+  ): Promise<Answer> => {
     const key = JSON.stringify([spaceId, method, params]);
     if (open?.key !== key) open = { key, operationId: makeId() };
     const { operationId } = open;
     try {
-      const answer = await tet.call<FileCorrection>(method, spaceId, { ...params, operationId });
+      const answer = await tet.call<Answer>(method, spaceId, { ...params, operationId });
       open = null;
       return answer;
     } catch (error) {

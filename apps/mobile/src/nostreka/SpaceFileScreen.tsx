@@ -33,6 +33,8 @@ export function SpaceFileScreen({
   selectionId?: string;
   /** Opens this version instead of the current one. */
   revisionId?: string | undefined;
+  /** Says that it is a copy living on its own. */
+  copy?: string | undefined;
 }>) {
   const { entry } = route.params;
   const [revisionId, setRevisionId] = useState(route.params.revisionId ?? entry.revisionId);
@@ -65,6 +67,7 @@ export function SpaceFileScreen({
       }
       onSelect={setRevisionId}
       selectionId={route.params.selectionId}
+      copy={route.params.copy}
     />
   );
 }
@@ -75,8 +78,10 @@ function Reader({
   passage,
   onSelect,
   selectionId,
+  copy,
 }: {
   selectionId: string | undefined;
+  copy: string | undefined;
   entry: CollectionEntry;
   revisionId: string;
   passage: FileMatch | undefined;
@@ -125,6 +130,7 @@ function Reader({
       page={passage?.page}
       details={
         <>
+          {copy ? <Text className="bg-sheet px-4 py-2 text-sm text-foreground">{copy}</Text> : null}
           {entry.source === "library" && entry.versions.length > 1 ? (
             <Versions
               versions={entry.versions}
