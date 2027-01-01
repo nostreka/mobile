@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import {
+  canUndo,
   chosenKeys,
   countEntries,
   collectionEntries,
@@ -50,4 +51,28 @@ it("keeps a newer answer and the person's choices when an older read arrives lat
   const done = withCollectionView(chosen, decodeCollection(answer(3, "done")));
   expect(done.picks).toEqual({});
   expect(withCollectionView(done, decodeCollection(answer(1)))).toBe(done);
+});
+
+it("drops an item that went out of reach without a new revision and keeps the other choices", () => {
+  const seen = { picks: { 3: true }, view: decodeCollection(answer()) };
+  const now = answer();
+  const { title: _, ...hidden } = now.groups[0]!.entries[0]!;
+  const again = withCollectionView(
+    seen,
+    decodeCollection({
+      ...now,
+      groups: [{ title: "Drewno", entries: [hidden, ...now.groups[0]!.entries.slice(1)] }],
+    }),
+  );
+  expect(chosenKeys(again)).toEqual(["2", "3", "5"]);
+});
+
+it("can take back a project made for a review in which everything failed, but no project from before", () => {
+  const failed = (project: object) => {
+    const view = answer(2, "done");
+    return decodeCollection({ ...view, project: { ...view.project, id: "p", ...project } });
+  };
+  expect(canUndo(failed({}))).toBe(true);
+  expect(canUndo(failed({ isNew: false }))).toBe(false);
+  expect(canUndo(failed({ archived: true }))).toBe(false);
 });

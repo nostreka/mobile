@@ -11,6 +11,7 @@ import { displaySpaceName } from "../i18n/spaceName";
 import { appAtomRegistry } from "../state/atom-registry";
 import { useLandscapeColors } from "./Landscape";
 import {
+  canUndo,
   chosenKeys,
   collectionEntries,
   countEntries,
@@ -46,6 +47,9 @@ const updateCard = (id: string, update: (card: HeldCard) => HeldCard) =>
     cardsAtom,
     new Map(appAtomRegistry.get(cardsAtom)).set(id, update(heldCard(id))),
   );
+
+const isRefused = (cause: unknown) =>
+  isTetCallError(cause) && cause.status !== null && [400, 401, 403, 404].includes(cause.status);
 
 async function act(id: string, action: CollectionAction, keys?: ReadonlyArray<string>) {
   if (heldCard(id).busy) return;
@@ -373,7 +377,9 @@ function Outcome({ view }: { view: CollectionView }) {
           left.length > 0 && gt`Didn’t go in: ${{ items: copy.items(left.length) }}.`,
         ]
       : [
-          gt`Taken back: ${{ items: copy.items(of("undone").length) }}.`,
+          of("undone").length > 0
+            ? gt`Taken back: ${{ items: copy.items(of("undone").length) }}.`
+            : left.length === 0 && gt`Nothing was added.`,
           left.length > 0 &&
             gt`Left as they are because they changed since: ${{ items: copy.items(left.length) }}.`,
           view.project.archived && view.project.isNew && gt`The empty project is in the archive.`,
@@ -416,24 +422,28 @@ export function TetCollectionCard({
     tet.subscribe,
     () => tet.getSnapshot().catalog?.collections?.[id],
   );
+  const grant = useSyncExternalStore(tet.subscribe, () => tet.getSnapshot().grant);
   const card = useAtomValue(cardsAtom).get(id) ?? NEW_CARD;
   const load = useCallback(
-    async (signal: AbortSignal, known: string) => {
-      const held = heldCard(id).view;
-      if (held && known && held.revision >= Number(known)) return held;
-      const view = await tet.collection(id, {}, signal);
-      updateCard(id, (card) => withCollectionView(card, view));
-      return view;
+    // Access can change without a new revision, so every return to the screen reads the card again.
+    async (signal: AbortSignal) => {
+      try {
+        const view = await tet.collection(id, {}, signal);
+        updateCard(id, (card) => withCollectionView(card, view));
+        return view;
+      } catch (cause) {
+        if (!signal.aborted && isRefused(cause))
+          updateCard(id, ({ view: _, ...card }) => ({ ...card, picks: {} }));
+        throw cause;
+      }
     },
     [id],
   );
   const read = useTetRead(load, true, revision === undefined ? "" : String(revision));
-  const { view, busy = null, error } = card;
+  const { busy = null, error } = card;
+  const view = grant === "none" ? undefined : card.view;
   // A home without these reviews leaves the message as the plain text that it also is.
-  const unknown =
-    isTetCallError(read.error) &&
-    read.error.status !== null &&
-    [400, 403, 404].includes(read.error.status);
+  const unknown = isRefused(read.error);
   const split = text.indexOf("\n");
   const name = view?.project.name ?? (split < 0 ? text : text.slice(0, split));
   const note = view?.note ?? (split < 0 ? "" : text.slice(split + 1));
@@ -567,7 +577,7 @@ export function TetCollectionCard({
               }
             />
           ) : null}
-          {entries.some((entry) => entry.state === "added") ? (
+          {view && canUndo(view) ? (
             <Button
               tone="outline"
               label={gt`Undo`}

@@ -66,6 +66,12 @@ export const collectionEntries = (view: CollectionView) =>
 export const isOpenEntry = ({ state, title }: CollectionEntry) =>
   title !== undefined && (state === "proposed" || state === "failed");
 
+/** A project made for a review in which everything failed is still there to take back. */
+export const canUndo = (view: CollectionView) =>
+  view.state === "done" &&
+  (collectionEntries(view).some(({ state }) => state === "added") ||
+    (view.project.isNew && view.project.id !== null && !view.project.archived));
+
 /** The entries that go in now: what Tet was sure of, until the person changes it. */
 export function chosenKeys({ view, picks }: CollectionDraft): ReadonlyArray<string> {
   if (!view) return [];
