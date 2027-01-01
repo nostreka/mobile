@@ -10898,6 +10898,87 @@
   "2a33e23cb64a3e02": "These are instructions for agents. Permissions on a computer are set separately.",
   "c94f2ec5c9aac6ec": "Exceptions in Spaces",
   "d8f0e6ffbcbcdd59": "Same as everywhere",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item"],
+        "other": [["count"], " items"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversation"],
+        "other": [["threads"], " conversations"]
+      }
+    ],
+    " with ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " file"],
+        "other": [["along"], " files"]
+      }
+    ]
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversation"],
+        "other": [["threads"], " conversations"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "Unavailable",
+  "9c774c025c34022c": "Untitled",
+  "99450b63cb0c1ab9": "no longer available",
+  "07c4c038c3de93c1": "moved to another Space since",
+  "65a5b1c5ea223f1d": "put into another project since",
+  "cf53f47059b61aef": "its computer is off",
+  "c7d2e92e0bd71031": "changed since, so it stays as it is",
+  "9649f7281e1f5f74": "interrupted, so try again",
+  "b1206c5998515882": "In the project",
+  "84042680b046bce5": "Was already there",
+  "895486cfb5d74058": "Taken back",
+  "837993cecee361ca": "Conversation",
+  "6416804f08fa18c0": "File",
+  "cc88ff2e57d6b048": ["from ", ["source"]],
+  "5b882b7b2a326a8e": ["now in the project ", ["project"]],
+  "38f88de928e1b52e": "didn’t work",
+  "d53730d20b8afc53": "Uncertain",
+  "87481f59cb14965b": "Take out",
+  "716dd468a1e2dc3e": ["Take out of the project: ", ["title"]],
+  "15a42a2967342c35": [["items"], " unavailable to Tet"],
+  "4502c9de4fd4048b": [["items"], " on a computer that is off"],
+  "3caa3942f110a4da": [["items"], " already in the project"],
+  "e8f157086d2c344c": [["count"], " hidden"],
+  "73979f786c203e31": [["items"], " in other Spaces, left there"],
+  "5fbd9fe088d692b8": "Nothing is copied or moved, and nobody gains access.",
+  "239739f2c5a9d26d": [
+    "In the Space ",
+    ["space"],
+    ". Nothing is copied or moved, and nobody gains access."
+  ],
+  "2c8c84539ab4f8c7": ["Agents in these Spaces can see it, as before: ", ["readers"], "."],
+  "a72cf962bbde612e": ["In the project now: ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "Nothing was added.",
+  "35a4bce81a04f982": ["Didn’t go in: ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Taken back: ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Left as they are because they changed since: ", ["items"], "."],
+  "ffa63b78858e0fc5": "The empty project is in the archive.",
+  "78d47777ceb213a3": "Gathered",
+  "8c5839ba6b7bc977": "A newer review is below",
+  "71663903138d3c4c": "Gather into a project",
+  "6045e4453fd7886e": "new project",
+  "9deac0be86ff6c81": "Something changed in the meantime. If this keeps happening, ask Tet to gather it again.",
   "13cfc0f405e9b0cf": ["The file was not found at ", ["path"], "."],
   "57a3351e8b33d2a4": "Attach the file again and retry.",
   "53207498f814efe0": "Mixed · Set off",
@@ -15566,6 +15647,10 @@
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "f30090ace401e20e": "Tet rejected this request.",
+  "631f0c525f9cd2eb": ["Gather ", ["items"]],
+  "cb86894cc16f529e": "Choose something",
+  "bf7f85de6e18876e": "Open project",
+  "19b44cbd276c6761": ["Add ", ["items"]],
   "bf4b7b4140ce4a28": ["Sent → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Sending… → ", ["recipients"]],
   "2548a980fdaae9bb": "Could not save the draft.",
@@ -15893,6 +15978,7 @@
   "ca01f73de5618ce0": "Access may have changed. Try again.",
   "8c99b1b448dc20ab": "Could not check access",
   "f7048673801514eb": ["Detached conversations: ", ["count"]],
+  "c095a6765fefacd5": ["Detached files: ", ["count"]],
   "eed44c45de3877a1": "Move project",
   "ab5c7305d263b1f0": [
     "Move “",

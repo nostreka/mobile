@@ -130,6 +130,7 @@ function MoveProjectSheet({
     else parts.push(gt`No one else gains access`);
     if (plan.detachedThreads > 0)
       parts.push(gt`Detached conversations: ${{ count: plan.detachedThreads }}`);
+    if (plan.detachedFiles) parts.push(gt`Detached files: ${{ count: plan.detachedFiles }}`);
     return parts.join(" · ");
   };
 

@@ -59,6 +59,7 @@ import { Action, styles } from "./TetControls";
 import { TetFollowUp } from "./TetFollowUp";
 import { TetConsultation, TetHelperReply } from "./TetHelperReply";
 import { TetHelpers } from "./TetHelpers";
+import { TetCollectionCard } from "./TetCollectionCard";
 import { TetIntegrationCard } from "./TetIntegrationCard";
 import { useGuidanceCards } from "./GuidanceCards";
 import { TetMessage } from "./TetMessage";
@@ -729,7 +730,14 @@ export function TetScreen({
                   : undefined
               }
             >
-              {item.guidance ? null : (
+              {item.guidance ? null : item.eventId?.startsWith("collection/") ? (
+                <TetCollectionCard
+                  id={item.eventId.slice("collection/".length)}
+                  text={item.text}
+                  createdAt={item.createdAt}
+                  live={live}
+                />
+              ) : (
                 <TetMessage
                   openThread={openThread}
                   message={item}

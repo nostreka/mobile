@@ -11078,6 +11078,91 @@
   "2a33e23cb64a3e02": "São instruções para os agentes. As permissões em um computador são definidas separadamente.",
   "c94f2ec5c9aac6ec": "Exceções em Spaces",
   "d8f0e6ffbcbcdd59": "Como em todo lugar",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item"],
+        "many": [["count"], " itens"],
+        "other": [["count"], " itens"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversa"],
+        "many": [["threads"], " conversas"],
+        "other": [["threads"], " conversas"]
+      }
+    ],
+    " com ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " arquivo"],
+        "many": [["along"], " arquivos"],
+        "other": [["along"], " arquivos"]
+      }
+    ]
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversa"],
+        "many": [["threads"], " conversas"],
+        "other": [["threads"], " conversas"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "Indisponível",
+  "9c774c025c34022c": "Sem título",
+  "99450b63cb0c1ab9": "não está mais disponível",
+  "07c4c038c3de93c1": "movido para outro Space nesse meio-tempo",
+  "65a5b1c5ea223f1d": "colocado em outro projeto nesse meio-tempo",
+  "cf53f47059b61aef": "o computador dele está desligado",
+  "c7d2e92e0bd71031": "mudou nesse meio-tempo, então fica como está",
+  "9649f7281e1f5f74": "interrompido, tente novamente",
+  "b1206c5998515882": "No projeto",
+  "84042680b046bce5": "Já estava lá",
+  "895486cfb5d74058": "Desfeito",
+  "837993cecee361ca": "Conversa",
+  "6416804f08fa18c0": "Arquivo",
+  "cc88ff2e57d6b048": ["de ", ["source"]],
+  "5b882b7b2a326a8e": ["agora no projeto ", ["project"]],
+  "38f88de928e1b52e": "não funcionou",
+  "d53730d20b8afc53": "Incerto",
+  "87481f59cb14965b": "Retirar",
+  "716dd468a1e2dc3e": ["Retirar do projeto: ", ["title"]],
+  "15a42a2967342c35": [["items"], ": sem acesso para o Tet"],
+  "4502c9de4fd4048b": [["items"], " em um computador desligado"],
+  "3caa3942f110a4da": [["items"], " já no projeto"],
+  "e8f157086d2c344c": ["ocultos: ", ["count"]],
+  "73979f786c203e31": [["items"], " em outros Spaces, permanece lá"],
+  "5fbd9fe088d692b8": "Nada é copiado nem movido, e ninguém ganha acesso.",
+  "239739f2c5a9d26d": [
+    "No Space ",
+    ["space"],
+    ". Nada é copiado nem movido, e ninguém ganha acesso."
+  ],
+  "2c8c84539ab4f8c7": ["Agentes nestes Spaces podem ver isso, como antes: ", ["readers"], "."],
+  "a72cf962bbde612e": ["Agora no projeto: ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "Nada foi adicionado.",
+  "35a4bce81a04f982": ["Não entrou: ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Desfeito: ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Ficou como está porque mudou nesse meio-tempo: ", ["items"], "."],
+  "ffa63b78858e0fc5": "O projeto vazio está no arquivo.",
+  "78d47777ceb213a3": "Reunido",
+  "8c5839ba6b7bc977": "Há uma revisão mais recente abaixo",
+  "71663903138d3c4c": "Reunir em um projeto",
+  "6045e4453fd7886e": "novo projeto",
+  "9deac0be86ff6c81": "Algo mudou nesse meio-tempo. Se continuar acontecendo, peça ao Tet para reunir tudo de novo.",
   "13cfc0f405e9b0cf": ["O arquivo não foi encontrado em ", ["path"], "."],
   "57a3351e8b33d2a4": "Anexe o arquivo novamente e tente de novo.",
   "53207498f814efe0": "Misto · Desativar",
@@ -15790,6 +15875,10 @@
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "f30090ace401e20e": "Tet recusou esta solicitação.",
+  "631f0c525f9cd2eb": ["Reunir ", ["items"]],
+  "cb86894cc16f529e": "Escolha algo",
+  "bf7f85de6e18876e": "Abrir projeto",
+  "19b44cbd276c6761": ["Adicionar ", ["items"]],
   "bf4b7b4140ce4a28": ["Enviado → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Enviando… → ", ["recipients"]],
   "2548a980fdaae9bb": "Não foi possível salvar o rascunho.",
@@ -16125,6 +16214,7 @@
   "ca01f73de5618ce0": "O acesso pode ter mudado. Tente novamente.",
   "8c99b1b448dc20ab": "Não foi possível verificar o acesso",
   "f7048673801514eb": ["Conversas desvinculadas: ", ["count"]],
+  "c095a6765fefacd5": ["Arquivos desvinculados: ", ["count"]],
   "eed44c45de3877a1": "Mover projeto",
   "ab5c7305d263b1f0": [
     "Mover “",
