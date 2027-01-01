@@ -18,6 +18,7 @@ import {
 import { nostrekaHostRouter, type NostrekaHostRouter } from "./hostRouter";
 import { joinParts } from "./connect/transport.mjs";
 import { needOf, type PageNeed } from "./pageNeed";
+import { decodeCollection, type CollectionAction } from "./projectCollection";
 import type { BoardTask } from "./taskBoard";
 import type { TetFileInput } from "./remoteClient";
 import { createSandboxJsonStore, type SandboxJsonStore } from "./sandboxStore";
@@ -220,6 +221,8 @@ export interface TetCatalog {
   >;
   readonly integrationActions?: ReadonlyArray<TetIntegrationAction | RedactedIntegrationAction>;
   readonly entrusted?: ReadonlyArray<TetEntrustedMatter>;
+  /** Revisions of the latest reviews of what Tet gathered for a project. Missing from an older home. */
+  readonly collections?: Readonly<Record<string, number>>;
   /** Tasks that wait for the person. An older home leaves out the title of a hidden Space's task. */
   readonly decisions?: ReadonlyArray<{
     readonly spaceId: string;
@@ -2551,6 +2554,17 @@ export class NostrekaTetClient {
   /** Earlier runs of a grant's repository, to pick what a finished release looks like. */
   deliveryExamples(spaceId: string, grantId: string, signal?: AbortSignal) {
     return this.call<DeliveryExamples>("delivery", spaceId, { examples: grantId }, signal);
+  }
+
+  /** What Tet gathered for a project, as it is now or after the person's `action` on it. */
+  async collection(
+    id: string,
+    change: { readonly action?: CollectionAction; readonly keys?: ReadonlyArray<string> } = {},
+    signal?: AbortSignal,
+  ) {
+    return decodeCollection(
+      await this.call<unknown>("collection", "personal", { id, ...change }, signal),
+    );
   }
 
   /** The person's answer to an integration that asked before acting. */

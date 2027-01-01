@@ -11003,6 +11003,87 @@
   "2a33e23cb64a3e02": "Det här är anvisningar för agenter. Behörigheter på en dator ställs in separat.",
   "c94f2ec5c9aac6ec": "Undantag i Spaces",
   "d8f0e6ffbcbcdd59": "Som överallt",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt"],
+        "other": [["count"], " objekt"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " konversation"],
+        "other": [["threads"], " konversationer"]
+      }
+    ],
+    " med ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " fil"],
+        "other": [["along"], " filer"]
+      }
+    ]
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " konversation"],
+        "other": [["threads"], " konversationer"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "Inte tillgängligt",
+  "9c774c025c34022c": "Utan titel",
+  "99450b63cb0c1ab9": "inte längre tillgängligt",
+  "07c4c038c3de93c1": "flyttat till ett annat Space sedan dess",
+  "65a5b1c5ea223f1d": "lagt i ett annat projekt sedan dess",
+  "cf53f47059b61aef": "dess dator är avstängd",
+  "c7d2e92e0bd71031": "ändrat sedan dess, så det får vara som det är",
+  "9649f7281e1f5f74": "avbrutet, försök igen",
+  "b1206c5998515882": "I projektet",
+  "84042680b046bce5": "Fanns redan där",
+  "895486cfb5d74058": "Ångrat",
+  "837993cecee361ca": "Konversation",
+  "6416804f08fa18c0": "Fil",
+  "cc88ff2e57d6b048": ["från ", ["source"]],
+  "5b882b7b2a326a8e": ["nu i projektet ", ["project"]],
+  "38f88de928e1b52e": "fungerade inte",
+  "d53730d20b8afc53": "Osäkert",
+  "87481f59cb14965b": "Ta ut",
+  "716dd468a1e2dc3e": ["Ta ut ur projektet: ", ["title"]],
+  "15a42a2967342c35": [["items"], " som Tet inte kommer åt"],
+  "4502c9de4fd4048b": [["items"], " på en avstängd dator"],
+  "3caa3942f110a4da": [["items"], " redan i projektet"],
+  "e8f157086d2c344c": [["count"], " dolda"],
+  "73979f786c203e31": [["items"], " i andra Spaces, stannar där"],
+  "5fbd9fe088d692b8": "Inget kopieras eller flyttas, och ingen får åtkomst.",
+  "239739f2c5a9d26d": [
+    "I Space ",
+    ["space"],
+    ". Inget kopieras eller flyttas, och ingen får åtkomst."
+  ],
+  "2c8c84539ab4f8c7": ["Agenter i dessa Spaces kan se det, precis som förut: ", ["readers"], "."],
+  "a72cf962bbde612e": ["Nu i projektet: ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "Inget lades till.",
+  "35a4bce81a04f982": ["Kom inte med: ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Ångrat: ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Lämnat som det är eftersom det har ändrats sedan dess: ", ["items"], "."],
+  "ffa63b78858e0fc5": "Det tomma projektet finns i arkivet.",
+  "78d47777ceb213a3": "Samlat",
+  "8c5839ba6b7bc977": "Det finns en nyare version längre ned",
+  "71663903138d3c4c": "Samla i ett projekt",
+  "6045e4453fd7886e": "nytt projekt",
+  "9deac0be86ff6c81": "Något ändrades under tiden. Om det fortsätter kan du be Tet att samla allt igen.",
   "13cfc0f405e9b0cf": ["Filen hittades inte på ", ["path"], "."],
   "57a3351e8b33d2a4": "Bifoga filen igen och försök på nytt.",
   "53207498f814efe0": "Blandat · Slå av",
@@ -15676,6 +15757,10 @@
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "f30090ace401e20e": "Tet avvisade begäran.",
+  "631f0c525f9cd2eb": ["Samla ", ["items"]],
+  "cb86894cc16f529e": "Välj något",
+  "bf7f85de6e18876e": "Öppna projektet",
+  "19b44cbd276c6761": ["Lägg till ", ["items"]],
   "bf4b7b4140ce4a28": ["Skickat → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Skickar… → ", ["recipients"]],
   "2548a980fdaae9bb": "Det gick inte att spara utkastet.",

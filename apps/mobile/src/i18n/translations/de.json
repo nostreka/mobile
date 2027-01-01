@@ -11116,6 +11116,87 @@
   "2a33e23cb64a3e02": "Das sind Anweisungen für Agenten. Berechtigungen auf einem Computer werden separat festgelegt.",
   "c94f2ec5c9aac6ec": "Ausnahmen in Spaces",
   "d8f0e6ffbcbcdd59": "Wie überall",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element"],
+        "other": [["count"], " Elemente"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " Unterhaltung"],
+        "other": [["threads"], " Unterhaltungen"]
+      }
+    ],
+    " mit ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " Datei"],
+        "other": [["along"], " Dateien"]
+      }
+    ]
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " Unterhaltung"],
+        "other": [["threads"], " Unterhaltungen"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "Nicht verfügbar",
+  "9c774c025c34022c": "Ohne Titel",
+  "99450b63cb0c1ab9": "nicht mehr verfügbar",
+  "07c4c038c3de93c1": "inzwischen in einen anderen Space verschoben",
+  "65a5b1c5ea223f1d": "inzwischen in einem anderen Projekt",
+  "cf53f47059b61aef": "der zugehörige Computer ist aus",
+  "c7d2e92e0bd71031": "inzwischen geändert, bleibt daher, wie es ist",
+  "9649f7281e1f5f74": "unterbrochen, versuche es erneut",
+  "b1206c5998515882": "Im Projekt",
+  "84042680b046bce5": "War schon dort",
+  "895486cfb5d74058": "Rückgängig gemacht",
+  "837993cecee361ca": "Unterhaltung",
+  "6416804f08fa18c0": "Datei",
+  "cc88ff2e57d6b048": ["aus ", ["source"]],
+  "5b882b7b2a326a8e": ["jetzt im Projekt ", ["project"]],
+  "38f88de928e1b52e": "hat nicht geklappt",
+  "d53730d20b8afc53": "Unsicher",
+  "87481f59cb14965b": "Herausnehmen",
+  "716dd468a1e2dc3e": ["Aus dem Projekt herausnehmen: ", ["title"]],
+  "15a42a2967342c35": [["items"], " für Tet nicht verfügbar"],
+  "4502c9de4fd4048b": [["items"], " auf einem ausgeschalteten Computer"],
+  "3caa3942f110a4da": [["items"], " bereits im Projekt"],
+  "e8f157086d2c344c": [["count"], " ausgeblendet"],
+  "73979f786c203e31": [["items"], " in anderen Spaces, bleibt dort"],
+  "5fbd9fe088d692b8": "Nichts wird kopiert oder verschoben, und niemand erhält Zugriff.",
+  "239739f2c5a9d26d": [
+    "Im Space ",
+    ["space"],
+    ". Nichts wird kopiert oder verschoben, und niemand erhält Zugriff."
+  ],
+  "2c8c84539ab4f8c7": ["Agenten in diesen Spaces können es wie bisher sehen: ", ["readers"], "."],
+  "a72cf962bbde612e": ["Jetzt im Projekt: ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "Nichts wurde hinzugefügt.",
+  "35a4bce81a04f982": ["Nicht aufgenommen: ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Rückgängig gemacht: ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Unverändert gelassen, weil inzwischen geändert: ", ["items"], "."],
+  "ffa63b78858e0fc5": "Das leere Projekt ist im Archiv.",
+  "78d47777ceb213a3": "Zusammengestellt",
+  "8c5839ba6b7bc977": "Eine neuere Übersicht steht weiter unten",
+  "71663903138d3c4c": "In einem Projekt sammeln",
+  "6045e4453fd7886e": "neues Projekt",
+  "9deac0be86ff6c81": "Inzwischen hat sich etwas geändert. Wenn das öfter passiert, bitte Tet, es noch einmal zusammenzustellen.",
   "13cfc0f405e9b0cf": ["Die Datei wurde unter ", ["path"], " nicht gefunden."],
   "57a3351e8b33d2a4": "Hänge die Datei erneut an und versuch es noch einmal.",
   "53207498f814efe0": "Gemischt · Ausschalten",
@@ -15863,6 +15944,10 @@
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "f30090ace401e20e": "Tet hat diese Anfrage abgelehnt.",
+  "631f0c525f9cd2eb": [["items"], " sammeln"],
+  "cb86894cc16f529e": "Wähle etwas aus",
+  "bf7f85de6e18876e": "Projekt öffnen",
+  "19b44cbd276c6761": [["items"], " hinzufügen"],
   "bf4b7b4140ce4a28": ["Gesendet → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Wird gesendet… → ", ["recipients"]],
   "2548a980fdaae9bb": "Der Entwurf konnte nicht gespeichert werden.",

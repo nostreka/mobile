@@ -55,6 +55,17 @@ const STAYS = new Set([
   "6df768015a79947c",
   "cab32a588a4f0602",
   "3b1f4e9b6e8f79bd",
+  // What Tet gathers for a project of a Space.
+  "65a5b1c5ea223f1d",
+  "b1206c5998515882",
+  "5b882b7b2a326a8e",
+  "716dd468a1e2dc3e",
+  "3caa3942f110a4da",
+  "a72cf962bbde612e",
+  "ffa63b78858e0fc5",
+  "71663903138d3c4c",
+  "6045e4453fd7886e",
+  "bf7f85de6e18876e",
   // An open-source project on the licenses page.
   "3b9f6d1b64931317",
   "4fa0e35cea153c02",

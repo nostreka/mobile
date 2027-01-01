@@ -11086,6 +11086,95 @@
   "2a33e23cb64a3e02": "Son instrucciones para los agentes. Los permisos en un equipo se configuran aparte.",
   "c94f2ec5c9aac6ec": "Excepciones en Spaces",
   "d8f0e6ffbcbcdd59": "Como en todas partes",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento"],
+        "many": [["count"], " elementos"],
+        "other": [["count"], " elementos"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversación"],
+        "many": [["threads"], " conversaciones"],
+        "other": [["threads"], " conversaciones"]
+      }
+    ],
+    " con ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " archivo"],
+        "many": [["along"], " archivos"],
+        "other": [["along"], " archivos"]
+      }
+    ]
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversación"],
+        "many": [["threads"], " conversaciones"],
+        "other": [["threads"], " conversaciones"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "No disponible",
+  "9c774c025c34022c": "Sin título",
+  "99450b63cb0c1ab9": "ya no está disponible",
+  "07c4c038c3de93c1": "se movió entretanto a otro Space",
+  "65a5b1c5ea223f1d": "se añadió entretanto a otro proyecto",
+  "cf53f47059b61aef": "su ordenador está apagado",
+  "c7d2e92e0bd71031": "cambió entretanto, así que se queda como está",
+  "9649f7281e1f5f74": "interrumpido, inténtalo de nuevo",
+  "b1206c5998515882": "En el proyecto",
+  "84042680b046bce5": "Ya estaba ahí",
+  "895486cfb5d74058": "Deshecho",
+  "837993cecee361ca": "Conversación",
+  "6416804f08fa18c0": "Archivo",
+  "cc88ff2e57d6b048": ["de ", ["source"]],
+  "5b882b7b2a326a8e": ["ahora en el proyecto ", ["project"]],
+  "38f88de928e1b52e": "no funcionó",
+  "d53730d20b8afc53": "Dudoso",
+  "87481f59cb14965b": "Sacar",
+  "716dd468a1e2dc3e": ["Sacar del proyecto: ", ["title"]],
+  "15a42a2967342c35": [["items"], ": sin acceso para Tet"],
+  "4502c9de4fd4048b": [["items"], " en un ordenador apagado"],
+  "3caa3942f110a4da": [["items"], " ya en el proyecto"],
+  "e8f157086d2c344c": ["ocultos: ", ["count"]],
+  "73979f786c203e31": [["items"], " en otros Spaces, se queda allí"],
+  "5fbd9fe088d692b8": "No se copia ni se mueve nada, y nadie obtiene acceso.",
+  "239739f2c5a9d26d": [
+    "En el Space ",
+    ["space"],
+    ". No se copia ni se mueve nada, y nadie obtiene acceso."
+  ],
+  "2c8c84539ab4f8c7": [
+    "Los agentes de estos Spaces pueden verlo, como hasta ahora: ",
+    ["readers"],
+    "."
+  ],
+  "a72cf962bbde612e": ["Ahora en el proyecto: ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "No se añadió nada.",
+  "35a4bce81a04f982": ["No se añadió: ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Deshecho: ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Se queda como está porque cambió entretanto: ", ["items"], "."],
+  "ffa63b78858e0fc5": "El proyecto vacío está en el archivo.",
+  "78d47777ceb213a3": "Reunido",
+  "8c5839ba6b7bc977": "Hay una revisión más reciente abajo",
+  "71663903138d3c4c": "Reunir en un proyecto",
+  "6045e4453fd7886e": "proyecto nuevo",
+  "9deac0be86ff6c81": "Algo cambió entretanto. Si sigue pasando, pide a Tet que lo reúna de nuevo.",
   "13cfc0f405e9b0cf": ["No se encontró el archivo en ", ["path"], "."],
   "57a3351e8b33d2a4": "Vuelve a adjuntar el archivo y reinténtalo.",
   "53207498f814efe0": "Mixto · Desactivar",
@@ -15809,6 +15898,10 @@
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "f30090ace401e20e": "Tet rechazó esta solicitud.",
+  "631f0c525f9cd2eb": ["Reunir ", ["items"]],
+  "cb86894cc16f529e": "Elige algo",
+  "bf7f85de6e18876e": "Abrir proyecto",
+  "19b44cbd276c6761": ["Añadir ", ["items"]],
   "bf4b7b4140ce4a28": ["Enviado → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Enviando… → ", ["recipients"]],
   "2548a980fdaae9bb": "No se pudo guardar el borrador.",

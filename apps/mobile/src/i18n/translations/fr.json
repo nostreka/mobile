@@ -11137,6 +11137,95 @@
   "2a33e23cb64a3e02": "Ce sont des consignes pour les agents. Les autorisations sur un ordinateur se règlent séparément.",
   "c94f2ec5c9aac6ec": "Exceptions dans les Spaces",
   "d8f0e6ffbcbcdd59": "Comme partout",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément"],
+        "many": [["count"], " éléments"],
+        "other": [["count"], " éléments"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversation"],
+        "many": [["threads"], " conversations"],
+        "other": [["threads"], " conversations"]
+      }
+    ],
+    " avec ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " fichier"],
+        "many": [["along"], " fichiers"],
+        "other": [["along"], " fichiers"]
+      }
+    ]
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " conversation"],
+        "many": [["threads"], " conversations"],
+        "other": [["threads"], " conversations"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "Indisponible",
+  "9c774c025c34022c": "Sans titre",
+  "99450b63cb0c1ab9": "n’est plus disponible",
+  "07c4c038c3de93c1": "déplacé entre-temps vers un autre Space",
+  "65a5b1c5ea223f1d": "ajouté entre-temps à un autre projet",
+  "cf53f47059b61aef": "son ordinateur est éteint",
+  "c7d2e92e0bd71031": "modifié entre-temps, donc laissé tel quel",
+  "9649f7281e1f5f74": "interrompu, réessayez",
+  "b1206c5998515882": "Dans le projet",
+  "84042680b046bce5": "Y était déjà",
+  "895486cfb5d74058": "Annulé",
+  "837993cecee361ca": "Conversation",
+  "6416804f08fa18c0": "Fichier",
+  "cc88ff2e57d6b048": ["de ", ["source"]],
+  "5b882b7b2a326a8e": ["actuellement dans le projet ", ["project"]],
+  "38f88de928e1b52e": "n’a pas fonctionné",
+  "d53730d20b8afc53": "Incertain",
+  "87481f59cb14965b": "Retirer",
+  "716dd468a1e2dc3e": ["Retirer du projet : ", ["title"]],
+  "15a42a2967342c35": [["items"], " : Tet n’y a pas accès"],
+  "4502c9de4fd4048b": [["items"], " sur un ordinateur éteint"],
+  "3caa3942f110a4da": [["items"], " déjà dans le projet"],
+  "e8f157086d2c344c": ["masqués : ", ["count"]],
+  "73979f786c203e31": [["items"], " dans d’autres Spaces, laissés sur place"],
+  "5fbd9fe088d692b8": "Rien n’est copié ni déplacé, et personne n’obtient l’accès.",
+  "239739f2c5a9d26d": [
+    "Dans le Space ",
+    ["space"],
+    ". Rien n’est copié ni déplacé, et personne n’obtient l’accès."
+  ],
+  "2c8c84539ab4f8c7": [
+    "Les agents de ces Spaces peuvent le voir, comme avant : ",
+    ["readers"],
+    "."
+  ],
+  "a72cf962bbde612e": ["Maintenant dans le projet : ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "Rien n’a été ajouté.",
+  "35a4bce81a04f982": ["Non ajouté : ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Annulé : ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Laissé tel quel, car modifié entre-temps : ", ["items"], "."],
+  "ffa63b78858e0fc5": "Le projet vide est dans les archives.",
+  "78d47777ceb213a3": "Rassemblé",
+  "8c5839ba6b7bc977": "Une version plus récente se trouve plus bas",
+  "71663903138d3c4c": "Rassembler dans un projet",
+  "6045e4453fd7886e": "nouveau projet",
+  "9deac0be86ff6c81": "Quelque chose a changé entre-temps. Si cela se reproduit, demandez à Tet de tout rassembler à nouveau.",
   "13cfc0f405e9b0cf": ["Le fichier est introuvable dans ", ["path"], "."],
   "57a3351e8b33d2a4": "Joignez à nouveau le fichier et réessayez.",
   "53207498f814efe0": "Mixte · Désactiver",
@@ -15878,6 +15967,10 @@
   "43a4281c909199c9": "Working",
   "439e72cb41265d28": ["Delivery unconfirmed · ", ["message"]],
   "f30090ace401e20e": "Tet a refusé cette demande.",
+  "631f0c525f9cd2eb": ["Rassembler ", ["items"]],
+  "cb86894cc16f529e": "Choisissez quelque chose",
+  "bf7f85de6e18876e": "Ouvrir le projet",
+  "19b44cbd276c6761": ["Ajouter ", ["items"]],
   "bf4b7b4140ce4a28": ["Envoyé → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Envoi… → ", ["recipients"]],
   "2548a980fdaae9bb": "Impossible d’enregistrer le brouillon.",

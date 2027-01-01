@@ -12090,6 +12090,96 @@
   "2a33e23cb64a3e02": "To wskazówki dla agentów. Uprawnienia na komputerze ustawia się osobno.",
   "c94f2ec5c9aac6ec": "Wyjątki w Spaces",
   "d8f0e6ffbcbcdd59": "Jak wszędzie",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element"],
+        "few": [["count"], " elementy"],
+        "many": [["count"], " elementów"],
+        "other": [["count"], " elementu"]
+      }
+    ]
+  ],
+  "6815e3efd93be4ac": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " rozmowa"],
+        "few": [["threads"], " rozmowy"],
+        "many": [["threads"], " rozmów"],
+        "other": [["threads"], " rozmowy"]
+      }
+    ],
+    " (w nich ",
+    [
+      "along",
+      "plural",
+      {
+        "one": [["along"], " plik"],
+        "few": [["along"], " pliki"],
+        "many": [["along"], " plików"],
+        "other": [["along"], " pliku"]
+      }
+    ],
+    ")"
+  ],
+  "f8bbf121733c425c": [
+    [
+      "threads",
+      "plural",
+      {
+        "one": [["threads"], " rozmowa"],
+        "few": [["threads"], " rozmowy"],
+        "many": [["threads"], " rozmów"],
+        "other": [["threads"], " rozmowy"]
+      }
+    ]
+  ],
+  "86bcfef753eabed4": "Niedostępne",
+  "9c774c025c34022c": "Bez tytułu",
+  "99450b63cb0c1ab9": "już niedostępne",
+  "07c4c038c3de93c1": "przeniesione w międzyczasie do innego Space",
+  "65a5b1c5ea223f1d": "trafiło w międzyczasie do innego projektu",
+  "cf53f47059b61aef": "komputer z tym plikiem jest wyłączony",
+  "c7d2e92e0bd71031": "zmienione w międzyczasie, więc zostaje bez zmian",
+  "9649f7281e1f5f74": "przerwane, spróbuj ponownie",
+  "b1206c5998515882": "W projekcie",
+  "84042680b046bce5": "Już tam było",
+  "895486cfb5d74058": "Cofnięte",
+  "837993cecee361ca": "Rozmowa",
+  "6416804f08fa18c0": "Plik",
+  "cc88ff2e57d6b048": ["z: ", ["source"]],
+  "5b882b7b2a326a8e": ["teraz w projekcie ", ["project"]],
+  "38f88de928e1b52e": "nie udało się",
+  "d53730d20b8afc53": "Niepewne",
+  "87481f59cb14965b": "Wyjmij",
+  "716dd468a1e2dc3e": ["Wyjmij z projektu: ", ["title"]],
+  "15a42a2967342c35": [["items"], ": brak dostępu dla Teta"],
+  "4502c9de4fd4048b": [["items"], " na wyłączonym komputerze"],
+  "3caa3942f110a4da": [["items"], " już w projekcie"],
+  "e8f157086d2c344c": ["ukryte: ", ["count"]],
+  "73979f786c203e31": [["items"], " w innych Spaces, zostaje tam"],
+  "5fbd9fe088d692b8": "Nic nie jest kopiowane ani przenoszone i nikt nie zyskuje dostępu.",
+  "239739f2c5a9d26d": [
+    "W Space ",
+    ["space"],
+    ". Nic nie jest kopiowane ani przenoszone i nikt nie zyskuje dostępu."
+  ],
+  "2c8c84539ab4f8c7": ["Widzą to, jak dotąd, także agenci w: ", ["readers"], "."],
+  "a72cf962bbde612e": ["W projekcie są teraz: ", ["items"], "."],
+  "a84ea3d1d4dd52c5": "Nic nie zostało dodane.",
+  "35a4bce81a04f982": ["Nie weszło: ", ["items"], "."],
+  "f95624aec6c8c2cc": ["Cofnięto: ", ["items"], "."],
+  "0cb5d4b84f868ca6": ["Zostało, bo zmieniło się w międzyczasie: ", ["items"], "."],
+  "ffa63b78858e0fc5": "Pusty projekt jest w archiwum.",
+  "78d47777ceb213a3": "Zebrane",
+  "8c5839ba6b7bc977": "Nowsza wersja jest niżej",
+  "71663903138d3c4c": "Zebranie do projektu",
+  "6045e4453fd7886e": "nowy projekt",
+  "9deac0be86ff6c81": "Coś się w międzyczasie zmieniło. Jeśli to się powtarza, poproś Teta, żeby zebrał to jeszcze raz.",
   "13cfc0f405e9b0cf": ["Nie znaleziono pliku w ścieżce ", ["path"], "."],
   "57a3351e8b33d2a4": "Załącz plik ponownie i ponów.",
   "53207498f814efe0": "Mieszane · Wyłączone",
@@ -16963,6 +17053,10 @@
   "43a4281c909199c9": "W toku",
   "439e72cb41265d28": ["Brak potwierdzenia wysyłki · ", ["message"]],
   "f30090ace401e20e": "Tet odrzucił tę prośbę.",
+  "631f0c525f9cd2eb": ["Zbierz ", ["items"]],
+  "cb86894cc16f529e": "Wybierz coś",
+  "bf7f85de6e18876e": "Otwórz projekt",
+  "19b44cbd276c6761": ["Dodaj ", ["items"]],
   "bf4b7b4140ce4a28": ["Wysłano → ", ["recipients"]],
   "dd1f8f289f845dc2": ["Wysyłanie… → ", ["recipients"]],
   "2548a980fdaae9bb": "Nie udało się zapisać szkicu.",
