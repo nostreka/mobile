@@ -722,7 +722,7 @@ const buildIosOnEas = Effect.fn("nativeClient.buildIosOnEas")(function* (staging
       (cause) =>
         new NativeClientError({
           message:
-            "iOS builds need Xcode on macOS, or an EAS login (`npx eas-cli login`, or EXPO_TOKEN) to build in the cloud.",
+            "iOS builds need Xcode on macOS, T3_NATIVE_CLIENT_BUILD_HOST set to an SSH host that has it, or an EAS login (`npx eas-cli login`, or EXPO_TOKEN) to build in the cloud.",
           cause,
         }),
     ),
@@ -1130,10 +1130,118 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
   Effect.orElseSucceed(() => false),
 );
 
+const canBuildHere = (platform: NativePlatform) =>
+  platform === "ios" ? hasXcode : androidSdk.pipe(Effect.map((sdk) => sdk !== undefined));
+
+/**
+ * Take the client from the cache of `T3_NATIVE_CLIENT_BUILD_HOST` (an SSH destination), building
+ * it there from a copy of this checkout, local edits included, when that cache misses too.
+ */
+const fetchFromBuildHost = Effect.fn("nativeClient.fetchFromBuildHost")(function* (
+  host: string,
+  platform: NativePlatform,
+  abi: string | null,
+  expected: string,
+  key: string,
+  target: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { repo } = yield* roots;
+  const { name: app, artifactNames } = yield* ClientApp;
+  const options = [
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=15",
+    "-o",
+    "ServerAliveInterval=15",
+  ];
+  // Without single quotes or backslashes inside, every login shell (fish too) passes this on as is.
+  const ssh = (script: string, inherit = false) =>
+    command("ssh", [...options, host, `sh -c '${script}'`], inherit);
+  const local = yield* fs.makeTempDirectoryScoped({ prefix: "t3-native-host-" });
+  const remote = yield* Effect.acquireRelease(
+    ssh("mktemp -d /tmp/t3-native-client.XXXXXX").pipe(
+      Effect.filterOrFail(
+        (directory) => /^\/tmp\/t3-native-client\.\w+$/.test(directory),
+        () => new NativeClientError({ message: `${host} did not create a build directory.` }),
+      ),
+    ),
+    (directory) => ssh(`rm -rf ${directory}`).pipe(Effect.ignore),
+  );
+  const pack = ssh(
+    [
+      `cached="$HOME/.cache/t3code/native-clients/artifacts/${key}"`,
+      `if [ ! -e "$cached/${artifactNames[platform]}" ]; then echo missing; exit; fi`,
+      `touch "$cached"`,
+      `COPYFILE_DISABLE=1 tar -czf ${remote}/client.tgz -C "$cached" ${artifactNames[platform]} && echo packed`,
+    ].join("\n"),
+  );
+  if ((yield* pack) !== "packed") {
+    yield* Console.error(`No cached client for ${key}. Building it on ${host} (5-20 min)...`);
+    const list = (...args: string[]) =>
+      command("git", ["ls-files", "-z", ...args], false, repo).pipe(
+        Effect.map((output) => output.split("\0").filter(Boolean)),
+      );
+    const deleted = new Set(yield* list("--deleted"));
+    const files = (yield* list(
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      ":!.repos",
+    )).filter((file) => !deleted.has(file));
+    const names = path.join(local, "files");
+    const source = path.join(local, "source.tgz");
+    yield* fs.writeFileString(names, files.join("\0"));
+    yield* command("tar", ["-czf", source, "-C", repo, "--null", "-T", names]);
+    yield* command("scp", ["-q", ...options, source, `${host}:${remote}/source.tgz`]);
+    const ensure = [
+      `node scripts/mobile-native-client.ts ensure ${platform} --prepare --app ${app}`,
+      ...(abi ? [`--abi ${abi}`] : []),
+      `--expect-fingerprint ${expected}`,
+    ].join(" ");
+    yield* ssh(
+      [
+        "set -e",
+        // The host prints its own JSON result; stdout here carries only this command's.
+        "exec 1>&2",
+        // SSH commands skip the login profile, where the build tools are put on PATH.
+        `PATH="$("$SHELL" -lc "printenv PATH")"`,
+        "export PATH",
+        "unset T3_NATIVE_CLIENT_BUILD_HOST",
+        // This checkout is deleted afterwards, so a daemon left behind would only hold memory.
+        `export GRADLE_OPTS="-Dorg.gradle.daemon=false"`,
+        `mkdir ${remote}/source`,
+        `cd ${remote}/source`,
+        "tar -xzf ../source.tgz",
+        "git init -q",
+        "node scripts/setup-worktree.ts",
+        ensure,
+      ].join("\n"),
+      true,
+    );
+    if ((yield* pack) !== "packed")
+      return yield* new NativeClientError({ message: `${host} built no client for ${key}.` });
+  }
+  yield* Console.error(`Copying native client ${key} from ${host}...`);
+  const archive = path.join(local, "client.tgz");
+  yield* command("scp", ["-q", ...options, `${host}:${remote}/client.tgz`, archive]);
+  const staging = yield* fs.makeTempDirectory({
+    directory: path.dirname(target),
+    prefix: ".download-",
+  });
+  yield* command("tar", ["-xzf", archive, "-C", staging]).pipe(
+    Effect.andThen(publish(staging, target)),
+    Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
+  );
+}, Effect.scoped);
+
 /**
  * Local artifact, then the shared cache, then a Blacksmith build when this user can start one,
- * then a build here that is shared back when credentials allow. Remote-only machines stop before
- * the build here.
+ * then the build host when this machine cannot build, then a build here that is shared back when
+ * credentials allow. Remote-only machines stop before the build here.
  */
 export const resolveArtifact = Effect.fn("nativeClient.resolveArtifact")(function* (
   home: string,
@@ -1176,6 +1284,12 @@ export const resolveArtifact = Effect.fn("nativeClient.resolveArtifact")(functio
   ) {
     yield* prune(path.dirname(directory), fingerprint);
     return { ...artifact, source: "remote" as const, buildMs: yield* readBuildMs(directory) };
+  }
+  const buildHost = (yield* HostProcess.Environment).T3_NATIVE_CLIENT_BUILD_HOST?.trim();
+  if (buildHost && (mode === "remote" || !(yield* canBuildHere(platform)))) {
+    yield* fetchFromBuildHost(buildHost, platform, abi, fingerprint, key, directory);
+    yield* prune(path.dirname(directory), fingerprint);
+    return { ...artifact, source: "remote" as const, buildMs: 0 };
   }
   if (mode === "remote")
     return yield* new NativeClientError({
@@ -1314,7 +1428,7 @@ export const checkLocalBuildPrerequisites = Effect.fn("nativeClient.checkLocalBu
         return yield* new NativeClientError({
           message: [
             `No cached Android client for ${key}, and Android SDK was not found on this machine.`,
-            "Install Android SDK (or set ANDROID_HOME / ANDROID_SDK_ROOT), or prepare the client on a machine that has it:",
+            "Install Android SDK (or set ANDROID_HOME / ANDROID_SDK_ROOT), set T3_NATIVE_CLIENT_BUILD_HOST to an SSH host that has it, or prepare the client there:",
             `  ${app.install} android --prepare${abi ? ` --abi ${abi}` : ""}`,
           ].join("\n"),
         });

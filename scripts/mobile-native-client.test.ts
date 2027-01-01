@@ -92,6 +92,35 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.la
       }),
     );
 
+    it.effect("copies a client from the build host's cache", () =>
+      Effect.gen(function* () {
+        const { fs, path, env, home } = yield* isolatedHome({
+          T3_NATIVE_CLIENT_BUILD: "remote",
+          T3_NATIVE_CLIENT_BUILD_HOST: "builder",
+        });
+        const key = `android/development-x86_64/${fingerprint}`;
+        const host = path.join(home, "host");
+        const cached = path.join(host, ".cache/t3code/native-clients/artifacts", key);
+        yield* fs.makeDirectory(cached, { recursive: true });
+        yield* fs.writeFileString(path.join(cached, "app-debug.apk"), "apk");
+        const bin = path.join(home, "bin");
+        yield* fs.makeDirectory(bin);
+        const stub = (name: string, body: string) =>
+          fs.writeFileString(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+        // Both stand-ins run on this machine: the last argument is the remote command or the target.
+        yield* stub("ssh", `for last; do :; done; HOME="${host}" exec sh -c "$last"`);
+        yield* stub(
+          "scp",
+          `for last; do from="$to"; to="$last"; done; cp "\${from#builder:}" "$to"`,
+        );
+        const artifact = yield* resolveArtifact(home, "android", "x86_64", fingerprint).pipe(
+          Effect.provideService(HostProcess.Environment, { ...env, PATH: `${bin}:/usr/bin:/bin` }),
+        );
+        assert.strictEqual(artifact.source, "remote");
+        assert.strictEqual(yield* fs.readFileString(artifact.file), "apk");
+      }),
+    );
+
     it.effect("fails before starting a local Android build when Android SDK is missing", () =>
       Effect.gen(function* () {
         const { fs, path, env, home } = yield* isolatedHome();
