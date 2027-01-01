@@ -11902,13 +11902,12 @@
       "threads",
       "plural",
       {
-        "one": [["threads"], " беседа"],
-        "few": [["threads"], " беседы"],
-        "many": [["threads"], " бесед"],
-        "other": [["threads"], " беседы"]
+        "one": [["threads"], " беседа (в ней "],
+        "few": [["threads"], " беседы (в них "],
+        "many": [["threads"], " бесед (в них "],
+        "other": [["threads"], " беседы (в них "]
       }
     ],
-    " (в них ",
     [
       "along",
       "plural",

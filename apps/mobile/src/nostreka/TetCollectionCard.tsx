@@ -116,7 +116,8 @@ function useCollectionCopy() {
   };
   const space = (name: string) =>
     (name === "Personal" ? displaySpaceName({ id: "personal", name }, gt) : undefined) ?? name;
-  return { items, tally, title, about, space };
+  const uncertain = gt({ context: "an item that may not belong here" })`Uncertain`;
+  return { items, tally, title, about, space, uncertain };
 }
 
 function Box({ checked, disabled }: { checked: boolean | "mixed"; disabled: boolean }) {
@@ -147,12 +148,10 @@ function Box({ checked, disabled }: { checked: boolean | "mixed"; disabled: bool
 }
 
 function UncertainMark() {
-  const gt = useGT();
   const colors = useLandscapeColors();
+  const { uncertain } = useCollectionCopy();
   return (
-    <Text style={{ color: colors.question, fontSize: 12, fontWeight: "600" }}>
-      {gt({ context: "an item that may not belong here" })`Uncertain`}
-    </Text>
+    <Text style={{ color: colors.question, fontSize: 12, fontWeight: "600" }}>{uncertain}</Text>
   );
 }
 
@@ -209,6 +208,7 @@ function Entry({
     return (
       <Pressable
         accessibilityRole="checkbox"
+        accessibilityLabel={[title, about, marked && copy.uncertain].filter(Boolean).join(", ")}
         accessibilityState={{ checked, disabled: busy }}
         disabled={busy}
         onPress={() => choose([entry.key], !checked)}
@@ -240,7 +240,8 @@ function Group({
   ...choosing
 }: Choosing & { group: CollectionGroup; unfolded: boolean }) {
   const colors = useLandscapeColors();
-  const { tally } = useCollectionCopy();
+  const copy = useCollectionCopy();
+  const tally = copy.tally(group.entries);
   const { chosen, choose, busy } = choosing;
   const [toggled, setToggled] = useState<boolean | null>(null);
   const expanded = toggled ?? unfolded;
@@ -265,6 +266,9 @@ function Group({
         ) : null}
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={[group.title, tally, uncertain && copy.uncertain]
+            .filter(Boolean)
+            .join(", ")}
           accessibilityState={{ expanded }}
           onPress={() => setToggled(!expanded)}
           style={{
@@ -280,7 +284,7 @@ function Group({
             <Text style={{ color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: "600" }}>
               {group.title}
             </Text>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>{tally(group.entries)}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{tally}</Text>
             {uncertain ? <UncertainMark /> : null}
           </View>
           <SymbolView
@@ -495,10 +499,11 @@ export function TetCollectionCard({
         <View>
           {view.groups.map((group, index) => (
             <Group
+              // Folds again after an action, so what came of it stays in sight.
               // oxlint-disable-next-line react/no-array-index-key -- the groups never change, and titles can repeat
-              key={index}
+              key={`${state}/${index}`}
               group={group}
-              unfolded={entries.length <= 6}
+              unfolded={proposed && entries.length <= 6}
               chosen={new Set(chosen)}
               choose={proposed || done ? choose : undefined}
               takeOut={done ? (key) => void act(id, "undo", [key]) : undefined}

@@ -12107,13 +12107,12 @@
       "threads",
       "plural",
       {
-        "one": [["threads"], " rozmowa"],
-        "few": [["threads"], " rozmowy"],
-        "many": [["threads"], " rozmów"],
-        "other": [["threads"], " rozmowy"]
+        "one": [["threads"], " rozmowa (w niej "],
+        "few": [["threads"], " rozmowy (w nich "],
+        "many": [["threads"], " rozmów (w nich "],
+        "other": [["threads"], " rozmowy (w nich "]
       }
     ],
-    " (w nich ",
     [
       "along",
       "plural",
