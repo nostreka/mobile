@@ -28,6 +28,7 @@ import {
 } from "../lib/composerImages";
 import { loadResizeImageAttachments } from "../state/preferences";
 import { useWorkspaceBackNavigation } from "../features/layout/workspace/useAndroidWorkspaceNavigation";
+import { useAppActive } from "../lib/appState";
 import { useDelayedStatus } from "../lib/useDelayedStatus";
 import { uuidv4 } from "../lib/uuid";
 import { appAtomRegistry } from "../state/atom-registry";
@@ -282,6 +283,31 @@ export function TetScreen({
   const lost = useDelayedStatus("tet", live ? null : true, OFFLINE_SHOW_DELAY_MS) === true && !live;
   const closed = contact.page?.readOnly === true || contact.page?.archived === true;
   const disabled = !live || busy || !page || closed;
+  const appActive = useAppActive();
+  // The home also reads what came before this message.
+  const readThrough =
+    live && appActive
+      ? catalog?.unreadEvents?.findLast(
+          ({ eventId, message }) =>
+            message && page?.messages.some((row) => row.eventId === eventId),
+        )?.id
+      : undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (!readThrough) return;
+      let left = false;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      const read = () =>
+        void tet.readNotification(readThrough).catch(() => {
+          if (!left) retry = setTimeout(read, 5_000);
+        });
+      read();
+      return () => {
+        left = true;
+        clearTimeout(retry);
+      };
+    }, [readThrough]),
+  );
   const run = async (operation: () => Promise<unknown>) => {
     if (disabled) return;
     setBusy(true);

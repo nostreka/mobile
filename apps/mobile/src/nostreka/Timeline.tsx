@@ -103,12 +103,17 @@ function TetButton({ onPress }: { onPress: () => void }) {
       !(item.kind === "action" && item.masked),
   ).length;
   const presence = snapshot.grant === "online" ? snapshot.catalog?.contactPresence : undefined;
+  const unread =
+    snapshot.grant === "online" && snapshot.catalog?.unreadEvents?.some((event) => event.message);
   const down = snapshot.grant === "offline";
   const offline = useDelayedStatus("tet", down || null, OFFLINE_SHOW_DELAY_MS) === true && down;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={waiting ? gt`Tet, waiting for you: ${{ count: waiting }}` : name}
+      accessibilityLabel={[
+        waiting ? gt`Tet, waiting for you: ${{ count: waiting }}` : name,
+        ...(unread ? [gt`Unread`] : []),
+      ].join(", ")}
       onPress={onPress}
       // As wide as its content. On a narrow phone the label of New thread shrinks instead.
       style={[styles.button, { flex: 0, paddingHorizontal: 8 }]}
@@ -123,6 +128,9 @@ function TetButton({ onPress }: { onPress: () => void }) {
       <Text style={{ color: colors.text, fontWeight: "600" }}>{name}</Text>
       {waiting ? (
         <Text style={{ color: colors.question, fontSize: 13, fontWeight: "600" }}>{waiting}</Text>
+      ) : null}
+      {unread ? (
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
       ) : null}
     </Pressable>
   );
