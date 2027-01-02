@@ -935,7 +935,10 @@ async function loadPersistedComposerState(): Promise<
   let operation: ComposerDraftPersistenceError["operation"] = "open";
   try {
     const file = await getComposerDraftsFile();
-    if (!file.exists) {
+    operation = "read";
+    const raw = file.exists ? await file.text() : "";
+    // A zero-byte file holds nothing to protect; failing on it would block saving forever.
+    if (raw === "") {
       return {
         drafts: {},
         stickyModelSelection: null,
@@ -943,8 +946,6 @@ async function loadPersistedComposerState(): Promise<
         cloudDrafts: { accountId: null, signedOut: {} },
       };
     }
-    operation = "read";
-    const raw = await file.text();
     operation = "decode";
     return decodePersistedComposerState(JSON.parse(raw) as unknown);
   } catch (cause) {
