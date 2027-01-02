@@ -59,6 +59,9 @@ const composerDraftFileMocks = vi.hoisted(() => {
     setDocument(value: unknown) {
       document = JSON.stringify(value);
     },
+    emptyDocument() {
+      document = "";
+    },
     setReadError(error: Error | null) {
       readError = error;
     },
@@ -1614,6 +1617,18 @@ describe("mobile composer drafts", () => {
     expect(written.stickyModelSelection).toEqual({
       instanceId: "codex",
       model: "gpt-5.6-sol",
+    });
+  });
+
+  it("saves new drafts again when the drafts file is empty", async () => {
+    vi.useFakeTimers();
+    composerDraftFileMocks.emptyDocument();
+
+    setComposerDraftText("environment-1:new", "Saved again");
+    await flushComposerDrafts();
+
+    expect(JSON.parse(composerDraftFileMocks.getDocument()).drafts).toEqual({
+      "environment-1:new": { text: "Saved again", attachments: [] },
     });
   });
 
