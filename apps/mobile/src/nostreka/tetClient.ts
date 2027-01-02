@@ -2057,15 +2057,16 @@ export class NostrekaTetClient {
     const turn = ++this.#catalogsAsked;
     // Tet leaves out the lists that this phone has. Only the catalog named here can complete the answer.
     const listed = this.#snapshot.catalog;
+    const buildThrough = process.env.EXPO_PUBLIC_NOSTREKA_BUILD_THROUGH?.trim();
+    const params = {
+      ...(listed?.marks ? { have: listed.marks } : {}),
+      ...(buildThrough && /^\d{4}-\d{2}-\d{2}$/.test(buildThrough)
+        ? { client: { app: "phone", through: buildThrough } }
+        : {}),
+    };
     const catalog = joinParts(
       listed,
-      await this.call<TetCatalog>(
-        "catalog",
-        "personal",
-        listed?.marks ? { have: listed.marks } : {},
-        signal,
-        false,
-      ),
+      await this.call<TetCatalog>("catalog", "personal", params, signal, false),
     );
     if (generation !== this.#generation || home !== this.#home()) return catalog;
     // Answers can overtake each other, and an older one would undo what the newer one said.

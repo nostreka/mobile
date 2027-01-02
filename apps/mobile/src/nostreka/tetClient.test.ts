@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { canUndo } from "./guidance";
 import type { ConnectSessionSnapshot } from "./connectSession";
@@ -1388,6 +1388,37 @@ describe("NostrekaTetClient", () => {
       asked.answer(200, catalog("open"));
       await older;
       expect(client.messageRules(thread)).toBe("closed");
+    });
+
+    it("tells the home which day this build covers when known, and omits client otherwise", async () => {
+      const { client, tet, catalog } = await placed("open");
+      try {
+        vi.stubEnv("EXPO_PUBLIC_NOSTREKA_BUILD_THROUGH", "2027-01-01");
+        const dated = client.refreshCatalog();
+        const first = await tet.next();
+        expect(first.params).toEqual({ client: { app: "phone", through: "2027-01-01" } });
+        first.answer(200, {
+          value: { ...catalog("open").value, marks: { spaces: "m1" } },
+        });
+        await dated;
+
+        const withMarks = client.refreshCatalog();
+        const second = await tet.next();
+        expect(second.params).toEqual({
+          have: { spaces: "m1" },
+          client: { app: "phone", through: "2027-01-01" },
+        });
+        second.answer(200, catalog("open"));
+        await withMarks;
+      } finally {
+        vi.unstubAllEnvs();
+      }
+
+      const undated = client.refreshCatalog();
+      const third = await tet.next();
+      expect(third.params).toEqual({});
+      third.answer(200, catalog("open"));
+      await undated;
     });
 
     it("applies the new Space's rules as soon as the home confirms a move", async () => {
