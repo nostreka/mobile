@@ -1,3 +1,8 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Build config runs before an Effect runtime exists.
+import * as NodeChildProcess from "node:child_process";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+
 import type { ExpoConfig } from "expo/config";
 
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
@@ -5,10 +10,30 @@ import { permissionLocales, permissionTexts } from "./permissionTexts.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
+function resolveBuildThrough(): string | undefined {
+  try {
+    const raw = NodeChildProcess.execFileSync("git", ["show", "-s", "--format=%ct", "HEAD"], {
+      cwd: NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const seconds = Number(raw);
+    if (!Number.isSafeInteger(seconds) || seconds <= 0) return undefined;
+    return new Date((seconds - 86_400) * 1000).toISOString().slice(0, 10);
+  } catch {
+    return undefined;
+  }
+}
+
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
 // Expo's TypeScript setup otherwise installs `typescript` on every start; we typecheck with tsrs.
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
+// Inlined into the JS bundle so OTAs carry their own date without changing the native fingerprint.
+if (!process.env.EXPO_PUBLIC_NOSTREKA_BUILD_THROUGH) {
+  const buildThrough = resolveBuildThrough();
+  if (buildThrough) process.env.EXPO_PUBLIC_NOSTREKA_BUILD_THROUGH = buildThrough;
+}
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const appleTeamId = repoEnv.NOSTREKA_IOS_APPLE_TEAM_ID?.trim();
